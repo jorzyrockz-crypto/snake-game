@@ -1,6 +1,10 @@
 # Stage Loading Screen — Design Plan
 
-**Shadow Breath** · Companion to `SB_Stage1` tuning · Status: proposed, not yet implemented
+**Shadow Breath** · Companion to `SB_Stage1` tuning · Status: implemented (Phases 1–2)
+
+> Revision after first playtest screenshot: free-standing hunter-left / boss-right
+> figures on the backdrop (no glass panels), slashed VS, nameplates under each
+> character, integrated demons-ahead bar, and “Press ENTER to challenge” status.
 
 ## 1. Goal
 

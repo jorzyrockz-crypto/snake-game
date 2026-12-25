@@ -229,19 +229,27 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
         </header>
 
         <div className="stage-loading-versus">
-          <div className="stage-loading-panel stage-loading-boss-panel" style={{ animationDelay: '60ms' }}>
-            <div className="stage-loading-badge">Boss</div>
-            <BossCanvas bossId={definition.boss} assets={assets} />
-            <div className="stage-loading-panel-name">{definition.bossTitle ?? definition.boss}</div>
-            {definition.bossThreat && <div className="stage-loading-panel-sub">{definition.bossThreat}</div>}
-          </div>
-          <div className="stage-loading-vs" aria-hidden="true">VS</div>
-          <div className="stage-loading-panel stage-loading-hunter-panel" style={{ animationDelay: '160ms' }}>
-            <div className="stage-loading-badge">Your Hunter</div>
+          <figure className="stage-loading-figure stage-loading-hunter" style={{ animationDelay: '60ms' }}>
+            <div className="stage-loading-badge stage-loading-badge-left">Your Hunter</div>
             <HunterCanvas char={char} assets={assets} />
-            <div className="stage-loading-panel-name">{hunter.name}</div>
-            <div className="stage-loading-panel-sub">{hunter.className}</div>
-          </div>
+            <figcaption>
+              <div className="stage-loading-name">{hunter.name}</div>
+              <div className="stage-loading-sub">{hunter.className}</div>
+            </figcaption>
+          </figure>
+          <div className="stage-loading-vs" aria-hidden="true">VS</div>
+          <figure className="stage-loading-figure stage-loading-boss" style={{ animationDelay: '160ms' }}>
+            <div className="stage-loading-badge stage-loading-badge-right">🔥 Boss</div>
+            <BossCanvas bossId={definition.boss} assets={assets} />
+            <figcaption>
+              <div className="stage-loading-name">{definition.bossTitle ?? definition.boss}</div>
+              {definition.bossThreat && (
+                <div className="stage-loading-sub stage-loading-threat">
+                  <span aria-hidden="true">⚠</span> {definition.bossThreat}
+                </div>
+              )}
+            </figcaption>
+          </figure>
         </div>
 
         <div className="stage-loading-ahead" style={{ animationDelay: '260ms' }}>
@@ -252,7 +260,7 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
         </div>
 
         <div className="loading-bottom stage-loading-bottom">
-          <div className="loading-tip" key={tipIndex}>
+          <div className="loading-tip stage-loading-tip" key={tipIndex}>
             <span className="loading-tip-label">Tip</span>
             <span>{tips[tipIndex]}</span>
           </div>
@@ -269,8 +277,10 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
             </div>
             <div className="loading-percent">{clamped}%</div>
           </div>
-          <div className="loading-status" aria-live="polite">
-            {canEnter ? 'Press Enter or tap to enter' : ready ? 'Entering…' : 'Preparing the arena…'}
+          <div className="stage-loading-status" aria-live="polite">
+            {canEnter ? (
+              <>Press <span className="stage-loading-key">Enter</span> to challenge<span className="stage-loading-tap">Tap to enter</span></>
+            ) : ready ? 'Entering…' : 'Preparing the arena…'}
           </div>
         </div>
       </div>
