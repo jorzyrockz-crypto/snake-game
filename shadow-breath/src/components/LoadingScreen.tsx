@@ -26,6 +26,7 @@ export function LoadingScreen({ progress, char }: LoadingScreenProps) {
   const [tipIndex, setTipIndex] = useState(0);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const hunter = CHARACTERS[char];
+  const splashUrl = assetUrl('splash-screen.webp');
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -35,19 +36,12 @@ export function LoadingScreen({ progress, char }: LoadingScreenProps) {
   }, []);
 
   return (
-    <div
-      className="loading-screen splash-screen"
-      role="status"
-      aria-label="Loading Shadow Breath"
-      style={{
-        backgroundImage: `linear-gradient(180deg, rgba(5,9,18,.28), rgba(5,9,18,.08) 40%, rgba(4,7,14,.55) 72%, rgba(4,7,14,.92)), url(${assetUrl('splash-screen.webp')})`,
-        backgroundPosition: 'center 38%',
-      }}
-    >
+    <div className="loading-screen splash-screen" role="status" aria-label="Loading Shadow Breath">
+      {/* Blurred fill behind the contained artwork so wide/tall viewports have no hard letterbox edges. */}
+      <div className="splash-art-blur" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
+      {/* Full splash artwork (title baked in at the bottom) — kept entirely above the loading strip. */}
+      <div className="splash-art" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
       <div className="loading-inner splash-inner">
-        <div className="splash-hunter" aria-hidden="true">
-          Your Hunter · <strong>{hunter.name}</strong> · {hunter.className}
-        </div>
         <div className="loading-bottom splash-bottom">
           <div className="loading-tip stage-loading-tip" key={tipIndex}>
             <span className="loading-tip-label">Tip</span>
@@ -66,8 +60,13 @@ export function LoadingScreen({ progress, char }: LoadingScreenProps) {
             </div>
             <div className="loading-percent">{clamped}%</div>
           </div>
-          <div className="loading-status splash-status">
-            {clamped >= 100 ? 'Entering the shrine…' : 'Loading battle resources…'}
+          <div className="splash-status-row">
+            <div className="splash-hunter" aria-hidden="true">
+              Your Hunter · <strong>{hunter.name}</strong> · {hunter.className}
+            </div>
+            <div className="loading-status splash-status">
+              {clamped >= 100 ? 'Entering the shrine…' : 'Loading battle resources…'}
+            </div>
           </div>
         </div>
       </div>
