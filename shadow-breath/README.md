@@ -1,0 +1,127 @@
+# Shadow Breath: Demon Hunter — preview
+
+A separate React 19 + TypeScript + Vite implementation of the supplied technical handoff. The playable roster now includes **Yuki Frostblade**, **Ren Flame Striker**, and **Zeko Thunder-Spark Assassin**; Jinwoo, Kael, Akari, and the remaining hunter roadmap are future scope.
+
+## Run locally
+
+```sh
+cd shadow-breath
+npm install
+npm run dev
+```
+
+The Vite server binds to `0.0.0.0` on port `5173` for the Arena preview. Other useful commands:
+
+```sh
+npm test          # Vitest simulation and asset-metadata tests
+npm run build     # TypeScript check + production Vite build
+npm run preview   # Serve the production build on port 4173
+```
+
+## Gameplay
+
+- Story Campaign: six chapters, with the handoff's `chapter × 20` kill thresholds. Each chapter includes a boss encounter and cannot advance until that boss is defeated.
+- Endless Survival: repeating waves with `wave × 14` kill thresholds and escalating pressure; the six stage presentations cycle as waves increase.
+- Light three-hit combo, heavy strike, jump, dash with invulnerability/cooldown, and energy ultimate.
+- Yuki's **Basic Katana Slash** (`J`) chains frontal melee hits and builds Shadow Art energy.
+- Yuki's frost kit: **Frost Crescent** (`U`/`1`, 3.5s) pierces her lane and chills; **Glacial Spire** (`I`/`2`, 6.5s) cascades five freezing pillars; **Blizzard Tempest** (`O`/`3`, 9s) spins for three seconds, pulses AoE damage, and boosts movement speed.
+- **Glacial Nova (Shadow Burst)** (`E`/`K`) requires 100% Shadow Art and deals wide-radius damage while freezing surrounding demons.
+- Ren's **Basic Ember Slash** (`J`) is a fast, free katana cleave with crisp hit-stop. It refreshes **Ignite** and grants 6 bonus energy when it hits a burning demon.
+- Ren's flame kit: **Blazing Lunge** (`U`/`1`, 3.0s) dashes forward through a piercing lane and applies Ignite; **Flame Wheel** (`I`/`2`, 6.0s) leaps into a surrounding 360° fire-ring slash, knocks demons back, and leaves a brief burning trail; **Dragon’s Breath** (`O`/`3`, 8.5s) sends a serpentine flame dragon through multiple hits and detonates active Ignite stacks for bonus burst damage. Ignite stacks up to three and expires with its burn duration.
+- **Solar Inferno (Shadow Burst)** (`E`/`K`) requires 100% Energy and turns a katana slam into a towering pillar and expanding arena shockwave with heavy AoE damage, knockback, and heavy Ignite.
+- Zeko's **Dagger Slash** (`J`) builds up to six **Momentum** stacks. Each stack grants 5% attack speed and 4% movement speed; the tempo expires after 2.5 seconds without a landed hit. At max Momentum, every third landed basic attack releases a **Chain Spark** to a nearby enemy and applies Static.
+- Zeko's lightning kit: **Volt Dash** (`U`/`1`, 2.8s) pierces a lane, applies two Static, and refunds 30% of its remaining cooldown once per cast when it crosses an already-Static enemy; **Stormbell Spin** (`I`/`2`, 5.5s) leaps into repeated AoE slashes, pushes light enemies, and grants a brief evasion window; **Crackling Barrage** (`O`/`3`, 7s) launches three thunder orbs that ricochet up to three times, apply Static, and briefly slow enemies.
+- **Static** caps at five stacks. A heavy finisher detonates a maxed target for bonus lightning damage, stuns the survivor, and arcs to up to two nearby enemies. **Tempest Fang Overdrive (Shadow Burst)** (`E`/`K`) requires 100% energy, cleaves a wide forward arc, detonates all Static on hit targets, and stuns survivors for 1.5 seconds.
+- Typed enemy states include chase, telegraphed wind-up, recovery, and boss variants. A stage boss appears after 60% of that stage's kill quota; the stage waits for its defeat.
+- Chapters 1 and 2 use the supplied shrine/samurai and inferno-fortress/four-sword-boss pairs. Stages 3–6 currently retain the original forest/overlord art as explicit temporary fallbacks until their remaining uploads arrive.
+- Demon unlocks are cumulative: the purple winged demon joins at stage 4, the teal reaper at stage 5, and the fire-armored demon at stage 6. The six-chapter Story campaign and Survival both use the later pools.
+- XP, levels, score, local best score, settings persistence, sound toggle, pause, results, retry, and return-to-menu.
+- Keyboard and pointer-based touch controls share the same runtime input abstraction.
+
+### Boss 1 — Corrupted Shrine Guardian Oni Lord
+
+- **Phase 1 (100–50% HP):** **Kanabō Cleave** has a red directional ground warning and a short shockwave; **Corrupted Charge** crosses 60% of the arena with dust/roar telegraphs and a launching uppercut; **Shrine Slammer** marks the player's target with a shadow circle before leaping down into a radial shockwave and falling roof debris.
+- **Phase 2 (below 50% HP):** crossing the threshold triggers **Demon Awakening**, clears the current hazards, darkens the shrine with purple miasma, and lights the guardian's horns and club with demonic flames.
+- **Enraged attacks:** **Hell-Flame Ground Pound** creates three sequential waves of fire pillars; **Demonic Cyclone** spins forward with repeated hits and pulls nearby players inward.
+- **Ultimate:** below 25% HP in phase 2, **Cataclysmic Shrine Shatter** marks two cyan **SAFE** seals, bursts jagged rocks, and releases a screen-wide cursed-fire shockwave. Players inside a highlighted seal avoid the shockwave; dash i-frames also work.
+- **Defense:** jump or dash through ground hazards as appropriate. A timed heavy strike (`L`) close to the guardian parries **Corrupted Charge** and breaks the attack; a successful charge hit launches the player.
+- **Supplied effect artwork:** the six Boss 1 skill sheets drive the cleave, charge, shrine-slam, fire-pound, cyclone, and shrine-shatter visuals. Their animation timelines follow the existing attack state; damage, parry, launch, suction, awakening, and safe-zone rules are unchanged.
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move / change lane | A/D or arrows; W/S or arrows | Direction pad |
+| Jump | Space | Jump |
+| Basic Katana Slash / Ember Slash / Dagger Slash | J | Katana / Ember / Daggers |
+| Heavy strike | L | Heavy |
+| Frost Crescent / Blazing Lunge / Volt Dash | U or 1 | Crescent / Lunge / Volt |
+| Glacial Spire / Flame Wheel / Stormbell Spin | I or 2 | Spire / Wheel / Spin |
+| Blizzard Tempest / Dragon’s Breath / Crackling Barrage | O or 3 | Tempest / Dragon / Barrage |
+| Glacial Nova / Solar Inferno / Tempest Fang Overdrive | E or K | Nova / Inferno / Overdrive |
+| Dash | Shift | Dash |
+| Pause / resume | P or Escape | Pause button |
+
+## Rendering and assets
+
+The logical Canvas is **960 × 540**, rendered with Canvas 2D and `requestAnimationFrame`. React only receives throttled HUD snapshots; mutable combat state stays in the runtime.
+
+Verified source assets in `public/resources/`:
+
+| Asset | Dimensions / format | Atlas mapping |
+| --- | --- | --- |
+| `yuki-frostblade-spritesheet.webp` | 2048×2048, RGBA WebP | 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `ren-flame-striker-spritesheet.webp` | 2048×2048, RGBA WebP | Supplied updated Ren sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| Zeko source sheet | Attachment preview was visible, but the file could not be mounted in this chat | Dedicated procedural cyan/gold fighter and VFX fallback are active; to use the supplied sheet later, save it as `public/resources/zeko-thunder-spark-spritesheet.webp` and remove `fallbackOnly: true` from `ATLASES.zeko` |
+| `forest-demon-atlas.webp` | 2048×2048, RGBA WebP | Standard/fast demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `crimson-elite-atlas.webp` | 2048×2048, RGBA WebP | Armored/elite demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `demon-overlord-atlas.webp` | 2048×2048, RGBA WebP | Original/final boss and temporary later-stage fallback; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `boss-1-samurai-atlas.webp` | 2048×2048, transparent lossless WebP | Supplied boss 1; 4×4 grid; 512px cells |
+| `boss-1-kanabo-cleave-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Kanabō Cleave; 16 frames; 512px cells |
+| `boss-1-corrupted-charge-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Corrupted Charge; 16 frames; 512px cells |
+| `boss-1-shrine-slammer-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Shrine Slammer; 16 frames; 512px cells |
+| `boss-1-hell-flame-ground-pound-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Hell-Flame Ground Pound; 16 frames; 512px cells |
+| `boss-1-demonic-cyclone-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Demonic Cyclone; 16 frames; 512px cells |
+| `boss-1-cataclysmic-shatter-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Cataclysmic Shrine Shatter; 16 frames; 512px cells |
+| `boss-2-inferno-atlas.webp` | 2048×2048, transparent lossless WebP | Supplied boss 2; 4×4 grid; 512px cells |
+| `boss-1-shrine-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 1 Cherry Blossom Shrine backdrop |
+| `boss-2-inferno-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 2 Inferno Fortress backdrop |
+| `demon-4-purple-winged-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 4 / winged; 4×4 grid; 512px cells |
+| `demon-5-teal-reaper-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 5 / reaper; 4×4 grid; 512px cells |
+| `demon-6-fire-armored-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 6 / inferno; 4×4 grid; 512px cells |
+| `forest-stage.webp` | 2688×1512, opaque WebP | Cover-cropped battlefield background |
+| `yuki-frost-crescent-atlas.webp` | 2048×2048, transparent WebP | Frost Crescent; 4×4 sequence, 512px cells |
+| `yuki-glacial-spire-atlas.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
+| `yuki-blizzard-tempest-atlas.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
+| `yuki-glacial-nova-atlas.webp` | 2048×2048, transparent WebP | Glacial Nova; 4×4 sequence, 512px cells |
+| `ren-blazing-lunge-atlas.webp` | 2048×2048, transparent lossless WebP | Blazing Lunge; 4×4 sequence, 512px cells |
+| `ren-flame-wheel-atlas.webp` | 2048×2048, transparent lossless WebP | Flame Wheel; 4×4 sequence, 512px cells |
+| `ren-dragons-breath-atlas.webp` | 2048×2048, transparent lossless WebP | Dragon’s Breath; 4×4 sequence, 512px cells |
+| `ren-solar-inferno-atlas.webp` | 2048×2048, transparent lossless WebP | Solar Inferno; 4×4 sequence, 512px cells |
+
+The six Boss 1 skill sheets were inspected as 2048×2048 opaque JPEGs with white backgrounds. Each was partitioned into its verified 4×4 grid of 512px cells, cleaned with background and edge-alpha processing, and saved as a transparent WebP atlas. The charge frames also have a soft cell-edge feather to prevent clipped dust from forming a rectangular edge. The renderer plays all 16 frames for each attack and retains the established procedural telegraphs and fallbacks.
+
+The samurai uses a dedicated **320px** render size, visibly larger than the 170px heroes and every regular demon. Hero, regular-demon, and other boss sizes are unchanged.
+
+The four supplied Yuki skill sheets were inspected as 1254×1254 opaque sRGB images with white backgrounds. Each frame was cropped independently, given a temporary border for complete edge flood-fill cleanup, normalized to a 512px transparent cell, and assembled into the four atlases above. The renderer plays all 16 frames and retains procedural effect fallbacks if an atlas cannot load. Ren’s five supplied PNGs were inspected as 2048×2048 sRGBA sheets with transparent alpha and converted losslessly to WebP; the updated character sheet and all four Ren skill sequences use the same 4×4, 512px-cell mapping.
+
+The original three demon source sheets were inspected as 1254×1254 transparent RGBA PNGs. Their 4×4 source partition uses 314/313/313/314px rows and columns; each verified cell was normalized to a 512px cell in the delivered atlases. The three newly supplied demon sheets were inspected as 2048×2048 sRGBA PNGs with full alpha range and converted losslessly to WebP without cropping. The loader checks image dimensions and keeps each image independent. Missing or invalid art activates procedural fallbacks instead of stopping the game. The renderer uses verified source rectangles, player-facing enemy transforms, and the real run row in character-selection cards.
+
+Both supplied boss sheets were inspected as 2048×2048 sRGBA PNGs with alpha range `0`–`65535`; their 4×4 layouts use 512px cells and the idle/run/attack/special rows 0/1/2/3. They and the two 2688×1512 backdrops were converted losslessly to WebP. The loader validates dimensions and keeps each asset independent.
+
+Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `armored` uses the crimson elite sheet, `winged` uses demon 4, `reaper` uses demon 5, and `inferno` uses demon 6. Boss variants are selected by stage: samurai for chapter 1, inferno for chapter 2, and the original overlord for the final stage and temporary later-stage fallbacks. The original three demon sheets were checked in the running Canvas renderer, including the boss attack row and telegraph.
+
+## Architecture
+
+- `src/App.tsx` — screen shell, local save/settings, asset loading.
+- `src/components/` — menu, character cards, HUD, battle screen, touch controls.
+- `src/game/config.ts` — character, enemy, atlas, and mode balance data.
+- `src/game/simulation.ts` — deterministic combat/progression model.
+- `src/game/runtime.ts` — input, animation loop, cleanup, HUD snapshots.
+- `src/game/renderer.ts` — background, sprites, enemies, effects, fallbacks.
+- `src/game/simulation.test.ts` — 47 existing Vitest checks covering Yuki/Ren, Ignite, stage-based demon unlocks, six-stage boss selection, the complete Boss 1 phase kit, samurai-only scaling, and boss-gated progression.
+- `src/game/zeko.test.ts` — 10 additional checks for Zeko's roster metadata, Static/Momentum caps and expiry, Chain Spark targeting, attack-speed tempo, all three skills, Overload chaining/stun, ultimate detonation, and character-specific skill isolation (57 tests total).
+
+## Scope and release status
+
+This is a preview implementation, not a production deployment. It does not claim the full five-hunter roster, unique phased movesets for every boss, online leaderboard, cloud save, or all later v2.0 progression features. The supplied Boss 1 and Boss 2 art is integrated; later boss artwork remains unavailable, so stages 3–6 retain the documented forest/overlord fallbacks until those uploads arrive. Zeko is fully playable with procedural art/VFX while the supplied character sheet remains unmounted; its card labels that fallback explicitly. Deploy and smoke-test the production preview before calling any character or mode live in production. The existing Snake application and its open PR are left unchanged; this directory is a separate preview.

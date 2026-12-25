@@ -853,7 +853,7 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: flex-start;
+        justify-content: space-between;
         width: 100%;
         max-width: none;
         height: 100vh;
@@ -986,7 +986,7 @@
     }
 
     /* Landscape phones: board left, controls and buttons right */
-    @media (orientation: landscape) and (max-height: 560px) and (max-width: 950px) {
+    @media (orientation: landscape) and (max-height: 560px) and (max-width: 950px), (min-width: 900px) {
       .wrap {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(218px, 240px);
@@ -1000,7 +1000,7 @@
         justify-items: stretch;
         column-gap: 8px;
         row-gap: 6px;
-        --pad-btn: 64px;
+        --pad-btn: 60px;
         --pad-gap: 6px;
         --pad-extra: 0px;
       }
@@ -1026,12 +1026,50 @@
         font-size: 11px;
       }
       .actions { grid-area: actions; margin: 0; width: 100%; gap: 4px; }
-      .actions button { min-height: 38px; padding: 6px 3px; font-size: 11px; }
-      .actions .ach-count { margin-left: 2px; padding: 1px 4px; font-size: 9px; }
+      .actions button { min-height: 38px; padding: 6px 3px; font-size: 10px; }
+      .actions #achievementsBtn { white-space: normal; line-height: 1.15; }
+      .actions .ach-count { margin-left: 2px; padding: 1px 3px; font-size: 8px; }
     }
     @media (orientation: landscape) and (max-height: 340px) and (max-width: 950px) {
       .wrap { --pad-btn: 56px; --pad-gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(218px, 240px); }
       .dpad-btn { font-size: 22px; border-radius: 16px; }
+    }
+
+    /* Tall phones: spend the extra height on bigger thumb controls and text */
+    @media (orientation: portrait) and (min-height: 720px) and (max-width: 760px) {
+      .wrap { --pad-btn: 84px; --pad-gap: 10px; --pad-extra: 196px; }
+      .status { font-size: 13px; padding: 8px 10px; }
+      .actions button { min-height: 48px; font-size: 13px; }
+      /* Swipe-only phones: center the board and keep status/actions within thumb reach */
+      body.no-pad canvas#game { margin-top: auto; margin-bottom: auto; }
+    }
+
+    /* Desktop: wider control column, board sized to the viewport height */
+    @media (min-width: 900px) {
+      .wrap {
+        max-width: 1060px;
+        height: auto;
+        padding: 20px;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+        --pad-btn: 72px;
+        --pad-gap: 8px;
+      }
+      h1, .sub { display: none; }
+      .hud { font-size: 15px; }
+      .pname { font-size: 12px; }
+      .score, .timer-value { font-size: 20px; }
+      .player-score, .timer { padding: 6px 10px; }
+      canvas#game,
+      body.show-pad canvas#game {
+        width: min(100%, calc(100dvh - 96px));
+        max-height: calc(100dvh - 96px);
+      }
+      .status { font-size: 14px; padding: 8px 10px; }
+      .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .actions #achievementsBtn { grid-column: 1 / -1; }
+      .actions button { min-height: 44px; font-size: 13px; }
+      .achievements { grid-column: 1 / -1; text-align: left; }
+      .touch-hint { display: block; }
     }
   </style>
 </head>
@@ -1147,7 +1185,7 @@
           <input type="checkbox" id="showPadToggle">
         </label>
       </div>
-      <div class="modal-note settings-note">2-player mode: P1 uses arrows / swipe / pad. P2 uses WASD.</div>
+      <div class="modal-note settings-note">2-player mode: P1 uses arrows / swipe / pad. P2 uses WASD.<br>Random drops: green = buff, red = debuff. Move onto a drop to collect it.</div>
       <div class="modal-actions">
         <button id="settingsDone" type="button" class="primary-btn">Done</button>
         <button id="resetProgressBtn" type="button" class="secondary-btn">Reset Progress</button>
@@ -1222,8 +1260,9 @@
       const showPadToggle = document.getElementById('showPadToggle');
       const touchControls = document.getElementById('touchControls');
 
+      const BASE_SIZE = 420; // logical drawing space; the backing store scales up for crisp HiDPI rendering
       const tileCount = 21;
-      const tileSize = canvas.width / tileCount;
+      const tileSize = BASE_SIZE / tileCount;
       const tickMs = 110;
       const ROUND_SECONDS = 60;
 
@@ -1736,6 +1775,17 @@
         }
       }
 
+      // Random drops are deliberately separate from the regular target and XP orb.
+      // Each pickup affects only the snake that collects it (XP is shared account XP).
+      const DROP_EFFECTS = [
+        { id: 'ghost',   kind: 'buff',    icon: 'G', title: 'Ghost',          desc: 'Phase through snakes and obstacles for 8s.', duration: 8000 },
+        { id: 'portal',  kind: 'buff',    icon: 'W', title: 'Wall Wrap',      desc: 'Walls wrap around for 8s.',                  duration: 8000 },
+        { id: 'xp',      kind: 'buff',    icon: '+', title: 'XP Surge',       desc: '+40 XP and 2x XP for 10s.',                 duration: 10000 },
+        { id: 'jam',     kind: 'debuff',  icon: 'J', title: 'Controls Jammed', desc: 'Steering is reversed for 8s.',              duration: 8000 },
+        { id: 'shrink',  kind: 'debuff',  icon: 'S', title: 'Shrunk',         desc: 'Lost up to 2 snake segments.',               duration: 0 },
+        { id: 'penalty', kind: 'debuff',  icon: '-', title: 'Score Penalty',  desc: 'Lost 3 points (minimum 0).',                 duration: 0 }
+      ];
+
       let players = [];
       let playerCount = 1;
       let food;
@@ -1751,6 +1801,9 @@
       let gameStartAt = 0;
       let maxLengthThisRun = 0;
       let crashAt = 0;
+      let paused = false;
+      let lastTickMs = 110;
+      let renderScale = 1;
 
       function p2SkinFor(p1Skin) {
         const map = { green: 'pink', neon: 'gold', gold: 'neon', pink: 'green', rainbow: 'neon' };
@@ -1821,6 +1874,8 @@
       let xpBoostMultiplier = 1;
       let xpOrb = null;
       let xpOrbSpawnAt = 0; // ms timestamp when next orb may appear
+      let powerDrop = null; // { x, y, effect, kind, expires }
+      let powerDropSpawnAt = 0;
       let currentLevel = 1;
       let levelTargetsEaten = 0;
       let combo = 0;
@@ -2106,6 +2161,7 @@
         if (obstacles && obstacles.some(o => o.x === x && o.y === y)) return true;
         if (food && food.x === x && food.y === y) return true;
         if (xpOrb && xpOrb.x === x && xpOrb.y === y) return true;
+        if (powerDrop && powerDrop.x === x && powerDrop.y === y) return true;
         return false;
       }
 
@@ -2123,7 +2179,8 @@
         } while (
           allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
           (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
-          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y)
+          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y) ||
+          (powerDrop && powerDrop.x === pos.x && powerDrop.y === pos.y)
         );
         return pos;
       }
@@ -2141,7 +2198,8 @@
         } while (
           allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
           (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
-          (food && food.x === pos.x && food.y === pos.y)
+          (food && food.x === pos.x && food.y === pos.y) ||
+          (powerDrop && powerDrop.x === pos.x && powerDrop.y === pos.y)
         );
         xpOrb = { x: pos.x, y: pos.y, value: 5 + Math.floor(Math.random() * 3) * 5 }; // 5,10,15
         // Drop-in sparkle
@@ -2161,6 +2219,78 @@
             vrot: (Math.random() - 0.5) * 0.18
           });
         }
+      }
+
+      function spawnPowerDrop() {
+        let pos;
+        let attempts = 0;
+        do {
+          pos = {
+            x: Math.floor(Math.random() * tileCount),
+            y: Math.floor(Math.random() * tileCount)
+          };
+          attempts++;
+          if (attempts > 500) break;
+        } while (
+          allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
+          (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
+          (food && food.x === pos.x && food.y === pos.y) ||
+          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y)
+        );
+
+        // Wall Wrap is redundant in Wrap mode, so use the other buffs there.
+        const available = DROP_EFFECTS.filter(def => def.id !== 'portal' || currentMode !== 'wrap');
+        const kind = Math.random() < 0.62 ? 'buff' : 'debuff';
+        const pool = available.filter(def => def.kind === kind);
+        const def = pool[Math.floor(Math.random() * pool.length)];
+        powerDrop = {
+          x: pos.x, y: pos.y, effect: def.id, kind: def.kind,
+          expires: Date.now() + 9000
+        };
+        powerDropSpawnAt = 0;
+        const color = kind === 'buff' ? '#4ade80' : '#fb7185';
+        const cx = pos.x * tileSize + tileSize / 2;
+        const cy = pos.y * tileSize + tileSize / 2;
+        effects.push({ type: 'ring', x: cx, y: cy, r: tileSize * 0.2, maxR: tileSize * 1.1, life: 1, decay: 0.035, color });
+        effects.push({ type: 'text', x: cx, y: cy - 13, vy: -0.45, life: 1, decay: 0.014, color, text: kind === 'buff' ? 'BUFF' : 'DEBUFF' });
+      }
+
+      function applyPowerDrop(player, def) {
+        const now = Date.now();
+        let reward = def.kind === 'buff' ? 'BUFF' : 'DEBUFF';
+        if (def.id === 'ghost') {
+          player.ghostUntil = now + def.duration;
+          reward = 'GHOST · 8s';
+        } else if (def.id === 'portal') {
+          player.portalUntil = now + def.duration;
+          reward = 'WALL WRAP · 8s';
+        } else if (def.id === 'xp') {
+          const gained = addXp(40, 'drop');
+          activateXpBoost(2, 10);
+          reward = '+' + gained + ' XP · 2x 10s';
+        } else if (def.id === 'jam') {
+          player.jamUntil = now + def.duration;
+          reward = 'JAMMED · 8s';
+        } else if (def.id === 'shrink') {
+          const removed = Math.min(2, Math.max(0, player.snake.length - 2));
+          if (removed) player.snake.splice(player.snake.length - removed, removed);
+          reward = removed ? '-' + removed + ' SEGMENTS' : 'ALREADY SHORT';
+        } else if (def.id === 'penalty') {
+          const before = player.score;
+          player.score = Math.max(0, player.score - 3);
+          reward = before > player.score ? '-' + (before - player.score) + ' POINTS' : 'NO POINTS TO LOSE';
+        }
+        updateScoreboard();
+        maxLengthThisRun = Math.max(maxLengthThisRun, ...players.map(p => p.snake.length));
+        showGameToast({
+          icon: def.icon,
+          kicker: def.kind === 'buff' ? 'Buff Drop' : 'Debuff Drop',
+          title: def.title,
+          desc: def.desc,
+          reward
+        });
+        if (def.kind === 'buff') Sound.boost(); else Sound.click();
+        haptic(def.kind === 'buff' ? 18 : [20, 35, 20]);
       }
 
       function generateObstacles(count) {
@@ -2363,16 +2493,21 @@
         score = 0; // legacy reference guard (not used in new logic)
         gameOver = false;
         started = false;
+        paused = false;
+        lastTickMs = MODES[currentMode].tickMs;
         timeLeft = ROUND_SECONDS;
         gameStartAt = 0;
         runAchievements = [];
         runXp = 0;
         maxLengthThisRun = Math.max(0, ...players.map(p => p.snake.length));
+        powerDrop = null;
+        powerDropSpawnAt = Date.now() + 5000;
         obstacles = generateObstacles(MODES[currentMode].obstacles);
         food = randomFood();
         xpOrb = null;
         xpOrbSpawnAt = Date.now() + 4000; // first XP drop appears a few seconds into the run
         effects = [];
+        activeGameToast = null;
         const modeLabel = MODES[currentMode].label;
         const modeDesc = MODES[currentMode].description;
         const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -2387,22 +2522,65 @@
         draw();
         clearInterval(loopId);
         loopId = null;
+        syncPauseButton();
+      }
+
+      // Single-player rounds get faster as the snake grows (2P duels stay fair).
+      function currentTickMs() {
+        const base = MODES[currentMode].tickMs;
+        if (playerCount === 2 || !players.length) return base;
+        const top = Math.max(...players.map(p => p.score || 0));
+        return Math.max(58, base - Math.floor(top / 4) * 7);
+      }
+
+      function syncPauseButton() {
+        if (!dpadActionBtn) return;
+        const active = started && !gameOver;
+        dpadActionBtn.textContent = active ? (paused ? '▶' : '▮▮') : '↻';
+        dpadActionBtn.setAttribute('aria-label', active ? (paused ? 'Resume' : 'Pause') : 'Restart');
+      }
+
+      function setPaused(value) {
+        if (!started || gameOver) return;
+        const next = !!value;
+        if (next === paused) return;
+        paused = next;
+        clearInterval(loopId);
+        loopId = null;
+        if (paused) {
+          stopCountdown();
+          statusEl.innerHTML = '<strong style="color:var(--accent)">Paused:</strong> Tap the board, press Space, or use the pad center to resume.';
+        } else {
+          statusEl.textContent = playerCount === 2
+            ? 'Go! Eat the target before time runs out.'
+            : 'Good luck! Grab XP orbs for bonus XP.';
+          lastTickMs = currentTickMs();
+          loopId = setInterval(tick, lastTickMs);
+          if (playerCount === 2) startCountdown();
+        }
+        syncPauseButton();
+        draw();
       }
 
       function start() {
         if (started || gameOver) return;
         started = true;
+        paused = false;
+        lastTickMs = currentTickMs();
         gameStartAt = Date.now();
         runAchievements = [];
         runXp = 0;
         maxLengthThisRun = Math.max(0, ...players.map(p => p.snake.length));
         xpOrb = null;
         xpOrbSpawnAt = Date.now() + 3000;
+        powerDrop = null;
+        powerDropSpawnAt = Date.now() + 6500;
         statusEl.textContent = playerCount === 2
           ? 'Go! Eat the target before time runs out.'
           : 'Good luck! Grab XP orbs for bonus XP.';
-        loopId = setInterval(tick, MODES[currentMode].tickMs);
+        loopId = setInterval(tick, lastTickMs);
         if (playerCount === 2) startCountdown();
+        syncPauseButton();
         Sound.start();
       }
 
@@ -2424,6 +2602,10 @@
       function setDirection(playerIndex, x, y) {
         const p = players[playerIndex];
         if (!p || !p.alive) return;
+        if ((p.jamUntil || 0) > Date.now()) {
+          x = -x;
+          y = -y;
+        }
         if (x === -p.direction.x && y === -p.direction.y) return;
         p.nextDirection = { x, y };
         if (!started && !gameOver) start();
@@ -2462,9 +2644,13 @@
         gameOver = true;
         crashAt = Date.now();
         started = false;
+        paused = false;
         clearInterval(loopId);
         loopId = null;
         stopCountdown();
+        syncPauseButton();
+        powerDrop = null;
+        powerDropSpawnAt = 0;
         Sound.die();
         checkEndAchievements();
         statusEl.innerHTML = formatWinner(reason);
@@ -2485,14 +2671,15 @@
       }
 
       function tick() {
-        if (gameOver) return;
+        if (gameOver || paused) return;
+        const now = Date.now();
 
         // Prepare next moves for alive players.
         const moves = players.map((p) => {
           if (!p.alive) return null;
           const dir = p.nextDirection;
           let head = { x: p.snake[0].x + dir.x, y: p.snake[0].y + dir.y };
-          if (MODES[currentMode].wrap) {
+          if (MODES[currentMode].wrap || (p.portalUntil || 0) > now) {
             if (head.x < 0) head.x += tileCount;
             if (head.x >= tileCount) head.x -= tileCount;
             if (head.y < 0) head.y += tileCount;
@@ -2516,17 +2703,20 @@
           const move = moves[i];
           if (!p.alive || !move) continue;
           const head = move.head;
+          const phasing = (p.ghostUntil || 0) > now;
+          const wrapping = MODES[currentMode].wrap || (p.portalUntil || 0) > now;
 
           const hitWall =
-            !MODES[currentMode].wrap &&
+            !wrapping &&
             (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount);
           const hitObstacle =
+            !phasing &&
             MODES[currentMode].obstacles > 0 &&
             (obstacles || []).some(o => o.x === head.x && o.y === head.y);
 
           // Self collision: if not eating, tail will move away so ignore last segment.
           const selfBody = willEat[i] ? p.snake : p.snake.slice(0, -1);
-          const hitSelf = selfBody.some(seg => seg.x === head.x && seg.y === head.y);
+          const hitSelf = !phasing && selfBody.some(seg => seg.x === head.x && seg.y === head.y);
 
           if (hitWall || hitObstacle || hitSelf) {
             crashed[i] = true;
@@ -2538,23 +2728,27 @@
         if (playerCount === 2 && players[0].alive && players[1].alive && moves[0] && moves[1]) {
           const h1 = moves[0].head;
           const h2 = moves[1].head;
+          const phase1 = (players[0].ghostUntil || 0) > now;
+          const phase2 = (players[1].ghostUntil || 0) > now;
 
-          // Head-on into same cell.
+          // A phasing snake can pass through the other snake, including head-on.
           if (h1.x === h2.x && h1.y === h2.y) {
-            crashed[0] = true;
-            crashed[1] = true;
-            crashReason[0] = 'head_on';
-            crashReason[1] = 'head_on';
+            if (!phase1 && !phase2) {
+              crashed[0] = true;
+              crashed[1] = true;
+              crashReason[0] = 'head_on';
+              crashReason[1] = 'head_on';
+            }
           } else {
             // P1 head into P2 body
             const p2Body = willEat[1] ? players[1].snake : players[1].snake.slice(0, -1);
-            if (p2Body.some(seg => seg.x === h1.x && seg.y === h1.y)) {
+            if (!phase1 && p2Body.some(seg => seg.x === h1.x && seg.y === h1.y)) {
               crashed[0] = true;
               crashReason[0] = 'other';
             }
             // P2 head into P1 body
             const p1Body = willEat[0] ? players[0].snake : players[0].snake.slice(0, -1);
-            if (p1Body.some(seg => seg.x === h2.x && seg.y === h2.y)) {
+            if (!phase2 && p1Body.some(seg => seg.x === h2.x && seg.y === h2.y)) {
               crashed[1] = true;
               crashReason[1] = 'other';
             }
@@ -2585,6 +2779,15 @@
         // Spawn XP orb when it's time (drops in the arena aside from the target).
         if (!xpOrb && xpOrbSpawnAt && Date.now() >= xpOrbSpawnAt) {
           spawnXpOrb();
+        }
+
+        // Random buff/debuff drops appear separately and expire if not collected.
+        if (powerDrop && powerDrop.expires <= now) {
+          powerDrop = null;
+          powerDropSpawnAt = now + 2500 + Math.random() * 2500;
+        }
+        if (!powerDrop && powerDropSpawnAt && now >= powerDropSpawnAt) {
+          spawnPowerDrop();
         }
 
         // Apply moves (no crashes).
@@ -2664,6 +2867,18 @@
           }
         }
 
+        // A snake collects a random drop by moving onto its cell.
+        if (powerDrop) {
+          const collectorIndex = moves.findIndex((m, i) => players[i] && players[i].alive && m && m.head.x === powerDrop.x && m.head.y === powerDrop.y);
+          if (collectorIndex !== -1) {
+            const collector = players[collectorIndex];
+            const def = DROP_EFFECTS.find(d => d.id === powerDrop.effect) || DROP_EFFECTS[0];
+            powerDrop = null;
+            powerDropSpawnAt = Date.now() + 6500 + Math.random() * 4500;
+            applyPowerDrop(collector, def);
+          }
+        }
+
         if (ate) {
           const eatenSkin = currentFood;
           food = randomFood();
@@ -2692,18 +2907,74 @@
           checkEatAchievements(atePlayer, eatenSkin);
         }
 
+        // Speed up gradually as the snake grows.
+        const nextMs = currentTickMs();
+        if (nextMs !== lastTickMs && started && !paused) {
+          lastTickMs = nextMs;
+          clearInterval(loopId);
+          loopId = setInterval(tick, nextMs);
+        }
+
         updateXpHud();
         draw();
       }
 
       function drawCell(x, y, color, inset = 2) {
         ctx.fillStyle = color;
-        ctx.fillRect(
+        roundRectPath(
+          ctx,
           x * tileSize + inset,
           y * tileSize + inset,
           tileSize - inset * 2,
-          tileSize - inset * 2
+          tileSize - inset * 2,
+          tileSize * 0.28
         );
+        ctx.fill();
+      }
+
+      // Cartoon eyes on the head, aimed along the current direction.
+      function drawHeadEyes(p) {
+        const head = p.snake[0];
+        if (!head) return;
+        const dir = p.direction || { x: 1, y: 0 };
+        const cx = head.x * tileSize + tileSize / 2;
+        const cy = head.y * tileSize + tileSize / 2;
+        const fx = dir.x;
+        const fy = dir.y;
+        const px = -fy;
+        const py = fx;
+        const forward = tileSize * 0.15;
+        const side = tileSize * 0.17;
+        const er = Math.max(1.5, tileSize * 0.085);
+        ctx.save();
+        [-1, 1].forEach((s) => {
+          const ex = cx + fx * forward + px * side * s;
+          const ey = cy + fy * forward + py * side * s;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex, ey, er, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(ex + fx * er * 0.45, ey + fy * er * 0.45, er * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      function drawPauseOverlay() {
+        ctx.save();
+        ctx.fillStyle = 'rgba(2,6,23,0.66)';
+        ctx.fillRect(0, 0, BASE_SIZE, BASE_SIZE);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#e5e7eb';
+        ctx.font = 'bold 30px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.fillText('Paused', BASE_SIZE / 2, BASE_SIZE / 2 - 16);
+        ctx.font = '13px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillText('Tap the board or press Space to resume', BASE_SIZE / 2, BASE_SIZE / 2 + 20);
+        ctx.restore();
       }
 
       function spawnEatEffect(gridX, gridY) {
@@ -3001,11 +3272,11 @@
           const p = i * tileSize;
           ctx.beginPath();
           ctx.moveTo(p, 0);
-          ctx.lineTo(p, canvas.height);
+          ctx.lineTo(p, BASE_SIZE);
           ctx.stroke();
           ctx.beginPath();
           ctx.moveTo(0, p);
-          ctx.lineTo(canvas.width, p);
+          ctx.lineTo(BASE_SIZE, p);
           ctx.stroke();
         }
       }
@@ -3197,8 +3468,42 @@
         ctx.restore();
       }
 
+      function drawPowerDrop() {
+        if (!powerDrop) return;
+        const def = DROP_EFFECTS.find(d => d.id === powerDrop.effect) || DROP_EFFECTS[0];
+        const buff = powerDrop.kind === 'buff';
+        const color = buff ? '#4ade80' : '#fb7185';
+        const cx = powerDrop.x * tileSize + tileSize / 2;
+        const cy = powerDrop.y * tileSize + tileSize / 2;
+        const pulse = 1 + Math.sin(Date.now() / 150) * 0.08;
+        const size = tileSize * 0.64;
+
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, tileSize * 0.46 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        roundRectPath(ctx, cx - size / 2, cy - size / 2, size, size, 4);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = buff ? '#052e16' : '#ffffff';
+        ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.icon, cx, cy + 0.5);
+        ctx.restore();
+      }
+
       function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+        ctx.clearRect(0, 0, BASE_SIZE, BASE_SIZE);
         let shake = false;
         if (gameOver && crashAt) {
           const dt = Date.now() - crashAt;
@@ -3218,29 +3523,52 @@
         drawObstacles();
         drawFood();
         drawXpOrb();
+        drawPowerDrop();
 
         // Snakes
         players.forEach((p) => {
           if (!p.alive && !gameOver) return;
+          const now = Date.now();
+          const phasing = (p.ghostUntil || 0) > now;
+          const wrapping = (p.portalUntil || 0) > now;
+          const jammed = (p.jamUntil || 0) > now;
+          ctx.save();
+          if (phasing) ctx.globalAlpha = 0.55;
           p.snake.forEach((seg, i) => {
-            drawCell(seg.x, seg.y, snakeColorFor(p, i), i === 0 ? 2 : 3);
+            drawCell(seg.x, seg.y, snakeColorFor(p, i), i === 0 ? 1.5 : 2.5);
           });
+          if (p.snake.length) drawHeadEyes(p);
 
-          // Subtle head indicator in 2-player mode.
-          if (playerCount === 2 && p.snake.length > 0) {
-            const head = p.snake[0];
+          const head = p.snake[0];
+          if (head) {
             const cx = head.x * tileSize + tileSize / 2;
             const cy = head.y * tileSize + tileSize / 2;
-            ctx.save();
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(p.indicator, cx + 0.5, cy + 0.5);
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
-            ctx.fillText(p.indicator, cx, cy);
-            ctx.restore();
+            // Subtle head indicator in 2-player mode.
+            if (playerCount === 2) {
+              ctx.save();
+              ctx.fillStyle = 'rgba(0,0,0,0.35)';
+              ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(p.indicator, cx + 0.5, cy + 0.5);
+              ctx.fillStyle = 'rgba(255,255,255,0.92)';
+              ctx.fillText(p.indicator, cx, cy);
+              ctx.restore();
+            }
+            const labels = [];
+            if (phasing) labels.push('G');
+            if (wrapping) labels.push('W');
+            if (jammed) labels.push('J');
+            if (labels.length) {
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = jammed ? '#fb7185' : wrapping ? '#67e8f9' : '#4ade80';
+              ctx.font = 'bold 8px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(labels.join(' '), cx, Math.max(8, cy - tileSize * 0.72));
+            }
           }
+          ctx.restore();
         });
 
         drawEffects();
@@ -3252,10 +3580,11 @@
             const a = 0.30 * Math.max(0, 1 - dt / 700);
             if (a > 0) {
               ctx.fillStyle = 'rgba(239,68,68,' + a.toFixed(3) + ')';
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.fillRect(0, 0, BASE_SIZE, BASE_SIZE);
             }
           }
         }
+        if (paused) drawPauseOverlay();
         if (shake) ctx.restore();
       }
 
@@ -3306,7 +3635,7 @@
           badgeText += ' Lv ' + currentLevel + ' · ' + levelTargetsEaten + '/' + currentLevel;
         }
         const bw = measureTextWidth(badgeText);
-        let bx = canvas.width - pad - bw;
+        let bx = BASE_SIZE - pad - bw;
         drawPill(bx, pad, badgeText, mutedCol);
         ctx.restore();
       }
@@ -3329,7 +3658,7 @@
         const iconW = 44, iconH = 44;
         const gap = 12;
         const bodyX = padX + iconW + gap;
-        const w = Math.min(388, canvas.width - 32);
+        const w = Math.min(388, BASE_SIZE - 32);
         const { icon, kicker, title, desc, reward } = activeGameToast;
 
         // wrap desc
@@ -3355,8 +3684,8 @@
         const bodyH = kickerH + titleH + descLineH * lines.length + (reward ? rewardH + 7 : 0);
         const h = padY + Math.max(iconH, bodyH) + padY;
 
-        const x = (canvas.width - w) / 2;
-        const y = canvas.height - 24 - h;
+        const x = (BASE_SIZE - w) / 2;
+        const y = BASE_SIZE - 24 - h;
 
         ctx.globalAlpha = alpha;
 
@@ -3469,6 +3798,7 @@
         if (isUiModalOpen()) return;
         Sound.unlock();
         if (gameOver) reset();
+        if (paused) setPaused(false);
         setDirection(playerIndex, x, y);
       }
 
@@ -3487,6 +3817,14 @@
           d: [1, 0]
         };
 
+        // Space or P pauses/resumes an active round.
+        if (key === ' ' || key === 'p') {
+          if (isUiModalOpen()) return;
+          e.preventDefault();
+          if (started && !gameOver) setPaused(!paused);
+          return;
+        }
+
         const isArrow = key in arrows;
         const isWasd = key in wasd;
         if (!isArrow && !isWasd) return;
@@ -3497,6 +3835,7 @@
         if (gameOver) {
           reset();
         }
+        if (paused) setPaused(false);
 
         if (playerCount === 1) {
           // Single player: both control schemes move the same snake.
@@ -3589,7 +3928,12 @@
           if (settingsOverlay.classList.contains('show')) {
             hideSettingsModal();
           }
-          reset();
+          // The pad center pauses an active round and restarts otherwise.
+          if (started && !gameOver) {
+            setPaused(!paused);
+          } else {
+            reset();
+          }
           canvas.focus();
         });
         dpadActionBtn.addEventListener('pointerup', releaseAction);
@@ -3646,9 +3990,11 @@
         swipeTracking = false;
         if (e.cancelable) e.preventDefault();
         if (isUiModalOpen() || swipeTurned) return;
-        // A tap with no swipe starts or restarts the game.
+        // A tap with no swipe starts, restarts, or resumes the game.
         if (gameOver) {
           reset();
+        } else if (paused) {
+          setPaused(false);
         } else if (!started) {
           const p = players[0];
           if (p) setDirection(0, p.direction.x, p.direction.y);
@@ -3668,13 +4014,26 @@
       function renderLoop(ts) {
         const dt = lastFrameTime ? Math.min(2.5, (ts - lastFrameTime) / 16.6667) : 1;
         lastFrameTime = ts;
-        updateEffects(dt);
+        if (!paused) updateEffects(dt);
         if (ts - lastXpHudUpdate > 250) {
           updateXpHud();
           lastXpHudUpdate = ts;
         }
         draw();
         rafId = requestAnimationFrame(renderLoop);
+      }
+
+      // Match the backing store to the displayed size so high-DPI screens stay sharp.
+      function fitCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const target = Math.max(BASE_SIZE, Math.min(1260, Math.round(rect.width * dpr)));
+        if (target === canvas.width) return;
+        canvas.width = target;
+        canvas.height = target;
+        renderScale = target / BASE_SIZE;
+        draw();
       }
 
       function startRenderLoop() {
@@ -3761,6 +4120,11 @@
       settingsOverlay.addEventListener('click', (e) => {
         if (e.target === settingsOverlay) hideSettingsModal();
       });
+      // Auto-pause when the player leaves the tab so a run is never lost.
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && started && !gameOver && !paused) setPaused(true);
+      });
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (statsOverlay.classList.contains('show')) {
@@ -3838,7 +4202,10 @@
         const hintEl = document.getElementById('hint');
         if (hintEl) hintEl.textContent = showPad ? 'Swipe or use the pad' : 'Swipe to turn';
       }
+      if (window.ResizeObserver) new ResizeObserver(() => fitCanvas()).observe(canvas);
+      window.addEventListener('resize', fitCanvas);
       reset();
+      fitCanvas();
       updateXpHud();
       startRenderLoop();
 

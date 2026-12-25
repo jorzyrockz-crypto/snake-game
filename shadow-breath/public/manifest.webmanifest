@@ -1,0 +1,12 @@
+{
+  "name": "Shadow Breath: Demon Hunter",
+  "short_name": "Shadow Breath",
+  "description": "A two-hunter Canvas action game featuring Yuki Frostblade and Ren Flame Striker.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080d18",
+  "theme_color": "#080d18",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AudioManager } from '../audio';
+import type { AssetLibrary } from '../game/assets';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageContentFor } from '../game/config';
+import { createGameState, hudForState } from '../game/simulation';
+import { GameRuntime } from '../game/runtime';
+import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
+import { HUD } from './HUD';
+import { TouchControls } from './TouchControls';
+
+interface BattleScreenProps {
+  char: CharacterId;
+  mode: GameMode;
+  assets: AssetLibrary;
+  audio: AudioManager;
+  onExit: () => void;
+  onRunEnd: (result: RunResult) => void;
+}
+
+function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
+  return hudForState(createGameState(char, mode));
+}
+
+export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: BattleScreenProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const runtimeRef = useRef<GameRuntime | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode));
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [toast, setToast] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const stageName = stageContentFor(snapshot.stage).name;
+  const basicName = BASIC_ATTACK_NAMES[char];
+  const ultimateName = CHARACTERS[char].ultimate.replace(' (Shadow Burst)', '');
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), 1700);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const runtime = new GameRuntime(canvas, char, mode, assets, audio, {
+      onHud: setSnapshot,
+      onPause: setPaused,
+      onResult: (nextResult) => {
+        setResult(nextResult);
+        setPaused(false);
+        onRunEnd(nextResult);
+      },
+      onToast: showToast,
+    });
+    runtimeRef.current = runtime;
+    runtime.start();
+    canvas.focus();
+    return () => {
+      runtime.destroy();
+      if (runtimeRef.current === runtime) runtimeRef.current = null;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, [assets, audio, char, mode, onRunEnd, showToast, attempt]);
+
+  const retry = () => {
+    setResult(null);
+    setPaused(false);
+    setToast('');
+    setSnapshot(initialSnapshot(char, mode));
+    setAttempt((value) => value + 1);
+  };
+
+  return (
+    <section className="screen" id="battleScreen">
+      <div className="battle-top">
+        <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
+        <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result}>{paused ? 'Resume' : 'Pause'}</button>
+      </div>
+      <HUD snapshot={snapshot} />
+      <div className="canvas-shell">
+        <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
+        <div className="canvas-vignette" />
+        <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
+        <div id="pauseOverlay" className="overlay" hidden={!paused || !!result}>
+          <div className="overlay-card">
+            <div className="overlay-kicker">Take a breath</div><div className="overlay-title">Paused</div>
+            <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
+            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => runtimeRef.current?.togglePause()}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
+          </div>
+        </div>
+        <div id="resultOverlay" className="overlay" hidden={!result}>
+          <div className="overlay-card">
+            <div className="overlay-kicker">{result?.victory ? 'Campaign clear' : 'Run complete'}</div>
+            <div className="overlay-title">{result?.victory ? 'Shadows defeated' : 'Defeated'}</div>
+            <div className="overlay-sub">{result?.victory ? 'All six chapters cleared. The shadows retreat.' : 'The hunt ends here, but your best score remains.'}</div>
+            <div className="overlay-stats">
+              <div className="overlay-stat"><b>{result?.score.toLocaleString() ?? 0}</b><span>Score</span></div>
+              <div className="overlay-stat"><b>{result?.kills ?? 0}</b><span>Kills</span></div>
+              <div className="overlay-stat"><b>{result?.level ?? 1}</b><span>Level</span></div>
+            </div>
+            <div className="overlay-actions"><button id="retryBtn" className="primary-btn" type="button" onClick={retry}>Play again</button><button id="resultMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
+          </div>
+        </div>
+      </div>
+      <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
+        <div className="status-text"><strong>J</strong> {basicName}{HERO_SKILL_IDS[char].map((skill) => <span key={skill}> · <strong>{SKILL_DEFINITIONS[skill].key}</strong> {SKILL_DEFINITIONS[skill].name}</span>)} · <strong>E / K</strong> {ultimateName}</div>
+        <div className="keyboard-help"><span><b>A D</b> move</span><span><b>W S</b> lane</span><span><b>Space</b> jump</span><span><b>J</b> {basicName}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {ultimateName}</span><span><b>Shift</b> dash</span></div>
+        <TouchControls
+          char={char}
+          onAction={(action) => runtimeRef.current?.dispatch(action)}
+          onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
+          onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
+        />
+      </div>
+    </section>
+  );
+}
