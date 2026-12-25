@@ -87,8 +87,9 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(SKILL_DEFINITIONS.spiritBloomBarrage.name).toBe('Spirit Bloom Barrage');
     expect(SKILL_DEFINITIONS.faerieWard.name).toBe('Faerie Ward');
     expect(Object.keys(LUMI_SKILL_ATLASES)).toEqual([
-      'astralPierce', 'spiritBloomBarrage', 'faerieWard', 'celestialSoulWeaver',
+      'spiritArrow', 'astralPierce', 'spiritBloomBarrage', 'faerieWard', 'celestialSoulWeaver',
     ]);
+    expect(SKILL_ATLASES.spiritArrow.file).toBe('lumi-spirit-arrow-atlas.webp');
     expect(SKILL_ATLASES.astralPierce.file).toBe('lumi-astral-pierce-atlas.webp');
     expect(SKILL_ATLASES.spiritBloomBarrage.file).toBe('lumi-spirit-bloom-barrage-atlas.webp');
     expect(SKILL_ATLASES.faerieWard.file).toBe('lumi-faerie-ward-atlas.webp');
@@ -106,6 +107,7 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(hasSpiritThread(enemy)).toBe(true);
     const threadedHp = enemy.hp;
     basicHit(state, 1, 'light');
+    step(state, 0.5);
     // Basic arrow damage (16 + 4) amplified by the thread, then the hit blooms it.
     expect(threadedHp - enemy.hp).toBeGreaterThan(20);
     expect(hasSpiritThread(enemy)).toBe(false);
@@ -114,6 +116,7 @@ describe('Lumi roster and Spirit Thread', () => {
     const plain = addEnemy(control, 1000, 400);
     const plainHp = plain.hp;
     basicHit(control, 1, 'light');
+    step(control, 0.35);
     expect(plainHp - plain.hp).toBeCloseTo(20);
     expect(hasSpiritThread(plain)).toBe(true);
 
@@ -141,6 +144,7 @@ describe('Lumi roster and Spirit Thread', () => {
     applySpiritThread(state, source);
     state.player.energy = 50;
     basicHit(state, 1, 'light');
+    step(state, 0.5);
     expect(source.hp).toBeLessThan(1000 - 20);
     expect(hasSpiritThread(source)).toBe(false);
     expect(neighbour.hp).toBeLessThan(1000);
@@ -162,6 +166,7 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(hasSpiritThread(adjacent)).toBe(false);
     main.threadTimer = 0;
     basicHit(state, 1, 'light');
+    step(state, 0.25);
     expect(state.player.basicAttackCount).toBe(4);
     expect(adjacent.hp).toBeLessThan(1000);
     expect(hasSpiritThread(adjacent)).toBe(true);
@@ -180,7 +185,7 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(arrow!.x).toBeGreaterThan(arrowStartX + 120);
 
     const missState = setup();
-    addEnemy(missState, 1000, 700);
+    addEnemy(missState, 1000, 850);
     basicHit(missState, 1, 'light');
     expect(missState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
     expect(missState.player.basicAttackCount).toBe(0);
@@ -189,6 +194,22 @@ describe('Lumi roster and Spirit Thread', () => {
     addEnemy(heavyState, 1000, 400);
     basicHit(heavyState, 0, 'heavy');
     expect(heavyState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
+  });
+
+  it('hits on contact at long range and pierces down the lane', () => {
+    const state = setup();
+    const near = addEnemy(state, 1000, 520, 1);
+    const far = addEnemy(state, 1000, 680, 1);
+    const neighbourLane = addEnemy(state, 1000, 560, 0);
+    basicHit(state, 1, 'light');
+    // No instant damage: the arrow still has to fly to its targets.
+    expect(near.hp).toBe(1000);
+    step(state, 0.5);
+    expect(near.hp).toBeLessThan(1000);
+    expect(far.hp).toBeLessThan(1000);
+    expect(neighbourLane.hp).toBe(1000);
+    expect(hasSpiritThread(near)).toBe(true);
+    expect(hasSpiritThread(far)).toBe(true);
   });
 });
 

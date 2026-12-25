@@ -320,6 +320,20 @@ export const SPIRIT_THREAD = {
   bloomEnergy: 3,
 } as const;
 
+/**
+ * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
+ * pierce down the lane, and hit on contact out to roughly 490px (normal) /
+ * 550px (Trident fan) — about double her old hitscan range.
+ */
+export const SPIRIT_ARROW = {
+  speed: 1050,
+  duration: 0.36,
+  tridentDuration: 0.42,
+  spawnOffset: 30,
+  contactAhead: 82,
+  contactBehind: 60,
+} as const;
+
 export const GLACIAL_NOVA = {
   name: 'Glacial Nova (Shadow Burst)',
   key: 'E / K',
@@ -463,6 +477,15 @@ export const ZEKO_SKILL_ATLASES: Record<ZekoAtlasEffectKind, EffectAtlasDefiniti
 };
 
 export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefinition> = {
+  spiritArrow: {
+    asset: 'lumiSpiritArrow',
+    file: 'lumi-spirit-arrow-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
   astralPierce: {
     asset: 'lumiAstralPierce',
     file: 'lumi-astral-pierce-atlas.webp',

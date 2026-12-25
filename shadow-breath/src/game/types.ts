@@ -29,8 +29,8 @@ export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
 export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
 export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot' | 'spiritBloom';
-export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver';
-/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's spiritArrow/tridentShot/spiritBloom remain procedural. */
+export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow';
+/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's tridentShot/spiritBloom remain procedural. */
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
@@ -110,6 +110,11 @@ export interface SkillEffect {
   hit: boolean;
   pulse: number;
   hits: number[];
+  /** Contact damage for travelling projectiles (Lumi's basic arrows). */
+  damage?: number;
+  knockback?: number;
+  /** Enemy ids threaded when this projectile was loosed (snapshot for contact blooms). */
+  threadedIds?: number[];
 }
 
 export interface BossAttackState {

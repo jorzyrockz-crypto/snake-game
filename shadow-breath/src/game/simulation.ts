@@ -8,6 +8,7 @@ import {
   GLACIAL_NOVA,
   LUMI_SKILLS,
   SOLAR_INFERNO,
+  SPIRIT_ARROW,
   SPIRIT_THREAD,
   STORY_CHAPTERS,
   SAMURAI_BOSS_SKILLS,
@@ -523,60 +524,52 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
 function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
   const player = state.player;
   const character = CHARACTERS.lumi;
-  const range = kind === 'heavy' ? character.range + 42 : character.range + combo * 9;
   const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
   const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
-  // Snapshot thread state before the swing so a bloom's splash cannot chain-bloom
-  // another demon hit by this same arrow; cascades happen across separate hits.
-  const targets = state.enemies.filter((enemy) => {
+  // Lumi's arrows are true projectiles now: they loose from her bow, travel down
+  // the lane, pierce, and hit on contact (see updateSkills). The reach below is
+  // the furthest a demon ahead of her can be struck by this arrow.
+  const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;
+  const inPath = state.enemies.filter((enemy) => {
     if (enemy.dead) return false;
     const dx = (enemy.x - player.x) * player.facing;
-    return dx > -24 && dx < range && Math.abs(enemy.lane - player.lane) < laneWindow;
+    return dx > -24 && dx < reach && Math.abs(enemy.lane - player.lane) < laneWindow;
   });
-  const wasThreadedById = new Map(targets.map((enemy) => [enemy.id, hasSpiritThread(enemy)]));
-  let hitAny = false;
-  targets.forEach((enemy) => {
-    if (enemy.dead) return;
-    damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
-    hitAny = true;
-    lumiThreadOrBloom(state, enemy, wasThreadedById.get(enemy.id) ?? false);
-  });
+  // Snapshot thread state when the arrow is loosed so a bloom's splash cannot
+  // chain-bloom another demon struck by this same arrow.
+  const threadedIds = inPath.filter((enemy) => hasSpiritThread(enemy)).map((enemy) => enemy.id);
+
   // Ethereal passive: every fourth landed Spirit Arrow becomes a Trident Shot.
-  // Every swing looses a visible arrow, even when it misses; damage above stays
-  // hitscan so existing timing/balance is unchanged.
+  // An arrow with a demon in its path will land, so it counts toward the cycle.
   let tridentReady = false;
-  if (hitAny && kind === 'light') {
+  if (kind === 'light' && inPath.length > 0) {
     player.basicAttackCount += 1;
     tridentReady = player.basicAttackCount % 4 === 0;
   }
+
+  if (tridentReady) {
+    const fanReach = SPIRIT_ARROW.spawnOffset
+      + SPIRIT_ARROW.speed * SPIRIT_ARROW.tridentDuration + SPIRIT_ARROW.contactAhead;
+    const fanThreadedIds = state.enemies
+      .filter((enemy) => {
+        if (enemy.dead || !hasSpiritThread(enemy)) return false;
+        const dx = (enemy.x - player.x) * player.facing;
+        // The narrow fan covers the neighbouring lanes as well as Lumi's own.
+        return dx > -24 && dx < fanReach && Math.abs(enemy.lane - player.lane) < 1.15;
+      })
+      .map((enemy) => enemy.id);
+    addSkillEffect(
+      state, 'tridentShot', player.x + player.facing * SPIRIT_ARROW.spawnOffset, player.lane,
+      player.facing, SPIRIT_ARROW.tridentDuration, 0, true, [], character.damage * 1.2, 10, fanThreadedIds,
+    );
+    floatText(state, player.x + player.facing * 80, groundY(player.lane) - 130, 'Trident Shot!', '#8be9e2');
+    return;
+  }
+
   addSkillEffect(
-    state,
-    tridentReady ? 'tridentShot' : 'spiritArrow',
-    player.x + player.facing * 30,
-    player.lane,
-    player.facing,
-    tridentReady ? 0.45 : 0.4,
-    0,
-    true,
+    state, 'spiritArrow', player.x + player.facing * SPIRIT_ARROW.spawnOffset, player.lane,
+    player.facing, SPIRIT_ARROW.duration, 0, true, [], damage, kind === 'heavy' ? 14 : 9, threadedIds,
   );
-  if (!tridentReady) return;
-  floatText(state, player.x + player.facing * 80, groundY(player.lane) - 130, 'Trident Shot!', '#8be9e2');
-  const fanTargets = state.enemies.filter((enemy) => {
-    if (enemy.dead) return false;
-    const dx = (enemy.x - player.x) * player.facing;
-    // The narrow fan covers the neighbouring lanes as well as Lumi's own.
-    return dx > -24 && dx < range + 50 && Math.abs(enemy.lane - player.lane) < 1.15;
-  });
-  const fanThreadedById = new Map(fanTargets.map((enemy) => [enemy.id, hasSpiritThread(enemy)]));
-  fanTargets.forEach((enemy) => {
-    if (enemy.dead) return;
-    const wasThreaded = fanThreadedById.get(enemy.id) ?? false;
-    damageEnemy(state, enemy, character.damage * 1.2, player.facing, true, 10);
-    if (enemy.dead) return;
-    if (wasThreaded) detonateBloom(state, enemy, player.facing);
-    // Trident arrows plant fresh threads even on a demon that just bloomed.
-    if (!enemy.dead) applySpiritThread(state, enemy);
-  });
 }
 
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
@@ -772,8 +765,11 @@ function addSkillEffect(
   delay = 0,
   hit = false,
   hits: number[] = [],
+  damage?: number,
+  knockback?: number,
+  threadedIds?: number[],
 ): void {
-  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits });
+  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds });
 }
 
 function triggerSkill(state: GameState, skill: SkillId): void {
@@ -1062,8 +1058,31 @@ function updateSkills(state: GameState, dt: number): void {
         }
       });
     } else if (effect.kind === 'spiritArrow' || effect.kind === 'tridentShot') {
-      // Visible travelling shot for Lumi's basic attacks (damage is hitscan in basicHit).
-      effect.x += effect.facing * 980 * dt;
+      // Lumi's basic arrows are travelling projectiles: pierce down the lane and
+      // hit on contact. Thread state comes from the loosed-time snapshot so one
+      // arrow cannot chain-bloom demons struck by its own splash.
+      effect.x += effect.facing * SPIRIT_ARROW.speed * dt;
+      const isTrident = effect.kind === 'tridentShot';
+      const laneWindow = isTrident ? 1.15 : 0.62;
+      const damage = effect.damage ?? (isTrident ? CHARACTERS.lumi.damage * 1.2 : CHARACTERS.lumi.damage + 4);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx <= -SPIRIT_ARROW.contactBehind || dx >= SPIRIT_ARROW.contactAhead
+          || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
+        effect.hits.push(enemy.id);
+        const wasThreaded = effect.threadedIds?.includes(enemy.id) ?? hasSpiritThread(enemy);
+        damageEnemy(state, enemy, damage, effect.facing, true, effect.knockback ?? 9);
+        if (enemy.dead) return;
+        if (isTrident) {
+          if (wasThreaded) detonateBloom(state, enemy, effect.facing);
+          // Trident arrows plant fresh threads even on a demon that just bloomed.
+          if (!enemy.dead) applySpiritThread(state, enemy);
+        } else {
+          lumiThreadOrBloom(state, enemy, wasThreaded);
+        }
+        burst(state, enemy.x, groundY(enemy.lane) - 55, '#8be9e2', 6, 110);
+      });
     } else if (effect.kind === 'spiritBloomBarrage') {
       // Fixed targeted zone: ticks slow, damage, and bloom any marked demons inside it.
       effect.pulse -= dt;
