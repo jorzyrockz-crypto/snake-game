@@ -89,9 +89,9 @@ describe('Theo roster and Pebble companion', () => {
     expect(HERO_SKILL_IDS.theo).toEqual(['spiritFistBarrage', 'seismicCounter', 'earthAegis']);
     expect(BASIC_ATTACK_NAMES.theo).toBe('Spirit-Fist Combo');
     expect(ATLASES.theo).toMatchObject({
-      file: 'theo-spirit-fist-spritesheet.webp', width: 2048, height: 2048, cellSize: 512,
+      file: 'theo-spirit-fist-spritesheet-v2.webp', width: 2048, height: 2048, cellSize: 512,
     });
-    expect(PEBBLE_PET).toMatchObject({ asset: 'pebblePet', file: 'theo-pebble-pet-atlas.webp', width: 2048 });
+    expect(PEBBLE_PET).toMatchObject({ asset: 'pebblePet', file: 'theo-pebble-pet-atlas-v2.webp', width: 2048 });
     expect(isTheoSkill('spiritFistBarrage')).toBe(true);
     expect(isTheoSkill('frostCrescent')).toBe(false);
     expect(SKILL_DEFINITIONS.spiritFistBarrage.name).toBe('Spirit Fist Barrage');

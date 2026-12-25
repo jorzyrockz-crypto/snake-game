@@ -4,7 +4,7 @@
 // on the same PetState entity, update loop, and renderer without new code.
 //
 // Adaptations from the design stub to this codebase:
-// - atlas.path uses the shipped atlas filename (theo-pebble-pet-atlas.webp),
+// - atlas.path uses the shipped atlas filename (theo-pebble-pet-atlas-v2.webp),
 //   matching the PEBBLE_PET registry entry in config.ts used by the loader.
 // - assist damage is damageMultiplier × the bonded hero's basic damage
 //   (0.35 × Theo's 19 = 7), spawn timing is assistAnimSec/spawnDelaySec.
@@ -90,7 +90,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       radiusPx: 120,
     },
     atlas: {
-      path: 'theo-pebble-pet-atlas.webp',
+      path: 'theo-pebble-pet-atlas-v2.webp',
       grid: { cols: 4, rows: 4 },
       rows: {
         idle: 0,

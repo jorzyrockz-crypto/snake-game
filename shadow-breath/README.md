@@ -81,8 +81,8 @@ Verified source assets in `public/resources/`:
 | `ren-flame-striker-spritesheet-v3.webp` | 2048×2048, RGBA WebP | Supplied Ren sheet with near-white specular/flame-core pixels warmed to saturated gold/cream and every frame shifted onto a common ground baseline (feet normalized to ~96% cell height); 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `zeko-thunder-spark-spritesheet-v3.webp` | 2048×2048, transparent WebP | Supplied transparent-PNG Zeko sheet (clean alpha, no bright halo) with feet normalized to ~97% cell height; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `lumi-spirit-weaver-spritesheet.webp` | 2048×2048, transparent lossless WebP | Supplied Lumi sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
-| `theo-spirit-fist-spritesheet.webp` | 2048×2048, transparent WebP | Supplied Theo sheet; 4×4 grid; 512px cells; idle stance / run leap / spirit-fist punches / raise-and-slam rows 0/1/2/3; black keyed to transparency with feet normalized |
-| `theo-pebble-pet-atlas.webp` | 2048×2048, transparent WebP | Pebble pet sheet; 4×4 grid; 512px cells; idle bob / follow zip / assist toss / sync awakening rows 0/1/2/3; drawn at ~52% hero size |
+| `theo-spirit-fist-spritesheet-v2.webp` | 2048×2048, transparent WebP | Supplied Theo sheet rebuilt from its real alpha channel (v2 — the v1 brightness-keyed build baked the sheet's grey matte in as opaque boxes); 4×4 grid; 512px cells; idle stance / run leap / spirit-fist punches / raise-and-slam rows 0/1/2/3; feet normalized |
+| `theo-pebble-pet-atlas-v2.webp` | 2048×2048, transparent WebP | Pebble pet sheet rebuilt from its real alpha channel (v2, same matte fix); 4×4 grid; 512px cells; idle bob / follow zip / assist toss / sync awakening rows 0/1/2/3; drawn at 42% hero scale |
 | `theo-spirit-fist-barrage-atlas.webp` | 2048×2048, transparent WebP | Theo S1 Spirit Fist Barrage VFX; 16 frames; 512px cells |
 | `theo-seismic-counter-atlas.webp` | 2048×2048, transparent WebP | Theo S2 Seismic Counter slam VFX; 16 frames; 512px cells |
 | `theo-earth-aegis-atlas.webp` | 2048×2048, transparent WebP | Theo S3 Earth-Spirit Aegis VFX; 16 frames; 512px cells |
@@ -104,7 +104,7 @@ Verified source assets in `public/resources/`:
 | `boss-2-asura-tempest-atlas.webp` | 2048×2048, transparent WebP | Asura S4 Ash Tempest VFX; 16 frames; 512px cells |
 | `boss-2-asura-shatter-atlas.webp` | 2048×2048, transparent WebP | Asura S5 Titan's Shatter VFX; 16 frames; 512px cells |
 | `boss-2-asura-cataclysm-atlas.webp` | 2048×2048, transparent WebP | Asura S6 Thousand-Arm Cataclysm VFX; 16 frames; 512px cells |
-| `boss-3-dragon-oni-atlas.webp` | 2048×2048, transparent WebP | Boss 3 Dragon-Oni; 4×4 grid (stance · Shadow-Glaive lunge · draconic maw/dive · storm eruption/vortex/roar/kneel); 512px cells |
+| `boss-3-dragon-oni-atlas-v2.webp` | 2048×2048, transparent WebP | Boss 3 Dragon-Oni; 4×4 grid (stance · Shadow-Glaive lunge · draconic maw/dive · storm eruption/vortex/roar/kneel); 512px cells |
 | `boss-3-dragon-oni-crescent-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S1 Shadow-Glaive Crescent VFX; 16 frames; 512px cells |
 | `boss-3-dragon-oni-maw-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S2 Draconic Maw Projection VFX; 16 frames; 512px cells |
 | `boss-3-dragon-oni-dive-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S3 Storm-Glaive Dive VFX; 16 frames; 512px cells |

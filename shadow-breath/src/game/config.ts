@@ -163,7 +163,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   theo: {
     asset: 'theo',
-    file: 'theo-spirit-fist-spritesheet.webp',
+    file: 'theo-spirit-fist-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -339,7 +339,7 @@ export const GOLEM_AWAKENING = { radius: 430, damage: 48, bossStun: 0.6, stun: 1
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
 export const PEBBLE_PET = {
   asset: 'pebblePet',
-  file: 'theo-pebble-pet-atlas.webp',
+  file: 'theo-pebble-pet-atlas-v2.webp',
   width: 2048,
   height: 2048,
   columns: 4,
@@ -988,7 +988,7 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   },
   dragononi: {
     asset: 'boss3DragonOni',
-    file: 'boss-3-dragon-oni-atlas.webp',
+    file: 'boss-3-dragon-oni-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,

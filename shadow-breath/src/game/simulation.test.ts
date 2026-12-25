@@ -1289,7 +1289,7 @@ describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
     Object.values(DRAGON_ONI_BOSS_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });
-    expect(BOSS_ATLASES.dragononi.file).toBe('boss-3-dragon-oni-atlas.webp');
+    expect(BOSS_ATLASES.dragononi.file).toBe('boss-3-dragon-oni-atlas-v2.webp');
     expect(Object.values(DRAGON_ONI_BOSS_SKILLS).map((skill) => skill.phase)).toEqual([1, 1, 1, 2, 2, 2]);
   });
 
