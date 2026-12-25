@@ -7,6 +7,7 @@ import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { HUD } from './HUD';
 import { TouchControls } from './TouchControls';
+import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 
 interface BattleScreenProps {
   char: CharacterId;
@@ -38,6 +39,10 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const [toast, setToast] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
+  const [pendingStage, setPendingStage] = useState<number | null>(null);
+  const prevStageRef = useRef(1);
+  const pendingRef = useRef(false);
+  const prefetchedStageRef = useRef(0);
   const stageName = stageContentFor(snapshot.stage).name;
   const basicName = BASIC_ATTACK_NAMES[char];
   const ultimateName = CHARACTERS[char].ultimate.replace(' (Shadow Burst)', '');
@@ -89,6 +94,46 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
     };
   }, [assets, audio, char, mode, onRunEnd, showToast, attempt]);
 
+  // Stage loading screen: when the simulation advances chapter/wave, pause
+  // and show the next stage's loading screen (see StageLoadingScreen).
+  useEffect(() => {
+    const previous = prevStageRef.current;
+    prevStageRef.current = snapshot.stage;
+    if (snapshot.stage > previous && !result && !pendingRef.current) {
+      pendingRef.current = true;
+      setPendingStage(snapshot.stage);
+      runtimeRef.current?.setPaused(true);
+    }
+  }, [snapshot.stage, result]);
+
+  // Prefetch (decode) the next stage's art while this stage's boss is alive,
+  // so the transition screen is usually ready the moment the boss falls.
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime || result || pendingStage !== null) return;
+    if (runtime.state.bossSpawned && !runtime.state.bossDefeated && prefetchedStageRef.current !== snapshot.stage) {
+      prefetchedStageRef.current = snapshot.stage;
+      void assets.ensureDecoded(stageDecodeEntries(snapshot.stage + 1));
+    }
+  }, [assets, pendingStage, result, snapshot]);
+
+  useEffect(() => {
+    prevStageRef.current = 1;
+    prefetchedStageRef.current = 0;
+    pendingRef.current = false;
+    setPendingStage(null);
+  }, [attempt, char, mode]);
+
+  const enterStage = () => {
+    pendingRef.current = false;
+    setPendingStage(null);
+    const runtime = runtimeRef.current;
+    if (runtime) {
+      runtime.state.bannerTime = 0;
+      runtime.setPaused(false);
+    }
+  };
+
   const retry = () => {
     setResult(null);
     setPaused(false);
@@ -135,6 +180,9 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
           </div>
         </div>
       </div>
+      {pendingStage !== null && (
+        <StageLoadingScreen stage={pendingStage} mode={mode} char={char} assets={assets} onEnter={enterStage} />
+      )}
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
         <div className="status-text"><strong>J</strong> {basicName}{HERO_SKILL_IDS[char].map((skill) => <span key={skill}> · <strong>{SKILL_DEFINITIONS[skill].key}</strong> {SKILL_DEFINITIONS[skill].name}</span>)} · <strong>E / K</strong> {ultimateName}</div>
         <div className="keyboard-help"><span><b>A D</b> move</span><span><b>W S</b> lane</span><span><b>Space</b> jump</span><span><b>J</b> {basicName}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {ultimateName}</span><span><b>Shift</b> dash</span></div>

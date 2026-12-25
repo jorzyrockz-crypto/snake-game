@@ -89,3 +89,32 @@
 }
 @media(orientation:portrait){.battle-screen.touch-mode .hud{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-screen.touch-mode .skill-bar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:761px){.battle-screen .touch-controls{left:16px;right:16px;bottom:16px;gap:14px}.battle-screen .touch-controls .move-pad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px)}.battle-screen .touch-controls .move-pad button{min-width:46px;min-height:46px}.battle-screen .touch-controls .action-pad button{min-height:42px;font-size:10px}}
+
+/* Stage loading screen (docs/STAGE_LOADING_SCREEN_PLAN.md) */
+.stage-loading{position:fixed;inset:0;z-index:60;overflow:hidden;background:#070b13;color:var(--text);cursor:pointer}
+.stage-loading-bg{position:absolute;inset:-4%;background-size:cover;background-position:center;animation:stage-kenburns 14s ease-out both}
+@keyframes stage-kenburns{from{transform:scale(1)}to{transform:scale(1.08)}}
+.stage-loading-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.78),rgba(5,10,20,.48) 45%,rgba(5,10,20,.94))}
+.stage-loading-inner{position:relative;z-index:1;height:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:18px;width:min(1180px,100%);margin:0 auto;padding:clamp(18px,4vh,42px) 20px clamp(20px,4vh,42px)}
+.stage-loading-head{text-align:center;animation:appear .45s ease both}
+.stage-loading-eyebrow{font-size:clamp(10px,1.6vw,13px);font-weight:800;letter-spacing:5px;text-transform:uppercase;color:var(--stage-accent,var(--gold))}
+.stage-loading-title{font-family:Georgia,serif;font-weight:500;font-size:clamp(34px,6vw,64px);line-height:1.02;margin:10px 0 8px;text-shadow:0 4px 0 rgba(0,0,0,.45),0 0 34px rgba(141,231,255,.25)}
+.stage-loading-subtitle{font-size:clamp(12px,1.8vw,16px);color:#cfe3f5;font-style:italic}
+.stage-loading-versus{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;width:min(980px,100%)}
+.stage-loading-panel{position:relative;border:1px solid var(--line);border-radius:18px;background:var(--panel2);box-shadow:var(--shadow);padding:22px 14px 14px;text-align:center;animation:appear .45s ease both}
+.stage-loading-boss-panel{border-color:var(--stage-accent,var(--line));box-shadow:0 0 0 1px var(--stage-accent,var(--line)),var(--shadow)}
+.stage-loading-badge{position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#ffe9ad,#f6d58a);color:#191106;font-size:9px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;padding:4px 8px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.stage-loading-boss-canvas{display:block;width:min(300px,100%);height:auto;aspect-ratio:1;margin:0 auto}
+.stage-loading-hunter-canvas{display:block;width:min(220px,100%);height:auto;aspect-ratio:1;margin:0 auto}
+.stage-loading-panel-name{font-family:Georgia,serif;font-size:22px;line-height:1.15;margin-top:8px}
+.stage-loading-panel-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.stage-loading-vs{font-family:Georgia,serif;font-size:30px;font-style:italic;color:var(--gold);text-shadow:0 0 22px rgba(246,213,138,.45)}
+.stage-loading-ahead{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 14px;animation:appear .45s ease both}
+.stage-loading-ahead-label{font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted)}
+.stage-loading-chips{display:inline-flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.stage-loading-chip{display:inline-flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;color:#c4d1e1}
+.stage-loading-chip canvas{width:56px;height:56px}
+.stage-loading-bottom{margin-top:auto}
+.stage-loading-bar>i{background:linear-gradient(90deg,var(--stage-accent,var(--gold)),var(--ice))}
+@media(max-width:760px){.stage-loading-versus{grid-template-columns:1fr;gap:10px}.stage-loading-vs{text-align:center}.stage-loading-inner{padding:20px 14px 24px}}
+@media(prefers-reduced-motion:reduce){.stage-loading-bg{animation:none}.stage-loading-panel,.stage-loading-head,.stage-loading-ahead{animation:none}}

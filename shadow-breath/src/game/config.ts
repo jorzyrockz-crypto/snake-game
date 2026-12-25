@@ -716,12 +716,78 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
  * Survival cycles through these six presentations as its waves increase.
  */
 export const STAGE_DEFINITIONS: StageDefinition[] = [
-  { stage: 1, name: 'Cherry Blossom Shrine', backdrop: 'shrine', boss: 'samurai' },
-  { stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno' },
-  { stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true },
+  {
+    stage: 1, name: 'Cherry Blossom Shrine', backdrop: 'shrine', boss: 'samurai',
+    subtitle: 'Petals fall. The guardian wakes.',
+    bossTitle: 'Corrupted Shrine Guardian',
+    bossThreat: 'Parry the charge. Respect the slam.',
+    accent: '#f9a8d4',
+    tips: [
+      'Heavy-strike (L) the samurai’s charge to parry it and break his assault.',
+      'Stand in glowing safe zones when the shrine shatters. The floor is not lava. It’s worse.',
+      'Red ground warnings mean move — a lane over, a beat early.',
+    ],
+  },
+  {
+    stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno',
+    subtitle: 'Where the shrine’s fire learned to hunt.',
+    bossTitle: 'Inferno Warden',
+    bossThreat: 'Burn rotations punish greed.',
+    accent: '#fb923c',
+    tips: [
+      'Four-sword spins leave a safe pocket behind him — step through, don’t back off.',
+      'Burning ground is a suggestion to leave, immediately.',
+      'Armored demons shrug off light hits — heavy strikes or burn them down.',
+    ],
+  },
+  {
+    stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The trees repeat your last mistake.',
+    bossTitle: 'Demon Overlord',
+    bossThreat: 'Every echo hits twice.',
+    accent: '#5eead4',
+    tips: [
+      'Armored demons shrug off light hits — heavy strikes or burn them down.',
+      'Save your Shadow Burst (E/K) for the boss’s final quarter.',
+      'A full Shadow Gauge is wasted potential. Spend it before the boss does.',
+    ],
+  },
+  {
+    stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The dark has wings here.',
+    bossTitle: 'Winged Shadow Sovereign',
+    bossThreat: 'Telegraphs first, talons second.',
+    accent: '#c084fc',
+    tips: [
+      'Watch the wing flash — winged demons dive across two lanes at once.',
+      'Stay moving; a still hunter is a marked hunter.',
+      'Dash (Shift) grants brief invulnerability — slip through telegraphs, not into them.',
+    ],
+  },
+  {
+    stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'Harvest season never ends.',
+    bossTitle: 'Teal Reaper',
+    bossThreat: 'It reaps where you linger.',
+    accent: '#2dd4bf',
+    tips: [
+      'Reapers sweep the lane they mark — camp a lane and you get harvested.',
+      'Chain your crowd control: freeze, stun, and detonate in one window.',
+      'XP levels heal your power curve. Greed a kill, but not a grave.',
+    ],
+  },
+  {
+    stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The first shadow. The last door.',
+    bossTitle: 'Demon Overlord',
+    bossThreat: 'Everything you learned. Faster.',
+    accent: '#fb7185',
+    tips: [
+      'Final chapter: every elite archetype is unlocked. Rotate your skills.',
+      'Stun and freeze windows are damage windows — commit everything.',
+      'Pace your ultimate for the phase break, not the entrance.',
+    ],
+  },
 ];
 
 export function stageContentFor(stage: number): StageDefinition {

@@ -221,6 +221,10 @@ describe('stage boss encounters', () => {
     expect(state.chapter).toBe(1);
   });
 
+  it('gives every stage loading-screen copy (subtitle, boss title/threat, accent, tips)', () => {
+    expect(STAGE_DEFINITIONS.every((stage) => stage.subtitle && stage.bossTitle && stage.bossThreat && stage.accent && (stage.tips?.length ?? 0) > 0)).toBe(true);
+  });
+
   it('throttles adds to 2 alive / 2.0s while the Stage 1 boss lives (SB_Stage1)', () => {
     const state = setup();
     state.kills = bossTriggerForState(state);
