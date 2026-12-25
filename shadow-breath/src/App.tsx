@@ -93,7 +93,7 @@ export default function App() {
     <div id="app">
       <header className="topbar">
         <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>
-        <button id="muteBtn" className="icon-btn" type="button" aria-label="Toggle sound" onClick={toggleMute}>{save.muted ? 'Sound off' : 'Sound on'}</button>
+        <button id="muteBtn" className="icon-btn" type="button" aria-label="Toggle sound" onClick={toggleMute}>{save.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
       </header>
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>

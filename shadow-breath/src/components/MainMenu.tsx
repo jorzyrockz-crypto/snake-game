@@ -16,16 +16,20 @@ interface MainMenuProps {
 
 export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, onResetSave }: MainMenuProps) {
   const heroStyle = {
-    backgroundImage: `linear-gradient(90deg,rgba(5,10,20,.93),rgba(5,10,20,.42),rgba(5,10,20,.72)),url("${assetUrl('forest-stage.webp')}")`,
+    backgroundImage: `linear-gradient(90deg,rgba(5,8,15,.97) 0%,rgba(5,8,15,.88) 36%,rgba(5,8,15,.38) 58%,rgba(5,8,15,.62) 100%),url("${assetUrl('splash-screen.webp')}")`,
+    backgroundSize: 'cover',
+    backgroundPosition: '65% 24%',
   } as CSSProperties;
 
   return (
     <section className="screen" id="menuScreen">
       <div className="hero" style={heroStyle}>
-        <div className="eyebrow">A four-hunter action RPG</div>
-        <h1>Shadow Breath <span>Demon Hunter</span></h1>
-        <p>Step into a world where the shadows are waking. Choose your hunter, chain your signature attacks, and unleash an ultimate before the demons close in.</p>
-        <div className="hero-tag">◆ Roster: Yuki · Ren · Zeko · Lumi</div>
+        <div className="hero-copy">
+          <div className="eyebrow">A four-hunter action RPG</div>
+          <h1>Shadow Breath <span>Demon Hunter</span></h1>
+          <p>Step into a world where the shadows are waking. Choose your hunter, chain your signature attacks, and unleash an ultimate before the demons close in.</p>
+          <div className="hero-tag">✦ Roster: Yuki · Ren · Zeko · Lumi</div>
+        </div>
       </div>
 
       <div className="menu-grid">
