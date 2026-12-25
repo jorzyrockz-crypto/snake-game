@@ -1,4 +1,4 @@
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -63,7 +63,8 @@ export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
 export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
 export type LumiSkill = 'astralPierce' | 'spiritBloomBarrage' | 'faerieWard';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill;
+export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -72,7 +73,8 @@ export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' |
 export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot';
 /** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's spiritBloom remains procedural. */
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind;
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind;
+export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export interface CharacterConfig {
@@ -91,6 +93,8 @@ export interface CharacterConfig {
   ultimate: string;
   description: string;
   skillDescription: string;
+  /** Companion pet id (Theo ships with Pebble); other heroes leave this null until the universal pet system. */
+  petId?: string | null;
 }
 
 export interface SkillDefinition {
@@ -236,6 +240,14 @@ export interface PlayerState {
   astralPierceCd: number;
   spiritBloomBarrageCd: number;
   faerieWardCd: number;
+  spiritFistBarrageCd: number;
+  seismicCounterCd: number;
+  earthAegisCd: number;
+  /** Theo's Seismic Counter brace window (seconds remaining). */
+  guardTimer: number;
+  /** Theo's Earth-Spirit Aegis shield pool (absorbs damage before HP). */
+  aegisShield: number;
+  aegisTimer: number;
   /** Lumi's between-shots Spirit Arrow cooldown. */
   arrowCd: number;
   /** Lumi's Astral Pierce starlight trail: bonus movement while this timer runs. */
@@ -285,6 +297,8 @@ export interface EnemyStateData {
   staticTimer?: number;
   /** Lumi's Spirit Thread: remaining seconds while the enemy is threaded (0/absent = none). */
   threadTimer?: number;
+  /** Pebble's Earth Mark: Theo's next hit on this enemy deals bonus damage, then consumes it. */
+  earthMark?: number;
   stun?: number;
   dead: boolean;
 }
@@ -368,6 +382,24 @@ export interface GameState {
   /** True once the current stage's boss has fallen; the sim freezes until advanceStage(). */
   stageCleared: boolean;
   player: PlayerState;
+  /** Theo's companion pet entity (Pebble); null for every other hero. */
+  pet: PetState | null;
+}
+
+export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';
+
+/** Lightweight companion entity managed inside GameState (Theo's Pebble). */
+export interface PetState {
+  id: string;
+  x: number;
+  lane: number;
+  state: PetStateKind;
+  /** Seconds until Pebble's next assist pebble-toss. */
+  assistCd: number;
+  /** Seconds left in the assist toss pose. */
+  assistTimer: number;
+  /** Seconds left in the sync glow (S3 / counter / ultimate resonance). */
+  syncTimer: number;
 }
 
 export interface InputState {

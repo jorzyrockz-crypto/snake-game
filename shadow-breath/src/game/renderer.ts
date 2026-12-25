@@ -8,6 +8,8 @@ import {
   GAME_HEIGHT,
   GAME_WIDTH,
   HERO_RENDER_SIZE,
+  SEISMIC_COUNTER,
+  GOLEM_AWAKENING,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
@@ -34,6 +36,7 @@ import type {
   EffectAtlasDefinition,
   EnemyStateData,
   EnemyKind,
+  SkillEffect,
   GameState,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
@@ -435,10 +438,194 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
   }
 }
 
+
+function drawTheoSkillEffect(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  effect: SkillEffect,
+  local: number,
+): void {
+  const progress = clamp(local / effect.duration, 0, 1);
+  const fade = clamp(Math.min(local * 10, (effect.duration - local) * 3), 0, 1);
+  const ground = groundY(effect.lane);
+  ctx.save();
+  ctx.translate(effect.x, ground);
+  ctx.scale(effect.facing, 1);
+
+  const stoneFist = (x: number, y: number, r: number, alpha: number): void => {
+    ctx.save();
+    ctx.globalAlpha = fade * alpha;
+    ctx.translate(x, y);
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#93a89b';
+    ctx.strokeStyle = '#065f46';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.82, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#aebfa9';
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.arc(i * r * 0.42, -r * 0.55, r * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#6ee7b7';
+    ctx.beginPath();
+    ctx.arc(0, r * 0.08, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (effect.kind === 'spiritFistBarrage') {
+    const beat = (local * 6.7) % 2;
+    const extA = beat < 1 ? beat * 170 : (2 - beat) * 170;
+    const extB = 170 - extA;
+    ctx.fillStyle = 'rgba(52,211,153,.35)';
+    ctx.beginPath(); ctx.ellipse(60 + extA * 0.5, -92, 60 + extA * 0.5, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(60 + extB * 0.5, -52, 60 + extB * 0.5, 13, 0, 0, Math.PI * 2); ctx.fill();
+    stoneFist(46 + extA, -92, 27, 1);
+    stoneFist(46 + extB, -52, 27, 0.92);
+  } else if (effect.kind === 'spiritEcho') {
+    ctx.save();
+    ctx.globalAlpha = fade * (1 - progress * 0.4);
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(30, -65, 150, -1.25, 1.25); ctx.stroke();
+    ctx.strokeStyle = '#d1fae5';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(30, -65, 118, -1.1, 1.1); ctx.stroke();
+    ctx.restore();
+  } else if (effect.kind === 'seismicCounter') {
+    if ((effect.damage ?? 0) > 0) {
+      const radius = SEISMIC_COUNTER.radius * (0.35 + progress * 0.65);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = '#34d399';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#a7f3d0';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 7; i += 1) {
+        const angle = (i / 7) * Math.PI * 2 + 0.4;
+        const len = radius * (0.55 + ((i * 37) % 10) / 22);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * radius * 0.3, Math.sin(angle) * radius * 0.1);
+        ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len * 0.3);
+        ctx.lineTo(Math.cos(angle) * len * 1.12, Math.sin(angle) * len * 0.34 + 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const hop = Math.sin(progress * Math.PI);
+      stoneFist(-70, -10 - hop * 42, 20, 0.95);
+      stoneFist(80, -8 - hop * 30, 17, 0.9);
+    } else {
+      ctx.save();
+      ctx.globalAlpha = fade * 0.9;
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(12, -60, 46, -1.2, 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 44, 13, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (effect.kind === 'earthAegis') {
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(0, -58);
+    ctx.strokeStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 3.5;
+    const ringR = 58 + progress * 26;
+    ctx.beginPath(); ctx.ellipse(0, 0, ringR, ringR * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#93a89b';
+    for (let i = 0; i < 4; i += 1) {
+      const a = state.elapsed * 3.2 + (i * Math.PI * 2) / 4;
+      const sx = Math.cos(a) * ringR;
+      const sy = Math.sin(a) * ringR * 0.58;
+      ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (effect.kind === 'golemAwakening') {
+    const drop = clamp(local / 0.28, 0, 1);
+    const ease = drop * drop;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    for (let ring = 0; ring < 2; ring += 1) {
+      const rp = clamp(progress * 1.4 - ring * 0.28, 0, 1);
+      const radius = GOLEM_AWAKENING.radius * (0.3 + rp * 0.7);
+      ctx.lineWidth = 6 - ring * 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = '#065f46';
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 9; i += 1) {
+      const angle = (i / 9) * Math.PI * 2 + 0.3;
+      const len = GOLEM_AWAKENING.radius * 0.72 * (0.5 + ((i * 53) % 10) / 18);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * 40, Math.sin(angle) * 12);
+      ctx.lineTo(Math.cos(angle) * len * 0.6, Math.sin(angle) * len * 0.18);
+      ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len * 0.3 + 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+    stoneFist(-95, -420 + ease * 330, 52, 1);
+    stoneFist(95, -420 + ease * 330, 52, 1);
+  } else if (effect.kind === 'pebbleStone') {
+    ctx.save();
+    ctx.translate(0, -84);
+    ctx.fillStyle = 'rgba(52,211,153,.5)';
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.globalAlpha = fade * (0.5 - i * 0.12);
+      ctx.beginPath(); ctx.arc(-i * 26, Math.sin(i * 2.1) * 4, 9 - i * 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = fade;
+    ctx.rotate(local * 9);
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#93a89b';
+    ctx.strokeStyle = '#065f46';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = Math.cos(a) * 13;
+      const py = Math.sin(a) * 11;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#6ee7b7';
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
     if (local < 0 || local >= effect.duration) return;
+    // Theo's kit renders its jade stone-spirit effects procedurally.
+    if (effect.kind === 'spiritFistBarrage' || effect.kind === 'seismicCounter' || effect.kind === 'earthAegis'
+      || effect.kind === 'golemAwakening' || effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho') {
+      drawTheoSkillEffect(ctx, state, effect, local);
+      return;
+    }
     const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
@@ -937,6 +1124,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     row = atlas.rowMap.run;
     frame = Math.floor(state.elapsed * 10) % atlas.columns;
   }
+  // Theo braces behind crossed Spirit-Fists while Seismic Counter's window runs.
+  if (state.char === 'theo' && player.guardTimer > 0 && !player.attack) {
+    row = atlas.rowMap.idle;
+    frame = 1;
+  }
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
   if (image) {
@@ -983,6 +1175,116 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.stroke();
     ctx.restore();
   }
+
+  // Theo's brace glow and Earth-Spirit Aegis read as jade stone-spirit armor.
+  if (state.char === 'theo') {
+    const py = groundY(player.lane) - player.jump;
+    if (player.guardTimer > 0) {
+      ctx.save();
+      ctx.translate(player.x, py - 62);
+      ctx.scale(player.facing, 1);
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.globalAlpha = 0.5 + (player.guardTimer / SEISMIC_COUNTER.guardWindow) * 0.5;
+      ctx.beginPath(); ctx.arc(0, 0, 44, -1.2, 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(9, 0, 31, -1.1, 1.1); ctx.stroke();
+      ctx.restore();
+    }
+    if (player.aegisShield > 0) {
+      ctx.save();
+      ctx.translate(player.x, py - 58);
+      ctx.strokeStyle = '#34d399';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.8;
+      for (let i = 0; i < 5; i += 1) {
+        const a = state.elapsed * 2.4 + (i * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 53, 31, 0, a, a + 0.9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+
+function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const pet = state.pet;
+  if (!pet) return;
+  const size = HERO_RENDER_SIZE * 0.52;
+  const bob = Math.sin(state.elapsed * 2.6) * 5;
+  const ground = groundY(pet.lane);
+  const bottomY = ground - 44 + bob - state.player.jump * 0.45;
+  const row = pet.state === 'idle' ? 0 : pet.state === 'follow' ? 1 : pet.state === 'assist' ? 2 : 3;
+  let frame = 0;
+  if (pet.state === 'idle') frame = Math.floor(state.elapsed * 2) % 4;
+  else if (pet.state === 'follow') frame = Math.floor(state.elapsed * 10) % 4;
+  else if (pet.state === 'assist') frame = Math.min(3, Math.floor(clamp((0.45 - pet.assistTimer) / 0.45, 0, 1) * 4));
+  else frame = [2, 3][Math.floor(state.elapsed * 5) % 2];
+
+  // Soft contact shadow seats the hovering sprite in the lane.
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,20,14,.35)';
+  ctx.beginPath();
+  ctx.ellipse(pet.x, ground + 4, size * 0.3, size * 0.09, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (pet.state === 'sync') {
+    const glow = ctx.createRadialGradient(pet.x, bottomY - size * 0.5, 4, pet.x, bottomY - size * 0.5, size * 0.85);
+    glow.addColorStop(0, 'rgba(110,231,183,.5)');
+    glow.addColorStop(1, 'rgba(110,231,183,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(pet.x, bottomY - size * 0.5, size * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const image = usableImage(assets.get('pebblePet'), 2048, 2048);
+  ctx.save();
+  ctx.translate(pet.x, bottomY);
+  ctx.scale(state.player.facing, 1);
+  if (image) {
+    ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+  } else {
+    ctx.fillStyle = '#9db3a4';
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.45, size * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#06281c';
+    ctx.beginPath(); ctx.arc(-size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawEarthMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
+  ctx.save();
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead || (enemy.earthMark ?? 0) <= 0) return;
+    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 250 : 150);
+    ctx.save();
+    ctx.translate(enemy.x, y + Math.sin(state.elapsed * 5 + enemy.id) * 3);
+    ctx.rotate(state.elapsed * 4);
+    ctx.fillStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(0, 11);
+    ctx.lineTo(-8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
 }
 
 function drawSafeZone(ctx: CanvasRenderingContext2D, hazard: BossHazard): void {
@@ -2439,6 +2741,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
   drawPlayer(ctx, state, assets);
+  drawPet(ctx, state, assets);
+  drawEarthMarks(ctx, state);
   drawBossAttackLabel(ctx, state);
   drawEffects(ctx, state);
 

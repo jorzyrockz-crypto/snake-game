@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ATLASES,
+  BASIC_ATTACK_NAMES,
+  CHARACTERS,
+  EARTH_AEGIS,
+  GOLEM_AWAKENING,
+  HERO_SKILL_IDS,
+  PEBBLE_ASSIST,
+  PEBBLE_PET,
+  SKILL_DEFINITIONS,
+  THEO_SKILLS,
+  isTheoSkill,
+} from './config';
+import {
+  basicHit,
+  createGameState,
+  hudForState,
+  hurtPlayer,
+  spawnEnemy,
+  startSkill,
+  startUltimate,
+  updateGame,
+} from './simulation';
+import type { EnemyStateData, GameState, InputState } from './types';
+
+const idleInput: InputState = { left: false, right: false, up: false, down: false };
+
+function step(state: GameState, seconds: number): void {
+  const frames = Math.ceil(seconds / (1 / 60));
+  for (let i = 0; i < frames; i += 1) updateGame(state, 1 / 60, idleInput);
+}
+
+function setup(withPet = false): GameState {
+  const state = createGameState('theo', 'story');
+  state.spawnIn = 999;
+  state.enemies = [];
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  if (!withPet) state.pet = null; // isolate kit tests from Pebble's autonomous assists
+  else if (state.pet) {
+    state.pet.x = 222;
+    state.pet.lane = 1;
+  }
+  return state;
+}
+
+function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateData {
+  const enemy = spawnEnemy(state);
+  Object.assign(enemy, {
+    kind: 'demon',
+    x,
+    lane,
+    hp,
+    maxHp: hp,
+    speed: 0,
+    damage: 8,
+    attackCd: 999,
+    state: 'recover',
+    timer: 999,
+    slow: 0,
+    freeze: 0,
+    burn: 0,
+    burnTick: 0.5,
+    igniteStacks: 0,
+    staticStacks: 0,
+    staticTimer: 0,
+    stun: 0,
+    dead: false,
+  });
+  return enemy;
+}
+
+describe('Theo roster and Pebble companion', () => {
+  it('registers Theo as the fifth hunter with Pebble as his pet', () => {
+    expect(CHARACTERS.theo.name).toBe('Theo');
+    expect(CHARACTERS.theo.petId).toBe('pebble');
+    expect(CHARACTERS.theo.hp).toBeGreaterThan(CHARACTERS.ren.hp); // frontline brawler
+    expect(CHARACTERS.theo.range).toBeGreaterThan(CHARACTERS.zeko.range); // mid-reach fists
+    expect(CHARACTERS.theo.speed).toBeLessThan(CHARACTERS.zeko.speed);
+    expect(HERO_SKILL_IDS.theo).toEqual(['spiritFistBarrage', 'seismicCounter', 'earthAegis']);
+    expect(BASIC_ATTACK_NAMES.theo).toBe('Spirit-Fist Combo');
+    expect(ATLASES.theo).toMatchObject({
+      file: 'theo-spirit-fist-spritesheet.webp', width: 2048, height: 2048, cellSize: 512,
+    });
+    expect(PEBBLE_PET).toMatchObject({ asset: 'pebblePet', file: 'theo-pebble-pet-atlas.webp', width: 2048 });
+    expect(isTheoSkill('spiritFistBarrage')).toBe(true);
+    expect(isTheoSkill('frostCrescent')).toBe(false);
+    expect(SKILL_DEFINITIONS.spiritFistBarrage.name).toBe('Spirit Fist Barrage');
+    expect(THEO_SKILLS.seismicCounter.damage).toBe(30);
+  });
+
+  it('spawns Pebble only for Theo and zeroes his kit state', () => {
+    const state = createGameState('theo', 'story');
+    expect(state.pet?.id).toBe('pebble');
+    expect(state.player.hp).toBe(125);
+    expect(state.player.spiritFistBarrageCd).toBe(0);
+    expect(state.player.guardTimer).toBe(0);
+    expect(state.player.aegisShield).toBe(0);
+
+    const yuki = createGameState('yuki', 'story');
+    expect(yuki.pet).toBeNull();
+
+    const hud = hudForState(state);
+    expect(hud.skillCooldowns.spiritFistBarrage).toBe(0);
+    expect(hud.skillCooldowns.seismicCounter).toBe(0);
+    expect(hud.skillCooldowns.earthAegis).toBe(0);
+    expect(hud.ultimateName).toContain('Colossal Golem Awakening');
+  });
+
+  it('extends to a Spirit Echo on every third landed light attack', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 1000, 400);
+    basicHit(state, 0, 'light');
+    basicHit(state, 0, 'light');
+    expect(state.texts.some((text) => text.text.includes('Spirit Echo'))).toBe(false);
+    basicHit(state, 0, 'light');
+    expect(state.texts.some((text) => text.text.includes('Spirit Echo'))).toBe(true);
+    expect(enemy.stun).toBeGreaterThan(0); // light stagger
+    expect(enemy.hp).toBeLessThanOrEqual(1000 - 19 - 19 - 28.5);
+    expect(state.player.basicAttackCount).toBe(3);
+  });
+
+  it('pummels a forward cone with Spirit Fist Barrage and pushes the wave back', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 1000, 400);
+    expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
+    step(state, 1.3);
+    expect(enemy.hp).toBeLessThan(960);
+    expect(enemy.x).toBeGreaterThan(400); // driven back by the flurry
+  });
+
+  it('negates a hit inside the Seismic Counter window and slams back', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 1000, 380);
+    expect(startSkill(state, 'seismicCounter')).toBe(true);
+    step(state, 0.35); // cast window spent, brace is up
+    expect(state.player.guardTimer).toBeGreaterThan(0);
+    hurtPlayer(state, 25);
+    expect(state.player.hp).toBe(state.player.maxHp); // fully negated
+    expect(enemy.hp).toBeLessThan(1000);
+    expect(enemy.stun).toBeGreaterThan(0.5); // knocked down
+    expect(state.texts.some((text) => text.text.includes('SEISMIC COUNTER'))).toBe(true);
+    expect(state.player.guardTimer).toBe(0); // brace spent on the block
+  });
+
+  it('drinks damage into the Earth-Spirit Aegis before HP', () => {
+    const state = setup();
+    expect(startSkill(state, 'earthAegis')).toBe(true);
+    step(state, 0.25);
+    expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield);
+    hurtPlayer(state, 20);
+    expect(state.player.hp).toBe(state.player.maxHp);
+    expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield - 20);
+    hurtPlayer(state, 60); // drains the rest, overflow lands on HP
+    expect(state.player.aegisShield).toBe(0);
+    expect(state.player.hp).toBe(state.player.maxHp - 35);
+  });
+
+  it('pelts the nearest demon with spirit-stones and marks it for Theo', () => {
+    const state = setup(true);
+    const enemy = addEnemy(state, 1000, 430);
+    step(state, 1.8); // Pebble's first assist toss lands
+    expect(enemy.hp).toBeLessThan(1000);
+    expect(enemy.earthMark).toBeGreaterThan(0);
+
+    const hpBefore = enemy.hp;
+    basicHit(state, 0, 'light');
+    expect(hpBefore - enemy.hp).toBeCloseTo(CHARACTERS.theo.damage * 1.3, 5);
+    expect(enemy.earthMark).toBe(0); // the mark was spent on that hit
+    expect(PEBBLE_ASSIST.damage).toBe(7);
+  });
+
+  it('trails Theo\'s shoulder as he moves', () => {
+    const state = setup(true);
+    const startX = state.pet!.x;
+    const right: InputState = { left: false, right: true, up: false, down: false };
+    for (let i = 0; i < 36; i += 1) updateGame(state, 1 / 60, right);
+    expect(state.pet!.x).toBeGreaterThan(startX + 40);
+    expect(state.pet!.lane).toBeCloseTo(state.player.lane, 0);
+  });
+
+  it('crushes a wide radius with the Colossal Golem Awakening', () => {
+    const state = setup();
+    const near = addEnemy(state, 1000, 380);
+    const far = addEnemy(state, 1000, 850);
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 1.4);
+    expect(near.hp).toBeLessThanOrEqual(1000 - GOLEM_AWAKENING.damage);
+    expect(near.stun).toBeGreaterThan(0.5);
+    expect(far.hp).toBe(1000);
+    expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true);
+  });
+});

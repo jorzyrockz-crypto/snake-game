@@ -23,6 +23,12 @@ import {
   TEMPEST_FANG_OVERDRIVE,
   YUKI_SKILLS,
   ZEKO_SKILLS,
+  THEO_SKILLS,
+  EARTH_AEGIS,
+  SEISMIC_COUNTER,
+  GOLEM_AWAKENING,
+  PEBBLE_ASSIST,
+  isTheoSkill,
   isLumiSkill,
   isRenSkill,
   isYukiSkill,
@@ -138,6 +144,12 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       astralPierceCd: 0,
       spiritBloomBarrageCd: 0,
       faerieWardCd: 0,
+      spiritFistBarrageCd: 0,
+      seismicCounterCd: 0,
+      earthAegisCd: 0,
+      guardTimer: 0,
+      aegisShield: 0,
+      aegisTimer: 0,
       arrowCd: 0,
       starlightTimer: 0,
       momentum: 0,
@@ -146,6 +158,15 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       inv: 0,
       laneCd: 0,
     },
+    pet: char === 'theo' ? {
+      id: 'pebble',
+      x: 148,
+      lane: 1,
+      state: 'idle' as const,
+      assistCd: 1.2,
+      assistTimer: 0,
+      syncTimer: 0,
+    } : null,
   };
 }
 
@@ -199,6 +220,9 @@ export function hudForState(state: GameState): HudSnapshot {
       astralPierce: state.player.astralPierceCd,
       spiritBloomBarrage: state.player.spiritBloomBarrageCd,
       faerieWard: state.player.faerieWardCd,
+      spiritFistBarrage: state.player.spiritFistBarrageCd,
+      seismicCounter: state.player.seismicCounterCd,
+      earthAegis: state.player.earthAegisCd,
     },
     kills: state.kills,
     goal: goalForState(state),
@@ -295,6 +319,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'astralPierce') return player.astralPierceCd;
   if (skill === 'spiritBloomBarrage') return player.spiritBloomBarrageCd;
   if (skill === 'faerieWard') return player.faerieWardCd;
+  if (skill === 'spiritFistBarrage') return player.spiritFistBarrageCd;
+  if (skill === 'seismicCounter') return player.seismicCounterCd;
+  if (skill === 'earthAegis') return player.earthAegisCd;
   return player.cracklingBarrageCd;
 }
 
@@ -311,6 +338,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'astralPierce') player.astralPierceCd = value;
   else if (skill === 'spiritBloomBarrage') player.spiritBloomBarrageCd = value;
   else if (skill === 'faerieWard') player.faerieWardCd = value;
+  else if (skill === 'spiritFistBarrage') player.spiritFistBarrageCd = value;
+  else if (skill === 'seismicCounter') player.seismicCounterCd = value;
+  else if (skill === 'earthAegis') player.earthAegisCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -322,7 +352,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
       ? state.char === 'ren'
       : isZekoSkill(skill)
         ? state.char === 'zeko'
-        : isLumiSkill(skill) && state.char === 'lumi';
+        : (isLumiSkill(skill) && state.char === 'lumi')
+          || (isTheoSkill(skill) && state.char === 'theo');
   if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
@@ -351,6 +382,9 @@ export function startUltimate(state: GameState): boolean {
       : state.char === 'lumi'
         // The profile channels the Soul Weaver for about a second before releasing it.
         ? { time: 0, duration: 1.25, hitAt: 1.0, combo: 3, hit: false, kind: 'ultimate' }
+        : state.char === 'theo'
+          // Theo leaps high, then slams both Spirit-Fists down at the hit beat.
+          ? { time: 0, duration: 1.3, hitAt: 0.95, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
   return true;
 }
@@ -427,6 +461,11 @@ export function damageEnemy(
   let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
     : amount;
+  // Pebble's Earth Mark: Theo's next landed hit bites 30% deeper, then the mark is spent.
+  if (state.char === 'theo' && (enemy.earthMark ?? 0) > 0 && amount > 0) {
+    finalAmount *= 1.3;
+    enemy.earthMark = 0;
+  }
   // Asura's Titan's Shatter: the top two arms guard his front during the geyser casts.
   if (isAsuraBoss(enemy) && enemy.bossAttack?.kind === 'titansShatter') {
     const inFront = Math.sign(state.player.x - enemy.x) === enemy.bossAttack.facing;
@@ -651,7 +690,41 @@ function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   );
 }
 
+
+function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const character = CHARACTERS.theo;
+  // Spirit Echo: every third landed light attack extends the floating fists
+  // to true mid-melee reach for a heavier cleave with light stagger.
+  const echo = kind === 'light' && (player.basicAttackCount + 1) % 3 === 0;
+  const range = echo ? 222 : kind === 'heavy' ? character.range + 42 : character.range + combo * 10;
+  const baseDamage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 3;
+  const damage = echo ? baseDamage * 1.5 : baseDamage;
+  const laneWindow = kind === 'heavy' || echo ? 0.82 : 0.68;
+  let hitAny = false;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    damageEnemy(state, enemy, damage, player.facing, true, echo ? 20 : kind === 'heavy' ? 14 : 9);
+    hitAny = true;
+    if (!enemy.dead && echo) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? 0.15 : 0.3);
+    }
+  });
+  if (hitAny && kind === 'light') player.basicAttackCount += 1;
+  if (hitAny && echo) {
+    addSkillEffect(state, 'spiritEcho', player.x + player.facing * 60, player.lane, player.facing, 0.4, 0, true);
+    floatText(state, player.x + player.facing * 90, groundY(player.lane) - 140, 'Spirit Echo!', '#6ee7b7');
+    burst(state, player.x + player.facing * 150, groundY(player.lane) - 65, '#34d399', 12, 150);
+  }
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
+  if (state.char === 'theo') {
+    theoBasicHit(state, combo, kind);
+    return;
+  }
   if (state.char === 'zeko') {
     zekoBasicHit(state, combo, kind);
     return;
@@ -763,7 +836,33 @@ function lumiUltimateHit(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 190, 'Celestial Soul Weaver!', '#8be9e2');
 }
 
+
+function theoUltimateHit(state: GameState): void {
+  const player = state.player;
+  const pet = state.pet;
+  if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    if (distance > GOLEM_AWAKENING.radius) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
+    if (!enemy.dead) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? GOLEM_AWAKENING.bossStun : GOLEM_AWAKENING.stun);
+    }
+  });
+  addSkillEffect(state, 'golemAwakening', player.x, player.lane, player.facing, 1.2, 0, true);
+  burst(state, player.x, groundY(player.lane) - 30, '#34d399', 36, 260);
+  burst(state, player.x, groundY(player.lane) - 30, '#a7f3d0', 22, 190);
+  state.shake = 22;
+  floatText(state, player.x, groundY(player.lane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
+}
+
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'theo') {
+    theoUltimateHit(state);
+    return;
+  }
   if (state.char === 'zeko') {
     zekoUltimateHit(state);
     return;
@@ -956,6 +1055,28 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     floatText(state, player.x, groundY(player.lane) - 150, 'Faerie Ward!', '#8be9e2');
     return;
   }
+  if (skill === 'spiritFistBarrage') {
+    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.05, 0, true);
+    burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#34d399', 16, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Fist Barrage!', '#6ee7b7');
+    return;
+  }
+  if (skill === 'seismicCounter') {
+    // Brace: blocking a hit inside the window negates it and slams back (hurtPlayer).
+    player.guardTimer = SEISMIC_COUNTER.guardWindow;
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.4, 0, true, [], 0);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Seismic Counter · brace!', '#6ee7b7');
+    return;
+  }
+  if (skill === 'earthAegis') {
+    player.aegisShield = EARTH_AEGIS.shield;
+    player.aegisTimer = EARTH_AEGIS.duration;
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.6, 0, true);
+    if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
+    burst(state, player.x, groundY(player.lane) - 70, '#34d399', 20, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Earth-Spirit Aegis!', '#6ee7b7');
+    return;
+  }
   addSkillEffect(state, skill, player.x + player.facing * 45, player.lane, player.facing, 1.1);
   floatText(state, player.x, groundY(player.lane) - 155, 'Dragon’s Breath!', '#ffad66');
 }
@@ -1009,6 +1130,40 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
+    } else if (effect.kind === 'spiritFistBarrage') {
+      // Theo plants his stance: the floating fists pummel a forward cone in
+      // rapid ticks and drive the wave back with every impact.
+      effect.x = player.x + effect.facing * 40;
+      effect.lane = player.lane;
+      effect.facing = player.facing;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.15;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx <= -30 || dx >= 235 || Math.abs(enemy.lane - effect.lane) >= 0.9) return;
+          damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 18);
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 6, 130);
+        });
+      }
+    } else if (effect.kind === 'pebbleStone') {
+      // Pebble's tossed spirit-stone: travels, then marks the first demon it strikes.
+      effect.x += effect.facing * PEBBLE_ASSIST.speed * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hit) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          effect.hit = true;
+          damageEnemy(state, enemy, effect.damage ?? PEBBLE_ASSIST.damage, effect.facing, false, 6);
+          if (!enemy.dead) {
+            enemy.earthMark = PEBBLE_ASSIST.markDuration;
+            if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+          }
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#6ee7b7', 8, 120);
+        }
+      });
+      if (effect.hit) effect.duration = Math.min(effect.duration, effect.time + 0.05);
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -1241,9 +1396,48 @@ function updateSkills(state: GameState, dt: number): void {
   state.effects = state.effects.filter((effect) => effect.time < effect.delay + effect.duration);
 }
 
+
+function triggerSeismicCounter(state: GameState): void {
+  const player = state.player;
+  player.guardTimer = 0;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    if (distance > SEISMIC_COUNTER.radius) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, direction, false, 30);
+    if (!enemy.dead) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
+    }
+  });
+  addSkillEffect(state, 'seismicCounter', player.x, player.lane, player.facing, 0.7, 0, true, [], THEO_SKILLS.seismicCounter.damage);
+  if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.8);
+  burst(state, player.x, groundY(player.lane) - 40, '#34d399', 26, 220);
+  state.shake = 14;
+  floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
+}
+
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
   const player = state.player;
   if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over) return;
+  // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
+  if (state.char === 'theo' && player.guardTimer > 0) {
+    triggerSeismicCounter(state);
+    player.inv = Math.max(player.inv, 0.5);
+    return;
+  }
+  // Earth-Spirit Aegis: the stone-spirit armor drinks the hit before HP does.
+  if (state.char === 'theo' && player.aegisShield > 0) {
+    const absorbed = Math.min(player.aegisShield, amount);
+    player.aegisShield -= absorbed;
+    amount -= absorbed;
+    burst(state, player.x, groundY(player.lane) - 70, '#34d399', 10, 140);
+    if (amount <= 0) {
+      floatText(state, player.x, groundY(player.lane) - 130, 'Aegis absorbs!', '#6ee7b7');
+      return;
+    }
+    floatText(state, player.x, groundY(player.lane) - 130, 'Aegis cracked!', '#6ee7b7');
+  }
   player.hp -= amount;
   state.stats.damageTaken += Math.min(amount, player.hp + amount);
   player.inv = 0.72;
@@ -2724,6 +2918,14 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.astralPierceCd = Math.max(0, player.astralPierceCd - dt);
   player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
   player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
+  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - dt);
+  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - dt);
+  player.earthAegisCd = Math.max(0, player.earthAegisCd - dt);
+  player.guardTimer = Math.max(0, player.guardTimer - dt);
+  if (player.aegisTimer > 0) {
+    player.aegisTimer = Math.max(0, player.aegisTimer - dt);
+    if (player.aegisTimer <= 0) player.aegisShield = 0;
+  }
   player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
@@ -2812,6 +3014,9 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if ((enemy.threadTimer ?? 0) > 0) {
       enemy.threadTimer = Math.max(0, (enemy.threadTimer ?? 0) - dt);
+    }
+    if ((enemy.earthMark ?? 0) > 0) {
+      enemy.earthMark = Math.max(0, (enemy.earthMark ?? 0) - dt);
     }
 
     if (enemy.burn > 0) {
@@ -2974,6 +3179,18 @@ export function restartStage(state: GameState): void {
   player.astralPierceCd = 0;
   player.spiritBloomBarrageCd = 0;
   player.faerieWardCd = 0;
+  player.spiritFistBarrageCd = 0;
+  player.seismicCounterCd = 0;
+  player.earthAegisCd = 0;
+  player.guardTimer = 0;
+  player.aegisShield = 0;
+  player.aegisTimer = 0;
+  if (state.pet) {
+    state.pet.x = clamp(player.x - player.facing * 78, 40, GAME_WIDTH - 40);
+    state.pet.lane = player.lane;
+    state.pet.syncTimer = 0;
+    state.pet.assistTimer = 0;
+  }
   player.arrowCd = 0;
   player.starlightTimer = 0;
   player.momentum = 0;
@@ -2982,6 +3199,46 @@ export function restartStage(state: GameState): void {
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(stage).name} · Survive the hunt.`;
   state.bannerTime = 2.2;
+}
+
+
+// ----- Theo's companion: Pebble the Earth-Sprite Guardian -----
+function updatePet(state: GameState, dt: number): void {
+  const pet = state.pet;
+  if (!pet || state.over || state.stageCleared) return;
+  const player = state.player;
+  pet.syncTimer = Math.max(0, pet.syncTimer - dt);
+  pet.assistTimer = Math.max(0, pet.assistTimer - dt);
+  pet.assistCd -= dt;
+
+  // Pebble trails Theo's far shoulder, zipping back whenever he ranges ahead.
+  const anchorX = clamp(player.x - player.facing * 78, 40, GAME_WIDTH - 40);
+  const dx = anchorX - pet.x;
+  const speed = Math.abs(dx) > 160 ? 620 : 340;
+  pet.x = clamp(pet.x + clamp(dx, -speed * dt, speed * dt), 30, GAME_WIDTH - 30);
+  pet.lane += clamp(player.lane - pet.lane, -3.2 * dt, 3.2 * dt);
+
+  if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
+    const target = state.enemies
+      .filter((enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < PEBBLE_ASSIST.range)
+      .sort((a, b) => Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85)
+        - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85))[0];
+    if (target) {
+      const facing = Math.sign(target.x - pet.x) || player.facing;
+      const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST.speed;
+      addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
+        clamp(travel + 0.25, 0.3, 1.1), 0, false, [], PEBBLE_ASSIST.damage, 6);
+      pet.assistTimer = 0.45;
+      pet.assistCd = PEBBLE_ASSIST.cooldown;
+      burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
+    } else {
+      pet.assistCd = 0.35; // re-check shortly when prey wanders into range
+    }
+  }
+
+  pet.state = pet.syncTimer > 0 ? 'sync'
+    : pet.assistTimer > 0 ? 'assist'
+      : Math.abs(dx) > 70 || player.moving ? 'follow' : 'idle';
 }
 
 function updateEffects(state: GameState, dt: number): void {
@@ -3019,6 +3276,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
 
   updatePlayer(state, step, input);
   updateSkills(state, step);
+  updatePet(state, step);
   updateEnemies(state, step);
   updateBossHazards(state, step);
   checkProgress(state);
