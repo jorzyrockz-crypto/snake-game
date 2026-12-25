@@ -900,6 +900,18 @@ describe('Boss 2: Asura, Six-Armed Warlord', () => {
     expect(state.bossHazards).toHaveLength(0);
   });
 
+  it('steps the flurry in from range so ranged hunters meet the combo', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    boss.speed = 54;
+    boss.attackCd = 0;
+    state.player.x = 300;
+    step(state, 0.1);
+    expect(boss.bossAttack?.kind).toBe('twinFlurry');
+    step(state, 1.3);
+    expect(boss.x).toBeLessThan(560);
+  });
+
   it('lets a timed heavy parry break the Twin-Blade Flurry', () => {
     const state = setup();
     const boss = addAsura(state);
@@ -969,8 +981,8 @@ describe('Boss 2: Asura, Six-Armed Warlord', () => {
     expect(boss.x).toBeGreaterThan(650);
     const spears = state.bossHazards.filter((hazard) => hazard.kind === 'magmaSpear');
     expect(spears).toHaveLength(3);
-    expect(spears.map((spear) => spear.x)).toEqual([250, 400, 550]);
-    expect(spears.every((spear) => spear.delay === 1.5 && spear.lane === 1)).toBe(true);
+    expect(spears.map((spear) => spear.x)).toEqual([215, 400, 585]);
+    expect(spears.every((spear) => spear.delay === 1.5 && spear.lane === 1 && spear.radius === 50)).toBe(true);
     step(state, 1.6);
     expect(state.player.hp).toBeLessThan(1000);
   });
@@ -1041,5 +1053,68 @@ describe('Boss 2: Asura, Six-Armed Warlord', () => {
     step(state, 3.6);
     expect(state.bossHazards.some((hazard) => hazard.kind === 'groundShockwave' && hazard.radius === 175)).toBe(true);
     expect(startAsuraBossAttack(state, boss, 'thousandArmCataclysm')).toBe(false);
+  });
+});
+
+describe('skill tick counts (SB_B02 §5.1 verification)', () => {
+  it('ticks Spirit Bloom Barrage repeatedly inside its zone', () => {
+    const state = createGameState('lumi', 'story');
+    state.spawnIn = 999;
+    state.enemies = [];
+    const enemy = addEnemy(state, 2000, 560, 1);
+    state.player.x = 300;
+    state.player.facing = 1;
+    expect(startSkill(state, 'spiritBloomBarrage')).toBe(true);
+    step(state, 0.2);
+    const afterFirstTicks = enemy.hp;
+    expect(state.effects.some((effect) => effect.kind === 'spiritBloomBarrage')).toBe(true);
+    expect(afterFirstTicks).toBeLessThan(2000);
+    step(state, 1.4);
+    // 9 damage per 0.3s tick (plus thread blooms) — far more than one cast's worth.
+    expect(enemy.hp).toBeLessThan(afterFirstTicks - 25);
+  });
+
+  it('pulses Blizzard Tempest on enemies around Yuki', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 2000, 380, 1);
+    state.player.x = 300;
+    state.player.facing = 1;
+    expect(startSkill(state, 'blizzardTempest')).toBe(true);
+    step(state, 0.2);
+    const afterFirstPulse = enemy.hp;
+    expect(afterFirstPulse).toBeLessThan(2000);
+    step(state, 1.8);
+    expect(enemy.hp).toBeLessThan(afterFirstPulse - 35);
+  });
+
+  it('lands Flame Wheel up front, then ticks its burning trail', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state, 2000, 360, 1);
+    state.player.x = 300;
+    state.player.facing = 1;
+    expect(startSkill(state, 'flameWheel')).toBe(true);
+    step(state, 0.15);
+    const afterUpfront = enemy.hp;
+    expect(afterUpfront).toBeLessThan(2000 - 20);
+    step(state, 0.9);
+    expect(enemy.hp).toBeLessThan(afterUpfront - 8);
+  });
+
+  it('chains Crackling Barrage across distinct targets', () => {
+    const state = createGameState('zeko', 'story');
+    state.spawnIn = 999;
+    state.enemies = [];
+    const first = addEnemy(state, 2000, 420, 1);
+    const second = addEnemy(state, 2000, 560, 1);
+    const third = addEnemy(state, 2000, 700, 1);
+    const fourth = addEnemy(state, 2000, 820, 1);
+    state.player.x = 300;
+    state.player.facing = 1;
+    expect(startSkill(state, 'cracklingBarrage')).toBe(true);
+    step(state, 2.0);
+    const totalDamage = [first, second, third, fourth].reduce((sum, enemy) => sum + (2000 - enemy.hp), 0);
+    expect(first.hp).toBeLessThan(2000);
+    expect(second.hp).toBeLessThan(2000);
+    expect(totalDamage).toBeGreaterThanOrEqual(72);
   });
 });

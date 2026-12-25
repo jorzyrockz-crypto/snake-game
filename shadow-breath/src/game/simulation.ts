@@ -1532,6 +1532,11 @@ function checkAsuraPhase(state: GameState, enemy: EnemyStateData): void {
   floatText(state, enemy.x, groundY(enemy.lane) - 195, 'SHACKLES SHATTERED', '#ffb35c');
 }
 
+function nextAsuraKind(enemy: EnemyStateData): AsuraBossAttackKind {
+  const pool = asuraPhase(enemy) === 1 ? ASURA_PHASE_ONE_ROTATION : ASURA_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
 export function startAsuraBossAttack(
   state: GameState,
   enemy: EnemyStateData,
@@ -1541,10 +1546,8 @@ export function startAsuraBossAttack(
   const phase = asuraPhase(enemy);
   let kind = requested;
   if (!kind) {
-    const index = enemy.bossAttackIndex ?? 0;
-    const pool = phase === 1 ? ASURA_PHASE_ONE_ROTATION : ASURA_PHASE_TWO_ROTATION;
-    kind = pool[index % pool.length];
-    enemy.bossAttackIndex = index + 1;
+    kind = nextAsuraKind(enemy);
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
   }
   if (!kind) return false;
   const definition = ASURA_BOSS_SKILLS[kind];
@@ -1618,8 +1621,10 @@ function updateAsuraAttack(state: GameState, enemy: EnemyStateData, attack: Boss
 
   if (attack.kind === 'twinFlurry') {
     if (active <= 1.1) {
+      // Closing step-in: the first slash lunges, so ranged hunters are pulled into the combo once.
+      const stepSpeed = active < 0.5 ? 430 : 260;
       const dx = state.player.x - enemy.x;
-      enemy.x = clamp(enemy.x + clamp(dx, -260 * dt, 260 * dt), 60, GAME_WIDTH - 60);
+      enemy.x = clamp(enemy.x + clamp(dx, -stepSpeed * dt, stepSpeed * dt), 60, GAME_WIDTH - 60);
     }
     const slashTimes = [0.15, 0.45, 0.75];
     if (attack.step < 3 && active >= slashTimes[attack.step]) {
@@ -1690,8 +1695,8 @@ function updateAsuraAttack(state: GameState, enemy: EnemyStateData, attack: Boss
       attack.step = 1;
       for (let i = -1; i <= 1; i += 1) {
         addBossHazard(state, {
-          kind: 'magmaSpear', x: clamp(state.player.x + i * 150, 50, GAME_WIDTH - 50),
-          lane: state.player.lane, delay: 1.5, duration: 0.35, radius: 56, damage: definition.damage,
+          kind: 'magmaSpear', x: clamp(state.player.x + i * 185, 50, GAME_WIDTH - 50),
+          lane: state.player.lane, delay: 1.5, duration: 0.35, radius: 50, damage: definition.damage,
         });
       }
       burst(state, enemy.x, groundY(enemy.lane) - 130, '#fb923c', 14, 160);
@@ -1799,6 +1804,9 @@ function updateAsuraBoss(state: GameState, enemy: EnemyStateData, dt: number): v
     enemy.state = 'chase';
     enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
     enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && nextAsuraKind(enemy) === 'twinFlurry') {
+      startAsuraBossAttack(state, enemy);
+    }
   } else if (enemy.attackCd <= 0) {
     startAsuraBossAttack(state, enemy);
   }

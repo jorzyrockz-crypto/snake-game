@@ -640,8 +640,8 @@ export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
 /** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
 export const ASURA_BOSS_SIZE = 310;
 
-/** Story Stage 2 boss HP (survival wave bosses keep the generic stage scaling). */
-export const ASURA_STORY_HP = 620;
+/** Story Stage 2 boss HP — SB_B02 calibration anchor (450–520 band). Survival wave bosses keep generic stage scaling. */
+export const ASURA_STORY_HP = 480;
 
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
@@ -791,7 +791,7 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     accent: '#fb923c',
     tips: [
       'Jump (Space) the waist-high chain snare — his reel-in after a miss is free damage.',
-      'Parry the crimson blade flurry with heavy (L), then dash behind the overhead smash.',
+      'Asura steps into his flurry from range — parry the slashes (L), then dash behind the smash.',
       'In phase 2, keep moving off glowing fissures and never stand in lava puddles.',
     ],
   },
