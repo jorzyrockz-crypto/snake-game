@@ -97,6 +97,12 @@ Verified source assets in `public/resources/`:
 | `boss-2-asura-shatter-atlas.webp` | 2048×2048, transparent WebP | Asura S5 Titan's Shatter VFX; 16 frames; 512px cells |
 | `boss-2-asura-cataclysm-atlas.webp` | 2048×2048, transparent WebP | Asura S6 Thousand-Arm Cataclysm VFX; 16 frames; 512px cells |
 | `boss-3-dragon-oni-atlas.webp` | 2048×2048, transparent WebP | Boss 3 Dragon-Oni; 4×4 grid (stance · Shadow-Glaive lunge · draconic maw/dive · storm eruption/vortex/roar/kneel); 512px cells |
+| `boss-3-dragon-oni-crescent-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S1 Shadow-Glaive Crescent VFX; 16 frames; 512px cells |
+| `boss-3-dragon-oni-maw-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S2 Draconic Maw Projection VFX; 16 frames; 512px cells |
+| `boss-3-dragon-oni-dive-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S3 Storm-Glaive Dive VFX; 16 frames; 512px cells |
+| `boss-3-dragon-oni-vortex-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S4 Twin Abyssal Vortex VFX; 16 frames; 512px cells |
+| `boss-3-dragon-oni-fangs-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S5 Obsidian Fang Eruption VFX; 16 frames; 512px cells |
+| `boss-3-dragon-oni-eclipse-atlas.webp` | 2048×2048, transparent WebP | Dragon-Oni S6 Crescent Eclipse VFX; 16 frames; 512px cells |
 | `boss-1-shrine-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 1 Cherry Blossom Shrine backdrop |
 | `boss-2-inferno-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 2 Inferno Fortress backdrop |
 | `demon-4-purple-winged-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 4 / winged; 4×4 grid; 512px cells |

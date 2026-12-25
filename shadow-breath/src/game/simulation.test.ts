@@ -4,6 +4,8 @@ import {
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
+  DRAGON_ONI_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_SKILLS,
   DRAGON_ONI_STORY_HP,
   ATLASES,
   BACKGROUNDS,
@@ -1275,6 +1277,15 @@ function addDragonOni(state: GameState): EnemyStateData {
 }
 
 describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
+  it('registers the Dragon-Oni model and six VFX atlases', () => {
+    expect(Object.keys(DRAGON_ONI_BOSS_ATLASES)).toEqual(Object.keys(DRAGON_ONI_BOSS_SKILLS));
+    Object.values(DRAGON_ONI_BOSS_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
+    expect(BOSS_ATLASES.dragononi.file).toBe('boss-3-dragon-oni-atlas.webp');
+    expect(Object.values(DRAGON_ONI_BOSS_SKILLS).map((skill) => skill.phase)).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+
   it('spawns for Story stage 3 with calibrated HP and speed', () => {
     const state = setup();
     state.chapter = 3;

@@ -13,6 +13,7 @@ import {
   ASURA_BOSS_SKILLS,
   DRAGON_ONI_BOSS_SIZE,
   DRAGON_ONI_BOSS_SKILLS,
+  DRAGON_ONI_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
   SAMURAI_BOSS_SIZE,
@@ -568,7 +569,9 @@ function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): 
 }
 
 function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary, placement: BossAtlasPlacement): void {
-  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind] ?? ASURA_BOSS_ATLASES[placement.kind as AsuraBossAttackKind];
+  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? DRAGON_ONI_BOSS_ATLASES[placement.kind as DragonOniBossAttackKind];
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
@@ -1765,6 +1768,92 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
   });
 }
 
+
+function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'dragononi' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>, kind: DragonOniBossAttackKind) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind });
+
+    if (attack.kind === 'shadowGlaiveCrescent') {
+      const x = enemy.x + attack.facing * 65;
+      if (active < 0) {
+        place({ x, y: ground, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.4 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.62 }, 'shadowGlaiveCrescent');
+      } else {
+        place({ x, y: ground, size: 385, frame: bossAtlasFrame(active, attack.duration - attack.windup, 3, 15), opacity: 0.95, facing: attack.facing, anchor: 0.64 }, 'shadowGlaiveCrescent');
+      }
+    } else if (attack.kind === 'draconicMaw') {
+      const x = enemy.x + attack.facing * 90;
+      if (active < 0) {
+        place({ x, y: ground - 70, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.45 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.55 }, 'draconicMaw');
+      } else if (active < 0.85) {
+        place({ x: x + attack.facing * 80, y: ground - 72, size: 440, frame: bossAtlasFrame(active, 0.85, 3, 12), opacity: 0.97, facing: attack.facing, anchor: 0.52 }, 'draconicMaw');
+      } else {
+        place({ x: x + attack.facing * 80, y: ground - 72, size: 440, frame: bossAtlasFrame(active - 0.85, 0.4, 13, 15), opacity: 0.85, facing: attack.facing, anchor: 0.52 }, 'draconicMaw');
+      }
+    } else if (attack.kind === 'stormGlaiveDive') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground - 120, size: 265, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.5 }, 'stormGlaiveDive');
+      } else if (active < 0.45) {
+        const progress = clamp(active / 0.45, 0, 1);
+        const diveX = attack.startX + (attack.targetX - attack.startX) * progress;
+        const diveLane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+        place({ x: diveX, y: groundY(diveLane) - attack.airHeight - 90, size: 410, frame: bossAtlasFrame(active, 0.45, 3, 8), opacity: 0.97, facing: Math.sign(attack.targetX - attack.startX) || attack.facing, anchor: 0.5 }, 'stormGlaiveDive');
+      } else if (active < 1.0) {
+        place({ x: attack.targetX, y: groundY(attack.targetLane), size: 385, frame: bossAtlasFrame(active - 0.45, 0.55, 9, 15), opacity: 0.95, facing: attack.facing, anchor: 0.82 }, 'stormGlaiveDive');
+      }
+    } else if (attack.kind === 'twinVortex') {
+      if (active < 0) {
+        for (const fraction of [0.33, 0.66]) {
+          place({ x: GAME_WIDTH * fraction, y: groundY(attack.targetLane), size: 285, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.55, anchor: 0.82 }, 'twinVortex');
+        }
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'abyssalVortex') return;
+          place({ x: hazard.x, y: groundY(Math.max(0, hazard.lane)), size: 325, frame: bossAtlasFrame(hazard.time, hazard.duration, 3, 13), opacity: 0.95, anchor: 0.85 }, 'twinVortex');
+        });
+      }
+    } else if (attack.kind === 'obsidianFangs') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground, size: 430, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.88 }, 'obsidianFangs');
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'obsidianSpike') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 205, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.9 }, 'obsidianFangs');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 265, frame: bossAtlasFrame(local, hazard.duration, 4, 15), opacity: 0.97, anchor: 0.9 }, 'obsidianFangs');
+          }
+        });
+      }
+    } else if (attack.kind === 'crescentEclipse') {
+      if (active < 0) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 500, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.66 }, 'crescentEclipse');
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'eclipseBolt') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 300, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 0.98 }, 'crescentEclipse');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 365, frame: bossAtlasFrame(local, hazard.duration, 3, 7), opacity: 1, anchor: 0.98 }, 'crescentEclipse');
+          }
+        });
+        if (active >= 4.1) {
+          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
+        }
+      }
+    }
+  });
+}
+
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
   const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
@@ -2049,6 +2138,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawBossGroundTelegraphs(ctx, state);
   drawBossAttackAtlasEffects(ctx, state, assets);
   drawAsuraAttackAtlasEffects(ctx, state, assets);
+  drawDragonOniAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
   drawPlayer(ctx, state, assets);

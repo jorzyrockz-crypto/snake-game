@@ -762,6 +762,40 @@ export const DEMON_ATLASES: Record<DemonAsset, AtlasDefinition> = {
   },
 };
 
+/** Dragon-Oni's per-skill VFX sheets (S1-S6), generated to the supplied 4x4 specs on pure black. */
+export const DRAGON_ONI_BOSS_ATLASES: Record<DragonOniBossAttackKind, EffectAtlasDefinition> = {
+  shadowGlaiveCrescent: {
+    asset: 'boss3DragonOniCrescent',
+    file: 'boss-3-dragon-oni-crescent-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  draconicMaw: {
+    asset: 'boss3DragonOniMaw',
+    file: 'boss-3-dragon-oni-maw-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  stormGlaiveDive: {
+    asset: 'boss3DragonOniDive',
+    file: 'boss-3-dragon-oni-dive-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  twinVortex: {
+    asset: 'boss3DragonOniVortex',
+    file: 'boss-3-dragon-oni-vortex-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  obsidianFangs: {
+    asset: 'boss3DragonOniFangs',
+    file: 'boss-3-dragon-oni-fangs-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crescentEclipse: {
+    asset: 'boss3DragonOniEclipse',
+    file: 'boss-3-dragon-oni-eclipse-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
