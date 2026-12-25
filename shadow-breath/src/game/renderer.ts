@@ -451,8 +451,15 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                   : effect.kind === 'faerieWard' ? 230
                                     : effect.kind === 'celestialSoulWeaver' ? 500
                                       : effect.kind === 'spiritBloom' ? 210 : 320;
+    // Lumi's arrows fly from her bow line (~115px above the lane, following her
+    // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
+    // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
+    const lumiArrowLift = effect.kind === 'spiritArrow' ? 33
+      : effect.kind === 'tridentShot' || effect.kind === 'astralPierce' ? 40 : 0;
     const y = groundY(effect.lane)
-      - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75);
+      - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
+      - lumiArrowLift
+      - (lumiArrowLift ? state.player.jump : 0);
     // Align Lumi's ground ring and torso shield with their gameplay anchors.
     const atlasY = effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard'
       ? -size * 0.42
