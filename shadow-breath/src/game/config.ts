@@ -334,7 +334,7 @@ export const EARTH_AEGIS = { shield: 45, duration: 6 } as const;
 export const SEISMIC_COUNTER = { guardWindow: 1.15, radius: 185, bossStun: 0.35, stun: 0.9 } as const;
 
 /** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
-export const GOLEM_AWAKENING = { radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
+export const GOLEM_AWAKENING = { name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K', radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
 
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
 export const PEBBLE_PET = {

@@ -3,6 +3,7 @@ import {
   CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   GLACIAL_NOVA,
+  GOLEM_AWAKENING,
   HERO_SKILL_IDS,
   SKILL_DEFINITIONS,
   SOLAR_INFERNO,
@@ -18,6 +19,7 @@ function ultimateFor(char: CharacterId) {
   if (char === 'yuki') return GLACIAL_NOVA;
   if (char === 'ren') return SOLAR_INFERNO;
   if (char === 'lumi') return CELESTIAL_SOUL_WEAVER;
+  if (char === 'theo') return GOLEM_AWAKENING;
   return TEMPEST_FANG_OVERDRIVE;
 }
 
@@ -29,15 +31,17 @@ export function HUD({ snapshot }: HUDProps) {
   const objectivePercent = Math.max(0, Math.min(100, (snapshot.kills / snapshot.goal) * 100));
   const xpPercent = Math.max(0, Math.min(100, (snapshot.xp / snapshot.nextXp) * 100));
   const ultimateReady = snapshot.energy >= 100;
-  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : 'Energy · Static';
-  const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : snapshot.char === 'lumi' ? 'celestialSoulWeaver' : 'tempestFangOverdrive';
+  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : snapshot.char === 'theo' ? 'Energy · Spirit Echo' : 'Energy · Static';
+  const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : snapshot.char === 'lumi' ? 'celestialSoulWeaver' : snapshot.char === 'theo' ? 'golemAwakening' : 'tempestFangOverdrive';
   const basicHint = snapshot.char === 'yuki'
     ? 'Combo · builds Shadow Art'
     : snapshot.char === 'ren'
       ? 'Refresh Ignite · +6 energy on burning targets'
       : snapshot.char === 'lumi'
         ? 'Every 4th arrow · Trident Shot'
-        : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
+        : snapshot.char === 'theo'
+          ? 'Every 3rd hit · Spirit Echo'
+          : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
 
   return (
     <div className="hud">
@@ -47,7 +51,7 @@ export function HUD({ snapshot }: HUDProps) {
         <div className="bar hp-bar"><i style={{ width: `${hpPercent}%` }} /></div>
       </div>
       <div className="hud-card">
-        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads bloom into damage' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
+        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads bloom into damage' : snapshot.char === 'theo' ? 'Pebble marks demons · your next hit bites +12%' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
         <div className="hud-value hud-ultimate-name" title={snapshot.ultimateName}>{snapshot.ultimateName}</div>
         <div className="bar energy-bar"><i style={{ width: `${snapshot.energy}%` }} /></div>
       </div>

@@ -68,8 +68,19 @@ const lumiActions: { action: GameAction; label: string; title?: string }[] = [
   { action: 'dash', label: 'Dash' },
 ];
 
+const theoActions: { action: GameAction; label: string; title?: string }[] = [
+  { action: 'jump', label: 'Jump' },
+  { action: 'slash', label: 'Fists', title: 'Basic Spirit-Fist Combo (J)' },
+  { action: 'heavy', label: 'Heavy' },
+  { action: 'spiritFistBarrage', label: 'Barrage', title: 'Spirit Fist Barrage (U or 1)' },
+  { action: 'seismicCounter', label: 'Counter', title: 'Seismic Counter (I or 2)' },
+  { action: 'earthAegis', label: 'Aegis', title: 'Earth-Spirit Aegis (O or 3)' },
+  { action: 'ultimate', label: 'Awakening', title: 'Colossal Golem Awakening (E or K)' },
+  { action: 'dash', label: 'Dash' },
+];
+
 export function TouchControls({ char, onAction, onTouch, onRelease }: TouchControlsProps) {
-  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : actions;
+  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : char === 'theo' ? theoActions : actions;
   const press = (event: ReactPointerEvent<HTMLButtonElement>, action: DirectionAction | GameAction) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
