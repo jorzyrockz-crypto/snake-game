@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-The Vite server binds to `0.0.0.0` on port `5173` for the Arena preview. Other useful commands:
+The Vite server binds to `0.0.0.0` on port `5173` for the Arena preview. The repository root links to `shadow-breath/dist/index.html` for GitHub Pages, so `dist/` is intentionally committed; rebuild it after source or asset changes. Other useful commands:
 
 ```sh
 npm test          # Vitest simulation and asset-metadata tests

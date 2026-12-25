@@ -1,7 +1,7 @@
 {
   "name": "Shadow Breath: Demon Hunter",
   "short_name": "Shadow Breath",
-  "description": "A two-hunter Canvas action game featuring Yuki Frostblade and Ren Flame Striker.",
+  "description": "A three-hunter Canvas action game featuring Yuki Frostblade, Ren Flame Striker, and Zeko Thunder-Spark Assassin.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

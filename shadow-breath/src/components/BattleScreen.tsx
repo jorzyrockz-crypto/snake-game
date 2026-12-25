@@ -17,6 +17,13 @@ interface BattleScreenProps {
   onRunEnd: (result: RunResult) => void;
 }
 
+function hasTouchInput(): boolean {
+  if (typeof window === 'undefined') return false;
+  return navigator.maxTouchPoints > 0
+    || window.matchMedia('(any-pointer: coarse)').matches
+    || window.matchMedia('(pointer: coarse)').matches;
+}
+
 function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
   return hudForState(createGameState(char, mode));
 }
@@ -30,6 +37,7 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const [result, setResult] = useState<RunResult | null>(null);
   const [toast, setToast] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [touchMode, setTouchMode] = useState(hasTouchInput);
   const stageName = stageContentFor(snapshot.stage).name;
   const basicName = BASIC_ATTACK_NAMES[char];
   const ultimateName = CHARACTERS[char].ultimate.replace(' (Shadow Burst)', '');
@@ -39,6 +47,24 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(''), 1700);
   }, []);
+
+  useEffect(() => {
+    const coarsePointer = window.matchMedia('(any-pointer: coarse)');
+    const updateTouchMode = () => setTouchMode(hasTouchInput());
+    updateTouchMode();
+    coarsePointer.addEventListener('change', updateTouchMode);
+    window.addEventListener('touchstart', updateTouchMode, { passive: true });
+    return () => {
+      coarsePointer.removeEventListener('change', updateTouchMode);
+      window.removeEventListener('touchstart', updateTouchMode);
+    };
+  }, []);
+
+  useEffect(() => {
+    const app = document.getElementById('app');
+    app?.classList.toggle('battle-touch-mode', touchMode);
+    return () => app?.classList.remove('battle-touch-mode');
+  }, [touchMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -72,7 +98,7 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   };
 
   return (
-    <section className="screen" id="battleScreen">
+    <section className={`screen battle-screen${touchMode ? ' touch-mode' : ''}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
       <div className="battle-top">
         <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
         <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result}>{paused ? 'Resume' : 'Pause'}</button>
@@ -81,6 +107,12 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
       <div className="canvas-shell">
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
+        <TouchControls
+          char={char}
+          onAction={(action) => runtimeRef.current?.dispatch(action)}
+          onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
+          onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
+        />
         <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
         <div id="pauseOverlay" className="overlay" hidden={!paused || !!result}>
           <div className="overlay-card">
@@ -106,12 +138,6 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
         <div className="status-text"><strong>J</strong> {basicName}{HERO_SKILL_IDS[char].map((skill) => <span key={skill}> · <strong>{SKILL_DEFINITIONS[skill].key}</strong> {SKILL_DEFINITIONS[skill].name}</span>)} · <strong>E / K</strong> {ultimateName}</div>
         <div className="keyboard-help"><span><b>A D</b> move</span><span><b>W S</b> lane</span><span><b>Space</b> jump</span><span><b>J</b> {basicName}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {ultimateName}</span><span><b>Shift</b> dash</span></div>
-        <TouchControls
-          char={char}
-          onAction={(action) => runtimeRef.current?.dispatch(action)}
-          onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
-          onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
-        />
       </div>
     </section>
   );
