@@ -1,0 +1,471 @@
+dy: '#34d399' },
+        neon:    { label: 'Neon Blue',  head: '#93c5fd', body: '#3b82f6' },
+        gold:    { label: 'Gold',       head: '#fde68a', body: '#f59e0b' },
+        pink:    { label: 'Pink',       head: '#f9a8d4', body: '#ec4899' },
+        rainbow: { label: 'Rainbow',    head: '#f43f5e', body: '#ff6b6b', rainbow: true },
+        ice:     { label: 'Ice (Reward)',    head: '#cffafe', body: '#22d3ee' },
+        fire:    { label: 'Fire (Reward)',   head: '#fdba74', body: '#ef4444' },
+        shadow:  { label: 'Shadow (Reward)', head: '#cbd5e1', body: '#64748b' },
+        crown:   { label: 'Crown (Reward)',  head: '#fef08a', body: '#eab308' }
+      };
+
+      const FOOD_SKINS = {
+        apple:   { label: 'Apple',   color: '#f87171', glow: 'rgba(248,113,113,0.7)', shape: 'apple' },
+        orange:  { label: 'Orange',  color: '#fb923c', glow: 'rgba(251,146,60,0.7)',  shape: 'circle' },
+        berry:   { label: 'Berry',   color: '#c084fc', glow: 'rgba(192,132,252,0.7)', shape: 'circle' },
+        coin:    { label: 'Coin',    color: '#fbbf24', glow: 'rgba(251,191,36,0.7)',  shape: 'coin' },
+        diamond: { label: 'Diamond', color: '#67e8f9', glow: 'rgba(103,232,249,0.7)', shape: 'diamond' },
+        star:    { label: 'Star (Reward)',   color: '#fde047', glow: 'rgba(253,224,71,0.75)', shape: 'star' },
+        cherry:  { label: 'Cherry (Reward)', color: '#fb7185', glow: 'rgba(251,113,133,0.7)', shape: 'cherry' },
+        lime:    { label: 'Lime (Reward)',   color: '#a3e635', glow: 'rgba(163,230,53,0.7)',  shape: 'circle' }
+      };
+
+      const MODES = {
+        classic:  { label: 'Classic',  tickMs: 110, wrap: false, obstacles: 0,  description: 'Hit a wall or yourself and it\'s over.' },
+        wrap:     { label: 'Wrap',     tickMs: 110, wrap: true,  obstacles: 0,  description: 'Walls wrap around. Don\'t bite yourself.' },
+        obstacle: { label: 'Obstacle', tickMs: 110, wrap: false, obstacles: 10, description: 'Dodge the walls inside the board.' },
+        sprint:   { label: 'Sprint',   tickMs: 75,  wrap: false, obstacles: 0,  description: 'Classic rules, faster pace.' },
+        levels:   { label: 'Levels',  tickMs: 110, wrap: false, obstacles: 0, description: 'Each level n needs n targets to advance.' },
+        daily:    { label: 'Daily',   tickMs: 110, wrap: false, obstacles: 0, description: 'Same targets for everyone today. One run to set your best.' }
+      };
+
+      let currentBg = 'dark';
+      let currentSnake = 'green';
+      let currentFood = 'apple';
+      let currentMode = 'classic';
+
+      // --- Daily Challenge (seeded by the date, same run for every player) ---
+      function todayKey() {
+        const d = new Date();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + m + '-' + day;
+      }
+      let dailySeed = 0;
+      function seedDaily() {
+        const key = todayKey();
+        let h = 2166136261;
+        for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+        dailySeed = h >>> 0;
+      }
+      function dailyRandom() {
+        dailySeed = (dailySeed + 0x6D2B79F5) >>> 0;
+        let t = dailySeed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+      const DAILY_BEST_KEY = 'snake-daily-best-v1';
+      function loadDailyBest() {
+        try {
+          const o = JSON.parse(localStorage.getItem(DAILY_BEST_KEY) || '{}');
+          return o && o.date === todayKey() ? Number(o.score) || 0 : 0;
+        } catch (_) { return 0; }
+      }
+      function saveDailyBest(score) {
+        try {
+          const prev = loadDailyBest();
+          if (score > prev) localStorage.setItem(DAILY_BEST_KEY, JSON.stringify({ date: todayKey(), score: score }));
+          return Math.max(prev, score);
+        } catch (_) { return score; }
+      }
+
+      function loadCustomization() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved && BACKGROUNDS[saved.bg] && isRewardUnlocked('bg', saved.bg)) currentBg = saved.bg;
+          if (saved && SNAKE_SKINS[saved.snake] && isRewardUnlocked('snake', saved.snake)) currentSnake = saved.snake;
+          if (saved && FOOD_SKINS[saved.food] && isRewardUnlocked('food', saved.food)) currentFood = saved.food;
+          if (saved && MODES[saved.mode]) currentMode = saved.mode;
+          if (saved && (saved.players === 1 || saved.players === 2)) playerCount = saved.players;
+        } catch (_) { /* ignore bad storage */ }
+      }
+
+      function saveCustomization() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            bg: currentBg,
+            snake: currentSnake,
+            food: currentFood,
+            mode: currentMode,
+            players: playerCount
+          }));
+        } catch (_) { /* ignore storage errors */ }
+      }
+
+      function applyBackground() {
+        const t = BACKGROUNDS[currentBg];
+        const root = document.documentElement.style;
+        root.setProperty('--bg', t.grid);
+        root.setProperty('--panel', t.panel);
+        root.setProperty('--grid', t.grid);
+        root.setProperty('--text', t.text);
+        root.setProperty('--muted', t.muted);
+        root.setProperty('--accent', t.accent);
+        root.setProperty('--glass-bg', t.glassBg);
+        root.setProperty('--glass-bg-strong', t.glassBgStrong);
+        root.setProperty('--glass-border', t.glassBorder);
+        root.setProperty('--glass-border-soft', t.glassBorderSoft);
+        root.setProperty('--glass-highlight', t.glassHighlight);
+        root.setProperty('--glass-shadow', t.glassShadow);
+        root.setProperty('--control-bg', t.controlBg);
+        root.setProperty('--control-border', t.controlBorder);
+        root.setProperty('--danger', t.danger);
+        root.setProperty('--btn-text', t.btnText);
+        root.setProperty('--canvas-border', t.canvasBorder);
+        root.setProperty('--glass-sheen', t.glassSheen);
+        root.setProperty('--glass-sheen-strong', t.glassSheenStrong);
+        root.setProperty('--glass-inset', t.glassInset);
+        root.setProperty('--option-bg', t.optionBg);
+        root.setProperty('--option-text', t.optionText);
+
+        document.body.style.background = t.pageBg;
+        document.body.style.color = t.text;
+        canvas.style.background = t.grid;
+
+        // Keep native select dropdown options readable per theme.
+        document.querySelectorAll('.settings select').forEach(sel => {
+          Array.from(sel.options).forEach(opt => {
+            opt.style.backgroundColor = t.optionBg;
+            opt.style.color = t.optionText;
+          });
+        });
+
+        // Keep score colors in sync with active snake skins.
+        if (players.length > 0) {
+          updateScoreboard();
+        } else {
+          scoreEl.style.color = SNAKE_SKINS[currentSnake].head;
+        }
+      }
+
+      function syncControls() {
+        function fillSelect(select, config, type, currentValue) {
+          const prev = currentValue;
+          select.innerHTML = '';
+          for (const [key, item] of Object.entries(config)) {
+            const opt = document.createElement('option');
+            opt.value = key;
+            const unlocked = isRewardUnlocked(type, key);
+            const base = item.label.replace(' (Reward)', '');
+            if (unlocked) {
+              opt.textContent = base;
+            } else {
+              const r = (typeof getRewardDef === 'function') ? getRewardDef(type, key) : null;
+              const diff = r && r.difficulty ? (r.difficulty.charAt(0).toUpperCase() + r.difficulty.slice(1)) : 'Reward';
+              const xpNeed = r ? (r.xp + ' XP') : '';
+              opt.textContent = base + ' 🔒 (' + diff + (xpNeed ? ', ' + xpNeed : '') + ')';
+            }
+            opt.disabled = !unlocked;
+            opt.style.backgroundColor = '';
+            opt.style.color = '';
+            select.appendChild(opt);
+          }
+          if (config[prev] && isRewardUnlocked(type, prev)) {
+            select.value = prev;
+          } else {
+            const first = Object.keys(config).find(k => isRewardUnlocked(type, k));
+            select.value = first || Object.keys(config)[0];
+          }
+          return select.value;
+        }
+
+        currentBg = fillSelect(bgSelect, BACKGROUNDS, 'bg', currentBg);
+        currentSnake = fillSelect(snakeSelect, SNAKE_SKINS, 'snake', currentSnake);
+        currentFood = fillSelect(foodSelect, FOOD_SKINS, 'food', currentFood);
+        modeSelect.value = currentMode;
+        playersSelect.value = String(playerCount);
+
+        // Keep option colors in sync with the active theme after rebuilding.
+        const t = BACKGROUNDS[currentBg];
+        if (t) {
+          document.querySelectorAll('.settings select').forEach(sel => {
+            Array.from(sel.options).forEach(opt => {
+              opt.style.backgroundColor = t.optionBg;
+              opt.style.color = t.optionText;
+            });
+          });
+        }
+      }
+
+      let players = [];
+      let playerCount = 1;
+      let food;
+      let obstacles;
+      let gameOver;
+      let started;
+      let loopId;
+      let countdownId = null;
+      let timeLeft = ROUND_SECONDS;
+      let effects;
+      let rafId;
+      let runAchievements = [];
+      let gameStartAt = 0;
+      let maxLengthThisRun = 0;
+      let crashAt = 0;
+
+      function p2SkinFor(p1Skin) {
+        const map = { green: 'pink', neon: 'gold', gold: 'neon', pink: 'green', rainbow: 'neon' };
+        return map[p1Skin] || 'pink';
+      }
+
+      // --- Achievements, XP & Rewards ---
+      const ACH_STORAGE_KEY = 'snake-achievements-v1';
+      const XP_STORAGE_KEY = 'snake-xp-v1';
+      const BEST_KEY = 'snake-best-v1';
+
+      function loadBest() {
+        try {
+          const raw = localStorage.getItem(BEST_KEY);
+          if (!raw) return { games: 0, bestScore: 0, bestLength: 0 };
+          const o = JSON.parse(raw);
+          return { games: Number(o.games) || 0, bestScore: Number(o.bestScore) || 0, bestLength: Number(o.bestLength) || 0 };
+        } catch (_) { return { games: 0, bestScore: 0, bestLength: 0 }; }
+      }
+      function saveBest(b) {
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch (_) { /* ignore */ }
+      }
+      let bestStats = loadBest();
+
+      const ACHIEVEMENTS = [
+        { id: 'first_bite',    icon: '🍎', title: 'First Bite',      desc: 'Eat your first target.',                xpBonus: 20,  boostSec: 15 },
+        { id: 'score_5',       icon: '⭐', title: 'Getting Good',    desc: 'Reach a score of 5 in one game.',       xpBonus: 30,  boostSec: 20 },
+        { id: 'score_10',      icon: '🏅', title: 'Double Digits',   desc: 'Reach a score of 10 in one game.',      xpBonus: 50,  boostSec: 25 },
+        { id: 'score_20',      icon: '👑', title: 'Snake Master',    desc: 'Reach a score of 20 in one game.',      xpBonus: 100, boostSec: 35 },
+        { id: 'sprint_bite',   icon: '⚡', title: 'Speed Demon',     desc: 'Eat a target in Sprint mode.',          xpBonus: 25,  boostSec: 15 },
+        { id: 'wrap_bite',     icon: '🌀', title: 'No Walls',        desc: 'Eat a target in Wrap mode.',            xpBonus: 25,  boostSec: 15 },
+        { id: 'obstacle_bite', icon: '🧱', title: 'Obstacle Course', desc: 'Eat a target in Obstacle mode.',        xpBonus: 25,  boostSec: 15 },
+        { id: 'coin_bite',     icon: '🪙', title: 'Treasure Hunter', desc: 'Eat a Coin target.',                    xpBonus: 20,  boostSec: 15 },
+        { id: 'diamond_bite',  icon: '💎', title: 'Gem Collector',   desc: 'Eat a Diamond target.',                 xpBonus: 30,  boostSec: 20 },
+        { id: 'duel_complete', icon: '🤝', title: 'Friendly Duel',   desc: 'Finish a 2-player round.',              xpBonus: 30,  boostSec: 20 },
+        { id: 'duel_win',      icon: '🏆', title: 'Champion',        desc: 'Win a 2-player round.',                 xpBonus: 50,  boostSec: 25 }
+      ];
+
+      // XP-based rewards (unlocked by total XP). Difficulty labels are shown in UI.
+      const REWARDS = [
+        { type: 'snake', key: 'ice',     label: 'Ice snake skin',    icon: '🧊', difficulty: 'easy',   xp: 80,   legacy: 'first_bite' },
+        { type: 'food',  key: 'cherry',  label: 'Cherry food skin',  icon: '🍒', difficulty: 'easy',   xp: 140,  legacy: 'score_5' },
+        { type: 'food',  key: 'star',    label: 'Star food skin',    icon: '⭐', difficulty: 'easy',   xp: 220,  legacy: 'sprint_bite' },
+        { type: 'bg',    key: 'neon',    label: 'Neon background',   icon: '🌌', difficulty: 'average',xp: 360,  legacy: 'score_10' },
+        { type: 'bg',    key: 'aurora',  label: 'Aurora background', icon: '🌠', difficulty: 'average',xp: 500,  legacy: 'wrap_bite' },
+        { type: 'snake', key: 'shadow',  label: 'Shadow snake skin', icon: '🌑', difficulty: 'average',xp: 650,  legacy: 'obstacle_bite' },
+        { type: 'food',  key: 'lime',    label: 'Lime food skin',    icon: '🍋', difficulty: 'average',xp: 800,  legacy: 'diamond_bite' },
+        { type: 'bg',    key: 'crystal', label: 'Crystal background',icon: '💠', difficulty: 'hard',   xp: 1050, legacy: 'coin_bite' },
+        { type: 'snake', key: 'fire',    label: 'Fire snake skin',   icon: '🔥', difficulty: 'hard',   xp: 1350, legacy: 'score_20' },
+        { type: 'bg',    key: 'ember',   label: 'Ember background',  icon: '🌋', difficulty: 'hard',   xp: 1700, legacy: 'duel_complete' },
+        { type: 'snake', key: 'crown',   label: 'Crown snake skin',  icon: '👑', difficulty: 'hard',   xp: 2100, legacy: 'duel_win' }
+      ];
+
+      const REWARD_UNLOCKS = { bg: {}, snake: {}, food: {} };
+      for (const r of REWARDS) {
+        if (REWARD_UNLOCKS[r.type]) REWARD_UNLOCKS[r.type][r.key] = r;
+      }
+
+      function getRewardDef(type, key) {
+        return (REWARD_UNLOCKS[type] && REWARD_UNLOCKS[type][key]) || null;
+      }
+
+      let unlockedAchievements = loadAchievements();
+      let achievementToastTimer = null;
+      let totalXp = loadXp();
+      let runXp = 0;
+      let xpBoostUntil = 0;
+      let xpBoostMultiplier = 1;
+      let xpOrb = null;
+      let xpOrbSpawnAt = 0; // ms timestamp when next orb may appear
+      let currentLevel = 1;
+      let levelTargetsEaten = 0;
+      let combo = 0;
+      let bestCombo = 0;
+      let lastEatAt = 0;
+      let dailyBestScore = 0;
+      let activeGameToast = null; // { icon, kicker, title, desc, reward, born, duration }
+
+      function loadXp() {
+        try {
+          const raw = localStorage.getItem(XP_STORAGE_KEY);
+          const n = raw == null ? 0 : Number(raw);
+          return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+        } catch (_) { return 0; }
+      }
+      function saveXp() {
+        try { localStorage.setItem(XP_STORAGE_KEY, String(Math.floor(totalXp))); } catch (_) { /* ignore */ }
+      }
+      function getXpMultiplier() {
+        if (xpBoostUntil > Date.now()) return xpBoostMultiplier;
+        xpBoostMultiplier = 1;
+        return 1;
+      }
+      function xpBoostSecondsLeft() {
+        return Math.max(0, Math.ceil((xpBoostUntil - Date.now()) / 1000));
+      }
+      function updateXpHud() { /* XP/boost are rendered inside the canvas overlay. */ }
+      function activateXpBoost(multiplier, seconds) {
+        const now = Date.now();
+        const active = xpBoostUntil > now;
+        const base = active ? xpBoostUntil : now;
+        xpBoostMultiplier = Math.max(active ? xpBoostMultiplier : 1, multiplier);
+        // Extend/refresh duration (cap to avoid runaway stacking)
+        xpBoostUntil = Math.min(base + seconds * 1000, now + 60 * 1000);
+        updateXpHud();
+        Sound.boost();
+      }
+      function addXp(amount, reason) {
+        const base = Math.max(0, Math.floor(Number(amount) || 0));
+        if (base <= 0) return 0;
+        const mult = getXpMultiplier();
+        const gained = Math.max(1, Math.round(base * mult));
+        totalXp += gained;
+        runXp += gained;
+        saveXp();
+        updateXpHud();
+        // XP can unlock rewards; refresh UI when that happens.
+        syncControls();
+        renderAchievements();
+        return gained;
+      }
+
+      function loadAchievements() {
+        try {
+          const raw = localStorage.getItem(ACH_STORAGE_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+          const out = {};
+          for (const a of ACHIEVEMENTS) {
+            if (parsed[a.id]) out[a.id] = true;
+          }
+          return out;
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveAchievements() {
+        try {
+          localStorage.setItem(ACH_STORAGE_KEY, JSON.stringify(unlockedAchievements));
+        } catch (_) { /* ignore storage errors */ }
+      }
+
+      function isUnlocked(id) {
+        return !!unlockedAchievements[id];
+      }
+
+      function isRewardUnlocked(type, key) {
+        const r = getRewardDef(type, key);
+        if (!r) return true; // non-reward skins remain free
+        if (totalXp >= r.xp) return true;
+        if (r.legacy && isUnlocked(r.legacy)) return true; // preserve old unlocks
+        return false;
+      }
+
+      function unlockAchievement(id, silent) {
+        if (isUnlocked(id)) return false;
+        const def = ACHIEVEMENTS.find(a => a.id === id);
+        if (!def) return false;
+        unlockedAchievements[id] = true;
+        runAchievements.push({ ...def, gainedXp: 0 });
+        saveAchievements();
+        // Achievement rewards: bonus XP + temporary XP boost.
+        const boostSec = def.boostSec || 15;
+        activateXpBoost(2, boostSec);
+        const gainedXp = addXp(def.xpBonus || 20, 'achievement');
+        // store gainedXp on the run record for the modal
+        const rec = runAchievements[runAchievements.length - 1];
+        if (rec && rec.id === def.id) rec.gainedXp = gainedXp;
+        renderAchievements();
+        syncControls();
+        showAchievementToast(def, gainedXp, boostSec);
+        if (!silent) Sound.achievement();
+        return true;
+      }
+
+      function difficultyLabel(d) {
+        if (d === 'easy') return 'Easy';
+        if (d === 'average') return 'Average';
+        if (d === 'hard') return 'Hard';
+        return d || '';
+      }
+
+      function renderAchievements() {
+        const unlockedCount = ACHIEVEMENTS.filter(a => isUnlocked(a.id)).length;
+        achievementsCountEl.textContent = unlockedCount + '/' + ACHIEVEMENTS.length;
+        achievementsSummaryEl.textContent = unlockedCount + ' of ' + ACHIEVEMENTS.length + ' achievements • ' + Math.floor(totalXp) + ' XP';
+        achievementsListEl.innerHTML = '';
+
+        // Achievements section
+        const achHeader = document.createElement('div');
+        achHeader.style.cssText = 'grid-column:1/-1;margin:2px 0 2px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);';
+        achHeader.textContent = 'Achievements (boost XP)';
+        achievementsListEl.appendChild(achHeader);
+
+        for (const a of ACHIEVEMENTS) {
+          const unlocked = isUnlocked(a.id);
+          const item = document.createElement('div');
+          item.className = 'achievement ' + (unlocked ? 'unlocked' : 'locked');
+          item.innerHTML =
+            '<span class="achievement-icon" aria-hidden="true">' + a.icon + '</span>' +
+            '<span class="achievement-meta">' +
+              '<span class="achievement-name">' + a.title + '</span>' +
+              '<span class="achievement-desc">' + a.desc + '</span>' +
+              '<span class="achievement-reward">' + (unlocked ? '✓ ' : '⚡ ') + '+' + a.xpBonus + ' XP &bull; 2x XP boost (' + a.boostSec + 's)</span>' +
+            '</span>' +
+            '<span class="achievement-badge">' + (unlocked ? 'Unlocked' : 'Locked') + '</span>';
+          achievementsListEl.appendChild(item);
+        }
+
+        // Rewards section
+        const rewHeader = document.createElement('div');
+        rewHeader.style.cssText = 'grid-column:1/-1;margin:10px 0 2px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);';
+        rewHeader.textContent = 'XP Rewards (cosmetics)';
+        achievementsListEl.appendChild(rewHeader);
+
+        for (const r of REWARDS) {
+          const unlocked = isRewardUnlocked(r.type, r.key);
+          const item = document.createElement('div');
+          item.className = 'achievement ' + (unlocked ? 'unlocked' : 'locked');
+          const diff = difficultyLabel(r.difficulty);
+          const status = unlocked ? '✓ Unlocked' : (r.xp + ' XP • ' + diff);
+          item.innerHTML =
+            '<span class="achievement-icon" aria-hidden="true">' + r.icon + '</span>' +
+            '<span class="achievement-meta">' +
+              '<span class="achievement-name">' + r.label + '</span>' +
+              '<span class="achievement-desc">' + diff + ' reward &bull; unlock at ' + r.xp + ' XP</span>' +
+              '<span class="achievement-reward">' + (unlocked ? '✓ Ready to equip' : '🔒 Earn ' + Math.max(0, r.xp - Math.floor(totalXp)) + ' more XP') + '</span>' +
+            '</span>' +
+            '<span class="achievement-badge">' + status + '</span>';
+          achievementsListEl.appendChild(item);
+        }
+      }
+
+      function showGameToast(opts) {
+        activeGameToast = {
+          icon: (opts && opts.icon) || '🎉',
+          kicker: (opts && opts.kicker) || 'Notice',
+          title: (opts && opts.title) || '',
+          desc: (opts && opts.desc) || '',
+          reward: (opts && opts.reward) || '',
+          born: Date.now(),
+          duration: 3400
+        };
+      }
+
+      function showAchievementToast(def, gainedXp, boostSec) {
+        // Render the toast in the game canvas (more visible) using the same design for all toasts.
+        const reward = '⚡ +' + (gainedXp || def.xpBonus || 0) + ' XP • 2x XP boost for ' + (boostSec || def.boostSec || 15) + 's';
+        showGameToast({
+          icon: def.icon,
+          kicker: 'Achievement Unlocked',
+          title: def.title,
+          desc: def.desc,
+          reward: reward
+        });
+      }
+
+      function checkEatAchievements(player, eatenSkin) {
+        const before = Object.keys(unlockedAchievements).length;
+        const maxScore = Math.max(0, ...players.map(p => p.score));
+        unlockAchievement('first_bite', true);
+        if (maxScore >= 5) unlockAchievement('score_5', tru
