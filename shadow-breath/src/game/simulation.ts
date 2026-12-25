@@ -1,17 +1,22 @@
 import {
+  CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   bossForStage,
   demonPoolForStage,
   ENEMIES,
   GAME_WIDTH,
   GLACIAL_NOVA,
+  LUMI_SKILLS,
   SOLAR_INFERNO,
+  SPIRIT_ARROW,
+  SPIRIT_THREAD,
   STORY_CHAPTERS,
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
   YUKI_SKILLS,
   ZEKO_SKILLS,
+  isLumiSkill,
   isRenSkill,
   isYukiSkill,
   isZekoSkill,
@@ -95,6 +100,11 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       voltDashCd: 0,
       stormbellSpinCd: 0,
       cracklingBarrageCd: 0,
+      astralPierceCd: 0,
+      spiritBloomBarrageCd: 0,
+      faerieWardCd: 0,
+      arrowCd: 0,
+      starlightTimer: 0,
       momentum: 0,
       momentumTimer: 0,
       basicAttackCount: 0,
@@ -144,6 +154,9 @@ export function hudForState(state: GameState): HudSnapshot {
       voltDash: state.player.voltDashCd,
       stormbellSpin: state.player.stormbellSpinCd,
       cracklingBarrage: state.player.cracklingBarrageCd,
+      astralPierce: state.player.astralPierceCd,
+      spiritBloomBarrage: state.player.spiritBloomBarrageCd,
+      faerieWard: state.player.faerieWardCd,
     },
     kills: state.kills,
     goal: goalForState(state),
@@ -196,14 +209,21 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     return false;
   }
   if (kind === 'heavy' && player.heavyCd > 0) return false;
+  // Lumi cannot loose another arrow until its cooldown expires; the shot is
+  // buffered (queued) so a press during the cooldown fires as soon as it ends.
+  if (state.char === 'lumi' && (kind === 'light' || kind === 'heavy') && player.arrowCd > 0) {
+    player.queued = true;
+    return false;
+  }
 
   const tempo = state.char === 'zeko' ? 1 + player.momentum * 0.05 : 1;
   if (kind === 'light') {
-    player.combo = state.elapsed - player.lastAttack < 0.7 ? Math.min(3, player.combo + 1) : 1;
+    const comboWindow = state.char === 'lumi' ? 1.0 : 0.7;
+    player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
     player.lastAttack = state.elapsed;
     player.queued = false;
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -229,6 +249,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'dragonsBreath') return player.dragonsBreathCd;
   if (skill === 'voltDash') return player.voltDashCd;
   if (skill === 'stormbellSpin') return player.stormbellSpinCd;
+  if (skill === 'astralPierce') return player.astralPierceCd;
+  if (skill === 'spiritBloomBarrage') return player.spiritBloomBarrageCd;
+  if (skill === 'faerieWard') return player.faerieWardCd;
   return player.cracklingBarrageCd;
 }
 
@@ -242,6 +265,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'dragonsBreath') player.dragonsBreathCd = value;
   else if (skill === 'voltDash') player.voltDashCd = value;
   else if (skill === 'stormbellSpin') player.stormbellSpinCd = value;
+  else if (skill === 'astralPierce') player.astralPierceCd = value;
+  else if (skill === 'spiritBloomBarrage') player.spiritBloomBarrageCd = value;
+  else if (skill === 'faerieWard') player.faerieWardCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -251,7 +277,9 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
     ? state.char === 'yuki'
     : isRenSkill(skill)
       ? state.char === 'ren'
-      : isZekoSkill(skill) && state.char === 'zeko';
+      : isZekoSkill(skill)
+        ? state.char === 'zeko'
+        : isLumiSkill(skill) && state.char === 'lumi';
   if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
@@ -275,7 +303,10 @@ export function startUltimate(state: GameState): boolean {
     ? { time: 0, duration: 0.9, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
     : state.char === 'zeko'
       ? { time: 0, duration: 1.05, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
-      : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+      : state.char === 'lumi'
+        // The profile channels the Soul Weaver for about a second before releasing it.
+        ? { time: 0, duration: 1.25, hitAt: 1.0, combo: 3, hit: false, kind: 'ultimate' }
+        : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
   return true;
 }
 
@@ -336,12 +367,16 @@ export function damageEnemy(
   knockback = 9,
 ): void {
   if (enemy.dead) return;
-  enemy.hp -= amount;
+  // Spirit Thread amplifies damage Lumi's attacks deal to a threaded demon.
+  const finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
+    ? amount * SPIRIT_THREAD.damageTakenMultiplier
+    : amount;
+  enemy.hp -= finalAmount;
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
   if (gainEnergy) state.player.energy = clamp(state.player.energy + 9, 0, 100);
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
-  floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(amount)}`, '#ffffff');
+  floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
   else checkSamuraiPhase(state, enemy);
@@ -354,6 +389,48 @@ function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addSta
   enemy.burnTick = Math.min(enemy.burnTick, 0.5);
   if (addStack && wasBurning) enemy.igniteStacks = Math.min(3, Math.max(1, currentStacks) + 1);
   else enemy.igniteStacks = Math.max(currentStacks, stacks);
+}
+
+export function hasSpiritThread(enemy: EnemyStateData): boolean {
+  return (enemy.threadTimer ?? 0) > 0;
+}
+
+/** Plant or refresh Lumi's Spirit Thread on a demon. */
+export function applySpiritThread(state: GameState, enemy: EnemyStateData): void {
+  if (state.char !== 'lumi' || enemy.dead) return;
+  enemy.threadTimer = SPIRIT_THREAD.duration;
+}
+
+/**
+ * Detonate a Spirit Thread: burst damage on the marked demon, splash damage
+ * around it, thread spread to adjacent demons, and a small energy refund.
+ */
+export function detonateBloom(state: GameState, enemy: EnemyStateData, direction = state.player.facing): boolean {
+  if (state.char !== 'lumi' || enemy.dead || !hasSpiritThread(enemy)) return false;
+  const x = enemy.x;
+  const lane = enemy.lane;
+  enemy.threadTimer = 0;
+  damageEnemy(state, enemy, SPIRIT_THREAD.bloomDamage, direction, false, 6);
+  addSkillEffect(state, 'spiritBloom', x, lane, direction, 0.45, 0, true);
+  state.player.energy = clamp(state.player.energy + SPIRIT_THREAD.bloomEnergy, 0, 100);
+  burst(state, x, groundY(lane) - 55, '#f9c5d5', 16, 160);
+  floatText(state, x, groundY(lane) - 105, 'Blossom Bloom!', '#f9c5d5');
+
+  const neighbours = state.enemies.filter((candidate) => !candidate.dead && candidate.id !== enemy.id
+    && Math.hypot(candidate.x - x, (candidate.lane - lane) * 85) < SPIRIT_THREAD.bloomRadius);
+  neighbours.forEach((candidate) => {
+    const splashDirection = Math.sign(candidate.x - x) || direction;
+    damageEnemy(state, candidate, SPIRIT_THREAD.bloomSplashDamage, splashDirection, false, 5);
+    if (!candidate.dead) applySpiritThread(state, candidate);
+  });
+  return true;
+}
+
+/** After Lumi hits a demon: bloom it if it was already threaded, otherwise thread it. */
+function lumiThreadOrBloom(state: GameState, enemy: EnemyStateData, wasThreaded: boolean): void {
+  if (enemy.dead) return;
+  if (wasThreaded) detonateBloom(state, enemy, state.player.facing);
+  else applySpiritThread(state, enemy);
 }
 
 const STATIC_CAP = 5;
@@ -452,9 +529,67 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   if (hitAny) gainZekoMomentum(state, kind, hitIds);
 }
 
+function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const character = CHARACTERS.lumi;
+  // Long-range piercing basics are deliberately modest per hit: she trades burst for reach.
+  const damage = kind === 'heavy' ? character.damage * 1.5 : 9 + combo * 3;
+  const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
+  // Lumi's arrows are true projectiles now: they loose from her bow, travel down
+  // the lane, pierce, and hit on contact (see updateSkills). The reach below is
+  // the furthest a demon ahead of her can be struck by this arrow.
+  const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;
+  const inPath = state.enemies.filter((enemy) => {
+    if (enemy.dead) return false;
+    const dx = (enemy.x - player.x) * player.facing;
+    return dx > -24 && dx < reach && Math.abs(enemy.lane - player.lane) < laneWindow;
+  });
+  // Snapshot thread state when the arrow is loosed so a bloom's splash cannot
+  // chain-bloom another demon struck by this same arrow.
+  const threadedIds = inPath.filter((enemy) => hasSpiritThread(enemy)).map((enemy) => enemy.id);
+
+  // Ethereal passive: every fourth landed Spirit Arrow becomes a Trident Shot.
+  // An arrow with a demon in its path will land, so it counts toward the cycle.
+  // Every loosed arrow (hit or miss) starts the between-shots cooldown.
+  player.arrowCd = SPIRIT_ARROW.cooldown;
+  let tridentReady = false;
+  if (kind === 'light' && inPath.length > 0) {
+    player.basicAttackCount += 1;
+    tridentReady = player.basicAttackCount % 4 === 0;
+  }
+
+  if (tridentReady) {
+    const fanReach = SPIRIT_ARROW.spawnOffset
+      + SPIRIT_ARROW.speed * SPIRIT_ARROW.tridentDuration + SPIRIT_ARROW.contactAhead;
+    const fanThreadedIds = state.enemies
+      .filter((enemy) => {
+        if (enemy.dead || !hasSpiritThread(enemy)) return false;
+        const dx = (enemy.x - player.x) * player.facing;
+        // The narrow fan covers the neighbouring lanes as well as Lumi's own.
+        return dx > -24 && dx < fanReach && Math.abs(enemy.lane - player.lane) < 1.15;
+      })
+      .map((enemy) => enemy.id);
+    addSkillEffect(
+      state, 'tridentShot', player.x + player.facing * SPIRIT_ARROW.spawnOffset, player.lane,
+      player.facing, SPIRIT_ARROW.tridentDuration, 0, true, [], character.damage, 10, fanThreadedIds,
+    );
+    floatText(state, player.x + player.facing * 80, groundY(player.lane) - 130, 'Trident Shot!', '#8be9e2');
+    return;
+  }
+
+  addSkillEffect(
+    state, 'spiritArrow', player.x + player.facing * SPIRIT_ARROW.spawnOffset, player.lane,
+    player.facing, SPIRIT_ARROW.duration, 0, true, [], damage, kind === 'heavy' ? 14 : 9, threadedIds,
+  );
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
   if (state.char === 'zeko') {
     zekoBasicHit(state, combo, kind);
+    return;
+  }
+  if (state.char === 'lumi') {
+    lumiBasicHit(state, combo, kind);
     return;
   }
   const player = state.player;
@@ -525,9 +660,47 @@ function zekoUltimateHit(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 190, 'Tempest Fang Overdrive!', '#a5f3fc');
 }
 
+function lumiUltimateHit(state: GameState): void {
+  const player = state.player;
+  const targets = state.enemies.filter((enemy) => !enemy.dead
+    && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < CELESTIAL_SOUL_WEAVER.radius);
+  // Snapshot the marked demons first so blooms spreading fresh threads cannot recur within one cast.
+  const threadedIds = new Set(targets.filter(hasSpiritThread).map((enemy) => enemy.id));
+  targets.forEach((enemy) => {
+    if (enemy.dead) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    if (threadedIds.has(enemy.id)) detonateBloom(state, enemy, direction);
+    if (!enemy.dead) {
+      damageEnemy(state, enemy, CELESTIAL_SOUL_WEAVER.damage, direction, false, 14);
+      if (!enemy.dead) enemy.stun = Math.max(enemy.stun ?? 0, CELESTIAL_SOUL_WEAVER.stun);
+    }
+  });
+  addSkillEffect(state, 'celestialSoulWeaver', player.x, player.lane, player.facing, 1.2, 0, true);
+  for (let i = 0; i < 52; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = randomBetween(90, 290);
+    state.particles.push({
+      x: player.x,
+      y: groundY(player.lane) - 65,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: randomBetween(0.35, 0.85),
+      max: 0.85,
+      color: i % 3 === 0 ? '#f9c5d5' : '#8be9e2',
+      size: randomBetween(3, 8),
+    });
+  }
+  state.shake = 22;
+  floatText(state, player.x, groundY(player.lane) - 190, 'Celestial Soul Weaver!', '#8be9e2');
+}
+
 export function ultimateHit(state: GameState): void {
   if (state.char === 'zeko') {
     zekoUltimateHit(state);
+    return;
+  }
+  if (state.char === 'lumi') {
+    lumiUltimateHit(state);
     return;
   }
   const player = state.player;
@@ -603,8 +776,11 @@ function addSkillEffect(
   delay = 0,
   hit = false,
   hits: number[] = [],
+  damage?: number,
+  knockback?: number,
+  threadedIds?: number[],
 ): void {
-  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits });
+  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds });
 }
 
 function triggerSkill(state: GameState, skill: SkillId): void {
@@ -684,6 +860,31 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 330;
     player.inv = 0.2;
     burst(state, player.x, groundY(player.lane) - 60, '#ff7a32', 18, 180);
+    return;
+  }
+  if (skill === 'astralPierce') {
+    addSkillEffect(state, skill, player.x + player.facing * 42, player.lane, player.facing, 0.8);
+    // The trailing starlight path speeds Lumi up for three seconds.
+    player.starlightTimer = 3;
+    burst(state, player.x + player.facing * 45, groundY(player.lane) - 70, '#8be9e2', 12, 140);
+    floatText(state, player.x, groundY(player.lane) - 150, 'Astral Pierce · starlight trail', '#8be9e2');
+    return;
+  }
+  if (skill === 'spiritBloomBarrage') {
+    const zoneX = clamp(player.x + player.facing * 250, 60, GAME_WIDTH - 60);
+    addSkillEffect(state, skill, zoneX, player.lane, player.facing, 2.5);
+    burst(state, zoneX, groundY(player.lane) - 60, '#f9c5d5', 18, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Bloom Barrage!', '#f9c5d5');
+    return;
+  }
+  if (skill === 'faerieWard') {
+    // Leave the glyph where Lumi stood, then float backwards away from it.
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 2);
+    player.x = clamp(player.x - player.facing * 170, 60, GAME_WIDTH - 60);
+    player.inv = Math.max(player.inv, 0.6);
+    player.dashCd = Math.max(player.dashCd, 0.35);
+    burst(state, player.x, groundY(player.lane) - 60, '#8be9e2', 14, 150);
+    floatText(state, player.x, groundY(player.lane) - 150, 'Faerie Ward!', '#8be9e2');
     return;
   }
   addSkillEffect(state, skill, player.x + player.facing * 45, player.lane, player.facing, 1.1);
@@ -852,6 +1053,84 @@ function updateSkills(state: GameState, dt: number): void {
               burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
             }
           });
+        }
+      }
+    } else if (effect.kind === 'astralPierce') {
+      effect.x += effect.facing * 980 * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          effect.hits.push(enemy.id);
+          const wasThreaded = hasSpiritThread(enemy);
+          damageEnemy(state, enemy, LUMI_SKILLS.astralPierce.damage, effect.facing, false, 12);
+          if (!enemy.dead) lumiThreadOrBloom(state, enemy, wasThreaded);
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#8be9e2', 10, 140);
+        }
+      });
+    } else if (effect.kind === 'spiritArrow' || effect.kind === 'tridentShot') {
+      // Lumi's basic arrows are travelling projectiles: pierce down the lane and
+      // hit on contact. Thread state comes from the loosed-time snapshot so one
+      // arrow cannot chain-bloom demons struck by its own splash.
+      effect.x += effect.facing * SPIRIT_ARROW.speed * dt;
+      const isTrident = effect.kind === 'tridentShot';
+      const laneWindow = isTrident ? 1.15 : 0.62;
+      const damage = effect.damage ?? (isTrident ? CHARACTERS.lumi.damage : 12);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx <= -SPIRIT_ARROW.contactBehind || dx >= SPIRIT_ARROW.contactAhead
+          || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
+        const firstHit = effect.hits.length === 0;
+        effect.hits.push(enemy.id);
+        const wasThreaded = effect.threadedIds?.includes(enemy.id) ?? hasSpiritThread(enemy);
+        // No per-demon energy drip on piercing basics: one small reward when an arrow lands.
+        damageEnemy(state, enemy, damage, effect.facing, false, effect.knockback ?? 9);
+        if (firstHit) state.player.energy = clamp(state.player.energy + 6, 0, 100);
+        if (enemy.dead) return;
+        if (isTrident) {
+          if (wasThreaded) detonateBloom(state, enemy, effect.facing);
+          // Trident arrows plant fresh threads even on a demon that just bloomed.
+          if (!enemy.dead) applySpiritThread(state, enemy);
+        } else {
+          lumiThreadOrBloom(state, enemy, wasThreaded);
+        }
+        burst(state, enemy.x, groundY(enemy.lane) - 55, '#8be9e2', 6, 110);
+      });
+    } else if (effect.kind === 'spiritBloomBarrage') {
+      // Fixed targeted zone: ticks slow, damage, and bloom any marked demons inside it.
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.3;
+        const inZone = state.enemies.filter((enemy) => !enemy.dead
+          && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 150);
+        const wasThreadedById = new Map(inZone.map((enemy) => [enemy.id, hasSpiritThread(enemy)]));
+        inZone.forEach((enemy) => {
+          if (enemy.dead) return;
+          const wasThreaded = wasThreadedById.get(enemy.id) ?? false;
+          damageEnemy(state, enemy, LUMI_SKILLS.spiritBloomBarrage.damage, Math.sign(enemy.x - effect.x) || effect.facing, false, 4);
+          if (!enemy.dead) {
+            enemy.slow = Math.max(enemy.slow, 0.6);
+            lumiThreadOrBloom(state, enemy, wasThreaded);
+          }
+          burst(state, enemy.x, groundY(enemy.lane) - 45, '#f9c5d5', 7, 110);
+        });
+      }
+    } else if (effect.kind === 'faerieWard') {
+      if (!effect.hit) {
+        const touched = state.enemies.find((enemy) => !enemy.dead
+          && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 75);
+        if (touched) {
+          effect.hit = true;
+          effect.duration = Math.min(effect.duration, effect.time + 0.3);
+          const direction = Math.sign(touched.x - effect.x) || -effect.facing;
+          damageEnemy(state, touched, LUMI_SKILLS.faerieWard.damage, direction, false, 26);
+          if (touched.kind !== 'boss') {
+            touched.x = clamp(touched.x + direction * 30, 50, GAME_WIDTH - 50);
+          }
+          addSkillEffect(state, 'spiritBloom', effect.x, effect.lane, direction, 0.45, 0, true);
+          burst(state, touched.x, groundY(touched.lane) - 55, '#8be9e2', 14, 170);
+          floatText(state, effect.x, groundY(effect.lane) - 100, 'Spirit Glyph burst!', '#8be9e2');
         }
       }
     } else if (effect.kind === 'dragonsBreath') {
@@ -1197,6 +1476,9 @@ function updateSamuraiBoss(state: GameState, enemy: EnemyStateData, dt: number):
 
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
+  // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
+  // Tall fire pillars, the boss's body attacks, and the cursed shockwave still connect.
+  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris')) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
@@ -1268,6 +1550,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     igniteStacks: 0,
     staticStacks: 0,
     staticTimer: 0,
+    threadTimer: 0,
     stun: 0,
     dead: false,
   };
@@ -1296,6 +1579,11 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.voltDashCd = Math.max(0, player.voltDashCd - dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
+  player.astralPierceCd = Math.max(0, player.astralPierceCd - dt);
+  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
+  player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
+  player.arrowCd = Math.max(0, player.arrowCd - dt);
+  player.starlightTimer = Math.max(0, player.starlightTimer - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -1317,7 +1605,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const direction = inputDirection(input);
   const stormActive = state.effects.some((effect) => effect.kind === 'blizzardTempest');
   const momentumMultiplier = state.char === 'zeko' ? 1 + player.momentum * 0.04 : 1;
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier;
+  const starlightMultiplier = player.starlightTimer > 0 ? 1.25 : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * starlightMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -1379,6 +1668,9 @@ function updateEnemies(state: GameState, dt: number): void {
     } else {
       enemy.staticTimer = 0;
     }
+    if ((enemy.threadTimer ?? 0) > 0) {
+      enemy.threadTimer = Math.max(0, (enemy.threadTimer ?? 0) - dt);
+    }
 
     if (enemy.burn > 0) {
       enemy.burn -= dt;
@@ -1419,7 +1711,8 @@ function updateEnemies(state: GameState, dt: number): void {
     }
 
     enemy.attackCd -= dt;
-    const speed = enemy.speed * (enemy.slow > 0 ? 0.42 : 1);
+    const threadMultiplier = hasSpiritThread(enemy) ? SPIRIT_THREAD.speedMultiplier : 1;
+    const speed = enemy.speed * (enemy.slow > 0 ? 0.42 : 1) * threadMultiplier;
     const reach = enemy.kind === 'boss' ? 76 : 54;
     if (distanceX > reach) {
       enemy.x += Math.sign(dx) * speed * dt;

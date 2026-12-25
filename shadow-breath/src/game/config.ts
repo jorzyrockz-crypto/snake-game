@@ -18,6 +18,9 @@ import type {
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
+  LumiAtlasEffectKind,
+  LumiSkill,
+  ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
 
@@ -81,6 +84,24 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed.',
     skillDescription: 'Volt Dash · Stormbell · Barrage · Overdrive',
   },
+  lumi: {
+    id: 'lumi',
+    name: 'Lumi',
+    className: 'Spirit Weaver',
+    asset: 'lumi',
+    cellSize: 512,
+    atlasSize: 2048,
+    // Fragile long-range marksman: trades HP and close-up power for reach and utility.
+    hp: 82,
+    speed: 235,
+    damage: 16,
+    range: 215,
+    color: '#8be9e2',
+    secondary: '#f9c5d5',
+    ultimate: 'Celestial Soul Weaver (Shadow Burst)',
+    description: 'A guardian spirit who weaves astral arrows, blooms Spirit Threads, and snipes from beyond demon reach.',
+    skillDescription: 'Pierce · Bloom Barrage · Faerie Ward',
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -113,9 +134,16 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     rows: 4,
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
-    // The attachment preview could not be mounted in this chat. Keep the game
-    // playable with the dedicated vector fallback until the sheet is supplied.
-    fallbackOnly: true,
+  },
+  lumi: {
+    asset: 'lumi',
+    file: 'lumi-spirit-weaver-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
 };
 
@@ -207,22 +235,52 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
 };
 
+export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
+  astralPierce: {
+    name: 'Astral Pierce',
+    key: 'U / 1',
+    cooldown: 4,
+    castDuration: 0.45,
+    hitAt: 0.06,
+    damage: 30,
+  },
+  spiritBloomBarrage: {
+    name: 'Spirit Bloom Barrage',
+    key: 'I / 2',
+    cooldown: 9,
+    castDuration: 0.6,
+    hitAt: 0.1,
+    damage: 9,
+  },
+  faerieWard: {
+    name: 'Faerie Ward',
+    key: 'O / 3',
+    cooldown: 6,
+    castDuration: 0.35,
+    hitAt: 0.05,
+    damage: 18,
+  },
+};
+
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,
   ...REN_SKILLS,
   ...ZEKO_SKILLS,
+  ...LUMI_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   yuki: ['frostCrescent', 'glacialSpire', 'blizzardTempest'],
   ren: ['blazingLunge', 'flameWheel', 'dragonsBreath'],
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
+  lumi: ['astralPierce', 'spiritBloomBarrage', 'faerieWard'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   yuki: 'Katana Slash',
   ren: 'Ember Slash',
   zeko: 'Dagger Slash',
+  lumi: 'Spirit Arrow',
 };
 
 export const SOLAR_INFERNO = {
@@ -246,6 +304,38 @@ export function isZekoSkill(skill: SkillId): skill is ZekoSkill {
   return skill === 'voltDash' || skill === 'stormbellSpin' || skill === 'cracklingBarrage';
 }
 
+export function isLumiSkill(skill: SkillId): skill is LumiSkill {
+  return skill === 'astralPierce' || skill === 'spiritBloomBarrage' || skill === 'faerieWard';
+}
+
+/** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
+export const SPIRIT_THREAD = {
+  duration: 6,
+  damageTakenMultiplier: 1.25,
+  speedMultiplier: 0.85,
+  bloomDamage: 22,
+  bloomSplashDamage: 14,
+  bloomRadius: 115,
+  /** 3% of Lumi's energy (her MP analogue) restored when a thread blooms. */
+  bloomEnergy: 3,
+} as const;
+
+/**
+ * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
+ * pierce down the lane, and hit on contact out to roughly 475px (normal) /
+ * 520px (Trident fan) — about double her old hitscan range.
+ */
+export const SPIRIT_ARROW = {
+  /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
+  cooldown: 0.5,
+  speed: 820,
+  duration: 0.44,
+  tridentDuration: 0.5,
+  spawnOffset: 30,
+  contactAhead: 82,
+  contactBehind: 60,
+} as const;
+
 export const GLACIAL_NOVA = {
   name: 'Glacial Nova (Shadow Burst)',
   key: 'E / K',
@@ -261,6 +351,14 @@ export const TEMPEST_FANG_OVERDRIVE = {
   range: 350,
   stun: 1.5,
   staticBonus: 12,
+} as const;
+
+export const CELESTIAL_SOUL_WEAVER = {
+  name: 'Celestial Soul Weaver (Shadow Burst)',
+  key: 'E / K',
+  damage: 58,
+  radius: 1400,
+  stun: 2,
 } as const;
 
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
@@ -341,9 +439,107 @@ export const REN_SKILL_ATLASES: Record<RenEffectKind, EffectAtlasDefinition> = {
   },
 };
 
+export const ZEKO_SKILL_ATLASES: Record<ZekoAtlasEffectKind, EffectAtlasDefinition> = {
+  voltDash: {
+    asset: 'zekoVoltDash',
+    file: 'zeko-volt-dash-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  stormbellSpin: {
+    asset: 'zekoStormbellSpin',
+    file: 'zeko-stormbell-spin-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  cracklingBarrage: {
+    asset: 'zekoCracklingBarrage',
+    file: 'zeko-crackling-barrage-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  tempestFangOverdrive: {
+    asset: 'zekoTempestFangOverdrive',
+    file: 'zeko-tempest-fang-overdrive-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
+export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefinition> = {
+  spiritArrow: {
+    asset: 'lumiSpiritArrow',
+    file: 'lumi-spirit-arrow-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  tridentShot: {
+    asset: 'lumiTridentShot',
+    file: 'lumi-trident-shot-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  astralPierce: {
+    asset: 'lumiAstralPierce',
+    file: 'lumi-astral-pierce-atlas-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  spiritBloomBarrage: {
+    asset: 'lumiSpiritBloomBarrage',
+    file: 'lumi-spirit-bloom-barrage-atlas-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  faerieWard: {
+    asset: 'lumiFaerieWard',
+    file: 'lumi-faerie-ward-atlas-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  celestialSoulWeaver: {
+    asset: 'lumiCelestialSoulWeaver',
+    file: 'lumi-celestial-soul-weaver-atlas-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
+  ...ZEKO_SKILL_ATLASES,
+  ...LUMI_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

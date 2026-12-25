@@ -3,8 +3,10 @@ import {
   ATLASES,
   CHARACTERS,
   HERO_SKILL_IDS,
+  SKILL_ATLASES,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
+  ZEKO_SKILL_ATLASES,
   ZEKO_SKILLS,
 } from './config';
 import {
@@ -69,13 +71,27 @@ function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateDat
 }
 
 describe('Zeko roster and Spark Tempo', () => {
-  it('adds a third character with isolated skill definitions and fallback atlas metadata', () => {
-    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko']);
+  it('adds a third character with isolated skill definitions and supplied atlas metadata', () => {
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi']);
     expect(CHARACTERS.zeko.name).toBe('Zeko');
     expect(CHARACTERS.zeko.hp).toBeLessThan(CHARACTERS.ren.hp);
     expect(CHARACTERS.zeko.speed).toBeGreaterThan(CHARACTERS.ren.speed);
     expect(HERO_SKILL_IDS.zeko).toEqual(['voltDash', 'stormbellSpin', 'cracklingBarrage']);
-    expect(ATLASES.zeko).toMatchObject({ columns: 4, rows: 4, cellSize: 512, fallbackOnly: true });
+    expect(ATLASES.zeko).toMatchObject({
+      file: 'zeko-thunder-spark-spritesheet.webp',
+      width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+    });
+    expect(ATLASES.zeko.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    expect(Object.keys(ZEKO_SKILL_ATLASES)).toEqual([
+      'voltDash', 'stormbellSpin', 'cracklingBarrage', 'tempestFangOverdrive',
+    ]);
+    expect(SKILL_ATLASES.voltDash.file).toBe('zeko-volt-dash-atlas.webp');
+    expect(SKILL_ATLASES.stormbellSpin.file).toBe('zeko-stormbell-spin-atlas.webp');
+    expect(SKILL_ATLASES.cracklingBarrage.file).toBe('zeko-crackling-barrage-atlas.webp');
+    expect(SKILL_ATLASES.tempestFangOverdrive.file).toBe('zeko-tempest-fang-overdrive-atlas.webp');
+    Object.values(ZEKO_SKILL_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
     expect(SKILL_DEFINITIONS.voltDash.name).toBe('Volt Dash');
     expect(SKILL_DEFINITIONS.stormbellSpin.name).toBe('Stormbell Spin');
     expect(SKILL_DEFINITIONS.cracklingBarrage.name).toBe('Crackling Barrage');

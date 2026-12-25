@@ -36,12 +36,11 @@ export function CharacterCard({ character, selected, assets, onSelect }: Charact
     >
       <canvas className="portrait" ref={canvasRef} width={256} height={256} aria-hidden="true" />
       <span className="card-copy">
-        <span className="card-kicker">{character.id === 'yuki' ? 'Control · Defense' : character.id === 'ren' ? 'Aggression · Burn' : 'Mobility · Chain Lightning'}</span>
+        <span className="card-kicker">{character.id === 'yuki' ? 'Control · Defense' : character.id === 'ren' ? 'Aggression · Burn' : character.id === 'lumi' ? 'Range · Spirit Threads' : 'Mobility · Chain Lightning'}</span>
         <span className="card-name">{character.name}</span>
         <span className="card-class">{character.className}</span>
         <span className="card-desc">{character.description}</span>
         <span className="card-skill"><strong>{character.ultimate}</strong>{character.skillDescription}</span>
-        {character.id === 'zeko' && <span className="card-art-note">Procedural art preview · source sheet pending</span>}
       </span>
       <span className="card-check" aria-hidden="true">✓</span>
     </button>

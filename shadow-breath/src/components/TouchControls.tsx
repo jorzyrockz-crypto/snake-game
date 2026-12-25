@@ -57,8 +57,19 @@ const zekoActions: { action: GameAction; label: string; title?: string }[] = [
   { action: 'dash', label: 'Dash' },
 ];
 
+const lumiActions: { action: GameAction; label: string; title?: string }[] = [
+  { action: 'jump', label: 'Jump' },
+  { action: 'slash', label: 'Arrow', title: 'Spirit Arrow (J)' },
+  { action: 'heavy', label: 'Heavy' },
+  { action: 'astralPierce', label: 'Pierce', title: 'Astral Pierce (U or 1)' },
+  { action: 'spiritBloomBarrage', label: 'Bloom', title: 'Spirit Bloom Barrage (I or 2)' },
+  { action: 'faerieWard', label: 'Ward', title: 'Faerie Ward (O or 3)' },
+  { action: 'ultimate', label: 'Weaver', title: 'Celestial Soul Weaver (E or K)' },
+  { action: 'dash', label: 'Dash' },
+];
+
 export function TouchControls({ char, onAction, onTouch, onRelease }: TouchControlsProps) {
-  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : actions;
+  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : actions;
   const press = (event: ReactPointerEvent<HTMLButtonElement>, action: DirectionAction | GameAction) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
