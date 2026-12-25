@@ -1,4 +1,4 @@
-const CACHE = 'snake-v1';
+const CACHE = 'snake-v2';
 const PARTS = ['manifest.webmanifest', 'icon.svg'];
 for (let i = 1; i <= 12; i++) PARTS.push('p' + String(i).padStart(2, '0') + '.txt');
 
