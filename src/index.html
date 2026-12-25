@@ -1185,7 +1185,7 @@
           <input type="checkbox" id="showPadToggle">
         </label>
       </div>
-      <div class="modal-note settings-note">2-player mode: P1 uses arrows / swipe / pad. P2 uses WASD.</div>
+      <div class="modal-note settings-note">2-player mode: P1 uses arrows / swipe / pad. P2 uses WASD.<br>Random drops: green = buff, red = debuff. Move onto a drop to collect it.</div>
       <div class="modal-actions">
         <button id="settingsDone" type="button" class="primary-btn">Done</button>
         <button id="resetProgressBtn" type="button" class="secondary-btn">Reset Progress</button>
@@ -1775,6 +1775,17 @@
         }
       }
 
+      // Random drops are deliberately separate from the regular target and XP orb.
+      // Each pickup affects only the snake that collects it (XP is shared account XP).
+      const DROP_EFFECTS = [
+        { id: 'ghost',   kind: 'buff',    icon: 'G', title: 'Ghost',          desc: 'Phase through snakes and obstacles for 8s.', duration: 8000 },
+        { id: 'portal',  kind: 'buff',    icon: 'W', title: 'Wall Wrap',      desc: 'Walls wrap around for 8s.',                  duration: 8000 },
+        { id: 'xp',      kind: 'buff',    icon: '+', title: 'XP Surge',       desc: '+40 XP and 2x XP for 10s.',                 duration: 10000 },
+        { id: 'jam',     kind: 'debuff',  icon: 'J', title: 'Controls Jammed', desc: 'Steering is reversed for 8s.',              duration: 8000 },
+        { id: 'shrink',  kind: 'debuff',  icon: 'S', title: 'Shrunk',         desc: 'Lost up to 2 snake segments.',               duration: 0 },
+        { id: 'penalty', kind: 'debuff',  icon: '-', title: 'Score Penalty',  desc: 'Lost 3 points (minimum 0).',                 duration: 0 }
+      ];
+
       let players = [];
       let playerCount = 1;
       let food;
@@ -1863,6 +1874,8 @@
       let xpBoostMultiplier = 1;
       let xpOrb = null;
       let xpOrbSpawnAt = 0; // ms timestamp when next orb may appear
+      let powerDrop = null; // { x, y, effect, kind, expires }
+      let powerDropSpawnAt = 0;
       let currentLevel = 1;
       let levelTargetsEaten = 0;
       let combo = 0;
@@ -2148,6 +2161,7 @@
         if (obstacles && obstacles.some(o => o.x === x && o.y === y)) return true;
         if (food && food.x === x && food.y === y) return true;
         if (xpOrb && xpOrb.x === x && xpOrb.y === y) return true;
+        if (powerDrop && powerDrop.x === x && powerDrop.y === y) return true;
         return false;
       }
 
@@ -2165,7 +2179,8 @@
         } while (
           allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
           (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
-          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y)
+          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y) ||
+          (powerDrop && powerDrop.x === pos.x && powerDrop.y === pos.y)
         );
         return pos;
       }
@@ -2183,7 +2198,8 @@
         } while (
           allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
           (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
-          (food && food.x === pos.x && food.y === pos.y)
+          (food && food.x === pos.x && food.y === pos.y) ||
+          (powerDrop && powerDrop.x === pos.x && powerDrop.y === pos.y)
         );
         xpOrb = { x: pos.x, y: pos.y, value: 5 + Math.floor(Math.random() * 3) * 5 }; // 5,10,15
         // Drop-in sparkle
@@ -2203,6 +2219,78 @@
             vrot: (Math.random() - 0.5) * 0.18
           });
         }
+      }
+
+      function spawnPowerDrop() {
+        let pos;
+        let attempts = 0;
+        do {
+          pos = {
+            x: Math.floor(Math.random() * tileCount),
+            y: Math.floor(Math.random() * tileCount)
+          };
+          attempts++;
+          if (attempts > 500) break;
+        } while (
+          allSnakeSegments().some(seg => seg.x === pos.x && seg.y === pos.y) ||
+          (obstacles && obstacles.some(o => o.x === pos.x && o.y === pos.y)) ||
+          (food && food.x === pos.x && food.y === pos.y) ||
+          (xpOrb && xpOrb.x === pos.x && xpOrb.y === pos.y)
+        );
+
+        // Wall Wrap is redundant in Wrap mode, so use the other buffs there.
+        const available = DROP_EFFECTS.filter(def => def.id !== 'portal' || currentMode !== 'wrap');
+        const kind = Math.random() < 0.62 ? 'buff' : 'debuff';
+        const pool = available.filter(def => def.kind === kind);
+        const def = pool[Math.floor(Math.random() * pool.length)];
+        powerDrop = {
+          x: pos.x, y: pos.y, effect: def.id, kind: def.kind,
+          expires: Date.now() + 9000
+        };
+        powerDropSpawnAt = 0;
+        const color = kind === 'buff' ? '#4ade80' : '#fb7185';
+        const cx = pos.x * tileSize + tileSize / 2;
+        const cy = pos.y * tileSize + tileSize / 2;
+        effects.push({ type: 'ring', x: cx, y: cy, r: tileSize * 0.2, maxR: tileSize * 1.1, life: 1, decay: 0.035, color });
+        effects.push({ type: 'text', x: cx, y: cy - 13, vy: -0.45, life: 1, decay: 0.014, color, text: kind === 'buff' ? 'BUFF' : 'DEBUFF' });
+      }
+
+      function applyPowerDrop(player, def) {
+        const now = Date.now();
+        let reward = def.kind === 'buff' ? 'BUFF' : 'DEBUFF';
+        if (def.id === 'ghost') {
+          player.ghostUntil = now + def.duration;
+          reward = 'GHOST · 8s';
+        } else if (def.id === 'portal') {
+          player.portalUntil = now + def.duration;
+          reward = 'WALL WRAP · 8s';
+        } else if (def.id === 'xp') {
+          const gained = addXp(40, 'drop');
+          activateXpBoost(2, 10);
+          reward = '+' + gained + ' XP · 2x 10s';
+        } else if (def.id === 'jam') {
+          player.jamUntil = now + def.duration;
+          reward = 'JAMMED · 8s';
+        } else if (def.id === 'shrink') {
+          const removed = Math.min(2, Math.max(0, player.snake.length - 2));
+          if (removed) player.snake.splice(player.snake.length - removed, removed);
+          reward = removed ? '-' + removed + ' SEGMENTS' : 'ALREADY SHORT';
+        } else if (def.id === 'penalty') {
+          const before = player.score;
+          player.score = Math.max(0, player.score - 3);
+          reward = before > player.score ? '-' + (before - player.score) + ' POINTS' : 'NO POINTS TO LOSE';
+        }
+        updateScoreboard();
+        maxLengthThisRun = Math.max(maxLengthThisRun, ...players.map(p => p.snake.length));
+        showGameToast({
+          icon: def.icon,
+          kicker: def.kind === 'buff' ? 'Buff Drop' : 'Debuff Drop',
+          title: def.title,
+          desc: def.desc,
+          reward
+        });
+        if (def.kind === 'buff') Sound.boost(); else Sound.click();
+        haptic(def.kind === 'buff' ? 18 : [20, 35, 20]);
       }
 
       function generateObstacles(count) {
@@ -2412,11 +2500,14 @@
         runAchievements = [];
         runXp = 0;
         maxLengthThisRun = Math.max(0, ...players.map(p => p.snake.length));
+        powerDrop = null;
+        powerDropSpawnAt = Date.now() + 5000;
         obstacles = generateObstacles(MODES[currentMode].obstacles);
         food = randomFood();
         xpOrb = null;
         xpOrbSpawnAt = Date.now() + 4000; // first XP drop appears a few seconds into the run
         effects = [];
+        activeGameToast = null;
         const modeLabel = MODES[currentMode].label;
         const modeDesc = MODES[currentMode].description;
         const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -2482,6 +2573,8 @@
         maxLengthThisRun = Math.max(0, ...players.map(p => p.snake.length));
         xpOrb = null;
         xpOrbSpawnAt = Date.now() + 3000;
+        powerDrop = null;
+        powerDropSpawnAt = Date.now() + 6500;
         statusEl.textContent = playerCount === 2
           ? 'Go! Eat the target before time runs out.'
           : 'Good luck! Grab XP orbs for bonus XP.';
@@ -2509,6 +2602,10 @@
       function setDirection(playerIndex, x, y) {
         const p = players[playerIndex];
         if (!p || !p.alive) return;
+        if ((p.jamUntil || 0) > Date.now()) {
+          x = -x;
+          y = -y;
+        }
         if (x === -p.direction.x && y === -p.direction.y) return;
         p.nextDirection = { x, y };
         if (!started && !gameOver) start();
@@ -2552,6 +2649,8 @@
         loopId = null;
         stopCountdown();
         syncPauseButton();
+        powerDrop = null;
+        powerDropSpawnAt = 0;
         Sound.die();
         checkEndAchievements();
         statusEl.innerHTML = formatWinner(reason);
@@ -2573,13 +2672,14 @@
 
       function tick() {
         if (gameOver || paused) return;
+        const now = Date.now();
 
         // Prepare next moves for alive players.
         const moves = players.map((p) => {
           if (!p.alive) return null;
           const dir = p.nextDirection;
           let head = { x: p.snake[0].x + dir.x, y: p.snake[0].y + dir.y };
-          if (MODES[currentMode].wrap) {
+          if (MODES[currentMode].wrap || (p.portalUntil || 0) > now) {
             if (head.x < 0) head.x += tileCount;
             if (head.x >= tileCount) head.x -= tileCount;
             if (head.y < 0) head.y += tileCount;
@@ -2603,17 +2703,20 @@
           const move = moves[i];
           if (!p.alive || !move) continue;
           const head = move.head;
+          const phasing = (p.ghostUntil || 0) > now;
+          const wrapping = MODES[currentMode].wrap || (p.portalUntil || 0) > now;
 
           const hitWall =
-            !MODES[currentMode].wrap &&
+            !wrapping &&
             (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount);
           const hitObstacle =
+            !phasing &&
             MODES[currentMode].obstacles > 0 &&
             (obstacles || []).some(o => o.x === head.x && o.y === head.y);
 
           // Self collision: if not eating, tail will move away so ignore last segment.
           const selfBody = willEat[i] ? p.snake : p.snake.slice(0, -1);
-          const hitSelf = selfBody.some(seg => seg.x === head.x && seg.y === head.y);
+          const hitSelf = !phasing && selfBody.some(seg => seg.x === head.x && seg.y === head.y);
 
           if (hitWall || hitObstacle || hitSelf) {
             crashed[i] = true;
@@ -2625,23 +2728,27 @@
         if (playerCount === 2 && players[0].alive && players[1].alive && moves[0] && moves[1]) {
           const h1 = moves[0].head;
           const h2 = moves[1].head;
+          const phase1 = (players[0].ghostUntil || 0) > now;
+          const phase2 = (players[1].ghostUntil || 0) > now;
 
-          // Head-on into same cell.
+          // A phasing snake can pass through the other snake, including head-on.
           if (h1.x === h2.x && h1.y === h2.y) {
-            crashed[0] = true;
-            crashed[1] = true;
-            crashReason[0] = 'head_on';
-            crashReason[1] = 'head_on';
+            if (!phase1 && !phase2) {
+              crashed[0] = true;
+              crashed[1] = true;
+              crashReason[0] = 'head_on';
+              crashReason[1] = 'head_on';
+            }
           } else {
             // P1 head into P2 body
             const p2Body = willEat[1] ? players[1].snake : players[1].snake.slice(0, -1);
-            if (p2Body.some(seg => seg.x === h1.x && seg.y === h1.y)) {
+            if (!phase1 && p2Body.some(seg => seg.x === h1.x && seg.y === h1.y)) {
               crashed[0] = true;
               crashReason[0] = 'other';
             }
             // P2 head into P1 body
             const p1Body = willEat[0] ? players[0].snake : players[0].snake.slice(0, -1);
-            if (p1Body.some(seg => seg.x === h2.x && seg.y === h2.y)) {
+            if (!phase2 && p1Body.some(seg => seg.x === h2.x && seg.y === h2.y)) {
               crashed[1] = true;
               crashReason[1] = 'other';
             }
@@ -2672,6 +2779,15 @@
         // Spawn XP orb when it's time (drops in the arena aside from the target).
         if (!xpOrb && xpOrbSpawnAt && Date.now() >= xpOrbSpawnAt) {
           spawnXpOrb();
+        }
+
+        // Random buff/debuff drops appear separately and expire if not collected.
+        if (powerDrop && powerDrop.expires <= now) {
+          powerDrop = null;
+          powerDropSpawnAt = now + 2500 + Math.random() * 2500;
+        }
+        if (!powerDrop && powerDropSpawnAt && now >= powerDropSpawnAt) {
+          spawnPowerDrop();
         }
 
         // Apply moves (no crashes).
@@ -2748,6 +2864,18 @@
             xpOrb = null;
             xpOrbSpawnAt = Date.now() + 3500 + Math.random() * 3500; // next drop in 3.5-7s
             updateXpHud();
+          }
+        }
+
+        // A snake collects a random drop by moving onto its cell.
+        if (powerDrop) {
+          const collectorIndex = moves.findIndex((m, i) => players[i] && players[i].alive && m && m.head.x === powerDrop.x && m.head.y === powerDrop.y);
+          if (collectorIndex !== -1) {
+            const collector = players[collectorIndex];
+            const def = DROP_EFFECTS.find(d => d.id === powerDrop.effect) || DROP_EFFECTS[0];
+            powerDrop = null;
+            powerDropSpawnAt = Date.now() + 6500 + Math.random() * 4500;
+            applyPowerDrop(collector, def);
           }
         }
 
@@ -3340,6 +3468,39 @@
         ctx.restore();
       }
 
+      function drawPowerDrop() {
+        if (!powerDrop) return;
+        const def = DROP_EFFECTS.find(d => d.id === powerDrop.effect) || DROP_EFFECTS[0];
+        const buff = powerDrop.kind === 'buff';
+        const color = buff ? '#4ade80' : '#fb7185';
+        const cx = powerDrop.x * tileSize + tileSize / 2;
+        const cy = powerDrop.y * tileSize + tileSize / 2;
+        const pulse = 1 + Math.sin(Date.now() / 150) * 0.08;
+        const size = tileSize * 0.64;
+
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, tileSize * 0.46 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        roundRectPath(ctx, cx - size / 2, cy - size / 2, size, size, 4);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = buff ? '#052e16' : '#ffffff';
+        ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.icon, cx, cy + 0.5);
+        ctx.restore();
+      }
+
       function draw() {
         ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
         ctx.clearRect(0, 0, BASE_SIZE, BASE_SIZE);
@@ -3362,30 +3523,52 @@
         drawObstacles();
         drawFood();
         drawXpOrb();
+        drawPowerDrop();
 
         // Snakes
         players.forEach((p) => {
           if (!p.alive && !gameOver) return;
+          const now = Date.now();
+          const phasing = (p.ghostUntil || 0) > now;
+          const wrapping = (p.portalUntil || 0) > now;
+          const jammed = (p.jamUntil || 0) > now;
+          ctx.save();
+          if (phasing) ctx.globalAlpha = 0.55;
           p.snake.forEach((seg, i) => {
             drawCell(seg.x, seg.y, snakeColorFor(p, i), i === 0 ? 1.5 : 2.5);
           });
           if (p.snake.length) drawHeadEyes(p);
 
-          // Subtle head indicator in 2-player mode.
-          if (playerCount === 2 && p.snake.length > 0) {
-            const head = p.snake[0];
+          const head = p.snake[0];
+          if (head) {
             const cx = head.x * tileSize + tileSize / 2;
             const cy = head.y * tileSize + tileSize / 2;
-            ctx.save();
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(p.indicator, cx + 0.5, cy + 0.5);
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
-            ctx.fillText(p.indicator, cx, cy);
-            ctx.restore();
+            // Subtle head indicator in 2-player mode.
+            if (playerCount === 2) {
+              ctx.save();
+              ctx.fillStyle = 'rgba(0,0,0,0.35)';
+              ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(p.indicator, cx + 0.5, cy + 0.5);
+              ctx.fillStyle = 'rgba(255,255,255,0.92)';
+              ctx.fillText(p.indicator, cx, cy);
+              ctx.restore();
+            }
+            const labels = [];
+            if (phasing) labels.push('G');
+            if (wrapping) labels.push('W');
+            if (jammed) labels.push('J');
+            if (labels.length) {
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = jammed ? '#fb7185' : wrapping ? '#67e8f9' : '#4ade80';
+              ctx.font = 'bold 8px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(labels.join(' '), cx, Math.max(8, cy - tileSize * 0.72));
+            }
           }
+          ctx.restore();
         });
 
         drawEffects();

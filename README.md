@@ -6,6 +6,7 @@ Snake game for phones: five modes, daily challenge, skins, XP rewards and score 
 - **Speed ramp**: single-player rounds get faster as your snake grows (2-player duels stay at a fixed pace).
 - **Crisp graphics**: rounded snake segments with eyes, and a HiDPI-aware canvas that stays sharp on high-density screens.
 - **Better layouts**: desktop gets a two-column board + controls layout, and tall phones use the full screen with larger touch targets.
+- **Random buff/debuff drops**: green drops grant Ghost, Wall Wrap, or XP Surge; red drops cause Jammed controls, Shrink, or a score penalty. Drops expire if left uncollected, and 2-player effects belong to the collecting snake.
 
 ## Controls
 - Steer: arrow keys / WASD, swipe on the board, or the on-screen pad.
