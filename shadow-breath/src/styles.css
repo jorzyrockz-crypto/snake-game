@@ -31,6 +31,36 @@
 .action-pad button[data-action="heavy"]{grid-column:span 2}
 @media(pointer:coarse),(max-width:760px){.menu-footer{align-items:flex-start}.action-pad button[data-action="heavy"]{grid-column:auto}.action-pad{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* MLBB-style HD loading screen */
+.loading-screen{position:fixed;inset:0;z-index:60;overflow:hidden;background:#070b13 center/cover no-repeat;color:var(--text)}
+.loading-inner{position:relative;z-index:1;height:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:18px;width:min(1180px,100%);margin:0 auto;padding:clamp(18px,4vh,42px) 20px clamp(20px,4vh,42px)}
+.loading-brand{text-align:center;animation:appear .5s ease both}
+.loading-eyebrow{font-size:clamp(10px,1.6vw,13px);letter-spacing:7px;color:var(--gold);font-weight:800;text-transform:uppercase}
+.loading-title{font-family:Georgia,serif;font-weight:600;font-size:clamp(42px,8vw,86px);letter-spacing:5px;line-height:1;margin:8px 0 6px;text-shadow:0 4px 0 rgba(0,0,0,.45),0 0 38px rgba(141,231,255,.35)}
+.loading-title span{color:var(--ice);font-style:italic}
+.loading-tagline{font-size:clamp(10px,1.5vw,13px);letter-spacing:5px;color:#cfe3f5;text-transform:uppercase}
+.loading-heroes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(1040px,100%)}
+.loading-hero{position:relative;min-width:0;border:1px solid rgba(180,205,235,.28);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,rgba(24,40,64,.38),rgba(7,11,20,.85));box-shadow:0 18px 44px rgba(0,0,0,.5);transition:transform .25s,box-shadow .25s,border-color .25s;animation:appear .5s ease both}
+.loading-hero[data-char=yuki]{--hero:#8de7ff}
+.loading-hero[data-char=ren]{--hero:#ffad66}
+.loading-hero[data-char=zeko]{--hero:#67e8f9}
+.loading-hero[data-char=lumi]{--hero:#8be9e2}
+.loading-hero canvas{display:block;width:100%;height:auto;aspect-ratio:1}
+.loading-hero.selected{transform:translateY(-6px) scale(1.03);border-color:var(--hero);box-shadow:0 0 0 2px var(--hero),0 22px 52px rgba(0,0,0,.55)}
+.loading-hero-nameplate{position:absolute;left:0;right:0;bottom:0;padding:30px 10px 11px;background:linear-gradient(0deg,rgba(3,7,13,.94),rgba(3,7,13,0));text-align:center;pointer-events:none}
+.loading-hero-name{display:block;font-family:Georgia,serif;font-size:clamp(17px,2.4vw,25px);letter-spacing:1px;line-height:1.1}
+.loading-hero-class{display:block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--hero)}
+.loading-hero-badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;background:linear-gradient(135deg,#ffe9ad,#f6d58a);color:#191106;font-size:9px;font-weight:900;letter-spacing:1.6px;padding:5px 10px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.loading-bottom{width:min(880px,100%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.loading-tip{min-height:40px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:13px;line-height:1.45;color:#dcebf9;animation:loading-tip-in .35s ease both}
+@keyframes loading-tip-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.loading-tip-label{flex:none;color:#07121d;background:linear-gradient(135deg,#b5f1ff,#77cfe9);font-weight:900;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;padding:4px 8px;border-radius:6px}
+.loading-bar-row{display:flex;align-items:center;gap:14px;width:100%}
+.loading-bar{flex:1;height:14px;border-radius:999px;border:1px solid rgba(246,213,138,.5);background:rgba(4,8,15,.75);overflow:hidden;box-shadow:inset 0 2px 6px rgba(0,0,0,.65)}
+.loading-bar>i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--gold),var(--ice));box-shadow:0 0 18px rgba(141,231,255,.6);transition:width .18s ease}
+.loading-percent{font-family:Georgia,serif;font-size:27px;min-width:66px;text-align:right;color:var(--gold);text-shadow:0 0 16px rgba(246,213,138,.4)}
+.loading-status{font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--muted)}
+@media(max-width:760px){.loading-inner{justify-content:flex-start;padding:22px 14px 26px}.loading-heroes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.loading-title{font-size:44px;letter-spacing:3px}.loading-hero.selected{transform:none}.loading-tip{font-size:12px}.loading-percent{font-size:21px;min-width:54px}}
 /* Mobile and tablet battle layout: touch controls belong to the game panel. */
 .battle-screen .touch-controls{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:none;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:end;pointer-events:none}
 .battle-screen .touch-controls button{pointer-events:auto}

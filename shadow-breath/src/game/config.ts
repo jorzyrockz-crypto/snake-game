@@ -107,7 +107,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   yuki: {
     asset: 'yuki',
-    file: 'yuki-frostblade-spritesheet.webp',
+    file: 'yuki-frostblade-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -117,7 +117,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   ren: {
     asset: 'ren',
-    file: 'ren-flame-striker-spritesheet.webp',
+    file: 'ren-flame-striker-spritesheet-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -127,7 +127,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   zeko: {
     asset: 'zeko',
-    file: 'zeko-thunder-spark-spritesheet.webp',
+    file: 'zeko-thunder-spark-spritesheet-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -364,7 +364,7 @@ export const CELESTIAL_SOUL_WEAVER = {
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
   frostCrescent: {
     asset: 'yukiFrostCrescent',
-    file: 'yuki-frost-crescent-atlas.webp',
+    file: 'yuki-frost-crescent-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -373,7 +373,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   glacialSpire: {
     asset: 'yukiGlacialSpire',
-    file: 'yuki-glacial-spire-atlas.webp',
+    file: 'yuki-glacial-spire-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -382,7 +382,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   blizzardTempest: {
     asset: 'yukiBlizzardTempest',
-    file: 'yuki-blizzard-tempest-atlas.webp',
+    file: 'yuki-blizzard-tempest-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -391,7 +391,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   glacialNova: {
     asset: 'yukiGlacialNova',
-    file: 'yuki-glacial-nova-atlas.webp',
+    file: 'yuki-glacial-nova-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,

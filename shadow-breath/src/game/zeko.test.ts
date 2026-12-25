@@ -78,7 +78,7 @@ describe('Zeko roster and Spark Tempo', () => {
     expect(CHARACTERS.zeko.speed).toBeGreaterThan(CHARACTERS.ren.speed);
     expect(HERO_SKILL_IDS.zeko).toEqual(['voltDash', 'stormbellSpin', 'cracklingBarrage']);
     expect(ATLASES.zeko).toMatchObject({
-      file: 'zeko-thunder-spark-spritesheet.webp',
+      file: 'zeko-thunder-spark-spritesheet-v3.webp',
       width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
     });
     expect(ATLASES.zeko.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });

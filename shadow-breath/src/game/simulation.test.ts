@@ -114,7 +114,7 @@ describe('verified sprite metadata', () => {
     expect(ATLASES.yuki).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
     expect(ATLASES.ren).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
     expect(ATLASES.zeko).toMatchObject({
-      file: 'zeko-thunder-spark-spritesheet.webp',
+      file: 'zeko-thunder-spark-spritesheet-v3.webp',
       width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4,
     });
     expect(ATLASES.yuki.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
