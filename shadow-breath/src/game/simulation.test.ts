@@ -1293,6 +1293,7 @@ describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
     const boss = spawnEnemy(state);
     expect(boss.kind).toBe('boss');
     expect(boss.bossId).toBe('dragononi');
+    expect(DRAGON_ONI_STORY_HP).toBe(520); // SB_B03 calibration anchor (450 → 480 → 520 ramp)
     expect(boss.maxHp).toBe(DRAGON_ONI_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(boss.speed).toBe(58);
@@ -1425,5 +1426,61 @@ describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
     expect(state.bossHazards.some((hazard) => hazard.kind === 'obsidianRing')).toBe(true);
     boss.bossAttack = undefined;
     expect(startDragonOniBossAttack(state, boss, 'crescentEclipse')).toBe(false);
+  });
+});
+
+describe('SB_B03 verification (jump physics + aerial answers)', () => {
+  it('jumps higher and longer than the calibration model assumed', () => {
+    const state = setup('yuki');
+    expect(startJump(state)).toBe(true);
+    let apex = 0;
+    let frames = 0;
+    for (let i = 0; i < 90; i += 1) {
+      step(state, 1 / 60);
+      frames += 1;
+      apex = Math.max(apex, state.player.jump);
+      if (state.player.jump === 0 && state.player.jumpVy === 0) break;
+    }
+    // Shipped: vy 330 / gravity 900 → ~60px apex, ~0.73s airtime.
+    // The 34px line is the low-hazard jump-clear threshold (ASURA_JUMP_CLEAR).
+    expect(apex).toBeGreaterThan(34);
+    expect(frames / 60).toBeGreaterThan(0.55);
+  });
+
+  it('low Dragon-Oni hazards hit a grounded hunter but not one above the clear line', () => {
+    const grounded = setup('yuki');
+    grounded.player.x = 400;
+    grounded.player.lane = 1;
+    grounded.player.jump = 0;
+    grounded.player.jumpVy = 0;
+    const hpBefore = grounded.player.hp;
+    grounded.bossHazards.push({ kind: 'obsidianSpike', x: 400, lane: 1, time: 0, delay: 0, duration: 0.5, radius: 56, damage: 16, hit: false });
+    step(grounded, 0.05);
+    expect(grounded.player.hp).toBe(hpBefore - 16);
+
+    const airborne = setup('yuki');
+    airborne.player.x = 400;
+    airborne.player.lane = 1;
+    airborne.player.jump = 50;
+    airborne.player.jumpVy = 0;
+    const hpAir = airborne.player.hp;
+    airborne.bossHazards.push({ kind: 'obsidianRing', x: 400, lane: 1, time: 0, delay: 0, duration: 0.45, radius: 195, damage: 12, hit: false });
+    step(airborne, 0.05);
+    expect(airborne.player.hp).toBe(hpAir);
+  });
+
+  it('keeps Dragon-Oni hittable while airborne (no melee denial in shipped code)', () => {
+    const state = setup('yuki');
+    const boss = addDragonOni(state);
+    boss.x = 400;
+    state.player.x = 330;
+    boss.bossAttack = {
+      kind: 'stormGlaiveDive', time: 0.4, duration: 1.9, windup: 0.75, facing: -1,
+      targetX: 300, targetLane: 1, startX: 650, startLane: 1, hit: false, pulse: 0, step: 0, airHeight: 120,
+    };
+    const hpBefore = boss.hp;
+    startAttack(state);
+    step(state, 0.2);
+    expect(boss.hp).toBeLessThan(hpBefore);
   });
 });

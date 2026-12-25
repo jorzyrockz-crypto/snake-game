@@ -663,8 +663,8 @@ export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
 /** Broad wings and tail need a larger frame than the other bosses. */
 export const DRAGON_ONI_BOSS_SIZE = 330;
 
-/** Story Stage 3 boss HP anchor (between Boss 1's 450 and the calibrated Asura 480 band, scaled up one stage). Survival keeps generic scaling. */
-export const DRAGON_ONI_STORY_HP = 540;
+/** Story Stage 3 boss HP — SB_B03 calibration anchor (clean 450 → 480 → 520 ramp across Bosses 1-3). Survival keeps generic stage scaling. */
+export const DRAGON_ONI_STORY_HP = 520;
 
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
