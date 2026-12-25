@@ -2,8 +2,8 @@ export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
-export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'overlord';
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress';
+export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'overlord';
+export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
@@ -26,7 +26,14 @@ export type DragonOniBossAttackKind =
   | 'twinVortex'
   | 'obsidianFangs'
   | 'crescentEclipse';
-export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind;
+export type DemonGodBossAttackKind =
+  | 'abyssalGlide'
+  | 'bloodMoonCrescent'
+  | 'judgmentPlunge'
+  | 'crimsonBarrage'
+  | 'abyssRiftSnare'
+  | 'bloodEclipseCataclysm';
+export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind | DemonGodBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
   | 'firePillar'
@@ -47,6 +54,10 @@ export type BossHazardKind =
   | 'obsidianRing'
   | 'obsidianSpike'
   | 'eclipseBolt'
+  | 'bloodWave'
+  | 'bloodCrystal'
+  | 'bloodBolt'
+  | 'abyssRift'
   | 'safeZone';
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';

@@ -1,5 +1,6 @@
 import {
   ASURA_BOSS_ATLASES,
+  DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
   ATLASES,
   BACKGROUNDS,
@@ -44,6 +45,7 @@ export class AssetLibrary {
       + Object.values(SAMURAI_BOSS_ATLASES).length
       + Object.values(ASURA_BOSS_ATLASES).length
       + Object.values(DRAGON_ONI_BOSS_ATLASES).length
+      + Object.values(DEMON_GOD_BOSS_ATLASES).length
       + Object.values(SKILL_ATLASES).length;
   }
 
@@ -77,6 +79,7 @@ export class AssetLibrary {
       ...Object.values(SAMURAI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(ASURA_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(DRAGON_ONI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(DEMON_GOD_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
     ];
     await Promise.all([characterLoad, ...jobs]);

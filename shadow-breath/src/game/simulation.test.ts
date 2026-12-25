@@ -6,6 +6,10 @@ import {
   ASURA_STORY_HP,
   DRAGON_ONI_BOSS_ATLASES,
   DRAGON_ONI_BOSS_SKILLS,
+  DEMON_GOD_BOSS_ATLASES,
+  GAME_WIDTH,
+  DEMON_GOD_BOSS_SKILLS,
+  DEMON_GOD_STORY_HP,
   DRAGON_ONI_STORY_HP,
   ATLASES,
   BACKGROUNDS,
@@ -46,6 +50,7 @@ import {
   startUltimate,
   skillCooldown,
   startAsuraBossAttack,
+  startDemonGodBossAttack,
   startDragonOniBossAttack,
   startSamuraiBossAttack,
   updateGame,
@@ -159,7 +164,7 @@ describe('verified sprite metadata', () => {
   it('maps six stages to backdrops and stage-specific boss atlases', () => {
     expect(STORY_CHAPTERS).toBe(6);
     expect(STAGE_DEFINITIONS).toHaveLength(6);
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(3);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(4);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
@@ -168,6 +173,8 @@ describe('verified sprite metadata', () => {
     });
     expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
+    expect(backdropForStage(4).file).toBe('boss-4-blood-citadel-backdrop.webp');
+    expect(bossForStage(4)).toBe('demongod');
     expect(bossForStage(1)).toBe('samurai');
     expect(bossForStage(2)).toBe('inferno');
     expect(bossForStage(6)).toBe('overlord');
@@ -1482,5 +1489,189 @@ describe('SB_B03 verification (jump physics + aerial answers)', () => {
     startAttack(state);
     step(state, 0.2);
     expect(boss.hp).toBeLessThan(hpBefore);
+  });
+});
+function addDemonGod(state: GameState): EnemyStateData {
+  state.chapter = 4;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('Demon God sovereign boss (Stage 4)', () => {
+  it('spawns tuned at the 560 HP ramp anchor with all six VFX atlases', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(boss.bossId).toBe('demongod');
+    expect(DEMON_GOD_STORY_HP).toBe(560); // ramp: 450 → 480 → 520 → 560
+    expect(boss.maxHp).toBe(DEMON_GOD_STORY_HP);
+    expect(boss.bossPhase).toBe(1);
+    expect(Object.keys(DEMON_GOD_BOSS_ATLASES).sort())
+      .toEqual(Object.keys(DEMON_GOD_BOSS_SKILLS).sort());
+    expect(Object.values(DEMON_GOD_BOSS_ATLASES).every((atlas) =>
+      atlas.width === 2048 && atlas.height === 2048 && atlas.columns === 4 && atlas.rows === 4 && atlas.cellSize === 512)).toBe(true);
+  });
+
+  it('gates phase-2 skills until Blood Eclipse Ascension', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(startDemonGodBossAttack(state, boss, 'crimsonBarrage')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'abyssRiftSnare')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'bloodEclipseCataclysm')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'bloodMoonCrescent')).toBe(true);
+  });
+
+  it('picks the phase-1 skill by range band', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 60; // far → judgment plunge
+    expect(startDemonGodBossAttack(state, boss)).toBe(true);
+    expect(boss.bossAttack?.kind).toBe('judgmentPlunge');
+
+    const state2 = setup();
+    const boss2 = addDemonGod(state2);
+    state2.player.x = 620; // close → abyssal glide
+    state2.player.lane = 1;
+    expect(startDemonGodBossAttack(state2, boss2)).toBe(true);
+    expect(boss2.bossAttack?.kind).toBe('abyssalGlide');
+  });
+
+  it('lets a timed heavy parry break the Abyssal Eclipse Glide sweep', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 480;
+    state.player.lane = 1;
+    state.player.facing = 1;
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 0.65);
+    expect(startAttack(state, 'heavy')).toBe(true);
+    if (state.player.attack) state.player.attack.hit = true;
+    step(state, 0.3);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.player.hp).toBe(1000);
+    expect(state.texts.some((text) => text.text.includes('Parried'))).toBe(true);
+  });
+
+  it('lays delayed afterimage slashes behind the glide', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 900; // out of the sweep's way, inside its trail
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 1.2); // windup 0.65 + active 0.55
+    const afterimages = state.bossHazards.filter((hazard) => hazard.kind === 'shadowWave');
+    expect(afterimages.length).toBe(3);
+  });
+
+  it('sends the Blood-Moon ground wave after the horizontal arc', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 900;
+    expect(startDemonGodBossAttack(state, boss, 'bloodMoonCrescent')).toBe(true);
+    step(state, 1.2); // windup 0.8 + active 0.4
+    const waves = state.bossHazards.filter((hazard) => hazard.kind === 'bloodWave');
+    expect(waves.length).toBeGreaterThanOrEqual(5);
+    expect(waves.every((hazard) => hazard.lane === 1)).toBe(true);
+  });
+
+  it('erupts the Judgment Plunge crystal bloom on the marked floor', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 650;
+    state.player.lane = 1;
+    expect(startDemonGodBossAttack(state, boss, 'judgmentPlunge')).toBe(true);
+    step(state, 1.3); // windup 0.9 + descent 0.35 + a beat
+    const crystals = state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal');
+    expect(crystals.length).toBeGreaterThanOrEqual(5);
+    expect(state.player.hp).toBeLessThan(1000);
+  });
+
+  it('lets a real jump clear low Demon God hazards but not a grounded hunter', () => {
+    const state = setup();
+    addDemonGod(state);
+    state.player.x = 480;
+    state.player.lane = 1;
+    state.player.inv = 0;
+    state.player.jump = 0;
+    state.bossHazards.push({
+      kind: 'bloodCrystal', x: 480, lane: 1, time: 0.1, delay: 0, duration: 0.5, radius: 58, damage: 14, hit: false,
+    });
+    step(state, 0.05);
+    expect(state.player.hp).toBeLessThan(1000);
+
+    const state2 = setup();
+    addDemonGod(state2);
+    state2.player.x = 480;
+    state2.player.lane = 1;
+    state2.player.inv = 0;
+    state2.player.jump = 80;
+    state2.bossHazards.push({
+      kind: 'bloodCrystal', x: 480, lane: 1, time: 0.1, delay: 0, duration: 0.5, radius: 58, damage: 14, hit: false,
+    });
+    step(state2, 0.05);
+    expect(state2.player.hp).toBe(1000);
+  });
+
+  it('drags a grounded hunter toward the abyss rift heart', () => {
+    const state = setup();
+    addDemonGod(state);
+    state.player.x = 430;
+    state.player.lane = 1;
+    state.player.jump = 0;
+    state.bossHazards.push({
+      kind: 'abyssRift', x: 300, lane: 1, time: 0.1, delay: 0, duration: 1.05, radius: 150, damage: 0, hit: true, facing: 1,
+    });
+    step(state, 0.15);
+    expect(state.player.x).toBeLessThan(430);
+  });
+
+  it('ascends at 50% HP and opens the Cataclysm at 25% HP with all beats', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    damageEnemy(state, boss, boss.maxHp * 0.55);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Blood Eclipse Ascension');
+
+    step(state, 1.6); // transition recovery ends
+    boss.hp = boss.maxHp * 0.2;
+    step(state, 0.2);
+    expect(boss.bossAttack?.kind).toBe('bloodEclipseCataclysm');
+
+    state.player.x = 60; // outer edge: safe from the center pillar
+    step(state, 2.0); // windup 1.7 + active 0.3
+    const pillar = state.bossHazards.find((hazard) => hazard.kind === 'bloodBolt' && hazard.radius > 100);
+    expect(pillar?.x).toBe(GAME_WIDTH / 2);
+
+    step(state, 1.5); // active ~1.8: side bolts have fired
+    const sideBolts = state.bossHazards.filter((hazard) => hazard.kind === 'bloodBolt' && hazard.radius < 100);
+    expect(sideBolts.length).toBeGreaterThanOrEqual(2);
+
+    step(state, 1.3); // active ~3.1: outward crystal shatter
+    const shatter = state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal');
+    expect(shatter.length).toBeGreaterThanOrEqual(8);
+
+    step(state, 0.8); // active ~4.1: shockwave ring (alive 3.9-4.4, attack ends 4.3)
+    const ring = state.bossHazards.find((hazard) => hazard.kind === 'obsidianRing');
+    expect(ring).toBeTruthy();
   });
 });

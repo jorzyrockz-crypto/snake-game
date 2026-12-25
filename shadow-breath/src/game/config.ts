@@ -16,6 +16,7 @@ import type {
   SkillId,
   StageDefinition,
   AsuraBossAttackKind,
+  DemonGodBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
@@ -155,6 +156,7 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   forest: { asset: 'background', file: 'forest-stage.webp', width: 2688, height: 1512 },
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
+  bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
 };
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -666,6 +668,28 @@ export const DRAGON_ONI_BOSS_SIZE = 330;
 /** Story Stage 3 boss HP — SB_B03 calibration anchor (clean 450 → 480 → 520 ramp across Bosses 1-3). Survival keeps generic stage scaling. */
 export const DRAGON_ONI_STORY_HP = 520;
 
+/** Boss 4 — Demon God, Sovereign of the Eclipse (Stage 4 / bossId 'demongod'). */
+export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  abyssalGlide: { name: 'Abyssal Eclipse Glide', phase: 1, windup: 0.65, duration: 1.7, damage: 15 },
+  bloodMoonCrescent: { name: 'Blood-Moon Crescent', phase: 1, windup: 0.8, duration: 2.0, damage: 16 },
+  judgmentPlunge: { name: 'Judgment Plunge', phase: 1, windup: 0.9, duration: 2.2, damage: 18 },
+  crimsonBarrage: { name: 'Crimson Lightning Barrage', phase: 2, windup: 0.8, duration: 3.0, damage: 14 },
+  abyssRiftSnare: { name: 'Abyssal Rift & Crystal Snare', phase: 2, windup: 0.85, duration: 2.6, damage: 18 },
+  bloodEclipseCataclysm: { name: 'Cataclysm of the Blood Eclipse', phase: 2, windup: 1.7, duration: 6.0, damage: 18 },
+};
+
+/** The Demon God's halo and wings need the largest frame of any boss so far. */
+export const DEMON_GOD_BOSS_SIZE = 335;
+
+/** Story Stage 4 boss HP anchor, continuing the ramp (450 → 480 → 520 → 560) pending an SB_B04 calibration. Survival keeps generic scaling. */
+export const DEMON_GOD_STORY_HP = 560;
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -796,6 +820,40 @@ export const DRAGON_ONI_BOSS_ATLASES: Record<DragonOniBossAttackKind, EffectAtla
   },
 };
 
+/** Demon God's per-skill VFX sheets (S1-S6) on pure black, built from the supplied breakdown. */
+export const DEMON_GOD_BOSS_ATLASES: Record<DemonGodBossAttackKind, EffectAtlasDefinition> = {
+  abyssalGlide: {
+    asset: 'boss4DemonGodGlide',
+    file: 'boss-4-demon-god-glide-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  bloodMoonCrescent: {
+    asset: 'boss4DemonGodCrescent',
+    file: 'boss-4-demon-god-crescent-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  judgmentPlunge: {
+    asset: 'boss4DemonGodPlunge',
+    file: 'boss-4-demon-god-plunge-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crimsonBarrage: {
+    asset: 'boss4DemonGodBarrage',
+    file: 'boss-4-demon-god-barrage-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  abyssRiftSnare: {
+    asset: 'boss4DemonGodRift',
+    file: 'boss-4-demon-god-rift-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  bloodEclipseCataclysm: {
+    asset: 'boss4DemonGodCataclysm',
+    file: 'boss-4-demon-god-cataclysm-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
@@ -821,6 +879,16 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   dragononi: {
     asset: 'boss3DragonOni',
     file: 'boss-3-dragon-oni-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  demongod: {
+    asset: 'boss4DemonGod',
+    file: 'boss-4-demon-god-atlas.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -876,15 +944,16 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'The dark has wings here.',
-    bossTitle: 'Winged Shadow Sovereign',
-    bossThreat: 'Telegraphs first, talons second.',
-    accent: '#c084fc',
+    stage: 4, name: 'Blood Eclipse Citadel', backdrop: 'bloodCitadel', boss: 'demongod',
+    subtitle: 'Beneath a bleeding moon, the sovereign wakes.',
+    bossTitle: 'Demon God, Sovereign of the Eclipse',
+    bossThreat: 'Leap the crescent. Outrun the eclipse.',
+    accent: '#f43f5e',
     tips: [
-      'Watch the wing flash — winged demons dive across two lanes at once.',
-      'Stay moving; a still hunter is a marked hunter.',
-      'Dash (Shift) grants brief invulnerability — slip through telegraphs, not into them.',
+      'Heavy-strike (L) the Abyssal Eclipse Glide sweep to parry it — then jump his delayed afterimage.',
+      'Dash through the Blood-Moon Crescent’s horizontal arc, and leap the vertical ground wave behind it.',
+      'Dodge outside the Judgment Plunge’s crystal bloom — the fractured floor marks where it lands.',
+      'In the Cataclysm, sprint to the outer edges to escape the center pillar, then jump the crystal shockwave.',
     ],
   },
   {
