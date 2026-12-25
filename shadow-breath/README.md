@@ -88,7 +88,13 @@ Verified source assets in `public/resources/`:
 | `boss-1-hell-flame-ground-pound-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Hell-Flame Ground Pound; 16 frames; 512px cells |
 | `boss-1-demonic-cyclone-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Demonic Cyclone; 16 frames; 512px cells |
 | `boss-1-cataclysmic-shatter-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Cataclysmic Shrine Shatter; 16 frames; 512px cells |
-| `boss-2-inferno-atlas.webp` | 2048×2048, transparent lossless WebP | Supplied boss 2; 4×4 grid; 512px cells |
+| `boss-2-asura-atlas.webp` | 2048×2048, transparent WebP | Boss 2 Asura; 4×4 grid (idle/march · vanguard flurry · siege chain/leap · phase-2 roar/spin/stagger/defeat); 512px cells |
+| `boss-2-asura-flurry-atlas.webp` | 2048×2048, transparent WebP | Asura S1 Twin-Blade Flurry VFX; 16 frames; 512px cells |
+| `boss-2-asura-chain-atlas.webp` | 2048×2048, transparent WebP | Asura S2 Molten Chain Snare VFX; 16 frames; 512px cells |
+| `boss-2-asura-volley-atlas.webp` | 2048×2048, transparent WebP | Asura S3 Brazier Leap & Spear Volley VFX; 16 frames; 512px cells |
+| `boss-2-asura-tempest-atlas.webp` | 2048×2048, transparent WebP | Asura S4 Ash Tempest VFX; 16 frames; 512px cells |
+| `boss-2-asura-shatter-atlas.webp` | 2048×2048, transparent WebP | Asura S5 Titan's Shatter VFX; 16 frames; 512px cells |
+| `boss-2-asura-cataclysm-atlas.webp` | 2048×2048, transparent WebP | Asura S6 Thousand-Arm Cataclysm VFX; 16 frames; 512px cells |
 | `boss-1-shrine-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 1 Cherry Blossom Shrine backdrop |
 | `boss-2-inferno-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 2 Inferno Fortress backdrop |
 | `demon-4-purple-winged-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 4 / winged; 4×4 grid; 512px cells |

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
@@ -157,7 +158,7 @@ describe('verified sprite metadata', () => {
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
     expect(BOSS_ATLASES.inferno).toMatchObject({
-      file: 'boss-2-inferno-atlas.webp', width: 2048, height: 2048, cellSize: 512,
+      file: 'boss-2-asura-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
     expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
@@ -847,6 +848,14 @@ describe('Boss 2: Asura, Six-Armed Warlord', () => {
     const stage2 = STAGE_DEFINITIONS[1];
     expect(stage2.bossTitle).toContain('Asura');
     expect(stage2.tips?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('registers the generated Asura model and six VFX atlases', () => {
+    expect(Object.keys(ASURA_BOSS_ATLASES)).toEqual(Object.keys(ASURA_BOSS_SKILLS));
+    Object.values(ASURA_BOSS_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
+    expect(BOSS_ATLASES.inferno.file).toBe('boss-2-asura-atlas.webp');
   });
 
   it('spawns Asura in Vanguard stance with Story Stage 2 HP', () => {

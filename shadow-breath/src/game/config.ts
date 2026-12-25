@@ -643,6 +643,39 @@ export const ASURA_BOSS_SIZE = 310;
 /** Story Stage 2 boss HP (survival wave bosses keep the generic stage scaling). */
 export const ASURA_STORY_HP = 620;
 
+export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
+  twinFlurry: {
+    asset: 'boss2AsuraFlurry',
+    file: 'boss-2-asura-flurry-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  chainSnare: {
+    asset: 'boss2AsuraChain',
+    file: 'boss-2-asura-chain-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  brazierVolley: {
+    asset: 'boss2AsuraVolley',
+    file: 'boss-2-asura-volley-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  ashTempest: {
+    asset: 'boss2AsuraTempest',
+    file: 'boss-2-asura-tempest-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  titansShatter: {
+    asset: 'boss2AsuraShatter',
+    file: 'boss-2-asura-shatter-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  thousandArmCataclysm: {
+    asset: 'boss2AsuraCataclysm',
+    file: 'boss-2-asura-cataclysm-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 export const DEMON_ATLASES: Record<DemonAsset, AtlasDefinition> = {
   forestDemon: {
     asset: 'forestDemon',
@@ -720,7 +753,7 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   },
   inferno: {
     asset: 'boss2Inferno',
-    file: 'boss-2-inferno-atlas.webp',
+    file: 'boss-2-asura-atlas.webp',
     width: 2048,
     height: 2048,
     columns: 4,

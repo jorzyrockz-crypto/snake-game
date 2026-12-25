@@ -8,6 +8,7 @@ import {
   GAME_HEIGHT,
   GAME_WIDTH,
   HERO_RENDER_SIZE,
+  ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
   SAMURAI_BOSS_ATLASES,
@@ -544,7 +545,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
 }
 
 interface BossAtlasPlacement {
-  kind: SamuraiBossAttackKind;
+  kind: BossAttackKind;
   x: number;
   y: number;
   size: number;
@@ -553,6 +554,8 @@ interface BossAtlasPlacement {
   facing?: number;
   /** Fraction of the cell height below the ground anchor. */
   anchor?: number;
+  /** Squash the square cell vertically (wide effects like chain/beams). */
+  heightScale?: number;
 }
 
 function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): number {
@@ -562,7 +565,7 @@ function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): 
 }
 
 function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary, placement: BossAtlasPlacement): void {
-  const atlas = SAMURAI_BOSS_ATLASES[placement.kind];
+  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind] ?? ASURA_BOSS_ATLASES[placement.kind as AsuraBossAttackKind];
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
@@ -576,6 +579,7 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  const destHeight = size * (placement.heightScale ?? 1);
   ctx.drawImage(
     image,
     sourceX,
@@ -583,9 +587,9 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     atlas.cellSize,
     atlas.cellSize,
     -size / 2,
-    -size * (placement.anchor ?? 0.76),
+    -destHeight * (placement.anchor ?? 0.76),
     size,
-    size,
+    destHeight,
   );
   ctx.restore();
 }
@@ -1398,49 +1402,82 @@ function drawAsuraFlames(ctx: CanvasRenderingContext2D, size: number, elapsed: n
   ctx.restore();
 }
 
-/** Active-phase flourishes for Asura's attacks (damage/timing live in simulation.ts). */
-function drawAsuraAttackEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+/** Asura's supplied VFX sheets, played over the procedural telegraphs/damage hazards. */
+function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.enemies.forEach((enemy) => {
     if (enemy.kind !== 'boss' || enemy.bossId !== 'inferno' || enemy.dead) return;
     const attack = enemy.bossAttack;
     if (!attack) return;
     const active = attack.time - attack.windup;
-    if (active < 0) return;
     const ground = groundY(enemy.lane);
-    ctx.save();
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>, kind: AsuraBossAttackKind) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind });
     if (attack.kind === 'twinFlurry') {
-      const strikes = [0.15, 0.45, 0.75];
-      if (strikes.some((strike) => Math.abs(active - strike) < 0.13)) {
-        const cx = enemy.x + attack.facing * 55;
-        ctx.strokeStyle = '#fff7ed';
-        ctx.lineWidth = 6;
-        ctx.shadowColor = '#f43f5e';
-        ctx.shadowBlur = 16;
-        ctx.globalAlpha = 0.9;
-        ctx.beginPath();
-        if (attack.facing > 0) ctx.ellipse(cx, ground - 82, 95, 62, 0, -1.15, 0.75);
-        else ctx.ellipse(cx, ground - 82, 95, 62, 0, Math.PI - 0.75, Math.PI + 1.15);
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#f43f5e';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(cx - 26, ground - 116); ctx.lineTo(cx + 26, ground - 64);
-        ctx.moveTo(cx + 26, ground - 116); ctx.lineTo(cx - 26, ground - 64);
-        ctx.stroke();
+      const x = enemy.x + attack.facing * 55;
+      if (active < 0) {
+        place({ x, y: ground, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.55, facing: attack.facing, anchor: 0.62 }, 'twinFlurry');
+      } else {
+        place({ x, y: ground, size: 360, frame: bossAtlasFrame(active, attack.duration - attack.windup, 3, 15), opacity: 0.92, facing: attack.facing, anchor: 0.68 }, 'twinFlurry');
       }
+    } else if (attack.kind === 'chainSnare') {
+      const startX = clamp(enemy.x + attack.facing * 36, 40, GAME_WIDTH - 40);
+      const endX = clamp(enemy.x + attack.facing * 748, 40, GAME_WIDTH - 40);
+      const centerX = (startX + endX) / 2;
+      const span = Math.abs(endX - startX);
+      if (active < 0) {
+        place({ x: enemy.x, y: ground, size: 290, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5, facing: attack.facing, anchor: 0.6 }, 'chainSnare');
+      } else if (attack.hit || active < 0.95) {
+        place({ x: centerX, y: ground - 54, size: span, frame: bossAtlasFrame(active, 0.9, 3, 12), opacity: 0.95, facing: attack.facing, anchor: 0.5, heightScale: 0.34 }, 'chainSnare');
+      } else {
+        place({ x: centerX, y: ground, size: span * 0.92, frame: bossAtlasFrame(active - 0.95, Math.max(0.1, attack.duration - attack.windup - 0.95), 13, 15), opacity: 0.85, facing: attack.facing, anchor: 0.85, heightScale: 0.4 }, 'chainSnare');
+      }
+    } else if (attack.kind === 'brazierVolley') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground, size: 250, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.55, facing: attack.facing, anchor: 0.65 }, 'brazierVolley');
+      } else if (active < 0.75) {
+        place({ x: enemy.x + attack.facing * 50, y: ground - attack.airHeight - 105, size: 300, frame: bossAtlasFrame(active, 0.75, 3, 7), opacity: 0.92, facing: attack.facing, anchor: 0.55 }, 'brazierVolley');
+      }
+      state.bossHazards.forEach((hazard) => {
+        if (hazard.kind !== 'magmaSpear') return;
+        const local = hazard.time - hazard.delay;
+        const hy = groundY(Math.max(0, hazard.lane));
+        if (local < 0) {
+          place({ x: hazard.x, y: hy, size: 155, frame: bossAtlasFrame(hazard.time, hazard.delay, 8, 10), opacity: 0.9, anchor: 0.88 }, 'brazierVolley');
+        } else if (local < hazard.duration) {
+          place({ x: hazard.x, y: hy, size: 215, frame: bossAtlasFrame(local, hazard.duration, 11, 15), opacity: 0.95, anchor: 0.82 }, 'brazierVolley');
+        }
+      });
     } else if (attack.kind === 'ashTempest') {
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = '#fdba74';
-      ctx.lineWidth = 5;
-      ctx.setLineDash([20, 13]);
-      ctx.lineDashOffset = -state.elapsed * 260;
-      ctx.beginPath();
-      ctx.ellipse(enemy.x, ground - 62, 112, 42, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      if (active < 0) {
+        place({ x: enemy.x, y: ground, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5, anchor: 0.7 }, 'ashTempest');
+      } else {
+        place({ x: enemy.x, y: ground, size: 400, frame: bossAtlasFrame(active, attack.duration - attack.windup, 3, 11), opacity: 0.92, anchor: 0.72 }, 'ashTempest');
+      }
+    } else if (attack.kind === 'titansShatter') {
+      if (active < 0) {
+        place({ x: enemy.x + attack.facing * 70, y: ground, size: 240, frame: 0, opacity: 0.5, facing: attack.facing, anchor: 0.75 }, 'titansShatter');
+      }
+      state.bossHazards.forEach((hazard) => {
+        if (hazard.kind !== 'magmaGeyser' || hazard.radius > 100) return;
+        const local = hazard.time - hazard.delay;
+        const hy = groundY(Math.max(0, hazard.lane));
+        if (local < 0) {
+          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 5), opacity: 0.95, anchor: 0.55 }, 'titansShatter');
+        } else if (local < hazard.duration) {
+          place({ x: hazard.x, y: hy, size: 240, frame: bossAtlasFrame(local, hazard.duration, 6, 15), opacity: 0.95, anchor: 0.9 }, 'titansShatter');
+        }
+      });
+    } else if (attack.kind === 'thousandArmCataclysm') {
+      if (active < 0) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 560, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.3 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.6 }, 'thousandArmCataclysm');
+      } else if (active < 3.2) {
+        const firstWave = active < 1.8;
+        const waveActive = firstWave ? active - 0.3 : active - 1.8;
+        place({ x: GAME_WIDTH / 2, y: groundY(attack.targetLane) - 62, size: 940, frame: bossAtlasFrame(Math.max(0, waveActive), 1.2, 3, 7), opacity: 0.92, facing: firstWave ? 1 : -1, anchor: 0.5, heightScale: 0.46 }, 'thousandArmCataclysm');
+      } else {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 640, frame: bossAtlasFrame(active - 3.2, Math.max(0.1, attack.duration - attack.windup - 3.2), 8, 15), opacity: 0.95, anchor: 0.62 }, 'thousandArmCataclysm');
+      }
     }
-    ctx.restore();
   });
 }
 
@@ -1548,6 +1585,20 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   } else if (enemy.state === 'recover' && enemy.freeze <= 0) {
     row = atlas.rowMap.special;
     frame = Math.floor(state.elapsed * 6) % atlas.columns;
+  }
+  // Asura's sheet rows are semantic (idle/march · vanguard · siege · phase-2), selected per attack.
+  if (boss && enemy.bossId === 'inferno' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    if (atk) {
+      const atkActive = atk.time - atk.windup;
+      if (atk.kind === 'twinFlurry') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.15 ? 1 : atkActive < 0.45 ? 2 : 3; }
+      else if (atk.kind === 'chainSnare') { row = 2; frame = atkActive < 0 ? 0 : 1; }
+      else if (atk.kind === 'brazierVolley') { row = 2; frame = atkActive < 0.35 ? 2 : 3; }
+      else if (atk.kind === 'ashTempest') { row = 3; frame = 1; }
+      else { row = 3; frame = 0; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+    else if (enemy.state === 'windup') { row = 1; frame = 0; }
+    else { row = 0; frame = [2, 0, 2, 1][Math.floor(state.elapsed * 2.5) % 4]; }
   }
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
 
@@ -1685,7 +1736,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawBossHazards(ctx, state);
   drawBossGroundTelegraphs(ctx, state);
   drawBossAttackAtlasEffects(ctx, state, assets);
-  drawAsuraAttackEffects(ctx, state);
+  drawAsuraAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
   drawPlayer(ctx, state, assets);
