@@ -758,11 +758,12 @@
       }
       .actions {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: auto auto minmax(0, 1fr);
         gap: 8px;
       }
       .actions button {
         width: 100%;
+        min-width: 0;
         min-height: 44px;
         padding: 10px 6px;
         font-size: 13px;
@@ -845,6 +846,10 @@
         touch-action: none;
       }
       .wrap {
+        --pad-btn: 72px;
+        --pad-gap: 8px;
+        --pad-size: calc(var(--pad-btn) * 3 + var(--pad-gap) * 2);
+        --pad-extra: 158px;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -896,28 +901,27 @@
       .timer-value { font-size: 18px; }
       .hint { display: none !important; }
       canvas#game {
-        width: min(100%, calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 160px));
-        width: min(100%, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 160px));
+        width: min(100%, calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)) - 160px));
         height: auto;
         aspect-ratio: 1 / 1;
         max-width: 100%;
-        max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 160px);
+        max-height: calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)) - 160px);
         margin: 0 auto;
         border-radius: 10px;
         flex: 0 0 auto;
       }
       body.show-pad canvas#game {
-        width: min(100%, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 390px));
-        max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 390px);
+        width: min(100%, calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)) - var(--pad-extra) - var(--pad-size)));
+        max-height: calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)) - var(--pad-extra) - var(--pad-size));
       }
       .touch-controls { margin-top: 6px; gap: 4px; flex: 0 0 auto; }
       .touch-hint { display: none; }
       .dpad {
-        grid-template-columns: repeat(3, 72px);
-        grid-template-rows: repeat(3, 72px);
-        gap: 8px;
+        grid-template-columns: repeat(3, var(--pad-btn));
+        grid-template-rows: repeat(3, var(--pad-btn));
+        gap: var(--pad-gap);
       }
-      .dpad-btn { width: 72px; height: 72px; font-size: 26px; border-radius: 20px; }
+      .dpad-btn { width: var(--pad-btn); height: var(--pad-btn); font-size: 26px; border-radius: 20px; }
       .status {
         width: 100%;
         margin-top: 6px;
@@ -929,14 +933,16 @@
         flex: 0 0 auto;
       }
       .actions {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
         width: 100%;
         margin-top: 6px;
         gap: 6px;
-        flex-wrap: nowrap;
         flex: 0 0 auto;
       }
       .actions button {
         min-height: 42px;
+        min-width: 0;
         padding: 6px 4px;
         font-size: 12px;
         width: 100%;
@@ -962,6 +968,70 @@
       .modal-overlay { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
       .modal { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); }
       .settings .pad-option { grid-column: 1 / -1; }
+    }
+
+    /* Short portrait phones: shrink the on-screen pad so the board keeps room */
+    @media (orientation: portrait) and (max-height: 660px) {
+      .wrap { --pad-btn: 64px; --pad-gap: 6px; }
+    }
+    @media (orientation: portrait) and (max-height: 600px) {
+      .wrap { --pad-btn: 56px; --pad-gap: 6px; }
+      .dpad-btn { font-size: 23px; border-radius: 16px; }
+    }
+    @media (orientation: portrait) and (max-height: 500px) {
+      .wrap { --pad-btn: 50px; --pad-gap: 5px; --pad-extra: 140px; }
+      .dpad-btn { font-size: 21px; border-radius: 14px; }
+      .status { padding: 3px 8px; font-size: 11px; }
+      .actions button { min-height: 38px; padding: 5px 4px; }
+    }
+
+    /* Landscape phones: board left, controls and buttons right */
+    @media (orientation: landscape) and (max-height: 560px) and (max-width: 950px) {
+      .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(218px, 240px);
+        grid-template-rows: auto auto 1fr auto;
+        grid-template-areas:
+          "board hud"
+          "board pad"
+          "board status"
+          "board actions";
+        align-items: start;
+        justify-items: stretch;
+        column-gap: 8px;
+        row-gap: 6px;
+        --pad-btn: 64px;
+        --pad-gap: 6px;
+        --pad-extra: 0px;
+      }
+      .hud { grid-area: hud; margin: 0; width: 100%; gap: 4px; }
+      .player-score, .timer { padding: 4px 7px; gap: 4px; }
+      .pname { font-size: 10px; }
+      .score, .timer-value { font-size: 16px; }
+      canvas#game,
+      body.show-pad canvas#game {
+        grid-area: board;
+        width: min(100%, calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))));
+        max-height: calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)));
+        justify-self: center;
+        align-self: center;
+      }
+      .touch-controls { grid-area: pad; margin: 0; align-self: start; justify-self: center; }
+      .status {
+        grid-area: status;
+        margin: 0;
+        align-self: end;
+        width: 100%;
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+      .actions { grid-area: actions; margin: 0; width: 100%; gap: 4px; }
+      .actions button { min-height: 38px; padding: 6px 3px; font-size: 11px; }
+      .actions .ach-count { margin-left: 2px; padding: 1px 4px; font-size: 9px; }
+    }
+    @media (orientation: landscape) and (max-height: 340px) and (max-width: 950px) {
+      .wrap { --pad-btn: 56px; --pad-gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(218px, 240px); }
+      .dpad-btn { font-size: 22px; border-radius: 16px; }
     }
   </style>
 </head>
