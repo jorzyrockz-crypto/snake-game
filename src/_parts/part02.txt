@@ -1,0 +1,514 @@
+.dpad-btn {
+        width: 74px;
+        height: 74px;
+        font-size: 24px;
+      }
+      .settings select { min-height: 42px; }
+      button { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Snake</h1>
+    <p class="sub" id="subtitle">Eat the food, grow longer, don't hit the walls or yourself.</p>
+    <div class="hud" id="hud">
+      <div class="player-score" id="p1ScoreBox">
+        <span class="pname"><span class="dot" id="p1Dot"></span><span id="p1Name">Snake 1</span></span>
+        <span id="score" class="score">0</span>
+      </div>
+      <div class="timer" id="timerBox">
+        <span class="timer-label">Time</span>
+        <span id="timer" class="timer-value">60</span>
+      </div>
+      <div class="player-score right" id="p2ScoreBox" style="display:none;">
+        <span class="pname"><span class="dot" id="p2Dot"></span><span id="p2Name">Snake 2</span></span>
+        <span id="score2" class="score">0</span>
+      </div>
+      <div class="hint" id="hint">Swipe, pad, or arrow keys</div>
+    </div>
+
+ 
+    <canvas id="game" width="420" height="420" aria-label="Snake game board" role="img"></canvas>
+
+    <div class="touch-controls" id="touchControls" aria-label="Touch controls">
+      <div class="dpad" aria-label="Directional pad">
+        <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move up">▲</button>
+        <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move left">◀</button>
+        <button type="button" class="dpad-btn dpad-center" id="dpadAction" aria-label="Start or restart">●</button>
+        <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move right">▶</button>
+        <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move down">▼</button>
+      </div>
+      <div class="touch-hint">Swipe on the board or use the pad</div>
+    </div>
+
+    <div id="status" class="status">Press an arrow key, swipe, or tap to start.</div>
+    <div class="actions">
+      <button id="restart" type="button">Restart</button>
+      <button id="settingsBtn" type="button" class="secondary-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsOverlay">Settings</button>
+      <button id="achievementsBtn" type="button" class="secondary-btn" aria-expanded="false" aria-controls="achievementsPanel">Achievements <span id="achievementsCount" class="ach-count">0/0</span></button>
+    </div>
+
+    <div id="achievementsPanel" class="achievements" hidden>
+      <div class="achievements-head">
+        <span class="achievements-title">Achievements</span>
+        <span id="achievementsSummary" class="achievements-summary">0 unlocked</span>
+      </div>
+      <div id="achievementsList" class="achievements-list" aria-label="Achievements list"></div>
+    </div>
+
+    <div id="achievementToast" class="achievement-toast" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <div id="settingsOverlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <button id="settingsClose" type="button" class="modal-close" aria-label="Close settings">×</button>
+      <span class="modal-kicker">Game Setup</span>
+      <h2 id="settingsTitle" class="modal-title">Settings</h2>
+      <p class="modal-sub">Players, mode, and skins. Changing Players or Mode restarts the round.</p>
+      <div class="settings settings-in-modal" aria-label="Game customization">
+        <label>
+          <span>Players</span>
+          <select id="playersSelect">
+            <option value="1">1 Player</option>
+            <option value="2">2 Players</option>
+          </select>
+        </label>
+        <label>
+          <span>Mode</span>
+          <select id="modeSelect">
+            <option value="classic">Classic</option>
+            <option value="wrap">Wrap</option>
+            <option value="obstacle">Obstacle</option>
+            <option value="sprint">Sprint</option>
+            <option value="levels">Levels</option>
+            <option value="daily">Daily Challenge</option>
+          </select>
+        </label>
+        <label>
+          <span>Background</span>
+          <select id="bgSelect">
+            <option value="dark">Dark</option>
+            <option value="ocean">Ocean</option>
+            <option value="forest">Forest</option>
+            <option value="sunset">Sunset</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+        <label>
+          <span>Snake 1 skin</span>
+          <select id="snakeSelect">
+            <option value="green">Green</option>
+            <option value="neon">Neon Blue</option>
+            <option value="gold">Gold</option>
+            <option value="pink">Pink</option>
+            <option value="rainbow">Rainbow</option>
+          </select>
+        </label>
+        <label>
+          <span>Target skin</span>
+          <select id="foodSelect">
+            <option value="apple">Apple</option>
+            <option value="orange">Orange</option>
+            <option value="berry">Berry</option>
+            <option value="coin">Coin</option>
+            <option value="diamond">Diamond</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-note settings-note">2-player mode: P1 uses arrows / swipe / pad. P2 uses WASD.</div>
+      <div class="modal-actions">
+        <button id="settingsDone" type="button" class="primary-btn">Done</button>
+        <button id="resetProgressBtn" type="button" class="secondary-btn">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="statsOverlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <button id="statsClose" type="button" class="modal-close" aria-label="Close stats">×</button>
+      <span class="modal-kicker">Round Report</span>
+      <h2 id="statsTitle" class="modal-title">Game Stats</h2>
+      <p id="statsSub" class="modal-sub"></p>
+
+      <div id="statsGrid" class="stat-grid"></div>
+
+      <div class="modal-section-title">Achievements unlocked this round</div>
+      <div id="statsAchievements" class="modal-achievements"></div>
+
+      <div class="modal-actions">
+        <button id="statsPlayAgain" type="button" class="primary-btn">Play Again</button>
+        <button id="statsShare" type="button" class="secondary-btn">Share result</button>
+        <button id="statsCloseBtn" type="button" class="secondary-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const score2El = document.getElementById('score2');
+      const statusEl = document.getElementById('status');
+      const restartBtn = document.getElementById('restart');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const settingsOverlay = document.getElementById('settingsOverlay');
+      const settingsClose = document.getElementById('settingsClose');
+      const settingsDone = document.getElementById('settingsDone');
+      const resetProgressBtn = document.getElementById('resetProgressBtn');
+      const achievementsBtn = document.getElementById('achievementsBtn');
+      const achievementsPanel = document.getElementById('achievementsPanel');
+      const achievementsListEl = document.getElementById('achievementsList');
+      const achievementsCountEl = document.getElementById('achievementsCount');
+      const achievementsSummaryEl = document.getElementById('achievementsSummary');
+      const achievementToastEl = document.getElementById('achievementToast');
+      const statsOverlay = document.getElementById('statsOverlay');
+      const statsClose = document.getElementById('statsClose');
+      const statsCloseBtn = document.getElementById('statsCloseBtn');
+      const statsPlayAgain = document.getElementById('statsPlayAgain');
+      const statsShare = document.getElementById('statsShare');
+      const statsTitleEl = document.getElementById('statsTitle');
+      const statsSubEl = document.getElementById('statsSub');
+      const statsGridEl = document.getElementById('statsGrid');
+      const statsAchievementsEl = document.getElementById('statsAchievements');
+      const playersSelect = document.getElementById('playersSelect');
+      const modeSelect = document.getElementById('modeSelect');
+      const bgSelect = document.getElementById('bgSelect');
+      const snakeSelect = document.getElementById('snakeSelect');
+      const foodSelect = document.getElementById('foodSelect');
+      const timerBox = document.getElementById('timerBox');
+      const timerEl = document.getElementById('timer');
+      const p1ScoreBox = document.getElementById('p1ScoreBox');
+      const p2ScoreBox = document.getElementById('p2ScoreBox');
+      const hud = document.getElementById('hud');
+      const hintEl = document.getElementById('hint');
+      const subtitleEl = document.getElementById('subtitle');
+      const p1Dot = document.getElementById('p1Dot');
+      const p2Dot = document.getElementById('p2Dot');
+      const p1NameEl = document.getElementById('p1Name');
+      const p2NameEl = document.getElementById('p2Name');
+
+      const tileCount = 21;
+      const tileSize = canvas.width / tileCount;
+      const tickMs = 110;
+      const ROUND_SECONDS = 60;
+
+      function haptic(pattern) {
+        try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) { /* ignore */ }
+      }
+
+      // --- Sound FX (Web Audio, no external files) ---
+      const Sound = (() => {
+        let ctx;
+        function ensure() {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!ctx) ctx = new AC();
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+        function tone({ freq, endFreq, duration, type = 'square', volume = 0.1, attack = 0.005, release = 0.06 }) {
+          const c = ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + duration + release);
+        }
+        function achievement() {
+          tone({ freq: 523, endFreq: 784, duration: 0.12, type: 'triangle', volume: 0.08 });
+          setTimeout(() => tone({ freq: 784, endFreq: 1047, duration: 0.12, type: 'triangle', volume: 0.07 }), 90);
+          setTimeout(() => tone({ freq: 1047, endFreq: 1320, duration: 0.16, type: 'sine', volume: 0.06 }), 180);
+        }
+        return {
+          unlock() { ensure(); },
+          eat() {
+            tone({ freq: 440, endFreq: 880, duration: 0.1, type: 'square', volume: 0.09 });
+            setTimeout(() => tone({ freq: 660, endFreq: 1100, duration: 0.08, type: 'square', volume: 0.06 }), 55);
+            haptic(12);
+          },
+          die() {
+            tone({ freq: 220, endFreq: 55, duration: 0.35, type: 'sawtooth', volume: 0.11 });
+            haptic([35, 40, 70]);
+          },
+          start() {
+            tone({ freq: 392, endFreq: 523, duration: 0.09, type: 'triangle', volume: 0.07 });
+            setTimeout(() => tone({ freq: 523, endFreq: 784, duration: 0.1, type: 'triangle', volume: 0.07 }), 90);
+          },
+          xpOrb() {
+            tone({ freq: 880, endFreq: 1318, duration: 0.08, type: 'sine', volume: 0.08 });
+            setTimeout(() => tone({ freq: 1318, endFreq: 1760, duration: 0.07, type: 'sine', volume: 0.06 }), 60);
+          },
+          boost() {
+            tone({ freq: 523, endFreq: 1046, duration: 0.12, type: 'triangle', volume: 0.08 });
+          },
+          click() {
+            tone({ freq: 240, endFreq: 180, duration: 0.05, type: 'square', volume: 0.05 });
+          },
+          achievement,
+          score: achievement
+        };
+      })();
+
+      // --- Customization ---
+      const STORAGE_KEY = 'snake-customization-v1';
+      const BACKGROUNDS = {
+        dark: {
+          label: 'Dark',
+          pageBg: 'radial-gradient(circle at top, #1f2937, #111827 60%)',
+          panel: '#1f2937',
+          grid: '#0b1220',
+          gridLine: 'rgba(255,255,255,0.03)',
+          border: '#374151',
+          text: '#e5e7eb',
+          muted: '#9ca3af',
+          accent: '#60a5fa',
+          glassBg: 'rgba(17, 24, 39, 0.42)',
+          glassBgStrong: 'rgba(17, 24, 39, 0.58)',
+          glassBorder: 'rgba(255, 255, 255, 0.14)',
+          glassBorderSoft: 'rgba(255, 255, 255, 0.10)',
+          glassHighlight: 'rgba(255, 255, 255, 0.10)',
+          glassShadow: '0 12px 40px rgba(0, 0, 0, 0.35)',
+          controlBg: 'rgba(17, 24, 39, 0.52)',
+          controlBorder: 'rgba(255, 255, 255, 0.18)',
+          danger: '#fca5a5',
+          btnText: '#e5e7eb',
+          canvasBorder: 'rgba(255, 255, 255, 0.12)',
+          glassSheen: 'rgba(255, 255, 255, 0.08)',
+          glassSheenStrong: 'rgba(255, 255, 255, 0.03)',
+          glassInset: 'rgba(255, 255, 255, 0.12)',
+          optionBg: '#111827',
+          optionText: '#e5e7eb'
+        },
+        ocean: {
+          label: 'Ocean',
+          pageBg: 'radial-gradient(circle at top, #164e63, #082f49 60%)',
+          panel: '#0f3b57',
+          grid: '#06243a',
+          gridLine: 'rgba(125, 211, 252, 0.06)',
+          border: '#1e6b8f',
+          text: '#e0f2fe',
+          muted: '#93c5d8',
+          accent: '#38bdf8',
+          glassBg: 'rgba(6, 36, 58, 0.42)',
+          glassBgStrong: 'rgba(6, 36, 58, 0.58)',
+          glassBorder: 'rgba(125, 211, 252, 0.20)',
+          glassBorderSoft: 'rgba(125, 211, 252, 0.12)',
+          glassHighlight: 'rgba(125, 211, 252, 0.10)',
+          glassShadow: '0 12px 40px rgba(2, 16, 30, 0.40)',
+          controlBg: 'rgba(8, 50, 77, 0.52)',
+          controlBorder: 'rgba(125, 211, 252, 0.24)',
+          danger: '#fda4af',
+          btnText: '#e0f2fe',
+          canvasBorder: 'rgba(125, 211, 252, 0.18)',
+          glassSheen: 'rgba(125, 211, 252, 0.10)',
+          glassSheenStrong: 'rgba(125, 211, 252, 0.03)',
+          glassInset: 'rgba(186, 230, 253, 0.14)',
+          optionBg: '#08324d',
+          optionText: '#e0f2fe'
+        },
+        forest: {
+          label: 'Forest',
+          pageBg: 'radial-gradient(circle at top, #365314, #14210a 60%)',
+          panel: '#243b12',
+          grid: '#13200a',
+          gridLine: 'rgba(190, 242, 100, 0.06)',
+          border: '#4d7c0f',
+          text: '#ecfccb',
+          muted: '#b7d38a',
+          accent: '#a3e635',
+          glassBg: 'rgba(19, 32, 10, 0.42)',
+          glassBgStrong: 'rgba(19, 32, 10, 0.58)',
+          glassBorder: 'rgba(190, 242, 100, 0.20)',
+          glassBorderSoft: 'rgba(190, 242, 100, 0.12)',
+          glassHighlight: 'rgba(217, 249, 157, 0.10)',
+          glassShadow: '0 12px 40px rgba(6, 12, 2, 0.40)',
+          controlBg: 'rgba(26, 47, 13, 0.52)',
+          controlBorder: 'rgba(190, 242, 100, 0.24)',
+          danger: '#fca5a5',
+          btnText: '#ecfccb',
+          canvasBorder: 'rgba(190, 242, 100, 0.18)',
+          glassSheen: 'rgba(217, 249, 157, 0.10)',
+          glassSheenStrong: 'rgba(217, 249, 157, 0.03)',
+          glassInset: 'rgba(217, 249, 157, 0.14)',
+          optionBg: '#1a2f0d',
+          optionText: '#ecfccb'
+        },
+        sunset: {
+          label: 'Sunset',
+          pageBg: 'radial-gradient(circle at top, #7c2d12, #2a120a 60%)',
+          panel: '#4a1d12',
+          grid: '#2a110c',
+          gridLine: 'rgba(253, 186, 116, 0.05)',
+          border: '#b4532a',
+          text: '#ffedd5',
+          muted: '#f2c9a8',
+          accent: '#fb923c',
+          glassBg: 'rgba(42, 17, 12, 0.42)',
+          glassBgStrong: 'rgba(42, 17, 12, 0.58)',
+          glassBorder: 'rgba(253, 186, 116, 0.20)',
+          glassBorderSoft: 'rgba(253, 186, 116, 0.12)',
+          glassHighlight: 'rgba(255, 237, 213, 0.10)',
+          glassShadow: '0 12px 40px rgba(20, 6, 4, 0.42)',
+          controlBg: 'rgba(58, 22, 15, 0.52)',
+          controlBorder: 'rgba(253, 186, 116, 0.24)',
+          danger: '#fda4af',
+          btnText: '#ffedd5',
+          canvasBorder: 'rgba(253, 186, 116, 0.18)',
+          glassSheen: 'rgba(255, 237, 213, 0.10)',
+          glassSheenStrong: 'rgba(255, 237, 213, 0.03)',
+          glassInset: 'rgba(255, 237, 213, 0.14)',
+          optionBg: '#3a160f',
+          optionText: '#ffedd5'
+        },
+        light: {
+          label: 'Light',
+          pageBg: 'radial-gradient(circle at top, #f8fafc, #dbe4ee 60%)',
+          panel: '#e8eef5',
+          grid: '#f3f7fb',
+          gridLine: 'rgba(15, 23, 42, 0.06)',
+          border: '#94a3b8',
+          text: '#1e293b',
+          muted: '#475569',
+          accent: '#2563eb',
+          glassBg: 'rgba(255, 255, 255, 0.52)',
+          glassBgStrong: 'rgba(255, 255, 255, 0.66)',
+          glassBorder: 'rgba(148, 163, 184, 0.45)',
+          glassBorderSoft: 'rgba(148, 163, 184, 0.30)',
+          glassHighlight: 'rgba(255, 255, 255, 0.75)',
+          glassShadow: '0 12px 36px rgba(15, 23, 42, 0.12)',
+          controlBg: 'rgba(255, 255, 255, 0.62)',
+          controlBorder: 'rgba(100, 116, 139, 0.35)',
+          danger: '#dc2626',
+          btnText: '#1e293b',
+          canvasBorder: 'rgba(100, 116, 139, 0.28)',
+          glassSheen: 'rgba(255, 255, 255, 0.75)',
+          glassSheenStrong: 'rgba(255, 255, 255, 0.25)',
+          glassInset: 'rgba(255, 255, 255, 0.90)',
+          optionBg: '#f8fafc',
+          optionText: '#1e293b'
+        },
+        neon: {
+          label: 'Neon (Reward)',
+          pageBg: 'radial-gradient(circle at top, #4c1d95, #140a24 60%)',
+          panel: '#2a1248',
+          grid: '#160a24',
+          gridLine: 'rgba(217, 70, 239, 0.06)',
+          border: '#7c3aed',
+          text: '#f5f3ff',
+          muted: '#c4b5fd',
+          accent: '#e879f9',
+          glassBg: 'rgba(30, 10, 50, 0.42)',
+          glassBgStrong: 'rgba(30, 10, 50, 0.58)',
+          glassBorder: 'rgba(232, 121, 249, 0.22)',
+          glassBorderSoft: 'rgba(232, 121, 249, 0.12)',
+          glassHighlight: 'rgba(232, 121, 249, 0.10)',
+          glassShadow: '0 12px 40px rgba(10, 2, 20, 0.45)',
+          controlBg: 'rgba(44, 16, 72, 0.55)',
+          controlBorder: 'rgba(232, 121, 249, 0.26)',
+          danger: '#fda4af',
+          btnText: '#f5f3ff',
+          canvasBorder: 'rgba(232, 121, 249, 0.20)',
+          glassSheen: 'rgba(232, 121, 249, 0.10)',
+          glassSheenStrong: 'rgba(232, 121, 249, 0.03)',
+          glassInset: 'rgba(245, 208, 254, 0.14)',
+          optionBg: '#2a1248',
+          optionText: '#f5f3ff'
+        },
+        aurora: {
+          label: 'Aurora (Reward)',
+          pageBg: 'radial-gradient(circle at top, #134e4a, #071a1a 60%)',
+          panel: '#113836',
+          grid: '#081a19',
+          gridLine: 'rgba(94, 234, 212, 0.06)',
+          border: '#2dd4bf',
+          text: '#ecfeff',
+          muted: '#99f6e4',
+          accent: '#5eead4',
+          glassBg: 'rgba(8, 26, 25, 0.42)',
+          glassBgStrong: 'rgba(8, 26, 25, 0.58)',
+          glassBorder: 'rgba(94, 234, 212, 0.22)',
+          glassBorderSoft: 'rgba(94, 234, 212, 0.12)',
+          glassHighlight: 'rgba(153, 246, 228, 0.10)',
+          glassShadow: '0 12px 40px rgba(2, 14, 14, 0.42)',
+          controlBg: 'rgba(13, 45, 43, 0.55)',
+          controlBorder: 'rgba(94, 234, 212, 0.26)',
+          danger: '#fca5a5',
+          btnText: '#ecfeff',
+          canvasBorder: 'rgba(94, 234, 212, 0.20)',
+          glassSheen: 'rgba(153, 246, 228, 0.10)',
+          glassSheenStrong: 'rgba(153, 246, 228, 0.03)',
+          glassInset: 'rgba(153, 246, 228, 0.14)',
+          optionBg: '#113836',
+          optionText: '#ecfeff'
+        },
+        crystal: {
+          label: 'Crystal (Reward)',
+          pageBg: 'radial-gradient(circle at top, #1e3a5f, #0a1628 60%)',
+          panel: '#162a44',
+          grid: '#0b1829',
+          gridLine: 'rgba(147, 197, 253, 0.06)',
+          border: '#60a5fa',
+          text: '#eff6ff',
+          muted: '#bfdbfe',
+          accent: '#93c5fd',
+          glassBg: 'rgba(11, 24, 41, 0.42)',
+          glassBgStrong: 'rgba(11, 24, 41, 0.58)',
+          glassBorder: 'rgba(147, 197, 253, 0.22)',
+          glassBorderSoft: 'rgba(147, 197, 253, 0.12)',
+          glassHighlight: 'rgba(191, 219, 254, 0.10)',
+          glassShadow: '0 12px 40px rgba(4, 10, 20, 0.45)',
+          controlBg: 'rgba(18, 36, 60, 0.55)',
+          controlBorder: 'rgba(147, 197, 253, 0.26)',
+          danger: '#fda4af',
+          btnText: '#eff6ff',
+          canvasBorder: 'rgba(147, 197, 253, 0.20)',
+          glassSheen: 'rgba(191, 219, 254, 0.10)',
+          glassSheenStrong: 'rgba(191, 219, 254, 0.03)',
+          glassInset: 'rgba(191, 219, 254, 0.14)',
+          optionBg: '#162a44',
+          optionText: '#eff6ff'
+        },
+        ember: {
+          label: 'Ember (Reward)',
+          pageBg: 'radial-gradient(circle at top, #7f1d1d, #1c0a0a 60%)',
+          panel: '#3f1414',
+          grid: '#1f0b0b',
+          gridLine: 'rgba(252, 165, 165, 0.05)',
+          border: '#ef4444',
+          text: '#fef2f2',
+          muted: '#fca5a5',
+          accent: '#f87171',
+          glassBg: 'rgba(31, 11, 11, 0.42)',
+          glassBgStrong: 'rgba(31, 11, 11, 0.58)',
+          glassBorder: 'rgba(252, 165, 165, 0.20)',
+          glassBorderSoft: 'rgba(252, 165, 165, 0.12)',
+          glassHighlight: 'rgba(254, 202, 202, 0.10)',
+          glassShadow: '0 12px 40px rgba(18, 4, 4, 0.45)',
+          controlBg: 'rgba(50, 16, 16, 0.55)',
+          controlBorder: 'rgba(252, 165, 165, 0.24)',
+          danger: '#fecaca',
+          btnText: '#fef2f2',
+          canvasBorder: 'rgba(252, 165, 165, 0.18)',
+          glassSheen: 'rgba(254, 202, 202, 0.10)',
+          glassSheenStrong: 'rgba(254, 202, 202, 0.03)',
+          glassInset: 'rgba(254, 202, 202, 0.14)',
+          optionBg: '#3f1414',
+          optionText: '#fef2f2'
+        }
+      };
+
+      const SNAKE_SKINS = {
+        green:   { label: 'Green',      head: '#6ee7b7', bo
