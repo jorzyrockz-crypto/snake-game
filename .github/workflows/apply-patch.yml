@@ -15,6 +15,7 @@ jobs:
           node-version: 20
       - run: |
           base64 -d src.patch.b64 > src.patch
+          sed -i 's/\.wrap z$/.wrap {/' src.patch
           git apply --whitespace=nowarn src.patch
           npm install --no-audit --no-fund
           npm run build
