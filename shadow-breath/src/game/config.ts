@@ -117,7 +117,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   ren: {
     asset: 'ren',
-    file: 'ren-flame-striker-spritesheet-v2.webp',
+    file: 'ren-flame-striker-spritesheet-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,

@@ -864,10 +864,34 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const size = HERO_RENDER_SIZE;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
-  ctx.beginPath();
-  ctx.ellipse(player.x, groundY(player.lane) + 4, Math.max(20, 48 - player.jump * 0.08), 10, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (state.char === 'ren') {
+    // Ren is a grounded brawler: a wider, softer contact shadow plus faint warm
+    // bounce light under his boots seats the sprite in the lane instead of
+    // letting it read as a flat sticker pasted over the background. The shadow
+    // shrinks and fades as he jumps, like the generic one below.
+    const ground = groundY(player.lane);
+    const shadowScale = Math.max(0.45, 1 - player.jump / 240);
+    const radiusX = 64 * shadowScale;
+    const shadow = ctx.createRadialGradient(player.x, ground + 5, 4, player.x, ground + 5, radiusX);
+    shadow.addColorStop(0, `rgba(0,0,0,${0.52 * shadowScale})`);
+    shadow.addColorStop(0.55, `rgba(0,0,0,${0.3 * shadowScale})`);
+    shadow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.ellipse(player.x, ground + 5, radiusX, 12 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.15 * shadowScale;
+    ctx.fillStyle = '#ff9a3d';
+    ctx.beginPath();
+    ctx.ellipse(player.x, ground + 3, radiusX * 0.7, 7 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.beginPath();
+    ctx.ellipse(player.x, groundY(player.lane) + 4, Math.max(20, 48 - player.jump * 0.08), 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   let row = atlas.rowMap.idle;
