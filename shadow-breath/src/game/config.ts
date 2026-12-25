@@ -16,11 +16,15 @@ import type {
   SkillId,
   StageDefinition,
   AsuraBossAttackKind,
+  DemonGodBossAttackKind,
+  DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
   LumiAtlasEffectKind,
   LumiSkill,
+  TheoSkill,
+  TheoAtlasEffectKind,
   ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
@@ -104,6 +108,26 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     description: 'A guardian spirit who weaves astral arrows, blooms Spirit Threads, and snipes from beyond demon reach.',
     skillDescription: 'Pierce · Bloom Barrage · Faerie Ward',
   },
+  theo: {
+    id: 'theo',
+    name: 'Theo',
+    className: 'Spirit-Fist Prodigy',
+    asset: 'theo',
+    cellSize: 512,
+    atlasSize: 2048,
+    // Frontline companion brawler: the roster's tankiest hunter, mid-reach
+    // spirit-fists, lower burst speed than Zeko. Ships with Pebble the pet.
+    hp: 125,
+    speed: 232,
+    damage: 19,
+    range: 148,
+    color: '#34d399',
+    secondary: '#a7f3d0',
+    ultimate: 'Colossal Golem Awakening (Shadow Burst)',
+    description: 'A mountain-shrine prodigy whose floating Spirit-Fists and guardian Pebble guard the line.',
+    skillDescription: 'Barrage · Counter · Aegis · Awakening',
+    petId: 'pebble',
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -137,6 +161,16 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  theo: {
+    asset: 'theo',
+    file: 'theo-spirit-fist-spritesheet-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
   lumi: {
     asset: 'lumi',
     file: 'lumi-spirit-weaver-spritesheet.webp',
@@ -154,6 +188,7 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   forest: { asset: 'background', file: 'forest-stage.webp', width: 2688, height: 1512 },
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
+  bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
 };
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -265,11 +300,59 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
 };
 
+export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
+  spiritFistBarrage: {
+    name: 'Spirit Fist Barrage',
+    key: 'U / 1',
+    cooldown: 5,
+    castDuration: 0.45,
+    hitAt: 0.08,
+    damage: 9,
+  },
+  seismicCounter: {
+    name: 'Seismic Counter',
+    key: 'I / 2',
+    cooldown: 7,
+    castDuration: 0.3,
+    hitAt: 0.05,
+    damage: 30,
+  },
+  earthAegis: {
+    name: 'Earth-Spirit Aegis',
+    key: 'O / 3',
+    cooldown: 10,
+    castDuration: 0.4,
+    hitAt: 0.1,
+    damage: 0,
+  },
+};
+
+/** Theo's S3 shield pool and lifetime (damage absorbed before HP). */
+export const EARTH_AEGIS = { shield: 45, duration: 6 } as const;
+
+/** Theo's S2 brace window: block a hit inside it to trigger the counter-slam. */
+export const SEISMIC_COUNTER = { guardWindow: 1.15, radius: 185, bossStun: 0.35, stun: 0.9 } as const;
+
+/** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
+export const GOLEM_AWAKENING = { name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K', radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
+
+/** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
+export const PEBBLE_PET = {
+  asset: 'pebblePet',
+  file: 'theo-pebble-pet-atlas-v2.webp',
+  width: 2048,
+  height: 2048,
+  columns: 4,
+  rows: 4,
+  cellSize: 512,
+};
+
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,
   ...REN_SKILLS,
   ...ZEKO_SKILLS,
   ...LUMI_SKILLS,
+  ...THEO_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -277,6 +360,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   ren: ['blazingLunge', 'flameWheel', 'dragonsBreath'],
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
   lumi: ['astralPierce', 'spiritBloomBarrage', 'faerieWard'],
+  theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -284,6 +368,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   ren: 'Ember Slash',
   zeko: 'Dagger Slash',
   lumi: 'Spirit Arrow',
+  theo: 'Spirit-Fist Combo',
 };
 
 export const SOLAR_INFERNO = {
@@ -309,6 +394,10 @@ export function isZekoSkill(skill: SkillId): skill is ZekoSkill {
 
 export function isLumiSkill(skill: SkillId): skill is LumiSkill {
   return skill === 'astralPierce' || skill === 'spiritBloomBarrage' || skill === 'faerieWard';
+}
+
+export function isTheoSkill(skill: SkillId): skill is TheoSkill {
+  return skill === 'spiritFistBarrage' || skill === 'seismicCounter' || skill === 'earthAegis';
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
@@ -538,11 +627,35 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefinition> = {
+  spiritFistBarrage: {
+    asset: 'theoBarrage',
+    file: 'theo-spirit-fist-barrage-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  seismicCounter: {
+    asset: 'theoCounter',
+    file: 'theo-seismic-counter-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  earthAegis: {
+    asset: 'theoAegis',
+    file: 'theo-earth-aegis-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  golemAwakening: {
+    asset: 'theoAwakening',
+    file: 'theo-golem-awakening-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
   ...ZEKO_SKILL_ATLASES,
   ...LUMI_SKILL_ATLASES,
+  ...THEO_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {
@@ -643,6 +756,50 @@ export const ASURA_BOSS_SIZE = 310;
 /** Story Stage 2 boss HP — SB_B02 calibration anchor (450–520 band). Survival wave bosses keep generic stage scaling. */
 export const ASURA_STORY_HP = 480;
 
+/** Boss 3 — Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi'). */
+export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  shadowGlaiveCrescent: { name: 'Shadow-Glaive Crescent', phase: 1, windup: 0.7, duration: 1.6, damage: 14 },
+  draconicMaw: { name: 'Draconic Maw Projection', phase: 1, windup: 0.85, duration: 2.0, damage: 16 },
+  stormGlaiveDive: { name: 'Storm-Glaive Dive', phase: 1, windup: 0.75, duration: 1.9, damage: 18 },
+  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 2.8, damage: 12 },
+  obsidianFangs: { name: 'Obsidian Fang Eruption', phase: 2, windup: 0.8, duration: 2.2, damage: 16 },
+  crescentEclipse: { name: 'Crescent Eclipse: Dragon-Storm Cataclysm', phase: 2, windup: 1.6, duration: 6.2, damage: 16 },
+};
+
+/** Broad wings and tail need a larger frame than the other bosses. */
+export const DRAGON_ONI_BOSS_SIZE = 330;
+
+/** Story Stage 3 boss HP — SB_B03 calibration anchor (clean 450 → 480 → 520 ramp across Bosses 1-3). Survival keeps generic stage scaling. */
+export const DRAGON_ONI_STORY_HP = 520;
+
+/** Boss 4 — Demon God, Sovereign of the Eclipse (Stage 4 / bossId 'demongod'). */
+export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  abyssalGlide: { name: 'Abyssal Eclipse Glide', phase: 1, windup: 0.65, duration: 1.7, damage: 15 },
+  bloodMoonCrescent: { name: 'Blood-Moon Crescent', phase: 1, windup: 0.8, duration: 2.0, damage: 16 },
+  judgmentPlunge: { name: 'Judgment Plunge', phase: 1, windup: 0.9, duration: 2.2, damage: 18 },
+  crimsonBarrage: { name: 'Crimson Lightning Barrage', phase: 2, windup: 0.8, duration: 3.0, damage: 14 },
+  abyssRiftSnare: { name: 'Abyssal Rift & Crystal Snare', phase: 2, windup: 0.85, duration: 2.6, damage: 18 },
+  bloodEclipseCataclysm: { name: 'Cataclysm of the Blood Eclipse', phase: 2, windup: 1.7, duration: 6.0, damage: 18 },
+};
+
+/** The Demon God's halo and wings need the largest frame of any boss so far. */
+export const DEMON_GOD_BOSS_SIZE = 335;
+
+/** Story Stage 4 boss HP anchor per the SB_B04 calibration (450 → 480 → 520 → 600; the model's cliff sits between 600 and 700). Survival keeps generic scaling. */
+export const DEMON_GOD_STORY_HP = 600;
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -739,6 +896,74 @@ export const DEMON_ATLASES: Record<DemonAsset, AtlasDefinition> = {
   },
 };
 
+/** Dragon-Oni's per-skill VFX sheets (S1-S6), generated to the supplied 4x4 specs on pure black. */
+export const DRAGON_ONI_BOSS_ATLASES: Record<DragonOniBossAttackKind, EffectAtlasDefinition> = {
+  shadowGlaiveCrescent: {
+    asset: 'boss3DragonOniCrescent',
+    file: 'boss-3-dragon-oni-crescent-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  draconicMaw: {
+    asset: 'boss3DragonOniMaw',
+    file: 'boss-3-dragon-oni-maw-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  stormGlaiveDive: {
+    asset: 'boss3DragonOniDive',
+    file: 'boss-3-dragon-oni-dive-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  twinVortex: {
+    asset: 'boss3DragonOniVortex',
+    file: 'boss-3-dragon-oni-vortex-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  obsidianFangs: {
+    asset: 'boss3DragonOniFangs',
+    file: 'boss-3-dragon-oni-fangs-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crescentEclipse: {
+    asset: 'boss3DragonOniEclipse',
+    file: 'boss-3-dragon-oni-eclipse-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
+/** Demon God's per-skill VFX sheets (S1-S6) on pure black, built from the supplied breakdown. */
+export const DEMON_GOD_BOSS_ATLASES: Record<DemonGodBossAttackKind, EffectAtlasDefinition> = {
+  abyssalGlide: {
+    asset: 'boss4DemonGodGlide',
+    file: 'boss-4-demon-god-glide-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  bloodMoonCrescent: {
+    asset: 'boss4DemonGodCrescent',
+    file: 'boss-4-demon-god-crescent-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  judgmentPlunge: {
+    asset: 'boss4DemonGodPlunge',
+    file: 'boss-4-demon-god-plunge-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crimsonBarrage: {
+    asset: 'boss4DemonGodBarrage',
+    file: 'boss-4-demon-god-barrage-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  abyssRiftSnare: {
+    asset: 'boss4DemonGodRift',
+    file: 'boss-4-demon-god-rift-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  bloodEclipseCataclysm: {
+    asset: 'boss4DemonGodCataclysm',
+    file: 'boss-4-demon-god-cataclysm-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
@@ -754,6 +979,26 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   inferno: {
     asset: 'boss2Inferno',
     file: 'boss-2-asura-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  dragononi: {
+    asset: 'boss3DragonOni',
+    file: 'boss-3-dragon-oni-atlas-v2.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  demongod: {
+    asset: 'boss4DemonGod',
+    file: 'boss-4-demon-god-atlas.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -796,27 +1041,29 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'The trees repeat your last mistake.',
-    bossTitle: 'Demon Overlord',
-    bossThreat: 'Every echo hits twice.',
-    accent: '#5eead4',
+    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'shrine', boss: 'dragononi', artFallback: true,
+    subtitle: 'Beneath a crescent moon, the storm wakes.',
+    bossTitle: 'Dragon-Oni, Warlord of the Cursed Storm',
+    bossThreat: 'Jump the maw surge. Dodge the dive.',
+    accent: '#a78bfa',
     tips: [
-      'Armored demons shrug off light hits — heavy strikes or burn them down.',
-      'Save your Shadow Burst (E/K) for the boss’s final quarter.',
-      'A full Shadow Gauge is wasted potential. Spend it before the boss does.',
+      'Jump (Space) the low Draconic Maw surge, or change lanes — it only hunts one lane.',
+      'Sprint under Dragon-Oni’s Storm-Glaive Dive, then punish his landing — the electrified trail fades fast.',
+      'Heavy-strike (L) the Shadow-Glaive Crescent lunge to parry it and break his assault.',
+      'In the Eclipse, stand between the violet lightning markers and jump the final center shockwave.',
     ],
   },
   {
-    stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'The dark has wings here.',
-    bossTitle: 'Winged Shadow Sovereign',
-    bossThreat: 'Telegraphs first, talons second.',
-    accent: '#c084fc',
+    stage: 4, name: 'Blood Eclipse Citadel', backdrop: 'bloodCitadel', boss: 'demongod',
+    subtitle: 'Beneath a bleeding moon, the sovereign wakes.',
+    bossTitle: 'Demon God, Sovereign of the Eclipse',
+    bossThreat: 'Leap the crescent. Outrun the eclipse.',
+    accent: '#f43f5e',
     tips: [
-      'Watch the wing flash — winged demons dive across two lanes at once.',
-      'Stay moving; a still hunter is a marked hunter.',
-      'Dash (Shift) grants brief invulnerability — slip through telegraphs, not into them.',
+      'Heavy-strike (L) the Abyssal Eclipse Glide sweep to parry it — then jump his delayed afterimage.',
+      'Dash through the Blood-Moon Crescent’s horizontal arc, and leap the vertical ground wave behind it.',
+      'Dodge outside the Judgment Plunge’s crystal bloom — the fractured floor marks where it lands.',
+      'In the Cataclysm, sprint to the outer edges to escape the center pillar, then jump the crystal shockwave.',
     ],
   },
   {

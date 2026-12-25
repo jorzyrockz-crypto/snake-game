@@ -4,6 +4,13 @@ import {
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
+  DRAGON_ONI_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_SKILLS,
+  DEMON_GOD_BOSS_ATLASES,
+  GAME_WIDTH,
+  DEMON_GOD_BOSS_SKILLS,
+  DEMON_GOD_STORY_HP,
+  DRAGON_ONI_STORY_HP,
   ATLASES,
   BACKGROUNDS,
   BOSS_ATLASES,
@@ -43,6 +50,8 @@ import {
   startUltimate,
   skillCooldown,
   startAsuraBossAttack,
+  startDemonGodBossAttack,
+  startDragonOniBossAttack,
   startSamuraiBossAttack,
   updateGame,
 } from './simulation';
@@ -155,7 +164,7 @@ describe('verified sprite metadata', () => {
   it('maps six stages to backdrops and stage-specific boss atlases', () => {
     expect(STORY_CHAPTERS).toBe(6);
     expect(STAGE_DEFINITIONS).toHaveLength(6);
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(3);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(4);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
@@ -164,6 +173,8 @@ describe('verified sprite metadata', () => {
     });
     expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
+    expect(backdropForStage(4).file).toBe('boss-4-blood-citadel-backdrop.webp');
+    expect(bossForStage(4)).toBe('demongod');
     expect(bossForStage(1)).toBe('samurai');
     expect(bossForStage(2)).toBe('inferno');
     expect(bossForStage(6)).toBe('overlord');
@@ -508,7 +519,7 @@ describe('Yuki frost skill kit', () => {
     expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
     expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
     expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
-    expect(Object.keys(SKILL_ATLASES)).toHaveLength(18);
+    expect(Object.keys(SKILL_ATLASES)).toHaveLength(22); // 18 hero + 4 Theo generated VFX
     Object.values(SKILL_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });
@@ -1243,5 +1254,461 @@ describe('run statistics (results screen)', () => {
     expect(state.enemies).toHaveLength(0);
     expect(state.stats.levelAtStart).toBe(4);
     expect(state.stats.clearTime).toBe(0);
+  });
+});
+
+function addDragonOni(state: GameState): EnemyStateData {
+  state.chapter = 3;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
+  it('registers the Dragon-Oni model and six VFX atlases', () => {
+    expect(Object.keys(DRAGON_ONI_BOSS_ATLASES)).toEqual(Object.keys(DRAGON_ONI_BOSS_SKILLS));
+    Object.values(DRAGON_ONI_BOSS_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
+    expect(BOSS_ATLASES.dragononi.file).toBe('boss-3-dragon-oni-atlas-v2.webp');
+    expect(Object.values(DRAGON_ONI_BOSS_SKILLS).map((skill) => skill.phase)).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+
+  it('spawns for Story stage 3 with calibrated HP and speed', () => {
+    const state = setup();
+    state.chapter = 3;
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+    expect(boss.bossId).toBe('dragononi');
+    expect(DRAGON_ONI_STORY_HP).toBe(520); // SB_B03 calibration anchor (450 → 480 → 520 ramp)
+    expect(boss.maxHp).toBe(DRAGON_ONI_STORY_HP);
+    expect(boss.bossPhase).toBe(1);
+    expect(boss.speed).toBe(58);
+  });
+
+  it('picks phase-one attacks by range band without repeating', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    const attackKind = () => boss.bossAttack?.kind;
+    const pick = () => {
+      boss.bossAttack = undefined;
+      boss.bossLastKind = undefined;
+      expect(startDragonOniBossAttack(state, boss)).toBe(true);
+      return attackKind();
+    };
+    state.player.x = 600; // point blank → crescent lunge
+    expect(pick()).toBe('shadowGlaiveCrescent');
+    state.player.x = 350; // mid range → dive gap-closer
+    expect(pick()).toBe('stormGlaiveDive');
+    state.player.x = 100; // far → maw projection
+    expect(pick()).toBe('draconicMaw');
+
+    // Anti-repeat: far again right after a maw picks the next band instead.
+    boss.bossAttack = undefined;
+    expect(startDragonOniBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).not.toBe('draconicMaw');
+  });
+
+  it('rejects phase-mismatched attack requests', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(false);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'draconicMaw')).toBe(false);
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(true);
+  });
+
+  it('awakens the Cursed Storm at 50% HP and enters punishable recovery', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    damageEnemy(state, boss, boss.maxHp * 0.5);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Cursed Storm Awakening');
+  });
+
+  it('lunges with Shadow-Glaive Crescent and lays shadow waves', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'shadowGlaiveCrescent')).toBe(true);
+    step(state, 1.05); // windup 0.7 + active 0.35
+    expect(boss.x).toBeLessThan(650 - 60); // closed distance during the lunge
+    const waves = state.bossHazards.filter((hazard) => hazard.kind === 'shadowWave');
+    expect(waves.length).toBeGreaterThanOrEqual(3);
+    expect(waves.every((hazard) => hazard.lane === boss.lane)).toBe(true);
+  });
+
+  it('surges the Draconic Maw across his lane in staggered waves', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'draconicMaw')).toBe(true);
+    step(state, 0.95);
+    const surges = state.bossHazards.filter((hazard) => hazard.kind === 'dragonMaw');
+    expect(surges.length).toBe(5);
+    expect(surges.every((hazard) => hazard.lane === boss.lane && hazard.damage === 16)).toBe(true);
+    const delays = surges.map((hazard) => hazard.delay);
+    expect(delays).toEqual([...delays].sort((a, b) => a - b));
+  });
+
+  it('dives to the marked position and electrifies the landing', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    state.player.x = 320;
+    expect(startDragonOniBossAttack(state, boss, 'stormGlaiveDive')).toBe(true);
+    step(state, 1.3); // windup 0.75 + dive 0.45 + margin
+    expect(Math.abs(boss.x - 320)).toBeLessThan(35);
+    expect(boss.bossAttack?.airHeight ?? 0).toBe(0);
+    const trail = state.bossHazards.filter((hazard) => hazard.kind === 'stormTrail');
+    expect(trail.length).toBeGreaterThanOrEqual(1);
+    expect(trail[0].lane).toBe(boss.lane);
+  });
+
+  it('Twin Abyssal Vortex pulls a grounded hunter inward before orb volleys', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(true);
+    step(state, 0.95);
+    const vortices = state.bossHazards.filter((hazard) => hazard.kind === 'abyssalVortex');
+    expect(vortices).toHaveLength(2);
+    expect(vortices.every((hazard) => hazard.damage === 0)).toBe(true);
+
+    state.player.x = 430;
+    state.player.lane = 1;
+    state.player.jump = 0;
+    state.player.jumpVy = 0;
+    step(state, 0.4);
+    expect(state.player.x).toBeLessThan(400); // dragged toward the 316px vortex
+
+    step(state, 0.6);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'stormOrb')).toBe(true);
+  });
+
+  it('Obsidian Fang Eruption rings immediately and telegraphs spikes with a fuse', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'obsidianFangs')).toBe(true);
+    step(state, 0.9);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'obsidianRing')).toBe(true);
+    const spikes = state.bossHazards.filter((hazard) => hazard.kind === 'obsidianSpike');
+    expect(spikes.length).toBeGreaterThanOrEqual(4);
+    expect(spikes.every((hazard) => hazard.delay === 0.85 && hazard.damage === 16)).toBe(true);
+  });
+
+  it('Crescent Eclipse ascends, strikes lightning lanes, then crashes at center — once', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.2;
+    expect(startDragonOniBossAttack(state, boss, 'crescentEclipse')).toBe(true);
+    expect(boss.bossUltimateUsed).toBe(true);
+    step(state, 0.8);
+    expect(boss.bossAttack?.airHeight ?? 0).toBeGreaterThan(40); // ascending during windup
+    step(state, 2.4); // total 3.2s: past the first bolt volley (active 1.5)
+    const bolts = state.bossHazards.filter((hazard) => hazard.kind === 'eclipseBolt');
+    expect(bolts.length).toBeGreaterThanOrEqual(3);
+    step(state, 2.65); // total 5.85s: just past the active-4.1 center crash
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'obsidianRing')).toBe(true);
+    boss.bossAttack = undefined;
+    expect(startDragonOniBossAttack(state, boss, 'crescentEclipse')).toBe(false);
+  });
+});
+
+describe('SB_B03 verification (jump physics + aerial answers)', () => {
+  it('jumps higher and longer than the calibration model assumed', () => {
+    const state = setup('yuki');
+    expect(startJump(state)).toBe(true);
+    let apex = 0;
+    let frames = 0;
+    for (let i = 0; i < 90; i += 1) {
+      step(state, 1 / 60);
+      frames += 1;
+      apex = Math.max(apex, state.player.jump);
+      if (state.player.jump === 0 && state.player.jumpVy === 0) break;
+    }
+    // Shipped: vy 330 / gravity 900 → ~60px apex, ~0.73s airtime.
+    // The 34px line is the low-hazard jump-clear threshold (ASURA_JUMP_CLEAR).
+    expect(apex).toBeGreaterThan(34);
+    expect(frames / 60).toBeGreaterThan(0.55);
+  });
+
+  it('low Dragon-Oni hazards hit a grounded hunter but not one above the clear line', () => {
+    const grounded = setup('yuki');
+    grounded.player.x = 400;
+    grounded.player.lane = 1;
+    grounded.player.jump = 0;
+    grounded.player.jumpVy = 0;
+    const hpBefore = grounded.player.hp;
+    grounded.bossHazards.push({ kind: 'obsidianSpike', x: 400, lane: 1, time: 0, delay: 0, duration: 0.5, radius: 56, damage: 16, hit: false });
+    step(grounded, 0.05);
+    expect(grounded.player.hp).toBe(hpBefore - 16);
+
+    const airborne = setup('yuki');
+    airborne.player.x = 400;
+    airborne.player.lane = 1;
+    airborne.player.jump = 50;
+    airborne.player.jumpVy = 0;
+    const hpAir = airborne.player.hp;
+    airborne.bossHazards.push({ kind: 'obsidianRing', x: 400, lane: 1, time: 0, delay: 0, duration: 0.45, radius: 195, damage: 12, hit: false });
+    step(airborne, 0.05);
+    expect(airborne.player.hp).toBe(hpAir);
+  });
+
+  it('keeps Dragon-Oni hittable while airborne (no melee denial in shipped code)', () => {
+    const state = setup('yuki');
+    const boss = addDragonOni(state);
+    boss.x = 400;
+    state.player.x = 330;
+    boss.bossAttack = {
+      kind: 'stormGlaiveDive', time: 0.4, duration: 1.9, windup: 0.75, facing: -1,
+      targetX: 300, targetLane: 1, startX: 650, startLane: 1, hit: false, pulse: 0, step: 0, airHeight: 120,
+    };
+    const hpBefore = boss.hp;
+    startAttack(state);
+    step(state, 0.2);
+    expect(boss.hp).toBeLessThan(hpBefore);
+  });
+});
+function addDemonGod(state: GameState): EnemyStateData {
+  state.chapter = 4;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('Demon God sovereign boss (Stage 4)', () => {
+  it('spawns tuned at the 600 HP ramp anchor with all six VFX atlases', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(boss.bossId).toBe('demongod');
+    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B04 calibration anchor (450 → 480 → 520 → 600 ramp)
+    expect(boss.maxHp).toBe(DEMON_GOD_STORY_HP);
+    expect(boss.bossPhase).toBe(1);
+    expect(Object.keys(DEMON_GOD_BOSS_ATLASES).sort())
+      .toEqual(Object.keys(DEMON_GOD_BOSS_SKILLS).sort());
+    expect(Object.values(DEMON_GOD_BOSS_ATLASES).every((atlas) =>
+      atlas.width === 2048 && atlas.height === 2048 && atlas.columns === 4 && atlas.rows === 4 && atlas.cellSize === 512)).toBe(true);
+  });
+
+  it('gates phase-2 skills until Blood Eclipse Ascension', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(startDemonGodBossAttack(state, boss, 'crimsonBarrage')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'abyssRiftSnare')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'bloodEclipseCataclysm')).toBe(false);
+    expect(startDemonGodBossAttack(state, boss, 'bloodMoonCrescent')).toBe(true);
+  });
+
+  it('picks the phase-1 skill by range band', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 60; // far → judgment plunge
+    expect(startDemonGodBossAttack(state, boss)).toBe(true);
+    expect(boss.bossAttack?.kind).toBe('judgmentPlunge');
+
+    const state2 = setup();
+    const boss2 = addDemonGod(state2);
+    state2.player.x = 620; // close → abyssal glide
+    state2.player.lane = 1;
+    expect(startDemonGodBossAttack(state2, boss2)).toBe(true);
+    expect(boss2.bossAttack?.kind).toBe('abyssalGlide');
+  });
+
+  it('lets a timed heavy parry break the Abyssal Eclipse Glide sweep', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 480;
+    state.player.lane = 1;
+    state.player.facing = 1;
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 0.65);
+    expect(startAttack(state, 'heavy')).toBe(true);
+    if (state.player.attack) state.player.attack.hit = true;
+    step(state, 0.3);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.player.hp).toBe(1000);
+    expect(state.texts.some((text) => text.text.includes('Parried'))).toBe(true);
+  });
+
+  it('lays delayed afterimage slashes behind the glide', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 900; // out of the sweep's way, inside its trail
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 1.2); // windup 0.65 + active 0.55
+    const afterimages = state.bossHazards.filter((hazard) => hazard.kind === 'shadowWave');
+    expect(afterimages.length).toBe(3);
+  });
+
+  it('sends the Blood-Moon ground wave after the horizontal arc', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 900;
+    expect(startDemonGodBossAttack(state, boss, 'bloodMoonCrescent')).toBe(true);
+    step(state, 1.2); // windup 0.8 + active 0.4
+    const waves = state.bossHazards.filter((hazard) => hazard.kind === 'bloodWave');
+    expect(waves.length).toBeGreaterThanOrEqual(5);
+    expect(waves.every((hazard) => hazard.lane === 1)).toBe(true);
+  });
+
+  it('erupts the Judgment Plunge crystal bloom on the marked floor', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 650;
+    state.player.lane = 1;
+    expect(startDemonGodBossAttack(state, boss, 'judgmentPlunge')).toBe(true);
+    step(state, 1.3); // windup 0.9 + descent 0.35 + a beat
+    const crystals = state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal');
+    expect(crystals.length).toBeGreaterThanOrEqual(5);
+    expect(state.player.hp).toBeLessThan(1000);
+  });
+
+  it('lets a real jump clear low Demon God hazards but not a grounded hunter', () => {
+    const state = setup();
+    addDemonGod(state);
+    state.player.x = 480;
+    state.player.lane = 1;
+    state.player.inv = 0;
+    state.player.jump = 0;
+    state.bossHazards.push({
+      kind: 'bloodCrystal', x: 480, lane: 1, time: 0.1, delay: 0, duration: 0.5, radius: 58, damage: 14, hit: false,
+    });
+    step(state, 0.05);
+    expect(state.player.hp).toBeLessThan(1000);
+
+    const state2 = setup();
+    addDemonGod(state2);
+    state2.player.x = 480;
+    state2.player.lane = 1;
+    state2.player.inv = 0;
+    state2.player.jump = 80;
+    state2.bossHazards.push({
+      kind: 'bloodCrystal', x: 480, lane: 1, time: 0.1, delay: 0, duration: 0.5, radius: 58, damage: 14, hit: false,
+    });
+    step(state2, 0.05);
+    expect(state2.player.hp).toBe(1000);
+  });
+
+  it('drags a grounded hunter toward the abyss rift heart', () => {
+    const state = setup();
+    addDemonGod(state);
+    state.player.x = 430;
+    state.player.lane = 1;
+    state.player.jump = 0;
+    state.bossHazards.push({
+      kind: 'abyssRift', x: 300, lane: 1, time: 0.1, delay: 0, duration: 1.05, radius: 150, damage: 0, hit: true, facing: 1,
+    });
+    step(state, 0.15);
+    expect(state.player.x).toBeLessThan(430);
+  });
+
+  it('ascends at 50% HP and opens the Cataclysm at 25% HP with all beats', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    damageEnemy(state, boss, boss.maxHp * 0.55);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Blood Eclipse Ascension');
+
+    step(state, 1.6); // transition recovery ends
+    boss.hp = boss.maxHp * 0.2;
+    step(state, 0.2);
+    expect(boss.bossAttack?.kind).toBe('bloodEclipseCataclysm');
+
+    state.player.x = 60; // outer edge: safe from the center pillar
+    step(state, 2.0); // windup 1.7 + active 0.3
+    const pillar = state.bossHazards.find((hazard) => hazard.kind === 'bloodBolt' && hazard.radius > 100);
+    expect(pillar?.x).toBe(GAME_WIDTH / 2);
+
+    step(state, 1.5); // active ~1.8: side bolts have fired
+    const sideBolts = state.bossHazards.filter((hazard) => hazard.kind === 'bloodBolt' && hazard.radius < 100);
+    expect(sideBolts.length).toBeGreaterThanOrEqual(2);
+
+    step(state, 1.3); // active ~3.1: outward crystal shatter
+    const shatter = state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal');
+    expect(shatter.length).toBeGreaterThanOrEqual(8);
+
+    step(state, 0.8); // active ~4.1: shockwave ring (alive 3.9-4.4, attack ends 4.3)
+    const ring = state.bossHazards.find((hazard) => hazard.kind === 'obsidianRing');
+    expect(ring).toBeTruthy();
+  });
+});
+
+describe('SB_B04 verification (HP anchor + flight tax)', () => {
+  it('pins the Demon God Story HP anchor at 600', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(DEMON_GOD_STORY_HP).toBe(600);
+    expect(boss.maxHp).toBe(600);
+  });
+
+  it('lets melee strike the Demon God while he climbs for the Judgment Plunge', () => {
+    // SB_B04's flight-tax finding assumes melee cannot hit an airborne boss.
+    // The shipped game has no such rule (verified for Dragon-Oni in SB_B03):
+    // airHeight only moves sprites, so Zeko's tempo kit is never denied.
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 600;
+    state.player.lane = 1;
+    state.player.facing = 1;
+    expect(startDemonGodBossAttack(state, boss, 'judgmentPlunge')).toBe(true);
+    step(state, 0.5); // mid-climb toward the marked spot
+    expect(boss.bossAttack?.airHeight).toBeGreaterThan(80);
+    const hpBefore = boss.hp;
+    expect(startAttack(state)).toBe(true);
+    step(state, 0.2);
+    expect(boss.hp).toBeLessThan(hpBefore);
+  });
+
+  it('hovers airborne during the Glide windup too', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 620;
+    state.player.lane = 1;
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 0.35); // halfway through the 0.65s windup
+    expect(boss.bossAttack?.airHeight).toBeGreaterThan(0);
   });
 });

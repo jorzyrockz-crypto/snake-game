@@ -1,4 +1,5 @@
 import { AssetLibrary } from './assets';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import {
   ATLASES,
   BOSS_ATLASES,
@@ -8,9 +9,17 @@ import {
   GAME_HEIGHT,
   GAME_WIDTH,
   HERO_RENDER_SIZE,
+  SEISMIC_COUNTER,
+  GOLEM_AWAKENING,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
+  DRAGON_ONI_BOSS_SIZE,
+  DRAGON_ONI_BOSS_SKILLS,
+  DEMON_GOD_BOSS_ATLASES,
+  DEMON_GOD_BOSS_SIZE,
+  DEMON_GOD_BOSS_SKILLS,
+  DRAGON_ONI_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
   SAMURAI_BOSS_SIZE,
@@ -28,8 +37,11 @@ import type {
   EffectAtlasDefinition,
   EnemyStateData,
   EnemyKind,
+  SkillEffect,
   GameState,
   AsuraBossAttackKind,
+  DemonGodBossAttackKind,
+  DragonOniBossAttackKind,
   BossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
@@ -427,10 +439,195 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
   }
 }
 
+
+function drawTheoSkillEffect(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  effect: SkillEffect,
+  local: number,
+): void {
+  const progress = clamp(local / effect.duration, 0, 1);
+  const fade = clamp(Math.min(local * 10, (effect.duration - local) * 3), 0, 1);
+  const ground = groundY(effect.lane);
+  ctx.save();
+  ctx.translate(effect.x, ground);
+  ctx.scale(effect.facing, 1);
+
+  const stoneFist = (x: number, y: number, r: number, alpha: number): void => {
+    ctx.save();
+    ctx.globalAlpha = fade * alpha;
+    ctx.translate(x, y);
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#93a89b';
+    ctx.strokeStyle = '#065f46';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.82, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#aebfa9';
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.arc(i * r * 0.42, -r * 0.55, r * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#6ee7b7';
+    ctx.beginPath();
+    ctx.arc(0, r * 0.08, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (effect.kind === 'spiritFistBarrage') {
+    const beat = (local * 6.7) % 2;
+    const extA = beat < 1 ? beat * 170 : (2 - beat) * 170;
+    const extB = 170 - extA;
+    ctx.fillStyle = 'rgba(52,211,153,.35)';
+    ctx.beginPath(); ctx.ellipse(60 + extA * 0.5, -92, 60 + extA * 0.5, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(60 + extB * 0.5, -52, 60 + extB * 0.5, 13, 0, 0, Math.PI * 2); ctx.fill();
+    stoneFist(46 + extA, -92, 27, 1);
+    stoneFist(46 + extB, -52, 27, 0.92);
+  } else if (effect.kind === 'spiritEcho') {
+    ctx.save();
+    ctx.globalAlpha = fade * (1 - progress * 0.4);
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(30, -65, 150, -1.25, 1.25); ctx.stroke();
+    ctx.strokeStyle = '#d1fae5';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(30, -65, 118, -1.1, 1.1); ctx.stroke();
+    ctx.restore();
+  } else if (effect.kind === 'seismicCounter') {
+    if ((effect.damage ?? 0) > 0) {
+      const radius = SEISMIC_COUNTER.radius * (0.35 + progress * 0.65);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = '#34d399';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#a7f3d0';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 7; i += 1) {
+        const angle = (i / 7) * Math.PI * 2 + 0.4;
+        const len = radius * (0.55 + ((i * 37) % 10) / 22);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * radius * 0.3, Math.sin(angle) * radius * 0.1);
+        ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len * 0.3);
+        ctx.lineTo(Math.cos(angle) * len * 1.12, Math.sin(angle) * len * 0.34 + 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const hop = Math.sin(progress * Math.PI);
+      stoneFist(-70, -10 - hop * 42, 20, 0.95);
+      stoneFist(80, -8 - hop * 30, 17, 0.9);
+    } else {
+      ctx.save();
+      ctx.globalAlpha = fade * 0.9;
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(12, -60, 46, -1.2, 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 44, 13, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (effect.kind === 'earthAegis') {
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(0, -58);
+    ctx.strokeStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 3.5;
+    const ringR = 58 + progress * 26;
+    ctx.beginPath(); ctx.ellipse(0, 0, ringR, ringR * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#93a89b';
+    for (let i = 0; i < 4; i += 1) {
+      const a = state.elapsed * 3.2 + (i * Math.PI * 2) / 4;
+      const sx = Math.cos(a) * ringR;
+      const sy = Math.sin(a) * ringR * 0.58;
+      ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (effect.kind === 'golemAwakening') {
+    const drop = clamp(local / 0.28, 0, 1);
+    const ease = drop * drop;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    for (let ring = 0; ring < 2; ring += 1) {
+      const rp = clamp(progress * 1.4 - ring * 0.28, 0, 1);
+      const radius = GOLEM_AWAKENING.radius * (0.3 + rp * 0.7);
+      ctx.lineWidth = 6 - ring * 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = '#065f46';
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 9; i += 1) {
+      const angle = (i / 9) * Math.PI * 2 + 0.3;
+      const len = GOLEM_AWAKENING.radius * 0.72 * (0.5 + ((i * 53) % 10) / 18);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * 40, Math.sin(angle) * 12);
+      ctx.lineTo(Math.cos(angle) * len * 0.6, Math.sin(angle) * len * 0.18);
+      ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len * 0.3 + 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+    stoneFist(-95, -420 + ease * 330, 52, 1);
+    stoneFist(95, -420 + ease * 330, 52, 1);
+  } else if (effect.kind === 'pebbleStone') {
+    ctx.save();
+    ctx.translate(0, -84);
+    ctx.fillStyle = 'rgba(52,211,153,.5)';
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.globalAlpha = fade * (0.5 - i * 0.12);
+      ctx.beginPath(); ctx.arc(-i * 26, Math.sin(i * 2.1) * 4, 9 - i * 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = fade;
+    ctx.rotate(local * 9);
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#93a89b';
+    ctx.strokeStyle = '#065f46';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = Math.cos(a) * 13;
+      const py = Math.sin(a) * 11;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#6ee7b7';
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
     if (local < 0 || local >= effect.duration) return;
+    // Theo's barrage/counter-slam/aegis/awakening use generated atlases (below);
+    // only the tossed pebble, the Spirit Echo arc, and the counter's brace pose stay procedural.
+    if (effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho'
+      || (effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0)) {
+      drawTheoSkillEffect(ctx, state, effect, local);
+      return;
+    }
     const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
@@ -464,7 +661,11 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                   : effect.kind === 'faerieWard' ? 205
                                     : effect.kind === 'celestialSoulWeaver' ? 440
                                       : effect.kind === 'glacialNova' ? 300
-                                        : effect.kind === 'spiritBloom' ? 210 : 320;
+                                        : effect.kind === 'spiritBloom' ? 210
+                                        : effect.kind === 'spiritFistBarrage' ? 350
+                                          : effect.kind === 'seismicCounter' ? 400
+                                            : effect.kind === 'earthAegis' ? 270
+                                              : effect.kind === 'golemAwakening' ? 600 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
@@ -478,7 +679,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Align Lumi's ground ring and torso shield with their gameplay anchors:
     // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
     // shield (cell centre) sits at her torso height where she cast it.
-    const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.32
+    const atlasY = effect.kind === 'golemAwakening' ? -size * 0.76
+      : effect.kind === 'seismicCounter' ? -size * 0.3
+        : effect.kind === 'earthAegis' ? -size * 0.44
+        : effect.kind === 'spiritBloomBarrage' ? -size * 0.32
       : effect.kind === 'faerieWard' ? -size * 0.52
         : effect.kind === 'glacialSpire' ? -size * 0.61
           : effect.kind === 'frostCrescent' ? -size * 0.55
@@ -565,7 +769,10 @@ function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): 
 }
 
 function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary, placement: BossAtlasPlacement): void {
-  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind] ?? ASURA_BOSS_ATLASES[placement.kind as AsuraBossAttackKind];
+  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? DEMON_GOD_BOSS_ATLASES[placement.kind as DemonGodBossAttackKind];
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
@@ -926,6 +1133,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     row = atlas.rowMap.run;
     frame = Math.floor(state.elapsed * 10) % atlas.columns;
   }
+  // Theo braces behind crossed Spirit-Fists while Seismic Counter's window runs.
+  if (state.char === 'theo' && player.guardTimer > 0 && !player.attack) {
+    row = atlas.rowMap.idle;
+    frame = 1;
+  }
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
   if (image) {
@@ -972,6 +1184,117 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.stroke();
     ctx.restore();
   }
+
+  // Theo's brace glow and Earth-Spirit Aegis read as jade stone-spirit armor.
+  if (state.char === 'theo') {
+    const py = groundY(player.lane) - player.jump;
+    if (player.guardTimer > 0) {
+      ctx.save();
+      ctx.translate(player.x, py - 62);
+      ctx.scale(player.facing, 1);
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.globalAlpha = 0.5 + (player.guardTimer / SEISMIC_COUNTER.guardWindow) * 0.5;
+      ctx.beginPath(); ctx.arc(0, 0, 44, -1.2, 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(9, 0, 31, -1.1, 1.1); ctx.stroke();
+      ctx.restore();
+    }
+    if (player.aegisShield > 0) {
+      ctx.save();
+      ctx.translate(player.x, py - 58);
+      ctx.strokeStyle = '#34d399';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.8;
+      for (let i = 0; i < 5; i += 1) {
+        const a = state.elapsed * 2.4 + (i * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 53, 31, 0, a, a + 0.9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+
+function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const pet = state.pet;
+  if (!pet) return;
+  const cfg = PET_CONFIGS[pet.id as PetId];
+  const size = HERO_RENDER_SIZE * cfg.scale;
+  const bob = Math.sin(state.elapsed * 2.6) * 5;
+  const ground = groundY(pet.lane);
+  const bottomY = ground + cfg.followOffset.y + bob - state.player.jump * 0.45;
+  const row = pet.state === 'idle' ? 0 : pet.state === 'follow' ? 1 : pet.state === 'assist' ? 2 : 3;
+  let frame = 0;
+  if (pet.state === 'idle') frame = Math.floor(state.elapsed * 2) % 4;
+  else if (pet.state === 'follow') frame = Math.floor(state.elapsed * 10) % 4;
+  else if (pet.state === 'assist') frame = Math.min(3, Math.floor(clamp((PEBBLE_ASSIST_ANIM.animSec - pet.assistTimer) / PEBBLE_ASSIST_ANIM.animSec, 0, 1) * 4));
+  else frame = [2, 3][Math.floor(state.elapsed * 5) % 2];
+
+  // Soft contact shadow seats the hovering sprite in the lane.
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,20,14,.35)';
+  ctx.beginPath();
+  ctx.ellipse(pet.x, ground + 4, size * 0.3, size * 0.09, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (pet.state === 'sync') {
+    const glow = ctx.createRadialGradient(pet.x, bottomY - size * 0.5, 4, pet.x, bottomY - size * 0.5, size * 0.85);
+    glow.addColorStop(0, 'rgba(110,231,183,.5)');
+    glow.addColorStop(1, 'rgba(110,231,183,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(pet.x, bottomY - size * 0.5, size * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const image = usableImage(assets.get('pebblePet'), 2048, 2048);
+  ctx.save();
+  ctx.translate(pet.x, bottomY);
+  ctx.scale(state.player.facing, 1);
+  if (image) {
+    ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+  } else {
+    ctx.fillStyle = '#9db3a4';
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.45, size * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#06281c';
+    ctx.beginPath(); ctx.arc(-size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawEarthMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
+  ctx.save();
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead || (enemy.earthMark ?? 0) <= 0) return;
+    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 250 : 150);
+    ctx.save();
+    ctx.translate(enemy.x, y + Math.sin(state.elapsed * 5 + enemy.id) * 3);
+    ctx.rotate(state.elapsed * 4);
+    ctx.fillStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(0, 11);
+    ctx.lineTo(-8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
 }
 
 function drawSafeZone(ctx: CanvasRenderingContext2D, hazard: BossHazard): void {
@@ -1004,7 +1327,9 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const pulse = 0.5 + Math.sin(hazard.time * 18) * 0.5;
     ctx.save();
     ctx.globalAlpha = 0.35 + pulse * 0.35;
-    ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c' : '#fb7185';
+    ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c'
+      : (hazard.kind === 'eclipseBolt' || hazard.kind === 'abyssalVortex' || hazard.kind === 'obsidianSpike' || hazard.kind === 'dragonMaw' || hazard.kind === 'shadowWave') ? '#c084fc'
+      : (hazard.kind === 'bloodBolt' || hazard.kind === 'bloodCrystal' || hazard.kind === 'abyssRift' || hazard.kind === 'bloodWave') ? '#f43f5e' : '#fb7185';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(hazard.x, y, hazard.radius, Math.max(12, hazard.radius * 0.22), 0, 0, Math.PI * 2);
@@ -1139,6 +1464,290 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.quadraticCurveTo(hazard.radius * 0.2, -height * 0.1, -hazard.radius * 0.75, 0);
     ctx.closePath();
     ctx.fill();
+  } else if (hazard.kind === 'shadowWave') {
+    const height = 95 * (1 - progress * 0.25);
+    ctx.globalAlpha = 1 - progress * 0.45;
+    ctx.translate(hazard.x, y);
+    ctx.scale(hazard.facing ?? 1, 1);
+    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
+    gradient.addColorStop(0, 'rgba(190,24,93,.95)');
+    gradient.addColorStop(0.55, 'rgba(192,38,211,.85)');
+    gradient.addColorStop(1, 'rgba(192,38,211,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 0.8, 0);
+    ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.75, hazard.radius * 0.6, -height);
+    ctx.quadraticCurveTo(hazard.radius * 0.1, -height * 0.4, hazard.radius * 0.2, -height * 0.12);
+    ctx.quadraticCurveTo(-hazard.radius * 0.3, -height * 0.2, -hazard.radius * 0.8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(30,10,40,.5)';
+    ctx.beginPath(); ctx.ellipse(0, 2, hazard.radius, 9, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'dragonMaw') {
+    ctx.globalAlpha = 1 - progress * 0.3;
+    ctx.translate(hazard.x, y - 48);
+    ctx.scale(hazard.facing ?? 1, 1);
+    const body = ctx.createLinearGradient(-110, 0, 90, 0);
+    body.addColorStop(0, 'rgba(76,29,149,0)');
+    body.addColorStop(0.45, 'rgba(147,51,234,.75)');
+    body.addColorStop(0.8, 'rgba(219,39,119,.95)');
+    body.addColorStop(1, 'rgba(251,113,133,.95)');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(-115, -6);
+    ctx.quadraticCurveTo(-20, -38, 62, -26);
+    ctx.quadraticCurveTo(96, -18, 98, -4);
+    ctx.lineTo(74, 2);
+    ctx.lineTo(94, 10);
+    ctx.quadraticCurveTo(70, 30, 10, 26);
+    ctx.quadraticCurveTo(-60, 20, -115, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fdf4ff';
+    ctx.shadowColor = '#e879f9';
+    ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(58, -12, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,237,213,.9)';
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(66 + i * 8, -2);
+      ctx.lineTo(70 + i * 8, 9);
+      ctx.lineTo(74 + i * 8, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (hazard.kind === 'stormTrail') {
+    ctx.globalAlpha = 1 - progress * 0.3;
+    ctx.fillStyle = 'rgba(46,16,101,.85)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(139,92,246,.8)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y - 2, hazard.radius * 0.8, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ddd6fe';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 8;
+    for (let i = 0; i < 4; i += 1) {
+      const sx = hazard.x - hazard.radius * 0.6 + i * hazard.radius * 0.4;
+      const flicker = Math.abs(Math.sin(hazard.time * 17 + i * 2.4 + hazard.x));
+      ctx.beginPath();
+      ctx.moveTo(sx, y - 2);
+      ctx.lineTo(sx + 8, y - 10 - flicker * 12);
+      ctx.lineTo(sx - 5, y - 16 - flicker * 10);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+  } else if (hazard.kind === 'abyssalVortex') {
+    ctx.globalAlpha = 0.85;
+    ctx.translate(hazard.x, y);
+    const cone = ctx.createLinearGradient(0, 0, 0, -120);
+    cone.addColorStop(0, 'rgba(76,29,149,.75)');
+    cone.addColorStop(1, 'rgba(76,29,149,.15)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 0.8, 0);
+    ctx.lineTo(-26, -118);
+    ctx.lineTo(26, -118);
+    ctx.lineTo(hazard.radius * 0.8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 10;
+    for (let arm = 0; arm < 3; arm += 1) {
+      const spin = hazard.time * 7 + arm * ((Math.PI * 2) / 3);
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i += 1) {
+        const t = i / 10;
+        const angle = spin + t * 4.2;
+        const rr = 8 + t * (hazard.radius * 0.62);
+        const px = Math.cos(angle) * rr;
+        const py = -8 - t * 96;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fdf4ff';
+    ctx.beginPath(); ctx.arc(0, -10, 6 + Math.sin(hazard.time * 9) * 1.5, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'stormOrb') {
+    ctx.globalAlpha = 1 - progress * 0.35;
+    ctx.translate(hazard.x, y - 56);
+    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.5);
+    halo.addColorStop(0, 'rgba(253,244,255,.95)');
+    halo.addColorStop(0.35, 'rgba(192,132,252,.8)');
+    halo.addColorStop(1, 'rgba(168,85,247,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e9d5ff';
+    ctx.lineWidth = 2.5;
+    for (let arm = 0; arm < 2; arm += 1) {
+      const a0 = hazard.time * 8 + arm * Math.PI;
+      ctx.beginPath();
+      ctx.arc(0, 0, hazard.radius * 0.85, a0, a0 + 2.1);
+      ctx.stroke();
+    }
+  } else if (hazard.kind === 'obsidianRing') {
+    ctx.globalAlpha = 1 - progress * 0.6;
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 6;
+    ctx.shadowColor = '#e11d48';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.ellipse(hazard.x, y, hazard.radius * (0.2 + progress * 0.8), 12 + progress * 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#881337';
+    for (let i = 0; i < 7; i += 1) {
+      const sx = hazard.x + (i / 6 - 0.5) * hazard.radius * 1.7 * (0.3 + progress * 0.7);
+      ctx.beginPath();
+      ctx.moveTo(sx - 7, y);
+      ctx.lineTo(sx, y - 16 - (i % 3) * 7);
+      ctx.lineTo(sx + 7, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (hazard.kind === 'obsidianSpike') {
+    const rise = Math.sin(progress * Math.PI);
+    ctx.globalAlpha = 1 - progress * 0.25;
+    ctx.fillStyle = 'rgba(20,8,26,.9)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1424';
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    for (const [offset, heightScale] of [[-0.45, 0.62], [0, 1], [0.45, 0.72]] as const) {
+      const bx = hazard.x + offset * hazard.radius;
+      const spikeH = 105 * heightScale * rise;
+      ctx.beginPath();
+      ctx.moveTo(bx - 17, y);
+      ctx.lineTo(bx - 5, y - spikeH * 0.55);
+      ctx.lineTo(bx + 2, y - spikeH);
+      ctx.lineTo(bx + 10, y - spikeH * 0.5);
+      ctx.lineTo(bx + 16, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (hazard.kind === 'eclipseBolt') {
+    ctx.globalAlpha = 1 - progress * 0.45;
+    const topY = y - 280;
+    const seed = hazard.x * 0.37;
+    const boltPath = (): void => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
+        const px = hazard.x + Math.sin(seed + t * 21 + hazard.time * 30) * 16 * (1 - t);
+        const py = topY + (y - topY) * t;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+    };
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 9;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 16;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.strokeStyle = '#fdf4ff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(192,132,252,.5)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'bloodWave') {
+    const height = 155 * (1 - progress * 0.2);
+    ctx.globalAlpha = 1 - progress * 0.4;
+    ctx.translate(hazard.x, y);
+    ctx.scale(hazard.facing ?? 1, 1);
+    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
+    gradient.addColorStop(0, 'rgba(255,237,237,.95)');
+    gradient.addColorStop(0.35, 'rgba(244,63,94,.9)');
+    gradient.addColorStop(0.75, 'rgba(159,18,57,.75)');
+    gradient.addColorStop(1, 'rgba(159,18,57,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 0.55, 0);
+    ctx.quadraticCurveTo(-hazard.radius * 0.2, -height * 0.7, hazard.radius * 0.28, -height);
+    ctx.quadraticCurveTo(hazard.radius * 0.42, -height * 0.4, hazard.radius * 0.3, -height * 0.1);
+    ctx.quadraticCurveTo(hazard.radius * 0.05, -height * 0.18, -hazard.radius * 0.55, 0);
+    ctx.closePath();
+    ctx.fill();
+  } else if (hazard.kind === 'bloodCrystal') {
+    const rise = Math.sin(progress * Math.PI);
+    ctx.globalAlpha = 1 - progress * 0.25;
+    ctx.fillStyle = 'rgba(40,4,14,.9)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+    for (const [offset, heightScale] of [[-0.5, 0.6], [-0.12, 1], [0.3, 0.78], [0.55, 0.5]] as const) {
+      const bx = hazard.x + offset * hazard.radius;
+      const shardH = 118 * heightScale * rise;
+      const shard = ctx.createLinearGradient(0, y, 0, y - shardH);
+      shard.addColorStop(0, '#881337');
+      shard.addColorStop(1, '#fb7185');
+      ctx.fillStyle = shard;
+      ctx.strokeStyle = '#fecdd3';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 13, y);
+      ctx.lineTo(bx - 4, y - shardH * 0.55);
+      ctx.lineTo(bx + 2, y - shardH);
+      ctx.lineTo(bx + 9, y - shardH * 0.45);
+      ctx.lineTo(bx + 12, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (hazard.kind === 'bloodBolt') {
+    ctx.globalAlpha = 1 - progress * 0.45;
+    const topY = y - 285;
+    const seed = hazard.x * 0.53;
+    const boltPath = (): void => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
+        const px = hazard.x + Math.sin(seed + t * 19 + hazard.time * 34) * 15 * (1 - t);
+        const py = topY + (y - topY) * t;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+    };
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 9;
+    ctx.shadowColor = '#e11d48';
+    ctx.shadowBlur = 16;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.strokeStyle = '#fff1f2';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(244,63,94,.5)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'abyssRift') {
+    ctx.globalAlpha = 0.9;
+    ctx.translate(hazard.x, y);
+    ctx.fillStyle = 'rgba(8,2,10,.92)';
+    ctx.beginPath(); ctx.ellipse(0, 0, hazard.radius, hazard.radius * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = '#e11d48';
+    ctx.shadowBlur = 12;
+    const pulse = 1 + Math.sin(hazard.time * 8) * 0.06;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, hazard.radius * pulse, hazard.radius * 0.3 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 2.5;
+    for (let arm = 0; arm < 3; arm += 1) {
+      const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
+      ctx.beginPath();
+      for (let i = 0; i <= 9; i += 1) {
+        const t = i / 9;
+        const angle = spin + t * 3.6;
+        const rr = 10 + t * (hazard.radius * 0.8);
+        const px = Math.cos(angle) * rr;
+        const py = Math.sin(angle) * rr * 0.3;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffe4e6';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
   } else if (hazard.kind === 'cursedShockwave') {
     ctx.globalAlpha = (1 - progress) * 0.85;
     ctx.strokeStyle = '#c084fc';
@@ -1248,11 +1857,135 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
   ctx.restore();
 }
 
+
+function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  ctx.save();
+  const laneStrip = (x1: number, x2: number, lane: number): void => {
+    const y = groundY(lane);
+    const cx = (x1 + x2) / 2;
+    const rx = Math.max(24, Math.abs(x2 - x1) / 2);
+    ctx.globalAlpha = 0.22 + progress * 0.35;
+    ctx.fillStyle = 'rgba(192,132,252,.16)';
+    ctx.beginPath();
+    ctx.ellipse(cx, y, rx, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.5 + progress * 0.45;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(cx, y, rx, 20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  const groundMarker = (x: number, lane: number, radius: number): void => {
+    const y = groundY(lane);
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.fillStyle = 'rgba(232,121,249,.14)';
+    ctx.fill();
+  };
+
+  if (attack.kind === 'shadowGlaiveCrescent') {
+    laneStrip(enemy.x, clamp(enemy.x + attack.facing * 300, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'draconicMaw') {
+    laneStrip(enemy.x + attack.facing * 40, clamp(enemy.x + attack.facing * 750, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'stormGlaiveDive') {
+    const pulse = 0.55 + Math.sin(elapsed * 14) * 0.3;
+    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 9]);
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, groundY(enemy.lane) - 120);
+    ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = pulse;
+    groundMarker(attack.targetX, attack.targetLane, 72);
+  } else if (attack.kind === 'twinVortex') {
+    groundMarker(GAME_WIDTH / 3, attack.targetLane, 165);
+    groundMarker((GAME_WIDTH * 2) / 3, attack.targetLane, 165);
+  } else if (attack.kind === 'obsidianFangs') {
+    groundMarker(enemy.x, enemy.lane, 195);
+    for (const offset of [-420, -280, -140, 140, 280, 420]) {
+      groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+    }
+  } else if (attack.kind === 'crescentEclipse') {
+    const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
+    laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane);
+    laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane === 1 ? 0 : 1);
+    groundMarker(GAME_WIDTH / 2, 1, 235);
+    for (const offset of [-170, 0, 170]) {
+      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+    }
+  }
+  ctx.restore();
+}
+
+
+function drawDemonGodTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, _elapsed: number): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  ctx.save();
+  const groundMarker = (x: number, lane: number, radius: number): void => {
+    const y = groundY(lane);
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.fillStyle = 'rgba(244,63,94,.14)';
+    ctx.fill();
+  };
+  const laneStrip = (x1: number, x2: number, lane: number): void => {
+    groundMarker((x1 + x2) / 2, lane, Math.max(24, Math.abs(x2 - x1) / 2));
+  };
+
+  if (attack.kind === 'abyssalGlide') {
+    laneStrip(enemy.x, clamp(enemy.x + attack.facing * 300, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'bloodMoonCrescent') {
+    groundMarker(enemy.x + attack.facing * 110, enemy.lane, 215);
+    laneStrip(enemy.x + attack.facing * 60, clamp(enemy.x + attack.facing * 720, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'judgmentPlunge') {
+    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 9]);
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, groundY(enemy.lane) - 200);
+    ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    groundMarker(attack.targetX, attack.targetLane, 300);
+  } else if (attack.kind === 'crimsonBarrage') {
+    for (const offset of [-190, 0, 190]) {
+      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 46);
+    }
+  } else if (attack.kind === 'abyssRiftSnare') {
+    groundMarker(attack.targetX, attack.targetLane, 150);
+  } else if (attack.kind === 'bloodEclipseCataclysm') {
+    groundMarker(GAME_WIDTH / 2, 1, 235);
+    groundMarker(170, 1, 48);
+    groundMarker(790, 1, 48);
+  }
+  ctx.restore();
+}
+
 function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
     if (enemy.kind !== 'boss' || !attack) return;
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
+    if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
+    if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId !== 'samurai') return;
     const progress = clamp(attack.time / attack.windup, 0, 1);
     ctx.save();
@@ -1364,6 +2097,46 @@ function drawDemonicFlames(ctx: CanvasRenderingContext2D, size: number, elapsed:
 }
 
 /** Asura's white-hot war flames, lit once the shackles shatter in phase 2. */
+function drawDragonOniStormArcs(ctx: CanvasRenderingContext2D, size: number, elapsed: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#a855f7';
+  ctx.shadowBlur = 12;
+  const arc = (x: number, y: number, seed: number): void => {
+    const reach = (0.5 + 0.5 * Math.sin(elapsed * 11 + seed * 7.3)) * 46 + 12;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(elapsed * 23 + seed) * 14, y - reach * 0.55);
+    ctx.lineTo(x + Math.cos(elapsed * 19 + seed * 2) * 20, y - reach);
+    ctx.stroke();
+  };
+  arc(-size * 0.3, -size * 0.62, 1);
+  arc(size * 0.28, -size * 0.66, 2);
+  arc(size * 0.05, -size * 0.8, 3);
+  ctx.restore();
+}
+
+function drawDemonGodStormArcs(ctx: CanvasRenderingContext2D, size: number, elapsed: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#fb7185';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#e11d48';
+  ctx.shadowBlur = 12;
+  const arc = (x: number, y: number, seed: number): void => {
+    const reach = (0.5 + 0.5 * Math.sin(elapsed * 12 + seed * 6.1)) * 52 + 12;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(elapsed * 21 + seed) * 15, y - reach * 0.55);
+    ctx.lineTo(x + Math.cos(elapsed * 17 + seed * 2) * 22, y - reach);
+    ctx.stroke();
+  };
+  arc(-size * 0.32, -size * 0.6, 1);
+  arc(size * 0.3, -size * 0.64, 2);
+  arc(-size * 0.05, -size * 0.82, 3);
+  ctx.restore();
+}
+
 function drawAsuraFlames(ctx: CanvasRenderingContext2D, size: number, elapsed: number): void {
   ctx.save();
   ctx.shadowColor = '#fb923c';
@@ -1481,17 +2254,201 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
   });
 }
 
+
+function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'dragononi' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>, kind: DragonOniBossAttackKind) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind });
+
+    if (attack.kind === 'shadowGlaiveCrescent') {
+      const x = enemy.x + attack.facing * 65;
+      if (active < 0) {
+        place({ x, y: ground, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.4 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.62 }, 'shadowGlaiveCrescent');
+      } else {
+        place({ x, y: ground, size: 385, frame: bossAtlasFrame(active, attack.duration - attack.windup, 3, 15), opacity: 0.95, facing: attack.facing, anchor: 0.64 }, 'shadowGlaiveCrescent');
+      }
+    } else if (attack.kind === 'draconicMaw') {
+      const x = enemy.x + attack.facing * 90;
+      if (active < 0) {
+        place({ x, y: ground - 70, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.45 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.55 }, 'draconicMaw');
+      } else if (active < 0.85) {
+        place({ x: x + attack.facing * 80, y: ground - 72, size: 440, frame: bossAtlasFrame(active, 0.85, 3, 12), opacity: 0.97, facing: attack.facing, anchor: 0.52 }, 'draconicMaw');
+      } else {
+        place({ x: x + attack.facing * 80, y: ground - 72, size: 440, frame: bossAtlasFrame(active - 0.85, 0.4, 13, 15), opacity: 0.85, facing: attack.facing, anchor: 0.52 }, 'draconicMaw');
+      }
+    } else if (attack.kind === 'stormGlaiveDive') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground - 120, size: 265, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.5 }, 'stormGlaiveDive');
+      } else if (active < 0.45) {
+        const progress = clamp(active / 0.45, 0, 1);
+        const diveX = attack.startX + (attack.targetX - attack.startX) * progress;
+        const diveLane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+        place({ x: diveX, y: groundY(diveLane) - attack.airHeight - 90, size: 410, frame: bossAtlasFrame(active, 0.45, 3, 8), opacity: 0.97, facing: Math.sign(attack.targetX - attack.startX) || attack.facing, anchor: 0.5 }, 'stormGlaiveDive');
+      } else if (active < 1.0) {
+        place({ x: attack.targetX, y: groundY(attack.targetLane), size: 385, frame: bossAtlasFrame(active - 0.45, 0.55, 9, 15), opacity: 0.95, facing: attack.facing, anchor: 0.82 }, 'stormGlaiveDive');
+      }
+    } else if (attack.kind === 'twinVortex') {
+      if (active < 0) {
+        for (const fraction of [0.33, 0.66]) {
+          place({ x: GAME_WIDTH * fraction, y: groundY(attack.targetLane), size: 285, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.55, anchor: 0.82 }, 'twinVortex');
+        }
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'abyssalVortex') return;
+          place({ x: hazard.x, y: groundY(Math.max(0, hazard.lane)), size: 325, frame: bossAtlasFrame(hazard.time, hazard.duration, 3, 13), opacity: 0.95, anchor: 0.85 }, 'twinVortex');
+        });
+      }
+    } else if (attack.kind === 'obsidianFangs') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground, size: 430, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.88 }, 'obsidianFangs');
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'obsidianSpike') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 205, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.9 }, 'obsidianFangs');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 265, frame: bossAtlasFrame(local, hazard.duration, 4, 15), opacity: 0.97, anchor: 0.9 }, 'obsidianFangs');
+          }
+        });
+      }
+    } else if (attack.kind === 'crescentEclipse') {
+      if (active < 0) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 500, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.66 }, 'crescentEclipse');
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'eclipseBolt') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 300, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 0.98 }, 'crescentEclipse');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 365, frame: bossAtlasFrame(local, hazard.duration, 3, 7), opacity: 1, anchor: 0.98 }, 'crescentEclipse');
+          }
+        });
+        if (active >= 4.1) {
+          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
+        }
+      }
+    }
+  });
+}
+
+
+function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'demongod' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>, kind: DemonGodBossAttackKind) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind });
+
+    if (attack.kind === 'abyssalGlide') {
+      const x = enemy.x + attack.facing * 50;
+      if (active < 0) {
+        place({ x, y: ground, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.4 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.66 }, 'abyssalGlide');
+      } else {
+        place({ x, y: ground, size: 380, frame: bossAtlasFrame(active, attack.duration - attack.windup, 3, 15), opacity: 0.95, facing: attack.facing, anchor: 0.66 }, 'abyssalGlide');
+      }
+    } else if (attack.kind === 'bloodMoonCrescent') {
+      const x = enemy.x + attack.facing * 80;
+      if (active < 0) {
+        place({ x, y: ground, size: 330, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.45 + clamp(attack.time / attack.windup, 0, 1) * 0.5, facing: attack.facing, anchor: 0.68 }, 'bloodMoonCrescent');
+      } else if (active < 0.9) {
+        place({ x, y: ground, size: 450, frame: bossAtlasFrame(active, 0.9, 3, 11), opacity: 0.97, facing: attack.facing, anchor: 0.7 }, 'bloodMoonCrescent');
+      } else {
+        place({ x: x + attack.facing * 200, y: ground, size: 400, frame: bossAtlasFrame(active - 0.9, 0.5, 12, 15), opacity: 0.85, facing: attack.facing, anchor: 0.8 }, 'bloodMoonCrescent');
+      }
+    } else if (attack.kind === 'judgmentPlunge') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground - attack.airHeight - 110, size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.5 }, 'judgmentPlunge');
+      } else if (active < 0.35) {
+        place({ x: enemy.x, y: ground - attack.airHeight - 90, size: 350, frame: bossAtlasFrame(active, 0.35, 3, 7), opacity: 0.97, facing: attack.facing, anchor: 0.5 }, 'judgmentPlunge');
+      }
+      state.bossHazards.forEach((hazard) => {
+        if (hazard.kind !== 'bloodCrystal') return;
+        const local = hazard.time - hazard.delay;
+        const hy = groundY(Math.max(0, hazard.lane));
+        if (local < 0) {
+          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.92 }, 'judgmentPlunge');
+        } else if (local < hazard.duration) {
+          place({ x: hazard.x, y: hy, size: 245, frame: bossAtlasFrame(local, hazard.duration, 8, 15), opacity: 0.97, anchor: 0.92 }, 'judgmentPlunge');
+        }
+      });
+    } else if (attack.kind === 'crimsonBarrage') {
+      if (active < 0) {
+        place({ x: enemy.x, y: ground - 60, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.6 }, 'crimsonBarrage');
+      }
+      state.bossHazards.forEach((hazard) => {
+        if (hazard.kind !== 'bloodBolt') return;
+        const local = hazard.time - hazard.delay;
+        const hy = groundY(Math.max(0, hazard.lane));
+        if (local < 0) {
+          place({ x: hazard.x, y: hy, size: 270, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'crimsonBarrage');
+        } else if (local < hazard.duration) {
+          place({ x: hazard.x, y: hy, size: 340, frame: bossAtlasFrame(local, hazard.duration, 3, 9), opacity: 1, anchor: 1 }, 'crimsonBarrage');
+        }
+      });
+    } else if (attack.kind === 'abyssRiftSnare') {
+      if (active < 0) {
+        place({ x: attack.targetX, y: groundY(attack.targetLane), size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.9 }, 'abyssRiftSnare');
+      } else if (active < 1.05) {
+        place({ x: attack.targetX, y: groundY(attack.targetLane), size: 350, frame: bossAtlasFrame(active, 1.05, 4, 10), opacity: 0.97, anchor: 0.9 }, 'abyssRiftSnare');
+      } else if (active < 1.55) {
+        place({ x: attack.targetX, y: groundY(attack.targetLane), size: 390, frame: bossAtlasFrame(active - 1.05, 0.5, 11, 15), opacity: 0.97, anchor: 0.9 }, 'abyssRiftSnare');
+      }
+    } else if (attack.kind === 'bloodEclipseCataclysm') {
+      if (active < 0) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 520, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.72 }, 'bloodEclipseCataclysm');
+      } else {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'bloodBolt') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          const pillar = hazard.radius > 100;
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: pillar ? 430 : 280, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'bloodEclipseCataclysm');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: pillar ? 530 : 350, frame: bossAtlasFrame(local, hazard.duration, 3, 8), opacity: 1, anchor: 1 }, 'bloodEclipseCataclysm');
+          }
+        });
+        if (active >= 2.8 && active < 3.9) {
+          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 700, frame: bossAtlasFrame(active - 2.8, 1.1, 9, 12), opacity: 0.95, anchor: 0.88 }, 'bloodEclipseCataclysm');
+        } else if (active >= 3.9) {
+          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 680, frame: bossAtlasFrame(active - 3.9, Math.max(0.1, attack.duration - attack.windup - 3.9), 13, 15), opacity: 0.95, anchor: 0.92 }, 'bloodEclipseCataclysm');
+        }
+      }
+    }
+  });
+}
+
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno') && enemy.bossAttack);
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
   const isAsura = boss.bossId === 'inferno';
-  const name = isAsura
-    ? ASURA_BOSS_SKILLS[boss.bossAttack.kind as AsuraBossAttackKind].name
-    : SAMURAI_BOSS_SKILLS[boss.bossAttack.kind as SamuraiBossAttackKind].name;
+  const isDragonOni = boss.bossId === 'dragononi';
+  const isDemonGod = boss.bossId === 'demongod';
+  const name = isDemonGod
+    ? DEMON_GOD_BOSS_SKILLS[boss.bossAttack.kind as DemonGodBossAttackKind].name
+    : isDragonOni
+    ? DRAGON_ONI_BOSS_SKILLS[boss.bossAttack.kind as DragonOniBossAttackKind].name
+    : isAsura
+      ? ASURA_BOSS_SKILLS[boss.bossAttack.kind as AsuraBossAttackKind].name
+      : SAMURAI_BOSS_SKILLS[boss.bossAttack.kind as SamuraiBossAttackKind].name;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 13px system-ui';
   ctx.fillStyle = boss.bossPhase === 2 ? (isAsura ? '#ffd9a8' : '#d8b4fe') : '#fecdd3';
+  if (isDragonOni) ctx.fillStyle = boss.bossPhase === 2 ? '#e9d5ff' : '#f5d0fe';
+  if (isDemonGod) ctx.fillStyle = boss.bossPhase === 2 ? '#fecdd3' : '#ffe4e6';
   ctx.fillText(name.toUpperCase(), GAME_WIDTH / 2, 126);
   const hints: Partial<Record<BossAttackKind, string>> = {
     corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
@@ -1502,11 +2459,23 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
     ashTempest: 'JUMP OR DASH OVER THE WHEEL',
     titansShatter: 'KEEP MOVING · GUARDED FROM THE FRONT',
     thousandArmCataclysm: 'JUMP THE WAVES · FLEE THE CENTER CLAP',
+    shadowGlaiveCrescent: 'HEAVY: PARRY THE LUNGE · JUMP THE WAVE',
+    draconicMaw: 'JUMP THE DRAGON SURGE · CHANGE LANES',
+    stormGlaiveDive: 'SPRINT UNDER THE DIVE · PUNISH THE LANDING',
+    twinVortex: 'DASH FROM THE PULL · WEAVE THE ORBS',
+    obsidianFangs: 'JUMP THE RING · AIRBORNE OVER THE FANGS',
+    crescentEclipse: 'DODGE BETWEEN THE BOLTS · JUMP THE FINAL SHOCKWAVE',
+    abyssalGlide: 'PARRY THE SWEEP · JUMP THE AFTERIMAGE',
+    bloodMoonCrescent: 'DASH THROUGH THE ARC · LEAP THE WAVE',
+    judgmentPlunge: 'OUTSIDE THE CRYSTAL BLOOM · PUNISH THE LANDING',
+    crimsonBarrage: 'WEAVE BETWEEN THE BOLTS · WATCH THE BLINK',
+    abyssRiftSnare: 'DASH OUT OF THE RIFT · MIND THE CLEAVE',
+    bloodEclipseCataclysm: 'SPRINT TO THE EDGES · JUMP THE SHOCKWAVE',
   };
   const hint = hints[boss.bossAttack.kind];
   if (hint) {
     ctx.font = '11px system-ui';
-    ctx.fillStyle = isAsura ? '#ffedd5' : '#e9d5ff';
+    ctx.fillStyle = isDemonGod ? '#ffe4e6' : isDragonOni ? '#f3e8ff' : isAsura ? '#ffedd5' : '#e9d5ff';
     ctx.fillText(hint, GAME_WIDTH / 2, 145);
   }
   ctx.restore();
@@ -1569,12 +2538,16 @@ function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: 
 
 function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, assets: AssetLibrary): void {
   const x = enemy.x;
-  const airHeight = enemy.bossAttack?.airHeight ?? 0;
+  let airHeight = enemy.bossAttack?.airHeight ?? 0;
+  // The Demon God hovers regally whenever he is not mid-attack.
+  if (enemy.kind === 'boss' && enemy.bossId === 'demongod' && !enemy.bossAttack && enemy.freeze <= 0) {
+    airHeight = 16 + Math.sin(state.elapsed * 2.2) * 7;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
   const atlas = boss ? BOSS_ATLASES[enemy.bossId ?? 'overlord'] : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : config.size;
+  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -1599,6 +2572,36 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     } else if (enemy.state === 'recover') { row = 3; frame = 2; }
     else if (enemy.state === 'windup') { row = 1; frame = 0; }
     else { row = 0; frame = [2, 0, 2, 1][Math.floor(state.elapsed * 2.5) % 4]; }
+  }
+  // Dragon-Oni's sheet rows are semantic: stance · lunge · draconic air · storm (phase 2).
+  if (boss && enemy.bossId === 'dragononi' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    if (atk) {
+      const atkActive = atk.time - atk.windup;
+      if (atk.kind === 'shadowGlaiveCrescent') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'draconicMaw') { row = 2; frame = atkActive < 0 ? 0 : 1; }
+      else if (atk.kind === 'stormGlaiveDive') { row = 2; frame = atkActive < 0 ? 2 : 3; }
+      else if (atk.kind === 'twinVortex') { row = 3; frame = 1; }
+      else if (atk.kind === 'obsidianFangs') { if (atkActive < 0) { row = 0; frame = 1; } else { row = 3; frame = 0; } }
+      else if (atk.kind === 'crescentEclipse') { row = 3; frame = atkActive < 4.1 ? 2 : 0; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+    else if (enemy.state === 'windup') { row = 0; frame = 1; }
+    else { row = 0; frame = [0, 2, 1, 3][Math.floor(state.elapsed * 2.2) % 4]; }
+  }
+  // Demon God's sheet rows are semantic: stance · glide · crescent/plunge · storm (phase 2).
+  if (boss && enemy.bossId === 'demongod' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    if (atk) {
+      const atkActive = atk.time - atk.windup;
+      if (atk.kind === 'abyssalGlide') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.28 ? 1 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'bloodMoonCrescent') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
+      else if (atk.kind === 'judgmentPlunge') { if (atkActive < 0) { row = 2; frame = 3; } else { row = 3; frame = 3; } }
+      else if (atk.kind === 'crimsonBarrage') { row = 3; frame = 0; }
+      else if (atk.kind === 'abyssRiftSnare') { if (atkActive < 1.3) { row = 3; frame = 1; } else { row = 1; frame = 3; } }
+      else if (atk.kind === 'bloodEclipseCataclysm') { row = 3; frame = 2; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 3; }
+    else if (enemy.state === 'windup') { row = 0; frame = 1; }
+    else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2) % 4]; }
   }
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
 
@@ -1687,6 +2690,12 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (boss && enemy.bossId === 'inferno' && (enemy.bossPhase ?? 1) === 2) {
     drawAsuraFlames(ctx, size, state.elapsed);
   }
+  if (boss && enemy.bossId === 'dragononi' && (enemy.bossPhase ?? 1) === 2) {
+    drawDragonOniStormArcs(ctx, size, state.elapsed);
+  }
+  if (boss && enemy.bossId === 'demongod' && (enemy.bossPhase ?? 1) === 2) {
+    drawDemonGodStormArcs(ctx, size, state.elapsed);
+  }
   ctx.globalAlpha = 1;
   ctx.restore();
   drawFreeze(ctx, state, enemy, size);
@@ -1737,9 +2746,13 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawBossGroundTelegraphs(ctx, state);
   drawBossAttackAtlasEffects(ctx, state, assets);
   drawAsuraAttackAtlasEffects(ctx, state, assets);
+  drawDragonOniAttackAtlasEffects(ctx, state, assets);
+  drawDemonGodAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
   drawPlayer(ctx, state, assets);
+  drawPet(ctx, state, assets);
+  drawEarthMarks(ctx, state);
   drawBossAttackLabel(ctx, state);
   drawEffects(ctx, state);
 

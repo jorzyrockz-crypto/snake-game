@@ -36,7 +36,7 @@ export function CharacterCard({ character, selected, assets, onSelect }: Charact
     >
       <canvas className="portrait" ref={canvasRef} width={256} height={256} aria-hidden="true" />
       <span className="card-copy">
-        <span className="card-kicker">{character.id === 'yuki' ? 'Control · Defense' : character.id === 'ren' ? 'Aggression · Burn' : character.id === 'lumi' ? 'Range · Spirit Threads' : 'Mobility · Chain Lightning'}</span>
+        <span className="card-kicker">{character.id === 'yuki' ? 'Control · Defense' : character.id === 'ren' ? 'Aggression · Burn' : character.id === 'lumi' ? 'Range · Spirit Threads' : character.id === 'theo' ? 'Guard · Companion' : 'Mobility · Chain Lightning'}</span>
         <span className="card-name">{character.name}</span>
         <span className="card-class">{character.className}</span>
         <span className="card-desc">{character.description}</span>

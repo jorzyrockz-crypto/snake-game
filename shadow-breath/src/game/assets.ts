@@ -1,6 +1,9 @@
 import {
   ASURA_BOSS_ATLASES,
+  DEMON_GOD_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_ATLASES,
   ATLASES,
+  PEBBLE_PET,
   BACKGROUNDS,
   BOSS_ATLASES,
   DEMON_ATLASES,
@@ -42,7 +45,10 @@ export class AssetLibrary {
       + Object.values(BOSS_ATLASES).length
       + Object.values(SAMURAI_BOSS_ATLASES).length
       + Object.values(ASURA_BOSS_ATLASES).length
-      + Object.values(SKILL_ATLASES).length;
+      + Object.values(DRAGON_ONI_BOSS_ATLASES).length
+      + Object.values(DEMON_GOD_BOSS_ATLASES).length
+      + Object.values(SKILL_ATLASES).length
+      + 1; // Pebble the pet (Theo's companion sheet)
   }
 
   /** Report (loaded, total) as each asset settles; used by the loading screen. */
@@ -74,7 +80,10 @@ export class AssetLibrary {
       ...Object.values(BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SAMURAI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(ASURA_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(DRAGON_ONI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(DEMON_GOD_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      this.loadAtlas(PEBBLE_PET.asset, PEBBLE_PET.file, PEBBLE_PET.width, PEBBLE_PET.height),
     ];
     await Promise.all([characterLoad, ...jobs]);
   }

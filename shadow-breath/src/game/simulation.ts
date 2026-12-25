@@ -14,11 +14,20 @@ import {
   STAGE_1_TUNING,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
+  DEMON_GOD_BOSS_SKILLS,
+  DEMON_GOD_STORY_HP,
+  DRAGON_ONI_BOSS_SKILLS,
+  DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
   YUKI_SKILLS,
   ZEKO_SKILLS,
+  THEO_SKILLS,
+  EARTH_AEGIS,
+  SEISMIC_COUNTER,
+  GOLEM_AWAKENING,
+  isTheoSkill,
   isLumiSkill,
   isRenSkill,
   isYukiSkill,
@@ -28,6 +37,7 @@ import {
   stageContentFor,
   stageFor,
 } from './config';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import { clamp, randomBetween } from './random';
 import type {
   BossAttackState,
@@ -41,6 +51,8 @@ import type {
   InputState,
   RunResult,
   AsuraBossAttackKind,
+  DemonGodBossAttackKind,
+  DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
   RunStats,
@@ -70,6 +82,9 @@ function freshRunStats(): RunStats {
 
 export function createGameState(char: CharacterId, mode: GameMode): GameState {
   const character = CHARACTERS[char];
+  // Mossy Bulwark (Pebble passive): the bonded hero carries +8% Max HP.
+  const passiveCfg = char === 'theo' ? PET_CONFIGS.pebble.passive : undefined;
+  const bondedHp = passiveCfg ? Math.round(character.hp * (1 + passiveCfg.bonusMaxHpPct)) : character.hp;
   return {
     char,
     mode,
@@ -102,8 +117,8 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     player: {
       x: 220,
       lane: 1,
-      hp: character.hp,
-      maxHp: character.hp,
+      hp: bondedHp,
+      maxHp: bondedHp,
       speed: character.speed,
       facing: 1,
       jump: 0,
@@ -132,6 +147,12 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       astralPierceCd: 0,
       spiritBloomBarrageCd: 0,
       faerieWardCd: 0,
+      spiritFistBarrageCd: 0,
+      seismicCounterCd: 0,
+      earthAegisCd: 0,
+      guardTimer: 0,
+      aegisShield: 0,
+      aegisTimer: 0,
       arrowCd: 0,
       starlightTimer: 0,
       momentum: 0,
@@ -140,6 +161,16 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       inv: 0,
       laneCd: 0,
     },
+    pet: char === 'theo' ? {
+      id: 'pebble',
+      x: 148,
+      lane: 1,
+      state: 'idle' as const,
+      assistCd: 1.2,
+      assistTimer: 0,
+      syncTimer: 0,
+      syncCd: 0,
+    } : null,
   };
 }
 
@@ -193,6 +224,9 @@ export function hudForState(state: GameState): HudSnapshot {
       astralPierce: state.player.astralPierceCd,
       spiritBloomBarrage: state.player.spiritBloomBarrageCd,
       faerieWard: state.player.faerieWardCd,
+      spiritFistBarrage: state.player.spiritFistBarrageCd,
+      seismicCounter: state.player.seismicCounterCd,
+      earthAegis: state.player.earthAegisCd,
     },
     kills: state.kills,
     goal: goalForState(state),
@@ -289,6 +323,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'astralPierce') return player.astralPierceCd;
   if (skill === 'spiritBloomBarrage') return player.spiritBloomBarrageCd;
   if (skill === 'faerieWard') return player.faerieWardCd;
+  if (skill === 'spiritFistBarrage') return player.spiritFistBarrageCd;
+  if (skill === 'seismicCounter') return player.seismicCounterCd;
+  if (skill === 'earthAegis') return player.earthAegisCd;
   return player.cracklingBarrageCd;
 }
 
@@ -305,6 +342,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'astralPierce') player.astralPierceCd = value;
   else if (skill === 'spiritBloomBarrage') player.spiritBloomBarrageCd = value;
   else if (skill === 'faerieWard') player.faerieWardCd = value;
+  else if (skill === 'spiritFistBarrage') player.spiritFistBarrageCd = value;
+  else if (skill === 'seismicCounter') player.seismicCounterCd = value;
+  else if (skill === 'earthAegis') player.earthAegisCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -316,7 +356,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
       ? state.char === 'ren'
       : isZekoSkill(skill)
         ? state.char === 'zeko'
-        : isLumiSkill(skill) && state.char === 'lumi';
+        : (isLumiSkill(skill) && state.char === 'lumi')
+          || (isTheoSkill(skill) && state.char === 'theo');
   if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
@@ -345,6 +386,9 @@ export function startUltimate(state: GameState): boolean {
       : state.char === 'lumi'
         // The profile channels the Soul Weaver for about a second before releasing it.
         ? { time: 0, duration: 1.25, hitAt: 1.0, combo: 3, hit: false, kind: 'ultimate' }
+        : state.char === 'theo'
+          // Theo leaps high, then slams both Spirit-Fists down at the hit beat.
+          ? { time: 0, duration: 1.3, hitAt: 0.95, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
   return true;
 }
@@ -421,6 +465,12 @@ export function damageEnemy(
   let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
     : amount;
+  // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
+  const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+  if (markCfg && (enemy.earthMark ?? 0) > 0 && amount > 0) {
+    finalAmount *= 1 + markCfg.assist.debuffBonusDamagePct;
+    enemy.earthMark = 0;
+  }
   // Asura's Titan's Shatter: the top two arms guard his front during the geyser casts.
   if (isAsuraBoss(enemy) && enemy.bossAttack?.kind === 'titansShatter') {
     const inFront = Math.sign(state.player.x - enemy.x) === enemy.bossAttack.facing;
@@ -440,7 +490,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); }
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -645,7 +695,41 @@ function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   );
 }
 
+
+function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const character = CHARACTERS.theo;
+  // Spirit Echo: every third landed light attack extends the floating fists
+  // to true mid-melee reach for a heavier cleave with light stagger.
+  const echo = kind === 'light' && (player.basicAttackCount + 1) % 3 === 0;
+  const range = echo ? 222 : kind === 'heavy' ? character.range + 42 : character.range + combo * 10;
+  const baseDamage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 3;
+  const damage = echo ? baseDamage * 1.5 : baseDamage;
+  const laneWindow = kind === 'heavy' || echo ? 0.82 : 0.68;
+  let hitAny = false;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    damageEnemy(state, enemy, damage, player.facing, true, echo ? 20 : kind === 'heavy' ? 14 : 9);
+    hitAny = true;
+    if (!enemy.dead && echo) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? 0.15 : 0.3);
+    }
+  });
+  if (hitAny && kind === 'light') player.basicAttackCount += 1;
+  if (hitAny && echo) {
+    addSkillEffect(state, 'spiritEcho', player.x + player.facing * 60, player.lane, player.facing, 0.4, 0, true);
+    floatText(state, player.x + player.facing * 90, groundY(player.lane) - 140, 'Spirit Echo!', '#6ee7b7');
+    burst(state, player.x + player.facing * 150, groundY(player.lane) - 65, '#34d399', 12, 150);
+  }
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
+  if (state.char === 'theo') {
+    theoBasicHit(state, combo, kind);
+    return;
+  }
   if (state.char === 'zeko') {
     zekoBasicHit(state, combo, kind);
     return;
@@ -757,7 +841,34 @@ function lumiUltimateHit(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 190, 'Celestial Soul Weaver!', '#8be9e2');
 }
 
+
+function theoUltimateHit(state: GameState): void {
+  const player = state.player;
+  const pet = state.pet;
+  if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
+  triggerResonance(state);
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    if (distance > GOLEM_AWAKENING.radius) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
+    if (!enemy.dead) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? GOLEM_AWAKENING.bossStun : GOLEM_AWAKENING.stun);
+    }
+  });
+  addSkillEffect(state, 'golemAwakening', player.x, player.lane, player.facing, 1.2, 0, true);
+  burst(state, player.x, groundY(player.lane) - 30, '#34d399', 36, 260);
+  burst(state, player.x, groundY(player.lane) - 30, '#a7f3d0', 22, 190);
+  state.shake = 22;
+  floatText(state, player.x, groundY(player.lane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
+}
+
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'theo') {
+    theoUltimateHit(state);
+    return;
+  }
   if (state.char === 'zeko') {
     zekoUltimateHit(state);
     return;
@@ -950,6 +1061,29 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     floatText(state, player.x, groundY(player.lane) - 150, 'Faerie Ward!', '#8be9e2');
     return;
   }
+  if (skill === 'spiritFistBarrage') {
+    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.05, 0, true);
+    burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#34d399', 16, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Fist Barrage!', '#6ee7b7');
+    return;
+  }
+  if (skill === 'seismicCounter') {
+    // Brace: blocking a hit inside the window negates it and slams back (hurtPlayer).
+    player.guardTimer = SEISMIC_COUNTER.guardWindow;
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.4, 0, true, [], 0);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Seismic Counter · brace!', '#6ee7b7');
+    return;
+  }
+  if (skill === 'earthAegis') {
+    player.aegisShield = EARTH_AEGIS.shield;
+    player.aegisTimer = EARTH_AEGIS.duration;
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.6, 0, true);
+    if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
+    triggerResonance(state);
+    burst(state, player.x, groundY(player.lane) - 70, '#34d399', 20, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Earth-Spirit Aegis!', '#6ee7b7');
+    return;
+  }
   addSkillEffect(state, skill, player.x + player.facing * 45, player.lane, player.facing, 1.1);
   floatText(state, player.x, groundY(player.lane) - 155, 'Dragon’s Breath!', '#ffad66');
 }
@@ -1003,6 +1137,44 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
+    } else if (effect.kind === 'spiritFistBarrage') {
+      // Theo plants his stance: the floating fists pummel a forward cone in
+      // rapid ticks and drive the wave back with every impact.
+      effect.x = player.x + effect.facing * 40;
+      effect.lane = player.lane;
+      effect.facing = player.facing;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.15;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx <= -30 || dx >= 235 || Math.abs(enemy.lane - effect.lane) >= 0.9) return;
+          damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 18);
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 6, 130);
+        });
+      }
+    } else if (effect.kind === 'pebbleStone') {
+      // Pebble's tossed spirit-stone: spawns on assist frame 2, travels, then
+      // marks the first demon it strikes with Earth Mark.
+      if (effect.time >= effect.delay) {
+        effect.x += effect.facing * PEBBLE_ASSIST_ANIM.speed * dt;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hit) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+            effect.hit = true;
+            damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
+            if (!enemy.dead) {
+              const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+              enemy.earthMark = markCfg ? markCfg.assist.debuffDurationSec : 3;
+              if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, '#6ee7b7', 8, 120);
+          }
+        });
+        if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
+      }
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -1235,9 +1407,63 @@ function updateSkills(state: GameState, dt: number): void {
   state.effects = state.effects.filter((effect) => effect.time < effect.delay + effect.duration);
 }
 
+
+
+/** Earth-Spirit Resonance: Pebble's S3/Ultimate sync (10s ICD) — micro-shield + energy. */
+function triggerResonance(state: GameState): void {
+  const pet = state.pet;
+  if (!pet || pet.syncCd > 0) return;
+  const cfg = PET_CONFIGS[pet.id as PetId].sync;
+  pet.syncCd = cfg.internalCooldownSec;
+  const player = state.player;
+  player.aegisShield += Math.round(player.maxHp * cfg.shieldPctMaxHp);
+  player.aegisTimer = Math.max(player.aegisTimer, 3);
+  player.energy = clamp(player.energy + cfg.bonusEnergy, 0, 100);
+  state.stats.shadowArtCharge += cfg.bonusEnergy;
+  burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
+  floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+}
+
+function triggerSeismicCounter(state: GameState): void {
+  const player = state.player;
+  player.guardTimer = 0;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    if (distance > SEISMIC_COUNTER.radius) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, direction, false, 30);
+    if (!enemy.dead) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
+    }
+  });
+  addSkillEffect(state, 'seismicCounter', player.x, player.lane, player.facing, 0.7, 0, true, [], THEO_SKILLS.seismicCounter.damage);
+  burst(state, player.x, groundY(player.lane) - 40, '#34d399', 26, 220);
+  state.shake = 14;
+  floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
+}
+
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
   const player = state.player;
   if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over) return;
+  // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
+  if (state.char === 'theo' && player.guardTimer > 0) {
+    triggerSeismicCounter(state);
+    player.inv = Math.max(player.inv, 0.5);
+    return;
+  }
+  // Earth-Spirit Aegis: the stone-spirit armor drinks the hit before HP does.
+  if (state.char === 'theo' && player.aegisShield > 0) {
+    const absorbed = Math.min(player.aegisShield, amount);
+    player.aegisShield -= absorbed;
+    amount -= absorbed;
+    burst(state, player.x, groundY(player.lane) - 70, '#34d399', 10, 140);
+    if (amount <= 0) {
+      floatText(state, player.x, groundY(player.lane) - 130, 'Aegis absorbs!', '#6ee7b7');
+      return;
+    }
+    floatText(state, player.x, groundY(player.lane) - 130, 'Aegis cracked!', '#6ee7b7');
+  }
   player.hp -= amount;
   state.stats.damageTaken += Math.min(amount, player.hp + amount);
   player.inv = 0.72;
@@ -1292,8 +1518,9 @@ function damagePlayerFromBoss(state: GameState, amount: number, launch = false, 
   const previousHp = state.player.hp;
   hurtPlayer(state, amount, ignoreJump);
   if (launch && !state.over && state.player.hp < previousHp) {
+    const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
     state.player.jump = Math.max(state.player.jump, 1);
-    state.player.jumpVy = Math.max(state.player.jumpVy, 360);
+    state.player.jumpVy = Math.max(state.player.jumpVy, 360 * (1 - resist));
     floatText(state, state.player.x, groundY(state.player.lane) - 145, 'Launched!', '#f6d58a');
   }
 }
@@ -1858,13 +2085,716 @@ function updateAsuraBoss(state: GameState, enemy: EnemyStateData, dt: number): v
   }
 }
 
+
+// ----- Boss 3: Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi') -----
+const DRAGON_ONI_PHASE_ONE_BANDS: DragonOniBossAttackKind[] = ['shadowGlaiveCrescent', 'stormGlaiveDive', 'draconicMaw'];
+const DRAGON_ONI_PHASE_TWO_ROTATION: DragonOniBossAttackKind[] = ['twinVortex', 'obsidianFangs', 'shadowGlaiveCrescent', 'draconicMaw', 'stormGlaiveDive'];
+const DRAGON_ONI_WAVE_DAMAGE = 10;
+const DRAGON_ONI_TRAIL_DAMAGE = 10;
+const DRAGON_ONI_RING_DAMAGE = 12;
+const DRAGON_ONI_ECLIPSE_MAW_DAMAGE = 14;
+const DRAGON_ONI_ECLIPSE_BOLT_DAMAGE = 18;
+
+function isDragonOniBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'dragononi';
+}
+
+function dragonOniPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isDragonOniTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 3;
+}
+
+function checkDragonOniPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isDragonOniBoss(enemy) || enemy.dead || dragonOniPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.4;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.4;
+  state.bossHazards = [];
+  state.banner = 'Cursed Storm Awakening';
+  state.bannerSub = 'Dragon-Oni \u00b7 the storm takes wing';
+  state.bannerTime = 2.2;
+  state.shake = 20;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#c084fc', 36, 230);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'CURSED STORM AWAKENING', '#d8b4fe');
+}
+
+function nextDragonOniKind(enemy: EnemyStateData, distance: number): DragonOniBossAttackKind {
+  if (dragonOniPhase(enemy) === 1) {
+    // Range bands: close = lunge, mid = dive gap-closer, far = maw projection.
+    const band = distance < 240 ? 0 : distance <= 440 ? 1 : 2;
+    let kind = DRAGON_ONI_PHASE_ONE_BANDS[band];
+    if (kind === enemy.bossLastKind) kind = DRAGON_ONI_PHASE_ONE_BANDS[(band + 1) % 3];
+    return kind;
+  }
+  const pool = DRAGON_ONI_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startDragonOniBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: DragonOniBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isDragonOniBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = dragonOniPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextDragonOniKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = DRAGON_ONI_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'crescentEclipse') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  if (kind === 'draconicMaw') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 200, 'Draconic Maw Projection!', '#d8b4fe');
+  }
+  if (kind === 'twinVortex') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 200, 'Twin Abyssal Vortex!', '#c4b5fd');
+  }
+  if (kind === 'crescentEclipse') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Dodge between the lightning lanes \u00b7 jump the final shockwave';
+    state.bannerTime = 2.4;
+  }
+  return true;
+}
+
+function finishDragonOniAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.4;
+  // Landing misses and finished casts are the punish windows.
+  if (kind === 'shadowGlaiveCrescent') enemy.attackCd = randomBetween(1.3, 1.7);
+  else if (kind === 'draconicMaw') enemy.attackCd = randomBetween(1.5, 1.9);
+  else if (kind === 'stormGlaiveDive') enemy.attackCd = randomBetween(1.6, 2.0);
+  else if (kind === 'crescentEclipse') enemy.attackCd = randomBetween(1.2, 1.6);
+  else enemy.attackCd = dragonOniPhase(enemy) === 2 ? randomBetween(0.5, 0.8) : randomBetween(0.9, 1.3);
+}
+
+function dragonMawVolley(state: GameState, startX: number, lane: number, facing: number, damage: number): void {
+  for (let i = 0; i < 5; i += 1) {
+    addBossHazard(state, {
+      kind: 'dragonMaw', x: clamp(startX + facing * (70 + i * 150), 40, GAME_WIDTH - 40),
+      lane, delay: i * 0.13, duration: 0.42, radius: 80, damage, facing,
+    });
+  }
+}
+
+function updateDragonOniAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = DRAGON_ONI_BOSS_SKILLS[attack.kind as DragonOniBossAttackKind];
+  const player = state.player;
+  attack.time += dt;
+
+  // Windup staging: the Eclipse ascends to center stage; the dive and maw hover.
+  if (attack.kind === 'crescentEclipse' && attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+    enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+    attack.airHeight = progress * 150;
+  } else if (attack.kind === 'stormGlaiveDive' && attack.time < attack.windup) {
+    attack.airHeight = clamp(attack.time / attack.windup, 0, 1) * 120;
+  } else if (attack.kind === 'draconicMaw' && attack.time < attack.windup) {
+    attack.airHeight = clamp(attack.time / attack.windup, 0, 1) * 70;
+  }
+  if (attack.time < attack.windup) {
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'shadowGlaiveCrescent') {
+    if (active <= 0.55) {
+      const dx = player.x - enemy.x;
+      enemy.x = clamp(enemy.x + clamp(dx, -400 * dt, 400 * dt), 60, GAME_WIDTH - 60);
+      enemy.lane += clamp(player.lane - enemy.lane, -1.2 * dt, 1.2 * dt);
+    }
+    if (attack.step === 0 && active >= 0.18) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 175 && Math.abs(player.lane - enemy.lane) < 0.8) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 80, groundY(enemy.lane) - 70, '#e879f9', 10, 150);
+      state.shake = Math.max(state.shake, 4);
+    }
+    if (attack.step === 1 && active >= 0.3) {
+      attack.step = 2;
+      for (let i = 0; i < 3; i += 1) {
+        addBossHazard(state, {
+          kind: 'shadowWave', x: clamp(enemy.x + attack.facing * (95 + i * 95), 40, GAME_WIDTH - 40),
+          lane: enemy.lane, delay: i * 0.09, duration: 0.32, radius: 54, damage: DRAGON_ONI_WAVE_DAMAGE, facing: attack.facing,
+        });
+      }
+    }
+  } else if (attack.kind === 'draconicMaw') {
+    attack.airHeight = Math.max(0, 70 - active * 300);
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      dragonMawVolley(state, enemy.x, enemy.lane, attack.facing, definition.damage);
+      burst(state, enemy.x + attack.facing * 60, groundY(enemy.lane) - 70, '#c084fc', 16, 180);
+      state.shake = Math.max(state.shake, 8);
+    }
+  } else if (attack.kind === 'stormGlaiveDive') {
+    const diveDuration = 0.45;
+    if (active < diveDuration) {
+      const progress = clamp(active / diveDuration, 0, 1);
+      enemy.x = clamp(attack.startX + (attack.targetX - attack.startX) * progress, 60, GAME_WIDTH - 60);
+      enemy.lane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+      attack.airHeight = 120 * (1 - progress) * (1 - progress) + 40 * Math.sin(progress * Math.PI);
+    } else {
+      attack.airHeight = 0;
+    }
+    if (attack.step === 0 && active >= diveDuration) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 95 && Math.abs(player.lane - enemy.lane) < 0.65) {
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      addBossHazard(state, {
+        kind: 'stormTrail', x: enemy.x, lane: enemy.lane, delay: 0.05, duration: 1.25,
+        radius: 72, damage: DRAGON_ONI_TRAIL_DAMAGE,
+      });
+      burst(state, enemy.x, groundY(enemy.lane) - 12, '#c084fc', 22, 200);
+      state.shake = 12;
+    }
+  } else if (attack.kind === 'twinVortex') {
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      for (const fraction of [0.33, 0.66]) {
+        addBossHazard(state, {
+          kind: 'abyssalVortex', x: GAME_WIDTH * fraction, lane: attack.targetLane,
+          delay: 0, duration: 1.6, radius: 165, damage: 0, facing: 1, hit: true,
+        });
+      }
+      burst(state, GAME_WIDTH / 3, groundY(attack.targetLane) - 60, '#a78bfa', 18, 170);
+      burst(state, (GAME_WIDTH * 2) / 3, groundY(attack.targetLane) - 60, '#a78bfa', 18, 170);
+    }
+    const volleyTimes = [0.9, 1.5, 2.1];
+    if (attack.step >= 1 && attack.step <= 3 && active >= volleyTimes[attack.step - 1]) {
+      const fromLeft = attack.step % 2 === 1;
+      for (let i = 0; i < 3; i += 1) {
+        addBossHazard(state, {
+          kind: 'stormOrb', x: fromLeft ? 90 + i * 210 : GAME_WIDTH - 90 - i * 210,
+          lane: attack.targetLane, delay: i * 0.16, duration: 0.35, radius: 38,
+          damage: definition.damage, facing: fromLeft ? 1 : -1,
+        });
+      }
+      if (attack.step === 1) {
+        addBossHazard(state, {
+          kind: 'stormOrb', x: clamp(player.x, 50, GAME_WIDTH - 50), lane: player.lane,
+          delay: 0.45, duration: 0.35, radius: 40, damage: definition.damage,
+        });
+      }
+      attack.step += 1;
+    }
+  } else if (attack.kind === 'obsidianFangs') {
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: enemy.x, lane: enemy.lane, delay: 0, duration: 0.45,
+        radius: 195, damage: DRAGON_ONI_RING_DAMAGE,
+      });
+      const placed: number[] = [];
+      for (const offset of [-420, -280, -140, 140, 280, 420]) {
+        const spikeX = clamp(enemy.x + offset, 50, GAME_WIDTH - 50);
+        if (placed.some((placedX) => Math.abs(placedX - spikeX) < 60)) continue;
+        placed.push(spikeX);
+        addBossHazard(state, {
+          kind: 'obsidianSpike', x: spikeX, lane: enemy.lane, delay: 0.85, duration: 0.5,
+          radius: 56, damage: definition.damage,
+        });
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 12, '#f43f5e', 24, 200);
+      state.shake = 14;
+    }
+  } else if (attack.kind === 'crescentEclipse') {
+    if (attack.step === 0 && active >= 0.2) {
+      attack.step = 1;
+      const laneB = attack.targetLane === 1 ? 0 : 1;
+      const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
+      dragonMawVolley(state, GAME_WIDTH / 2, attack.targetLane, dir, DRAGON_ONI_ECLIPSE_MAW_DAMAGE);
+      dragonMawVolley(state, GAME_WIDTH / 2, laneB, dir, DRAGON_ONI_ECLIPSE_MAW_DAMAGE);
+      state.shake = Math.max(state.shake, 10);
+    }
+    if (attack.step === 1 && active >= 1.5) {
+      attack.step = 2;
+      [-170, 0, 170].forEach((offset, index) => {
+        addBossHazard(state, {
+          kind: 'eclipseBolt', x: clamp(attack.targetX + offset, 50, GAME_WIDTH - 50),
+          lane: attack.targetLane, delay: index * 0.35, duration: 0.42, radius: 48,
+          damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+        });
+      });
+    }
+    if (attack.step === 2 && active >= 3.0) {
+      attack.step = 3;
+      [-140, 140].forEach((offset, index) => {
+        addBossHazard(state, {
+          kind: 'eclipseBolt', x: clamp(player.x + offset, 50, GAME_WIDTH - 50),
+          lane: player.lane, delay: index * 0.3, duration: 0.42, radius: 48,
+          damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+        });
+      });
+    }
+    if (attack.step === 3 && active >= 4.1) {
+      attack.step = 4;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: GAME_WIDTH / 2, lane: 1, delay: 0, duration: 0.5,
+        radius: 235, damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+      });
+      for (const offset of [-150, 150]) {
+        addBossHazard(state, {
+          kind: 'obsidianSpike', x: GAME_WIDTH / 2 + offset, lane: 1, delay: 0.7,
+          duration: 0.5, radius: 56, damage: 16,
+        });
+      }
+      state.shake = 18;
+    }
+    if (active >= 4.1) attack.airHeight = Math.max(0, 150 - (active - 4.1) * 500);
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishDragonOniAttack(enemy);
+}
+
+function updateDragonOniBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateDragonOniAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (dragonOniPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startDragonOniBossAttack(state, enemy, 'crescentEclipse')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  const upcoming = nextDragonOniKind(enemy, distance);
+  // Lunges and fang eruptions need their range first; ranged skills open from afar.
+  const needsClose = upcoming === 'shadowGlaiveCrescent' || upcoming === 'obsidianFangs';
+  if (distance > 175 || (needsClose && (distance > 300 || Math.abs(laneDifference) > 0.9))) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startDragonOniBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startDragonOniBossAttack(state, enemy);
+  }
+}
+
+
+// ----- Boss 4: Demon God, Sovereign of the Eclipse (Stage 4 / bossId 'demongod') -----
+const DEMON_GOD_PHASE_ONE_BANDS: DemonGodBossAttackKind[] = ['abyssalGlide', 'bloodMoonCrescent', 'judgmentPlunge'];
+const DEMON_GOD_PHASE_TWO_ROTATION: DemonGodBossAttackKind[] = ['crimsonBarrage', 'abyssRiftSnare', 'abyssalGlide', 'bloodMoonCrescent', 'judgmentPlunge'];
+const DEMON_GOD_AFTERIMAGE_DAMAGE = 10;
+const DEMON_GOD_WAVE_DAMAGE = 13;
+const DEMON_GOD_CRYSTAL_DAMAGE = 14;
+const DEMON_GOD_RIFT_CRYSTAL_DAMAGE = 12;
+
+function isDemonGodBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'demongod';
+}
+
+function demonGodPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isDemonGodTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 4;
+}
+
+function checkDemonGodPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isDemonGodBoss(enemy) || enemy.dead || demonGodPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.4;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.4;
+  state.bossHazards = [];
+  state.banner = 'Blood Eclipse Ascension';
+  state.bannerSub = 'Demon God \u00b7 the eclipse widens';
+  state.bannerTime = 2.2;
+  state.shake = 20;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#f43f5e', 36, 230);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'BLOOD ECLIPSE ASCENSION', '#fda4af');
+}
+
+function nextDemonGodKind(enemy: EnemyStateData, distance: number): DemonGodBossAttackKind {
+  if (demonGodPhase(enemy) === 1) {
+    // Range bands: close = glide sweep, mid = crescent arcs, far = judgment plunge.
+    const band = distance < 260 ? 0 : distance <= 460 ? 1 : 2;
+    let kind = DEMON_GOD_PHASE_ONE_BANDS[band];
+    if (kind === enemy.bossLastKind) kind = DEMON_GOD_PHASE_ONE_BANDS[(band + 1) % 3];
+    return kind;
+  }
+  const pool = DEMON_GOD_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startDemonGodBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: DemonGodBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isDemonGodBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = demonGodPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextDemonGodKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = DEMON_GOD_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'bloodEclipseCataclysm') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  if (kind === 'bloodMoonCrescent') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 205, 'Blood-Moon Crescent!', '#fda4af');
+  }
+  if (kind === 'abyssRiftSnare') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 205, 'Abyssal Rift & Crystal Snare!', '#fda4af');
+  }
+  if (kind === 'bloodEclipseCataclysm') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Sprint to the outer edges \u00b7 jump the crystal shockwave';
+    state.bannerTime = 2.4;
+  }
+  return true;
+}
+
+function finishDemonGodAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.4;
+  if (kind === 'abyssalGlide') enemy.attackCd = randomBetween(1.3, 1.7);
+  else if (kind === 'bloodMoonCrescent') enemy.attackCd = randomBetween(1.4, 1.8);
+  else if (kind === 'judgmentPlunge') enemy.attackCd = randomBetween(1.7, 2.1);
+  else if (kind === 'bloodEclipseCataclysm') enemy.attackCd = randomBetween(1.2, 1.6);
+  else enemy.attackCd = demonGodPhase(enemy) === 2 ? randomBetween(0.5, 0.9) : randomBetween(0.9, 1.3);
+}
+
+function bloodWaveVolley(state: GameState, startX: number, lane: number, facing: number, damage: number): void {
+  for (let i = 0; i < 5; i += 1) {
+    addBossHazard(state, {
+      kind: 'bloodWave', x: clamp(startX + facing * (70 + i * 150), 40, GAME_WIDTH - 40),
+      lane, delay: i * 0.12, duration: 0.42, radius: 76, damage, facing,
+    });
+  }
+}
+
+function updateDemonGodAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = DEMON_GOD_BOSS_SKILLS[attack.kind as DemonGodBossAttackKind];
+  const player = state.player;
+  attack.time += dt;
+
+  // Windup staging: the plunge climbs above the marked spot; glide and barrage hover low.
+  if (attack.kind === 'judgmentPlunge' && attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    enemy.x = attack.startX + (attack.targetX - attack.startX) * progress;
+    enemy.lane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+    attack.airHeight = progress * 190;
+  } else if (attack.kind === 'abyssalGlide' && attack.time < attack.windup) {
+    attack.airHeight = clamp(attack.time / attack.windup, 0, 1) * 34;
+  } else if (attack.kind === 'bloodEclipseCataclysm' && attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+    enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+    attack.airHeight = progress * 40;
+  }
+  if (attack.time < attack.windup) {
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'abyssalGlide') {
+    if (active <= 0.6) {
+      const dx = player.x - enemy.x;
+      enemy.x = clamp(enemy.x + clamp(dx, -430 * dt, 430 * dt), 60, GAME_WIDTH - 60);
+      enemy.lane += clamp(player.lane - enemy.lane, -1.3 * dt, 1.3 * dt);
+      attack.airHeight = Math.max(0, 34 - active * 60);
+    }
+    if (attack.step === 0 && active >= 0.28) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 180 && Math.abs(player.lane - enemy.lane) < 0.8) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 80, groundY(enemy.lane) - 60, '#f43f5e', 10, 150);
+      state.shake = Math.max(state.shake, 4);
+    }
+    if (attack.step === 1 && active >= 0.5) {
+      attack.step = 2;
+      // Delayed afterimage slashes trail his glide path and catch early re-engages.
+      for (let i = 0; i < 3; i += 1) {
+        addBossHazard(state, {
+          kind: 'shadowWave', x: clamp(attack.startX + attack.facing * (90 + i * 110), 40, GAME_WIDTH - 40),
+          lane: attack.startLane, delay: 0.4 + i * 0.12, duration: 0.32, radius: 54, damage: DEMON_GOD_AFTERIMAGE_DAMAGE, facing: attack.facing,
+        });
+      }
+    }
+  } else if (attack.kind === 'bloodMoonCrescent') {
+    attack.airHeight = Math.max(0, 24 - active * 80);
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -10 && Math.abs(dx) < 215 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 110, groundY(enemy.lane) - 80, '#f43f5e', 16, 180);
+      state.shake = Math.max(state.shake, 8);
+    }
+    if (attack.step === 1 && active >= 0.35) {
+      attack.step = 2;
+      bloodWaveVolley(state, enemy.x, enemy.lane, attack.facing, DEMON_GOD_WAVE_DAMAGE);
+    }
+  } else if (attack.kind === 'judgmentPlunge') {
+    const descent = 0.35;
+    if (active < descent) {
+      const progress = clamp(active / descent, 0, 1);
+      attack.airHeight = 190 * (1 - progress);
+    } else {
+      attack.airHeight = 0;
+    }
+    if (attack.step === 0 && active >= descent) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 100 && Math.abs(player.lane - enemy.lane) < 0.65) {
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      addBossHazard(state, {
+        kind: 'bloodCrystal', x: enemy.x, lane: enemy.lane, delay: 0.35, duration: 0.5,
+        radius: 58, damage: DEMON_GOD_CRYSTAL_DAMAGE,
+      });
+      for (const offset of [-260, -130, 130, 260]) {
+        addBossHazard(state, {
+          kind: 'bloodCrystal', x: clamp(enemy.x + offset, 50, GAME_WIDTH - 50), lane: enemy.lane,
+          delay: 0.55, duration: 0.5, radius: 54, damage: DEMON_GOD_CRYSTAL_DAMAGE,
+        });
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 14, '#fb7185', 26, 210);
+      state.shake = 14;
+    }
+  } else if (attack.kind === 'crimsonBarrage') {
+    const waveTimes = [0, 0.85, 1.7];
+    if (attack.step < 3 && active >= waveTimes[attack.step]) {
+      const wave = attack.step;
+      attack.step += 1;
+      const lane = (attack.targetLane + wave) % 3;
+      for (const offset of [-190, 0, 190]) {
+        addBossHazard(state, {
+          kind: 'bloodBolt', x: clamp(attack.targetX + offset, 50, GAME_WIDTH - 50),
+          lane, delay: 0.7, duration: 0.42, radius: 46, damage: definition.damage,
+        });
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 120, '#f43f5e', 14, 170);
+      // Blink to flank the hunter's new side between waves.
+      const side = wave % 2 === 0 ? 330 : -330;
+      enemy.x = clamp(player.x + side, 60, GAME_WIDTH - 60);
+      enemy.lane = lane;
+      attack.airHeight = 70;
+      burst(state, enemy.x, groundY(enemy.lane) - 100, '#fb7185', 18, 190);
+      state.shake = Math.max(state.shake, 6);
+    }
+    attack.airHeight = Math.max(0, attack.airHeight - dt * 120);
+  } else if (attack.kind === 'abyssRiftSnare') {
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      addBossHazard(state, {
+        kind: 'abyssRift', x: attack.targetX, lane: attack.targetLane, delay: 0, duration: 1.05,
+        radius: 150, damage: 0, facing: 1, hit: true,
+      });
+      burst(state, attack.targetX, groundY(attack.targetLane) - 30, '#e11d48', 18, 170);
+    }
+    if (attack.step === 1 && active >= 1.05) {
+      attack.step = 2;
+      for (const offset of [-180, -110, -40, 40, 110, 180]) {
+        addBossHazard(state, {
+          kind: 'bloodCrystal', x: clamp(attack.targetX + offset, 50, GAME_WIDTH - 50),
+          lane: attack.targetLane, delay: 0, duration: 0.45, radius: 50, damage: DEMON_GOD_RIFT_CRYSTAL_DAMAGE,
+        });
+      }
+      burst(state, attack.targetX, groundY(attack.targetLane) - 20, '#f43f5e', 24, 200);
+      state.shake = 12;
+    }
+    if (active >= 1.05 && active < 1.35) {
+      const anchorX = clamp(attack.targetX - attack.facing * 150, 60, GAME_WIDTH - 60);
+      enemy.x += clamp(anchorX - enemy.x, -520 * dt, 520 * dt);
+      enemy.lane += clamp(attack.targetLane - enemy.lane, -1.6 * dt, 1.6 * dt);
+    }
+    if (attack.step === 2 && active >= 1.3) {
+      attack.step = 3;
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -10 && Math.abs(dx) < 195 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 100, groundY(enemy.lane) - 70, '#fb7185', 14, 180);
+      state.shake = Math.max(state.shake, 8);
+    }
+  } else if (attack.kind === 'bloodEclipseCataclysm') {
+    if (attack.step === 0 && active >= 0.3) {
+      attack.step = 1;
+      addBossHazard(state, {
+        kind: 'bloodBolt', x: GAME_WIDTH / 2, lane: 1, delay: 0.35, duration: 0.8,
+        radius: 150, damage: definition.damage,
+      });
+      state.shake = Math.max(state.shake, 10);
+    }
+    if (attack.step === 1 && active >= 1.6) {
+      attack.step = 2;
+      for (const boltX of [170, 790]) {
+        addBossHazard(state, {
+          kind: 'bloodBolt', x: boltX, lane: 1, delay: 0.5, duration: 0.42,
+          radius: 48, damage: 16,
+        });
+      }
+    }
+    if (attack.step === 2 && active >= 2.8) {
+      attack.step = 3;
+      const offsets = [450, 330, 210, 90];
+      offsets.forEach((offset, index) => {
+        for (const sign of [-1, 1]) {
+          addBossHazard(state, {
+            kind: 'bloodCrystal', x: GAME_WIDTH / 2 + sign * offset, lane: 1,
+            delay: index * 0.12, duration: 0.5, radius: 52, damage: DEMON_GOD_CRYSTAL_DAMAGE,
+          });
+        }
+      });
+      state.shake = Math.max(state.shake, 12);
+    }
+    if (attack.step === 3 && active >= 3.9) {
+      attack.step = 4;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: GAME_WIDTH / 2, lane: 1, delay: 0, duration: 0.5,
+        radius: 235, damage: 16,
+      });
+      state.shake = 18;
+    }
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishDemonGodAttack(enemy);
+}
+
+function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateDemonGodAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (demonGodPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startDemonGodBossAttack(state, enemy, 'bloodEclipseCataclysm')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  const upcoming = nextDemonGodKind(enemy, distance);
+  // The glide needs its range first; everything else opens from the hover.
+  const needsClose = upcoming === 'abyssalGlide' && distance > 330;
+  if (distance > 175 || needsClose) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startDemonGodBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startDemonGodBossAttack(state, enemy);
+  }
+}
+
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
   // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
   // Tall fire pillars, the boss's body attacks, and the cursed shockwave still connect.
-  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris' || hazard.kind === 'lavaPuddle')) return false;
-  // Asura's waist-high chains, blade waves, and lava sit low enough to jump (a full jump apex is ~60px).
-  if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle') && player.jump > ASURA_JUMP_CLEAR) return false;
+  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris' || hazard.kind === 'lavaPuddle' || hazard.kind === 'stormTrail')) return false;
+  // Low hazards (Asura's chains/blade waves/lava, Dragon-Oni's waves, maw surges, orbs, rings, and fangs)
+  // sit low enough to jump (a full jump apex is ~60px). Tall bolts still connect.
+  if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle'
+    || hazard.kind === 'shadowWave' || hazard.kind === 'dragonMaw' || hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb'
+    || hazard.kind === 'obsidianRing' || hazard.kind === 'obsidianSpike'
+    || hazard.kind === 'bloodWave' || hazard.kind === 'bloodCrystal') && player.jump > ASURA_JUMP_CLEAR) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
@@ -1879,12 +2809,21 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
 function updateBossHazards(state: GameState, dt: number): void {
   state.bossHazards.forEach((hazard) => {
     hazard.time += dt;
+    // Dragon-Oni's twin vortexes and the Demon God's rift drag a grounded hunter inward.
+    if ((hazard.kind === 'abyssalVortex' || hazard.kind === 'abyssRift') && hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration) {
+      const player = state.player;
+      const dx = hazard.x - player.x;
+      if (Math.abs(player.lane - hazard.lane) <= 0.72 && player.jump <= ASURA_JUMP_CLEAR && Math.abs(dx) < hazard.radius) {
+        player.x = clamp(player.x + Math.sign(dx) * 150 * dt, 50, GAME_WIDTH - 50);
+      }
+    }
     if (!hazard.hit && hazard.damage > 0 && hazard.time >= hazard.delay) {
       hazard.hit = true;
       if (bossHazardHitsPlayer(state, hazard)) {
         damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
+        || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
         ? '#c084fc' : '#fb7185';
       burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
     }
@@ -1962,6 +2901,28 @@ export function spawnEnemy(state: GameState): EnemyStateData {
       enemy.maxHp = ASURA_STORY_HP;
     }
   }
+  if (bossId === 'dragononi') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.speed = 58;
+    if (isDragonOniTuned(state)) {
+      enemy.hp = DRAGON_ONI_STORY_HP;
+      enemy.maxHp = DRAGON_ONI_STORY_HP;
+    }
+  }
+  if (bossId === 'demongod') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.speed = 52;
+    if (isDemonGodTuned(state)) {
+      enemy.hp = DEMON_GOD_STORY_HP;
+      enemy.maxHp = DEMON_GOD_STORY_HP;
+    }
+  }
   state.nextEnemyId += 1;
   state.enemies.push(enemy);
   return enemy;
@@ -1984,6 +2945,14 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.astralPierceCd = Math.max(0, player.astralPierceCd - dt);
   player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
   player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
+  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - dt);
+  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - dt);
+  player.earthAegisCd = Math.max(0, player.earthAegisCd - dt);
+  player.guardTimer = Math.max(0, player.guardTimer - dt);
+  if (player.aegisTimer > 0) {
+    player.aegisTimer = Math.max(0, player.aegisTimer - dt);
+    if (player.aegisTimer <= 0) player.aegisShield = 0;
+  }
   player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
@@ -2073,6 +3042,9 @@ function updateEnemies(state: GameState, dt: number): void {
     if ((enemy.threadTimer ?? 0) > 0) {
       enemy.threadTimer = Math.max(0, (enemy.threadTimer ?? 0) - dt);
     }
+    if ((enemy.earthMark ?? 0) > 0) {
+      enemy.earthMark = Math.max(0, (enemy.earthMark ?? 0) - dt);
+    }
 
     if (enemy.burn > 0) {
       enemy.burn -= dt;
@@ -2094,6 +3066,14 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if (isAsuraBoss(enemy)) {
       updateAsuraBoss(state, enemy, dt);
+      return;
+    }
+    if (isDragonOniBoss(enemy)) {
+      updateDragonOniBoss(state, enemy, dt);
+      return;
+    }
+    if (isDemonGodBoss(enemy)) {
+      updateDemonGodBoss(state, enemy, dt);
       return;
     }
 
@@ -2226,6 +3206,20 @@ export function restartStage(state: GameState): void {
   player.astralPierceCd = 0;
   player.spiritBloomBarrageCd = 0;
   player.faerieWardCd = 0;
+  player.spiritFistBarrageCd = 0;
+  player.seismicCounterCd = 0;
+  player.earthAegisCd = 0;
+  player.guardTimer = 0;
+  player.aegisShield = 0;
+  player.aegisTimer = 0;
+  if (state.pet) {
+    const petCfg = PET_CONFIGS[state.pet.id as PetId];
+    state.pet.x = clamp(player.x + player.facing * petCfg.followOffset.x, 40, GAME_WIDTH - 40);
+    state.pet.lane = player.lane;
+    state.pet.syncTimer = 0;
+    state.pet.syncCd = 0;
+    state.pet.assistTimer = 0;
+  }
   player.arrowCd = 0;
   player.starlightTimer = 0;
   player.momentum = 0;
@@ -2234,6 +3228,52 @@ export function restartStage(state: GameState): void {
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(stage).name} · Survive the hunt.`;
   state.bannerTime = 2.2;
+}
+
+
+// ----- Theo's companion: Pebble the Earth-Sprite Guardian -----
+function updatePet(state: GameState, dt: number): void {
+  const pet = state.pet;
+  if (!pet || state.over || state.stageCleared) return;
+  const cfg = PET_CONFIGS[pet.id as PetId];
+  const player = state.player;
+  pet.syncTimer = Math.max(0, pet.syncTimer - dt);
+  pet.syncCd = Math.max(0, pet.syncCd - dt);
+  pet.assistTimer = Math.max(0, pet.assistTimer - dt);
+  pet.assistCd -= dt;
+
+  // Pebble trails the hero's near shoulder (followOffset), gliding back
+  // whenever he drifts more than ~24px from the anchor.
+  const anchorX = clamp(player.x + player.facing * cfg.followOffset.x, 40, GAME_WIDTH - 40);
+  const dx = anchorX - pet.x;
+  const speed = Math.abs(dx) > 160 ? 620 : 340;
+  pet.x = clamp(pet.x + clamp(dx, -speed * dt, speed * dt), 30, GAME_WIDTH - 30);
+  pet.lane += clamp(player.lane - pet.lane, -3.2 * dt, 3.2 * dt);
+
+  if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
+    const target = state.enemies
+      .filter((enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < cfg.assist.rangePx)
+      .sort((a, b) => Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85)
+        - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85))[0];
+    if (target) {
+      const facing = Math.sign(target.x - pet.x) || player.facing;
+      const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
+      const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
+      addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
+        PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+        false, [], stoneDamage, 6);
+      pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
+      pet.assistCd = cfg.assist.cooldownSec;
+      burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
+    } else {
+      pet.assistCd = 0.35; // re-check shortly when prey wanders into range
+    }
+  }
+
+  // State priority: sync > assist > follow > idle.
+  pet.state = pet.syncTimer > 0 ? 'sync'
+    : pet.assistTimer > 0 ? 'assist'
+      : Math.abs(dx) > 24 || player.moving ? 'follow' : 'idle';
 }
 
 function updateEffects(state: GameState, dt: number): void {
@@ -2271,6 +3311,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
 
   updatePlayer(state, step, input);
   updateSkills(state, step);
+  updatePet(state, step);
   updateEnemies(state, step);
   updateBossHazards(state, step);
   checkProgress(state);
