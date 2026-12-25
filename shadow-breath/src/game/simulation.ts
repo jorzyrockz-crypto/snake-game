@@ -1,0 +1,1505 @@
+import {
+  CHARACTERS,
+  bossForStage,
+  demonPoolForStage,
+  ENEMIES,
+  GAME_WIDTH,
+  GLACIAL_NOVA,
+  SOLAR_INFERNO,
+  STORY_CHAPTERS,
+  SAMURAI_BOSS_SKILLS,
+  SKILL_DEFINITIONS,
+  TEMPEST_FANG_OVERDRIVE,
+  YUKI_SKILLS,
+  ZEKO_SKILLS,
+  isRenSkill,
+  isYukiSkill,
+  isZekoSkill,
+  goalFor,
+  groundY,
+  stageContentFor,
+  stageFor,
+} from './config';
+import { clamp, randomBetween } from './random';
+import type {
+  BossAttackState,
+  BossHazard,
+  CharacterId,
+  EnemyKind,
+  EnemyStateData,
+  GameMode,
+  GameState,
+  HudSnapshot,
+  InputState,
+  RunResult,
+  SamuraiBossAttackKind,
+  SkillEffectKind,
+  SkillId,
+} from './types';
+
+export function createGameState(char: CharacterId, mode: GameMode): GameState {
+  const character = CHARACTERS[char];
+  return {
+    char,
+    mode,
+    elapsed: 0,
+    kills: 0,
+    score: 0,
+    chapter: 1,
+    wave: 1,
+    enemies: [],
+    effects: [],
+    bossHazards: [],
+    particles: [],
+    texts: [],
+    spawnIn: 0.55,
+    nextEnemyId: 1,
+    bossSpawned: false,
+    shake: 0,
+    hitStop: 0,
+    banner: mode === 'story' ? 'Chapter 1' : 'Wave 1',
+    bannerSub: mode === 'story'
+      ? `${stageContentFor(1).name} · Survive the hunt.`
+      : 'How long can you hold the line?',
+    bannerTime: 2.2,
+    over: false,
+    paused: false,
+    victory: false,
+    player: {
+      x: 220,
+      lane: 1,
+      hp: character.hp,
+      maxHp: character.hp,
+      speed: character.speed,
+      facing: 1,
+      jump: 0,
+      jumpVy: 0,
+      moving: false,
+      attack: null,
+      queued: false,
+      combo: 0,
+      lastAttack: -99,
+      energy: 0,
+      level: 1,
+      xp: 0,
+      nextXp: 60,
+      dash: 0,
+      dashCd: 0,
+      heavyCd: 0,
+      frostCrescentCd: 0,
+      glacialSpireCd: 0,
+      blizzardTempestCd: 0,
+      blazingLungeCd: 0,
+      flameWheelCd: 0,
+      dragonsBreathCd: 0,
+      voltDashCd: 0,
+      stormbellSpinCd: 0,
+      cracklingBarrageCd: 0,
+      momentum: 0,
+      momentumTimer: 0,
+      basicAttackCount: 0,
+      inv: 0,
+      laneCd: 0,
+    },
+  };
+}
+
+export function stageForState(state: GameState): number {
+  return stageFor(state.mode, state.chapter, state.wave);
+}
+
+export function goalForState(state: GameState): number {
+  return goalFor(state.mode, stageForState(state));
+}
+
+/** Each stage has a regular-demons phase followed by its own boss encounter. */
+export function bossTriggerForState(state: GameState): number {
+  const stage = stageForState(state);
+  const previousGoal = stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
+  const goal = goalForState(state);
+  return previousGoal + Math.ceil((goal - previousGoal) * 0.6);
+}
+
+export function hudForState(state: GameState): HudSnapshot {
+  const character = CHARACTERS[state.char];
+  return {
+    char: state.char,
+    mode: state.mode,
+    stage: stageForState(state),
+    hp: state.player.hp,
+    maxHp: state.player.maxHp,
+    level: state.player.level,
+    xp: state.player.xp,
+    nextXp: state.player.nextXp,
+    energy: state.player.energy,
+    ultimateName: character.ultimate,
+    momentum: state.player.momentum,
+    skillCooldowns: {
+      frostCrescent: state.player.frostCrescentCd,
+      glacialSpire: state.player.glacialSpireCd,
+      blizzardTempest: state.player.blizzardTempestCd,
+      blazingLunge: state.player.blazingLungeCd,
+      flameWheel: state.player.flameWheelCd,
+      dragonsBreath: state.player.dragonsBreathCd,
+      voltDash: state.player.voltDashCd,
+      stormbellSpin: state.player.stormbellSpinCd,
+      cracklingBarrage: state.player.cracklingBarrageCd,
+    },
+    kills: state.kills,
+    goal: goalForState(state),
+    score: state.score,
+  };
+}
+
+export function resultForState(state: GameState): RunResult {
+  return {
+    score: state.score,
+    kills: state.kills,
+    level: state.player.level,
+    victory: state.victory,
+    mode: state.mode,
+  };
+}
+
+export function inputDirection(input: InputState): { x: number; y: number } {
+  return {
+    x: (input.right ? 1 : 0) - (input.left ? 1 : 0),
+    y: (input.down ? 1 : 0) - (input.up ? 1 : 0),
+  };
+}
+
+export function startJump(state: GameState): boolean {
+  if (state.over || state.paused) return false;
+  const player = state.player;
+  if (player.jump > 0 || player.jumpVy !== 0) return false;
+  player.jumpVy = 330;
+  return true;
+}
+
+export function startDash(state: GameState, input: InputState): boolean {
+  if (state.over || state.paused) return false;
+  const player = state.player;
+  if (player.dashCd > 0 || player.dash > 0) return false;
+  const direction = inputDirection(input);
+  if (direction.x) player.facing = direction.x;
+  player.dash = 0.18;
+  player.dashCd = 1.1;
+  player.inv = 0.28;
+  return true;
+}
+
+export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light'): boolean {
+  if (state.over || state.paused) return false;
+  const player = state.player;
+  if (player.attack) {
+    if (kind === 'light') player.queued = true;
+    return false;
+  }
+  if (kind === 'heavy' && player.heavyCd > 0) return false;
+
+  const tempo = state.char === 'zeko' ? 1 + player.momentum * 0.05 : 1;
+  if (kind === 'light') {
+    player.combo = state.elapsed - player.lastAttack < 0.7 ? Math.min(3, player.combo + 1) : 1;
+    player.lastAttack = state.elapsed;
+    player.queued = false;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : 0.11;
+    player.attack = {
+      time: 0,
+      duration: baseDuration / tempo,
+      hitAt: baseHitAt / tempo,
+      combo: player.combo,
+      hit: false,
+      kind: 'light',
+    };
+  } else {
+    player.heavyCd = 1.1;
+    player.attack = { time: 0, duration: 0.62 / tempo, hitAt: 0.25 / tempo, combo: 0, hit: false, kind: 'heavy' };
+  }
+  return true;
+}
+
+export function skillCooldown(state: GameState, skill: SkillId): number {
+  const player = state.player;
+  if (skill === 'frostCrescent') return player.frostCrescentCd;
+  if (skill === 'glacialSpire') return player.glacialSpireCd;
+  if (skill === 'blizzardTempest') return player.blizzardTempestCd;
+  if (skill === 'blazingLunge') return player.blazingLungeCd;
+  if (skill === 'flameWheel') return player.flameWheelCd;
+  if (skill === 'dragonsBreath') return player.dragonsBreathCd;
+  if (skill === 'voltDash') return player.voltDashCd;
+  if (skill === 'stormbellSpin') return player.stormbellSpinCd;
+  return player.cracklingBarrageCd;
+}
+
+function setSkillCooldown(state: GameState, skill: SkillId, value: number): void {
+  const player = state.player;
+  if (skill === 'frostCrescent') player.frostCrescentCd = value;
+  else if (skill === 'glacialSpire') player.glacialSpireCd = value;
+  else if (skill === 'blizzardTempest') player.blizzardTempestCd = value;
+  else if (skill === 'blazingLunge') player.blazingLungeCd = value;
+  else if (skill === 'flameWheel') player.flameWheelCd = value;
+  else if (skill === 'dragonsBreath') player.dragonsBreathCd = value;
+  else if (skill === 'voltDash') player.voltDashCd = value;
+  else if (skill === 'stormbellSpin') player.stormbellSpinCd = value;
+  else player.cracklingBarrageCd = value;
+}
+
+export function startSkill(state: GameState, skill: SkillId): boolean {
+  const player = state.player;
+  const belongsToCharacter = isYukiSkill(skill)
+    ? state.char === 'yuki'
+    : isRenSkill(skill)
+      ? state.char === 'ren'
+      : isZekoSkill(skill) && state.char === 'zeko';
+  if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
+  if (skillCooldown(state, skill) > 0) return false;
+  const definition = SKILL_DEFINITIONS[skill];
+  setSkillCooldown(state, skill, definition.cooldown);
+  player.attack = {
+    time: 0,
+    duration: definition.castDuration,
+    hitAt: definition.hitAt,
+    combo: 0,
+    hit: false,
+    kind: skill,
+  };
+  return true;
+}
+
+export function startUltimate(state: GameState): boolean {
+  if (state.over || state.paused || state.player.attack || state.player.energy < 100) return false;
+  const player = state.player;
+  player.energy = 0;
+  player.attack = state.char === 'yuki'
+    ? { time: 0, duration: 0.9, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
+    : state.char === 'zeko'
+      ? { time: 0, duration: 1.05, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
+      : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  return true;
+}
+
+export function burst(state: GameState, x: number, y: number, color: string, count = 8, power = 90): void {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = randomBetween(power * 0.3, power);
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 25,
+      life: randomBetween(0.25, 0.55),
+      max: 0.55,
+      color,
+      size: randomBetween(2, 5),
+    });
+  }
+}
+
+function floatText(state: GameState, x: number, y: number, text: string, color: string): void {
+  state.texts.push({ x, y, text, color, life: 0.7 });
+}
+
+function gainXp(state: GameState, amount: number): void {
+  const player = state.player;
+  player.xp += amount;
+  while (player.xp >= player.nextXp) {
+    player.xp -= player.nextXp;
+    player.level += 1;
+    player.nextXp = Math.floor(player.nextXp * 1.35);
+    player.maxHp += 10;
+    player.hp = Math.min(player.maxHp, player.hp + 22);
+    player.energy = 100;
+    state.banner = `Level ${player.level}`;
+    state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art charged' : 'Vitality restored · ultimate charged';
+    state.bannerTime = 1.5;
+  }
+}
+
+export function killEnemy(state: GameState, enemy: EnemyStateData): void {
+  if (enemy.dead) return;
+  enemy.dead = true;
+  if (enemy.kind === 'boss') state.bossHazards = [];
+  state.kills += 1;
+  state.score += enemy.score;
+  gainXp(state, enemy.xp);
+  burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
+  floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${enemy.score}`, '#f6d58a');
+}
+
+export function damageEnemy(
+  state: GameState,
+  enemy: EnemyStateData,
+  amount: number,
+  direction = 1,
+  gainEnergy = true,
+  knockback = 9,
+): void {
+  if (enemy.dead) return;
+  enemy.hp -= amount;
+  enemy.flash = 0.13;
+  enemy.x += direction * knockback;
+  if (gainEnergy) state.player.energy = clamp(state.player.energy + 9, 0, 100);
+  burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
+  floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(amount)}`, '#ffffff');
+  state.hitStop = Math.max(state.hitStop, 0.025);
+  if (enemy.hp <= 0) killEnemy(state, enemy);
+  else checkSamuraiPhase(state, enemy);
+}
+
+function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
+  const wasBurning = enemy.burn > 0;
+  const currentStacks = enemy.igniteStacks ?? 0;
+  enemy.burn = Math.max(enemy.burn, duration);
+  enemy.burnTick = Math.min(enemy.burnTick, 0.5);
+  if (addStack && wasBurning) enemy.igniteStacks = Math.min(3, Math.max(1, currentStacks) + 1);
+  else enemy.igniteStacks = Math.max(currentStacks, stacks);
+}
+
+const STATIC_CAP = 5;
+const STATIC_DURATION = 6;
+const MOMENTUM_CAP = 6;
+const MOMENTUM_TIMEOUT = 2.5;
+
+function staticStackCount(enemy: EnemyStateData): number {
+  return enemy.staticStacks ?? 0;
+}
+
+/** Add Static without allowing a skill to exceed the five-stack cap. */
+export function applyStatic(state: GameState, enemy: EnemyStateData, stacks = 1): void {
+  if (state.char !== 'zeko' || enemy.dead) return;
+  const current = staticStackCount(enemy);
+  enemy.staticStacks = Math.min(STATIC_CAP, current + Math.max(1, stacks));
+  enemy.staticTimer = STATIC_DURATION;
+}
+
+/** Detonate Static, stun the survivor, and arc to at most two nearby demons. */
+export function detonateStatic(state: GameState, enemy: EnemyStateData, direction = state.player.facing): boolean {
+  const stacks = staticStackCount(enemy);
+  if (state.char !== 'zeko' || enemy.dead || stacks <= 0) return false;
+  const x = enemy.x;
+  const lane = enemy.lane;
+  const bonus = stacks * TEMPEST_FANG_OVERDRIVE.staticBonus;
+  enemy.staticStacks = 0;
+  enemy.staticTimer = 0;
+  damageEnemy(state, enemy, bonus, direction, false, 4);
+  if (!enemy.dead) enemy.stun = Math.max(enemy.stun ?? 0, TEMPEST_FANG_OVERDRIVE.stun);
+
+  addSkillEffect(state, 'overload', x, lane, direction, 0.55, 0, true);
+  burst(state, x, groundY(lane) - 55, '#67e8f9', 18, 170);
+  floatText(state, x, groundY(lane) - 105, `Overload · ${stacks} Static!`, '#a5f3fc');
+  state.shake = Math.max(state.shake, 9);
+
+  const candidates = state.enemies
+    .filter((candidate) => !candidate.dead && candidate.id !== enemy.id
+      && Math.hypot(candidate.x - x, (candidate.lane - lane) * 85) < 270)
+    .sort((a, b) => Math.hypot(a.x - x, (a.lane - lane) * 85)
+      - Math.hypot(b.x - x, (b.lane - lane) * 85))
+    .slice(0, 2);
+  candidates.forEach((candidate) => {
+    const chainDirection = Math.sign(candidate.x - x) || direction;
+    damageEnemy(state, candidate, Math.max(4, bonus * 0.45), chainDirection, false, 5);
+    if (!candidate.dead) applyStatic(state, candidate, 1);
+  });
+  return true;
+}
+
+function releaseChainSpark(state: GameState, excludedIds: number[] = []): void {
+  const player = state.player;
+  const target = state.enemies
+    .filter((enemy) => !enemy.dead && !excludedIds.includes(enemy.id)
+      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 280)
+    .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
+      - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
+  if (!target) return;
+  const direction = Math.sign(target.x - player.x) || player.facing;
+  damageEnemy(state, target, CHARACTERS.zeko.damage * 0.55, direction, false, 4);
+  if (!target.dead) applyStatic(state, target, 1);
+  addSkillEffect(state, 'chainSpark', target.x, target.lane, direction, 0.35, 0, true);
+  floatText(state, target.x, groundY(target.lane) - 100, 'Chain Spark!', '#a5f3fc');
+}
+
+function gainZekoMomentum(state: GameState, kind: 'light' | 'heavy', excludedIds: number[] = []): void {
+  const player = state.player;
+  player.momentum = Math.min(MOMENTUM_CAP, player.momentum + 1);
+  player.momentumTimer = MOMENTUM_TIMEOUT;
+  if (kind !== 'light') return;
+  player.basicAttackCount += 1;
+  if (player.momentum === MOMENTUM_CAP && player.basicAttackCount % 3 === 0) releaseChainSpark(state, excludedIds);
+}
+
+function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const character = CHARACTERS.zeko;
+  const range = kind === 'heavy' ? character.range + 42 : character.range + combo * 9;
+  const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
+  let hitAny = false;
+  const hitIds: number[] = [];
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
+    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    const wasMaxStatic = staticStackCount(enemy) >= STATIC_CAP;
+    damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
+    hitAny = true;
+    hitIds.push(enemy.id);
+    if (!enemy.dead) {
+      if (kind === 'heavy' && wasMaxStatic) detonateStatic(state, enemy, player.facing);
+      else applyStatic(state, enemy, kind === 'heavy' ? 2 : 1);
+    }
+  });
+  if (hitAny) gainZekoMomentum(state, kind, hitIds);
+}
+
+export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
+  if (state.char === 'zeko') {
+    zekoBasicHit(state, combo, kind);
+    return;
+  }
+  const player = state.player;
+  const character = CHARACTERS[state.char];
+  const range = kind === 'heavy' ? character.range + 42 : character.range + combo * 9;
+  const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
+    if (dx > -24 && dx < range && Math.abs(enemy.lane - player.lane) < laneWindow) {
+      const wasBurning = enemy.burn > 0;
+      damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
+      if (state.char === 'yuki') enemy.slow = Math.max(enemy.slow, kind === 'heavy' ? 4 : 2.8);
+      if (state.char === 'ren') {
+        state.hitStop = Math.max(state.hitStop, kind === 'light' ? 0.045 : 0.035);
+        if (!enemy.dead) applyIgnite(enemy, kind === 'heavy' ? 4.5 : 3.2);
+        if (wasBurning) {
+          state.player.energy = clamp(state.player.energy + 6, 0, 100);
+          floatText(state, enemy.x, groundY(enemy.lane) - 88, 'Ignite +6 energy', '#ffd18a');
+        }
+      }
+    }
+  });
+}
+
+function zekoUltimateHit(state: GameState): void {
+  const player = state.player;
+  const targets = state.enemies.filter((enemy) => {
+    if (enemy.dead) return false;
+    const dx = (enemy.x - player.x) * player.facing;
+    return dx > -60 && dx < TEMPEST_FANG_OVERDRIVE.range && Math.abs(enemy.lane - player.lane) <= 1.1;
+  });
+  targets.forEach((enemy) => {
+    if (enemy.dead) return;
+    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    // The ultimate detonates every stack before its heavy cleave damage.
+    if (staticStackCount(enemy) > 0) detonateStatic(state, enemy, direction);
+    if (!enemy.dead) {
+      damageEnemy(state, enemy, TEMPEST_FANG_OVERDRIVE.damage, direction, false, 18);
+    }
+  });
+  addSkillEffect(
+    state,
+    'tempestFangOverdrive',
+    player.x + player.facing * 110,
+    player.lane,
+    player.facing,
+    1.1,
+    0,
+    true,
+  );
+  for (let i = 0; i < 52; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = randomBetween(90, 290);
+    state.particles.push({
+      x: player.x,
+      y: groundY(player.lane) - 65,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: randomBetween(0.35, 0.85),
+      max: 0.85,
+      color: i % 3 === 0 ? '#f6d58a' : '#67e8f9',
+      size: randomBetween(3, 8),
+    });
+  }
+  state.shake = 22;
+  floatText(state, player.x, groundY(player.lane) - 190, 'Tempest Fang Overdrive!', '#a5f3fc');
+}
+
+export function ultimateHit(state: GameState): void {
+  if (state.char === 'zeko') {
+    zekoUltimateHit(state);
+    return;
+  }
+  const player = state.player;
+  const character = CHARACTERS[state.char];
+  const isYuki = state.char === 'yuki';
+  const isRen = state.char === 'ren';
+  const radius = isYuki ? GLACIAL_NOVA.radius : SOLAR_INFERNO.radius;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    if (distance < radius) {
+      const direction = isRen ? Math.sign(enemy.x - player.x) || player.facing : player.facing;
+      damageEnemy(
+        state,
+        enemy,
+        isYuki ? GLACIAL_NOVA.damage : SOLAR_INFERNO.damage,
+        direction,
+        false,
+        isRen ? SOLAR_INFERNO.knockback : 9,
+      );
+      if (!enemy.dead && isYuki) {
+        enemy.slow = Math.max(enemy.slow, 6);
+        enemy.freeze = Math.max(enemy.freeze, GLACIAL_NOVA.freeze);
+      } else if (!enemy.dead && isRen) {
+        applyIgnite(enemy, SOLAR_INFERNO.burn, 3);
+        enemy.igniteStacks = 3;
+      }
+    }
+  });
+  state.effects.push({
+    kind: isYuki ? 'glacialNova' : 'solarInferno',
+    x: player.x,
+    lane: player.lane,
+    facing: player.facing,
+    time: 0,
+    duration: isYuki ? 0.9 : 1.1,
+    delay: 0,
+    hit: true,
+    pulse: 0,
+    hits: [],
+  });
+  for (let i = 0; i < (isYuki ? 42 : 48); i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = randomBetween(80, 260);
+    state.particles.push({
+      x: player.x,
+      y: groundY(player.lane) - 65,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: randomBetween(0.35, 0.8),
+      max: 0.8,
+      color: isYuki ? character.color : '#ff7a32',
+      size: randomBetween(3, 8),
+    });
+  }
+  state.shake = isYuki ? 18 : 20;
+  floatText(
+    state,
+    player.x,
+    groundY(player.lane) - (isYuki ? 210 : 180),
+    isYuki ? 'Glacial Nova!' : 'Solar Inferno!',
+    isYuki ? character.color : '#ffad66',
+  );
+}
+
+function addSkillEffect(
+  state: GameState,
+  kind: SkillEffectKind,
+  x: number,
+  lane: number,
+  facing: number,
+  duration: number,
+  delay = 0,
+  hit = false,
+  hits: number[] = [],
+): void {
+  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits });
+}
+
+function triggerSkill(state: GameState, skill: SkillId): void {
+  const player = state.player;
+  if (skill === 'voltDash') {
+    addSkillEffect(state, skill, player.x + player.facing * 38, player.lane, player.facing, 0.65);
+    player.dash = 0.3;
+    player.inv = 0.35;
+    player.dashCd = Math.max(player.dashCd, 0.35);
+    burst(state, player.x, groundY(player.lane) - 65, '#67e8f9', 16, 180);
+    floatText(state, player.x, groundY(player.lane) - 150, 'Volt Dash!', '#a5f3fc');
+    return;
+  }
+  if (skill === 'stormbellSpin') {
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 1);
+    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 300;
+    player.inv = 0.25;
+    burst(state, player.x, groundY(player.lane) - 60, '#f6d58a', 20, 180);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Stormbell Spin · evasion', '#a5f3fc');
+    return;
+  }
+  if (skill === 'cracklingBarrage') {
+    for (let i = 0; i < 3; i += 1) {
+      addSkillEffect(
+        state,
+        skill,
+        player.x + player.facing * (38 + i * 24),
+        player.lane,
+        player.facing,
+        1.35,
+        i * 0.12,
+      );
+    }
+    burst(state, player.x + player.facing * 45, groundY(player.lane) - 70, '#67e8f9', 18, 170);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Crackling Barrage!', '#a5f3fc');
+    return;
+  }
+  if (skill === 'frostCrescent') {
+    addSkillEffect(state, skill, player.x + player.facing * 42, player.lane, player.facing, 0.72);
+    burst(state, player.x + player.facing * 45, groundY(player.lane) - 72, '#b9f4ff', 10, 120);
+    return;
+  }
+  if (skill === 'glacialSpire') {
+    // Share one hit list across the cascade so a demon is struck only once per cast.
+    const hits: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      addSkillEffect(
+        state,
+        skill,
+        player.x + player.facing * (62 + i * 58),
+        player.lane,
+        player.facing,
+        0.68,
+        i * 0.11,
+        false,
+        hits,
+      );
+    }
+    return;
+  }
+  if (skill === 'blizzardTempest') {
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 3, 0, true);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Blizzard Tempest · speed up', '#b9f4ff');
+    return;
+  }
+  if (skill === 'blazingLunge') {
+    addSkillEffect(state, skill, player.x + player.facing * 38, player.lane, player.facing, 0.58);
+    player.dash = 0.26;
+    player.inv = 0.3;
+    player.dashCd = Math.max(player.dashCd, 0.35);
+    burst(state, player.x, groundY(player.lane) - 65, '#ffad66', 14, 170);
+    floatText(state, player.x, groundY(player.lane) - 150, 'Blazing Lunge!', '#ffad66');
+    return;
+  }
+  if (skill === 'flameWheel') {
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, 1.2);
+    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 330;
+    player.inv = 0.2;
+    burst(state, player.x, groundY(player.lane) - 60, '#ff7a32', 18, 180);
+    return;
+  }
+  addSkillEffect(state, skill, player.x + player.facing * 45, player.lane, player.facing, 1.1);
+  floatText(state, player.x, groundY(player.lane) - 155, 'Dragon’s Breath!', '#ffad66');
+}
+
+function updateSkills(state: GameState, dt: number): void {
+  const player = state.player;
+  state.effects.forEach((effect) => {
+    effect.time += dt;
+    if (effect.kind === 'voltDash') {
+      if (effect.time < effect.delay) return;
+      effect.x += effect.facing * 1250 * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          const hadStatic = staticStackCount(enemy) > 0;
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, ZEKO_SKILLS.voltDash.damage, effect.facing, false, 12);
+          if (!enemy.dead) applyStatic(state, enemy, 2);
+          if (hadStatic && !effect.hit) {
+            effect.hit = true;
+            player.voltDashCd *= 0.7;
+            floatText(state, enemy.x, groundY(enemy.lane) - 110, 'Volt Dash · 30% cooldown refund', '#a5f3fc');
+          }
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#67e8f9', 10, 140);
+        }
+      });
+    } else if (effect.kind === 'stormbellSpin') {
+      effect.x = player.x;
+      effect.lane = player.lane;
+      effect.facing = player.facing;
+      if (effect.time >= 0.1) {
+        effect.pulse -= dt;
+        if (effect.pulse <= 0) {
+          effect.pulse = 0.22;
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead) return;
+            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+            if (distance < 165) {
+              const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+              damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
+              if (!enemy.dead) {
+                applyStatic(state, enemy, 1);
+                if (enemy.kind !== 'boss' && enemy.kind !== 'armored') {
+                  enemy.x = clamp(enemy.x + direction * 24, 50, GAME_WIDTH - 50);
+                }
+              }
+              burst(state, enemy.x, groundY(enemy.lane) - 50, '#f6d58a', 8, 120);
+            }
+          });
+        }
+      }
+      if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
+    } else if (effect.kind === 'cracklingBarrage') {
+      if (effect.time < effect.delay) return;
+      effect.x += effect.facing * 360 * dt;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0 && effect.hits.length < 4) {
+        const target = state.enemies
+          .filter((enemy) => !enemy.dead && !effect.hits.includes(enemy.id)
+            && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 190)
+          .sort((a, b) => Math.hypot(a.x - effect.x, (a.lane - effect.lane) * 85)
+            - Math.hypot(b.x - effect.x, (b.lane - effect.lane) * 85))[0];
+        if (target) {
+          const direction = Math.sign(target.x - effect.x) || effect.facing;
+          effect.hits.push(target.id);
+          damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, 8);
+          if (!target.dead) {
+            applyStatic(state, target, 1);
+            target.slow = Math.max(target.slow, 2.5);
+          }
+          effect.x = target.x;
+          effect.lane = target.lane;
+          effect.facing = direction;
+          effect.pulse = 0.14;
+          burst(state, target.x, groundY(target.lane) - 55, '#67e8f9', 10, 140);
+          if (effect.hits.length >= 4) effect.duration = Math.min(effect.duration, effect.time + 0.12);
+        } else {
+          effect.pulse = 0.08;
+        }
+      }
+    } else if (effect.kind === 'frostCrescent') {
+      effect.x += effect.facing * 620 * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx > -52 && dx < 72 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing);
+          if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 4.5);
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#b9f4ff', 8, 110);
+        }
+      });
+    } else if (effect.kind === 'glacialSpire') {
+      if (!effect.hit && effect.time >= effect.delay) {
+        effect.hit = true;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hits.includes(enemy.id)) return;
+          if (Math.abs(enemy.x - effect.x) < 62 && Math.abs(enemy.lane - effect.lane) < 0.58) {
+            effect.hits.push(enemy.id);
+            damageEnemy(state, enemy, YUKI_SKILLS.glacialSpire.damage, effect.facing);
+            if (!enemy.dead) {
+              enemy.slow = Math.max(enemy.slow, 4);
+              enemy.freeze = Math.max(enemy.freeze, 2.4);
+            }
+            burst(state, effect.x, groundY(effect.lane) - 35, '#d7fbff', 14, 145);
+          }
+        });
+        state.shake = Math.max(state.shake, 5);
+      }
+    } else if (effect.kind === 'blizzardTempest') {
+      effect.x = player.x;
+      effect.lane = player.lane;
+      effect.facing = player.facing;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.55;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+          if (distance < 155) {
+            damageEnemy(state, enemy, YUKI_SKILLS.blizzardTempest.damage, Math.sign(enemy.x - player.x) || 1, false);
+            if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 1.8);
+          }
+        });
+        burst(state, player.x, groundY(player.lane) - 65, '#b9f4ff', 9, 150);
+      }
+    } else if (effect.kind === 'blazingLunge') {
+      effect.x += effect.facing * 700 * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, SKILL_DEFINITIONS.blazingLunge.damage, effect.facing, false, 14);
+          if (!enemy.dead) applyIgnite(enemy, 4.5, 1, true);
+          burst(state, enemy.x, groundY(enemy.lane) - 55, '#ffad66', 10, 140);
+        }
+      });
+    } else if (effect.kind === 'flameWheel') {
+      if (!effect.hit) {
+        effect.hit = true;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+          if (distance < 185) {
+            const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+            damageEnemy(state, enemy, SKILL_DEFINITIONS.flameWheel.damage, direction, false, 28);
+            if (!enemy.dead) applyIgnite(enemy, 4, 1, true);
+            burst(state, enemy.x, groundY(enemy.lane) - 50, '#ff7a32', 12, 160);
+          }
+        });
+        state.shake = Math.max(state.shake, 8);
+      }
+      if (effect.time > 0.28) {
+        effect.pulse -= dt;
+        if (effect.pulse <= 0) {
+          effect.pulse = 0.3;
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead) return;
+            if (Math.abs(enemy.x - effect.x) < 115 && Math.abs(enemy.lane - effect.lane) < 0.75) {
+              damageEnemy(state, enemy, 6, Math.sign(enemy.x - effect.x) || 1, false, 5);
+              if (!enemy.dead) applyIgnite(enemy, 2.5);
+              burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
+            }
+          });
+        }
+      }
+    } else if (effect.kind === 'dragonsBreath') {
+      effect.x += effect.facing * 300 * dt;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.22;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx > -75 && dx < 105 && Math.abs(enemy.lane - effect.lane) < 0.7) {
+            const stacks = enemy.igniteStacks ?? 0;
+            const shouldDetonate = stacks > 0 && !effect.hits.includes(enemy.id);
+            const detonation = shouldDetonate ? stacks * 10 : 0;
+            damageEnemy(
+              state,
+              enemy,
+              SKILL_DEFINITIONS.dragonsBreath.damage + detonation,
+              effect.facing,
+              false,
+              12,
+            );
+            if (shouldDetonate) {
+              effect.hits.push(enemy.id);
+              enemy.igniteStacks = 0;
+              enemy.burn = 0;
+              floatText(state, enemy.x, groundY(enemy.lane) - 92, `Ignite detonated · ${stacks} stacks!`, '#ffd18a');
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, '#ff7a32', 12, 160);
+          }
+        });
+        state.shake = Math.max(state.shake, 4);
+      }
+    }
+  });
+  state.effects = state.effects.filter((effect) => effect.time < effect.delay + effect.duration);
+}
+
+export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
+  const player = state.player;
+  if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over) return;
+  player.hp -= amount;
+  player.inv = 0.72;
+  state.shake = 10;
+  burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
+  floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
+  if (player.hp <= 0) finishRun(state, false);
+}
+
+export function finishRun(state: GameState, victory: boolean): void {
+  if (state.over) return;
+  state.over = true;
+  state.paused = false;
+  state.victory = victory;
+  state.bannerTime = 0;
+}
+
+const SAMURAI_PHASE_ONE_ATTACKS: SamuraiBossAttackKind[] = ['kanaboCleave', 'corruptedCharge', 'shrineSlammer'];
+const SAMURAI_PHASE_TWO_ATTACKS: SamuraiBossAttackKind[] = ['hellFlameGroundPound', 'demonicCyclone'];
+
+type BossHazardInput = Omit<BossHazard, 'time' | 'hit'> & { hit?: boolean };
+
+function isSamuraiBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'samurai';
+}
+
+function samuraiPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function addBossHazard(state: GameState, hazard: BossHazardInput): void {
+  state.bossHazards.push({ ...hazard, time: 0, hit: hazard.hit ?? false });
+}
+
+function checkSamuraiPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isSamuraiBoss(enemy) || enemy.dead || samuraiPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.25;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.25;
+  state.bossHazards = [];
+  state.banner = 'Demon Awakening';
+  state.bannerSub = 'Corrupted Shrine Guardian · Phase 2';
+  state.bannerTime = 2.2;
+  state.shake = 18;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#a855f7', 32, 210);
+  floatText(state, enemy.x, groundY(enemy.lane) - 190, 'DEMON AWAKENING', '#c084fc');
+}
+
+function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
+  const previousHp = state.player.hp;
+  hurtPlayer(state, amount, ignoreJump);
+  if (launch && !state.over && state.player.hp < previousHp) {
+    state.player.jump = Math.max(state.player.jump, 1);
+    state.player.jumpVy = Math.max(state.player.jumpVy, 360);
+    floatText(state, state.player.x, groundY(state.player.lane) - 145, 'Launched!', '#f6d58a');
+  }
+}
+
+function tryParryBossCharge(state: GameState, enemy: EnemyStateData): boolean {
+  const player = state.player;
+  const attack = player.attack;
+  if (attack?.kind !== 'heavy' || attack.time < 0.12 || attack.time > 0.5) return false;
+  const dx = enemy.x - player.x;
+  if (dx * player.facing < -20 || Math.abs(dx) > 180 || Math.abs(enemy.lane - player.lane) > 0.9) return false;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.1;
+  enemy.attackCd = 1.4;
+  state.bossHazards = [];
+  player.energy = clamp(player.energy + 15, 0, 100);
+  state.shake = 10;
+  burst(state, enemy.x, groundY(enemy.lane) - 80, '#f6d58a', 22, 170);
+  floatText(state, enemy.x, groundY(enemy.lane) - 180, 'Parried · charge broken!', '#f6d58a');
+  return true;
+}
+
+export function startSamuraiBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: SamuraiBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isSamuraiBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = samuraiPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    const index = enemy.bossAttackIndex ?? 0;
+    const pool = phase === 1 ? SAMURAI_PHASE_ONE_ATTACKS : SAMURAI_PHASE_TWO_ATTACKS;
+    kind = pool[index % pool.length];
+    enemy.bossAttackIndex = index + 1;
+  }
+  if (!kind) return false;
+  const definition = SAMURAI_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'cataclysmicShatter') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+
+  if (kind === 'corruptedCharge') {
+    burst(state, enemy.x, groundY(enemy.lane) - 12, '#a8a29e', 18, 120);
+    floatText(state, enemy.x, groundY(enemy.lane) - 175, 'Roar · Corrupted Charge!', '#fb7185');
+  }
+  if (kind === 'cataclysmicShatter') {
+    state.bossHazards = [];
+    [140, 820].forEach((x) => addBossHazard(state, {
+      kind: 'safeZone', x, lane: -1, delay: 0, duration: 3.4, radius: 72, damage: 0, hit: true,
+    }));
+    state.banner = definition.name;
+    state.bannerSub = 'Move to the highlighted sacred seals';
+    state.bannerTime = 2.2;
+  }
+  return true;
+}
+
+function finishSamuraiAttack(enemy: EnemyStateData): void {
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.4;
+  enemy.attackCd = samuraiPhase(enemy) === 2 ? randomBetween(0.65, 1.05) : randomBetween(0.9, 1.35);
+}
+
+function updateSamuraiAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = SAMURAI_BOSS_SKILLS[attack.kind];
+  attack.time += dt;
+  if (attack.time < attack.windup) {
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+
+  if (attack.kind === 'kanaboCleave') {
+    if (!attack.hit) {
+      attack.hit = true;
+      const impactX = clamp(enemy.x + attack.facing * 72, 60, GAME_WIDTH - 60);
+      addBossHazard(state, {
+        kind: 'groundShockwave', x: impactX, lane: enemy.lane, delay: 0, duration: 0.42,
+        radius: 112, damage: definition.damage, facing: attack.facing, sourceX: enemy.x,
+      });
+      burst(state, impactX, groundY(enemy.lane) - 12, '#a8a29e', 24, 190);
+      state.shake = 12;
+    }
+  } else if (attack.kind === 'corruptedCharge') {
+    const chargeDuration = 0.72;
+    const active = attack.time - attack.windup;
+    if (active >= 0 && active <= chargeDuration) {
+      enemy.x = clamp(enemy.x + attack.facing * (GAME_WIDTH * 0.6 / chargeDuration) * dt, 60, GAME_WIDTH - 60);
+      enemy.lane += clamp(attack.targetLane - enemy.lane, -dt * 2, dt * 2);
+      attack.pulse -= dt;
+      if (attack.pulse <= 0) {
+        attack.pulse = 0.1;
+        burst(state, enemy.x, groundY(enemy.lane) - 8, '#a8a29e', 5, 80);
+      }
+      if (!attack.hit && Math.abs(state.player.x - enemy.x) < 82 && Math.abs(state.player.lane - enemy.lane) < 0.7) {
+        attack.hit = true;
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage, true);
+      }
+    }
+    if (active > chargeDuration && attack.step < 2) {
+      attack.step = 2;
+      if (Math.abs(state.player.x - enemy.x) < 120 && Math.abs(state.player.lane - enemy.lane) < 0.8) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage, true);
+      }
+      burst(state, enemy.x + attack.facing * 45, groundY(enemy.lane) - 45, '#fb7185', 16, 150);
+    }
+  } else if (attack.kind === 'shrineSlammer') {
+    const leapDuration = 0.55;
+    const leapEnd = attack.windup + leapDuration;
+    if (attack.time < leapEnd) {
+      const progress = clamp((attack.time - attack.windup) / leapDuration, 0, 1);
+      attack.airHeight = Math.sin(progress * Math.PI) * 190;
+      enemy.x = attack.startX + (attack.targetX - attack.startX) * progress;
+      enemy.lane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+    } else {
+      attack.airHeight = 0;
+      if (!attack.hit) {
+        attack.hit = true;
+        enemy.x = attack.targetX;
+        enemy.lane = attack.targetLane;
+        addBossHazard(state, {
+          kind: 'groundShockwave', x: attack.targetX, lane: attack.targetLane, delay: 0, duration: 0.5,
+          radius: 150, damage: definition.damage,
+        });
+        for (let i = 0; i < 5; i += 1) {
+          addBossHazard(state, {
+            kind: 'roofDebris', x: clamp(attack.targetX + (i - 2) * 46, 50, GAME_WIDTH - 50),
+            lane: attack.targetLane, delay: 0.12 + i * 0.1, duration: 0.5, radius: 34, damage: 8,
+          });
+        }
+        burst(state, attack.targetX, groundY(attack.targetLane) - 15, '#a855f7', 28, 200);
+        state.shake = 16;
+      }
+    }
+  } else if (attack.kind === 'hellFlameGroundPound') {
+    const poundInterval = 0.48;
+    while (attack.step < 3 && attack.time >= attack.windup + attack.step * poundInterval) {
+      const x = [180, 480, 780][attack.step];
+      for (let lane = 0; lane < 3; lane += 1) {
+        addBossHazard(state, {
+          kind: 'firePillar', x, lane, delay: lane * 0.12, duration: 0.55, radius: 42, damage: definition.damage,
+        });
+      }
+      attack.step += 1;
+      burst(state, x, groundY(1) - 15, '#c084fc', 18, 180);
+      state.shake = 10;
+    }
+  } else if (attack.kind === 'demonicCyclone') {
+    const active = attack.time - attack.windup;
+    if (active >= 0) {
+      enemy.x = clamp(enemy.x + attack.facing * 150 * dt, 60, GAME_WIDTH - 60);
+      const distance = Math.abs(state.player.x - enemy.x);
+      const laneDifference = Math.abs(state.player.lane - enemy.lane);
+      if (distance < 220 && laneDifference < 1.2 && state.player.inv <= 0) {
+        state.player.x += Math.sign(enemy.x - state.player.x) * 95 * dt;
+      }
+      attack.pulse -= dt;
+      if (attack.pulse <= 0) {
+        attack.pulse = 0.28;
+        if (distance < 190 && laneDifference < 1.2) damagePlayerFromBoss(state, definition.damage);
+        burst(state, enemy.x, groundY(enemy.lane) - 65, '#c084fc', 12, 170);
+      }
+    }
+  } else if (attack.kind === 'cataclysmicShatter') {
+    if (attack.time < attack.windup) {
+      const progress = clamp(attack.time / attack.windup, 0, 1);
+      enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+      enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+    } else if (!attack.hit) {
+      attack.hit = true;
+      attack.airHeight = 0;
+      enemy.x = GAME_WIDTH / 2;
+      enemy.lane = 1;
+      [220, 340, 620, 740].forEach((x) => addBossHazard(state, {
+        kind: 'rock', x, lane: 1, delay: 0, duration: 0.8, radius: 58, damage: 0,
+      }));
+      addBossHazard(state, {
+        kind: 'cursedShockwave', x: GAME_WIDTH / 2, lane: -1, delay: 0.25, duration: 1.1,
+        radius: 600, damage: definition.damage,
+      });
+      burst(state, GAME_WIDTH / 2, groundY(1) - 20, '#a855f7', 42, 260);
+      state.shake = 24;
+    }
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishSamuraiAttack(enemy);
+}
+
+function updateSamuraiBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateSamuraiAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (samuraiPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startSamuraiBossAttack(state, enemy, 'cataclysmicShatter')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  if (distance > 170) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+  } else if (enemy.attackCd <= 0) {
+    startSamuraiBossAttack(state, enemy);
+  }
+}
+
+function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
+  const player = state.player;
+  if (hazard.kind === 'cursedShockwave') {
+    const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
+    return !inSafeZone;
+  }
+  if (Math.abs(player.lane - hazard.lane) > 0.72) return false;
+  if (hazard.kind === 'groundShockwave' && hazard.facing !== undefined && hazard.sourceX !== undefined) {
+    if ((player.x - hazard.sourceX) * hazard.facing < -12) return false;
+  }
+  return Math.abs(player.x - hazard.x) <= hazard.radius;
+}
+
+function updateBossHazards(state: GameState, dt: number): void {
+  state.bossHazards.forEach((hazard) => {
+    hazard.time += dt;
+    if (!hazard.hit && hazard.damage > 0 && hazard.time >= hazard.delay) {
+      hazard.hit = true;
+      if (bossHazardHitsPlayer(state, hazard)) {
+        damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
+      }
+      const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
+        ? '#c084fc' : '#fb7185';
+      burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
+    }
+  });
+  state.bossHazards = state.bossHazards.filter((hazard) => hazard.time < hazard.delay + hazard.duration);
+}
+
+export function spawnEnemy(state: GameState): EnemyStateData {
+  const stage = stageForState(state);
+  let kind: EnemyKind = 'demon';
+  const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  if (bossDue) {
+    kind = 'boss';
+    state.bossSpawned = true;
+  } else {
+    const pool = demonPoolForStage(stage);
+    const roll = Math.random();
+    if (roll < 0.25 && pool.includes('fast')) kind = 'fast';
+    else if (roll < 0.43 && pool.includes('armored')) kind = 'armored';
+    else {
+      const regular = pool.filter((entry) => entry !== 'fast' && entry !== 'armored');
+      kind = regular[Math.floor(Math.random() * regular.length)] ?? 'demon';
+    }
+  }
+  const definition = ENEMIES[kind];
+  const bossId = kind === 'boss' ? bossForStage(stage) : undefined;
+  const scale = 1 + (stage - 1) * 0.17;
+  const enemy: EnemyStateData = {
+    id: state.nextEnemyId,
+    kind,
+    bossId,
+    x: randomBetween(985, 1080),
+    lane: Math.floor(randomBetween(0, 3)),
+    hp: definition.hp * scale,
+    maxHp: definition.hp * scale,
+    speed: definition.speed,
+    damage: definition.damage + Math.floor(stage / 2),
+    xp: definition.xp,
+    score: definition.score,
+    color: definition.color,
+    state: 'chase',
+    timer: 0,
+    attackCd: randomBetween(0.5, 1.3),
+    flash: 0,
+    slow: 0,
+    freeze: 0,
+    burn: 0,
+    burnTick: 0.5,
+    igniteStacks: 0,
+    staticStacks: 0,
+    staticTimer: 0,
+    stun: 0,
+    dead: false,
+  };
+  if (bossId === 'samurai') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+  }
+  state.nextEnemyId += 1;
+  state.enemies.push(enemy);
+  return enemy;
+}
+
+function updatePlayer(state: GameState, dt: number, input: InputState): void {
+  const player = state.player;
+  player.inv = Math.max(0, player.inv - dt);
+  player.dashCd = Math.max(0, player.dashCd - dt);
+  player.heavyCd = Math.max(0, player.heavyCd - dt);
+  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
+  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
+  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - dt);
+  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - dt);
+  player.flameWheelCd = Math.max(0, player.flameWheelCd - dt);
+  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - dt);
+  player.voltDashCd = Math.max(0, player.voltDashCd - dt);
+  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
+  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
+  player.laneCd = Math.max(0, player.laneCd - dt);
+  if (state.char === 'zeko') {
+    player.momentumTimer = Math.max(0, player.momentumTimer - dt);
+    if (player.momentumTimer <= 0 && player.momentum > 0) {
+      player.momentum = 0;
+      player.basicAttackCount = 0;
+    }
+  }
+
+  if (player.jump > 0 || player.jumpVy !== 0) {
+    player.jump += player.jumpVy * dt;
+    player.jumpVy -= 900 * dt;
+    if (player.jump <= 0) {
+      player.jump = 0;
+      player.jumpVy = 0;
+    }
+  }
+
+  const direction = inputDirection(input);
+  const stormActive = state.effects.some((effect) => effect.kind === 'blizzardTempest');
+  const momentumMultiplier = state.char === 'zeko' ? 1 + player.momentum * 0.04 : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier;
+  if (player.dash > 0) {
+    player.dash -= dt;
+    const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
+      ? 1550
+      : state.char === 'zeko' && player.attack?.kind === 'voltDash'
+        ? 1550
+        : player.speed * 2.5;
+    player.x += player.facing * dashSpeed * movementMultiplier * dt;
+    player.moving = true;
+  } else {
+    player.moving = direction.x !== 0;
+    if (direction.x) {
+      player.facing = direction.x;
+      player.x += direction.x * player.speed * movementMultiplier * dt;
+    }
+    if (direction.y && player.laneCd <= 0) {
+      player.lane = clamp(player.lane + Math.sign(direction.y), 0, 2);
+      player.laneCd = 0.14;
+    }
+  }
+  player.x = clamp(player.x, 60, GAME_WIDTH - 60);
+
+  if (player.attack) {
+    const attack = player.attack;
+    attack.time += dt;
+    if (!attack.hit && attack.time >= attack.hitAt) {
+      attack.hit = true;
+      if (attack.kind === 'ultimate') ultimateHit(state);
+      else if (attack.kind === 'light' || attack.kind === 'heavy') basicHit(state, attack.combo, attack.kind);
+      else triggerSkill(state, attack.kind);
+    }
+    if (attack.time >= attack.duration) {
+      player.attack = null;
+      if (player.queued) {
+        player.queued = false;
+        startAttack(state, 'light');
+      }
+    }
+  } else if (player.queued) {
+    player.queued = false;
+    startAttack(state, 'light');
+  }
+}
+
+function updateEnemies(state: GameState, dt: number): void {
+  const player = state.player;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    enemy.flash = Math.max(0, enemy.flash - dt);
+    enemy.slow = Math.max(0, enemy.slow - dt);
+    enemy.freeze = Math.max(0, enemy.freeze - dt);
+    enemy.stun = Math.max(0, (enemy.stun ?? 0) - dt);
+    if ((enemy.staticStacks ?? 0) > 0) {
+      // A restored state may have stacks without a timer; treat that as a fresh debuff.
+      const currentTimer = enemy.staticTimer ?? 0;
+      const nextTimer = currentTimer <= 0 ? STATIC_DURATION : Math.max(0, currentTimer - dt);
+      enemy.staticTimer = nextTimer;
+      if (nextTimer <= 0) enemy.staticStacks = 0;
+    } else {
+      enemy.staticTimer = 0;
+    }
+
+    if (enemy.burn > 0) {
+      enemy.burn -= dt;
+      enemy.burnTick -= dt;
+      if (enemy.burn <= 0) enemy.igniteStacks = 0;
+      if (enemy.burnTick <= 0) {
+        enemy.burnTick = 0.5;
+        damageEnemy(state, enemy, 4, 0, false);
+        if (enemy.dead) return;
+      }
+    }
+
+    // Frozen or Overload-stunned demons keep their current telegraph but cannot act.
+    if (enemy.freeze > 0 || (enemy.stun ?? 0) > 0) return;
+
+    if (isSamuraiBoss(enemy)) {
+      updateSamuraiBoss(state, enemy, dt);
+      return;
+    }
+
+    const dx = player.x - enemy.x;
+    const distanceX = Math.abs(dx);
+    const laneDifference = player.lane - enemy.lane;
+    if (enemy.state === 'windup') {
+      enemy.timer -= dt;
+      if (enemy.timer <= 0) {
+        const reach = enemy.kind === 'boss' ? 96 : 64;
+        if (distanceX < reach && Math.abs(laneDifference) < 0.58) hurtPlayer(state, enemy.damage);
+        enemy.state = 'recover';
+        enemy.timer = 0.42;
+      }
+      return;
+    }
+    if (enemy.state === 'recover') {
+      enemy.timer -= dt;
+      if (enemy.timer <= 0) enemy.state = 'chase';
+      return;
+    }
+
+    enemy.attackCd -= dt;
+    const speed = enemy.speed * (enemy.slow > 0 ? 0.42 : 1);
+    const reach = enemy.kind === 'boss' ? 76 : 54;
+    if (distanceX > reach) {
+      enemy.x += Math.sign(dx) * speed * dt;
+      enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    } else if (enemy.attackCd <= 0) {
+      enemy.state = 'windup';
+      enemy.timer = enemy.kind === 'boss' ? 0.75 : 0.55;
+      enemy.attackCd = randomBetween(1.2, 1.8);
+    }
+  });
+  state.enemies = state.enemies.filter((enemy) => !enemy.dead);
+}
+
+function checkProgress(state: GameState): void {
+  if (state.kills < goalForState(state) || state.over) return;
+  const livingBoss = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
+  if (livingBoss) return;
+  // If a threshold was reached before the boss spawn, force the encounter instead
+  // of allowing the stage to advance without its boss.
+  if (!state.bossSpawned) {
+    state.spawnIn = 0;
+    return;
+  }
+  if (state.mode === 'story' && state.chapter >= STORY_CHAPTERS) {
+    state.bossHazards = [];
+    finishRun(state, true);
+    return;
+  }
+  if (state.mode === 'story') state.chapter += 1;
+  else state.wave += 1;
+  state.bossHazards = [];
+  state.bossSpawned = false;
+  state.spawnIn = 0.8;
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
+  state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
+  state.bannerSub = `${stageContentFor(state.mode === 'story' ? state.chapter : state.wave).name} · vitality restored`;
+  state.bannerTime = 2;
+}
+
+function updateEffects(state: GameState, dt: number): void {
+  state.particles.forEach((particle) => {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy += 100 * dt;
+  });
+  state.particles = state.particles.filter((particle) => particle.life > 0);
+  state.texts.forEach((text) => {
+    text.life -= dt;
+    text.y -= 28 * dt;
+  });
+  state.texts = state.texts.filter((text) => text.life > 0);
+}
+
+export function updateGame(state: GameState, dt: number, input: InputState): void {
+  if (state.over || state.paused) return;
+  const step = clamp(dt, 0, 0.033);
+  state.elapsed += step;
+  state.shake = Math.max(0, state.shake - step * 28);
+  state.bannerTime = Math.max(0, state.bannerTime - step);
+
+  if (state.hitStop > 0) {
+    state.hitStop = Math.max(0, state.hitStop - step);
+    updateEffects(state, step);
+    return;
+  }
+
+  updatePlayer(state, step, input);
+  updateSkills(state, step);
+  updateEnemies(state, step);
+  updateBossHazards(state, step);
+  checkProgress(state);
+  if (state.over) return;
+
+  state.spawnIn -= step;
+  const cap = Math.min(8, 3 + Math.floor(stageForState(state) / 2));
+  const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  if (state.spawnIn <= 0 && (state.enemies.length < cap || bossDue)) {
+    spawnEnemy(state);
+    state.spawnIn = Math.max(0.48, 1.45 - stageForState(state) * 0.07);
+  }
+  updateEffects(state, step);
+}

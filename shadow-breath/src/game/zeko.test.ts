@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ATLASES,
+  CHARACTERS,
+  HERO_SKILL_IDS,
+  SKILL_DEFINITIONS,
+  TEMPEST_FANG_OVERDRIVE,
+  ZEKO_SKILLS,
+} from './config';
+import {
+  applyStatic,
+  basicHit,
+  createGameState,
+  skillCooldown,
+  spawnEnemy,
+  startAttack,
+  startSkill,
+  startUltimate,
+  updateGame,
+} from './simulation';
+import type { CharacterId, EnemyStateData, GameState, InputState } from './types';
+
+const idleInput: InputState = { left: false, right: false, up: false, down: false };
+
+function step(state: GameState, seconds: number): void {
+  const frames = Math.ceil(seconds / (1 / 60));
+  for (let i = 0; i < frames; i += 1) updateGame(state, 1 / 60, idleInput);
+}
+
+function setup(char: CharacterId = 'zeko'): GameState {
+  const state = createGameState(char, 'story');
+  state.spawnIn = 999;
+  state.enemies = [];
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return state;
+}
+
+function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateData {
+  const enemy = spawnEnemy(state);
+  Object.assign(enemy, {
+    kind: 'demon',
+    x,
+    lane,
+    hp,
+    maxHp: hp,
+    speed: 0,
+    damage: 8,
+    attackCd: 999,
+    state: 'recover',
+    timer: 999,
+    slow: 0,
+    freeze: 0,
+    burn: 0,
+    burnTick: 0.5,
+    igniteStacks: 0,
+    staticStacks: 0,
+    staticTimer: 0,
+    stun: 0,
+    dead: false,
+  });
+  return enemy;
+}
+
+describe('Zeko roster and Spark Tempo', () => {
+  it('adds a third character with isolated skill definitions and fallback atlas metadata', () => {
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko']);
+    expect(CHARACTERS.zeko.name).toBe('Zeko');
+    expect(CHARACTERS.zeko.hp).toBeLessThan(CHARACTERS.ren.hp);
+    expect(CHARACTERS.zeko.speed).toBeGreaterThan(CHARACTERS.ren.speed);
+    expect(HERO_SKILL_IDS.zeko).toEqual(['voltDash', 'stormbellSpin', 'cracklingBarrage']);
+    expect(ATLASES.zeko).toMatchObject({ columns: 4, rows: 4, cellSize: 512, fallbackOnly: true });
+    expect(SKILL_DEFINITIONS.voltDash.name).toBe('Volt Dash');
+    expect(SKILL_DEFINITIONS.stormbellSpin.name).toBe('Stormbell Spin');
+    expect(SKILL_DEFINITIONS.cracklingBarrage.name).toBe('Crackling Barrage');
+  });
+
+  it('caps Static at five and Momentum at six, then expires Momentum after inactivity', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    for (let i = 0; i < 8; i += 1) applyStatic(state, enemy, 2);
+    expect(enemy.staticStacks).toBe(5);
+    for (let i = 0; i < 8; i += 1) {
+      enemy.x = 400;
+      basicHit(state, 1, 'light');
+    }
+    expect(state.player.momentum).toBe(6);
+    expect(enemy.staticStacks).toBe(5);
+    step(state, 3);
+    expect(state.player.momentum).toBe(0);
+  });
+
+  it('bounces Chain Spark to a different nearby enemy at max Momentum', () => {
+    const state = setup();
+    const source = addEnemy(state, 1000, 400);
+    const other = addEnemy(state, 1000, 500);
+    state.player.momentum = 5;
+    state.player.basicAttackCount = 2;
+    basicHit(state, 1, 'light');
+    expect(source.staticStacks).toBe(1);
+    expect(other.staticStacks).toBe(1);
+    expect(state.effects.some((effect) => effect.kind === 'chainSpark' && effect.x === other.x)).toBe(true);
+  });
+
+  it('uses Momentum to increase basic attack speed', () => {
+    const state = setup();
+    state.player.momentum = 6;
+    expect(startAttack(state)).toBe(true);
+    expect(state.player.attack?.duration).toBeCloseTo(0.3 / 1.3);
+  });
+});
+
+describe('Zeko lightning skill kit', () => {
+  it('dashes through enemies, applies two Static, and refunds 30% when already charged', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    enemy.staticStacks = 1;
+    enemy.staticTimer = 6;
+    expect(startSkill(state, 'voltDash')).toBe(true);
+    expect(skillCooldown(state, 'voltDash')).toBe(ZEKO_SKILLS.voltDash.cooldown);
+    step(state, 0.8);
+    expect(enemy.hp).toBeLessThan(1000);
+    expect(enemy.staticStacks).toBe(3);
+    expect(skillCooldown(state, 'voltDash')).toBeLessThan(ZEKO_SKILLS.voltDash.cooldown * 0.7);
+    expect(state.player.x).toBeGreaterThan(300);
+  });
+
+  it('spins for repeated AoE hits, pushes light enemies, and grants evasion', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    expect(startSkill(state, 'stormbellSpin')).toBe(true);
+    step(state, 0.35);
+    const hp = enemy.hp;
+    const x = enemy.x;
+    expect(hp).toBeLessThan(1000);
+    expect(enemy.staticStacks).toBeGreaterThan(0);
+    expect(state.player.jump).toBeGreaterThan(0);
+    expect(state.player.inv).toBeGreaterThan(0);
+    step(state, 0.3);
+    expect(enemy.hp).toBeLessThan(hp);
+    expect(enemy.x).toBeGreaterThan(x);
+  });
+
+  it('launches three barrage orbs that apply Static and slow enemies', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    expect(startSkill(state, 'cracklingBarrage')).toBe(true);
+    step(state, 0.12);
+    expect(state.effects.filter((effect) => effect.kind === 'cracklingBarrage')).toHaveLength(3);
+    step(state, 1.2);
+    expect(enemy.hp).toBeLessThan(1000);
+    expect(enemy.staticStacks).toBeGreaterThan(0);
+    expect(enemy.slow).toBeGreaterThan(0);
+  });
+
+  it('detonates Static with a heavy finisher, stuns, and arcs to only two nearby enemies', () => {
+    const state = setup();
+    const source = addEnemy(state, 1000, 400);
+    const near = addEnemy(state, 1000, 500);
+    const second = addEnemy(state, 1000, 600);
+    const far = addEnemy(state, 1000, 900);
+    source.staticStacks = 5;
+    source.staticTimer = 6;
+    const sourceHp = source.hp;
+    const nearHp = near.hp;
+    const secondHp = second.hp;
+    const farHp = far.hp;
+    basicHit(state, 0, 'heavy');
+    expect(source.staticStacks).toBe(0);
+    expect(source.hp).toBeLessThan(sourceHp);
+    expect(source.stun).toBeGreaterThanOrEqual(TEMPEST_FANG_OVERDRIVE.stun);
+    expect(near.hp).toBeLessThan(nearHp);
+    expect(second.hp).toBeLessThan(secondHp);
+    expect(far.hp).toBe(farHp);
+    expect(state.effects.some((effect) => effect.kind === 'overload')).toBe(true);
+  });
+
+  it('detonates every Static stack in the ultimate forward arc', () => {
+    const state = setup();
+    const target = addEnemy(state, 1000, 400);
+    const outside = addEnemy(state, 1000, 850, 0);
+    target.staticStacks = 5;
+    target.staticTimer = 6;
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 0.65);
+    expect(target.staticStacks).toBe(0);
+    expect(target.stun).toBeGreaterThan(0);
+    expect(target.hp).toBeLessThan(1000);
+    expect(outside.hp).toBe(1000);
+    expect(state.player.energy).toBe(0);
+    expect(state.effects.some((effect) => effect.kind === 'tempestFangOverdrive')).toBe(true);
+  });
+
+  it('does not let other hunters use Zeko skills or Zeko use theirs', () => {
+    const zeko = setup();
+    const yuki = setup('yuki');
+    expect(startSkill(zeko, 'frostCrescent')).toBe(false);
+    expect(startSkill(yuki, 'voltDash')).toBe(false);
+    expect(skillCooldown(zeko, 'voltDash')).toBe(0);
+  });
+});

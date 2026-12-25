@@ -1,0 +1,273 @@
+import { AudioManager } from '../audio';
+import { SKILL_DEFINITIONS } from './config';
+import { AssetLibrary } from './assets';
+import { drawGame } from './renderer';
+import {
+  createGameState,
+  finishRun,
+  hudForState,
+  resultForState,
+  startAttack,
+  startDash,
+  startJump,
+  startSkill,
+  startUltimate,
+  skillCooldown,
+  updateGame,
+} from './simulation';
+import type { CharacterId, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+
+export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
+export type DirectionAction = 'left' | 'right' | 'up' | 'down';
+
+interface RuntimeCallbacks {
+  onHud: (snapshot: HudSnapshot) => void;
+  onPause: (paused: boolean) => void;
+  onResult: (result: RunResult) => void;
+  onToast: (message: string) => void;
+}
+
+const MOVEMENT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'shift']);
+
+export class GameRuntime {
+  readonly state: GameState;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly context: CanvasRenderingContext2D;
+  private readonly assets: AssetLibrary;
+  private readonly audio: AudioManager;
+  private readonly callbacks: RuntimeCallbacks;
+  private readonly keyboard = new Set<string>();
+  private readonly touch = new Map<number, DirectionAction>();
+  private readonly input: InputState = { left: false, right: false, up: false, down: false };
+  private animationFrame = 0;
+  private lastTime = 0;
+  private lastHud = 0;
+  private previousHp: number;
+  private previousSamuraiPhase: 1 | 2 = 1;
+  private previousSamuraiAttack: string | undefined;
+  private resultSent = false;
+  private disposed = false;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    char: CharacterId,
+    mode: GameMode,
+    assets: AssetLibrary,
+    audio: AudioManager,
+    callbacks: RuntimeCallbacks,
+  ) {
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas 2D is not available in this browser.');
+    this.canvas = canvas;
+    this.context = context;
+    this.assets = assets;
+    this.audio = audio;
+    this.callbacks = callbacks;
+    this.state = createGameState(char, mode);
+    this.previousHp = this.state.player.hp;
+  }
+
+  start(): void {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.callbacks.onHud(hudForState(this.state));
+    this.animationFrame = requestAnimationFrame(this.frame);
+  }
+
+  destroy(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.animationFrame);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.keyboard.clear();
+    this.touch.clear();
+  }
+
+  togglePause(): void {
+    if (this.state.over) return;
+    this.state.paused = !this.state.paused;
+    this.clearInput();
+    this.callbacks.onPause(this.state.paused);
+    if (!this.state.paused) this.canvas.focus();
+    this.audio.click();
+  }
+
+  dispatch(action: GameAction): void {
+    if (this.state.paused || this.state.over) return;
+    if (action === 'jump') {
+      startJump(this.state);
+      return;
+    }
+    if (action === 'dash') {
+      if (startDash(this.state, this.input)) this.audio.dash();
+      return;
+    }
+    if (action === 'slash') {
+      if (startAttack(this.state, 'light')) this.audio.slash();
+      return;
+    }
+    if (action === 'heavy') {
+      if (this.state.player.heavyCd > 0 && !this.state.player.attack) {
+        this.callbacks.onToast('Heavy strike recharging');
+        return;
+      }
+      if (startAttack(this.state, 'heavy')) this.audio.heavy();
+      return;
+    }
+    if (!['jump', 'slash', 'heavy', 'ultimate', 'dash'].includes(action)) {
+      const skill = action as SkillId;
+      const remaining = skillCooldown(this.state, skill);
+      if (remaining > 0) {
+        this.callbacks.onToast(`${SKILL_DEFINITIONS[skill].name} recharging · ${remaining.toFixed(1)}s`);
+        return;
+      }
+      if (this.state.player.attack) {
+        this.callbacks.onToast('Finish the current strike first');
+        return;
+      }
+      if (startSkill(this.state, skill)) {
+        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash') this.audio.slash();
+        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin') this.audio.heavy();
+        else this.audio.ultimate();
+      }
+      return;
+    }
+    if (action === 'ultimate') {
+      if (this.state.player.energy < 100) {
+        this.callbacks.onToast(this.state.char === 'yuki'
+          ? 'Glacial Nova charging · land Katana Slash hits to build Shadow Art'
+          : this.state.char === 'zeko'
+            ? 'Tempest Fang Overdrive charging · land hits to build energy'
+            : 'Solar Inferno charging · land hits to build energy');
+        return;
+      }
+      if (this.state.player.attack) {
+        this.callbacks.onToast('Finish the current strike first');
+        return;
+      }
+      if (startUltimate(this.state)) this.audio.ultimate();
+    }
+  }
+
+  setTouch(action: DirectionAction, pointerId: number, active: boolean): void {
+    if (active) this.touch.set(pointerId, action);
+    else this.touch.delete(pointerId);
+    this.syncInput();
+  }
+
+  clearTouch(pointerId: number): void {
+    this.touch.delete(pointerId);
+    this.syncInput();
+  }
+
+  private syncInput(): void {
+    const hasKeyboard = (...keys: string[]) => keys.some((key) => this.keyboard.has(key));
+    const hasTouch = (action: DirectionAction) => [...this.touch.values()].includes(action);
+    this.input.left = hasKeyboard('arrowleft', 'a') || hasTouch('left');
+    this.input.right = hasKeyboard('arrowright', 'd') || hasTouch('right');
+    this.input.up = hasKeyboard('arrowup', 'w') || hasTouch('up');
+    this.input.down = hasKeyboard('arrowdown', 's') || hasTouch('down');
+  }
+
+  private clearInput(): void {
+    this.keyboard.clear();
+    this.touch.clear();
+    this.syncInput();
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const key = event.key.toLowerCase();
+    if (key === 'p' || key === 'escape') {
+      event.preventDefault();
+      this.togglePause();
+      return;
+    }
+    if (this.state.paused || this.state.over) return;
+    if (MOVEMENT_KEYS.has(key)) event.preventDefault();
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
+      this.keyboard.add(key);
+      this.syncInput();
+    }
+    if (event.repeat) return;
+    if (key === 'j') {
+      event.preventDefault();
+      this.dispatch('slash');
+    } else if (key === 'l') {
+      event.preventDefault();
+      this.dispatch('heavy');
+    } else if (key === 'u' || key === '1') {
+      event.preventDefault();
+      this.dispatch(this.state.char === 'yuki' ? 'frostCrescent' : this.state.char === 'ren' ? 'blazingLunge' : 'voltDash');
+    } else if (key === 'i' || key === '2') {
+      event.preventDefault();
+      this.dispatch(this.state.char === 'yuki' ? 'glacialSpire' : this.state.char === 'ren' ? 'flameWheel' : 'stormbellSpin');
+    } else if (key === 'o' || key === '3') {
+      event.preventDefault();
+      this.dispatch(this.state.char === 'yuki' ? 'blizzardTempest' : this.state.char === 'ren' ? 'dragonsBreath' : 'cracklingBarrage');
+    } else if (key === 'e' || key === 'k') {
+      event.preventDefault();
+      this.dispatch('ultimate');
+    } else if (key === 'shift') {
+      event.preventDefault();
+      this.dispatch('dash');
+    } else if (key === ' ') {
+      event.preventDefault();
+      this.dispatch('jump');
+    }
+  };
+
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    this.keyboard.delete(event.key.toLowerCase());
+    this.syncInput();
+  };
+
+  private readonly onBlur = (): void => {
+    this.clearInput();
+    if (!this.state.paused && !this.state.over) this.togglePause();
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden && !this.state.paused && !this.state.over) this.togglePause();
+  };
+
+  private syncBossAudio(): void {
+    const boss = this.state.enemies.find((enemy) => enemy.kind === 'boss' && enemy.bossId === 'samurai' && !enemy.dead);
+    const phase = boss?.bossPhase ?? 1;
+    if (phase === 2 && this.previousSamuraiPhase === 1) this.audio.bossRoar();
+    const attack = boss?.bossAttack?.kind;
+    if (attack && attack !== this.previousSamuraiAttack) {
+      if (attack === 'corruptedCharge') this.audio.bossRoar();
+      else if (attack === 'cataclysmicShatter') this.audio.ultimate();
+      else this.audio.heavy();
+    }
+    this.previousSamuraiPhase = phase;
+    this.previousSamuraiAttack = attack;
+  }
+
+  private readonly frame = (timestamp: number): void => {
+    if (this.disposed) return;
+    const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
+    this.lastTime = timestamp;
+    if (!this.state.paused && !this.state.over) updateGame(this.state, dt, this.input);
+    this.syncBossAudio();
+    drawGame(this.context, this.state, this.assets);
+
+    if (this.state.player.hp < this.previousHp) this.audio.hurt();
+    this.previousHp = this.state.player.hp;
+    if (this.state.over && !this.resultSent) {
+      this.resultSent = true;
+      this.callbacks.onResult(resultForState(this.state));
+    }
+    if (timestamp - this.lastHud > 100) {
+      this.callbacks.onHud(hudForState(this.state));
+      this.lastHud = timestamp;
+    }
+    this.animationFrame = requestAnimationFrame(this.frame);
+  };
+}
+
+export { finishRun };

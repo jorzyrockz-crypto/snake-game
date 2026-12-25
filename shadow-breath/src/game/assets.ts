@@ -1,0 +1,82 @@
+import {
+  ATLASES,
+  BACKGROUNDS,
+  BOSS_ATLASES,
+  DEMON_ATLASES,
+  SAMURAI_BOSS_ATLASES,
+  SKILL_ATLASES,
+} from './config';
+
+export function assetUrl(file: string): string {
+  return `${import.meta.env.BASE_URL}resources/${file}`;
+}
+
+export interface ImageDimensions {
+  width: number;
+  height: number;
+}
+
+export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimensions): string[] {
+  const issues: string[] = [];
+  if (dimensions.width !== expected.width) issues.push(`width ${dimensions.width} !== ${expected.width}`);
+  if (dimensions.height !== expected.height) issues.push(`height ${dimensions.height} !== ${expected.height}`);
+  return issues;
+}
+
+/** Loads each image independently so a missing asset never prevents fallback rendering. */
+export class AssetLibrary {
+  private readonly loaded = new Map<string, HTMLImageElement>();
+  private characterLoad: Promise<void> | undefined;
+  readonly errors: string[] = [];
+
+  /** Load available hunter sheets first so menu portraits never wait behind effect art. */
+  loadCharacters(): Promise<void> {
+    if (!this.characterLoad) {
+      this.characterLoad = Promise.all(
+        Object.values(ATLASES)
+          .filter((atlas) => !atlas.fallbackOnly)
+          .map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ).then(() => undefined);
+    }
+    return this.characterLoad;
+  }
+
+  async loadAll(): Promise<void> {
+    const characterLoad = this.loadCharacters();
+    const jobs: Promise<void>[] = [
+      ...Object.values(BACKGROUNDS).map((background) => this.loadOne(background.asset, background.file, background)),
+      ...Object.values(DEMON_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(SAMURAI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+    ];
+    await Promise.all([characterLoad, ...jobs]);
+  }
+
+  get(key: string): HTMLImageElement | undefined {
+    return this.loaded.get(key);
+  }
+
+  private async loadAtlas(key: string, file: string, width: number, height: number): Promise<void> {
+    await this.loadOne(key, file, { width, height });
+  }
+
+  private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        if (expected) {
+          const issues = validateAtlas({ width: image.naturalWidth, height: image.naturalHeight }, expected);
+          if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
+        }
+        this.loaded.set(key, image);
+        resolve();
+      };
+      image.onerror = () => {
+        this.errors.push(`${key}: could not load ${file}`);
+        resolve();
+      };
+      image.src = assetUrl(file);
+    });
+  }
+}

@@ -1,0 +1,582 @@
+import type {
+  AtlasDefinition,
+  AtlasSkillEffectKind,
+  BackdropId,
+  BackgroundDefinition,
+  BossId,
+  CharacterConfig,
+  CharacterId,
+  DemonAsset,
+  EffectAtlasDefinition,
+  EnemyKind,
+  GameMode,
+  RenEffectKind,
+  RenSkill,
+  SkillDefinition,
+  SkillId,
+  StageDefinition,
+  SamuraiBossAttackKind,
+  YukiEffectKind,
+  YukiSkill,
+  ZekoSkill,
+} from './types';
+
+export const GAME_WIDTH = 960;
+export const GAME_HEIGHT = 540;
+export const GROUND_BASE = 365;
+export const LANE_GAP = 52;
+export const STORY_CHAPTERS = 6;
+export const SAVE_KEY = 'shadow-breath-save-v1';
+
+export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
+  yuki: {
+    id: 'yuki',
+    name: 'Yuki',
+    className: 'Frostblade',
+    asset: 'yuki',
+    cellSize: 512,
+    atlasSize: 2048,
+    hp: 100,
+    speed: 220,
+    damage: 18,
+    range: 108,
+    color: '#8de7ff',
+    secondary: '#e0f8ff',
+    ultimate: 'Glacial Nova (Shadow Burst)',
+    description: 'Chain katana slashes, chill demons, and unleash glacial shadow arts.',
+    skillDescription: 'Crescent · Spire · Tempest · Nova',
+  },
+  ren: {
+    id: 'ren',
+    name: 'Ren',
+    className: 'Flame Striker',
+    asset: 'ren',
+    cellSize: 512,
+    atlasSize: 2048,
+    hp: 115,
+    speed: 240,
+    damage: 22,
+    range: 114,
+    color: '#ffad66',
+    secondary: '#ffe0a3',
+    ultimate: 'Solar Inferno (Shadow Burst)',
+    description: 'Chain Ember Slashes, stack Ignite, and detonate it with dragon fire.',
+    skillDescription: 'Lunge · Wheel · Dragon · Inferno',
+  },
+  zeko: {
+    id: 'zeko',
+    name: 'Zeko',
+    className: 'Thunder-Spark Assassin',
+    asset: 'zeko',
+    cellSize: 512,
+    atlasSize: 2048,
+    // Balanced prototype values: fragile, fast, and built around tempo.
+    hp: 90,
+    speed: 270,
+    damage: 17,
+    range: 102,
+    color: '#67e8f9',
+    secondary: '#f6d58a',
+    ultimate: 'Tempest Fang Overdrive (Shadow Burst)',
+    description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed.',
+    skillDescription: 'Volt Dash · Stormbell · Barrage · Overdrive',
+  },
+};
+
+export const ATLASES: Record<CharacterId, AtlasDefinition> = {
+  yuki: {
+    asset: 'yuki',
+    file: 'yuki-frostblade-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  ren: {
+    asset: 'ren',
+    file: 'ren-flame-striker-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  zeko: {
+    asset: 'zeko',
+    file: 'zeko-thunder-spark-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+    // The attachment preview could not be mounted in this chat. Keep the game
+    // playable with the dedicated vector fallback until the sheet is supplied.
+    fallbackOnly: true,
+  },
+};
+
+export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
+  // Keep the original key for the forest so existing asset diagnostics remain useful.
+  forest: { asset: 'background', file: 'forest-stage.webp', width: 2688, height: 1512 },
+  shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
+  infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
+};
+
+export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
+  frostCrescent: {
+    name: 'Frost Crescent',
+    key: 'U / 1',
+    cooldown: 3.5,
+    castDuration: 0.42,
+    hitAt: 0.07,
+    damage: 26,
+  },
+  glacialSpire: {
+    name: 'Glacial Spire',
+    key: 'I / 2',
+    cooldown: 6.5,
+    castDuration: 0.72,
+    hitAt: 0.1,
+    damage: 20,
+  },
+  blizzardTempest: {
+    name: 'Blizzard Tempest',
+    key: 'O / 3',
+    cooldown: 9,
+    castDuration: 0.32,
+    hitAt: 0.06,
+    damage: 12,
+  },
+};
+
+export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
+  blazingLunge: {
+    name: 'Blazing Lunge',
+    key: 'U / 1',
+    cooldown: 3,
+    castDuration: 0.5,
+    hitAt: 0.06,
+    damage: 30,
+  },
+  flameWheel: {
+    name: 'Flame Wheel',
+    key: 'I / 2',
+    cooldown: 6,
+    castDuration: 0.72,
+    hitAt: 0.1,
+    damage: 24,
+  },
+  dragonsBreath: {
+    name: 'Dragon’s Breath',
+    key: 'O / 3',
+    cooldown: 8.5,
+    castDuration: 0.65,
+    hitAt: 0.08,
+    damage: 12,
+  },
+};
+
+export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
+  voltDash: {
+    name: 'Volt Dash',
+    key: 'U / 1',
+    cooldown: 2.8,
+    castDuration: 0.48,
+    hitAt: 0.06,
+    damage: 24,
+  },
+  stormbellSpin: {
+    name: 'Stormbell Spin',
+    key: 'I / 2',
+    cooldown: 5.5,
+    castDuration: 0.9,
+    hitAt: 0.1,
+    damage: 10,
+  },
+  cracklingBarrage: {
+    name: 'Crackling Barrage',
+    key: 'O / 3',
+    cooldown: 7,
+    castDuration: 0.62,
+    hitAt: 0.08,
+    damage: 18,
+  },
+};
+
+export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
+  ...YUKI_SKILLS,
+  ...REN_SKILLS,
+  ...ZEKO_SKILLS,
+};
+
+export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
+  yuki: ['frostCrescent', 'glacialSpire', 'blizzardTempest'],
+  ren: ['blazingLunge', 'flameWheel', 'dragonsBreath'],
+  zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
+};
+
+export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
+  yuki: 'Katana Slash',
+  ren: 'Ember Slash',
+  zeko: 'Dagger Slash',
+};
+
+export const SOLAR_INFERNO = {
+  name: 'Solar Inferno (Shadow Burst)',
+  key: 'E / K',
+  damage: 82,
+  radius: 1400,
+  burn: 8,
+  knockback: 42,
+} as const;
+
+export function isYukiSkill(skill: SkillId): skill is YukiSkill {
+  return skill === 'frostCrescent' || skill === 'glacialSpire' || skill === 'blizzardTempest';
+}
+
+export function isRenSkill(skill: SkillId): skill is RenSkill {
+  return skill === 'blazingLunge' || skill === 'flameWheel' || skill === 'dragonsBreath';
+}
+
+export function isZekoSkill(skill: SkillId): skill is ZekoSkill {
+  return skill === 'voltDash' || skill === 'stormbellSpin' || skill === 'cracklingBarrage';
+}
+
+export const GLACIAL_NOVA = {
+  name: 'Glacial Nova (Shadow Burst)',
+  key: 'E / K',
+  damage: 68,
+  radius: 330,
+  freeze: 4,
+} as const;
+
+export const TEMPEST_FANG_OVERDRIVE = {
+  name: 'Tempest Fang Overdrive (Shadow Burst)',
+  key: 'E / K',
+  damage: 64,
+  range: 350,
+  stun: 1.5,
+  staticBonus: 12,
+} as const;
+
+export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
+  frostCrescent: {
+    asset: 'yukiFrostCrescent',
+    file: 'yuki-frost-crescent-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  glacialSpire: {
+    asset: 'yukiGlacialSpire',
+    file: 'yuki-glacial-spire-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  blizzardTempest: {
+    asset: 'yukiBlizzardTempest',
+    file: 'yuki-blizzard-tempest-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  glacialNova: {
+    asset: 'yukiGlacialNova',
+    file: 'yuki-glacial-nova-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
+export const REN_SKILL_ATLASES: Record<RenEffectKind, EffectAtlasDefinition> = {
+  blazingLunge: {
+    asset: 'renBlazingLunge',
+    file: 'ren-blazing-lunge-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  flameWheel: {
+    asset: 'renFlameWheel',
+    file: 'ren-flame-wheel-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  dragonsBreath: {
+    asset: 'renDragonsBreath',
+    file: 'ren-dragons-breath-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  solarInferno: {
+    asset: 'renSolarInferno',
+    file: 'ren-solar-inferno-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
+export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
+  ...YUKI_SKILL_ATLASES,
+  ...REN_SKILL_ATLASES,
+};
+
+export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  kanaboCleave: { name: 'Kanabō Cleave', phase: 1, windup: 0.7, duration: 1.3, damage: 18 },
+  corruptedCharge: { name: 'Corrupted Charge', phase: 1, windup: 0.7, duration: 1.8, damage: 20 },
+  shrineSlammer: { name: 'Shrine Slammer', phase: 1, windup: 0.8, duration: 1.8, damage: 22 },
+  hellFlameGroundPound: { name: 'Hell-Flame Ground Pound', phase: 2, windup: 0.65, duration: 2.35, damage: 14 },
+  demonicCyclone: { name: 'Demonic Cyclone', phase: 2, windup: 0.7, duration: 2, damage: 10 },
+  cataclysmicShatter: { name: 'Cataclysmic Shrine Shatter', phase: 2, windup: 1.8, duration: 3.2, damage: 32 },
+};
+
+export const SAMURAI_BOSS_ATLASES: Record<SamuraiBossAttackKind, EffectAtlasDefinition> = {
+  kanaboCleave: {
+    asset: 'boss1KanaboCleave',
+    file: 'boss-1-kanabo-cleave-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  corruptedCharge: {
+    asset: 'boss1CorruptedCharge',
+    file: 'boss-1-corrupted-charge-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  shrineSlammer: {
+    asset: 'boss1ShrineSlammer',
+    file: 'boss-1-shrine-slammer-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  hellFlameGroundPound: {
+    asset: 'boss1HellFlameGroundPound',
+    file: 'boss-1-hell-flame-ground-pound-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  demonicCyclone: {
+    asset: 'boss1DemonicCyclone',
+    file: 'boss-1-demonic-cyclone-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  cataclysmicShatter: {
+    asset: 'boss1CataclysmicShatter',
+    file: 'boss-1-cataclysmic-shatter-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
+export const HERO_RENDER_SIZE = 170;
+
+/** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
+export const SAMURAI_BOSS_SIZE = 320;
+
+export const DEMON_ATLASES: Record<DemonAsset, AtlasDefinition> = {
+  forestDemon: {
+    asset: 'forestDemon',
+    file: 'forest-demon-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  crimsonElite: {
+    asset: 'crimsonElite',
+    file: 'crimson-elite-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  overlord: {
+    asset: 'overlord',
+    file: 'demon-overlord-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  purpleWinged: {
+    asset: 'purpleWinged',
+    file: 'demon-4-purple-winged-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  tealReaper: {
+    asset: 'tealReaper',
+    file: 'demon-5-teal-reaper-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  fireArmored: {
+    asset: 'fireArmored',
+    file: 'demon-6-fire-armored-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+};
+
+/** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
+export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
+  samurai: {
+    asset: 'boss1Samurai',
+    file: 'boss-1-samurai-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  inferno: {
+    asset: 'boss2Inferno',
+    file: 'boss-2-inferno-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  // The original overlord remains the final boss and the safe fallback for unfinished stages.
+  overlord: DEMON_ATLASES.overlord,
+};
+
+/**
+ * Six story stages. Only the first two pairs have been supplied so far; the other
+ * entries deliberately retain the original art until their replacements arrive.
+ * Survival cycles through these six presentations as its waves increase.
+ */
+export const STAGE_DEFINITIONS: StageDefinition[] = [
+  { stage: 1, name: 'Cherry Blossom Shrine', backdrop: 'shrine', boss: 'samurai' },
+  { stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno' },
+  { stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true },
+  { stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true },
+  { stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true },
+  { stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true },
+];
+
+export function stageContentFor(stage: number): StageDefinition {
+  const normalized = Math.max(1, Math.floor(stage));
+  const index = (normalized - 1) % STAGE_DEFINITIONS.length;
+  return STAGE_DEFINITIONS[index];
+}
+
+export function bossForStage(stage: number): BossId {
+  return stageContentFor(stage).boss;
+}
+
+export function backdropForStage(stage: number): BackgroundDefinition {
+  return BACKGROUNDS[stageContentFor(stage).backdrop];
+}
+
+export const ENEMIES: Record<EnemyKind, {
+  hp: number;
+  speed: number;
+  damage: number;
+  xp: number;
+  score: number;
+  color: string;
+  atlas: DemonAsset;
+  size: number;
+}> = {
+  demon: { hp: 28, speed: 62, damage: 8, xp: 18, score: 100, color: '#a78bfa', atlas: 'forestDemon', size: 170 },
+  fast: { hp: 20, speed: 102, damage: 6, xp: 16, score: 120, color: '#f0abfc', atlas: 'forestDemon', size: 145 },
+  armored: { hp: 58, speed: 42, damage: 12, xp: 28, score: 180, color: '#94a3b8', atlas: 'crimsonElite', size: 190 },
+  winged: { hp: 36, speed: 88, damage: 10, xp: 24, score: 150, color: '#c084fc', atlas: 'purpleWinged', size: 180 },
+  reaper: { hp: 48, speed: 52, damage: 14, xp: 32, score: 210, color: '#5eead4', atlas: 'tealReaper', size: 190 },
+  inferno: { hp: 76, speed: 38, damage: 18, xp: 42, score: 280, color: '#fb923c', atlas: 'fireArmored', size: 205 },
+  boss: { hp: 180, speed: 35, damage: 16, xp: 70, score: 600, color: '#fb7185', atlas: 'overlord', size: 230 },
+};
+
+/** Earlier demon archetypes remain available as later sheets unlock. */
+export function demonPoolForStage(stage: number): EnemyKind[] {
+  const pool: EnemyKind[] = ['demon', 'fast'];
+  if (stage >= 2) pool.push('armored');
+  if (stage >= 4) pool.push('winged');
+  if (stage >= 5) pool.push('reaper');
+  if (stage >= 6) pool.push('inferno');
+  return pool;
+}
+
+export function stageFor(mode: GameMode, chapter: number, wave: number): number {
+  return mode === 'story' ? chapter : wave;
+}
+
+export function goalFor(mode: GameMode, stage: number): number {
+  return stage * (mode === 'story' ? 20 : 14);
+}
+
+export function groundY(lane: number): number {
+  return GROUND_BASE + lane * LANE_GAP;
+}

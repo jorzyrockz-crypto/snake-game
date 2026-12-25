@@ -1,0 +1,767 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ATLASES,
+  BACKGROUNDS,
+  BOSS_ATLASES,
+  DEMON_ATLASES,
+  ENEMIES,
+  GLACIAL_NOVA,
+  HERO_RENDER_SIZE,
+  REN_SKILLS,
+  SAMURAI_BOSS_ATLASES,
+  SAMURAI_BOSS_SKILLS,
+  SAMURAI_BOSS_SIZE,
+  SKILL_ATLASES,
+  SOLAR_INFERNO,
+  STAGE_DEFINITIONS,
+  STORY_CHAPTERS,
+  YUKI_SKILL_ATLASES,
+  YUKI_SKILLS,
+  backdropForStage,
+  bossForStage,
+  demonPoolForStage,
+  goalFor,
+} from './config';
+import { validateAtlas } from './assets';
+import {
+  bossTriggerForState,
+  createGameState,
+  damageEnemy,
+  hurtPlayer,
+  spawnEnemy,
+  startAttack,
+  startDash,
+  startJump,
+  startSkill,
+  startUltimate,
+  skillCooldown,
+  startSamuraiBossAttack,
+  updateGame,
+} from './simulation';
+import type { EnemyStateData, GameState, InputState } from './types';
+
+const idleInput: InputState = { left: false, right: false, up: false, down: false };
+
+function step(state: GameState, seconds: number): void {
+  const frames = Math.ceil(seconds / (1 / 60));
+  for (let i = 0; i < frames; i += 1) updateGame(state, 1 / 60, idleInput);
+}
+
+function setup(char: 'yuki' | 'ren' = 'yuki', mode: 'story' | 'survival' = 'story'): GameState {
+  const state = createGameState(char, mode);
+  state.spawnIn = 999;
+  state.enemies = [];
+  return state;
+}
+
+function addEnemy(state: GameState, hp = 100, x = 360, lane = 1): EnemyStateData {
+  const enemy = spawnEnemy(state);
+  Object.assign(enemy, {
+    kind: 'demon',
+    x,
+    lane,
+    hp,
+    maxHp: hp,
+    speed: 0,
+    damage: 8,
+    attackCd: 999,
+    state: 'chase',
+    slow: 0,
+    freeze: 0,
+    burn: 0,
+    burnTick: 0.5,
+    igniteStacks: 0,
+    dead: false,
+  });
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.inv = 0;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return enemy;
+}
+
+function addSamurai(state: GameState): EnemyStateData {
+  state.chapter = 1;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('verified sprite metadata', () => {
+  it('uses the inspected atlas dimensions and four animation rows', () => {
+    expect(ATLASES.yuki).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
+    expect(ATLASES.ren).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
+    expect(ATLASES.yuki.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    expect(ATLASES.ren.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    expect(validateAtlas({ width: 2048, height: 2048 }, { width: 2048, height: 2048 })).toEqual([]);
+    expect(validateAtlas({ width: 1024, height: 1024 }, { width: 2048, height: 2048 })).toHaveLength(2);
+  });
+
+  it('maps all six verified demon sheets to their enemy archetypes', () => {
+    expect(Object.values(DEMON_ATLASES)).toHaveLength(6);
+    Object.values(DEMON_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
+      expect(atlas.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    });
+    expect(ENEMIES.demon.atlas).toBe('forestDemon');
+    expect(ENEMIES.fast.atlas).toBe('forestDemon');
+    expect(ENEMIES.armored.atlas).toBe('crimsonElite');
+    expect(ENEMIES.winged.atlas).toBe('purpleWinged');
+    expect(ENEMIES.reaper.atlas).toBe('tealReaper');
+    expect(ENEMIES.inferno.atlas).toBe('fireArmored');
+    expect(ENEMIES.boss.atlas).toBe('overlord');
+  });
+
+  it('maps six stages to backdrops and stage-specific boss atlases', () => {
+    expect(STORY_CHAPTERS).toBe(6);
+    expect(STAGE_DEFINITIONS).toHaveLength(6);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(3);
+    expect(BOSS_ATLASES.samurai).toMatchObject({
+      file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
+    });
+    expect(BOSS_ATLASES.inferno).toMatchObject({
+      file: 'boss-2-inferno-atlas.webp', width: 2048, height: 2048, cellSize: 512,
+    });
+    expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
+    expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
+    expect(bossForStage(1)).toBe('samurai');
+    expect(bossForStage(2)).toBe('inferno');
+    expect(bossForStage(6)).toBe('overlord');
+    Object.values(BOSS_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ columns: 4, rows: 4, cellSize: 512 });
+      expect(atlas.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    });
+  });
+});
+
+describe('stage-based demon roster', () => {
+  it('unlocks and spawns the new demon sheets cumulatively', () => {
+    expect(demonPoolForStage(1)).toEqual(['demon', 'fast']);
+    expect(demonPoolForStage(3)).toEqual(['demon', 'fast', 'armored']);
+    expect(demonPoolForStage(4)).toContain('winged');
+    expect(demonPoolForStage(5)).toContain('reaper');
+    expect(demonPoolForStage(6)).toContain('inferno');
+
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      for (const [stage, kind] of [[4, 'winged'], [5, 'reaper'], [6, 'inferno']] as const) {
+        const state = setup();
+        state.chapter = stage;
+        state.bossSpawned = true;
+        expect(spawnEnemy(state).kind).toBe(kind);
+      }
+    } finally {
+      random.mockRestore();
+    }
+  });
+});
+
+describe('stage boss encounters', () => {
+  it('selects the boss variant for every stage and waits for its defeat', () => {
+    for (let stage = 1; stage <= STORY_CHAPTERS; stage += 1) {
+      const state = setup();
+      state.chapter = stage;
+      state.kills = bossTriggerForState(state);
+      const boss = spawnEnemy(state);
+      expect(boss.kind).toBe('boss');
+      expect(boss.bossId).toBe(bossForStage(stage));
+      expect(state.bossSpawned).toBe(true);
+    }
+
+    const state = setup();
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    state.kills = goalFor('story', 1);
+    step(state, 0.05);
+    expect(state.chapter).toBe(1);
+    damageEnemy(state, boss, 10000);
+    step(state, 0.1);
+    expect(state.chapter).toBe(2);
+  });
+
+  it('forces the boss encounter if the quota is reached before its spawn', () => {
+    const state = setup();
+    state.kills = goalFor('story', 1);
+    step(state, 0.02);
+    expect(state.bossSpawned).toBe(true);
+    expect(state.enemies.some((enemy) => enemy.kind === 'boss')).toBe(true);
+    expect(state.chapter).toBe(1);
+  });
+});
+
+describe('Corrupted Shrine Guardian kit', () => {
+  it('defines the requested phase-one and phase-two skill names', () => {
+    expect(Object.values(SAMURAI_BOSS_SKILLS).map((skill) => skill.name)).toEqual([
+      'Kanabō Cleave',
+      'Corrupted Charge',
+      'Shrine Slammer',
+      'Hell-Flame Ground Pound',
+      'Demonic Cyclone',
+      'Cataclysmic Shrine Shatter',
+    ]);
+    expect(SAMURAI_BOSS_SKILLS.kanaboCleave.phase).toBe(1);
+    expect(SAMURAI_BOSS_SKILLS.shrineSlammer.phase).toBe(1);
+    expect(SAMURAI_BOSS_SKILLS.hellFlameGroundPound.phase).toBe(2);
+    expect(SAMURAI_BOSS_SKILLS.demonicCyclone.phase).toBe(2);
+    expect(SAMURAI_BOSS_SKILLS.cataclysmicShatter.phase).toBe(2);
+  });
+
+  it('uses all six supplied Boss 1 atlases and enlarges only the samurai', () => {
+    expect(Object.keys(SAMURAI_BOSS_ATLASES)).toEqual(Object.keys(SAMURAI_BOSS_SKILLS));
+    Object.values(SAMURAI_BOSS_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
+    expect(SAMURAI_BOSS_SIZE).toBeGreaterThan(HERO_RENDER_SIZE);
+    const regularSizes = Object.entries(ENEMIES)
+      .filter(([kind]) => kind !== 'boss')
+      .map(([, definition]) => definition.size);
+    expect(SAMURAI_BOSS_SIZE).toBeGreaterThan(Math.max(...regularSizes));
+    // The dedicated samurai scale must not change the other boss or regular demon configs.
+    expect(ENEMIES.boss.size).toBe(230);
+    expect(ENEMIES.demon.size).toBe(170);
+    expect(ENEMIES.fast.size).toBe(145);
+  });
+
+  it('awakens at 50% HP and enters a readable phase-transition recovery', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.bossHazards.push({ kind: 'rock', x: 400, lane: 1, time: 0, delay: 0, duration: 1, radius: 50, damage: 0, hit: false });
+    damageEnemy(state, boss, boss.maxHp * 0.5);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Demon Awakening');
+    expect(state.bossHazards).toHaveLength(0);
+    step(state, 1.4);
+    expect(boss.bossTransition).toBe(0);
+  });
+
+  it('telegraphs Kanabo Cleave before creating its directional shockwave', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.player.x = 560;
+    expect(startSamuraiBossAttack(state, boss, 'kanaboCleave')).toBe(true);
+    expect(boss.state).toBe('windup');
+    step(state, 0.6);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'groundShockwave')).toBe(false);
+    step(state, 0.15);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'groundShockwave')).toBe(true);
+    expect(state.player.hp).toBeLessThan(1000);
+  });
+
+  it('lets a player dodge a cleave by moving behind the guardian', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.player.x = 300;
+    startSamuraiBossAttack(state, boss, 'kanaboCleave');
+    state.player.x = 700;
+    step(state, 0.8);
+    expect(state.player.hp).toBe(1000);
+  });
+
+  it('parries Corrupted Charge with a timed heavy strike', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.player.x = 400;
+    state.player.facing = 1;
+    startSamuraiBossAttack(state, boss, 'corruptedCharge');
+    step(state, 0.65);
+    expect(startAttack(state, 'heavy')).toBe(true);
+    if (state.player.attack) state.player.attack.hit = true;
+    step(state, 0.35);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.player.hp).toBe(1000);
+    expect(state.texts.some((text) => text.text.includes('Parried'))).toBe(true);
+  });
+
+  it('launches a grounded player hit by Corrupted Charge', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.player.x = 400;
+    startSamuraiBossAttack(state, boss, 'corruptedCharge');
+    step(state, 1.05);
+    expect(state.player.hp).toBeLessThan(1000);
+    expect(state.player.jump > 0 || state.player.jumpVy > 0).toBe(true);
+  });
+
+  it('targets Shrine Slammer at the player and drops cursed roof debris', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    state.player.x = 420;
+    startSamuraiBossAttack(state, boss, 'shrineSlammer');
+    expect(boss.bossAttack?.targetX).toBe(420);
+    step(state, 0.9);
+    expect(boss.bossAttack?.airHeight).toBeGreaterThan(0);
+    step(state, 0.55);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'roofDebris')).toBe(true);
+  });
+
+  it('runs three sequential Hell-Flame pounds and a pulling Demonic Cyclone', () => {
+    const pounds = setup();
+    const poundBoss = addSamurai(pounds);
+    poundBoss.bossPhase = 2;
+    poundBoss.hp = poundBoss.maxHp * 0.6;
+    startSamuraiBossAttack(pounds, poundBoss, 'hellFlameGroundPound');
+    step(pounds, 0.7);
+    expect(pounds.bossHazards.filter((hazard) => hazard.kind === 'firePillar')).toHaveLength(3);
+    step(pounds, 1.0);
+    expect(poundBoss.bossAttack?.step ?? 3).toBe(3);
+
+    const cyclone = setup();
+    const cycloneBoss = addSamurai(cyclone);
+    cycloneBoss.bossPhase = 2;
+    cycloneBoss.hp = cycloneBoss.maxHp * 0.6;
+    cyclone.player.x = 600;
+    startSamuraiBossAttack(cyclone, cycloneBoss, 'demonicCyclone');
+    step(cyclone, 0.85);
+    expect(cycloneBoss.x).toBeLessThan(650);
+    expect(cyclone.player.x).toBeGreaterThan(600);
+  });
+
+  it('automatically starts the ultimate below 25% HP in phase two', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.2;
+    boss.bossTransition = 0;
+    boss.state = 'chase';
+    step(state, 0.02);
+    expect(boss.bossAttack?.kind).toBe('cataclysmicShatter');
+    expect(boss.bossUltimateUsed).toBe(true);
+  });
+
+  it('highlights safe zones and spares players inside them during the ultimate', () => {
+    const safe = setup();
+    const safeBoss = addSamurai(safe);
+    safeBoss.bossPhase = 2;
+    safeBoss.hp = safeBoss.maxHp * 0.2;
+    safe.player.x = 140;
+    startSamuraiBossAttack(safe, safeBoss, 'cataclysmicShatter');
+    expect(safe.bossHazards.filter((hazard) => hazard.kind === 'safeZone')).toHaveLength(2);
+    step(safe, 2.1);
+    expect(safe.player.hp).toBe(1000);
+    expect(safe.bossHazards.some((hazard) => hazard.kind === 'cursedShockwave')).toBe(true);
+
+    const exposed = setup();
+    const exposedBoss = addSamurai(exposed);
+    exposedBoss.bossPhase = 2;
+    exposedBoss.hp = exposedBoss.maxHp * 0.2;
+    exposed.player.x = 480;
+    startSamuraiBossAttack(exposed, exposedBoss, 'cataclysmicShatter');
+    step(exposed, 2.1);
+    expect(exposed.player.hp).toBeLessThan(1000);
+  });
+});
+
+describe('combat and character identity', () => {
+  it('gives Yuki damage, energy, and slow on a light hit', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state);
+    startAttack(state);
+    step(state, 0.14);
+    expect(enemy.hp).toBeLessThan(100);
+    expect(enemy.slow).toBeGreaterThan(0);
+    expect(state.player.energy).toBeGreaterThan(0);
+  });
+
+  it('gives Ren burn pressure and continues burn damage over time', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state);
+    startAttack(state);
+    step(state, 0.14);
+    const afterSlash = enemy.hp;
+    expect(enemy.burn).toBeGreaterThan(0);
+    step(state, 0.6);
+    expect(enemy.hp).toBeLessThan(afterSlash);
+  });
+
+  it('queues a light attack into the next combo hit', () => {
+    const state = setup();
+    addEnemy(state, 500);
+    startAttack(state);
+    step(state, 0.12);
+    startAttack(state);
+    expect(state.player.queued).toBe(true);
+    step(state, 0.5);
+    expect(state.player.combo).toBeGreaterThanOrEqual(2);
+  });
+
+  it('makes heavy strikes stronger and applies their cooldown', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state, 500);
+    expect(startAttack(state, 'heavy')).toBe(true);
+    step(state, 0.3);
+    expect(enemy.hp).toBeLessThan(500 - 22);
+    expect(state.player.heavyCd).toBeGreaterThan(0);
+  });
+
+  it('runs Glacial Nova as a freezing area burst', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 200);
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 0.32);
+    expect(enemy.hp).toBeLessThan(200);
+    expect(enemy.slow).toBeGreaterThan(0);
+    expect(enemy.freeze).toBeGreaterThan(0);
+    expect(state.player.energy).toBe(0);
+    expect(state.effects.some((effect) => effect.kind === 'glacialNova')).toBe(true);
+  });
+
+  it('runs Solar Inferno as a heavy arena burst with heavy Ignite', () => {
+    const state = setup('ren');
+    const near = addEnemy(state, 500, 360, 1);
+    const far = addEnemy(state, 500, 1100, 0);
+    far.state = 'recover';
+    far.timer = 999;
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 0.32);
+    expect(near.hp).toBeLessThanOrEqual(500 - SOLAR_INFERNO.damage);
+    expect(near.igniteStacks).toBe(3);
+    expect(near.burn).toBeGreaterThan(0);
+    expect(far.hp).toBeLessThan(500);
+    expect(state.player.energy).toBe(0);
+    expect(state.effects.some((effect) => effect.kind === 'solarInferno')).toBe(true);
+  });
+
+  it('does not repeatedly damage one enemy from a single attack', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 500);
+    startAttack(state);
+    step(state, 0.14);
+    const hpAfterHit = enemy.hp;
+    step(state, 0.1);
+    expect(enemy.hp).toBe(hpAfterHit);
+  });
+});
+
+describe('Yuki frost skill kit', () => {
+  it('uses the requested names, keys, cooldowns, and normalized effect atlases', () => {
+    expect(YUKI_SKILLS.frostCrescent).toMatchObject({ name: 'Frost Crescent', key: 'U / 1', cooldown: 3.5 });
+    expect(YUKI_SKILLS.glacialSpire).toMatchObject({ name: 'Glacial Spire', key: 'I / 2', cooldown: 6.5 });
+    expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
+    expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
+    expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
+    expect(Object.keys(SKILL_ATLASES)).toHaveLength(8);
+    Object.values(SKILL_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
+  });
+
+  it('pierces along the crescent lane, chills, and starts its cooldown', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 400, 1);
+    const otherLane = addEnemy(state, 500, 400, 0);
+    otherLane.state = 'recover';
+    otherLane.timer = 999;
+    expect(startSkill(state, 'frostCrescent')).toBe(true);
+    expect(skillCooldown(state, 'frostCrescent')).toBe(3.5);
+    expect(startSkill(state, 'frostCrescent')).toBe(false);
+    step(state, 0.3);
+    expect(enemy.hp).toBeLessThan(500);
+    expect(enemy.slow).toBeGreaterThan(0);
+    expect(otherLane.hp).toBe(500);
+    expect(skillCooldown(state, 'frostCrescent')).toBeLessThan(3.5);
+  });
+
+  it('cascades five spires and freezes a demon only once per cast', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 380, 1);
+    expect(startSkill(state, 'glacialSpire')).toBe(true);
+    expect(skillCooldown(state, 'glacialSpire')).toBe(6.5);
+    step(state, 0.16);
+    const spires = state.effects.filter((effect) => effect.kind === 'glacialSpire');
+    expect(spires).toHaveLength(5);
+    expect(spires.every((effect) => effect.x > state.player.x)).toBe(true);
+    expect(enemy.hp).toBeLessThan(500);
+    expect(enemy.freeze).toBeGreaterThan(0);
+    const hpAfterCascade = enemy.hp;
+    step(state, 0.25);
+    expect(enemy.hp).toBe(hpAfterCascade);
+  });
+
+  it('pulses storm damage around Yuki for three seconds', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 380, 1);
+    expect(startSkill(state, 'blizzardTempest')).toBe(true);
+    expect(skillCooldown(state, 'blizzardTempest')).toBe(9);
+    step(state, 0.12);
+    expect(state.effects.some((effect) => effect.kind === 'blizzardTempest' && effect.duration === 3)).toBe(true);
+    expect(enemy.hp).toBeLessThan(500);
+    const afterFirstPulse = enemy.hp;
+    step(state, 0.65);
+    expect(enemy.hp).toBeLessThan(afterFirstPulse);
+  });
+
+  it('boosts movement while the tempest is active', () => {
+    const normal = setup('yuki');
+    const boosted = setup('yuki');
+    const right: InputState = { ...idleInput, right: true };
+    for (let i = 0; i < 12; i += 1) updateGame(normal, 1 / 60, right);
+    expect(startSkill(boosted, 'blizzardTempest')).toBe(true);
+    step(boosted, 0.1);
+    const startX = boosted.player.x;
+    for (let i = 0; i < 12; i += 1) updateGame(boosted, 1 / 60, right);
+    const normalDistance = normal.player.x - 220;
+    const boostedDistance = boosted.player.x - startX;
+    expect(boostedDistance).toBeGreaterThan(normalDistance + 10);
+  });
+
+  it('requires full Shadow Art for nova and freezes only enemies in its radius', () => {
+    const state = setup('yuki');
+    const near = addEnemy(state, 500, 360, 1);
+    const far = addEnemy(state, 500, 700, 1);
+    state.player.energy = 99;
+    expect(startUltimate(state)).toBe(false);
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 0.32);
+    expect(near.hp).toBeLessThan(500);
+    expect(near.freeze).toBeGreaterThan(0);
+    expect(far.hp).toBe(500);
+    expect(far.freeze).toBe(0);
+    expect(state.player.energy).toBe(0);
+  });
+
+  it('does not give Ren Yuki’s frost skills', () => {
+    const state = setup('ren');
+    addEnemy(state);
+    expect(startSkill(state, 'frostCrescent')).toBe(false);
+    expect(skillCooldown(state, 'frostCrescent')).toBe(0);
+  });
+
+  it('keeps a frozen demon’s wind-up paused', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 340, 1);
+    enemy.state = 'windup';
+    enemy.timer = 0.3;
+    enemy.freeze = 2;
+    step(state, 0.1);
+    expect(enemy.timer).toBe(0.3);
+    expect(state.player.hp).toBe(state.player.maxHp);
+  });
+});
+
+describe('Ren flame skill kit', () => {
+  it('uses the requested names, keys, cooldowns, and four supplied effect atlases', () => {
+    expect(REN_SKILLS.blazingLunge).toMatchObject({ name: 'Blazing Lunge', key: 'U / 1', cooldown: 3 });
+    expect(REN_SKILLS.flameWheel).toMatchObject({ name: 'Flame Wheel', key: 'I / 2', cooldown: 6 });
+    expect(REN_SKILLS.dragonsBreath).toMatchObject({ name: 'Dragon’s Breath', key: 'O / 3', cooldown: 8.5 });
+    expect(SOLAR_INFERNO).toMatchObject({ name: 'Solar Inferno (Shadow Burst)', key: 'E / K' });
+    expect(SKILL_ATLASES.blazingLunge.file).toBe('ren-blazing-lunge-atlas.webp');
+    expect(SKILL_ATLASES.flameWheel.file).toBe('ren-flame-wheel-atlas.webp');
+    expect(SKILL_ATLASES.dragonsBreath.file).toBe('ren-dragons-breath-atlas.webp');
+    expect(SKILL_ATLASES.solarInferno.file).toBe('ren-solar-inferno-atlas.webp');
+  });
+
+  it('makes Ember Slash free, refreshes Ignite, and grants bonus energy on burning demons', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state, 500);
+    enemy.burn = 2;
+    enemy.igniteStacks = 2;
+    state.player.energy = 10;
+    expect(startAttack(state, 'light')).toBe(true);
+    step(state, 0.12);
+    expect(enemy.hp).toBeLessThan(500);
+    expect(enemy.burn).toBeGreaterThan(2);
+    expect(enemy.igniteStacks).toBe(2);
+    expect(state.player.energy).toBe(25);
+    expect(state.player.attack?.kind).toBe('light');
+    expect(startAttack(state, 'light')).toBe(false);
+    expect(state.player.queued).toBe(true);
+    expect(state.player.energy).toBe(25);
+  });
+
+  it('dashes through a piercing lane and applies stackable Ignite', () => {
+    const state = setup('ren');
+    const first = addEnemy(state, 500, 400, 1);
+    const second = addEnemy(state, 500, 520, 1);
+    first.state = 'recover';
+    first.timer = 999;
+    second.state = 'recover';
+    second.timer = 999;
+    first.burn = 3;
+    first.igniteStacks = 1;
+    state.player.x = 300;
+    expect(startSkill(state, 'blazingLunge')).toBe(true);
+    expect(skillCooldown(state, 'blazingLunge')).toBe(3);
+    step(state, 0.7);
+    expect(state.player.x).toBeGreaterThan(300);
+    expect(first.hp).toBeLessThan(500);
+    expect(second.hp).toBeLessThan(500);
+    expect(first.igniteStacks).toBe(2);
+    expect(second.igniteStacks).toBe(1);
+    expect(skillCooldown(state, 'blazingLunge')).toBeLessThan(3);
+  });
+
+  it('leaps in a surrounding wheel, knocks demons back, and leaves a burning trail', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state, 500, 340, 1);
+    expect(startSkill(state, 'flameWheel')).toBe(true);
+    expect(skillCooldown(state, 'flameWheel')).toBe(6);
+    step(state, 0.16);
+    expect(state.player.jump).toBeGreaterThan(0);
+    expect(enemy.x).toBeGreaterThan(340);
+    expect(enemy.hp).toBeLessThan(500);
+    enemy.burn = 0;
+    enemy.igniteStacks = 0;
+    const afterRing = enemy.hp;
+    step(state, 0.5);
+    expect(enemy.hp).toBeLessThan(afterRing);
+    expect(state.effects.some((effect) => effect.kind === 'flameWheel')).toBe(true);
+  });
+
+  it('pulses a serpentine dragon and detonates active Ignite stacks for bonus damage', () => {
+    const burning = setup('ren');
+    const plain = setup('ren');
+    const burningEnemy = addEnemy(burning, 1000, 430, 1);
+    const plainEnemy = addEnemy(plain, 1000, 430, 1);
+    burningEnemy.burn = 5;
+    burningEnemy.igniteStacks = 3;
+    expect(startSkill(burning, 'dragonsBreath')).toBe(true);
+    expect(startSkill(plain, 'dragonsBreath')).toBe(true);
+    expect(skillCooldown(burning, 'dragonsBreath')).toBe(8.5);
+    step(burning, 0.14);
+    step(plain, 0.14);
+    expect(burningEnemy.hp).toBeLessThanOrEqual(plainEnemy.hp - 30);
+    expect(burningEnemy.igniteStacks).toBe(0);
+    expect(burningEnemy.burn).toBe(0);
+    const afterDetonation = burningEnemy.hp;
+    step(burning, 0.35);
+    expect(burningEnemy.hp).toBeLessThan(afterDetonation);
+    expect(burningEnemy.igniteStacks).toBe(0);
+  });
+
+  it('clears Ignite stacks when the burn duration expires', () => {
+    const state = setup('ren');
+    const enemy = addEnemy(state, 500);
+    enemy.burn = 0.05;
+    enemy.igniteStacks = 3;
+    step(state, 0.1);
+    expect(enemy.burn).toBeLessThanOrEqual(0);
+    expect(enemy.igniteStacks).toBe(0);
+  });
+
+  it('requires full energy for Solar Inferno and keeps skill kits character-specific', () => {
+    const ren = setup('ren');
+    expect(startUltimate(ren)).toBe(false);
+    ren.player.energy = 100;
+    expect(startUltimate(ren)).toBe(true);
+    expect(startSkill(ren, 'frostCrescent')).toBe(false);
+    const yuki = setup('yuki');
+    expect(startSkill(yuki, 'blazingLunge')).toBe(false);
+    expect(skillCooldown(yuki, 'blazingLunge')).toBe(0);
+  });
+});
+
+describe('movement, defense, and enemy telegraphs', () => {
+  it('jump leaves the ground', () => {
+    const state = setup();
+    expect(startJump(state)).toBe(true);
+    step(state, 0.1);
+    expect(state.player.jump).toBeGreaterThan(0);
+  });
+
+  it('dash grants invulnerability and a cooldown', () => {
+    const state = setup();
+    const hp = state.player.hp;
+    expect(startDash(state, { ...idleInput, right: true })).toBe(true);
+    hurtPlayer(state, 10);
+    expect(state.player.hp).toBe(hp);
+    expect(state.player.dashCd).toBeGreaterThan(0);
+    state.player.inv = 0;
+    hurtPlayer(state, 10);
+    expect(state.player.hp).toBeLessThan(hp);
+  });
+
+  it('telegraphs an enemy strike before dealing damage', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    enemy.x = 340;
+    enemy.attackCd = 0;
+    updateGame(state, 1 / 60, idleInput);
+    expect(enemy.state).toBe('windup');
+    const hp = state.player.hp;
+    step(state, 0.3);
+    expect(state.player.hp).toBe(hp);
+    step(state, 0.4);
+    expect(state.player.hp).toBeLessThan(hp);
+  });
+});
+
+describe('mode progression and results', () => {
+  it('advances Story at the chapter kill threshold after its boss encounter', () => {
+    const state = setup('yuki', 'story');
+    addEnemy(state, 1);
+    state.bossSpawned = true;
+    state.kills = goalFor('story', 1) - 1;
+    startAttack(state);
+    step(state, 0.14);
+    expect(state.kills).toBe(goalFor('story', 1));
+    expect(state.chapter).toBe(2);
+  });
+
+  it('advances Survival at the wave kill threshold after its boss encounter', () => {
+    const state = setup('ren', 'survival');
+    addEnemy(state, 1);
+    state.bossSpawned = true;
+    state.kills = goalFor('survival', 1) - 1;
+    startAttack(state);
+    step(state, 0.14);
+    expect(state.kills).toBe(goalFor('survival', 1));
+    expect(state.wave).toBe(2);
+  });
+
+  it('clears the campaign after chapter six', () => {
+    const state = setup('yuki', 'story');
+    addEnemy(state, 1);
+    state.chapter = STORY_CHAPTERS;
+    state.bossSpawned = true;
+    state.kills = goalFor('story', STORY_CHAPTERS) - 1;
+    startAttack(state);
+    step(state, 0.14);
+    expect(state.over).toBe(true);
+    expect(state.victory).toBe(true);
+  });
+
+  it('ends a run when vitality reaches zero', () => {
+    const state = setup();
+    state.player.hp = 1;
+    hurtPlayer(state, 10);
+    expect(state.over).toBe(true);
+    expect(state.victory).toBe(false);
+  });
+
+  it('applies damage only to living enemies', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 1);
+    damageEnemy(state, enemy, 10);
+    const kills = state.kills;
+    damageEnemy(state, enemy, 10);
+    expect(state.kills).toBe(kills);
+    expect(enemy.dead).toBe(true);
+  });
+});
