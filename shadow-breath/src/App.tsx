@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { BattleScreen } from './components/BattleScreen';
+import { LoadingScreen } from './components/LoadingScreen';
 import { MainMenu } from './components/MainMenu';
 import { AssetLibrary } from './game/assets';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
@@ -10,7 +11,8 @@ export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
   const [screen, setScreen] = useState<'menu' | 'battle'>('menu');
   const [assetNotice, setAssetNotice] = useState('');
-  const [characterArtReady, setCharacterArtReady] = useState(false);
+  const [allArtReady, setAllArtReady] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
   const assetsRef = useRef<AssetLibrary | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   if (!assetsRef.current) assetsRef.current = new AssetLibrary();
@@ -20,11 +22,16 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void assets.loadCharacters().then(() => {
-      if (active) setCharacterArtReady(true);
+    const startedAt = performance.now();
+    assets.setProgressHandler((loaded, total) => {
+      if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
     void assets.loadAll().then(() => {
-      if (active && assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
+      if (!active) return;
+      if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
+      // Let the loading screen land for a beat even on a fast/cached connection.
+      const wait = Math.max(0, 1100 - (performance.now() - startedAt));
+      window.setTimeout(() => { if (active) setAllArtReady(true); }, wait);
     });
     return () => { active = false; };
   }, [assets]);
@@ -90,12 +97,10 @@ export default function App() {
       </header>
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
-        {screen === 'menu' ? (
-          characterArtReady ? (
-            <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
-          ) : (
-            <div className="menu-loading" role="status">Loading hunter art…</div>
-          )
+        {screen === 'menu' && !allArtReady ? (
+          <LoadingScreen progress={loadProgress} char={save.char} assets={assets} />
+        ) : screen === 'menu' ? (
+          <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
         ) : (
           <BattleScreen char={save.char} mode={save.mode} assets={assets} audio={audio} onExit={exit} onRunEnd={runEnded} />
         )}

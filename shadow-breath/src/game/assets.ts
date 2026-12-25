@@ -23,11 +23,36 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
   return issues;
 }
 
+export type AssetProgressHandler = (loaded: number, total: number) => void;
+
 /** Loads each image independently so a missing asset never prevents fallback rendering. */
 export class AssetLibrary {
   private readonly loaded = new Map<string, HTMLImageElement>();
   private characterLoad: Promise<void> | undefined;
+  private progressHandler: AssetProgressHandler | undefined;
+  private loadedCount = 0;
+  private readonly totalCount: number;
   readonly errors: string[] = [];
+
+  constructor() {
+    this.totalCount = Object.values(ATLASES).length
+      + Object.values(BACKGROUNDS).length
+      + Object.values(DEMON_ATLASES).length
+      + Object.values(BOSS_ATLASES).length
+      + Object.values(SAMURAI_BOSS_ATLASES).length
+      + Object.values(SKILL_ATLASES).length;
+  }
+
+  /** Report (loaded, total) as each asset settles; used by the loading screen. */
+  setProgressHandler(handler: AssetProgressHandler): void {
+    this.progressHandler = handler;
+    handler(this.loadedCount, this.totalCount);
+  }
+
+  private settleOne(): void {
+    this.loadedCount += 1;
+    this.progressHandler?.(this.loadedCount, this.totalCount);
+  }
 
   /** Load available hunter sheets first so menu portraits never wait behind effect art. */
   loadCharacters(): Promise<void> {
@@ -68,10 +93,12 @@ export class AssetLibrary {
           if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
         }
         this.loaded.set(key, image);
+        this.settleOne();
         resolve();
       };
       image.onerror = () => {
         this.errors.push(`${key}: could not load ${file}`);
+        this.settleOne();
         resolve();
       };
       image.src = assetUrl(file);
