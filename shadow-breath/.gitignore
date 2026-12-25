@@ -1,4 +1,4 @@
 node_modules/
-dist/
 .vite/
 *.log
+# dist/ is committed because GitHub Pages serves the static production build.
