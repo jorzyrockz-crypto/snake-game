@@ -427,7 +427,13 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
-    const frame = atlas ? Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount)) : 0;
+    // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
+    // over the full 2.5s zone instead of fading to near-empty in the last quarter.
+    const frame = atlas
+      ? effect.kind === 'spiritBloomBarrage'
+        ? Math.min(11, Math.floor((local / effect.duration) * 12))
+        : Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount))
+      : 0;
     const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
     const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
@@ -455,8 +461,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
     const lumiArrowLift = effect.kind === 'spiritArrow' ? 33
-      : effect.kind === 'tridentShot' || effect.kind === 'astralPierce' ? 40
-        : effect.kind === 'celestialSoulWeaver' ? 48 : 0;
+      : effect.kind === 'astralPierce' ? 27
+        : effect.kind === 'tridentShot' || effect.kind === 'celestialSoulWeaver' ? 40 : 0;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
@@ -464,8 +470,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Align Lumi's ground ring and torso shield with their gameplay anchors:
     // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
     // shield (cell centre) sits at her torso height where she cast it.
-    const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.35
-      : effect.kind === 'faerieWard' ? -size * 0.57
+    const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.32
+      : effect.kind === 'faerieWard' ? -size * 0.52
         : grounded ? -size * 0.12 : -size / 2;
     const fade = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
       ? clamp(Math.min(local * 16, (effect.duration - local) * 10), 0, 1)
