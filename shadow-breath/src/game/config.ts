@@ -16,6 +16,7 @@ import type {
   SkillId,
   StageDefinition,
   AsuraBossAttackKind,
+  DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
@@ -643,6 +644,28 @@ export const ASURA_BOSS_SIZE = 310;
 /** Story Stage 2 boss HP — SB_B02 calibration anchor (450–520 band). Survival wave bosses keep generic stage scaling. */
 export const ASURA_STORY_HP = 480;
 
+/** Boss 3 — Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi'). */
+export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  shadowGlaiveCrescent: { name: 'Shadow-Glaive Crescent', phase: 1, windup: 0.7, duration: 1.6, damage: 14 },
+  draconicMaw: { name: 'Draconic Maw Projection', phase: 1, windup: 0.85, duration: 2.0, damage: 16 },
+  stormGlaiveDive: { name: 'Storm-Glaive Dive', phase: 1, windup: 0.75, duration: 1.9, damage: 18 },
+  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 2.8, damage: 12 },
+  obsidianFangs: { name: 'Obsidian Fang Eruption', phase: 2, windup: 0.8, duration: 2.2, damage: 16 },
+  crescentEclipse: { name: 'Crescent Eclipse: Dragon-Storm Cataclysm', phase: 2, windup: 1.6, duration: 6.2, damage: 16 },
+};
+
+/** Broad wings and tail need a larger frame than the other bosses. */
+export const DRAGON_ONI_BOSS_SIZE = 330;
+
+/** Story Stage 3 boss HP anchor (between Boss 1's 450 and the calibrated Asura 480 band, scaled up one stage). Survival keeps generic scaling. */
+export const DRAGON_ONI_STORY_HP = 540;
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -761,6 +784,16 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  dragononi: {
+    asset: 'boss3DragonOni',
+    file: 'boss-3-dragon-oni-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
   // The original overlord remains the final boss and the safe fallback for unfinished stages.
   overlord: DEMON_ATLASES.overlord,
 };
@@ -796,15 +829,16 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'The trees repeat your last mistake.',
-    bossTitle: 'Demon Overlord',
-    bossThreat: 'Every echo hits twice.',
-    accent: '#5eead4',
+    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'shrine', boss: 'dragononi', artFallback: true,
+    subtitle: 'Beneath a crescent moon, the storm wakes.',
+    bossTitle: 'Dragon-Oni, Warlord of the Cursed Storm',
+    bossThreat: 'Jump the maw surge. Dodge the dive.',
+    accent: '#a78bfa',
     tips: [
-      'Armored demons shrug off light hits — heavy strikes or burn them down.',
-      'Save your Shadow Burst (E/K) for the boss’s final quarter.',
-      'A full Shadow Gauge is wasted potential. Spend it before the boss does.',
+      'Jump (Space) the low Draconic Maw surge, or change lanes — it only hunts one lane.',
+      'Sprint under Dragon-Oni’s Storm-Glaive Dive, then punish his landing — the electrified trail fades fast.',
+      'Heavy-strike (L) the Shadow-Glaive Crescent lunge to parry it and break his assault.',
+      'In the Eclipse, stand between the violet lightning markers and jump the final center shockwave.',
     ],
   },
   {

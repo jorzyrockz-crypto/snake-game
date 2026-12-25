@@ -2,7 +2,7 @@ export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
-export type BossId = 'samurai' | 'inferno' | 'overlord';
+export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'overlord';
 export type BackdropId = 'forest' | 'shrine' | 'infernoFortress';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
@@ -19,7 +19,14 @@ export type AsuraBossAttackKind =
   | 'ashTempest'
   | 'titansShatter'
   | 'thousandArmCataclysm';
-export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind;
+export type DragonOniBossAttackKind =
+  | 'shadowGlaiveCrescent'
+  | 'draconicMaw'
+  | 'stormGlaiveDive'
+  | 'twinVortex'
+  | 'obsidianFangs'
+  | 'crescentEclipse';
+export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
   | 'firePillar'
@@ -32,6 +39,14 @@ export type BossHazardKind =
   | 'bladeWave'
   | 'chainSnare'
   | 'chainSpark'
+  | 'shadowWave'
+  | 'dragonMaw'
+  | 'stormTrail'
+  | 'abyssalVortex'
+  | 'stormOrb'
+  | 'obsidianRing'
+  | 'obsidianSpike'
+  | 'eclipseBolt'
   | 'safeZone';
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
@@ -233,6 +248,8 @@ export interface EnemyStateData {
   bossUltimateUsed?: boolean;
   /** Asura weapon stance (Boss 2); other bosses leave this unset. */
   bossStance?: 'vanguard' | 'siege';
+  /** Dragon-Oni's previous attack kind, for anti-repeat selection. */
+  bossLastKind?: BossAttackKind;
   bossAttack?: BossAttackState;
   x: number;
   lane: number;

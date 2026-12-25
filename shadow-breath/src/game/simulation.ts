@@ -14,6 +14,8 @@ import {
   STAGE_1_TUNING,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
+  DRAGON_ONI_BOSS_SKILLS,
+  DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
@@ -41,6 +43,7 @@ import type {
   InputState,
   RunResult,
   AsuraBossAttackKind,
+  DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
   RunStats,
@@ -440,7 +443,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); }
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -1858,13 +1861,357 @@ function updateAsuraBoss(state: GameState, enemy: EnemyStateData, dt: number): v
   }
 }
 
+
+// ----- Boss 3: Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi') -----
+const DRAGON_ONI_PHASE_ONE_BANDS: DragonOniBossAttackKind[] = ['shadowGlaiveCrescent', 'stormGlaiveDive', 'draconicMaw'];
+const DRAGON_ONI_PHASE_TWO_ROTATION: DragonOniBossAttackKind[] = ['twinVortex', 'obsidianFangs', 'shadowGlaiveCrescent', 'draconicMaw', 'stormGlaiveDive'];
+const DRAGON_ONI_WAVE_DAMAGE = 10;
+const DRAGON_ONI_TRAIL_DAMAGE = 10;
+const DRAGON_ONI_RING_DAMAGE = 12;
+const DRAGON_ONI_ECLIPSE_MAW_DAMAGE = 14;
+const DRAGON_ONI_ECLIPSE_BOLT_DAMAGE = 18;
+
+function isDragonOniBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'dragononi';
+}
+
+function dragonOniPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isDragonOniTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 3;
+}
+
+function checkDragonOniPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isDragonOniBoss(enemy) || enemy.dead || dragonOniPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.4;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.4;
+  state.bossHazards = [];
+  state.banner = 'Cursed Storm Awakening';
+  state.bannerSub = 'Dragon-Oni \u00b7 the storm takes wing';
+  state.bannerTime = 2.2;
+  state.shake = 20;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#c084fc', 36, 230);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'CURSED STORM AWAKENING', '#d8b4fe');
+}
+
+function nextDragonOniKind(enemy: EnemyStateData, distance: number): DragonOniBossAttackKind {
+  if (dragonOniPhase(enemy) === 1) {
+    // Range bands: close = lunge, mid = dive gap-closer, far = maw projection.
+    const band = distance < 240 ? 0 : distance <= 440 ? 1 : 2;
+    let kind = DRAGON_ONI_PHASE_ONE_BANDS[band];
+    if (kind === enemy.bossLastKind) kind = DRAGON_ONI_PHASE_ONE_BANDS[(band + 1) % 3];
+    return kind;
+  }
+  const pool = DRAGON_ONI_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startDragonOniBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: DragonOniBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isDragonOniBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = dragonOniPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextDragonOniKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = DRAGON_ONI_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'crescentEclipse') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  if (kind === 'draconicMaw') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 200, 'Draconic Maw Projection!', '#d8b4fe');
+  }
+  if (kind === 'twinVortex') {
+    floatText(state, enemy.x, groundY(enemy.lane) - 200, 'Twin Abyssal Vortex!', '#c4b5fd');
+  }
+  if (kind === 'crescentEclipse') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Dodge between the lightning lanes \u00b7 jump the final shockwave';
+    state.bannerTime = 2.4;
+  }
+  return true;
+}
+
+function finishDragonOniAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.4;
+  // Landing misses and finished casts are the punish windows.
+  if (kind === 'shadowGlaiveCrescent') enemy.attackCd = randomBetween(1.3, 1.7);
+  else if (kind === 'draconicMaw') enemy.attackCd = randomBetween(1.5, 1.9);
+  else if (kind === 'stormGlaiveDive') enemy.attackCd = randomBetween(1.6, 2.0);
+  else if (kind === 'crescentEclipse') enemy.attackCd = randomBetween(1.2, 1.6);
+  else enemy.attackCd = dragonOniPhase(enemy) === 2 ? randomBetween(0.5, 0.8) : randomBetween(0.9, 1.3);
+}
+
+function dragonMawVolley(state: GameState, startX: number, lane: number, facing: number, damage: number): void {
+  for (let i = 0; i < 5; i += 1) {
+    addBossHazard(state, {
+      kind: 'dragonMaw', x: clamp(startX + facing * (70 + i * 150), 40, GAME_WIDTH - 40),
+      lane, delay: i * 0.13, duration: 0.42, radius: 80, damage, facing,
+    });
+  }
+}
+
+function updateDragonOniAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = DRAGON_ONI_BOSS_SKILLS[attack.kind as DragonOniBossAttackKind];
+  const player = state.player;
+  attack.time += dt;
+
+  // Windup staging: the Eclipse ascends to center stage; the dive and maw hover.
+  if (attack.kind === 'crescentEclipse' && attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+    enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+    attack.airHeight = progress * 150;
+  } else if (attack.kind === 'stormGlaiveDive' && attack.time < attack.windup) {
+    attack.airHeight = clamp(attack.time / attack.windup, 0, 1) * 120;
+  } else if (attack.kind === 'draconicMaw' && attack.time < attack.windup) {
+    attack.airHeight = clamp(attack.time / attack.windup, 0, 1) * 70;
+  }
+  if (attack.time < attack.windup) {
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'shadowGlaiveCrescent') {
+    if (active <= 0.55) {
+      const dx = player.x - enemy.x;
+      enemy.x = clamp(enemy.x + clamp(dx, -400 * dt, 400 * dt), 60, GAME_WIDTH - 60);
+      enemy.lane += clamp(player.lane - enemy.lane, -1.2 * dt, 1.2 * dt);
+    }
+    if (attack.step === 0 && active >= 0.18) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 175 && Math.abs(player.lane - enemy.lane) < 0.8) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 80, groundY(enemy.lane) - 70, '#e879f9', 10, 150);
+      state.shake = Math.max(state.shake, 4);
+    }
+    if (attack.step === 1 && active >= 0.3) {
+      attack.step = 2;
+      for (let i = 0; i < 3; i += 1) {
+        addBossHazard(state, {
+          kind: 'shadowWave', x: clamp(enemy.x + attack.facing * (95 + i * 95), 40, GAME_WIDTH - 40),
+          lane: enemy.lane, delay: i * 0.09, duration: 0.32, radius: 54, damage: DRAGON_ONI_WAVE_DAMAGE, facing: attack.facing,
+        });
+      }
+    }
+  } else if (attack.kind === 'draconicMaw') {
+    attack.airHeight = Math.max(0, 70 - active * 300);
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      dragonMawVolley(state, enemy.x, enemy.lane, attack.facing, definition.damage);
+      burst(state, enemy.x + attack.facing * 60, groundY(enemy.lane) - 70, '#c084fc', 16, 180);
+      state.shake = Math.max(state.shake, 8);
+    }
+  } else if (attack.kind === 'stormGlaiveDive') {
+    const diveDuration = 0.45;
+    if (active < diveDuration) {
+      const progress = clamp(active / diveDuration, 0, 1);
+      enemy.x = clamp(attack.startX + (attack.targetX - attack.startX) * progress, 60, GAME_WIDTH - 60);
+      enemy.lane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+      attack.airHeight = 120 * (1 - progress) * (1 - progress) + 40 * Math.sin(progress * Math.PI);
+    } else {
+      attack.airHeight = 0;
+    }
+    if (attack.step === 0 && active >= diveDuration) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 95 && Math.abs(player.lane - enemy.lane) < 0.65) {
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      addBossHazard(state, {
+        kind: 'stormTrail', x: enemy.x, lane: enemy.lane, delay: 0.05, duration: 1.25,
+        radius: 72, damage: DRAGON_ONI_TRAIL_DAMAGE,
+      });
+      burst(state, enemy.x, groundY(enemy.lane) - 12, '#c084fc', 22, 200);
+      state.shake = 12;
+    }
+  } else if (attack.kind === 'twinVortex') {
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      for (const fraction of [0.33, 0.66]) {
+        addBossHazard(state, {
+          kind: 'abyssalVortex', x: GAME_WIDTH * fraction, lane: attack.targetLane,
+          delay: 0, duration: 1.6, radius: 165, damage: 0, facing: 1, hit: true,
+        });
+      }
+      burst(state, GAME_WIDTH / 3, groundY(attack.targetLane) - 60, '#a78bfa', 18, 170);
+      burst(state, (GAME_WIDTH * 2) / 3, groundY(attack.targetLane) - 60, '#a78bfa', 18, 170);
+    }
+    const volleyTimes = [0.9, 1.5, 2.1];
+    if (attack.step >= 1 && attack.step <= 3 && active >= volleyTimes[attack.step - 1]) {
+      const fromLeft = attack.step % 2 === 1;
+      for (let i = 0; i < 3; i += 1) {
+        addBossHazard(state, {
+          kind: 'stormOrb', x: fromLeft ? 90 + i * 210 : GAME_WIDTH - 90 - i * 210,
+          lane: attack.targetLane, delay: i * 0.16, duration: 0.35, radius: 38,
+          damage: definition.damage, facing: fromLeft ? 1 : -1,
+        });
+      }
+      if (attack.step === 1) {
+        addBossHazard(state, {
+          kind: 'stormOrb', x: clamp(player.x, 50, GAME_WIDTH - 50), lane: player.lane,
+          delay: 0.45, duration: 0.35, radius: 40, damage: definition.damage,
+        });
+      }
+      attack.step += 1;
+    }
+  } else if (attack.kind === 'obsidianFangs') {
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: enemy.x, lane: enemy.lane, delay: 0, duration: 0.45,
+        radius: 195, damage: DRAGON_ONI_RING_DAMAGE,
+      });
+      const placed: number[] = [];
+      for (const offset of [-420, -280, -140, 140, 280, 420]) {
+        const spikeX = clamp(enemy.x + offset, 50, GAME_WIDTH - 50);
+        if (placed.some((placedX) => Math.abs(placedX - spikeX) < 60)) continue;
+        placed.push(spikeX);
+        addBossHazard(state, {
+          kind: 'obsidianSpike', x: spikeX, lane: enemy.lane, delay: 0.85, duration: 0.5,
+          radius: 56, damage: definition.damage,
+        });
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 12, '#f43f5e', 24, 200);
+      state.shake = 14;
+    }
+  } else if (attack.kind === 'crescentEclipse') {
+    if (attack.step === 0 && active >= 0.2) {
+      attack.step = 1;
+      const laneB = attack.targetLane === 1 ? 0 : 1;
+      const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
+      dragonMawVolley(state, GAME_WIDTH / 2, attack.targetLane, dir, DRAGON_ONI_ECLIPSE_MAW_DAMAGE);
+      dragonMawVolley(state, GAME_WIDTH / 2, laneB, dir, DRAGON_ONI_ECLIPSE_MAW_DAMAGE);
+      state.shake = Math.max(state.shake, 10);
+    }
+    if (attack.step === 1 && active >= 1.5) {
+      attack.step = 2;
+      [-170, 0, 170].forEach((offset, index) => {
+        addBossHazard(state, {
+          kind: 'eclipseBolt', x: clamp(attack.targetX + offset, 50, GAME_WIDTH - 50),
+          lane: attack.targetLane, delay: index * 0.35, duration: 0.42, radius: 48,
+          damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+        });
+      });
+    }
+    if (attack.step === 2 && active >= 3.0) {
+      attack.step = 3;
+      [-140, 140].forEach((offset, index) => {
+        addBossHazard(state, {
+          kind: 'eclipseBolt', x: clamp(player.x + offset, 50, GAME_WIDTH - 50),
+          lane: player.lane, delay: index * 0.3, duration: 0.42, radius: 48,
+          damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+        });
+      });
+    }
+    if (attack.step === 3 && active >= 4.1) {
+      attack.step = 4;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: GAME_WIDTH / 2, lane: 1, delay: 0, duration: 0.5,
+        radius: 235, damage: DRAGON_ONI_ECLIPSE_BOLT_DAMAGE,
+      });
+      for (const offset of [-150, 150]) {
+        addBossHazard(state, {
+          kind: 'obsidianSpike', x: GAME_WIDTH / 2 + offset, lane: 1, delay: 0.7,
+          duration: 0.5, radius: 56, damage: 16,
+        });
+      }
+      state.shake = 18;
+    }
+    if (active >= 4.1) attack.airHeight = Math.max(0, 150 - (active - 4.1) * 500);
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishDragonOniAttack(enemy);
+}
+
+function updateDragonOniBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateDragonOniAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (dragonOniPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startDragonOniBossAttack(state, enemy, 'crescentEclipse')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  const upcoming = nextDragonOniKind(enemy, distance);
+  // Lunges and fang eruptions need their range first; ranged skills open from afar.
+  const needsClose = upcoming === 'shadowGlaiveCrescent' || upcoming === 'obsidianFangs';
+  if (distance > 175 || (needsClose && (distance > 300 || Math.abs(laneDifference) > 0.9))) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startDragonOniBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startDragonOniBossAttack(state, enemy);
+  }
+}
+
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
   // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
   // Tall fire pillars, the boss's body attacks, and the cursed shockwave still connect.
-  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris' || hazard.kind === 'lavaPuddle')) return false;
-  // Asura's waist-high chains, blade waves, and lava sit low enough to jump (a full jump apex is ~60px).
-  if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle') && player.jump > ASURA_JUMP_CLEAR) return false;
+  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris' || hazard.kind === 'lavaPuddle' || hazard.kind === 'stormTrail')) return false;
+  // Low hazards (Asura's chains/blade waves/lava, Dragon-Oni's waves, maw surges, orbs, rings, and fangs)
+  // sit low enough to jump (a full jump apex is ~60px). Tall bolts still connect.
+  if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle'
+    || hazard.kind === 'shadowWave' || hazard.kind === 'dragonMaw' || hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb'
+    || hazard.kind === 'obsidianRing' || hazard.kind === 'obsidianSpike') && player.jump > ASURA_JUMP_CLEAR) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
@@ -1879,12 +2226,21 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
 function updateBossHazards(state: GameState, dt: number): void {
   state.bossHazards.forEach((hazard) => {
     hazard.time += dt;
+    // Dragon-Oni's twin vortexes drag a grounded hunter toward their hearts.
+    if (hazard.kind === 'abyssalVortex' && hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration) {
+      const player = state.player;
+      const dx = hazard.x - player.x;
+      if (Math.abs(player.lane - hazard.lane) <= 0.72 && player.jump <= ASURA_JUMP_CLEAR && Math.abs(dx) < hazard.radius) {
+        player.x = clamp(player.x + Math.sign(dx) * 150 * dt, 50, GAME_WIDTH - 50);
+      }
+    }
     if (!hazard.hit && hazard.damage > 0 && hazard.time >= hazard.delay) {
       hazard.hit = true;
       if (bossHazardHitsPlayer(state, hazard)) {
         damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
+        || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
         ? '#c084fc' : '#fb7185';
       burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
     }
@@ -1960,6 +2316,17 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     if (isAsuraTuned(state)) {
       enemy.hp = ASURA_STORY_HP;
       enemy.maxHp = ASURA_STORY_HP;
+    }
+  }
+  if (bossId === 'dragononi') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.speed = 58;
+    if (isDragonOniTuned(state)) {
+      enemy.hp = DRAGON_ONI_STORY_HP;
+      enemy.maxHp = DRAGON_ONI_STORY_HP;
     }
   }
   state.nextEnemyId += 1;
@@ -2094,6 +2461,10 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if (isAsuraBoss(enemy)) {
       updateAsuraBoss(state, enemy, dt);
+      return;
+    }
+    if (isDragonOniBoss(enemy)) {
+      updateDragonOniBoss(state, enemy, dt);
       return;
     }
 

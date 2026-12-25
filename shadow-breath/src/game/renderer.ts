@@ -11,6 +11,8 @@ import {
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
+  DRAGON_ONI_BOSS_SIZE,
+  DRAGON_ONI_BOSS_SKILLS,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
   SAMURAI_BOSS_SIZE,
@@ -30,6 +32,7 @@ import type {
   EnemyKind,
   GameState,
   AsuraBossAttackKind,
+  DragonOniBossAttackKind,
   BossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
@@ -1004,7 +1007,8 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const pulse = 0.5 + Math.sin(hazard.time * 18) * 0.5;
     ctx.save();
     ctx.globalAlpha = 0.35 + pulse * 0.35;
-    ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c' : '#fb7185';
+    ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c'
+      : (hazard.kind === 'eclipseBolt' || hazard.kind === 'abyssalVortex' || hazard.kind === 'obsidianSpike' || hazard.kind === 'dragonMaw' || hazard.kind === 'shadowWave') ? '#c084fc' : '#fb7185';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(hazard.x, y, hazard.radius, Math.max(12, hazard.radius * 0.22), 0, 0, Math.PI * 2);
@@ -1139,6 +1143,194 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.quadraticCurveTo(hazard.radius * 0.2, -height * 0.1, -hazard.radius * 0.75, 0);
     ctx.closePath();
     ctx.fill();
+  } else if (hazard.kind === 'shadowWave') {
+    const height = 95 * (1 - progress * 0.25);
+    ctx.globalAlpha = 1 - progress * 0.45;
+    ctx.translate(hazard.x, y);
+    ctx.scale(hazard.facing ?? 1, 1);
+    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
+    gradient.addColorStop(0, 'rgba(190,24,93,.95)');
+    gradient.addColorStop(0.55, 'rgba(192,38,211,.85)');
+    gradient.addColorStop(1, 'rgba(192,38,211,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 0.8, 0);
+    ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.75, hazard.radius * 0.6, -height);
+    ctx.quadraticCurveTo(hazard.radius * 0.1, -height * 0.4, hazard.radius * 0.2, -height * 0.12);
+    ctx.quadraticCurveTo(-hazard.radius * 0.3, -height * 0.2, -hazard.radius * 0.8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(30,10,40,.5)';
+    ctx.beginPath(); ctx.ellipse(0, 2, hazard.radius, 9, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'dragonMaw') {
+    ctx.globalAlpha = 1 - progress * 0.3;
+    ctx.translate(hazard.x, y - 48);
+    ctx.scale(hazard.facing ?? 1, 1);
+    const body = ctx.createLinearGradient(-110, 0, 90, 0);
+    body.addColorStop(0, 'rgba(76,29,149,0)');
+    body.addColorStop(0.45, 'rgba(147,51,234,.75)');
+    body.addColorStop(0.8, 'rgba(219,39,119,.95)');
+    body.addColorStop(1, 'rgba(251,113,133,.95)');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(-115, -6);
+    ctx.quadraticCurveTo(-20, -38, 62, -26);
+    ctx.quadraticCurveTo(96, -18, 98, -4);
+    ctx.lineTo(74, 2);
+    ctx.lineTo(94, 10);
+    ctx.quadraticCurveTo(70, 30, 10, 26);
+    ctx.quadraticCurveTo(-60, 20, -115, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fdf4ff';
+    ctx.shadowColor = '#e879f9';
+    ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(58, -12, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,237,213,.9)';
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(66 + i * 8, -2);
+      ctx.lineTo(70 + i * 8, 9);
+      ctx.lineTo(74 + i * 8, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (hazard.kind === 'stormTrail') {
+    ctx.globalAlpha = 1 - progress * 0.3;
+    ctx.fillStyle = 'rgba(46,16,101,.85)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(139,92,246,.8)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y - 2, hazard.radius * 0.8, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ddd6fe';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 8;
+    for (let i = 0; i < 4; i += 1) {
+      const sx = hazard.x - hazard.radius * 0.6 + i * hazard.radius * 0.4;
+      const flicker = Math.abs(Math.sin(hazard.time * 17 + i * 2.4 + hazard.x));
+      ctx.beginPath();
+      ctx.moveTo(sx, y - 2);
+      ctx.lineTo(sx + 8, y - 10 - flicker * 12);
+      ctx.lineTo(sx - 5, y - 16 - flicker * 10);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+  } else if (hazard.kind === 'abyssalVortex') {
+    ctx.globalAlpha = 0.85;
+    ctx.translate(hazard.x, y);
+    const cone = ctx.createLinearGradient(0, 0, 0, -120);
+    cone.addColorStop(0, 'rgba(76,29,149,.75)');
+    cone.addColorStop(1, 'rgba(76,29,149,.15)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 0.8, 0);
+    ctx.lineTo(-26, -118);
+    ctx.lineTo(26, -118);
+    ctx.lineTo(hazard.radius * 0.8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 10;
+    for (let arm = 0; arm < 3; arm += 1) {
+      const spin = hazard.time * 7 + arm * ((Math.PI * 2) / 3);
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i += 1) {
+        const t = i / 10;
+        const angle = spin + t * 4.2;
+        const rr = 8 + t * (hazard.radius * 0.62);
+        const px = Math.cos(angle) * rr;
+        const py = -8 - t * 96;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fdf4ff';
+    ctx.beginPath(); ctx.arc(0, -10, 6 + Math.sin(hazard.time * 9) * 1.5, 0, Math.PI * 2); ctx.fill();
+  } else if (hazard.kind === 'stormOrb') {
+    ctx.globalAlpha = 1 - progress * 0.35;
+    ctx.translate(hazard.x, y - 56);
+    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.5);
+    halo.addColorStop(0, 'rgba(253,244,255,.95)');
+    halo.addColorStop(0.35, 'rgba(192,132,252,.8)');
+    halo.addColorStop(1, 'rgba(168,85,247,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e9d5ff';
+    ctx.lineWidth = 2.5;
+    for (let arm = 0; arm < 2; arm += 1) {
+      const a0 = hazard.time * 8 + arm * Math.PI;
+      ctx.beginPath();
+      ctx.arc(0, 0, hazard.radius * 0.85, a0, a0 + 2.1);
+      ctx.stroke();
+    }
+  } else if (hazard.kind === 'obsidianRing') {
+    ctx.globalAlpha = 1 - progress * 0.6;
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 6;
+    ctx.shadowColor = '#e11d48';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.ellipse(hazard.x, y, hazard.radius * (0.2 + progress * 0.8), 12 + progress * 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#881337';
+    for (let i = 0; i < 7; i += 1) {
+      const sx = hazard.x + (i / 6 - 0.5) * hazard.radius * 1.7 * (0.3 + progress * 0.7);
+      ctx.beginPath();
+      ctx.moveTo(sx - 7, y);
+      ctx.lineTo(sx, y - 16 - (i % 3) * 7);
+      ctx.lineTo(sx + 7, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (hazard.kind === 'obsidianSpike') {
+    const rise = Math.sin(progress * Math.PI);
+    ctx.globalAlpha = 1 - progress * 0.25;
+    ctx.fillStyle = 'rgba(20,8,26,.9)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1424';
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    for (const [offset, heightScale] of [[-0.45, 0.62], [0, 1], [0.45, 0.72]] as const) {
+      const bx = hazard.x + offset * hazard.radius;
+      const spikeH = 105 * heightScale * rise;
+      ctx.beginPath();
+      ctx.moveTo(bx - 17, y);
+      ctx.lineTo(bx - 5, y - spikeH * 0.55);
+      ctx.lineTo(bx + 2, y - spikeH);
+      ctx.lineTo(bx + 10, y - spikeH * 0.5);
+      ctx.lineTo(bx + 16, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (hazard.kind === 'eclipseBolt') {
+    ctx.globalAlpha = 1 - progress * 0.45;
+    const topY = y - 280;
+    const seed = hazard.x * 0.37;
+    const boltPath = (): void => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
+        const px = hazard.x + Math.sin(seed + t * 21 + hazard.time * 30) * 16 * (1 - t);
+        const py = topY + (y - topY) * t;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+    };
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 9;
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 16;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.strokeStyle = '#fdf4ff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); boltPath(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(192,132,252,.5)';
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
   } else if (hazard.kind === 'cursedShockwave') {
     ctx.globalAlpha = (1 - progress) * 0.85;
     ctx.strokeStyle = '#c084fc';
@@ -1248,11 +1440,83 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
   ctx.restore();
 }
 
+
+function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  ctx.save();
+  const laneStrip = (x1: number, x2: number, lane: number): void => {
+    const y = groundY(lane);
+    const cx = (x1 + x2) / 2;
+    const rx = Math.max(24, Math.abs(x2 - x1) / 2);
+    ctx.globalAlpha = 0.22 + progress * 0.35;
+    ctx.fillStyle = 'rgba(192,132,252,.16)';
+    ctx.beginPath();
+    ctx.ellipse(cx, y, rx, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.5 + progress * 0.45;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(cx, y, rx, 20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  const groundMarker = (x: number, lane: number, radius: number): void => {
+    const y = groundY(lane);
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.fillStyle = 'rgba(232,121,249,.14)';
+    ctx.fill();
+  };
+
+  if (attack.kind === 'shadowGlaiveCrescent') {
+    laneStrip(enemy.x, clamp(enemy.x + attack.facing * 300, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'draconicMaw') {
+    laneStrip(enemy.x + attack.facing * 40, clamp(enemy.x + attack.facing * 750, 40, GAME_WIDTH - 40), enemy.lane);
+  } else if (attack.kind === 'stormGlaiveDive') {
+    const pulse = 0.55 + Math.sin(elapsed * 14) * 0.3;
+    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 9]);
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, groundY(enemy.lane) - 120);
+    ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = pulse;
+    groundMarker(attack.targetX, attack.targetLane, 72);
+  } else if (attack.kind === 'twinVortex') {
+    groundMarker(GAME_WIDTH / 3, attack.targetLane, 165);
+    groundMarker((GAME_WIDTH * 2) / 3, attack.targetLane, 165);
+  } else if (attack.kind === 'obsidianFangs') {
+    groundMarker(enemy.x, enemy.lane, 195);
+    for (const offset of [-420, -280, -140, 140, 280, 420]) {
+      groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+    }
+  } else if (attack.kind === 'crescentEclipse') {
+    const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
+    laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane);
+    laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane === 1 ? 0 : 1);
+    groundMarker(GAME_WIDTH / 2, 1, 235);
+    for (const offset of [-170, 0, 170]) {
+      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+    }
+  }
+  ctx.restore();
+}
+
 function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
     if (enemy.kind !== 'boss' || !attack) return;
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
+    if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId !== 'samurai') return;
     const progress = clamp(attack.time / attack.windup, 0, 1);
     ctx.save();
@@ -1364,6 +1628,26 @@ function drawDemonicFlames(ctx: CanvasRenderingContext2D, size: number, elapsed:
 }
 
 /** Asura's white-hot war flames, lit once the shackles shatter in phase 2. */
+function drawDragonOniStormArcs(ctx: CanvasRenderingContext2D, size: number, elapsed: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#a855f7';
+  ctx.shadowBlur = 12;
+  const arc = (x: number, y: number, seed: number): void => {
+    const reach = (0.5 + 0.5 * Math.sin(elapsed * 11 + seed * 7.3)) * 46 + 12;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(elapsed * 23 + seed) * 14, y - reach * 0.55);
+    ctx.lineTo(x + Math.cos(elapsed * 19 + seed * 2) * 20, y - reach);
+    ctx.stroke();
+  };
+  arc(-size * 0.3, -size * 0.62, 1);
+  arc(size * 0.28, -size * 0.66, 2);
+  arc(size * 0.05, -size * 0.8, 3);
+  ctx.restore();
+}
+
 function drawAsuraFlames(ctx: CanvasRenderingContext2D, size: number, elapsed: number): void {
   ctx.save();
   ctx.shadowColor = '#fb923c';
@@ -1482,16 +1766,20 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
 }
 
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno') && enemy.bossAttack);
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
   const isAsura = boss.bossId === 'inferno';
-  const name = isAsura
-    ? ASURA_BOSS_SKILLS[boss.bossAttack.kind as AsuraBossAttackKind].name
-    : SAMURAI_BOSS_SKILLS[boss.bossAttack.kind as SamuraiBossAttackKind].name;
+  const isDragonOni = boss.bossId === 'dragononi';
+  const name = isDragonOni
+    ? DRAGON_ONI_BOSS_SKILLS[boss.bossAttack.kind as DragonOniBossAttackKind].name
+    : isAsura
+      ? ASURA_BOSS_SKILLS[boss.bossAttack.kind as AsuraBossAttackKind].name
+      : SAMURAI_BOSS_SKILLS[boss.bossAttack.kind as SamuraiBossAttackKind].name;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 13px system-ui';
   ctx.fillStyle = boss.bossPhase === 2 ? (isAsura ? '#ffd9a8' : '#d8b4fe') : '#fecdd3';
+  if (isDragonOni) ctx.fillStyle = boss.bossPhase === 2 ? '#e9d5ff' : '#f5d0fe';
   ctx.fillText(name.toUpperCase(), GAME_WIDTH / 2, 126);
   const hints: Partial<Record<BossAttackKind, string>> = {
     corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
@@ -1502,11 +1790,17 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
     ashTempest: 'JUMP OR DASH OVER THE WHEEL',
     titansShatter: 'KEEP MOVING · GUARDED FROM THE FRONT',
     thousandArmCataclysm: 'JUMP THE WAVES · FLEE THE CENTER CLAP',
+    shadowGlaiveCrescent: 'HEAVY: PARRY THE LUNGE · JUMP THE WAVE',
+    draconicMaw: 'JUMP THE DRAGON SURGE · CHANGE LANES',
+    stormGlaiveDive: 'SPRINT UNDER THE DIVE · PUNISH THE LANDING',
+    twinVortex: 'DASH FROM THE PULL · WEAVE THE ORBS',
+    obsidianFangs: 'JUMP THE RING · AIRBORNE OVER THE FANGS',
+    crescentEclipse: 'DODGE BETWEEN THE BOLTS · JUMP THE FINAL SHOCKWAVE',
   };
   const hint = hints[boss.bossAttack.kind];
   if (hint) {
     ctx.font = '11px system-ui';
-    ctx.fillStyle = isAsura ? '#ffedd5' : '#e9d5ff';
+    ctx.fillStyle = isDragonOni ? '#f3e8ff' : isAsura ? '#ffedd5' : '#e9d5ff';
     ctx.fillText(hint, GAME_WIDTH / 2, 145);
   }
   ctx.restore();
@@ -1574,7 +1868,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
   const atlas = boss ? BOSS_ATLASES[enemy.bossId ?? 'overlord'] : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : config.size;
+  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -1599,6 +1893,21 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     } else if (enemy.state === 'recover') { row = 3; frame = 2; }
     else if (enemy.state === 'windup') { row = 1; frame = 0; }
     else { row = 0; frame = [2, 0, 2, 1][Math.floor(state.elapsed * 2.5) % 4]; }
+  }
+  // Dragon-Oni's sheet rows are semantic: stance · lunge · draconic air · storm (phase 2).
+  if (boss && enemy.bossId === 'dragononi' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    if (atk) {
+      const atkActive = atk.time - atk.windup;
+      if (atk.kind === 'shadowGlaiveCrescent') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'draconicMaw') { row = 2; frame = atkActive < 0 ? 0 : 1; }
+      else if (atk.kind === 'stormGlaiveDive') { row = 2; frame = atkActive < 0 ? 2 : 3; }
+      else if (atk.kind === 'twinVortex') { row = 3; frame = 1; }
+      else if (atk.kind === 'obsidianFangs') { if (atkActive < 0) { row = 0; frame = 1; } else { row = 3; frame = 0; } }
+      else if (atk.kind === 'crescentEclipse') { row = 3; frame = atkActive < 4.1 ? 2 : 0; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+    else if (enemy.state === 'windup') { row = 0; frame = 1; }
+    else { row = 0; frame = [0, 2, 1, 3][Math.floor(state.elapsed * 2.2) % 4]; }
   }
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
 
@@ -1686,6 +1995,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   if (boss && enemy.bossId === 'inferno' && (enemy.bossPhase ?? 1) === 2) {
     drawAsuraFlames(ctx, size, state.elapsed);
+  }
+  if (boss && enemy.bossId === 'dragononi' && (enemy.bossPhase ?? 1) === 2) {
+    drawDragonOniStormArcs(ctx, size, state.elapsed);
   }
   ctx.globalAlpha = 1;
   ctx.restore();

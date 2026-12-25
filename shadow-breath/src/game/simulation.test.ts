@@ -4,6 +4,7 @@ import {
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
   ASURA_STORY_HP,
+  DRAGON_ONI_STORY_HP,
   ATLASES,
   BACKGROUNDS,
   BOSS_ATLASES,
@@ -43,6 +44,7 @@ import {
   startUltimate,
   skillCooldown,
   startAsuraBossAttack,
+  startDragonOniBossAttack,
   startSamuraiBossAttack,
   updateGame,
 } from './simulation';
@@ -1243,5 +1245,174 @@ describe('run statistics (results screen)', () => {
     expect(state.enemies).toHaveLength(0);
     expect(state.stats.levelAtStart).toBe(4);
     expect(state.stats.clearTime).toBe(0);
+  });
+});
+
+function addDragonOni(state: GameState): EnemyStateData {
+  state.chapter = 3;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
+  it('spawns for Story stage 3 with calibrated HP and speed', () => {
+    const state = setup();
+    state.chapter = 3;
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+    expect(boss.bossId).toBe('dragononi');
+    expect(boss.maxHp).toBe(DRAGON_ONI_STORY_HP);
+    expect(boss.bossPhase).toBe(1);
+    expect(boss.speed).toBe(58);
+  });
+
+  it('picks phase-one attacks by range band without repeating', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    const attackKind = () => boss.bossAttack?.kind;
+    const pick = () => {
+      boss.bossAttack = undefined;
+      boss.bossLastKind = undefined;
+      expect(startDragonOniBossAttack(state, boss)).toBe(true);
+      return attackKind();
+    };
+    state.player.x = 600; // point blank → crescent lunge
+    expect(pick()).toBe('shadowGlaiveCrescent');
+    state.player.x = 350; // mid range → dive gap-closer
+    expect(pick()).toBe('stormGlaiveDive');
+    state.player.x = 100; // far → maw projection
+    expect(pick()).toBe('draconicMaw');
+
+    // Anti-repeat: far again right after a maw picks the next band instead.
+    boss.bossAttack = undefined;
+    expect(startDragonOniBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).not.toBe('draconicMaw');
+  });
+
+  it('rejects phase-mismatched attack requests', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(false);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'draconicMaw')).toBe(false);
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(true);
+  });
+
+  it('awakens the Cursed Storm at 50% HP and enters punishable recovery', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    damageEnemy(state, boss, boss.maxHp * 0.5);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Cursed Storm Awakening');
+  });
+
+  it('lunges with Shadow-Glaive Crescent and lays shadow waves', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'shadowGlaiveCrescent')).toBe(true);
+    step(state, 1.05); // windup 0.7 + active 0.35
+    expect(boss.x).toBeLessThan(650 - 60); // closed distance during the lunge
+    const waves = state.bossHazards.filter((hazard) => hazard.kind === 'shadowWave');
+    expect(waves.length).toBeGreaterThanOrEqual(3);
+    expect(waves.every((hazard) => hazard.lane === boss.lane)).toBe(true);
+  });
+
+  it('surges the Draconic Maw across his lane in staggered waves', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    expect(startDragonOniBossAttack(state, boss, 'draconicMaw')).toBe(true);
+    step(state, 0.95);
+    const surges = state.bossHazards.filter((hazard) => hazard.kind === 'dragonMaw');
+    expect(surges.length).toBe(5);
+    expect(surges.every((hazard) => hazard.lane === boss.lane && hazard.damage === 16)).toBe(true);
+    const delays = surges.map((hazard) => hazard.delay);
+    expect(delays).toEqual([...delays].sort((a, b) => a - b));
+  });
+
+  it('dives to the marked position and electrifies the landing', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    state.player.x = 320;
+    expect(startDragonOniBossAttack(state, boss, 'stormGlaiveDive')).toBe(true);
+    step(state, 1.3); // windup 0.75 + dive 0.45 + margin
+    expect(Math.abs(boss.x - 320)).toBeLessThan(35);
+    expect(boss.bossAttack?.airHeight ?? 0).toBe(0);
+    const trail = state.bossHazards.filter((hazard) => hazard.kind === 'stormTrail');
+    expect(trail.length).toBeGreaterThanOrEqual(1);
+    expect(trail[0].lane).toBe(boss.lane);
+  });
+
+  it('Twin Abyssal Vortex pulls a grounded hunter inward before orb volleys', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'twinVortex')).toBe(true);
+    step(state, 0.95);
+    const vortices = state.bossHazards.filter((hazard) => hazard.kind === 'abyssalVortex');
+    expect(vortices).toHaveLength(2);
+    expect(vortices.every((hazard) => hazard.damage === 0)).toBe(true);
+
+    state.player.x = 430;
+    state.player.lane = 1;
+    state.player.jump = 0;
+    state.player.jumpVy = 0;
+    step(state, 0.4);
+    expect(state.player.x).toBeLessThan(400); // dragged toward the 316px vortex
+
+    step(state, 0.6);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'stormOrb')).toBe(true);
+  });
+
+  it('Obsidian Fang Eruption rings immediately and telegraphs spikes with a fuse', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    expect(startDragonOniBossAttack(state, boss, 'obsidianFangs')).toBe(true);
+    step(state, 0.9);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'obsidianRing')).toBe(true);
+    const spikes = state.bossHazards.filter((hazard) => hazard.kind === 'obsidianSpike');
+    expect(spikes.length).toBeGreaterThanOrEqual(4);
+    expect(spikes.every((hazard) => hazard.delay === 0.85 && hazard.damage === 16)).toBe(true);
+  });
+
+  it('Crescent Eclipse ascends, strikes lightning lanes, then crashes at center — once', () => {
+    const state = setup();
+    const boss = addDragonOni(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.2;
+    expect(startDragonOniBossAttack(state, boss, 'crescentEclipse')).toBe(true);
+    expect(boss.bossUltimateUsed).toBe(true);
+    step(state, 0.8);
+    expect(boss.bossAttack?.airHeight ?? 0).toBeGreaterThan(40); // ascending during windup
+    step(state, 2.4); // total 3.2s: past the first bolt volley (active 1.5)
+    const bolts = state.bossHazards.filter((hazard) => hazard.kind === 'eclipseBolt');
+    expect(bolts.length).toBeGreaterThanOrEqual(3);
+    step(state, 2.65); // total 5.85s: just past the active-4.1 center crash
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'obsidianRing')).toBe(true);
+    boss.bossAttack = undefined;
+    expect(startDragonOniBossAttack(state, boss, 'crescentEclipse')).toBe(false);
   });
 });
