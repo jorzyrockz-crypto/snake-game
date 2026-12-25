@@ -6,6 +6,7 @@ import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { HUD } from './HUD';
+import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
@@ -39,6 +40,8 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const [result, setResult] = useState<RunResult | null>(null);
   const [toast, setToast] = useState('');
   const [touchMode, setTouchMode] = useState(hasTouchInput);
+  const touchModeRef = useRef(touchMode);
+  const snapshotRef = useRef(snapshot);
   const [pendingStage, setPendingStage] = useState<number | null>(null);
   const prevStageRef = useRef(1);
   const pendingRef = useRef(false);
@@ -55,7 +58,11 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
 
   useEffect(() => {
     const coarsePointer = window.matchMedia('(any-pointer: coarse)');
-    const updateTouchMode = () => setTouchMode(hasTouchInput());
+    const updateTouchMode = () => {
+      const next = hasTouchInput();
+      touchModeRef.current = next;
+      setTouchMode(next);
+    };
     updateTouchMode();
     coarsePointer.addEventListener('change', updateTouchMode);
     window.addEventListener('touchstart', updateTouchMode, { passive: true });
@@ -68,16 +75,42 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   useEffect(() => {
     const app = document.getElementById('app');
     app?.classList.toggle('battle-touch-mode', touchMode);
-    return () => app?.classList.remove('battle-touch-mode');
+    document.body.classList.toggle('battle-touch-active', touchMode);
+    return () => {
+      app?.classList.remove('battle-touch-mode');
+      document.body.classList.remove('battle-touch-active');
+    };
   }, [touchMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const runtime = new GameRuntime(canvas, char, mode, assets, audio, {
-      onHud: setSnapshot,
+      onHud: (nextSnapshot) => {
+        if (!touchModeRef.current) {
+          snapshotRef.current = nextSnapshot;
+          setSnapshot(nextSnapshot);
+          return;
+        }
+        // Touch mode keeps fast values out of React. Stage and clear state
+        // still drive the loading and results screens.
+        const current = snapshotRef.current;
+        if (current.char === nextSnapshot.char
+          && current.mode === nextSnapshot.mode
+          && current.stage === nextSnapshot.stage
+          && current.stageCleared === nextSnapshot.stageCleared) return;
+        snapshotRef.current = nextSnapshot;
+        setSnapshot(nextSnapshot);
+      },
       onPause: setPaused,
       onResult: (nextResult) => {
+        // Capture the final values for the results report before the runtime
+        // continues its slow HUD notifications.
+        if (runtimeRef.current) {
+          const finalSnapshot = hudForState(runtimeRef.current.state);
+          snapshotRef.current = finalSnapshot;
+          setSnapshot(finalSnapshot);
+        }
         setResult(nextResult);
         setPaused(false);
         onRunEnd(nextResult);
@@ -139,7 +172,15 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const replayStage = () => {
     setResult(null);
     setToast('');
-    runtimeRef.current?.restartStage();
+    const runtime = runtimeRef.current;
+    runtime?.restartStage();
+    if (runtime) {
+      // A defeat retry has the same stage/clear flags as the finished run,
+      // so refresh the report snapshot explicitly.
+      const nextSnapshot = hudForState(runtime.state);
+      snapshotRef.current = nextSnapshot;
+      setSnapshot(nextSnapshot);
+    }
   };
 
   const nextStage = () => {
@@ -150,16 +191,30 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
 
   return (
     <section className={`screen battle-screen${touchMode ? ' touch-mode' : ''}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
-      <div className="battle-top">
-        <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
-        <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result || snapshot.stageCleared}>{paused ? 'Resume' : 'Pause'}</button>
-      </div>
+      {!touchMode && (
+        <div className="battle-top">
+          <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
+          <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result || snapshot.stageCleared}>{paused ? 'Resume' : 'Pause'}</button>
+        </div>
+      )}
       <HUD snapshot={snapshot} />
       <div className="canvas-shell">
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
+        {touchMode && (
+          <MobileHUD
+            snapshot={snapshot}
+            assets={assets}
+            runtimeRef={runtimeRef}
+            paused={paused}
+            disabled={!!result || snapshot.stageCleared}
+            onPause={() => runtimeRef.current?.togglePause()}
+          />
+        )}
         <TouchControls
           char={char}
+          active={touchMode}
+          runtimeRef={runtimeRef}
           onAction={(action) => runtimeRef.current?.dispatch(action)}
           onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
