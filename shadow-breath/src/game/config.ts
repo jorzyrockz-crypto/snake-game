@@ -499,7 +499,7 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
   astralPierce: {
     asset: 'lumiAstralPierce',
-    file: 'lumi-astral-pierce-atlas.webp',
+    file: 'lumi-astral-pierce-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -508,7 +508,7 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
   spiritBloomBarrage: {
     asset: 'lumiSpiritBloomBarrage',
-    file: 'lumi-spirit-bloom-barrage-atlas.webp',
+    file: 'lumi-spirit-bloom-barrage-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -517,7 +517,7 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
   faerieWard: {
     asset: 'lumiFaerieWard',
-    file: 'lumi-faerie-ward-atlas.webp',
+    file: 'lumi-faerie-ward-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -526,7 +526,7 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
   celestialSoulWeaver: {
     asset: 'lumiCelestialSoulWeaver',
-    file: 'lumi-celestial-soul-weaver-atlas.webp',
+    file: 'lumi-celestial-soul-weaver-atlas-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,

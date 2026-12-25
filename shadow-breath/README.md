@@ -107,10 +107,10 @@ Verified source assets in `public/resources/`:
 | `zeko-stormbell-spin-atlas.webp` | 2048×2048, transparent lossless WebP | Stormbell Spin; 4×4 sequence, 512px cells |
 | `zeko-crackling-barrage-atlas.webp` | 2048×2048, transparent lossless WebP | Crackling Barrage; 4×4 sequence, 512px cells |
 | `zeko-tempest-fang-overdrive-atlas.webp` | 2048×2048, transparent lossless WebP | Tempest Fang Overdrive; 4×4 sequence, 512px cells |
-| `lumi-astral-pierce-atlas.webp` | 2048×2048, transparent lossless WebP | Astral Pierce; 4×4 sequence, 512px cells |
-| `lumi-spirit-bloom-barrage-atlas.webp` | 2048×2048, transparent lossless WebP | Spirit Bloom Barrage; 4×4 sequence, 512px cells |
-| `lumi-faerie-ward-atlas.webp` | 2048×2048, transparent lossless WebP | Faerie Ward; 4×4 sequence, 512px cells |
-| `lumi-celestial-soul-weaver-atlas.webp` | 2048×2048, transparent lossless WebP | Celestial Soul Weaver; 4×4 sequence, 512px cells |
+| `lumi-astral-pierce-atlas-v2.webp` | 2048×2048, transparent lossless WebP | Astral Pierce; 4×4 sequence, 512px cells |
+| `lumi-spirit-bloom-barrage-atlas-v2.webp` | 2048×2048, transparent lossless WebP | Spirit Bloom Barrage; 4×4 sequence, 512px cells |
+| `lumi-faerie-ward-atlas-v2.webp` | 2048×2048, transparent lossless WebP | Faerie Ward; 4×4 sequence, 512px cells |
+| `lumi-celestial-soul-weaver-atlas-v2.webp` | 2048×2048, transparent lossless WebP | Celestial Soul Weaver; 4×4 sequence, 512px cells |
 | `lumi-spirit-arrow-atlas.webp` | 2048×2048, transparent lossless WebP | Spirit Arrow (basic projectile); 4×4 sequence, 512px cells |
 | `lumi-trident-shot-atlas.webp` | 2048×2048, transparent lossless WebP | Trident Shot fan (basic projectile); 4×4 sequence, 512px cells |
 

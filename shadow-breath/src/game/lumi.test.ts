@@ -92,10 +92,10 @@ describe('Lumi roster and Spirit Thread', () => {
     ]);
     expect(SKILL_ATLASES.spiritArrow.file).toBe('lumi-spirit-arrow-atlas.webp');
     expect(SKILL_ATLASES.tridentShot.file).toBe('lumi-trident-shot-atlas.webp');
-    expect(SKILL_ATLASES.astralPierce.file).toBe('lumi-astral-pierce-atlas.webp');
-    expect(SKILL_ATLASES.spiritBloomBarrage.file).toBe('lumi-spirit-bloom-barrage-atlas.webp');
-    expect(SKILL_ATLASES.faerieWard.file).toBe('lumi-faerie-ward-atlas.webp');
-    expect(SKILL_ATLASES.celestialSoulWeaver.file).toBe('lumi-celestial-soul-weaver-atlas.webp');
+    expect(SKILL_ATLASES.astralPierce.file).toBe('lumi-astral-pierce-atlas-v2.webp');
+    expect(SKILL_ATLASES.spiritBloomBarrage.file).toBe('lumi-spirit-bloom-barrage-atlas-v2.webp');
+    expect(SKILL_ATLASES.faerieWard.file).toBe('lumi-faerie-ward-atlas-v2.webp');
+    expect(SKILL_ATLASES.celestialSoulWeaver.file).toBe('lumi-celestial-soul-weaver-atlas-v2.webp');
     Object.values(LUMI_SKILL_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });
