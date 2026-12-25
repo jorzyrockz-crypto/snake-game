@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import type { AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageContentFor } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, goalFor, stageContentFor } from '../game/config';
 import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { HUD } from './HUD';
 import { TouchControls } from './TouchControls';
+import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 
 interface BattleScreenProps {
@@ -37,7 +38,6 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
   const [toast, setToast] = useState('');
-  const [attempt, setAttempt] = useState(0);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const [pendingStage, setPendingStage] = useState<number | null>(null);
   const prevStageRef = useRef(1);
@@ -92,7 +92,7 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
       if (runtimeRef.current === runtime) runtimeRef.current = null;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [assets, audio, char, mode, onRunEnd, showToast, attempt]);
+  }, [assets, audio, char, mode, onRunEnd, showToast]);
 
   // Stage loading screen: when the simulation advances chapter/wave, pause
   // and show the next stage's loading screen (see StageLoadingScreen).
@@ -122,7 +122,7 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
     prefetchedStageRef.current = 0;
     pendingRef.current = false;
     setPendingStage(null);
-  }, [attempt, char, mode]);
+  }, [char, mode]);
 
   const enterStage = () => {
     pendingRef.current = false;
@@ -134,19 +134,25 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
     }
   };
 
-  const retry = () => {
+  // Results-screen actions: replay restarts the current stage in place,
+  // Next Stage advances the sim (which then triggers the loading screen).
+  const replayStage = () => {
     setResult(null);
-    setPaused(false);
     setToast('');
-    setSnapshot(initialSnapshot(char, mode));
-    setAttempt((value) => value + 1);
+    runtimeRef.current?.restartStage();
   };
+
+  const nextStage = () => {
+    runtimeRef.current?.advanceStage();
+  };
+
+  const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);
 
   return (
     <section className={`screen battle-screen${touchMode ? ' touch-mode' : ''}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
       <div className="battle-top">
         <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
-        <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result}>{paused ? 'Resume' : 'Pause'}</button>
+        <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result || snapshot.stageCleared}>{paused ? 'Resume' : 'Pause'}</button>
       </div>
       <HUD snapshot={snapshot} />
       <div className="canvas-shell">
@@ -166,20 +172,45 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
             <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => runtimeRef.current?.togglePause()}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
           </div>
         </div>
-        <div id="resultOverlay" className="overlay" hidden={!result}>
-          <div className="overlay-card">
-            <div className="overlay-kicker">{result?.victory ? 'Campaign clear' : 'Run complete'}</div>
-            <div className="overlay-title">{result?.victory ? 'Shadows defeated' : 'Defeated'}</div>
-            <div className="overlay-sub">{result?.victory ? 'All six chapters cleared. The shadows retreat.' : 'The hunt ends here, but your best score remains.'}</div>
-            <div className="overlay-stats">
-              <div className="overlay-stat"><b>{result?.score.toLocaleString() ?? 0}</b><span>Score</span></div>
-              <div className="overlay-stat"><b>{result?.kills ?? 0}</b><span>Kills</span></div>
-              <div className="overlay-stat"><b>{result?.level ?? 1}</b><span>Level</span></div>
-            </div>
-            <div className="overlay-actions"><button id="retryBtn" className="primary-btn" type="button" onClick={retry}>Play again</button><button id="resultMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
-          </div>
-        </div>
+        {/* Victory / defeat report lives in ResultsScreen (full-screen overlay below). */}
       </div>
+      {result && (
+        <ResultsScreen
+          char={char}
+          mode={mode}
+          stage={snapshot.stage}
+          victory={result.victory}
+          finalVictory={result.victory && mode === 'story' && snapshot.stage >= STORY_CHAPTERS}
+          stats={result.stats}
+          level={result.level}
+          maxHp={snapshot.maxHp}
+          xp={snapshot.xp}
+          nextXp={snapshot.nextXp}
+          stageGoal={stageGoal}
+          assets={assets}
+          onReturnCamp={onExit}
+          onReplay={replayStage}
+        />
+      )}
+      {!result && snapshot.stageCleared && runtimeRef.current && (
+        <ResultsScreen
+          char={char}
+          mode={mode}
+          stage={snapshot.stage}
+          victory
+          finalVictory={false}
+          stats={runtimeRef.current.state.stats}
+          level={snapshot.level}
+          maxHp={snapshot.maxHp}
+          xp={snapshot.xp}
+          nextXp={snapshot.nextXp}
+          stageGoal={stageGoal}
+          assets={assets}
+          onReturnCamp={onExit}
+          onReplay={replayStage}
+          onNextStage={nextStage}
+        />
+      )}
       {pendingStage !== null && (
         <StageLoadingScreen stage={pendingStage} mode={mode} char={char} assets={assets} onEnter={enterStage} />
       )}

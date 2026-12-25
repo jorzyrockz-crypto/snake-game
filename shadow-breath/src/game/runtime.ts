@@ -3,10 +3,12 @@ import { SKILL_DEFINITIONS } from './config';
 import { AssetLibrary } from './assets';
 import { drawGame } from './renderer';
 import {
+  advanceStage as advanceStageState,
   createGameState,
   finishRun,
   hudForState,
   resultForState,
+  restartStage as restartStageState,
   startAttack,
   startDash,
   startJump,
@@ -88,7 +90,7 @@ export class GameRuntime {
   }
 
   togglePause(): void {
-    if (this.state.over) return;
+    if (this.state.over || this.state.stageCleared) return;
     this.state.paused = !this.state.paused;
     this.clearInput();
     this.callbacks.onPause(this.state.paused);
@@ -103,6 +105,26 @@ export class GameRuntime {
     this.clearInput();
     this.callbacks.onPause(paused);
     if (!paused) this.canvas.focus();
+  }
+
+  /** Move to the next stage after the results screen's Next Stage button. */
+  advanceStage(): void {
+    advanceStageState(this.state);
+    this.clearInput();
+    this.callbacks.onPause(false);
+    this.callbacks.onHud(hudForState(this.state));
+    this.audio.click();
+  }
+
+  /** Restart the current stage in place (results screen Replay / Retry). */
+  restartStage(): void {
+    restartStageState(this.state);
+    this.resultSent = false;
+    this.previousHp = this.state.player.hp;
+    this.clearInput();
+    this.callbacks.onPause(false);
+    this.callbacks.onHud(hudForState(this.state));
+    this.canvas.focus();
   }
 
   dispatch(action: GameAction): void {

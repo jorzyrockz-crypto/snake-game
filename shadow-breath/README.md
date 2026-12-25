@@ -40,6 +40,7 @@ npm run preview   # Serve the production build on port 4173
 - Chapters 1 and 2 use the supplied shrine/samurai and inferno-fortress/four-sword-boss pairs. Stages 3–6 currently retain the original forest/overlord art as explicit temporary fallbacks until their remaining uploads arrive.
 - Demon unlocks are cumulative: the purple winged demon joins at stage 4, the teal reaper at stage 5, and the fire-armored demon at stage 6. The six-chapter Story campaign and Survival both use the later pools.
 - XP, levels, score, local best score, settings persistence, sound toggle, pause, results, retry, and return-to-menu.
+- Every stage clear (and campaign victory or defeat) ends on a Victory results screen: winged gold header, MVP hunter portrait with S–D rank shield and stars, and live per-stage statistics — clear time (with a stored NEW RECORD per stage), damage dealt/taken, max combo chain, demons slain (minions and bosses), skills cast, and Shadow Art charge. RETURN TO CAMP exits to the lobby, REPLAY STAGE restarts the current stage in place, and NEXT STAGE advances through the stage loading screen. The REWARDS EARNED panel is a placeholder for a future rewards system.
 - Keyboard and pointer-based touch controls share the same runtime input abstraction.
 
 ### Boss 1 — Corrupted Shrine Guardian Oni Lord
