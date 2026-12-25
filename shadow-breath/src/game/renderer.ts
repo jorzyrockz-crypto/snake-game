@@ -712,36 +712,143 @@ function drawBossAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameSt
   });
 }
 
-function drawFreeze(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, size: number): void {
+function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
   if (enemy.freeze <= 0) return;
-  const y = groundY(enemy.lane);
+  const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0);
+  // Deterministic per-enemy seed so the crystal facets/rime stay stable while frozen.
+  let seed = (enemy.id * 2654435761) >>> 0;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const thaw = clamp(enemy.freeze * 1.6, 0, 1);
+  const alpha = thaw * 0.96;
   ctx.save();
   ctx.translate(enemy.x, y);
-  ctx.globalAlpha = clamp(enemy.freeze * 0.35, 0.22, 0.72);
-  ctx.fillStyle = 'rgba(141,231,255,.32)';
-  ctx.strokeStyle = '#d7fbff';
+  ctx.globalAlpha = alpha;
+
+  // Snow-and-rime pile where the ice meets the ground.
+  ctx.fillStyle = 'rgba(218,244,255,.4)';
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.015, size * 0.44, size * 0.075, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main crystal block: jagged encasement with a deepening blue gradient.
+  const block: Array<[number, number]> = [
+    [-0.4, 0], [-0.46, -0.18], [-0.37, -0.34], [-0.44, -0.52], [-0.29, -0.67],
+    [-0.34, -0.83], [-0.15, -0.92], [0.02, -1.0], [0.15, -0.9], [0.27, -0.97],
+    [0.35, -0.8], [0.43, -0.66], [0.36, -0.5], [0.44, -0.35], [0.38, -0.17], [0.33, 0],
+  ];
+  const gradient = ctx.createLinearGradient(0, -size, 0, 0);
+  gradient.addColorStop(0, 'rgba(205,243,255,.6)');
+  gradient.addColorStop(0.45, 'rgba(118,205,255,.3)');
+  gradient.addColorStop(1, 'rgba(52,126,224,.44)');
+  ctx.beginPath();
+  block.forEach(([px, py], index) => {
+    if (index === 0) ctx.moveTo(px * size, py * size);
+    else ctx.lineTo(px * size, py * size);
+  });
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(234,252,255,.95)';
   ctx.lineWidth = 2;
   ctx.shadowColor = '#8de7ff';
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.34, 0);
-  ctx.lineTo(-size * 0.42, -size * 0.38);
-  ctx.lineTo(-size * 0.18, -size * 0.76);
-  ctx.lineTo(0, -size * 0.94);
-  ctx.lineTo(size * 0.22, -size * 0.72);
-  ctx.lineTo(size * 0.4, -size * 0.34);
-  ctx.lineTo(size * 0.32, 0);
-  ctx.closePath();
-  ctx.fill();
+  ctx.shadowBlur = 12;
   ctx.stroke();
-  for (let i = -1; i <= 1; i += 1) {
+  ctx.shadowBlur = 0;
+
+  // Facets: alternating bright/deep shards so the block reads as real crystal.
+  const facets = [
+    [[-0.37, -0.34], [-0.15, -0.92], [0.02, -1.0], [-0.05, -0.5]],
+    [[0.15, -0.9], [0.35, -0.8], [0.36, -0.5], [0.08, -0.55]],
+    [[-0.29, -0.67], [-0.05, -0.5], [0.08, -0.55], [-0.1, -0.2], [-0.3, -0.25]],
+    [[-0.4, 0], [-0.3, -0.25], [-0.1, -0.2], [-0.08, 0]],
+    [[0.08, -0.55], [0.36, -0.5], [0.38, -0.17], [0.12, 0], [-0.08, 0], [-0.1, -0.2]],
+  ];
+  facets.forEach((facet, index) => {
     ctx.beginPath();
-    ctx.moveTo(i * size * 0.2 - size * 0.08, 0);
-    ctx.lineTo(i * size * 0.2, -size * (0.42 + (i + 1) * 0.12));
-    ctx.lineTo(i * size * 0.2 + size * 0.08, 0);
+    facet.forEach(([px, py], facetIndex) => {
+      if (facetIndex === 0) ctx.moveTo(px * size, py * size);
+      else ctx.lineTo(px * size, py * size);
+    });
+    ctx.closePath();
+    ctx.fillStyle = index % 2 === 0 ? 'rgba(255,255,255,.16)' : 'rgba(40,110,215,.18)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220,248,255,.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // Crystal shards growing out of the base around the victim.
+  const shards: Array<Array<[number, number]>> = [
+    [[-0.42, 0], [-0.52, -0.3], [-0.36, -0.1], [-0.34, 0]],
+    [[-0.2, 0], [-0.24, -0.42], [-0.1, -0.12], [-0.08, 0]],
+    [[0.06, 0], [0.1, -0.34], [0.2, -0.08], [0.18, 0]],
+    [[0.3, 0], [0.44, -0.26], [0.42, -0.04], [0.38, 0]],
+  ];
+  shards.forEach((shard, index) => {
+    const shardGradient = ctx.createLinearGradient(0, -size * 0.42, 0, 0);
+    shardGradient.addColorStop(0, index % 2 === 0 ? 'rgba(210,246,255,.75)' : 'rgba(140,220,255,.65)');
+    shardGradient.addColorStop(1, 'rgba(60,140,235,.5)');
+    ctx.beginPath();
+    shard.forEach(([px, py], shardIndex) => {
+      if (shardIndex === 0) ctx.moveTo(px * size, py * size);
+      else ctx.lineTo(px * size, py * size);
+    });
+    ctx.closePath();
+    ctx.fillStyle = shardGradient;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(235,252,255,.8)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  });
+
+  // Hairline cracks (more visible as the ice thaws).
+  ctx.strokeStyle = `rgba(242,253,255,${0.35 + (1 - thaw) * 0.4})`;
+  ctx.lineWidth = 1.2;
+  for (let c = 0; c < 4; c += 1) {
+    let cx = (rand() - 0.5) * size * 0.5;
+    let cy = -size * (0.55 + rand() * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let seg = 0; seg < 3; seg += 1) {
+      cx += (rand() - 0.5) * size * 0.16;
+      cy += size * (0.1 + rand() * 0.12);
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
+  // Frost rime speckles frozen across the surface.
+  for (let i = 0; i < 26; i += 1) {
+    const sx = (rand() - 0.5) * size * 0.68;
+    const sy = -rand() * size * 0.95;
+    const sr = size * (0.008 + rand() * 0.014);
+    ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.35})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pulsing glints.
+  for (let g = 0; g < 3; g += 1) {
+    const gx = (rand() - 0.5) * size * 0.55;
+    const gy = -size * (0.25 + rand() * 0.6);
+    const gs = size * (0.035 + rand() * 0.03);
+    const pulse = 0.55 + 0.45 * Math.sin(state.elapsed * 5 + g * 2.1 + enemy.id);
+    ctx.fillStyle = `rgba(255,255,255,${Math.max(0, pulse) * 0.9})`;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - gs);
+    ctx.lineTo(gx + gs * 0.28, gy - gs * 0.28);
+    ctx.lineTo(gx + gs, gy);
+    ctx.lineTo(gx + gs * 0.28, gy + gs * 0.28);
+    ctx.lineTo(gx, gy + gs);
+    ctx.lineTo(gx - gs * 0.28, gy + gs * 0.28);
+    ctx.lineTo(gx - gs, gy);
+    ctx.lineTo(gx - gs * 0.28, gy - gs * 0.28);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -1179,8 +1286,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       ctx.rotate(state.elapsed * 20);
       ctx.translate(0, size * 0.45);
     }
-    ctx.globalAlpha = enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
-    ctx.filter = enemy.flash > 0 ? 'brightness(2.2)' : 'none';
+    ctx.globalAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
+    ctx.filter = enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
@@ -1236,7 +1343,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-  drawFreeze(ctx, enemy, size);
+  drawFreeze(ctx, state, enemy, size);
   drawZekoStatus(ctx, state, enemy, size);
   drawSpiritThreadStatus(ctx, state, enemy, size);
 
