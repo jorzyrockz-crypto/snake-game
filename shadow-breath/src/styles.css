@@ -148,7 +148,7 @@
 
 /* Home / lobby screen redesign (splash-art hero banner) */
 #menuScreen{position:relative}
-#menuScreen:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(640px 320px at 6% 108%,rgba(255,122,42,.13),transparent 70%),radial-gradient(720px 360px at 96% 106%,rgba(255,140,50,.11),transparent 70%),radial-gradient(900px 420px at 50% -10%,rgba(84,102,140,.16),transparent 60%)}
+#menuScreen:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(6,5,4,.5),rgba(6,5,4,.26) 35%,rgba(6,5,4,.62) 100%),url("../resources/menu-bg.webp") center/cover no-repeat,#0a0806}
 .brand-mark{border-color:rgba(246,213,138,.5);border-radius:10px;background:linear-gradient(135deg,rgba(246,213,138,.16),rgba(255,122,69,.1));box-shadow:0 0 24px rgba(246,213,138,.12)}
 .hero{border:1px solid rgba(246,213,138,.4);border-radius:14px;padding:34px 38px;box-shadow:0 24px 70px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.55)}
 .hero:before{content:"";position:absolute;inset:9px;border:1px solid rgba(246,213,138,.22);border-radius:9px;pointer-events:none;z-index:2}

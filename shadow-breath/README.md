@@ -96,6 +96,7 @@ Verified source assets in `public/resources/`:
 | `demon-6-fire-armored-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 6 / inferno; 4×4 grid; 512px cells |
 | `forest-stage.webp` | 2688×1512, opaque WebP | Cover-cropped battlefield background |
 | `splash-screen.webp` | 1920×1080, WebP | Boot splash artwork (all four hunters, baked title) behind the loading progress/tips |
+| `menu-bg.webp` | 1920×1080, WebP | Dark smoky ember home-screen backdrop behind the lobby |
 | `yuki-frost-crescent-atlas-v2.webp` | 2048×2048, transparent WebP | Frost Crescent; 4×4 sequence, 512px cells |
 | `yuki-glacial-spire-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
 | `yuki-blizzard-tempest-atlas-v2.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
