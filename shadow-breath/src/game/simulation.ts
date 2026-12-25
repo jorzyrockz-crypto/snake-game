@@ -541,11 +541,25 @@ function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
     hitAny = true;
     lumiThreadOrBloom(state, enemy, wasThreadedById.get(enemy.id) ?? false);
   });
-  if (!hitAny || kind !== 'light') return;
   // Ethereal passive: every fourth landed Spirit Arrow becomes a Trident Shot.
-  player.basicAttackCount += 1;
-  if (player.basicAttackCount % 4 !== 0) return;
-  addSkillEffect(state, 'tridentShot', player.x + player.facing * 30, player.lane, player.facing, 0.45, 0, true);
+  // Every swing looses a visible arrow, even when it misses; damage above stays
+  // hitscan so existing timing/balance is unchanged.
+  let tridentReady = false;
+  if (hitAny && kind === 'light') {
+    player.basicAttackCount += 1;
+    tridentReady = player.basicAttackCount % 4 === 0;
+  }
+  addSkillEffect(
+    state,
+    tridentReady ? 'tridentShot' : 'spiritArrow',
+    player.x + player.facing * 30,
+    player.lane,
+    player.facing,
+    tridentReady ? 0.45 : 0.4,
+    0,
+    true,
+  );
+  if (!tridentReady) return;
   floatText(state, player.x + player.facing * 80, groundY(player.lane) - 130, 'Trident Shot!', '#8be9e2');
   const fanTargets = state.enemies.filter((enemy) => {
     if (enemy.dead) return false;
@@ -1047,6 +1061,9 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#8be9e2', 10, 140);
         }
       });
+    } else if (effect.kind === 'spiritArrow' || effect.kind === 'tridentShot') {
+      // Visible travelling shot for Lumi's basic attacks (damage is hitscan in basicHit).
+      effect.x += effect.facing * 980 * dt;
     } else if (effect.kind === 'spiritBloomBarrage') {
       // Fixed targeted zone: ticks slow, damage, and bloom any marked demons inside it.
       effect.pulse -= dt;

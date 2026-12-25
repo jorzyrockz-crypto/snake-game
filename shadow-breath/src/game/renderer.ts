@@ -280,7 +280,7 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
     return;
   }
   if (kind === 'astralPierce' || kind === 'spiritBloomBarrage' || kind === 'faerieWard'
-    || kind === 'celestialSoulWeaver' || kind === 'tridentShot' || kind === 'spiritBloom') {
+    || kind === 'celestialSoulWeaver' || kind === 'spiritArrow' || kind === 'tridentShot' || kind === 'spiritBloom') {
     ctx.strokeStyle = '#c9fbf5';
     ctx.fillStyle = 'rgba(139,233,226,.3)';
     ctx.shadowColor = '#8be9e2';
@@ -305,6 +305,32 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
         ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 3, sy); ctx.closePath();
         ctx.fill();
       }
+    } else if (kind === 'spiritArrow') {
+      // Lumi's basic Spirit Arrow: one bright shaft with a blossom-pink head.
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.44, y);
+      ctx.lineTo(size * 0.34, y);
+      ctx.stroke();
+      ctx.fillStyle = '#f9c5d5';
+      ctx.beginPath();
+      ctx.moveTo(size * 0.34, y - size * 0.07);
+      ctx.lineTo(size * 0.48, y);
+      ctx.lineTo(size * 0.34, y + size * 0.07);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#8be9e2';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.44, y);
+      ctx.lineTo(-size * 0.36, y - size * 0.1);
+      ctx.moveTo(-size * 0.44, y);
+      ctx.lineTo(-size * 0.36, y + size * 0.1);
+      ctx.stroke();
+      ctx.fillStyle = '#c9fbf5';
+      ctx.beginPath();
+      ctx.moveTo(size * 0.05, y - 7); ctx.lineTo(size * 0.05 + 3, y); ctx.lineTo(size * 0.05, y + 7); ctx.lineTo(size * 0.05 - 3, y); ctx.closePath();
+      ctx.fill();
     } else if (kind === 'tridentShot') {
       ctx.lineWidth = 5;
       [-0.24, 0, 0.24].forEach((angle, index) => {
@@ -419,7 +445,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                         : effect.kind === 'tempestFangOverdrive' ? 390
                           : effect.kind === 'chainSpark' ? 130 : effect.kind === 'overload' ? 210
                             : effect.kind === 'astralPierce' ? 360
-                              : effect.kind === 'tridentShot' ? 320
+                              : effect.kind === 'spiritArrow' ? 230
+                                : effect.kind === 'tridentShot' ? 320
                                 : effect.kind === 'spiritBloomBarrage' ? 340
                                   : effect.kind === 'faerieWard' ? 230
                                     : effect.kind === 'celestialSoulWeaver' ? 500
@@ -747,7 +774,9 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     fallbackFighter(ctx, player.x, y, character.color, player.facing, size);
   }
 
-  if (player.attack && (player.attack.kind === 'light' || player.attack.kind === 'heavy' || player.attack.kind === 'ultimate')) {
+  // Lumi is an archer: her basic attacks show travelling Spirit Arrows, not a melee swoosh.
+  if (player.attack && (player.attack.kind === 'light' || player.attack.kind === 'heavy' || player.attack.kind === 'ultimate')
+    && (state.char !== 'lumi' || player.attack.kind === 'ultimate')) {
     const attack = player.attack;
     const progress = attack.time / attack.duration;
     ctx.save();

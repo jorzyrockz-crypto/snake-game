@@ -167,6 +167,29 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(hasSpiritThread(adjacent)).toBe(true);
     expect(state.effects.some((effect) => effect.kind === 'tridentShot')).toBe(true);
   });
+
+  it('looses a visible travelling Spirit Arrow on every basic swing, hit or miss', () => {
+    const hitState = setup();
+    addEnemy(hitState, 1000, 400);
+    basicHit(hitState, 1, 'light');
+    const arrow = hitState.effects.find((effect) => effect.kind === 'spiritArrow');
+    expect(arrow).toBeDefined();
+    expect(hitState.player.basicAttackCount).toBe(1);
+    const arrowStartX = arrow!.x;
+    step(hitState, 0.2);
+    expect(arrow!.x).toBeGreaterThan(arrowStartX + 120);
+
+    const missState = setup();
+    addEnemy(missState, 1000, 700);
+    basicHit(missState, 1, 'light');
+    expect(missState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
+    expect(missState.player.basicAttackCount).toBe(0);
+
+    const heavyState = setup();
+    addEnemy(heavyState, 1000, 400);
+    basicHit(heavyState, 0, 'heavy');
+    expect(heavyState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
+  });
 });
 
 describe('Lumi skill kit', () => {
