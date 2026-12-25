@@ -18,6 +18,7 @@ import type {
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
+  ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
 
@@ -113,9 +114,6 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     rows: 4,
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
-    // The attachment preview could not be mounted in this chat. Keep the game
-    // playable with the dedicated vector fallback until the sheet is supplied.
-    fallbackOnly: true,
   },
 };
 
@@ -341,9 +339,49 @@ export const REN_SKILL_ATLASES: Record<RenEffectKind, EffectAtlasDefinition> = {
   },
 };
 
+export const ZEKO_SKILL_ATLASES: Record<ZekoAtlasEffectKind, EffectAtlasDefinition> = {
+  voltDash: {
+    asset: 'zekoVoltDash',
+    file: 'zeko-volt-dash-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  stormbellSpin: {
+    asset: 'zekoStormbellSpin',
+    file: 'zeko-stormbell-spin-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  cracklingBarrage: {
+    asset: 'zekoCracklingBarrage',
+    file: 'zeko-crackling-barrage-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  tempestFangOverdrive: {
+    asset: 'zekoTempestFangOverdrive',
+    file: 'zeko-tempest-fang-overdrive-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
+  ...ZEKO_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

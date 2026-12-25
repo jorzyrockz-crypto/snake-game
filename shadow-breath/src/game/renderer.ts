@@ -133,7 +133,7 @@ function fallbackFighter(
   ctx.restore();
 }
 
-/** A source-independent Zeko portrait/fighter used until the supplied sheet is mounted. */
+/** A source-independent Zeko portrait/fighter used only if the supplied sheet fails to load. */
 function drawZekoFallback(
   ctx: CanvasRenderingContext2D,
   x: number,

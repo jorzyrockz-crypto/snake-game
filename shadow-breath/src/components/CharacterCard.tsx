@@ -41,7 +41,6 @@ export function CharacterCard({ character, selected, assets, onSelect }: Charact
         <span className="card-class">{character.className}</span>
         <span className="card-desc">{character.description}</span>
         <span className="card-skill"><strong>{character.ultimate}</strong>{character.skillDescription}</span>
-        {character.id === 'zeko' && <span className="card-art-note">Procedural art preview · source sheet pending</span>}
       </span>
       <span className="card-check" aria-hidden="true">✓</span>
     </button>

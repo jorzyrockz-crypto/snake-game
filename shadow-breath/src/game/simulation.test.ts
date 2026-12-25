@@ -113,8 +113,13 @@ describe('verified sprite metadata', () => {
   it('uses the inspected atlas dimensions and four animation rows', () => {
     expect(ATLASES.yuki).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
     expect(ATLASES.ren).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
+    expect(ATLASES.zeko).toMatchObject({
+      file: 'zeko-thunder-spark-spritesheet.webp',
+      width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4,
+    });
     expect(ATLASES.yuki.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(ATLASES.ren.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    expect(ATLASES.zeko.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(validateAtlas({ width: 2048, height: 2048 }, { width: 2048, height: 2048 })).toEqual([]);
     expect(validateAtlas({ width: 1024, height: 1024 }, { width: 2048, height: 2048 })).toHaveLength(2);
   });
@@ -465,7 +470,7 @@ describe('Yuki frost skill kit', () => {
     expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
     expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
     expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
-    expect(Object.keys(SKILL_ATLASES)).toHaveLength(8);
+    expect(Object.keys(SKILL_ATLASES)).toHaveLength(12);
     Object.values(SKILL_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });

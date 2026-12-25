@@ -33,9 +33,7 @@ export class AssetLibrary {
   loadCharacters(): Promise<void> {
     if (!this.characterLoad) {
       this.characterLoad = Promise.all(
-        Object.values(ATLASES)
-          .filter((atlas) => !atlas.fallbackOnly)
-          .map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+        Object.values(ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ).then(() => undefined);
     }
     return this.characterLoad;

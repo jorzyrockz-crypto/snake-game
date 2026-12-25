@@ -26,8 +26,9 @@ export type SkillId = YukiSkill | RenSkill | ZekoSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
-/** Effects with a supplied atlas; Zeko currently uses procedural VFX fallbacks. */
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind;
+export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
+/** Effects with a supplied atlas; Zeko's chainSpark/overload micro-effects remain procedural. */
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
@@ -67,8 +68,6 @@ export interface AtlasDefinition {
   rows: number;
   cellSize: number;
   rowMap: { idle: number; run: number; attack: number; special: number };
-  /** A missing source sheet uses the character's procedural renderer instead. */
-  fallbackOnly?: boolean;
 }
 
 export interface BackgroundDefinition {
