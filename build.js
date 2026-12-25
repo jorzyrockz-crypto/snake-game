@@ -8,7 +8,7 @@ const { minify } = require('html-minifier-terser');
 const ROOT = __dirname;
 const SRC = path.join(ROOT, 'src', 'index.html');
 const PART_COUNT = 12;
-const CHUNK_BYTES = 1800; // 2400 base64 chars per part
+const CHUNK_BYTES = 2700; // divisible by 3 so base64 chunks join cleanly (3600 chars per part)
 const LINE_CHARS = 200;
 
 async function main() {
@@ -41,9 +41,9 @@ async function main() {
     throw new Error('Game is too big: ' + parts.length + ' parts (max ' + PART_COUNT + ').');
   }
 
-  for (let i = 0; i < PART_COUNT; i++) {
-    const name = 'p' + String(i + 1).padStart(2, '0') + '.txt';
-    const body = parts[i] || '';
+  for (let i = 1; i <= PART_COUNT; i++) {
+    const name = 'p' + String(i).padStart(2, '0') + '.txt';
+    const body = parts[i - 1] || '';
     fs.writeFileSync(path.join(ROOT, name), body);
   }
 

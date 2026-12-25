@@ -1,0 +1,26 @@
+name: Apply phone layout update
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-patch.yml'
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch
+        run: git apply --whitespace=nowarn src.patch && rm src.patch
+      - name: Build parts
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/apply-patch.yml
+          git add -A
+          git commit -m "Maximize screen and improve touch controls"
+          git push
