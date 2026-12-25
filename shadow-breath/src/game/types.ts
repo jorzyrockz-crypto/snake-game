@@ -29,8 +29,9 @@ export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
 export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
 export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'tridentShot' | 'spiritBloom';
-/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's effects remain procedural. */
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind;
+export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver';
+/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's tridentShot/spiritBloom remain procedural. */
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 

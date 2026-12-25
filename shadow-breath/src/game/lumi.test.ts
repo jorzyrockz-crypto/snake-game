@@ -4,7 +4,9 @@ import {
   CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   HERO_SKILL_IDS,
+  LUMI_SKILL_ATLASES,
   LUMI_SKILLS,
+  SKILL_ATLASES,
   SKILL_DEFINITIONS,
   SPIRIT_THREAD,
 } from './config';
@@ -84,6 +86,16 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(SKILL_DEFINITIONS.astralPierce.name).toBe('Astral Pierce');
     expect(SKILL_DEFINITIONS.spiritBloomBarrage.name).toBe('Spirit Bloom Barrage');
     expect(SKILL_DEFINITIONS.faerieWard.name).toBe('Faerie Ward');
+    expect(Object.keys(LUMI_SKILL_ATLASES)).toEqual([
+      'astralPierce', 'spiritBloomBarrage', 'faerieWard', 'celestialSoulWeaver',
+    ]);
+    expect(SKILL_ATLASES.astralPierce.file).toBe('lumi-astral-pierce-atlas.webp');
+    expect(SKILL_ATLASES.spiritBloomBarrage.file).toBe('lumi-spirit-bloom-barrage-atlas.webp');
+    expect(SKILL_ATLASES.faerieWard.file).toBe('lumi-faerie-ward-atlas.webp');
+    expect(SKILL_ATLASES.celestialSoulWeaver.file).toBe('lumi-celestial-soul-weaver-atlas.webp');
+    Object.values(LUMI_SKILL_ATLASES).forEach((atlas) => {
+      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+    });
     expect(CELESTIAL_SOUL_WEAVER).toMatchObject({ damage: 58, stun: 2 });
   });
 

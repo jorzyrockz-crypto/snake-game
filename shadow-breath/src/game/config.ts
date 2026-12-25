@@ -18,6 +18,7 @@ import type {
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
+  LumiAtlasEffectKind,
   LumiSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
@@ -461,10 +462,50 @@ export const ZEKO_SKILL_ATLASES: Record<ZekoAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefinition> = {
+  astralPierce: {
+    asset: 'lumiAstralPierce',
+    file: 'lumi-astral-pierce-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  spiritBloomBarrage: {
+    asset: 'lumiSpiritBloomBarrage',
+    file: 'lumi-spirit-bloom-barrage-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  faerieWard: {
+    asset: 'lumiFaerieWard',
+    file: 'lumi-faerie-ward-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  celestialSoulWeaver: {
+    asset: 'lumiCelestialSoulWeaver',
+    file: 'lumi-celestial-soul-weaver-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
   ...ZEKO_SKILL_ATLASES,
+  ...LUMI_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

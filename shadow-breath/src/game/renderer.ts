@@ -426,6 +426,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                       : effect.kind === 'spiritBloom' ? 210 : 320;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75);
+    // Align Lumi's ground ring and torso shield with their gameplay anchors.
+    const atlasY = effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard'
+      ? -size * 0.42
+      : grounded ? -size * 0.12 : -size / 2;
     const fade = clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
     const opacity = effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
 
@@ -443,7 +447,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         atlas.cellSize,
         atlas.cellSize,
         -size / 2,
-        grounded ? -size * 0.12 : -size / 2,
+        atlasY,
         size,
         size,
       );
