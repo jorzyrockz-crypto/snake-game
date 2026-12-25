@@ -43,8 +43,30 @@ import type {
   AsuraBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
+  RunStats,
   SkillId,
 } from './types';
+
+/** Seconds a hit chain stays alive before the combo counter resets. */
+const COMBO_WINDOW_SECONDS = 2.2;
+
+function freshRunStats(): RunStats {
+  return {
+    clearTime: 0,
+    damageDealt: 0,
+    damageTaken: 0,
+    maxCombo: 0,
+    demonsSlain: 0,
+    bossesSlain: 0,
+    skillsCast: 0,
+    ultimatesCast: 0,
+    shadowArtCharge: 0,
+    expGained: 0,
+    levelAtStart: 1,
+    comboChain: 0,
+    comboTimer: 0,
+  };
+}
 
 export function createGameState(char: CharacterId, mode: GameMode): GameState {
   const character = CHARACTERS[char];
@@ -54,6 +76,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     elapsed: 0,
     kills: 0,
     score: 0,
+    stats: freshRunStats(),
     chapter: 1,
     wave: 1,
     enemies: [],
@@ -75,6 +98,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     over: false,
     paused: false,
     victory: false,
+    stageCleared: false,
     player: {
       x: 220,
       lane: 1,
@@ -153,6 +177,7 @@ export function hudForState(state: GameState): HudSnapshot {
     xp: state.player.xp,
     nextXp: state.player.nextXp,
     energy: state.player.energy,
+    stageCleared: state.stageCleared,
     ultimateName: character.ultimate,
     momentum: state.player.momentum,
     skillCooldowns: {
@@ -182,6 +207,7 @@ export function resultForState(state: GameState): RunResult {
     level: state.player.level,
     victory: state.victory,
     mode: state.mode,
+    stats: { ...state.stats },
   };
 }
 
@@ -295,6 +321,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
   setSkillCooldown(state, skill, definition.cooldown);
+  state.stats.skillsCast += 1;
   player.attack = {
     time: 0,
     duration: definition.castDuration,
@@ -310,6 +337,7 @@ export function startUltimate(state: GameState): boolean {
   if (state.over || state.paused || state.player.attack || state.player.energy < 100) return false;
   const player = state.player;
   player.energy = 0;
+  state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
     ? { time: 0, duration: 0.9, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
     : state.char === 'zeko'
@@ -352,6 +380,7 @@ function gainXp(state: GameState, amount: number): void {
     player.maxHp += 10;
     player.hp = Math.min(player.maxHp, player.hp + 22);
     player.energy = 100;
+    state.stats.shadowArtCharge += 100;
     state.banner = `Level ${player.level}`;
     state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art charged' : 'Vitality restored · ultimate charged';
     state.bannerTime = 1.5;
@@ -366,7 +395,10 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     state.bossDefeated = true;
   }
   state.kills += 1;
+  if (enemy.kind === 'boss') state.stats.bossesSlain += 1;
+  else state.stats.demonsSlain += 1;
   state.score += enemy.score;
+  state.stats.expGained += enemy.xp;
   gainXp(state, enemy.xp);
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${enemy.score}`, '#f6d58a');
@@ -381,6 +413,10 @@ export function damageEnemy(
   knockback = 9,
 ): void {
   if (enemy.dead) return;
+  state.stats.damageDealt += amount;
+  state.stats.comboChain = (state.stats.comboChain ?? 0) + 1;
+  state.stats.comboTimer = COMBO_WINDOW_SECONDS;
+  if (state.stats.comboChain > state.stats.maxCombo) state.stats.maxCombo = state.stats.comboChain;
   // Spirit Thread amplifies damage Lumi's attacks deal to a threaded demon.
   let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
@@ -396,7 +432,10 @@ export function damageEnemy(
   enemy.hp -= finalAmount;
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
-  if (gainEnergy) state.player.energy = clamp(state.player.energy + 9, 0, 100);
+  if (gainEnergy) {
+    state.player.energy = clamp(state.player.energy + 9, 0, 100);
+    state.stats.shadowArtCharge += 9;
+  }
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
   floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
@@ -435,6 +474,7 @@ export function detonateBloom(state: GameState, enemy: EnemyStateData, direction
   damageEnemy(state, enemy, SPIRIT_THREAD.bloomDamage, direction, false, 6);
   addSkillEffect(state, 'spiritBloom', x, lane, direction, 0.45, 0, true);
   state.player.energy = clamp(state.player.energy + SPIRIT_THREAD.bloomEnergy, 0, 100);
+  state.stats.shadowArtCharge += SPIRIT_THREAD.bloomEnergy;
   burst(state, x, groundY(lane) - 55, '#f9c5d5', 16, 160);
   floatText(state, x, groundY(lane) - 105, 'Blossom Bloom!', '#f9c5d5');
 
@@ -631,6 +671,7 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
         if (!enemy.dead) applyIgnite(enemy, kind === 'heavy' ? 4.5 : 3.2);
         if (wasBurning) {
           state.player.energy = clamp(state.player.energy + 6, 0, 100);
+          state.stats.shadowArtCharge += 6;
           floatText(state, enemy.x, groundY(enemy.lane) - 88, 'Ignite +6 energy', '#ffd18a');
         }
       }
@@ -1108,7 +1149,10 @@ function updateSkills(state: GameState, dt: number): void {
         const wasThreaded = effect.threadedIds?.includes(enemy.id) ?? hasSpiritThread(enemy);
         // No per-demon energy drip on piercing basics: one small reward when an arrow lands.
         damageEnemy(state, enemy, damage, effect.facing, false, effect.knockback ?? 9);
-        if (firstHit) state.player.energy = clamp(state.player.energy + 6, 0, 100);
+        if (firstHit) {
+          state.player.energy = clamp(state.player.energy + 6, 0, 100);
+          state.stats.shadowArtCharge += 6;
+        }
         if (enemy.dead) return;
         if (isTrident) {
           if (wasThreaded) detonateBloom(state, enemy, effect.facing);
@@ -1195,6 +1239,7 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   const player = state.player;
   if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over) return;
   player.hp -= amount;
+  state.stats.damageTaken += Math.min(amount, player.hp + amount);
   player.inv = 0.72;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
@@ -1265,6 +1310,7 @@ function tryParryBossCharge(state: GameState, enemy: EnemyStateData): boolean {
   enemy.attackCd = 1.4;
   state.bossHazards = [];
   player.energy = clamp(player.energy + 15, 0, 100);
+  state.stats.shadowArtCharge += 15;
   state.shake = 10;
   burst(state, enemy.x, groundY(enemy.lane) - 80, '#f6d58a', 22, 170);
   floatText(state, enemy.x, groundY(enemy.lane) - 180, 'Parried · assault broken!', '#f6d58a');
@@ -2113,9 +2159,22 @@ function checkProgress(state: GameState): void {
     finishRun(state, true);
     return;
   }
+  // Stage cleared: freeze the sim and let the results screen report this
+  // stage's stats before advanceStage() moves on to the next one.
+  state.bossHazards = [];
+  state.stageCleared = true;
+  state.paused = true;
+}
+
+/** Advance from a cleared stage to the next chapter/wave (results-screen Next). */
+export function advanceStage(state: GameState): void {
+  if (!state.stageCleared || state.over) return;
   if (state.mode === 'story') state.chapter += 1;
   else state.wave += 1;
-  state.bossHazards = [];
+  state.stats = freshRunStats();
+  state.stats.levelAtStart = state.player.level;
+  state.stageCleared = false;
+  state.paused = false;
   state.bossSpawned = false;
   state.bossDefeated = false;
   state.spawnIn = 0.8;
@@ -2123,6 +2182,58 @@ function checkProgress(state: GameState): void {
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(state.mode === 'story' ? state.chapter : state.wave).name} · vitality restored`;
   state.bannerTime = 2;
+}
+
+/** Restart the current stage in place (results-screen Replay / Retry). */
+export function restartStage(state: GameState): void {
+  const stage = stageForState(state);
+  state.kills = stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
+  state.stats = freshRunStats();
+  state.stats.levelAtStart = state.player.level;
+  state.enemies = [];
+  state.effects = [];
+  state.bossHazards = [];
+  state.particles = [];
+  state.texts = [];
+  state.bossSpawned = false;
+  state.bossDefeated = false;
+  state.stageCleared = false;
+  state.over = false;
+  state.victory = false;
+  state.paused = false;
+  state.spawnIn = 0.55;
+  const player = state.player;
+  player.hp = player.maxHp;
+  player.x = 220;
+  player.lane = 1;
+  player.attack = null;
+  player.queued = false;
+  player.energy = 0;
+  player.inv = 0;
+  player.jump = 0;
+  player.jumpVy = 0;
+  player.dashCd = 0;
+  player.heavyCd = 0;
+  player.frostCrescentCd = 0;
+  player.glacialSpireCd = 0;
+  player.blizzardTempestCd = 0;
+  player.blazingLungeCd = 0;
+  player.flameWheelCd = 0;
+  player.dragonsBreathCd = 0;
+  player.voltDashCd = 0;
+  player.stormbellSpinCd = 0;
+  player.cracklingBarrageCd = 0;
+  player.astralPierceCd = 0;
+  player.spiritBloomBarrageCd = 0;
+  player.faerieWardCd = 0;
+  player.arrowCd = 0;
+  player.starlightTimer = 0;
+  player.momentum = 0;
+  player.momentumTimer = 0;
+  player.laneCd = 0;
+  state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
+  state.bannerSub = `${stageContentFor(stage).name} · Survive the hunt.`;
+  state.bannerTime = 2.2;
 }
 
 function updateEffects(state: GameState, dt: number): void {
@@ -2141,9 +2252,14 @@ function updateEffects(state: GameState, dt: number): void {
 }
 
 export function updateGame(state: GameState, dt: number, input: InputState): void {
-  if (state.over || state.paused) return;
+  if (state.over || state.paused || state.stageCleared) return;
   const step = clamp(dt, 0, 0.033);
   state.elapsed += step;
+  state.stats.clearTime += step;
+  if (state.stats.comboChain > 0) {
+    state.stats.comboTimer -= step;
+    if (state.stats.comboTimer <= 0) state.stats.comboChain = 0;
+  }
   state.shake = Math.max(0, state.shake - step * 28);
   state.bannerTime = Math.max(0, state.bannerTime - step);
 
@@ -2158,7 +2274,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   updateEnemies(state, step);
   updateBossHazards(state, step);
   checkProgress(state);
-  if (state.over) return;
+  if (state.over || state.stageCleared) return;
 
   state.spawnIn -= step;
   const stage = stageForState(state);

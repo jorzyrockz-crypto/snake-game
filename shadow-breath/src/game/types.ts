@@ -280,12 +280,44 @@ export interface FloatText {
   life: number;
 }
 
+
+/** Per-run combat statistics accumulated for the Victory / Game Over report. */
+export interface RunStats {
+  /** Wall-clock seconds spent in this stage (current chapter/wave only). */
+  clearTime: number;
+  /** Total damage the player dealt to demons (full hit values, incl. overkill). */
+  damageDealt: number;
+  /** Total damage the player actually took (blocked hits never reach here). */
+  damageTaken: number;
+  /** Highest number of hits landed within one 2.2s combo window. */
+  maxCombo: number;
+  /** Regular demon kills this stage (bosses excluded). */
+  demonsSlain: number;
+  /** Boss kills this stage. */
+  bossesSlain: number;
+  /** Hero skills successfully cast this stage. */
+  skillsCast: number;
+  /** Ultimate casts this stage. */
+  ultimatesCast: number;
+  /** Cumulative Shadow Art energy earned this stage (casting never reduces it). */
+  shadowArtCharge: number;
+  /** Experience gained from kills this stage (level-ups do not reduce it). */
+  expGained: number;
+  /** Player level when this stage began (for the level-up report). */
+  levelAtStart: number;
+  /** Live combo-chain counters (internal tracking for maxCombo; not displayed). */
+  comboChain: number;
+  comboTimer: number;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
   elapsed: number;
   kills: number;
   score: number;
+  /** Stats for the current stage only; reset on every chapter/wave advance. */
+  stats: RunStats;
   chapter: number;
   wave: number;
   enemies: EnemyStateData[];
@@ -305,6 +337,8 @@ export interface GameState {
   over: boolean;
   paused: boolean;
   victory: boolean;
+  /** True once the current stage's boss has fallen; the sim freezes until advanceStage(). */
+  stageCleared: boolean;
   player: PlayerState;
 }
 
@@ -325,6 +359,7 @@ export interface HudSnapshot {
   xp: number;
   nextXp: number;
   energy: number;
+  stageCleared: boolean;
   ultimateName: string;
   momentum: number;
   skillCooldowns: Record<SkillId, number>;
@@ -339,6 +374,8 @@ export interface RunResult {
   level: number;
   victory: boolean;
   mode: GameMode;
+  /** Per-stage combat statistics for the results report. */
+  stats: RunStats;
 }
 
 export interface SaveData {

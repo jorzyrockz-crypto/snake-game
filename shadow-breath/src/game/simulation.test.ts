@@ -29,10 +29,12 @@ import {
 } from './config';
 import { validateAtlas } from './assets';
 import {
+  advanceStage,
   bossTriggerForState,
   createGameState,
   damageEnemy,
   hurtPlayer,
+  restartStage,
   spawnEnemy,
   startAttack,
   startDash,
@@ -214,6 +216,10 @@ describe('stage boss encounters', () => {
     expect(state.chapter).toBe(1);
     damageEnemy(state, boss, 10000);
     step(state, 0.1);
+    // Stage-clear freeze: the results screen shows before advancing.
+    expect(state.stageCleared).toBe(true);
+    expect(state.chapter).toBe(1);
+    advanceStage(state);
     expect(state.chapter).toBe(2);
   });
 
@@ -762,6 +768,9 @@ describe('mode progression and results', () => {
     expect(state.chapter).toBe(1);
     damageEnemy(state, boss, 100000);
     step(state, 0.1);
+    expect(state.stageCleared).toBe(true);
+    expect(state.chapter).toBe(1);
+    advanceStage(state);
     expect(state.chapter).toBe(2);
   });
 
@@ -773,6 +782,9 @@ describe('mode progression and results', () => {
     startAttack(state);
     step(state, 0.14);
     expect(state.kills).toBe(goalFor('survival', 1));
+    expect(state.stageCleared).toBe(true);
+    expect(state.wave).toBe(1);
+    advanceStage(state);
     expect(state.wave).toBe(2);
   });
 
@@ -1116,5 +1128,120 @@ describe('skill tick counts (SB_B02 §5.1 verification)', () => {
     expect(first.hp).toBeLessThan(2000);
     expect(second.hp).toBeLessThan(2000);
     expect(totalDamage).toBeGreaterThanOrEqual(72);
+  });
+});
+
+describe('run statistics (results screen)', () => {
+  it('tracks damage dealt, taken and the max combo chain', () => {
+    const state = setup('yuki');
+    addEnemy(state, 500, 300, 1);
+    state.player.x = 260;
+    state.player.facing = 1;
+    startAttack(state);
+    step(state, 0.2);
+    expect(state.stats.damageDealt).toBeGreaterThan(0);
+    expect(state.stats.maxCombo).toBeGreaterThanOrEqual(1);
+    expect(state.stats.comboChain).toBeGreaterThanOrEqual(1);
+
+    const hpBefore = state.player.hp;
+    hurtPlayer(state, 7);
+    expect(state.player.hp).toBe(hpBefore - 7);
+    expect(state.stats.damageTaken).toBe(7);
+    // Invulnerability blocks the follow-up hit, so nothing more is recorded.
+    hurtPlayer(state, 7);
+    expect(state.stats.damageTaken).toBe(7);
+  });
+
+  it('expires the combo chain after the 2.2s window', () => {
+    const state = setup('yuki');
+    addEnemy(state, 5000, 300, 1);
+    state.player.x = 260;
+    state.player.facing = 1;
+    startAttack(state);
+    step(state, 0.2);
+    expect(state.stats.comboChain).toBeGreaterThanOrEqual(1);
+    step(state, 2.6);
+    expect(state.stats.comboChain).toBe(0);
+    expect(state.stats.maxCombo).toBeGreaterThanOrEqual(1);
+  });
+
+  it('counts skills, ultimates and Shadow Art charge', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 2000, 300, 1);
+    state.player.x = 260;
+    state.player.facing = 1;
+    expect(startSkill(state, 'frostCrescent')).toBe(true);
+    expect(state.stats.skillsCast).toBe(1);
+    step(state, 0.6);
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    expect(state.stats.ultimatesCast).toBe(1);
+    expect(state.stats.skillsCast).toBe(1);
+    expect(state.stats.shadowArtCharge).toBeGreaterThan(0);
+    expect(enemy).toBeDefined();
+  });
+
+  it('breaks kills down into demons and bosses and records exp gained', () => {
+    const state = setup('yuki');
+    const demon = addEnemy(state, 10, 300, 1);
+    const demonXp = demon.xp;
+    damageEnemy(state, demon, 9999);
+    expect(state.stats.demonsSlain).toBe(1);
+    expect(state.stats.bossesSlain).toBe(0);
+    expect(state.stats.expGained).toBe(demonXp);
+
+    const bossState = setup('yuki');
+    const boss = addSamurai(bossState);
+    damageEnemy(bossState, boss, 999999);
+    expect(bossState.stats.bossesSlain).toBe(1);
+    expect(bossState.stats.demonsSlain).toBe(0);
+  });
+
+  it('preserves stats at stage clear and resets them on advanceStage', () => {
+    const state = setup('yuki');
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    state.player.x = 260;
+    state.player.facing = 1;
+    damageEnemy(state, boss, 100000);
+    step(state, 0.1);
+    expect(state.stageCleared).toBe(true);
+    expect(state.chapter).toBe(1);
+    expect(state.stats.bossesSlain).toBe(1);
+    expect(state.stats.damageDealt).toBeGreaterThanOrEqual(100000);
+    expect(state.stats.clearTime).toBeGreaterThan(0);
+    // Frozen while cleared: stepping changes nothing.
+    const frozenTime = state.stats.clearTime;
+    step(state, 0.5);
+    expect(state.stats.clearTime).toBe(frozenTime);
+    expect(state.chapter).toBe(1);
+
+    advanceStage(state);
+    expect(state.chapter).toBe(2);
+    expect(state.stageCleared).toBe(false);
+    expect(state.stats.bossesSlain).toBe(0);
+    expect(state.stats.damageDealt).toBe(0);
+    expect(state.stats.levelAtStart).toBe(state.player.level);
+  });
+
+  it('restartStage resets the current stage in place after defeat', () => {
+    const state = setup('yuki');
+    state.chapter = 2;
+    state.kills = goalFor('story', 2);
+    state.player.hp = 1;
+    state.player.level = 4;
+    hurtPlayer(state, 10);
+    expect(state.over).toBe(true);
+
+    restartStage(state);
+    expect(state.over).toBe(false);
+    expect(state.victory).toBe(false);
+    expect(state.chapter).toBe(2);
+    expect(state.kills).toBe(goalFor('story', 1));
+    expect(state.player.hp).toBe(state.player.maxHp);
+    expect(state.player.energy).toBe(0);
+    expect(state.enemies).toHaveLength(0);
+    expect(state.stats.levelAtStart).toBe(4);
+    expect(state.stats.clearTime).toBe(0);
   });
 });
