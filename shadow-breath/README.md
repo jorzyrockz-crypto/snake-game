@@ -83,6 +83,10 @@ Verified source assets in `public/resources/`:
 | `lumi-spirit-weaver-spritesheet.webp` | 2048×2048, transparent lossless WebP | Supplied Lumi sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `theo-spirit-fist-spritesheet.webp` | 2048×2048, transparent WebP | Supplied Theo sheet; 4×4 grid; 512px cells; idle stance / run leap / spirit-fist punches / raise-and-slam rows 0/1/2/3; black keyed to transparency with feet normalized |
 | `theo-pebble-pet-atlas.webp` | 2048×2048, transparent WebP | Pebble pet sheet; 4×4 grid; 512px cells; idle bob / follow zip / assist toss / sync awakening rows 0/1/2/3; drawn at ~52% hero size |
+| `theo-spirit-fist-barrage-atlas.webp` | 2048×2048, transparent WebP | Theo S1 Spirit Fist Barrage VFX; 16 frames; 512px cells |
+| `theo-seismic-counter-atlas.webp` | 2048×2048, transparent WebP | Theo S2 Seismic Counter slam VFX; 16 frames; 512px cells |
+| `theo-earth-aegis-atlas.webp` | 2048×2048, transparent WebP | Theo S3 Earth-Spirit Aegis VFX; 16 frames; 512px cells |
+| `theo-golem-awakening-atlas.webp` | 2048×2048, transparent WebP | Theo ultimate Colossal Golem Awakening VFX; 16 frames; 512px cells |
 | `forest-demon-atlas.webp` | 2048×2048, RGBA WebP | Standard/fast demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `crimson-elite-atlas.webp` | 2048×2048, RGBA WebP | Armored/elite demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `demon-overlord-atlas.webp` | 2048×2048, RGBA WebP | Original/final boss and temporary later-stage fallback; 512px cells; idle/run/attack/special rows 0/1/2/3 |
@@ -168,7 +172,7 @@ Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `a
 - `src/game/renderer.ts` — background, sprites, enemies, effects, fallbacks.
 - `src/game/simulation.test.ts` — 47 existing Vitest checks covering Yuki/Ren, Ignite, stage-based demon unlocks, six-stage boss selection, the complete Boss 1 phase kit, samurai-only scaling, and boss-gated progression.
 - `src/game/zeko.test.ts` — 10 additional checks for Zeko's roster metadata, Static/Momentum caps and expiry, Chain Spark targeting, attack-speed tempo, all three skills, Overload chaining/stun, ultimate detonation, and character-specific skill isolation.
-- `src/game/theo.test.ts` — 9 checks for Theo's roster/pet registration, Spirit Echo cadence, Barrage pushback, Seismic Counter negation + slam, Aegis absorption, Pebble's assist stones + Earth Mark amplification/consumption, pet trailing, and the Colossal Golem Awakening radius/stun (133 tests total).
+- `src/game/theo.test.ts` — 10 checks for Theo's roster/pet registration and generated VFX atlases, Spirit Echo cadence, Barrage pushback, Seismic Counter negation + slam, Aegis absorption, Pebble's assist stones + Earth Mark amplification/consumption, pet trailing, and the Colossal Golem Awakening radius/stun (134 tests total).
 - `src/game/lumi.test.ts` — 10 additional checks for Lumi's roster metadata and supplied character/skill atlases, Spirit Thread amplification/slow/expiry, Blossom Bloom spread and energy refund, every-fourth Trident Shot, all three skills, the ultimate's battlefield-wide bloom/stun, Ethereal Flight hazard behaviour, and character-specific skill isolation (67 tests total).
 
 ## Scope and release status

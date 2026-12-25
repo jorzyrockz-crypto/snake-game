@@ -8,7 +8,9 @@ import {
   HERO_SKILL_IDS,
   PEBBLE_ASSIST,
   PEBBLE_PET,
+  SKILL_ATLASES,
   SKILL_DEFINITIONS,
+  THEO_SKILL_ATLASES,
   THEO_SKILLS,
   isTheoSkill,
 } from './config';
@@ -94,6 +96,20 @@ describe('Theo roster and Pebble companion', () => {
     expect(isTheoSkill('frostCrescent')).toBe(false);
     expect(SKILL_DEFINITIONS.spiritFistBarrage.name).toBe('Spirit Fist Barrage');
     expect(THEO_SKILLS.seismicCounter.damage).toBe(30);
+  });
+
+  it('registers generated VFX atlases for all four Theo skills', () => {
+    expect(Object.keys(THEO_SKILL_ATLASES).sort())
+      .toEqual(['earthAegis', 'golemAwakening', 'seismicCounter', 'spiritFistBarrage']);
+    Object.values(THEO_SKILL_ATLASES).forEach((atlas) => {
+      expect(atlas.width).toBe(2048);
+      expect(atlas.height).toBe(2048);
+      expect(atlas.columns).toBe(4);
+      expect(atlas.rows).toBe(4);
+      expect(atlas.cellSize).toBe(512);
+    });
+    expect(SKILL_ATLASES.spiritFistBarrage.file).toContain('theo-');
+    expect(SKILL_ATLASES.golemAwakening.file).toContain('awakening');
   });
 
   it('spawns Pebble only for Theo and zeroes his kit state', () => {

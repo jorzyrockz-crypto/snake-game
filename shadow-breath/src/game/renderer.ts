@@ -620,9 +620,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
     if (local < 0 || local >= effect.duration) return;
-    // Theo's kit renders its jade stone-spirit effects procedurally.
-    if (effect.kind === 'spiritFistBarrage' || effect.kind === 'seismicCounter' || effect.kind === 'earthAegis'
-      || effect.kind === 'golemAwakening' || effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho') {
+    // Theo's barrage/counter-slam/aegis/awakening use generated atlases (below);
+    // only the tossed pebble, the Spirit Echo arc, and the counter's brace pose stay procedural.
+    if (effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho'
+      || (effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0)) {
       drawTheoSkillEffect(ctx, state, effect, local);
       return;
     }
@@ -659,7 +660,11 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                   : effect.kind === 'faerieWard' ? 205
                                     : effect.kind === 'celestialSoulWeaver' ? 440
                                       : effect.kind === 'glacialNova' ? 300
-                                        : effect.kind === 'spiritBloom' ? 210 : 320;
+                                        : effect.kind === 'spiritBloom' ? 210
+                                        : effect.kind === 'spiritFistBarrage' ? 350
+                                          : effect.kind === 'seismicCounter' ? 400
+                                            : effect.kind === 'earthAegis' ? 270
+                                              : effect.kind === 'golemAwakening' ? 600 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
@@ -673,7 +678,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Align Lumi's ground ring and torso shield with their gameplay anchors:
     // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
     // shield (cell centre) sits at her torso height where she cast it.
-    const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.32
+    const atlasY = effect.kind === 'golemAwakening' ? -size * 0.76
+      : effect.kind === 'seismicCounter' ? -size * 0.3
+        : effect.kind === 'earthAegis' ? -size * 0.44
+        : effect.kind === 'spiritBloomBarrage' ? -size * 0.32
       : effect.kind === 'faerieWard' ? -size * 0.52
         : effect.kind === 'glacialSpire' ? -size * 0.61
           : effect.kind === 'frostCrescent' ? -size * 0.55

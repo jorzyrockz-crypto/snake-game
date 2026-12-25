@@ -24,6 +24,7 @@ import type {
   LumiAtlasEffectKind,
   LumiSkill,
   TheoSkill,
+  TheoAtlasEffectKind,
   ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
@@ -629,11 +630,35 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefinition> = {
+  spiritFistBarrage: {
+    asset: 'theoBarrage',
+    file: 'theo-spirit-fist-barrage-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  seismicCounter: {
+    asset: 'theoCounter',
+    file: 'theo-seismic-counter-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  earthAegis: {
+    asset: 'theoAegis',
+    file: 'theo-earth-aegis-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  golemAwakening: {
+    asset: 'theoAwakening',
+    file: 'theo-golem-awakening-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
   ...ZEKO_SKILL_ATLASES,
   ...LUMI_SKILL_ATLASES,
+  ...THEO_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

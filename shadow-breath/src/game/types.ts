@@ -72,7 +72,8 @@ export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
 export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot' | 'spiritBloom';
 export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot';
 /** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's spiritBloom remains procedural. */
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind;
+export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind;
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
