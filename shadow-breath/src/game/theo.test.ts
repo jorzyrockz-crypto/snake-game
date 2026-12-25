@@ -6,7 +6,6 @@ import {
   EARTH_AEGIS,
   GOLEM_AWAKENING,
   HERO_SKILL_IDS,
-  PEBBLE_ASSIST,
   PEBBLE_PET,
   SKILL_ATLASES,
   SKILL_DEFINITIONS,
@@ -14,6 +13,7 @@ import {
   THEO_SKILLS,
   isTheoSkill,
 } from './config';
+import { PET_CONFIGS } from './pets';
 import {
   basicHit,
   createGameState,
@@ -115,7 +115,8 @@ describe('Theo roster and Pebble companion', () => {
   it('spawns Pebble only for Theo and zeroes his kit state', () => {
     const state = createGameState('theo', 'story');
     expect(state.pet?.id).toBe('pebble');
-    expect(state.player.hp).toBe(125);
+    expect(PET_CONFIGS.pebble.passive.bonusMaxHpPct).toBe(0.08);
+    expect(state.player.hp).toBe(135); // Mossy Bulwark: 125 base × 1.08
     expect(state.player.spiritFistBarrageCd).toBe(0);
     expect(state.player.guardTimer).toBe(0);
     expect(state.player.aegisShield).toBe(0);
@@ -182,15 +183,17 @@ describe('Theo roster and Pebble companion', () => {
   it('pelts the nearest demon with spirit-stones and marks it for Theo', () => {
     const state = setup(true);
     const enemy = addEnemy(state, 1000, 430);
-    step(state, 1.8); // Pebble's first assist toss lands
-    expect(enemy.hp).toBeLessThan(1000);
+    step(state, 2.2); // Pebble's first assist toss lands (frame-2 spawn + travel)
+    expect(enemy.hp).toBe(1000 - 7); // round(19 × 0.35) stone damage
     expect(enemy.earthMark).toBeGreaterThan(0);
 
     const hpBefore = enemy.hp;
     basicHit(state, 0, 'light');
-    expect(hpBefore - enemy.hp).toBeCloseTo(CHARACTERS.theo.damage * 1.3, 5);
+    expect(hpBefore - enemy.hp).toBeCloseTo(CHARACTERS.theo.damage * 1.12, 5);
     expect(enemy.earthMark).toBe(0); // the mark was spent on that hit
-    expect(PEBBLE_ASSIST.damage).toBe(7);
+    expect(PET_CONFIGS.pebble.assist.cooldownSec).toBe(4.5);
+    expect(PET_CONFIGS.pebble.assist.debuffBonusDamagePct).toBe(0.12);
+    expect(PET_CONFIGS.pebble.assist.debuffDurationSec).toBe(3);
   });
 
   it('trails Theo\'s shoulder as he moves', () => {
@@ -200,6 +203,36 @@ describe('Theo roster and Pebble companion', () => {
     for (let i = 0; i < 36; i += 1) updateGame(state, 1 / 60, right);
     expect(state.pet!.x).toBeGreaterThan(startX + 40);
     expect(state.pet!.lane).toBeCloseTo(state.player.lane, 0);
+  });
+
+  it('resonates on S3 with a micro-shield and energy, then respects the 10s ICD', () => {
+    const state = setup(true);
+    expect(startSkill(state, 'earthAegis')).toBe(true);
+    step(state, 0.25);
+    // 45 skill shield + 10% of 135 max HP (13.5 → 14) micro-shield from the resonance.
+    expect(state.player.aegisShield).toBe(
+      EARTH_AEGIS.shield + Math.round(state.player.maxHp * PET_CONFIGS.pebble.sync.shieldPctMaxHp),
+    );
+    expect(state.player.energy).toBe(8);
+    expect(state.pet!.syncCd).toBeGreaterThan(9);
+    expect(state.pet!.syncTimer).toBeGreaterThan(0);
+
+    step(state, 0.6); // let the cast finish
+    state.player.energy = 100;
+    const shieldBefore = state.player.aegisShield;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 1.4);
+    expect(state.player.aegisShield).toBe(shieldBefore); // ICD blocks a second resonance
+  });
+
+  it('keeps Pebble un-synced when Seismic Counter lands (sync is S3/Ultimate only)', () => {
+    const state = setup(true);
+    addEnemy(state, 1000, 380);
+    expect(startSkill(state, 'seismicCounter')).toBe(true);
+    step(state, 0.35);
+    hurtPlayer(state, 25);
+    expect(state.pet!.syncTimer).toBe(0);
+    expect(state.pet!.syncCd).toBe(0);
   });
 
   it('crushes a wide radius with the Colossal Golem Awakening', () => {

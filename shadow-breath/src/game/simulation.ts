@@ -27,7 +27,6 @@ import {
   EARTH_AEGIS,
   SEISMIC_COUNTER,
   GOLEM_AWAKENING,
-  PEBBLE_ASSIST,
   isTheoSkill,
   isLumiSkill,
   isRenSkill,
@@ -38,6 +37,7 @@ import {
   stageContentFor,
   stageFor,
 } from './config';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import { clamp, randomBetween } from './random';
 import type {
   BossAttackState,
@@ -82,6 +82,9 @@ function freshRunStats(): RunStats {
 
 export function createGameState(char: CharacterId, mode: GameMode): GameState {
   const character = CHARACTERS[char];
+  // Mossy Bulwark (Pebble passive): the bonded hero carries +8% Max HP.
+  const passiveCfg = char === 'theo' ? PET_CONFIGS.pebble.passive : undefined;
+  const bondedHp = passiveCfg ? Math.round(character.hp * (1 + passiveCfg.bonusMaxHpPct)) : character.hp;
   return {
     char,
     mode,
@@ -114,8 +117,8 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     player: {
       x: 220,
       lane: 1,
-      hp: character.hp,
-      maxHp: character.hp,
+      hp: bondedHp,
+      maxHp: bondedHp,
       speed: character.speed,
       facing: 1,
       jump: 0,
@@ -166,6 +169,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       assistCd: 1.2,
       assistTimer: 0,
       syncTimer: 0,
+      syncCd: 0,
     } : null,
   };
 }
@@ -461,9 +465,10 @@ export function damageEnemy(
   let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
     : amount;
-  // Pebble's Earth Mark: Theo's next landed hit bites 30% deeper, then the mark is spent.
-  if (state.char === 'theo' && (enemy.earthMark ?? 0) > 0 && amount > 0) {
-    finalAmount *= 1.3;
+  // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
+  const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+  if (markCfg && (enemy.earthMark ?? 0) > 0 && amount > 0) {
+    finalAmount *= 1 + markCfg.assist.debuffBonusDamagePct;
     enemy.earthMark = 0;
   }
   // Asura's Titan's Shatter: the top two arms guard his front during the geyser casts.
@@ -841,6 +846,7 @@ function theoUltimateHit(state: GameState): void {
   const player = state.player;
   const pet = state.pet;
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
+  triggerResonance(state);
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
@@ -1073,6 +1079,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     player.aegisTimer = EARTH_AEGIS.duration;
     addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.6, 0, true);
     if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
+    triggerResonance(state);
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 20, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Earth-Spirit Aegis!', '#6ee7b7');
     return;
@@ -1148,22 +1155,26 @@ function updateSkills(state: GameState, dt: number): void {
         });
       }
     } else if (effect.kind === 'pebbleStone') {
-      // Pebble's tossed spirit-stone: travels, then marks the first demon it strikes.
-      effect.x += effect.facing * PEBBLE_ASSIST.speed * dt;
-      state.enemies.forEach((enemy) => {
-        if (enemy.dead || effect.hit) return;
-        const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
-          effect.hit = true;
-          damageEnemy(state, enemy, effect.damage ?? PEBBLE_ASSIST.damage, effect.facing, false, 6);
-          if (!enemy.dead) {
-            enemy.earthMark = PEBBLE_ASSIST.markDuration;
-            if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+      // Pebble's tossed spirit-stone: spawns on assist frame 2, travels, then
+      // marks the first demon it strikes with Earth Mark.
+      if (effect.time >= effect.delay) {
+        effect.x += effect.facing * PEBBLE_ASSIST_ANIM.speed * dt;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hit) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+            effect.hit = true;
+            damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
+            if (!enemy.dead) {
+              const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+              enemy.earthMark = markCfg ? markCfg.assist.debuffDurationSec : 3;
+              if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, '#6ee7b7', 8, 120);
           }
-          burst(state, enemy.x, groundY(enemy.lane) - 55, '#6ee7b7', 8, 120);
-        }
-      });
-      if (effect.hit) effect.duration = Math.min(effect.duration, effect.time + 0.05);
+        });
+        if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
+      }
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -1397,6 +1408,22 @@ function updateSkills(state: GameState, dt: number): void {
 }
 
 
+
+/** Earth-Spirit Resonance: Pebble's S3/Ultimate sync (10s ICD) — micro-shield + energy. */
+function triggerResonance(state: GameState): void {
+  const pet = state.pet;
+  if (!pet || pet.syncCd > 0) return;
+  const cfg = PET_CONFIGS[pet.id as PetId].sync;
+  pet.syncCd = cfg.internalCooldownSec;
+  const player = state.player;
+  player.aegisShield += Math.round(player.maxHp * cfg.shieldPctMaxHp);
+  player.aegisTimer = Math.max(player.aegisTimer, 3);
+  player.energy = clamp(player.energy + cfg.bonusEnergy, 0, 100);
+  state.stats.shadowArtCharge += cfg.bonusEnergy;
+  burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
+  floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+}
+
 function triggerSeismicCounter(state: GameState): void {
   const player = state.player;
   player.guardTimer = 0;
@@ -1411,7 +1438,6 @@ function triggerSeismicCounter(state: GameState): void {
     }
   });
   addSkillEffect(state, 'seismicCounter', player.x, player.lane, player.facing, 0.7, 0, true, [], THEO_SKILLS.seismicCounter.damage);
-  if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.8);
   burst(state, player.x, groundY(player.lane) - 40, '#34d399', 26, 220);
   state.shake = 14;
   floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
@@ -1492,8 +1518,9 @@ function damagePlayerFromBoss(state: GameState, amount: number, launch = false, 
   const previousHp = state.player.hp;
   hurtPlayer(state, amount, ignoreJump);
   if (launch && !state.over && state.player.hp < previousHp) {
+    const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
     state.player.jump = Math.max(state.player.jump, 1);
-    state.player.jumpVy = Math.max(state.player.jumpVy, 360);
+    state.player.jumpVy = Math.max(state.player.jumpVy, 360 * (1 - resist));
     floatText(state, state.player.x, groundY(state.player.lane) - 145, 'Launched!', '#f6d58a');
   }
 }
@@ -3186,9 +3213,11 @@ export function restartStage(state: GameState): void {
   player.aegisShield = 0;
   player.aegisTimer = 0;
   if (state.pet) {
-    state.pet.x = clamp(player.x - player.facing * 78, 40, GAME_WIDTH - 40);
+    const petCfg = PET_CONFIGS[state.pet.id as PetId];
+    state.pet.x = clamp(player.x + player.facing * petCfg.followOffset.x, 40, GAME_WIDTH - 40);
     state.pet.lane = player.lane;
     state.pet.syncTimer = 0;
+    state.pet.syncCd = 0;
     state.pet.assistTimer = 0;
   }
   player.arrowCd = 0;
@@ -3206,13 +3235,16 @@ export function restartStage(state: GameState): void {
 function updatePet(state: GameState, dt: number): void {
   const pet = state.pet;
   if (!pet || state.over || state.stageCleared) return;
+  const cfg = PET_CONFIGS[pet.id as PetId];
   const player = state.player;
   pet.syncTimer = Math.max(0, pet.syncTimer - dt);
+  pet.syncCd = Math.max(0, pet.syncCd - dt);
   pet.assistTimer = Math.max(0, pet.assistTimer - dt);
   pet.assistCd -= dt;
 
-  // Pebble trails Theo's far shoulder, zipping back whenever he ranges ahead.
-  const anchorX = clamp(player.x - player.facing * 78, 40, GAME_WIDTH - 40);
+  // Pebble trails the hero's near shoulder (followOffset), gliding back
+  // whenever he drifts more than ~24px from the anchor.
+  const anchorX = clamp(player.x + player.facing * cfg.followOffset.x, 40, GAME_WIDTH - 40);
   const dx = anchorX - pet.x;
   const speed = Math.abs(dx) > 160 ? 620 : 340;
   pet.x = clamp(pet.x + clamp(dx, -speed * dt, speed * dt), 30, GAME_WIDTH - 30);
@@ -3220,25 +3252,28 @@ function updatePet(state: GameState, dt: number): void {
 
   if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
     const target = state.enemies
-      .filter((enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < PEBBLE_ASSIST.range)
+      .filter((enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < cfg.assist.rangePx)
       .sort((a, b) => Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85)
         - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85))[0];
     if (target) {
       const facing = Math.sign(target.x - pet.x) || player.facing;
-      const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST.speed;
+      const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
+      const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
       addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
-        clamp(travel + 0.25, 0.3, 1.1), 0, false, [], PEBBLE_ASSIST.damage, 6);
-      pet.assistTimer = 0.45;
-      pet.assistCd = PEBBLE_ASSIST.cooldown;
+        PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+        false, [], stoneDamage, 6);
+      pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
+      pet.assistCd = cfg.assist.cooldownSec;
       burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
     } else {
       pet.assistCd = 0.35; // re-check shortly when prey wanders into range
     }
   }
 
+  // State priority: sync > assist > follow > idle.
   pet.state = pet.syncTimer > 0 ? 'sync'
     : pet.assistTimer > 0 ? 'assist'
-      : Math.abs(dx) > 70 || player.moving ? 'follow' : 'idle';
+      : Math.abs(dx) > 24 || player.moving ? 'follow' : 'idle';
 }
 
 function updateEffects(state: GameState, dt: number): void {

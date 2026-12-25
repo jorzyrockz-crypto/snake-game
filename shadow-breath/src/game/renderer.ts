@@ -1,4 +1,5 @@
 import { AssetLibrary } from './assets';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import {
   ATLASES,
   BOSS_ATLASES,
@@ -1223,15 +1224,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const pet = state.pet;
   if (!pet) return;
-  const size = HERO_RENDER_SIZE * 0.52;
+  const cfg = PET_CONFIGS[pet.id as PetId];
+  const size = HERO_RENDER_SIZE * cfg.scale;
   const bob = Math.sin(state.elapsed * 2.6) * 5;
   const ground = groundY(pet.lane);
-  const bottomY = ground - 44 + bob - state.player.jump * 0.45;
+  const bottomY = ground + cfg.followOffset.y + bob - state.player.jump * 0.45;
   const row = pet.state === 'idle' ? 0 : pet.state === 'follow' ? 1 : pet.state === 'assist' ? 2 : 3;
   let frame = 0;
   if (pet.state === 'idle') frame = Math.floor(state.elapsed * 2) % 4;
   else if (pet.state === 'follow') frame = Math.floor(state.elapsed * 10) % 4;
-  else if (pet.state === 'assist') frame = Math.min(3, Math.floor(clamp((0.45 - pet.assistTimer) / 0.45, 0, 1) * 4));
+  else if (pet.state === 'assist') frame = Math.min(3, Math.floor(clamp((PEBBLE_ASSIST_ANIM.animSec - pet.assistTimer) / PEBBLE_ASSIST_ANIM.animSec, 0, 1) * 4));
   else frame = [2, 3][Math.floor(state.elapsed * 5) % 2];
 
   // Soft contact shadow seats the hovering sprite in the lane.

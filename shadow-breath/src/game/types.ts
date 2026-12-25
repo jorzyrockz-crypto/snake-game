@@ -399,8 +399,10 @@ export interface PetState {
   assistCd: number;
   /** Seconds left in the assist toss pose. */
   assistTimer: number;
-  /** Seconds left in the sync glow (S3 / counter / ultimate resonance). */
+  /** Seconds left in the sync glow (S3 / ultimate resonance). */
   syncTimer: number;
+  /** Earth-Spirit Resonance internal cooldown (seconds remaining). */
+  syncCd: number;
 }
 
 export interface InputState {

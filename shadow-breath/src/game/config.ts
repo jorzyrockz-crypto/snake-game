@@ -336,9 +336,6 @@ export const SEISMIC_COUNTER = { guardWindow: 1.15, radius: 185, bossStun: 0.35,
 /** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
 export const GOLEM_AWAKENING = { radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
 
-/** Pebble's assist pebble-toss: cooldown, reach, damage, and Earth Mark lifetime. */
-export const PEBBLE_ASSIST = { cooldown: 2.3, range: 340, damage: 7, markDuration: 4, speed: 620 } as const;
-
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
 export const PEBBLE_PET = {
   asset: 'pebblePet',
