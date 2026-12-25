@@ -687,8 +687,8 @@ export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
 /** The Demon God's halo and wings need the largest frame of any boss so far. */
 export const DEMON_GOD_BOSS_SIZE = 335;
 
-/** Story Stage 4 boss HP anchor, continuing the ramp (450 → 480 → 520 → 560) pending an SB_B04 calibration. Survival keeps generic scaling. */
-export const DEMON_GOD_STORY_HP = 560;
+/** Story Stage 4 boss HP anchor per the SB_B04 calibration (450 → 480 → 520 → 600; the model's cliff sits between 600 and 700). Survival keeps generic scaling. */
+export const DEMON_GOD_STORY_HP = 600;
 
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {

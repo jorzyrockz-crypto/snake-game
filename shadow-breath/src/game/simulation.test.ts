@@ -1518,11 +1518,11 @@ function addDemonGod(state: GameState): EnemyStateData {
 }
 
 describe('Demon God sovereign boss (Stage 4)', () => {
-  it('spawns tuned at the 560 HP ramp anchor with all six VFX atlases', () => {
+  it('spawns tuned at the 600 HP ramp anchor with all six VFX atlases', () => {
     const state = setup();
     const boss = addDemonGod(state);
     expect(boss.bossId).toBe('demongod');
-    expect(DEMON_GOD_STORY_HP).toBe(560); // ramp: 450 → 480 → 520 → 560
+    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B04 calibration anchor (450 → 480 → 520 → 600 ramp)
     expect(boss.maxHp).toBe(DEMON_GOD_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(Object.keys(DEMON_GOD_BOSS_ATLASES).sort())
@@ -1673,5 +1673,42 @@ describe('Demon God sovereign boss (Stage 4)', () => {
     step(state, 0.8); // active ~4.1: shockwave ring (alive 3.9-4.4, attack ends 4.3)
     const ring = state.bossHazards.find((hazard) => hazard.kind === 'obsidianRing');
     expect(ring).toBeTruthy();
+  });
+});
+
+describe('SB_B04 verification (HP anchor + flight tax)', () => {
+  it('pins the Demon God Story HP anchor at 600', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    expect(DEMON_GOD_STORY_HP).toBe(600);
+    expect(boss.maxHp).toBe(600);
+  });
+
+  it('lets melee strike the Demon God while he climbs for the Judgment Plunge', () => {
+    // SB_B04's flight-tax finding assumes melee cannot hit an airborne boss.
+    // The shipped game has no such rule (verified for Dragon-Oni in SB_B03):
+    // airHeight only moves sprites, so Zeko's tempo kit is never denied.
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 600;
+    state.player.lane = 1;
+    state.player.facing = 1;
+    expect(startDemonGodBossAttack(state, boss, 'judgmentPlunge')).toBe(true);
+    step(state, 0.5); // mid-climb toward the marked spot
+    expect(boss.bossAttack?.airHeight).toBeGreaterThan(80);
+    const hpBefore = boss.hp;
+    expect(startAttack(state)).toBe(true);
+    step(state, 0.2);
+    expect(boss.hp).toBeLessThan(hpBefore);
+  });
+
+  it('hovers airborne during the Glide windup too', () => {
+    const state = setup();
+    const boss = addDemonGod(state);
+    state.player.x = 620;
+    state.player.lane = 1;
+    expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
+    step(state, 0.35); // halfway through the 0.65s windup
+    expect(boss.bossAttack?.airHeight).toBeGreaterThan(0);
   });
 });
