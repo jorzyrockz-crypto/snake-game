@@ -127,7 +127,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   zeko: {
     asset: 'zeko',
-    file: 'zeko-thunder-spark-spritesheet.webp',
+    file: 'zeko-thunder-spark-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
