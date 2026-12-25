@@ -31,3 +31,32 @@
 .menu-loading{display:grid;place-items:center;min-height:280px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--muted);font-size:13px;letter-spacing:.4px}
 .action-pad button[data-action="heavy"]{grid-column:span 2}
 @media(pointer:coarse),(max-width:760px){.menu-footer{align-items:flex-start}.action-pad button[data-action="heavy"]{grid-column:auto}.action-pad{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Mobile and tablet battle layout: touch controls belong to the game panel. */
+.battle-screen .touch-controls{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:none;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:end;pointer-events:none}
+.battle-screen .touch-controls button{pointer-events:auto}
+.battle-screen .touch-controls .move-pad{grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,40px);gap:4px;justify-content:start}
+.battle-screen .touch-controls .move-pad button{min-width:40px;min-height:40px;padding:3px;font-size:18px!important}
+.battle-screen .touch-controls .action-pad{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
+.battle-screen .touch-controls .action-pad button{min-height:38px;padding:5px 3px;font-size:9px}
+.battle-screen.touch-mode .touch-controls{display:grid}
+.battle-screen.touch-mode .battle-footer{display:none}
+.battle-screen.touch-mode .hud{gap:6px;margin-bottom:8px}
+.battle-screen.touch-mode .hud-card{padding:7px 8px}
+.battle-screen.touch-mode .skill-bar{gap:5px;padding:6px}
+@media(pointer:coarse),(any-pointer:coarse),(max-width:760px){.battle-screen .touch-controls{display:grid}.battle-screen .keyboard-help{display:none}}
+#app.battle-touch-mode{padding:10px 12px}
+#app.battle-touch-mode .topbar{display:none}
+@media(orientation:landscape){
+  .battle-screen.touch-mode{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,250px);grid-template-areas:"top top" "canvas hud";gap:10px;align-items:start}
+  .battle-screen.touch-mode .battle-top{grid-area:top;margin-bottom:0}
+  .battle-screen.touch-mode .canvas-shell{grid-area:canvas;min-width:0}
+  .battle-screen.touch-mode .hud{grid-area:hud;display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
+  .battle-screen.touch-mode .hud-card{padding:6px 7px}
+  .battle-screen.touch-mode .skill-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px}
+  .battle-screen.touch-mode .skill-item:first-child{grid-column:span 2}
+  .battle-screen.touch-mode .skill-item{padding:5px 6px}
+  .battle-screen.touch-mode .skill-item small{font-size:8px}
+}
+@media(orientation:portrait){.battle-screen.touch-mode .hud{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-screen.touch-mode .skill-bar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:761px){.battle-screen .touch-controls{left:16px;right:16px;bottom:16px;gap:14px}.battle-screen .touch-controls .move-pad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px)}.battle-screen .touch-controls .move-pad button{min-width:46px;min-height:46px}.battle-screen .touch-controls .action-pad button{min-height:42px;font-size:10px}}
