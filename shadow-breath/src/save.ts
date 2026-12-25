@@ -16,7 +16,7 @@ export function loadSave(): SaveData {
     return {
       version: 1,
       best: typeof raw.best === 'number' && Number.isFinite(raw.best) ? Math.max(0, raw.best) : 0,
-      char: raw.char === 'ren' || raw.char === 'zeko' ? raw.char : 'yuki',
+      char: raw.char === 'ren' || raw.char === 'zeko' || raw.char === 'lumi' ? raw.char : 'yuki',
       mode: raw.mode === 'survival' ? 'survival' : 'story',
       muted: raw.muted === true,
     };

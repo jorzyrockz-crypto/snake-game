@@ -1,6 +1,6 @@
 # Shadow Breath: Demon Hunter — preview
 
-A separate React 19 + TypeScript + Vite implementation of the supplied technical handoff. The playable roster now includes **Yuki Frostblade**, **Ren Flame Striker**, and **Zeko Thunder-Spark Assassin**; Jinwoo, Kael, Akari, and the remaining hunter roadmap are future scope.
+A separate React 19 + TypeScript + Vite implementation of the supplied technical handoff. The playable roster now includes **Yuki Frostblade**, **Ren Flame Striker**, **Zeko Thunder-Spark Assassin**, and **Lumi Spirit Weaver**; Jinwoo, Kael, and Akari remain future scope.
 
 ## Run locally
 
@@ -32,6 +32,10 @@ npm run preview   # Serve the production build on port 4173
 - Zeko's **Dagger Slash** (`J`) builds up to six **Momentum** stacks. Each stack grants 5% attack speed and 4% movement speed; the tempo expires after 2.5 seconds without a landed hit. At max Momentum, every third landed basic attack releases a **Chain Spark** to a nearby enemy and applies Static.
 - Zeko's lightning kit: **Volt Dash** (`U`/`1`, 2.8s) pierces a lane, applies two Static, and refunds 30% of its remaining cooldown once per cast when it crosses an already-Static enemy; **Stormbell Spin** (`I`/`2`, 5.5s) leaps into repeated AoE slashes, pushes light enemies, and grants a brief evasion window; **Crackling Barrage** (`O`/`3`, 7s) launches three thunder orbs that ricochet up to three times, apply Static, and briefly slow enemies.
 - **Static** caps at five stacks. A heavy finisher detonates a maxed target for bonus lightning damage, stuns the survivor, and arcs to up to two nearby enemies. **Tempest Fang Overdrive (Shadow Burst)** (`E`/`K`) requires 100% energy, cleaves a wide forward arc, detonates all Static on hit targets, and stuns survivors for 1.5 seconds.
+- Lumi's **Spirit Arrow** (`J`) is a long-range basic (215 range). Piercing hits plant a **Spirit Thread** (6s): threaded demons move 15% slower and take 25% increased damage from Lumi. Hitting an already-threaded demon with a basic or skill triggers **Blossom Bloom** — burst damage, splash damage that spreads fresh Threads to adjacent demons, and +3 energy. Every fourth landed Spirit Arrow becomes a **Trident Shot**, a three-arrow fan that instantly threads every demon it hits (including neighbouring lanes).
+- Lumi hovers via **Ethereal Flight**: she floats slightly above the lane and passes over small ground hazards and falling roof debris (tall fire pillars, boss body attacks, and the cursed shockwave still connect).
+- Lumi's spirit kit: **Astral Pierce** (`U`/`1`, 4s) fires a high-velocity piercing lance through her whole lane and opens a 3-second starlight trail (+25% movement); **Spirit Bloom Barrage** (`I`/`2`, 9s) rains blossom arrows on a fixed zone ahead of her for 2.5s, slowing demons caught in it and blooming any Threads inside; **Faerie Ward** (`O`/`3`, 6s) floats Lumi backwards with a brief evasion window, leaving a Spirit Glyph that bursts for damage and heavy knockback on the first demon that touches it.
+- **Celestial Soul Weaver (Shadow Burst)** (`E`/`K`) requires 100% energy, channels for about a second, then detonates every Spirit Thread on the battlefield into cascading blooms, dealing heavy spirit damage to all demons and stunning survivors for 2 seconds.
 - Typed enemy states include chase, telegraphed wind-up, recovery, and boss variants. A stage boss appears after 60% of that stage's kill quota; the stage waits for its defeat.
 - Chapters 1 and 2 use the supplied shrine/samurai and inferno-fortress/four-sword-boss pairs. Stages 3–6 currently retain the original forest/overlord art as explicit temporary fallbacks until their remaining uploads arrive.
 - Demon unlocks are cumulative: the purple winged demon joins at stage 4, the teal reaper at stage 5, and the fire-armored demon at stage 6. The six-chapter Story campaign and Survival both use the later pools.
@@ -53,12 +57,12 @@ npm run preview   # Serve the production build on port 4173
 | --- | --- | --- |
 | Move / change lane | A/D or arrows; W/S or arrows | Direction pad |
 | Jump | Space | Jump |
-| Basic Katana Slash / Ember Slash / Dagger Slash | J | Katana / Ember / Daggers |
+| Basic Katana Slash / Ember Slash / Dagger Slash / Spirit Arrow | J | Katana / Ember / Daggers / Arrow |
 | Heavy strike | L | Heavy |
-| Frost Crescent / Blazing Lunge / Volt Dash | U or 1 | Crescent / Lunge / Volt |
-| Glacial Spire / Flame Wheel / Stormbell Spin | I or 2 | Spire / Wheel / Spin |
-| Blizzard Tempest / Dragon’s Breath / Crackling Barrage | O or 3 | Tempest / Dragon / Barrage |
-| Glacial Nova / Solar Inferno / Tempest Fang Overdrive | E or K | Nova / Inferno / Overdrive |
+| Frost Crescent / Blazing Lunge / Volt Dash / Astral Pierce | U or 1 | Crescent / Lunge / Volt / Pierce |
+| Glacial Spire / Flame Wheel / Stormbell Spin / Spirit Bloom Barrage | I or 2 | Spire / Wheel / Spin / Bloom |
+| Blizzard Tempest / Dragon’s Breath / Crackling Barrage / Faerie Ward | O or 3 | Tempest / Dragon / Barrage / Ward |
+| Glacial Nova / Solar Inferno / Tempest Fang Overdrive / Celestial Soul Weaver | E or K | Nova / Inferno / Overdrive / Weaver |
 | Dash | Shift | Dash |
 | Pause / resume | P or Escape | Pause button |
 
@@ -73,6 +77,7 @@ Verified source assets in `public/resources/`:
 | `yuki-frostblade-spritesheet.webp` | 2048×2048, RGBA WebP | 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `ren-flame-striker-spritesheet.webp` | 2048×2048, RGBA WebP | Supplied updated Ren sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `zeko-thunder-spark-spritesheet.webp` | 2048×2048, transparent WebP | Supplied Zeko sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `lumi-spirit-weaver-spritesheet.webp` | 2048×2048, transparent lossless WebP | Supplied Lumi sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `forest-demon-atlas.webp` | 2048×2048, RGBA WebP | Standard/fast demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `crimson-elite-atlas.webp` | 2048×2048, RGBA WebP | Armored/elite demons; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `demon-overlord-atlas.webp` | 2048×2048, RGBA WebP | Original/final boss and temporary later-stage fallback; 512px cells; idle/run/attack/special rows 0/1/2/3 |
@@ -111,6 +116,8 @@ The four supplied Yuki skill sheets were inspected as 1254×1254 opaque sRGB ima
 
 Zeko’s supplied character sheet was inspected as a 2048×2048 opaque sRGB JPEG with a white background and a verified 4×4 grid of 512px cells. Only the border-connected near-white background was flood-filled to transparency, followed by a small edge erosion/feather, so interior white areas (hair, scarf, and cloud trim) remain opaque; the result is saved as a transparent lossless WebP with the same idle/run/attack/special rows. The four supplied Zeko skill sheets (Volt Dash, Stormbell Spin, Crackling Barrage, and Tempest Fang Overdrive, in that order) were inspected as 2048×2048 RGBA PNGs with genuine transparent alpha and converted losslessly to WebP without resampling. As with Ren’s sheet, a few late Tempest Fang frames overflow their source cell borders; they are partitioned on the same 4×4 contract and played by the existing generic skill-atlas renderer, which retains the procedural lightning fallback if an atlas cannot load. Zeko’s Chain Spark and Overload micro-effects have no supplied sheets and remain procedural.
 
+Lumi’s supplied character sheet was inspected as a 2048×2048 sRGBA PNG with genuine transparent alpha and no frame overflow at the cell borders, and converted losslessly to WebP without cropping — the same 4×4, 512px-cell idle/run/attack/special mapping (her run row is a flying pose, matching Ethereal Flight). No Lumi skill sheets were supplied yet, so her arrows, barrage zone, ward glyph, blooms, and ultimate use dedicated procedural teal/blossom VFX through the same skill-effect renderer, with the supplied character sheet as the only new atlas.
+
 The original three demon source sheets were inspected as 1254×1254 transparent RGBA PNGs. Their 4×4 source partition uses 314/313/313/314px rows and columns; each verified cell was normalized to a 512px cell in the delivered atlases. The three newly supplied demon sheets were inspected as 2048×2048 sRGBA PNGs with full alpha range and converted losslessly to WebP without cropping. The loader checks image dimensions and keeps each image independent. Missing or invalid art activates procedural fallbacks instead of stopping the game. The renderer uses verified source rectangles, player-facing enemy transforms, and the real run row in character-selection cards.
 
 Both supplied boss sheets were inspected as 2048×2048 sRGBA PNGs with alpha range `0`–`65535`; their 4×4 layouts use 512px cells and the idle/run/attack/special rows 0/1/2/3. They and the two 2688×1512 backdrops were converted losslessly to WebP. The loader validates dimensions and keeps each asset independent.
@@ -126,8 +133,9 @@ Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `a
 - `src/game/runtime.ts` — input, animation loop, cleanup, HUD snapshots.
 - `src/game/renderer.ts` — background, sprites, enemies, effects, fallbacks.
 - `src/game/simulation.test.ts` — 47 existing Vitest checks covering Yuki/Ren, Ignite, stage-based demon unlocks, six-stage boss selection, the complete Boss 1 phase kit, samurai-only scaling, and boss-gated progression.
-- `src/game/zeko.test.ts` — 10 additional checks for Zeko's roster metadata, Static/Momentum caps and expiry, Chain Spark targeting, attack-speed tempo, all three skills, Overload chaining/stun, ultimate detonation, and character-specific skill isolation (57 tests total).
+- `src/game/zeko.test.ts` — 10 additional checks for Zeko's roster metadata, Static/Momentum caps and expiry, Chain Spark targeting, attack-speed tempo, all three skills, Overload chaining/stun, ultimate detonation, and character-specific skill isolation.
+- `src/game/lumi.test.ts` — 10 additional checks for Lumi's roster metadata and supplied atlas, Spirit Thread amplification/slow/expiry, Blossom Bloom spread and energy refund, every-fourth Trident Shot, all three skills, the ultimate's battlefield-wide bloom/stun, Ethereal Flight hazard behaviour, and character-specific skill isolation (67 tests total).
 
 ## Scope and release status
 
-This is a preview implementation, not a production deployment. It does not claim the full five-hunter roster, unique phased movesets for every boss, online leaderboard, cloud save, or all later v2.0 progression features. The supplied Boss 1 and Boss 2 art is integrated; later boss artwork remains unavailable, so stages 3–6 retain the documented forest/overlord fallbacks until those uploads arrive. Zeko is fully playable with the supplied character sheet and the four supplied skill atlases; the dedicated procedural cyan/gold fighter remains only as a load-failure fallback, and Chain Spark/Overload stay procedural. Deploy and smoke-test the production preview before calling any character or mode live in production. The existing Snake application and its open PR are left unchanged; this directory is a separate preview.
+This is a preview implementation, not a production deployment. It does not claim the complete hunter roadmap (Jinwoo, Kael, and Akari remain), unique phased movesets for every boss, online leaderboard, cloud save, or all later v2.0 progression features. The supplied Boss 1 and Boss 2 art is integrated; later boss artwork remains unavailable, so stages 3–6 retain the documented forest/overlord fallbacks until those uploads arrive. Zeko is fully playable with the supplied character sheet and the four supplied skill atlases; the dedicated procedural cyan/gold fighter remains only as a load-failure fallback, and Chain Spark/Overload stay procedural. Lumi is fully playable with her supplied character sheet; her skill VFX are procedural until her skill sheets are supplied. Deploy and smoke-test the production preview before calling any character or mode live in production. The existing Snake application and its open PR are left unchanged; this directory is a separate preview.

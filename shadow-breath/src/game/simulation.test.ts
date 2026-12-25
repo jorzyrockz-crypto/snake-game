@@ -120,6 +120,11 @@ describe('verified sprite metadata', () => {
     expect(ATLASES.yuki.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(ATLASES.ren.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(ATLASES.zeko.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+    expect(ATLASES.lumi).toMatchObject({
+      file: 'lumi-spirit-weaver-spritesheet.webp',
+      width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4,
+    });
+    expect(ATLASES.lumi.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(validateAtlas({ width: 2048, height: 2048 }, { width: 2048, height: 2048 })).toEqual([]);
     expect(validateAtlas({ width: 1024, height: 1024 }, { width: 2048, height: 2048 })).toHaveLength(2);
   });

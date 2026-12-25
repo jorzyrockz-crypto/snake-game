@@ -1,5 +1,6 @@
 import {
   BASIC_ATTACK_NAMES,
+  CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   GLACIAL_NOVA,
   HERO_SKILL_IDS,
@@ -16,6 +17,7 @@ interface HUDProps {
 function ultimateFor(char: CharacterId) {
   if (char === 'yuki') return GLACIAL_NOVA;
   if (char === 'ren') return SOLAR_INFERNO;
+  if (char === 'lumi') return CELESTIAL_SOUL_WEAVER;
   return TEMPEST_FANG_OVERDRIVE;
 }
 
@@ -27,13 +29,15 @@ export function HUD({ snapshot }: HUDProps) {
   const objectivePercent = Math.max(0, Math.min(100, (snapshot.kills / snapshot.goal) * 100));
   const xpPercent = Math.max(0, Math.min(100, (snapshot.xp / snapshot.nextXp) * 100));
   const ultimateReady = snapshot.energy >= 100;
-  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : 'Energy · Static';
-  const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : 'tempestFangOverdrive';
+  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : 'Energy · Static';
+  const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : snapshot.char === 'lumi' ? 'celestialSoulWeaver' : 'tempestFangOverdrive';
   const basicHint = snapshot.char === 'yuki'
     ? 'Combo · builds Shadow Art'
     : snapshot.char === 'ren'
       ? 'Refresh Ignite · +6 energy on burning targets'
-      : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
+      : snapshot.char === 'lumi'
+        ? 'Every 4th arrow · Trident Shot'
+        : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
 
   return (
     <div className="hud">
@@ -43,7 +47,7 @@ export function HUD({ snapshot }: HUDProps) {
         <div className="bar hp-bar"><i style={{ width: `${hpPercent}%` }} /></div>
       </div>
       <div className="hud-card">
-        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
+        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads bloom into damage' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
         <div className="hud-value hud-ultimate-name" title={snapshot.ultimateName}>{snapshot.ultimateName}</div>
         <div className="bar energy-bar"><i style={{ width: `${snapshot.energy}%` }} /></div>
       </div>
@@ -58,7 +62,7 @@ export function HUD({ snapshot }: HUDProps) {
         <div className="bar xp-bar"><i style={{ width: `${xpPercent}%` }} /></div>
         <div className="hud-value hud-xp">{snapshot.xp} / {snapshot.nextXp} XP</div>
       </div>
-      <div className={`skill-bar${snapshot.char === 'ren' ? ' ren-skill-bar' : snapshot.char === 'zeko' ? ' zeko-skill-bar' : ''}`} aria-label={`${character.name} skill controls`}>
+      <div className={`skill-bar${snapshot.char === 'ren' ? ' ren-skill-bar' : snapshot.char === 'zeko' ? ' zeko-skill-bar' : snapshot.char === 'lumi' ? ' lumi-skill-bar' : ''}`} aria-label={`${character.name} skill controls`}>
         <div className="skill-item skill-ready">
           <b>J</b><span>{BASIC_ATTACK_NAMES[snapshot.char]}</span><small>{basicHint}</small>
         </div>
@@ -73,7 +77,7 @@ export function HUD({ snapshot }: HUDProps) {
         })}
         <div className={`skill-item${ultimateReady ? ' skill-ready' : ' skill-cooling'}`} data-skill={ultimateEffect}>
           <b>{ultimate.key}</b><span>{ultimateName}</span><small>{ultimateReady
-            ? snapshot.char === 'zeko' ? 'Shadow Burst ready · detonate Static' : 'Shadow Burst ready'
+            ? snapshot.char === 'zeko' ? 'Shadow Burst ready · detonate Static' : snapshot.char === 'lumi' ? 'Shadow Burst ready · bloom all Threads' : 'Shadow Burst ready'
             : `${Math.floor(snapshot.energy)}% ${snapshot.char === 'yuki' ? 'Shadow Art' : 'Energy'} required`}</small>
         </div>
       </div>

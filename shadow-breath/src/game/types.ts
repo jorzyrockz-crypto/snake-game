@@ -1,4 +1,4 @@
-export type CharacterId = 'yuki' | 'ren' | 'zeko';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -22,14 +22,16 @@ export type BossHazardKind =
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
 export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill;
+export type LumiSkill = 'astralPierce' | 'spiritBloomBarrage' | 'faerieWard';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
 export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
-/** Effects with a supplied atlas; Zeko's chainSpark/overload micro-effects remain procedural. */
+export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'tridentShot' | 'spiritBloom';
+/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's effects remain procedural. */
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind;
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind;
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export interface CharacterConfig {
@@ -179,6 +181,11 @@ export interface PlayerState {
   voltDashCd: number;
   stormbellSpinCd: number;
   cracklingBarrageCd: number;
+  astralPierceCd: number;
+  spiritBloomBarrageCd: number;
+  faerieWardCd: number;
+  /** Lumi's Astral Pierce starlight trail: bonus movement while this timer runs. */
+  starlightTimer: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
@@ -218,6 +225,8 @@ export interface EnemyStateData {
   /** Zeko's Static debuff and Overload stun are optional on older saved/test states. */
   staticStacks?: number;
   staticTimer?: number;
+  /** Lumi's Spirit Thread: remaining seconds while the enemy is threaded (0/absent = none). */
+  threadTimer?: number;
   stun?: number;
   dead: boolean;
 }

@@ -130,8 +130,8 @@ export class GameRuntime {
         return;
       }
       if (startSkill(this.state, skill)) {
-        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash') this.audio.slash();
-        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin') this.audio.heavy();
+        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash' || skill === 'astralPierce' || skill === 'faerieWard') this.audio.slash();
+        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin' || skill === 'spiritBloomBarrage') this.audio.heavy();
         else this.audio.ultimate();
       }
       return;
@@ -142,7 +142,9 @@ export class GameRuntime {
           ? 'Glacial Nova charging · land Katana Slash hits to build Shadow Art'
           : this.state.char === 'zeko'
             ? 'Tempest Fang Overdrive charging · land hits to build energy'
-            : 'Solar Inferno charging · land hits to build energy');
+            : this.state.char === 'lumi'
+              ? 'Celestial Soul Weaver charging · land hits to build energy'
+              : 'Solar Inferno charging · land hits to build energy');
         return;
       }
       if (this.state.player.attack) {
@@ -201,13 +203,13 @@ export class GameRuntime {
       this.dispatch('heavy');
     } else if (key === 'u' || key === '1') {
       event.preventDefault();
-      this.dispatch(this.state.char === 'yuki' ? 'frostCrescent' : this.state.char === 'ren' ? 'blazingLunge' : 'voltDash');
+      this.dispatch(this.state.char === 'yuki' ? 'frostCrescent' : this.state.char === 'ren' ? 'blazingLunge' : this.state.char === 'lumi' ? 'astralPierce' : 'voltDash');
     } else if (key === 'i' || key === '2') {
       event.preventDefault();
-      this.dispatch(this.state.char === 'yuki' ? 'glacialSpire' : this.state.char === 'ren' ? 'flameWheel' : 'stormbellSpin');
+      this.dispatch(this.state.char === 'yuki' ? 'glacialSpire' : this.state.char === 'ren' ? 'flameWheel' : this.state.char === 'lumi' ? 'spiritBloomBarrage' : 'stormbellSpin');
     } else if (key === 'o' || key === '3') {
       event.preventDefault();
-      this.dispatch(this.state.char === 'yuki' ? 'blizzardTempest' : this.state.char === 'ren' ? 'dragonsBreath' : 'cracklingBarrage');
+      this.dispatch(this.state.char === 'yuki' ? 'blizzardTempest' : this.state.char === 'ren' ? 'dragonsBreath' : this.state.char === 'lumi' ? 'faerieWard' : 'cracklingBarrage');
     } else if (key === 'e' || key === 'k') {
       event.preventDefault();
       this.dispatch('ultimate');
