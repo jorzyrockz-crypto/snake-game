@@ -12,6 +12,8 @@ import {
   SPIRIT_THREAD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
+  ASURA_BOSS_SKILLS,
+  ASURA_STORY_HP,
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
@@ -38,6 +40,7 @@ import type {
   HudSnapshot,
   InputState,
   RunResult,
+  AsuraBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
   SkillId,
@@ -379,9 +382,17 @@ export function damageEnemy(
 ): void {
   if (enemy.dead) return;
   // Spirit Thread amplifies damage Lumi's attacks deal to a threaded demon.
-  const finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
+  let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
     : amount;
+  // Asura's Titan's Shatter: the top two arms guard his front during the geyser casts.
+  if (isAsuraBoss(enemy) && enemy.bossAttack?.kind === 'titansShatter') {
+    const inFront = Math.sign(state.player.x - enemy.x) === enemy.bossAttack.facing;
+    if (inFront) {
+      finalAmount *= 0.35;
+      floatText(state, enemy.x, groundY(enemy.lane) - 155, 'Guarded!', '#fb923c');
+    }
+  }
   enemy.hp -= finalAmount;
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
@@ -390,7 +401,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else checkSamuraiPhase(state, enemy);
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -1256,7 +1267,7 @@ function tryParryBossCharge(state: GameState, enemy: EnemyStateData): boolean {
   player.energy = clamp(player.energy + 15, 0, 100);
   state.shake = 10;
   burst(state, enemy.x, groundY(enemy.lane) - 80, '#f6d58a', 22, 170);
-  floatText(state, enemy.x, groundY(enemy.lane) - 180, 'Parried · charge broken!', '#f6d58a');
+  floatText(state, enemy.x, groundY(enemy.lane) - 180, 'Parried · assault broken!', '#f6d58a');
   return true;
 }
 
@@ -1324,7 +1335,7 @@ function finishSamuraiAttack(enemy: EnemyStateData): void {
 }
 
 function updateSamuraiAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
-  const definition = SAMURAI_BOSS_SKILLS[attack.kind];
+  const definition = SAMURAI_BOSS_SKILLS[attack.kind as SamuraiBossAttackKind];
   attack.time += dt;
   if (attack.time < attack.windup) {
     enemy.state = 'windup';
@@ -1485,11 +1496,329 @@ function updateSamuraiBoss(state: GameState, enemy: EnemyStateData, dt: number):
   }
 }
 
+// ----- Boss 2: Asura, Six-Armed Warlord (Stage 2 / bossId 'inferno') -----
+const ASURA_PHASE_ONE_ROTATION: AsuraBossAttackKind[] = ['twinFlurry', 'chainSnare', 'brazierVolley'];
+const ASURA_PHASE_TWO_ROTATION: AsuraBossAttackKind[] = ['titansShatter', 'ashTempest', 'twinFlurry', 'chainSnare', 'brazierVolley'];
+const ASURA_FLURRY_SMASH_DAMAGE = 20;
+const ASURA_CLAP_DAMAGE = 26;
+/** Waist-high hazards are cleared once the hunter is this far off the ground. */
+const ASURA_JUMP_CLEAR = 34;
+
+function isAsuraBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'inferno';
+}
+
+function asuraPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isAsuraTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 2;
+}
+
+function checkAsuraPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isAsuraBoss(enemy) || enemy.dead || asuraPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.4;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.4;
+  state.bossHazards = [];
+  state.banner = 'Shackles Shattered';
+  state.bannerSub = 'Asura · Wrath of the Unchained';
+  state.bannerTime = 2.2;
+  state.shake = 20;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#fb923c', 36, 230);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'SHACKLES SHATTERED', '#ffb35c');
+}
+
+function nextAsuraKind(enemy: EnemyStateData): AsuraBossAttackKind {
+  const pool = asuraPhase(enemy) === 1 ? ASURA_PHASE_ONE_ROTATION : ASURA_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startAsuraBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: AsuraBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isAsuraBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = asuraPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextAsuraKind(enemy);
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = ASURA_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'thousandArmCataclysm') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  // Vanguard = twin-blade flurry; Siege = chains/spears. Phase 2 swaps instantly between sets.
+  enemy.bossStance = kind === 'twinFlurry' ? 'vanguard' : 'siege';
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  if (kind === 'chainSnare') {
+    burst(state, enemy.x, groundY(enemy.lane) - 60, '#fb923c', 14, 130);
+    floatText(state, enemy.x, groundY(enemy.lane) - 185, 'Molten Chain Snare!', '#ffb35c');
+  }
+  if (kind === 'thousandArmCataclysm') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Jump the blade waves — then flee the center clap';
+    state.bannerTime = 2.4;
+  }
+  return true;
+}
+
+function finishAsuraAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.4;
+  // Finisher / miss recoveries are the punish windows: the flurry smash, chain reel-in, and volley landing linger.
+  if (kind === 'twinFlurry') enemy.attackCd = randomBetween(1.5, 1.9);
+  else if (kind === 'chainSnare') enemy.attackCd = randomBetween(1.3, 1.7);
+  else if (kind === 'brazierVolley') enemy.attackCd = randomBetween(1.4, 1.8);
+  else if (kind === 'thousandArmCataclysm') enemy.attackCd = randomBetween(1.2, 1.6);
+  else enemy.attackCd = asuraPhase(enemy) === 2 ? randomBetween(0.45, 0.75) : randomBetween(0.9, 1.3);
+}
+
+function updateAsuraAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = ASURA_BOSS_SKILLS[attack.kind as AsuraBossAttackKind];
+  attack.time += dt;
+  // The ultimate ascends to center stage during its windup.
+  if (attack.kind === 'thousandArmCataclysm' && attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+    enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+    attack.airHeight = progress * 130;
+  }
+  if (attack.time < attack.windup) {
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'twinFlurry') {
+    if (active <= 1.1) {
+      // Closing step-in: the first slash lunges, so ranged hunters are pulled into the combo once.
+      const stepSpeed = active < 0.5 ? 430 : 260;
+      const dx = state.player.x - enemy.x;
+      enemy.x = clamp(enemy.x + clamp(dx, -stepSpeed * dt, stepSpeed * dt), 60, GAME_WIDTH - 60);
+    }
+    const slashTimes = [0.15, 0.45, 0.75];
+    if (attack.step < 3 && active >= slashTimes[attack.step]) {
+      attack.step += 1;
+      if (Math.abs(state.player.x - enemy.x) < 155 && Math.abs(state.player.lane - enemy.lane) < 0.75) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 70, groundY(enemy.lane) - 70, '#fb923c', 10, 150);
+      state.shake = Math.max(state.shake, 4);
+    } else if (attack.step === 3 && active >= 1.3) {
+      attack.step = 4;
+      const impactX = clamp(enemy.x + attack.facing * 80, 60, GAME_WIDTH - 60);
+      addBossHazard(state, {
+        kind: 'groundShockwave', x: impactX, lane: enemy.lane, delay: 0, duration: 0.45,
+        radius: 105, damage: ASURA_FLURRY_SMASH_DAMAGE, facing: attack.facing, sourceX: enemy.x,
+      });
+      burst(state, impactX, groundY(enemy.lane) - 12, '#fb923c', 24, 200);
+      state.shake = 14;
+    }
+  } else if (attack.kind === 'chainSnare') {
+    const chainSpan = () => {
+      const startX = clamp(enemy.x + attack.facing * 36, 40, GAME_WIDTH - 40);
+      const endX = clamp(enemy.x + attack.facing * 748, 40, GAME_WIDTH - 40);
+      return { centerX: (startX + endX) / 2, radius: Math.abs(endX - startX) / 2 };
+    };
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      const { centerX, radius } = chainSpan();
+      addBossHazard(state, {
+        kind: 'chainSnare', x: centerX, lane: enemy.lane, delay: 0, duration: 0.85,
+        radius, damage: 0, facing: attack.facing, hit: true,
+      });
+      const player = state.player;
+      const inChain = Math.abs(player.lane - enemy.lane) <= 0.72 && Math.abs(player.x - centerX) <= radius;
+      if (inChain && player.jump <= ASURA_JUMP_CLEAR) {
+        attack.hit = true;
+        player.x = clamp(enemy.x + attack.facing * 88, 50, GAME_WIDTH - 50);
+        player.lane = enemy.lane;
+        damagePlayerFromBoss(state, definition.damage, true);
+        burst(state, player.x, groundY(player.lane) - 60, '#fb923c', 16, 170);
+        floatText(state, player.x, groundY(player.lane) - 155, 'Snared!', '#ffb35c');
+        state.shake = 12;
+      } else {
+        burst(state, centerX, groundY(enemy.lane) - 52, '#fb923c', 14, 150);
+        state.shake = Math.max(state.shake, 6);
+      }
+    }
+    if (!attack.hit && attack.step === 1 && active >= 0.95) {
+      attack.step = 2;
+      const { centerX, radius } = chainSpan();
+      addBossHazard(state, {
+        kind: 'chainSpark', x: centerX, lane: enemy.lane, delay: 0, duration: 1.1,
+        radius, damage: 7, facing: attack.facing,
+      });
+      burst(state, centerX, groundY(enemy.lane) - 8, '#fbbf24', 18, 160);
+    }
+  } else if (attack.kind === 'brazierVolley') {
+    const leapDuration = 0.7;
+    if (active < leapDuration) {
+      const progress = clamp(active / leapDuration, 0, 1);
+      attack.airHeight = Math.sin(progress * Math.PI) * 175;
+      enemy.x = clamp(attack.startX - attack.facing * 235 * progress, 60, GAME_WIDTH - 60);
+    } else {
+      attack.airHeight = 0;
+    }
+    if (attack.step === 0 && active >= 0.35) {
+      attack.step = 1;
+      for (let i = -1; i <= 1; i += 1) {
+        addBossHazard(state, {
+          kind: 'magmaSpear', x: clamp(state.player.x + i * 185, 50, GAME_WIDTH - 50),
+          lane: state.player.lane, delay: 1.5, duration: 0.35, radius: 50, damage: definition.damage,
+        });
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 130, '#fb923c', 14, 160);
+    }
+    if (attack.step === 1 && active >= leapDuration) {
+      attack.step = 2;
+      burst(state, enemy.x, groundY(enemy.lane) - 10, '#fb923c', 18, 170);
+      state.shake = Math.max(state.shake, 8);
+    }
+  } else if (attack.kind === 'ashTempest') {
+    enemy.x = clamp(enemy.x + attack.facing * 335 * dt, 70, GAME_WIDTH - 70);
+    enemy.lane += clamp(state.player.lane - enemy.lane, -1.1 * dt, 1.1 * dt);
+    attack.pulse -= dt;
+    if (attack.pulse <= 0) {
+      attack.pulse = 0.28;
+      if (Math.abs(state.player.x - enemy.x) < 125 && Math.abs(state.player.lane - enemy.lane) < 0.8) {
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 70, '#fb923c', 10, 150);
+    }
+    attack.step -= dt;
+    if (attack.step <= 0) {
+      attack.step = 0.3;
+      addBossHazard(state, {
+        kind: 'lavaPuddle', x: enemy.x, lane: enemy.lane, delay: 0, duration: 4,
+        radius: 52, damage: 9,
+      });
+    }
+  } else if (attack.kind === 'titansShatter') {
+    while (attack.step < 3 && active >= attack.step * 0.55) {
+      addBossHazard(state, {
+        kind: 'magmaGeyser', x: clamp(state.player.x, 50, GAME_WIDTH - 50),
+        lane: state.player.lane, delay: 0.7, duration: 0.35, radius: 62, damage: definition.damage,
+      });
+      attack.step += 1;
+      burst(state, enemy.x, groundY(enemy.lane) - 30, '#fb923c', 8, 120);
+    }
+    if (attack.step < 4 && active >= 1.75) {
+      attack.step = 4;
+      state.shake = Math.max(state.shake, 10);
+    }
+  } else if (attack.kind === 'thousandArmCataclysm') {
+    if (attack.step === 0 && active >= 0.3) {
+      attack.step = 1;
+      for (let i = 0; i < 7; i += 1) {
+        addBossHazard(state, {
+          kind: 'bladeWave', x: 90 + i * 130, lane: attack.targetLane, delay: i * 0.14,
+          duration: 0.4, radius: 46, damage: definition.damage, facing: 1,
+        });
+      }
+    }
+    if (attack.step === 1 && active >= 1.8) {
+      attack.step = 2;
+      for (let i = 0; i < 7; i += 1) {
+        addBossHazard(state, {
+          kind: 'bladeWave', x: GAME_WIDTH - 90 - i * 130, lane: attack.targetLane, delay: i * 0.14,
+          duration: 0.4, radius: 46, damage: definition.damage, facing: -1,
+        });
+      }
+    }
+    if (attack.step === 2 && active >= 3.2) {
+      attack.step = 3;
+      addBossHazard(state, {
+        kind: 'magmaGeyser', x: GAME_WIDTH / 2, lane: 1, delay: 0.9, duration: 0.45,
+        radius: 175, damage: 0,
+      });
+      addBossHazard(state, {
+        kind: 'groundShockwave', x: GAME_WIDTH / 2, lane: 1, delay: 0.9, duration: 0.5,
+        radius: 175, damage: ASURA_CLAP_DAMAGE,
+      });
+      state.shake = 16;
+    }
+    if (active >= 4.3) attack.airHeight = 0;
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishAsuraAttack(enemy);
+}
+
+function updateAsuraBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateAsuraAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (asuraPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startAsuraBossAttack(state, enemy, 'thousandArmCataclysm')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  if (distance > 175) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && nextAsuraKind(enemy) === 'twinFlurry') {
+      startAsuraBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startAsuraBossAttack(state, enemy);
+  }
+}
+
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
   // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
   // Tall fire pillars, the boss's body attacks, and the cursed shockwave still connect.
-  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris')) return false;
+  if (state.char === 'lumi' && (hazard.kind === 'groundShockwave' || hazard.kind === 'roofDebris' || hazard.kind === 'lavaPuddle')) return false;
+  // Asura's waist-high chains, blade waves, and lava sit low enough to jump (a full jump apex is ~60px).
+  if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle') && player.jump > ASURA_JUMP_CLEAR) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
@@ -1574,6 +1903,18 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossTransition = 0;
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
+  }
+  if (bossId === 'inferno') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.bossStance = 'vanguard';
+    enemy.speed = 54;
+    if (isAsuraTuned(state)) {
+      enemy.hp = ASURA_STORY_HP;
+      enemy.maxHp = ASURA_STORY_HP;
+    }
   }
   state.nextEnemyId += 1;
   state.enemies.push(enemy);
@@ -1703,6 +2044,10 @@ function updateEnemies(state: GameState, dt: number): void {
 
     if (isSamuraiBoss(enemy)) {
       updateSamuraiBoss(state, enemy, dt);
+      return;
+    }
+    if (isAsuraBoss(enemy)) {
+      updateAsuraBoss(state, enemy, dt);
       return;
     }
 

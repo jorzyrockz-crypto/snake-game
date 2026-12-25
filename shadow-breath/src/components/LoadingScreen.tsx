@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AssetLibrary } from '../game/assets';
 import { assetUrl } from '../game/assets';
-import { BACKGROUNDS, CHARACTERS } from '../game/config';
-import { drawCharacterPreview } from '../game/renderer';
+import { CHARACTERS } from '../game/config';
 import type { CharacterId } from '../game/types';
 
 const TIPS = [
@@ -23,38 +22,11 @@ interface LoadingScreenProps {
   assets: AssetLibrary;
 }
 
-function HeroPanel({ id, selected, assets }: { id: CharacterId; selected: boolean; assets: AssetLibrary }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const character = CHARACTERS[id];
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !context) return;
-    let frame = 0;
-    const draw = (timestamp: number) => {
-      drawCharacterPreview(context, id, assets, timestamp);
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [assets, id]);
-
-  return (
-    <div className={`loading-hero${selected ? ' selected' : ''}`} data-char={id}>
-      <canvas ref={canvasRef} width={256} height={256} aria-hidden="true" />
-      <div className="loading-hero-nameplate">
-        <span className="loading-hero-name">{character.name}</span>
-        <span className="loading-hero-class">{character.className}</span>
-      </div>
-      {selected && <div className="loading-hero-badge">YOUR HUNTER</div>}
-    </div>
-  );
-}
-
-export function LoadingScreen({ progress, char, assets }: LoadingScreenProps) {
+export function LoadingScreen({ progress, char }: LoadingScreenProps) {
   const [tipIndex, setTipIndex] = useState(0);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+  const hunter = CHARACTERS[char];
+  const splashUrl = assetUrl('splash-screen.webp');
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -64,33 +36,20 @@ export function LoadingScreen({ progress, char, assets }: LoadingScreenProps) {
   }, []);
 
   return (
-    <div
-      className="loading-screen"
-      role="status"
-      aria-label="Loading Shadow Breath"
-      style={{ backgroundImage: `linear-gradient(180deg, rgba(5,9,18,.72), rgba(5,9,18,.55) 42%, rgba(4,7,14,.92)), url(${assetUrl(BACKGROUNDS.forest.file)})` }}
-    >
-      <div className="loading-inner">
-        <header className="loading-brand">
-          <div className="loading-eyebrow">Shadow Breath</div>
-          <h1 className="loading-title">DEMON<span> HUNTER</span></h1>
-          <div className="loading-tagline">Four Hunters · One Horde</div>
-        </header>
-
-        <div className="loading-heroes">
-          {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => (
-            <HeroPanel key={id} id={id} selected={id === char} assets={assets} />
-          ))}
-        </div>
-
-        <div className="loading-bottom">
-          <div className="loading-tip" key={tipIndex}>
+    <div className="loading-screen splash-screen" role="status" aria-label="Loading Shadow Breath">
+      {/* Blurred fill behind the contained artwork so wide/tall viewports have no hard letterbox edges. */}
+      <div className="splash-art-blur" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
+      {/* Full splash artwork (title baked in at the bottom) — kept entirely above the loading strip. */}
+      <div className="splash-art" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
+      <div className="loading-inner splash-inner">
+        <div className="loading-bottom splash-bottom">
+          <div className="loading-tip stage-loading-tip" key={tipIndex}>
             <span className="loading-tip-label">Tip</span>
             <span>{TIPS[tipIndex]}</span>
           </div>
           <div className="loading-bar-row">
             <div
-              className="loading-bar"
+              className="loading-bar stage-loading-bar"
               role="progressbar"
               aria-valuenow={clamped}
               aria-valuemin={0}
@@ -101,8 +60,13 @@ export function LoadingScreen({ progress, char, assets }: LoadingScreenProps) {
             </div>
             <div className="loading-percent">{clamped}%</div>
           </div>
-          <div className="loading-status">
-            {clamped >= 100 ? 'Entering the shrine…' : 'Loading battle resources…'}
+          <div className="splash-status-row">
+            <div className="splash-hunter" aria-hidden="true">
+              Your Hunter · <strong>{hunter.name}</strong> · {hunter.className}
+            </div>
+            <div className="loading-status splash-status">
+              {clamped >= 100 ? 'Entering the shrine…' : 'Loading battle resources…'}
+            </div>
           </div>
         </div>
       </div>

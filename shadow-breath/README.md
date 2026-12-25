@@ -88,13 +88,21 @@ Verified source assets in `public/resources/`:
 | `boss-1-hell-flame-ground-pound-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Hell-Flame Ground Pound; 16 frames; 512px cells |
 | `boss-1-demonic-cyclone-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Demonic Cyclone; 16 frames; 512px cells |
 | `boss-1-cataclysmic-shatter-atlas.webp` | 2048×2048, transparent WebP | Boss 1 Cataclysmic Shrine Shatter; 16 frames; 512px cells |
-| `boss-2-inferno-atlas.webp` | 2048×2048, transparent lossless WebP | Supplied boss 2; 4×4 grid; 512px cells |
+| `boss-2-asura-atlas.webp` | 2048×2048, transparent WebP | Boss 2 Asura; 4×4 grid (idle/march · vanguard flurry · siege chain/leap · phase-2 roar/spin/stagger/defeat); 512px cells |
+| `boss-2-asura-flurry-atlas.webp` | 2048×2048, transparent WebP | Asura S1 Twin-Blade Flurry VFX; 16 frames; 512px cells |
+| `boss-2-asura-chain-atlas.webp` | 2048×2048, transparent WebP | Asura S2 Molten Chain Snare VFX; 16 frames; 512px cells |
+| `boss-2-asura-volley-atlas.webp` | 2048×2048, transparent WebP | Asura S3 Brazier Leap & Spear Volley VFX; 16 frames; 512px cells |
+| `boss-2-asura-tempest-atlas.webp` | 2048×2048, transparent WebP | Asura S4 Ash Tempest VFX; 16 frames; 512px cells |
+| `boss-2-asura-shatter-atlas.webp` | 2048×2048, transparent WebP | Asura S5 Titan's Shatter VFX; 16 frames; 512px cells |
+| `boss-2-asura-cataclysm-atlas.webp` | 2048×2048, transparent WebP | Asura S6 Thousand-Arm Cataclysm VFX; 16 frames; 512px cells |
 | `boss-1-shrine-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 1 Cherry Blossom Shrine backdrop |
 | `boss-2-inferno-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 2 Inferno Fortress backdrop |
 | `demon-4-purple-winged-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 4 / winged; 4×4 grid; 512px cells |
 | `demon-5-teal-reaper-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 5 / reaper; 4×4 grid; 512px cells |
 | `demon-6-fire-armored-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 6 / inferno; 4×4 grid; 512px cells |
 | `forest-stage.webp` | 2688×1512, opaque WebP | Cover-cropped battlefield background |
+| `splash-screen.webp` | 1920×1080, WebP | Boot splash artwork (all four hunters, baked title) behind the loading progress/tips |
+| `fortress-bg.webp` | 1920×1080, WebP | Erupting fortress backdrop (darkened) behind the home screen and battle page margins |
 | `yuki-frost-crescent-atlas-v2.webp` | 2048×2048, transparent WebP | Frost Crescent; 4×4 sequence, 512px cells |
 | `yuki-glacial-spire-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
 | `yuki-blizzard-tempest-atlas-v2.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
@@ -128,7 +136,7 @@ The original three demon source sheets were inspected as 1254×1254 transparent 
 
 Both supplied boss sheets were inspected as 2048×2048 sRGBA PNGs with alpha range `0`–`65535`; their 4×4 layouts use 512px cells and the idle/run/attack/special rows 0/1/2/3. They and the two 2688×1512 backdrops were converted losslessly to WebP. The loader validates dimensions and keeps each asset independent.
 
-Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `armored` uses the crimson elite sheet, `winged` uses demon 4, `reaper` uses demon 5, and `inferno` uses demon 6. Boss variants are selected by stage: samurai for chapter 1, inferno for chapter 2, and the original overlord for the final stage and temporary later-stage fallbacks. The original three demon sheets were checked in the running Canvas renderer, including the boss attack row and telegraph.
+Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `armored` uses the crimson elite sheet, `winged` uses demon 4, `reaper` uses demon 5, and `inferno` uses demon 6. Boss variants are selected by stage: samurai for chapter 1, inferno for chapter 2, and the original overlord for the final stage and temporary later-stage fallbacks. Chapter 2's boss is Asura, the Six-Armed Warlord: a Vanguard/Siege stance rotation (parryable Twin-Blade Flurry, jumpable Molten Chain Snare, stance-shifting Brazier Leap spear volley) that shatters his shackles at 50% HP into the Wrath of the Unchained phase (Ash Tempest lava wheel, front-guarded Titan's Shatter geysers, and a once-per-fight Thousand-Arm Cataclysm below 25% HP). Story HP is 480 per the SB_B02 calibration; the spear fan uses widened spacing for readable gaps, and the flurry steps in from range (SB_B02 §4.1–4.2). The original three demon sheets were checked in the running Canvas renderer, including the boss attack row and telegraph.
 
 ## Architecture
 
