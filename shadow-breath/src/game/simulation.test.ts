@@ -475,7 +475,7 @@ describe('Yuki frost skill kit', () => {
     expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
     expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
     expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
-    expect(Object.keys(SKILL_ATLASES)).toHaveLength(17);
+    expect(Object.keys(SKILL_ATLASES)).toHaveLength(18);
     Object.values(SKILL_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });

@@ -322,13 +322,13 @@ export const SPIRIT_THREAD = {
 
 /**
  * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
- * pierce down the lane, and hit on contact out to roughly 490px (normal) /
- * 550px (Trident fan) — about double her old hitscan range.
+ * pierce down the lane, and hit on contact out to roughly 475px (normal) /
+ * 520px (Trident fan) — about double her old hitscan range.
  */
 export const SPIRIT_ARROW = {
-  speed: 1050,
-  duration: 0.36,
-  tridentDuration: 0.42,
+  speed: 820,
+  duration: 0.44,
+  tridentDuration: 0.5,
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
@@ -480,6 +480,15 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   spiritArrow: {
     asset: 'lumiSpiritArrow',
     file: 'lumi-spirit-arrow-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  },
+  tridentShot: {
+    asset: 'lumiTridentShot',
+    file: 'lumi-trident-shot-atlas.webp',
     width: 2048,
     height: 2048,
     columns: 4,

@@ -87,9 +87,10 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(SKILL_DEFINITIONS.spiritBloomBarrage.name).toBe('Spirit Bloom Barrage');
     expect(SKILL_DEFINITIONS.faerieWard.name).toBe('Faerie Ward');
     expect(Object.keys(LUMI_SKILL_ATLASES)).toEqual([
-      'spiritArrow', 'astralPierce', 'spiritBloomBarrage', 'faerieWard', 'celestialSoulWeaver',
+      'spiritArrow', 'tridentShot', 'astralPierce', 'spiritBloomBarrage', 'faerieWard', 'celestialSoulWeaver',
     ]);
     expect(SKILL_ATLASES.spiritArrow.file).toBe('lumi-spirit-arrow-atlas.webp');
+    expect(SKILL_ATLASES.tridentShot.file).toBe('lumi-trident-shot-atlas.webp');
     expect(SKILL_ATLASES.astralPierce.file).toBe('lumi-astral-pierce-atlas.webp');
     expect(SKILL_ATLASES.spiritBloomBarrage.file).toBe('lumi-spirit-bloom-barrage-atlas.webp');
     expect(SKILL_ATLASES.faerieWard.file).toBe('lumi-faerie-ward-atlas.webp');
@@ -108,7 +109,7 @@ describe('Lumi roster and Spirit Thread', () => {
     const threadedHp = enemy.hp;
     basicHit(state, 1, 'light');
     step(state, 0.5);
-    // Basic arrow damage (16 + 4) amplified by the thread, then the hit blooms it.
+    // Basic arrow damage (9 + 3) amplified by the thread, then the hit blooms it.
     expect(threadedHp - enemy.hp).toBeGreaterThan(20);
     expect(hasSpiritThread(enemy)).toBe(false);
 
@@ -117,7 +118,7 @@ describe('Lumi roster and Spirit Thread', () => {
     const plainHp = plain.hp;
     basicHit(control, 1, 'light');
     step(control, 0.35);
-    expect(plainHp - plain.hp).toBeCloseTo(20);
+    expect(plainHp - plain.hp).toBeCloseTo(12);
     expect(hasSpiritThread(plain)).toBe(true);
 
     const mover = addEnemy(state, 1000, 700);
@@ -149,8 +150,8 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(hasSpiritThread(source)).toBe(false);
     expect(neighbour.hp).toBeLessThan(1000);
     expect(hasSpiritThread(neighbour)).toBe(true);
-    // +9 per landed arrow (both demons are hit), +3 for the bloom itself.
-    expect(state.player.energy).toBe(71);
+    // +6 when the arrow first lands, +3 for the bloom itself.
+    expect(state.player.energy).toBe(59);
     expect(state.effects.some((effect) => effect.kind === 'spiritBloom')).toBe(true);
   });
 

@@ -214,8 +214,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     player.combo = state.elapsed - player.lastAttack < 0.7 ? Math.min(3, player.combo + 1) : 1;
     player.lastAttack = state.elapsed;
     player.queued = false;
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'lumi' ? 0.36 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'lumi' ? 0.16 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -524,7 +524,8 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
 function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
   const player = state.player;
   const character = CHARACTERS.lumi;
-  const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
+  // Long-range piercing basics are deliberately modest per hit: she trades burst for reach.
+  const damage = kind === 'heavy' ? character.damage * 1.5 : 9 + combo * 3;
   const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
   // Lumi's arrows are true projectiles now: they loose from her bow, travel down
   // the lane, pierce, and hit on contact (see updateSkills). The reach below is
@@ -560,7 +561,7 @@ function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
       .map((enemy) => enemy.id);
     addSkillEffect(
       state, 'tridentShot', player.x + player.facing * SPIRIT_ARROW.spawnOffset, player.lane,
-      player.facing, SPIRIT_ARROW.tridentDuration, 0, true, [], character.damage * 1.2, 10, fanThreadedIds,
+      player.facing, SPIRIT_ARROW.tridentDuration, 0, true, [], character.damage, 10, fanThreadedIds,
     );
     floatText(state, player.x + player.facing * 80, groundY(player.lane) - 130, 'Trident Shot!', '#8be9e2');
     return;
@@ -1064,15 +1065,18 @@ function updateSkills(state: GameState, dt: number): void {
       effect.x += effect.facing * SPIRIT_ARROW.speed * dt;
       const isTrident = effect.kind === 'tridentShot';
       const laneWindow = isTrident ? 1.15 : 0.62;
-      const damage = effect.damage ?? (isTrident ? CHARACTERS.lumi.damage * 1.2 : CHARACTERS.lumi.damage + 4);
+      const damage = effect.damage ?? (isTrident ? CHARACTERS.lumi.damage : 12);
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
         if (dx <= -SPIRIT_ARROW.contactBehind || dx >= SPIRIT_ARROW.contactAhead
           || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
+        const firstHit = effect.hits.length === 0;
         effect.hits.push(enemy.id);
         const wasThreaded = effect.threadedIds?.includes(enemy.id) ?? hasSpiritThread(enemy);
-        damageEnemy(state, enemy, damage, effect.facing, true, effect.knockback ?? 9);
+        // No per-demon energy drip on piercing basics: one small reward when an arrow lands.
+        damageEnemy(state, enemy, damage, effect.facing, false, effect.knockback ?? 9);
+        if (firstHit) state.player.energy = clamp(state.player.energy + 6, 0, 100);
         if (enemy.dead) return;
         if (isTrident) {
           if (wasThreaded) detonateBloom(state, enemy, effect.facing);

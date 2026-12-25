@@ -445,8 +445,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                         : effect.kind === 'tempestFangOverdrive' ? 390
                           : effect.kind === 'chainSpark' ? 130 : effect.kind === 'overload' ? 210
                             : effect.kind === 'astralPierce' ? 360
-                              : effect.kind === 'spiritArrow' ? 230
-                                : effect.kind === 'tridentShot' ? 320
+                              : effect.kind === 'spiritArrow' ? 165
+                                : effect.kind === 'tridentShot' ? 300
                                 : effect.kind === 'spiritBloomBarrage' ? 340
                                   : effect.kind === 'faerieWard' ? 230
                                     : effect.kind === 'celestialSoulWeaver' ? 500
@@ -457,8 +457,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const atlasY = effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard'
       ? -size * 0.42
       : grounded ? -size * 0.12 : -size / 2;
-    const fade = clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
-    const opacity = effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
+    const fade = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
+      ? clamp(Math.min(local * 16, (effect.duration - local) * 10), 0, 1)
+      : clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
+    const opacity = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot' ? 1 : effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
 
     ctx.save();
     ctx.translate(effect.x, y);
