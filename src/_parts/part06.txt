@@ -1,0 +1,671 @@
++ Math.cos(a) * rr;
+            const sy = cy + Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          // Circle (orange / berry)
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          // Highlight
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.beginPath();
+          ctx.arc(cx - r * 0.28, cy - r * 0.28, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawXpOrb() {
+        if (!xpOrb) return;
+        const cx = xpOrb.x * tileSize + tileSize / 2;
+        const cy = xpOrb.y * tileSize + tileSize / 2;
+        const r = tileSize * 0.30;
+        const pulse = 1 + Math.sin(Date.now() / 180) * 0.08;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // inner glow
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * pulse * 0.58, 0, Math.PI * 2);
+        ctx.fill();
+
+        // XP label
+        ctx.fillStyle = '#78350f';
+        ctx.font = 'bold 7px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('XP', cx, cy + 0.5);
+
+        // outer sparkle ring
+        ctx.strokeStyle = 'rgba(255, 247, 204, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * pulse + 2.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let shake = false;
+        if (gameOver && crashAt) {
+          const dt = Date.now() - crashAt;
+          if (dt < 450) {
+            const t = 1 - dt / 450;
+            const mag = 3.5 * t;
+            const sx = (Math.random() * 2 - 1) * mag;
+            const sy = (Math.random() * 2 - 1) * mag;
+            if (sx || sy) {
+              ctx.save();
+              ctx.translate(sx, sy);
+              shake = true;
+            }
+          }
+        }
+        drawGrid();
+        drawObstacles();
+        drawFood();
+        drawXpOrb();
+
+        // Snakes
+        players.forEach((p) => {
+          if (!p.alive && !gameOver) return;
+          p.snake.forEach((seg, i) => {
+            drawCell(seg.x, seg.y, snakeColorFor(p, i), i === 0 ? 2 : 3);
+          });
+
+          // Subtle head indicator in 2-player mode.
+          if (playerCount === 2 && p.snake.length > 0) {
+            const head = p.snake[0];
+            const cx = head.x * tileSize + tileSize / 2;
+            const cy = head.y * tileSize + tileSize / 2;
+            ctx.save();
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.font = 'bold 9px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(p.indicator, cx + 0.5, cy + 0.5);
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillText(p.indicator, cx, cy);
+            ctx.restore();
+          }
+        });
+
+        drawEffects();
+        drawGameOverlay();
+        drawGameToast();
+        if (gameOver && crashAt) {
+          const dt = Date.now() - crashAt;
+          if (dt < 700) {
+            const a = 0.30 * Math.max(0, 1 - dt / 700);
+            if (a > 0) {
+              ctx.fillStyle = 'rgba(239,68,68,' + a.toFixed(3) + ')';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          }
+        }
+        if (shake) ctx.restore();
+      }
+
+      function drawGameOverlay() {
+        // Compact in-canvas HUD: total XP (top-left), XP boost (below), player/mode badge (top-right).
+        const isLight = currentBg === 'light';
+        const cardBg = isLight ? 'rgba(255,255,255,0.72)' : 'rgba(15,23,42,0.55)';
+        const cardBorder = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.20)';
+        const textCol = isLight ? '#0f172a' : '#e5e7eb';
+        const mutedCol = isLight ? '#64748b' : '#9ca3af';
+        const goldCol = isLight ? '#b45309' : '#fbbf24';
+        const pad = 8;
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+
+        const measureTextWidth = (text) => ctx.measureText(text).width + 14;
+
+        const drawPill = (x, y, text, color) => {
+          const w = measureTextWidth(text);
+          const h = 20;
+          roundRectPath(ctx, x, y, w, h, 6);
+          ctx.fillStyle = cardBg;
+          ctx.fill();
+          ctx.strokeStyle = cardBorder;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.fillText(text, x + 7, y + 4);
+        };
+
+        // XP pill (top-left)
+        const xpText = 'XP ' + Math.floor(totalXp);
+        drawPill(pad, pad, xpText, textCol);
+
+        // Boost pill (below XP pill, only while boost active)
+        const boostLeft = xpBoostSecondsLeft();
+        if (boostLeft > 0 && xpBoostMultiplier > 1) {
+          const boostText = '⚡ x' + xpBoostMultiplier + ' ' + boostLeft + 's';
+          drawPill(pad, pad + 26, boostText, goldCol);
+        }
+
+        // Player/mode badge (top-right)
+        const modeLabel = MODES[currentMode] ? MODES[currentMode].label : currentMode;
+        let badgeText = (playerCount === 2 ? '2P' : '1P') + ' · ' + modeLabel;
+        if (currentMode === 'levels') {
+          badgeText += ' Lv ' + currentLevel + ' · ' + levelTargetsEaten + '/' + currentLevel;
+        }
+        const bw = measureTextWidth(badgeText);
+        let bx = canvas.width - pad - bw;
+        drawPill(bx, pad, badgeText, mutedCol);
+        ctx.restore();
+      }
+
+      function drawGameToast() {
+        if (!activeGameToast) return;
+        const age = Date.now() - activeGameToast.born;
+        if (age > activeGameToast.duration) { activeGameToast = null; return; }
+        let alpha = 1;
+        if (age < 300) alpha = age / 300;
+        else if (age > activeGameToast.duration - 500) alpha = Math.max(0, (activeGameToast.duration - age) / 500);
+
+        const isLight = currentBg === 'light';
+        const cardBgTop = isLight ? 'rgba(255,255,255,0.72)' : 'rgba(17,24,39,0.62)';
+        const cardBorder = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.14)';
+        const textCol = isLight ? '#0f172a' : '#e5e7eb';
+        const mutedCol = isLight ? '#64748b' : '#9ca3af';
+
+        const padX = 16, padY = 14;
+        const iconW = 44, iconH = 44;
+        const gap = 12;
+        const bodyX = padX + iconW + gap;
+        const w = Math.min(388, canvas.width - 32);
+        const { icon, kicker, title, desc, reward } = activeGameToast;
+
+        // wrap desc
+        ctx.save();
+        ctx.font = '12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        const maxTextW = w - bodyX - padX;
+        const lines = [];
+        const words = String(desc || '').split(/\s+/);
+        let cur = '';
+        for (const wd of words) {
+          const test = cur ? cur + ' ' + wd : wd;
+          if (ctx.measureText(test).width > maxTextW && cur) {
+            lines.push(cur);
+            cur = wd;
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+        if (!lines.length) lines.push('');
+
+        const kickerH = 12, titleH = 18, descLineH = 14, rewardH = 16;
+        const bodyH = kickerH + titleH + descLineH * lines.length + (reward ? rewardH + 7 : 0);
+        const h = padY + Math.max(iconH, bodyH) + padY;
+
+        const x = (canvas.width - w) / 2;
+        const y = canvas.height - 24 - h;
+
+        ctx.globalAlpha = alpha;
+
+        // shadow
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+
+        // glass bg
+        roundRectPath(ctx, x, y, w, h, 18);
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, 'rgba(255,255,255,0.06)');
+        grad.addColorStop(0.38, 'rgba(255,255,255,0.10)');
+        grad.addColorStop(1, cardBgTop);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // shadow reset
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // border
+        roundRectPath(ctx, x, y, w, h, 18);
+        ctx.strokeStyle = cardBorder;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // inner gold border hint
+        roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 17.5);
+        ctx.strokeStyle = 'rgba(253,230,138,0.12)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // icon box
+        const ix = x + padX, iy = y + padY;
+        roundRectPath(ctx, ix, iy, iconW, iconH, 14);
+        const iconGrad = ctx.createRadialGradient(ix + iconW * 0.3, iy + iconH * 0.3, 2, ix + iconW / 2, iy + iconH / 2, iconW / 2);
+        iconGrad.addColorStop(0, 'rgba(253,230,138,0.35)');
+        iconGrad.addColorStop(1, 'rgba(255,255,255,0.06)');
+        ctx.fillStyle = iconGrad;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(253,230,138,0.28)';
+        ctx.lineWidth = 1;
+        roundRectPath(ctx, ix, iy, iconW, iconH, 14);
+        ctx.stroke();
+        ctx.fillStyle = textCol;
+        ctx.font = '24px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(253,230,138,0.18)';
+        ctx.shadowBlur = 18;
+        ctx.fillText(icon, ix + iconW / 2, iy + iconH / 2 + 1);
+        ctx.shadowBlur = 0;
+
+        // body
+        const bx = x + bodyX;
+        let ty = y + padY;
+        // kicker
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 10px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(kicker.toUpperCase(), bx, ty);
+        ty += 14;
+        // title
+        ctx.fillStyle = textCol;
+        ctx.font = '800 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.fillText(title, bx, ty);
+        ty += 18;
+        // desc
+        ctx.fillStyle = mutedCol;
+        ctx.font = '12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        for (const line of lines) {
+          ctx.fillText(line, bx, ty);
+          ty += 14;
+        }
+        // reward pill
+        if (reward) {
+          ty += 3;
+          ctx.font = '700 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+          const rw = ctx.measureText(reward).width + 16;
+          const rh = 16;
+          roundRectPath(ctx, bx, ty, rw, rh, 999);
+          ctx.fillStyle = 'rgba(163,230,53,0.10)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(163,230,53,0.22)';
+          ctx.lineWidth = 1;
+          roundRectPath(ctx, bx, ty, rw, rh, 999);
+          ctx.stroke();
+          ctx.fillStyle = '#d9f99d';
+          ctx.fillText(reward, bx + 8, ty + 3);
+        }
+
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      function roundRectPath(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      function applyDirectionInput(x, y, playerIndex = 0) {
+        if (isUiModalOpen()) return;
+        Sound.unlock();
+        if (gameOver) reset();
+        setDirection(playerIndex, x, y);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        const arrows = {
+          arrowup: [0, -1],
+          arrowdown: [0, 1],
+          arrowleft: [-1, 0],
+          arrowright: [1, 0]
+        };
+        const wasd = {
+          w: [0, -1],
+          s: [0, 1],
+          a: [-1, 0],
+          d: [1, 0]
+        };
+
+        const isArrow = key in arrows;
+        const isWasd = key in wasd;
+        if (!isArrow && !isWasd) return;
+        e.preventDefault();
+        if (isUiModalOpen()) return;
+
+        Sound.unlock();
+        if (gameOver) {
+          reset();
+        }
+
+        if (playerCount === 1) {
+          // Single player: both control schemes move the same snake.
+          const [x, y] = (arrows[key] || wasd[key]);
+          setDirection(0, x, y);
+        } else {
+          // Two players: arrows = Snake 1, WASD = Snake 2.
+          if (isArrow) {
+            const [x, y] = arrows[key];
+            setDirection(0, x, y);
+          } else {
+            const [x, y] = wasd[key];
+            setDirection(1, x, y);
+          }
+        }
+      });
+
+      // Touch / on-screen controls (mobile gaming)
+      const DIR_VECTORS = {
+        up: [0, -1],
+        down: [0, 1],
+        left: [-1, 0],
+        right: [1, 0]
+      };
+      const dpadActionBtn = document.getElementById('dpadAction');
+
+      function handleDpadDirection(dir) {
+        const v = DIR_VECTORS[dir];
+        if (!v) return;
+        applyDirectionInput(v[0], v[1], 0);
+      }
+
+      document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const press = (e) => {
+          e.preventDefault();
+          btn.classList.add('pressed');
+          handleDpadDirection(dir);
+        };
+        const release = () => btn.classList.remove('pressed');
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointerleave', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
+
+      if (dpadActionBtn) {
+        dpadActionBtn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          Sound.unlock();
+          if (statsOverlay.classList.contains('show')) {
+            hideStatsModal();
+          }
+          if (settingsOverlay.classList.contains('show')) {
+            hideSettingsModal();
+          }
+          reset();
+          canvas.focus();
+        });
+      }
+
+      // Swipe gesture on the board (mobile)
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchStartTime = 0;
+      let touchTracking = false;
+      const SWIPE_MIN_DISTANCE = 18;
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (isUiModalOpen()) return;
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const t = e.changedTouches[0];
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+        touchStartTime = Date.now();
+        touchTracking = true;
+        Sound.unlock();
+        e.preventDefault();
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (!touchTracking) return;
+        e.preventDefault();
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (!touchTracking || !e.changedTouches || !e.changedTouches.length) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        const elapsed = Date.now() - touchStartTime;
+        touchTracking = false;
+        e.preventDefault();
+        if (isUiModalOpen()) return;
+
+        // Tap (small movement) starts/restarts the game.
+        if (Math.abs(dx) < SWIPE_MIN_DISTANCE && Math.abs(dy) < SWIPE_MIN_DISTANCE) {
+          if (gameOver) {
+            reset();
+          } else if (!started) {
+            const p = players[0];
+            if (p) setDirection(0, p.direction.x, p.direction.y);
+          }
+          return;
+        }
+
+        // Ignore very slow drags that feel accidental.
+        if (elapsed > 900) return;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          handleDpadDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          handleDpadDirection(dy > 0 ? 'down' : 'up');
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchcancel', () => {
+        touchTracking = false;
+      }, { passive: false });
+
+      let lastFrameTime = 0;
+      let lastXpHudUpdate = 0;
+      function renderLoop(ts) {
+        const dt = lastFrameTime ? Math.min(2.5, (ts - lastFrameTime) / 16.6667) : 1;
+        lastFrameTime = ts;
+        updateEffects(dt);
+        if (ts - lastXpHudUpdate > 250) {
+          updateXpHud();
+          lastXpHudUpdate = ts;
+        }
+        draw();
+        rafId = requestAnimationFrame(renderLoop);
+      }
+
+      function startRenderLoop() {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(renderLoop);
+      }
+
+      function buildShareText() {
+        const top = players.length ? Math.max(...players.map(pl => pl.score || 0)) : 0;
+        const longest = Math.max(maxLengthThisRun, ...players.map(pl => pl.snake.length));
+        const bits = [];
+        if (playerCount === 2) {
+          bits.push('Snake duel: ' + players[0].score + ' - ' + players[1].score);
+        } else if (currentMode === 'daily') {
+          bits.push('Snake Daily ' + todayKey() + ': ' + top + ' points');
+        } else {
+          bits.push('Snake ' + MODES[currentMode].label + ': ' + top + ' points');
+        }
+        bits.push('Longest snake: ' + longest);
+        if (bestCombo > 1) bits.push('Best combo: x' + bestCombo);
+        bits.push('Beat my score: ' + location.href);
+        return bits.join(' · ');
+      }
+      function shareScore() {
+        const text = buildShareText();
+        const copied = () => {
+          statsShare.textContent = 'Copied!';
+          setTimeout(() => { statsShare.textContent = 'Share result'; }, 1600);
+        };
+        if (navigator.share) {
+          navigator.share({ title: 'Snake', text: text }).catch(() => {});
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(copied).catch(() => { window.prompt('Copy your result:', text); });
+        } else {
+          window.prompt('Copy your result:', text);
+        }
+      }
+      statsShare.addEventListener('click', () => { Sound.click(); shareScore(); });
+
+      restartBtn.addEventListener('click', () => {
+        Sound.unlock();
+        Sound.click();
+        reset();
+        canvas.focus();
+      });
+
+      statsClose.addEventListener('click', hideStatsModal);
+      statsCloseBtn.addEventListener('click', hideStatsModal);
+      statsPlayAgain.addEventListener('click', () => {
+        Sound.unlock();
+        reset();
+        canvas.focus();
+      });
+      statsOverlay.addEventListener('click', (e) => {
+        if (e.target === statsOverlay) hideStatsModal();
+      });
+      settingsBtn.addEventListener('click', () => {
+        Sound.click();
+        showSettingsModal();
+      });
+      settingsClose.addEventListener('click', hideSettingsModal);
+      settingsDone.addEventListener('click', hideSettingsModal);
+      resetProgressBtn.addEventListener('click', () => {
+        if (!confirm('Reset all achievements, XP and rewards?')) return;
+        try {
+          localStorage.removeItem(ACH_STORAGE_KEY);
+          localStorage.removeItem(XP_STORAGE_KEY);
+          localStorage.removeItem(BEST_KEY);
+        } catch (_) { /* ignore */ }
+        unlockedAchievements = {};
+        totalXp = 0;
+        runXp = 0;
+        xpBoostUntil = 0;
+        xpBoostMultiplier = 1;
+        bestStats = loadBest();
+        renderAchievements();
+        syncControls();
+        updateXpHud();
+        hideSettingsModal();
+        reset();
+      });
+      settingsOverlay.addEventListener('click', (e) => {
+        if (e.target === settingsOverlay) hideSettingsModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (statsOverlay.classList.contains('show')) {
+            hideStatsModal();
+          } else if (settingsOverlay.classList.contains('show')) {
+            hideSettingsModal();
+          }
+        }
+      });
+
+      achievementsBtn.addEventListener('click', () => {
+        Sound.click();
+        const isHidden = achievementsPanel.hasAttribute('hidden');
+        if (isHidden) {
+          achievementsPanel.removeAttribute('hidden');
+          achievementsBtn.setAttribute('aria-expanded', 'true');
+          renderAchievements();
+        } else {
+          achievementsPanel.setAttribute('hidden', '');
+          achievementsBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      playersSelect.addEventListener('change', (e) => {
+        playerCount = Number(playersSelect.value) === 2 ? 2 : 1;
+        saveCustomization();
+        reset();
+        e.target.blur();
+      });
+
+      modeSelect.addEventListener('change', (e) => {
+        currentMode = modeSelect.value;
+        saveCustomization();
+        reset();
+        e.target.blur();
+      });
+
+      bgSelect.addEventListener('change', (e) => {
+        currentBg = bgSelect.value;
+        applyBackground();
+        saveCustomization();
+        draw();
+        e.target.blur();
+      });
+
+      snakeSelect.addEventListener('change', (e) => {
+        currentSnake = snakeSelect.value;
+        saveCustomization();
+        if (playerCount === 2) {
+          // Rebuild players so Snake 2 keeps a contrasting skin.
+          reset();
+        } else {
+          if (players[0]) players[0].skinKey = currentSnake;
+          applyBackground(); // keeps score color in sync
+          draw();
+        }
+        e.target.blur();
+      });
+
+      foodSelect.addEventListener('change', (e) => {
+        currentFood = foodSelect.value;
+        saveCustomization();
+        draw();
+        e.target.blur();
+      });
+
+      loadCustomization();
+      syncControls();
+      applyBackground();
+      renderAchievements();
+      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (isTouchDevice) {
+        const hintEl = document.getElementById('hint');
+        if (hintEl) hintEl.textContent = 'Swipe or use pad';
+      }
+      reset();
+      updateXpHud();
+      startRenderLoop();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
