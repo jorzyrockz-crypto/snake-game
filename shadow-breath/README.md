@@ -74,7 +74,7 @@ Verified source assets in `public/resources/`:
 
 | Asset | Dimensions / format | Atlas mapping |
 | --- | --- | --- |
-| `yuki-frostblade-spritesheet.webp` | 2048×2048, RGBA WebP | 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
+| `yuki-frostblade-spritesheet-v2.webp` | 2048×2048, RGBA WebP | Remodeled Yuki sheet (transparent PNG, hair tied up so her face is visible, dark bow/boots) with feet normalized to ~96% cell height; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `ren-flame-striker-spritesheet-v3.webp` | 2048×2048, RGBA WebP | Supplied Ren sheet with near-white specular/flame-core pixels warmed to saturated gold/cream and every frame shifted onto a common ground baseline (feet normalized to ~96% cell height); 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `zeko-thunder-spark-spritesheet-v3.webp` | 2048×2048, transparent WebP | Supplied transparent-PNG Zeko sheet (clean alpha, no bright halo) with feet normalized to ~97% cell height; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |
 | `lumi-spirit-weaver-spritesheet.webp` | 2048×2048, transparent lossless WebP | Supplied Lumi sheet; 4×4 grid; 512px cells; idle/run/attack/special rows 0/1/2/3 |

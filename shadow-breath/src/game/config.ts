@@ -107,7 +107,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   yuki: {
     asset: 'yuki',
-    file: 'yuki-frostblade-spritesheet.webp',
+    file: 'yuki-frostblade-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
