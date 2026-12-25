@@ -11,6 +11,7 @@ import {
   SPIRIT_ARROW,
   SPIRIT_THREAD,
   STORY_CHAPTERS,
+  STAGE_1_TUNING,
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
@@ -60,6 +61,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     spawnIn: 0.55,
     nextEnemyId: 1,
     bossSpawned: false,
+    bossDefeated: false,
     shake: 0,
     hitStop: 0,
     banner: mode === 'story' ? 'Chapter 1' : 'Wave 1',
@@ -123,7 +125,13 @@ export function goalForState(state: GameState): number {
 }
 
 /** Each stage has a regular-demons phase followed by its own boss encounter. */
+function isStage1Tuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 1;
+}
+
 export function bossTriggerForState(state: GameState): number {
+  // Story Stage 1 summons its boss at 24 kills (80% of the 30 quota), not 60%.
+  if (isStage1Tuned(state)) return STAGE_1_TUNING.bossAtKills;
   const stage = stageForState(state);
   const previousGoal = stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
   const goal = goalForState(state);
@@ -350,7 +358,10 @@ function gainXp(state: GameState, amount: number): void {
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
-  if (enemy.kind === 'boss') state.bossHazards = [];
+  if (enemy.kind === 'boss') {
+    state.bossHazards = [];
+    state.bossDefeated = true;
+  }
   state.kills += 1;
   state.score += enemy.score;
   gainXp(state, enemy.xp);
@@ -1554,6 +1565,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     stun: 0,
     dead: false,
   };
+  if (kind === 'boss' && isStage1Tuned(state)) {
+    enemy.hp = STAGE_1_TUNING.bossHp;
+    enemy.maxHp = STAGE_1_TUNING.bossHp;
+  }
   if (bossId === 'samurai') {
     enemy.bossPhase = 1;
     enemy.bossTransition = 0;
@@ -1727,14 +1742,26 @@ function updateEnemies(state: GameState, dt: number): void {
 }
 
 function checkProgress(state: GameState): void {
-  if (state.kills < goalForState(state) || state.over) return;
-  const livingBoss = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
-  if (livingBoss) return;
-  // If a threshold was reached before the boss spawn, force the encounter instead
-  // of allowing the stage to advance without its boss.
-  if (!state.bossSpawned) {
-    state.spawnIn = 0;
-    return;
+  if (state.over) return;
+  if (isStage1Tuned(state)) {
+    // SB_Stage1 §3: in Story Stage 1 the quota is only the boss's summoning
+    // condition. Once he has spawned, killing him clears the stage outright —
+    // no straggler hunt back up to the quota.
+    if (!state.bossSpawned && state.kills >= bossTriggerForState(state)) {
+      state.spawnIn = 0;
+      return;
+    }
+    if (!state.bossDefeated) return;
+  } else {
+    if (state.kills < goalForState(state)) return;
+    const livingBoss = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
+    if (livingBoss) return;
+    // If a threshold was reached before the boss spawn, force the encounter instead
+    // of allowing the stage to advance without its boss.
+    if (!state.bossSpawned) {
+      state.spawnIn = 0;
+      return;
+    }
   }
   if (state.mode === 'story' && state.chapter >= STORY_CHAPTERS) {
     state.bossHazards = [];
@@ -1745,6 +1772,7 @@ function checkProgress(state: GameState): void {
   else state.wave += 1;
   state.bossHazards = [];
   state.bossSpawned = false;
+  state.bossDefeated = false;
   state.spawnIn = 0.8;
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
@@ -1788,11 +1816,17 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   if (state.over) return;
 
   state.spawnIn -= step;
-  const cap = Math.min(8, 3 + Math.floor(stageForState(state) / 2));
+  const stage = stageForState(state);
+  // SB_Stage1: while the Stage 1 boss lives, adds are throttled (cap 2,
+  // 2.0s interval) so the fight stays in the calibrated difficulty band.
+  const bossAlive = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
+  const throttledAdds = isStage1Tuned(state) && bossAlive;
+  const cap = throttledAdds ? STAGE_1_TUNING.bossAliveSpawnCap : Math.min(8, 3 + Math.floor(stage / 2));
+  const spawnInterval = throttledAdds ? STAGE_1_TUNING.bossAliveSpawnInterval : Math.max(0.48, 1.45 - stage * 0.07);
   const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (state.spawnIn <= 0 && (state.enemies.length < cap || bossDue)) {
     spawnEnemy(state);
-    state.spawnIn = Math.max(0.48, 1.45 - stageForState(state) * 0.07);
+    state.spawnIn = spawnInterval;
   }
   updateEffects(state, step);
 }

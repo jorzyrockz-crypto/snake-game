@@ -15,6 +15,7 @@ import {
   SOLAR_INFERNO,
   STAGE_DEFINITIONS,
   STORY_CHAPTERS,
+  STAGE_1_TUNING,
   YUKI_SKILL_ATLASES,
   YUKI_SKILLS,
   backdropForStage,
@@ -218,6 +219,27 @@ describe('stage boss encounters', () => {
     expect(state.bossSpawned).toBe(true);
     expect(state.enemies.some((enemy) => enemy.kind === 'boss')).toBe(true);
     expect(state.chapter).toBe(1);
+  });
+
+  it('gives every stage loading-screen copy (subtitle, boss title/threat, accent, tips)', () => {
+    expect(STAGE_DEFINITIONS.every((stage) => stage.subtitle && stage.bossTitle && stage.bossThreat && stage.accent && (stage.tips?.length ?? 0) > 0)).toBe(true);
+  });
+
+  it('throttles adds to 2 alive / 2.0s while the Stage 1 boss lives (SB_Stage1)', () => {
+    const state = setup();
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+    const add = addEnemy(state, 100);
+    state.spawnIn = 0;
+    step(state, 0.05);
+    expect(state.enemies).toHaveLength(2);
+    expect(state.enemies).toContain(add);
+    state.enemies = state.enemies.filter((enemy) => enemy.id !== add.id);
+    state.spawnIn = 0;
+    step(state, 1 / 60);
+    expect(state.enemies).toHaveLength(2);
+    expect(state.spawnIn).toBeCloseTo(STAGE_1_TUNING.bossAliveSpawnInterval);
   });
 });
 
@@ -723,14 +745,18 @@ describe('movement, defense, and enemy telegraphs', () => {
 });
 
 describe('mode progression and results', () => {
-  it('advances Story at the chapter kill threshold after its boss encounter', () => {
+  it('clears Story chapter 1 when its boss dies, not at the kill quota (SB_Stage1)', () => {
     const state = setup('yuki', 'story');
-    addEnemy(state, 1);
-    state.bossSpawned = true;
-    state.kills = goalFor('story', 1) - 1;
-    startAttack(state);
-    step(state, 0.14);
-    expect(state.kills).toBe(goalFor('story', 1));
+    expect(goalFor('story', 1)).toBe(STAGE_1_TUNING.goal);
+    state.kills = bossTriggerForState(state);
+    expect(state.kills).toBe(STAGE_1_TUNING.bossAtKills);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+    expect(boss.maxHp).toBe(STAGE_1_TUNING.bossHp);
+    step(state, 0.05);
+    expect(state.chapter).toBe(1);
+    damageEnemy(state, boss, 100000);
+    step(state, 0.1);
     expect(state.chapter).toBe(2);
   });
 

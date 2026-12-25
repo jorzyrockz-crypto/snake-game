@@ -80,6 +80,44 @@ export class AssetLibrary {
     return this.loaded.get(key);
   }
 
+  /**
+   * Wait until already-loaded images are decoded (ready to paint at full
+   * quality), reporting weighted completion 0–100. Missing or broken images
+   * settle immediately — readiness must never hard-block play. Decoded at
+   * boot by loadAll(); this is for stage-transition smoothness/prefetch.
+   */
+  async ensureDecoded(
+    entries: Array<{ key: string; weight: number }>,
+    onProgress?: (progress: number) => void,
+  ): Promise<void> {
+    const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
+    if (total <= 0) {
+      onProgress?.(100);
+      return;
+    }
+    let done = 0;
+    await Promise.all(entries.map(async (entry) => {
+      const image = this.loaded.get(entry.key);
+      if (image) {
+        try {
+          if (!image.complete) {
+            await new Promise<void>((resolve) => {
+              image.onload = () => resolve();
+              image.onerror = () => resolve();
+            });
+          } else if (image.decode) {
+            await image.decode();
+          }
+        } catch {
+          // Decode failures settle like load errors: never block the player.
+        }
+      }
+      done += Math.max(0, entry.weight);
+      onProgress?.(Math.min(100, (done / total) * 100));
+    }));
+    onProgress?.(100);
+  }
+
   private async loadAtlas(key: string, file: string, width: number, height: number): Promise<void> {
     await this.loadOne(key, file, { width, height });
   }

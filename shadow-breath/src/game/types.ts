@@ -87,6 +87,12 @@ export interface StageDefinition {
   boss: BossId;
   /** True while a stage still uses the original art as a temporary fallback. */
   artFallback?: boolean;
+  /** Stage loading screen copy (docs/STAGE_LOADING_SCREEN_PLAN.md). */
+  subtitle?: string;
+  bossTitle?: string;
+  bossThreat?: string;
+  accent?: string;
+  tips?: string[];
 }
 
 export interface EffectAtlasDefinition {
@@ -274,6 +280,7 @@ export interface GameState {
   spawnIn: number;
   nextEnemyId: number;
   bossSpawned: boolean;
+  bossDefeated: boolean;
   shake: number;
   hitStop: number;
   banner: string;

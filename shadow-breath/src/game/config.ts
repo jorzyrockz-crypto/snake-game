@@ -74,7 +74,8 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     cellSize: 512,
     atlasSize: 2048,
     // Balanced prototype values: fragile, fast, and built around tempo.
-    hp: 90,
+    // SB_Stage1 §5: 105 HP (was 90) so Zeko clears alongside the roster.
+    hp: 105,
     speed: 270,
     damage: 17,
     range: 102,
@@ -177,7 +178,8 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
     cooldown: 9,
     castDuration: 0.32,
     hitAt: 0.06,
-    damage: 12,
+    // SB_Stage1 §5: 20 (was 12) — a 9s-cooldown skill must out-hit a basic.
+    damage: 20,
   },
 };
 
@@ -714,12 +716,78 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
  * Survival cycles through these six presentations as its waves increase.
  */
 export const STAGE_DEFINITIONS: StageDefinition[] = [
-  { stage: 1, name: 'Cherry Blossom Shrine', backdrop: 'shrine', boss: 'samurai' },
-  { stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno' },
-  { stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true },
-  { stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true },
+  {
+    stage: 1, name: 'Cherry Blossom Shrine', backdrop: 'shrine', boss: 'samurai',
+    subtitle: 'Petals fall. The guardian wakes.',
+    bossTitle: 'Corrupted Shrine Guardian',
+    bossThreat: 'Parry the charge. Respect the slam.',
+    accent: '#f9a8d4',
+    tips: [
+      'Heavy-strike (L) the samurai’s charge to parry it and break his assault.',
+      'Stand in glowing safe zones when the shrine shatters. The floor is not lava. It’s worse.',
+      'Red ground warnings mean move — a lane over, a beat early.',
+    ],
+  },
+  {
+    stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno',
+    subtitle: 'Where the shrine’s fire learned to hunt.',
+    bossTitle: 'Inferno Warden',
+    bossThreat: 'Burn rotations punish greed.',
+    accent: '#fb923c',
+    tips: [
+      'Four-sword spins leave a safe pocket behind him — step through, don’t back off.',
+      'Burning ground is a suggestion to leave, immediately.',
+      'Armored demons shrug off light hits — heavy strikes or burn them down.',
+    ],
+  },
+  {
+    stage: 3, name: 'Forest of Echoes', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The trees repeat your last mistake.',
+    bossTitle: 'Demon Overlord',
+    bossThreat: 'Every echo hits twice.',
+    accent: '#5eead4',
+    tips: [
+      'Armored demons shrug off light hits — heavy strikes or burn them down.',
+      'Save your Shadow Burst (E/K) for the boss’s final quarter.',
+      'A full Shadow Gauge is wasted potential. Spend it before the boss does.',
+    ],
+  },
+  {
+    stage: 4, name: 'Winged Shadow Abyss', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The dark has wings here.',
+    bossTitle: 'Winged Shadow Sovereign',
+    bossThreat: 'Telegraphs first, talons second.',
+    accent: '#c084fc',
+    tips: [
+      'Watch the wing flash — winged demons dive across two lanes at once.',
+      'Stay moving; a still hunter is a marked hunter.',
+      'Dash (Shift) grants brief invulnerability — slip through telegraphs, not into them.',
+    ],
+  },
+  {
+    stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'Harvest season never ends.',
+    bossTitle: 'Teal Reaper',
+    bossThreat: 'It reaps where you linger.',
+    accent: '#2dd4bf',
+    tips: [
+      'Reapers sweep the lane they mark — camp a lane and you get harvested.',
+      'Chain your crowd control: freeze, stun, and detonate in one window.',
+      'XP levels heal your power curve. Greed a kill, but not a grave.',
+    ],
+  },
+  {
+    stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true,
+    subtitle: 'The first shadow. The last door.',
+    bossTitle: 'Demon Overlord',
+    bossThreat: 'Everything you learned. Faster.',
+    accent: '#fb7185',
+    tips: [
+      'Final chapter: every elite archetype is unlocked. Rotate your skills.',
+      'Stun and freeze windows are damage windows — commit everything.',
+      'Pace your ultimate for the phase break, not the entrance.',
+    ],
+  },
 ];
 
 export function stageContentFor(stage: number): StageDefinition {
@@ -769,7 +837,25 @@ export function stageFor(mode: GameMode, chapter: number, wave: number): number 
   return mode === 'story' ? chapter : wave;
 }
 
+/**
+ * Story Stage 1 (Cherry Blossom Shrine) final tuning — SB_Stage1 v1.0.
+ * The 30-kill quota is only a safety rail above the 24-kill boss summon;
+ * the stage actually clears when the boss dies (see checkProgress). The
+ * 1.38s spawn interval is deliberately unchanged: it also sets boss-fight
+ * difficulty. While the boss lives, adds are throttled to 2 alive / 2.0s.
+ */
+export const STAGE_1_TUNING = {
+  goal: 30,
+  bossAtKills: 24,
+  spawnCap: 3,
+  spawnInterval: 1.38,
+  bossHp: 450,
+  bossAliveSpawnCap: 2,
+  bossAliveSpawnInterval: 2.0,
+} as const;
+
 export function goalFor(mode: GameMode, stage: number): number {
+  if (mode === 'story' && stage === 1) return STAGE_1_TUNING.goal;
   return stage * (mode === 'story' ? 20 : 14);
 }
 

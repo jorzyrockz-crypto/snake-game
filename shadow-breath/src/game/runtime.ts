@@ -96,6 +96,15 @@ export class GameRuntime {
     this.audio.click();
   }
 
+  /** Pause/resume without UI click feedback (used by the stage loading screen). */
+  setPaused(paused: boolean): void {
+    if (this.state.over || this.state.paused === paused) return;
+    this.state.paused = paused;
+    this.clearInput();
+    this.callbacks.onPause(paused);
+    if (!paused) this.canvas.focus();
+  }
+
   dispatch(action: GameAction): void {
     if (this.state.paused || this.state.over) return;
     if (action === 'jump') {

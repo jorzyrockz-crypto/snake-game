@@ -19,10 +19,12 @@ import {
 import type {
   AtlasSkillEffectKind,
   BossAttackState,
+  BossId,
   BossHazard,
   CharacterId,
   EffectAtlasDefinition,
   EnemyStateData,
+  EnemyKind,
   GameState,
   SamuraiBossAttackKind,
   SkillEffectKind,
@@ -1493,5 +1495,91 @@ export function drawCharacterPreview(
     drawZekoFallback(ctx, width / 2, height - 12, 1, 180, frame, atlas.rowMap.run);
   } else {
     fallbackFighter(ctx, width / 2, height - 12, character.color, 1, 180);
+  }
+}
+
+/** Animated boss card art for the stage loading screen (idle ↔ attack loop). */
+export function drawBossPreview(
+  ctx: CanvasRenderingContext2D,
+  bossId: BossId,
+  assets: AssetLibrary,
+  timestamp: number,
+): void {
+  const canvas = ctx.canvas;
+  const width = canvas.width;
+  const height = canvas.height;
+  const atlas = BOSS_ATLASES[bossId];
+  ctx.clearRect(0, 0, width, height);
+  const gradient = ctx.createRadialGradient(width / 2, height * 0.38, 5, width / 2, height * 0.52, width * 0.62);
+  gradient.addColorStop(0, 'rgba(251,113,133,.18)');
+  gradient.addColorStop(1, 'rgba(5,10,20,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(255,255,255,.09)';
+  ctx.beginPath();
+  ctx.ellipse(width / 2, height - 14, Math.min(width, height) * 0.3, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  const frame = Math.floor(timestamp / 150) % atlas.columns;
+  const cycle = Math.floor(timestamp / (150 * atlas.columns));
+  if (image) {
+    const row = cycle % 2 === 1 ? atlas.rowMap.attack : atlas.rowMap.idle;
+    const size = Math.min(width, height) * 0.94;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      image,
+      frame * atlas.cellSize,
+      row * atlas.cellSize,
+      atlas.cellSize,
+      atlas.cellSize,
+      width / 2 - size / 2,
+      height - size - 4,
+      size,
+      size,
+    );
+  } else {
+    fallbackFighter(ctx, width / 2, height - 10, '#fb7185', 1, Math.min(width, height) * 0.55);
+  }
+}
+
+/** Small animated demon art for stage loading screen pool chips. */
+export function drawEnemyPreview(
+  ctx: CanvasRenderingContext2D,
+  kind: EnemyKind,
+  assets: AssetLibrary,
+  timestamp: number,
+): void {
+  const canvas = ctx.canvas;
+  const width = canvas.width;
+  const height = canvas.height;
+  const definition = ENEMIES[kind];
+  const atlas = DEMON_ATLASES[definition.atlas];
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(255,255,255,.09)';
+  ctx.beginPath();
+  ctx.ellipse(width / 2, height - 8, Math.min(width, height) * 0.3, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  const frame = Math.floor(timestamp / 160) % atlas.columns;
+  if (image) {
+    const size = Math.min(width, height) * 0.92;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      image,
+      frame * atlas.cellSize,
+      atlas.rowMap.run * atlas.cellSize,
+      atlas.cellSize,
+      atlas.cellSize,
+      width / 2 - size / 2,
+      height - size - 3,
+      size,
+      size,
+    );
+  } else {
+    fallbackFighter(ctx, width / 2, height - 6, definition.color, 1, Math.min(width, height) * 0.6);
   }
 }
