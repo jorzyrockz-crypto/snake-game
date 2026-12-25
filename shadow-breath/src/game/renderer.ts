@@ -868,25 +868,35 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Ren and Zeko are grounded melee hunters: a wider, softer contact shadow
     // plus faint bounce light under their boots seats the sprite in the lane
     // instead of letting it read as a flat sticker pasted over the background
-    // (warm ember for Ren, cool electric for Zeko). The shadow shrinks and
-    // fades as they jump, like the generic one below.
+    // (warm ember for Ren, cool electric for Zeko). Both are drawn as scaled
+    // radial gradients so they fade to fully transparent at their edges — an
+    // ellipse-clipped gradient/solid fill leaves a hard "puddle" outline. The
+    // shadow shrinks and fades as they jump, like the generic one below.
     const ground = groundY(player.lane);
     const shadowScale = Math.max(0.45, 1 - player.jump / 240);
-    const radiusX = 64 * shadowScale;
-    const shadow = ctx.createRadialGradient(player.x, ground + 5, 4, player.x, ground + 5, radiusX);
+    const radiusX = 62 * shadowScale;
+    const radiusY = 11 * shadowScale;
+    const bounceRgb = state.char === 'ren' ? '255,154,61' : '89,215,232';
+    const bounceAlpha = (state.char === 'ren' ? 0.16 : 0.1) * shadowScale;
+    ctx.save();
+    ctx.translate(player.x, ground + 2);
+    ctx.scale(1, radiusY / radiusX);
+    const shadow = ctx.createRadialGradient(0, 0, 4, 0, 0, radiusX);
     shadow.addColorStop(0, `rgba(0,0,0,${0.52 * shadowScale})`);
     shadow.addColorStop(0.55, `rgba(0,0,0,${0.3 * shadowScale})`);
     shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = shadow;
     ctx.beginPath();
-    ctx.ellipse(player.x, ground + 5, radiusX, 12 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, radiusX, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = (state.char === 'ren' ? 0.15 : 0.1) * shadowScale;
-    ctx.fillStyle = state.char === 'ren' ? '#ff9a3d' : '#59d7e8';
+    const bounce = ctx.createRadialGradient(0, 0, 2, 0, 0, radiusX * 0.7);
+    bounce.addColorStop(0, `rgba(${bounceRgb},${bounceAlpha})`);
+    bounce.addColorStop(1, `rgba(${bounceRgb},0)`);
+    ctx.fillStyle = bounce;
     ctx.beginPath();
-    ctx.ellipse(player.x, ground + 3, radiusX * 0.7, 7 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, radiusX * 0.7, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.restore();
   } else {
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath();
