@@ -324,7 +324,7 @@
           pageBg: 'radial-gradient(circle at top, #365314, #14210a 60%)',
           panel: '#243b12',
           grid: '#13200a',
-          gridLine: 'rgba(190, 242, 100, 0.06)',
+          gridLine: 'rgba(190, 242, 100, 0.05)',
           border: '#4d7c0f',
           text: '#ecfccb',
           muted: '#b7d38a',
