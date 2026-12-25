@@ -17,6 +17,7 @@ import {
   hasSpiritThread,
   skillCooldown,
   spawnEnemy,
+  startAttack,
   startSkill,
   startUltimate,
   updateGame,
@@ -211,6 +212,20 @@ describe('Lumi roster and Spirit Thread', () => {
     expect(neighbourLane.hp).toBe(1000);
     expect(hasSpiritThread(near)).toBe(true);
     expect(hasSpiritThread(far)).toBe(true);
+  });
+
+  it('enforces an arrow cooldown between Spirit Arrow shots', () => {
+    const state = setup();
+    addEnemy(state, 1000, 400);
+    expect(startAttack(state, 'light')).toBe(true);
+    step(state, 0.5);
+    // The arrow loosed at hitAt (0.22s) started a 0.5s cooldown, so an immediate
+    // second shot is refused (but buffered) even though the animation ended.
+    expect(state.player.arrowCd).toBeGreaterThan(0.05);
+    expect(startAttack(state, 'light')).toBe(false);
+    step(state, 0.3);
+    // Once the cooldown expires the buffered shot fires on its own.
+    expect(state.player.attack?.kind).toBe('light');
   });
 });
 

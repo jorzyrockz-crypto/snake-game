@@ -326,6 +326,8 @@ export const SPIRIT_THREAD = {
  * 520px (Trident fan) — about double her old hitscan range.
  */
 export const SPIRIT_ARROW = {
+  /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
+  cooldown: 0.5,
   speed: 820,
   duration: 0.44,
   tridentDuration: 0.5,

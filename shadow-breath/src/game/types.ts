@@ -190,6 +190,8 @@ export interface PlayerState {
   astralPierceCd: number;
   spiritBloomBarrageCd: number;
   faerieWardCd: number;
+  /** Lumi's between-shots Spirit Arrow cooldown. */
+  arrowCd: number;
   /** Lumi's Astral Pierce starlight trail: bonus movement while this timer runs. */
   starlightTimer: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */

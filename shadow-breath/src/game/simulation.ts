@@ -103,6 +103,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       astralPierceCd: 0,
       spiritBloomBarrageCd: 0,
       faerieWardCd: 0,
+      arrowCd: 0,
       starlightTimer: 0,
       momentum: 0,
       momentumTimer: 0,
@@ -208,10 +209,17 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     return false;
   }
   if (kind === 'heavy' && player.heavyCd > 0) return false;
+  // Lumi cannot loose another arrow until its cooldown expires; the shot is
+  // buffered (queued) so a press during the cooldown fires as soon as it ends.
+  if (state.char === 'lumi' && (kind === 'light' || kind === 'heavy') && player.arrowCd > 0) {
+    player.queued = true;
+    return false;
+  }
 
   const tempo = state.char === 'zeko' ? 1 + player.momentum * 0.05 : 1;
   if (kind === 'light') {
-    player.combo = state.elapsed - player.lastAttack < 0.7 ? Math.min(3, player.combo + 1) : 1;
+    const comboWindow = state.char === 'lumi' ? 1.0 : 0.7;
+    player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
     player.lastAttack = state.elapsed;
     player.queued = false;
     const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
@@ -542,6 +550,8 @@ function lumiBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
 
   // Ethereal passive: every fourth landed Spirit Arrow becomes a Trident Shot.
   // An arrow with a demon in its path will land, so it counts toward the cycle.
+  // Every loosed arrow (hit or miss) starts the between-shots cooldown.
+  player.arrowCd = SPIRIT_ARROW.cooldown;
   let tridentReady = false;
   if (kind === 'light' && inPath.length > 0) {
     player.basicAttackCount += 1;
@@ -1572,6 +1582,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.astralPierceCd = Math.max(0, player.astralPierceCd - dt);
   player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
   player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
+  player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
