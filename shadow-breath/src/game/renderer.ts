@@ -444,30 +444,36 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                       : effect.kind === 'cracklingBarrage' ? 260
                         : effect.kind === 'tempestFangOverdrive' ? 390
                           : effect.kind === 'chainSpark' ? 130 : effect.kind === 'overload' ? 210
-                            : effect.kind === 'astralPierce' ? 360
+                            : effect.kind === 'astralPierce' ? 310
                               : effect.kind === 'spiritArrow' ? 165
                                 : effect.kind === 'tridentShot' ? 300
-                                : effect.kind === 'spiritBloomBarrage' ? 340
-                                  : effect.kind === 'faerieWard' ? 230
-                                    : effect.kind === 'celestialSoulWeaver' ? 500
+                                : effect.kind === 'spiritBloomBarrage' ? 320
+                                  : effect.kind === 'faerieWard' ? 205
+                                    : effect.kind === 'celestialSoulWeaver' ? 440
                                       : effect.kind === 'spiritBloom' ? 210 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
     const lumiArrowLift = effect.kind === 'spiritArrow' ? 33
-      : effect.kind === 'tridentShot' || effect.kind === 'astralPierce' ? 40 : 0;
+      : effect.kind === 'tridentShot' || effect.kind === 'astralPierce' ? 40
+        : effect.kind === 'celestialSoulWeaver' ? 48 : 0;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
       - (lumiArrowLift ? state.player.jump : 0);
-    // Align Lumi's ground ring and torso shield with their gameplay anchors.
-    const atlasY = effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard'
-      ? -size * 0.42
-      : grounded ? -size * 0.12 : -size / 2;
+    // Align Lumi's ground ring and torso shield with their gameplay anchors:
+    // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
+    // shield (cell centre) sits at her torso height where she cast it.
+    const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.35
+      : effect.kind === 'faerieWard' ? -size * 0.57
+        : grounded ? -size * 0.12 : -size / 2;
     const fade = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
       ? clamp(Math.min(local * 16, (effect.duration - local) * 10), 0, 1)
       : clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
-    const opacity = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot' ? 1 : effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
+    const lumiFullOpacity = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
+      || effect.kind === 'astralPierce' || effect.kind === 'spiritBloomBarrage'
+      || effect.kind === 'faerieWard' || effect.kind === 'celestialSoulWeaver';
+    const opacity = lumiFullOpacity ? 1 : effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
 
     ctx.save();
     ctx.translate(effect.x, y);
