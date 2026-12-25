@@ -95,10 +95,10 @@ Verified source assets in `public/resources/`:
 | `demon-5-teal-reaper-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 5 / reaper; 4×4 grid; 512px cells |
 | `demon-6-fire-armored-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 6 / inferno; 4×4 grid; 512px cells |
 | `forest-stage.webp` | 2688×1512, opaque WebP | Cover-cropped battlefield background |
-| `yuki-frost-crescent-atlas.webp` | 2048×2048, transparent WebP | Frost Crescent; 4×4 sequence, 512px cells |
-| `yuki-glacial-spire-atlas.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
-| `yuki-blizzard-tempest-atlas.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
-| `yuki-glacial-nova-atlas.webp` | 2048×2048, transparent WebP | Glacial Nova; 4×4 sequence, 512px cells |
+| `yuki-frost-crescent-atlas-v2.webp` | 2048×2048, transparent WebP | Frost Crescent; 4×4 sequence, 512px cells |
+| `yuki-glacial-spire-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
+| `yuki-blizzard-tempest-atlas-v2.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
+| `yuki-glacial-nova-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Nova; 4×4 sequence, 512px cells |
 | `ren-blazing-lunge-atlas.webp` | 2048×2048, transparent lossless WebP | Blazing Lunge; 4×4 sequence, 512px cells |
 | `ren-flame-wheel-atlas.webp` | 2048×2048, transparent lossless WebP | Flame Wheel; 4×4 sequence, 512px cells |
 | `ren-dragons-breath-atlas.webp` | 2048×2048, transparent lossless WebP | Dragon’s Breath; 4×4 sequence, 512px cells |
@@ -118,7 +118,7 @@ The six Boss 1 skill sheets were inspected as 2048×2048 opaque JPEGs with white
 
 The samurai uses a dedicated **320px** render size, visibly larger than the 170px heroes and every regular demon. Hero, regular-demon, and other boss sizes are unchanged.
 
-The four supplied Yuki skill sheets were inspected as 1254×1254 opaque sRGB images with white backgrounds. Each frame was cropped independently, given a temporary border for complete edge flood-fill cleanup, normalized to a 512px transparent cell, and assembled into the four atlases above. The renderer plays all 16 frames and retains procedural effect fallbacks if an atlas cannot load. Ren’s five supplied PNGs were inspected as 2048×2048 sRGBA sheets with transparent alpha and converted losslessly to WebP; the updated character sheet and all four Ren skill sequences use the same 4×4, 512px-cell mapping.
+Yuki's four skill sheets were remade as generated 4×4 sequences in a saturated deep-azure/ice-cyan style (minimal white), converted from black to transparency with a boosted alpha curve, upscaled to the standard 2048×2048 atlases (v2 filenames), and re-anchored to their gameplay positions (spire bases on the lane line, crescent on her slash line). The renderer plays all 16 frames and retains procedural effect fallbacks if an atlas cannot load. Ren’s five supplied PNGs were inspected as 2048×2048 sRGBA sheets with transparent alpha and converted losslessly to WebP; the updated character sheet and all four Ren skill sequences use the same 4×4, 512px-cell mapping.
 
 Zeko’s supplied character sheet was inspected as a 2048×2048 opaque sRGB JPEG with a white background and a verified 4×4 grid of 512px cells. Only the border-connected near-white background was flood-filled to transparency, followed by a small edge erosion/feather, so interior white areas (hair, scarf, and cloud trim) remain opaque; the result is saved as a transparent lossless WebP with the same idle/run/attack/special rows. The four supplied Zeko skill sheets (Volt Dash, Stormbell Spin, Crackling Barrage, and Tempest Fang Overdrive, in that order) were inspected as 2048×2048 RGBA PNGs with genuine transparent alpha and converted losslessly to WebP without resampling. As with Ren’s sheet, a few late Tempest Fang frames overflow their source cell borders; they are partitioned on the same 4×4 contract and played by the existing generic skill-atlas renderer, which retains the procedural lightning fallback if an atlas cannot load. Zeko’s Chain Spark and Overload micro-effects have no supplied sheets and remain procedural.
 

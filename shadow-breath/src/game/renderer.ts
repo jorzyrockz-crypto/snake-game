@@ -430,7 +430,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
     // over the full 2.5s zone instead of fading to near-empty in the last quarter.
     const frame = atlas
-      ? effect.kind === 'spiritBloomBarrage'
+      ? effect.kind === 'spiritBloomBarrage' || effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest'
         ? Math.min(11, Math.floor((local / effect.duration) * 12))
         : Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount))
       : 0;
@@ -438,9 +438,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
       || effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard';
-    const size = effect.kind === 'frostCrescent' ? 220
-      : effect.kind === 'glacialSpire' ? 180
-        : effect.kind === 'blizzardTempest' ? 285
+    const size = effect.kind === 'frostCrescent' ? 200
+      : effect.kind === 'glacialSpire' ? 210
+        : effect.kind === 'blizzardTempest' ? 260
           : effect.kind === 'blazingLunge' ? 240
             : effect.kind === 'flameWheel' ? 300
               : effect.kind === 'dragonsBreath' ? 360
@@ -456,7 +456,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                 : effect.kind === 'spiritBloomBarrage' ? 320
                                   : effect.kind === 'faerieWard' ? 205
                                     : effect.kind === 'celestialSoulWeaver' ? 440
-                                      : effect.kind === 'spiritBloom' ? 210 : 320;
+                                      : effect.kind === 'glacialNova' ? 300
+                                        : effect.kind === 'spiritBloom' ? 210 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
@@ -472,14 +473,19 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // shield (cell centre) sits at her torso height where she cast it.
     const atlasY = effect.kind === 'spiritBloomBarrage' ? -size * 0.32
       : effect.kind === 'faerieWard' ? -size * 0.52
-        : grounded ? -size * 0.12 : -size / 2;
+        : effect.kind === 'glacialSpire' ? -size * 0.61
+          : effect.kind === 'frostCrescent' ? -size * 0.55
+            : grounded ? -size * 0.12 : -size / 2;
     const fade = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
       ? clamp(Math.min(local * 16, (effect.duration - local) * 10), 0, 1)
       : clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
     const lumiFullOpacity = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
       || effect.kind === 'astralPierce' || effect.kind === 'spiritBloomBarrage'
       || effect.kind === 'faerieWard' || effect.kind === 'celestialSoulWeaver';
-    const opacity = lumiFullOpacity ? 1 : effect.kind === 'blizzardTempest' ? 0.62 : 0.9;
+    const yukiFullOpacity = effect.kind === 'frostCrescent' || effect.kind === 'glacialSpire'
+      || effect.kind === 'glacialNova';
+    const opacity = lumiFullOpacity || yukiFullOpacity ? 1
+      : effect.kind === 'blizzardTempest' ? 0.85 : 0.9;
 
     ctx.save();
     ctx.translate(effect.x, y);
