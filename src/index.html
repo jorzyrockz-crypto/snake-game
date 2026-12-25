@@ -811,7 +811,7 @@
       .dpad-btn { width: 66px; height: 66px; }
     }
 
-    @media (pointer: coarse) {
+    @media (any-pointer: coarse) {
       .touch-controls { margin-top: 14px; }
       .dpad {
         grid-template-columns: repeat(3, 74px);
@@ -828,13 +828,13 @@
     }
 
     /* Full-screen phone and tablet layout + touch play */
-    @media (pointer: coarse) {
+    @media (any-pointer: coarse) {
       .touch-controls { display: none; }
       body.show-pad .touch-controls { display: flex; }
     }
     body.no-pad .touch-controls { display: none; }
     body.show-pad .touch-controls { display: flex; }
-    @media (max-width: 760px), (pointer: coarse) {
+    @media (max-width: 1200px), (pointer: coarse), (any-pointer: coarse) {
       html, body { height: 100%; }
       body {
         padding: 0;
@@ -1071,6 +1071,8 @@
       .achievements { grid-column: 1 / -1; text-align: left; }
       .touch-hint { display: block; }
     }
+    /* Touch tablets should not show keyboard-only hints. */
+    body.touch-device .hint { display: none; }
   </style>
 </head>
 <body>
@@ -3863,8 +3865,8 @@
       const dpadActionBtn = document.getElementById('dpadAction');
       const PAD_KEY = 'snake-show-pad-v1';
       const isTouchNow = () => ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-      // The pad is off by default on touch screens; desktop keeps the old look.
-      let showPad = !isTouchNow();
+      // Show touch controls by default; saved settings can still turn them off.
+      let showPad = true;
 
       function loadPadSetting() {
         try {
@@ -3875,6 +3877,7 @@
       }
 
       function applyPadSetting(save) {
+        document.body.classList.toggle('touch-device', isTouchNow());
         document.body.classList.toggle('show-pad', !!showPad);
         document.body.classList.toggle('no-pad', !showPad);
         if (showPadToggle) showPadToggle.checked = !!showPad;
@@ -3883,6 +3886,10 @@
         }
         syncHud();
       }
+
+      window.addEventListener('touchstart', () => {
+        document.body.classList.add('touch-device');
+      }, { passive: true, once: true });
 
       if (showPadToggle) {
         showPadToggle.addEventListener('change', () => {
