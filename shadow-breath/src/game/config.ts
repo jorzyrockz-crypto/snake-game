@@ -15,6 +15,7 @@ import type {
   SkillDefinition,
   SkillId,
   StageDefinition,
+  AsuraBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
@@ -621,6 +622,27 @@ export const HERO_RENDER_SIZE = 170;
 /** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
 export const SAMURAI_BOSS_SIZE = 320;
 
+export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  twinFlurry: { name: 'Twin-Blade Six-Fold Flurry', phase: 1, windup: 0.75, duration: 2.15, damage: 9 },
+  chainSnare: { name: 'Molten Chain Snare', phase: 1, windup: 0.85, duration: 2.0, damage: 16 },
+  brazierVolley: { name: 'Brazier Leap & Magma Spear Volley', phase: 1, windup: 0.7, duration: 2.5, damage: 16 },
+  ashTempest: { name: 'Volcanic Wheel: Ash Tempest', phase: 2, windup: 0.8, duration: 2.6, damage: 12 },
+  titansShatter: { name: 'Titan\u2019s Shatter & Magma Surge', phase: 2, windup: 0.6, duration: 2.8, damage: 18 },
+  thousandArmCataclysm: { name: 'Asura\u2019s Thousand-Arm Cataclysm', phase: 2, windup: 1.6, duration: 5.2, damage: 14 },
+};
+
+/** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
+export const ASURA_BOSS_SIZE = 310;
+
+/** Story Stage 2 boss HP (survival wave bosses keep the generic stage scaling). */
+export const ASURA_STORY_HP = 620;
+
 export const DEMON_ATLASES: Record<DemonAsset, AtlasDefinition> = {
   forestDemon: {
     asset: 'forestDemon',
@@ -731,13 +753,13 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
   {
     stage: 2, name: 'Inferno Fortress', backdrop: 'infernoFortress', boss: 'inferno',
     subtitle: 'Where the shrine’s fire learned to hunt.',
-    bossTitle: 'Inferno Warden',
-    bossThreat: 'Burn rotations punish greed.',
+    bossTitle: 'Asura, Six-Armed Warlord',
+    bossThreat: 'Jump the chains. Punish the smash.',
     accent: '#fb923c',
     tips: [
-      'Four-sword spins leave a safe pocket behind him — step through, don’t back off.',
-      'Burning ground is a suggestion to leave, immediately.',
-      'Armored demons shrug off light hits — heavy strikes or burn them down.',
+      'Jump (Space) the waist-high chain snare — his reel-in after a miss is free damage.',
+      'Parry the crimson blade flurry with heavy (L), then dash behind the overhead smash.',
+      'In phase 2, keep moving off glowing fissures and never stand in lava puddles.',
     ],
   },
   {

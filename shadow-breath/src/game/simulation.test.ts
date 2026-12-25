@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ASURA_BOSS_SIZE,
+  ASURA_BOSS_SKILLS,
+  ASURA_STORY_HP,
   ATLASES,
   BACKGROUNDS,
   BOSS_ATLASES,
@@ -36,6 +39,7 @@ import {
   startSkill,
   startUltimate,
   skillCooldown,
+  startAsuraBossAttack,
   startSamuraiBossAttack,
   updateGame,
 } from './simulation';
@@ -799,5 +803,234 @@ describe('mode progression and results', () => {
     damageEnemy(state, enemy, 10);
     expect(state.kills).toBe(kills);
     expect(enemy.dead).toBe(true);
+  });
+});
+
+function addAsura(state: GameState): EnemyStateData {
+  state.chapter = 2;
+  state.kills = bossTriggerForState(state);
+  const boss = spawnEnemy(state);
+  Object.assign(boss, {
+    x: 650,
+    lane: 1,
+    speed: 0,
+    attackCd: 999,
+    state: 'chase',
+    timer: 0,
+    hp: boss.maxHp,
+  });
+  state.spawnIn = 999;
+  state.player.x = 300;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.hp = 1000;
+  state.player.maxHp = 1000;
+  state.player.inv = 0;
+  state.player.attack = null;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  return boss;
+}
+
+describe('Boss 2: Asura, Six-Armed Warlord', () => {
+  it('defines the six stance skills with their phase split', () => {
+    expect(Object.values(ASURA_BOSS_SKILLS).map((skill) => skill.name)).toEqual([
+      'Twin-Blade Six-Fold Flurry',
+      'Molten Chain Snare',
+      'Brazier Leap & Magma Spear Volley',
+      'Volcanic Wheel: Ash Tempest',
+      'Titan’s Shatter & Magma Surge',
+      'Asura’s Thousand-Arm Cataclysm',
+    ]);
+    expect(Object.values(ASURA_BOSS_SKILLS).map((skill) => skill.phase)).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(ASURA_BOSS_SIZE).toBeGreaterThan(HERO_RENDER_SIZE);
+    const stage2 = STAGE_DEFINITIONS[1];
+    expect(stage2.bossTitle).toContain('Asura');
+    expect(stage2.tips?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('spawns Asura in Vanguard stance with Story Stage 2 HP', () => {
+    const state = createGameState('yuki', 'story');
+    state.chapter = 2;
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.bossId).toBe('inferno');
+    expect(boss.maxHp).toBe(ASURA_STORY_HP);
+    expect(boss.bossStance).toBe('vanguard');
+    expect(boss.speed).toBe(54);
+  });
+
+  it('rotates Flurry → Chain Snare → Volley, then back to Flurry', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    const attackKind = () => boss.bossAttack?.kind;
+    expect(startAsuraBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).toBe('twinFlurry');
+    expect(boss.bossStance).toBe('vanguard');
+    boss.bossAttack = undefined;
+    expect(startAsuraBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).toBe('chainSnare');
+    expect(boss.bossStance).toBe('siege');
+    boss.bossAttack = undefined;
+    expect(startAsuraBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).toBe('brazierVolley');
+    boss.bossAttack = undefined;
+    expect(startAsuraBossAttack(state, boss)).toBe(true);
+    expect(attackKind()).toBe('twinFlurry');
+  });
+
+  it('shatters his shackles at 50% HP and enters phase-two recovery', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.bossHazards.push({ kind: 'rock', x: 400, lane: 1, time: 0, delay: 0, duration: 1, radius: 50, damage: 0, hit: false });
+    damageEnemy(state, boss, boss.maxHp * 0.5);
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.banner).toBe('Shackles Shattered');
+    expect(state.bossHazards).toHaveLength(0);
+  });
+
+  it('lets a timed heavy parry break the Twin-Blade Flurry', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.player.x = 520;
+    state.player.facing = 1;
+    expect(startAsuraBossAttack(state, boss, 'twinFlurry')).toBe(true);
+    step(state, 0.75);
+    expect(startAttack(state, 'heavy')).toBe(true);
+    if (state.player.attack) state.player.attack.hit = true;
+    step(state, 0.3);
+    expect(boss.bossAttack).toBeUndefined();
+    expect(state.player.hp).toBe(1000);
+    expect(state.texts.some((text) => text.text.includes('Parried'))).toBe(true);
+  });
+
+  it('spares a hunter standing behind the flurry’s overhead smash', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.player.x = 300;
+    startAsuraBossAttack(state, boss, 'twinFlurry');
+    step(state, 1.9);
+    const hpBeforeSmash = state.player.hp;
+    state.player.x = boss.x + 160;
+    state.player.lane = boss.lane;
+    state.player.inv = 0;
+    step(state, 0.5);
+    const smash = state.bossHazards.find((hazard) => hazard.kind === 'groundShockwave');
+    expect(smash).toBeTruthy();
+    expect(state.player.x).toBeGreaterThan(smash?.sourceX ?? 0);
+    expect(state.player.hp).toBe(hpBeforeSmash);
+  });
+
+  it('drags a grounded hunter into a knee strike with the Chain Snare', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.player.x = 520;
+    startAsuraBossAttack(state, boss, 'chainSnare');
+    step(state, 0.9);
+    expect(boss.bossAttack?.hit).toBe(true);
+    expect(state.player.hp).toBeLessThan(1000);
+    expect(state.player.x).toBeCloseTo(boss.x - 88);
+    expect(state.player.lane).toBe(boss.lane);
+  });
+
+  it('lets a hunter jump the Chains Snare and leaves a spark line on miss', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.player.x = 520;
+    startAsuraBossAttack(state, boss, 'chainSnare');
+    step(state, 0.8);
+    state.player.jump = 140;
+    state.player.jumpVy = 420;
+    step(state, 0.2);
+    expect(state.player.hp).toBe(1000);
+    expect(state.player.x).toBe(520);
+    step(state, 0.9);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'chainSpark')).toBe(true);
+    expect(state.player.hp).toBe(1000);
+  });
+
+  it('leaps back and stakes three delayed magma spears around the hunter', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    state.player.x = 400;
+    startAsuraBossAttack(state, boss, 'brazierVolley');
+    step(state, 1.2);
+    expect(boss.x).toBeGreaterThan(650);
+    const spears = state.bossHazards.filter((hazard) => hazard.kind === 'magmaSpear');
+    expect(spears).toHaveLength(3);
+    expect(spears.map((spear) => spear.x)).toEqual([250, 400, 550]);
+    expect(spears.every((spear) => spear.delay === 1.5 && spear.lane === 1)).toBe(true);
+    step(state, 1.6);
+    expect(state.player.hp).toBeLessThan(1000);
+  });
+
+  it('surges across the arena in Ash Tempest and leaves 4-second lava puddles', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.6;
+    state.player.x = 520;
+    startAsuraBossAttack(state, boss, 'ashTempest');
+    step(state, 1.6);
+    expect(boss.x).toBeLessThan(650);
+    const puddles = state.bossHazards.filter((hazard) => hazard.kind === 'lavaPuddle');
+    expect(puddles.length).toBeGreaterThanOrEqual(2);
+    expect(puddles[0].duration).toBe(4);
+    step(state, 1.5);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'lavaPuddle')).toBe(true);
+  });
+
+  it('locks three staggered geysers onto the hunter’s moving position', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.6;
+    state.player.x = 400;
+    state.player.lane = 1;
+    startAsuraBossAttack(state, boss, 'titansShatter');
+    step(state, 0.7);
+    state.player.x = 650;
+    state.player.lane = 2;
+    step(state, 0.6);
+    const geysers = state.bossHazards.filter((hazard) => hazard.kind === 'magmaGeyser');
+    expect(geysers).toHaveLength(2);
+    expect(geysers[0]).toMatchObject({ x: 400, lane: 1, delay: 0.7 });
+    expect(geysers[1]).toMatchObject({ x: 650, lane: 2, delay: 0.7 });
+  });
+
+  it('guards his front during Titan’s Shatter but takes full damage from behind', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp;
+    state.player.x = 520;
+    startAsuraBossAttack(state, boss, 'titansShatter');
+    step(state, 0.7);
+    const frontHp = boss.hp;
+    damageEnemy(state, boss, 100);
+    expect(frontHp - boss.hp).toBeLessThan(50);
+    state.player.x = boss.x + 180;
+    const backHp = boss.hp;
+    damageEnemy(state, boss, 100);
+    expect(backHp - boss.hp).toBeCloseTo(100);
+  });
+
+  it('unleashes the Thousand-Arm Cataclysm once below 25% HP', () => {
+    const state = setup();
+    const boss = addAsura(state);
+    boss.bossPhase = 2;
+    boss.hp = boss.maxHp * 0.2;
+    state.player.x = 520;
+    step(state, 0.05);
+    expect(boss.bossAttack?.kind).toBe('thousandArmCataclysm');
+    expect(boss.bossUltimateUsed).toBe(true);
+    step(state, 2.0);
+    expect(boss.x).toBeCloseTo(480);
+    expect(state.bossHazards.filter((hazard) => hazard.kind === 'bladeWave').length).toBeGreaterThanOrEqual(7);
+    step(state, 3.6);
+    expect(state.bossHazards.some((hazard) => hazard.kind === 'groundShockwave' && hazard.radius === 175)).toBe(true);
+    expect(startAsuraBossAttack(state, boss, 'thousandArmCataclysm')).toBe(false);
   });
 });

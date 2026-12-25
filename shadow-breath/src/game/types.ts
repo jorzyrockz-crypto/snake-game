@@ -12,12 +12,26 @@ export type SamuraiBossAttackKind =
   | 'hellFlameGroundPound'
   | 'demonicCyclone'
   | 'cataclysmicShatter';
+export type AsuraBossAttackKind =
+  | 'twinFlurry'
+  | 'chainSnare'
+  | 'brazierVolley'
+  | 'ashTempest'
+  | 'titansShatter'
+  | 'thousandArmCataclysm';
+export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
   | 'firePillar'
   | 'roofDebris'
   | 'rock'
   | 'cursedShockwave'
+  | 'magmaSpear'
+  | 'lavaPuddle'
+  | 'magmaGeyser'
+  | 'bladeWave'
+  | 'chainSnare'
+  | 'chainSpark'
   | 'safeZone';
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
@@ -124,7 +138,7 @@ export interface SkillEffect {
 }
 
 export interface BossAttackState {
-  kind: SamuraiBossAttackKind;
+  kind: BossAttackKind;
   time: number;
   duration: number;
   windup: number;
@@ -217,6 +231,8 @@ export interface EnemyStateData {
   bossTransition?: number;
   bossAttackIndex?: number;
   bossUltimateUsed?: boolean;
+  /** Asura weapon stance (Boss 2); other bosses leave this unset. */
+  bossStance?: 'vanguard' | 'siege';
   bossAttack?: BossAttackState;
   x: number;
   lane: number;

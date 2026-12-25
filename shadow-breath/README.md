@@ -130,7 +130,7 @@ The original three demon source sheets were inspected as 1254×1254 transparent 
 
 Both supplied boss sheets were inspected as 2048×2048 sRGBA PNGs with alpha range `0`–`65535`; their 4×4 layouts use 512px cells and the idle/run/attack/special rows 0/1/2/3. They and the two 2688×1512 backdrops were converted losslessly to WebP. The loader validates dimensions and keeps each asset independent.
 
-Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `armored` uses the crimson elite sheet, `winged` uses demon 4, `reaper` uses demon 5, and `inferno` uses demon 6. Boss variants are selected by stage: samurai for chapter 1, inferno for chapter 2, and the original overlord for the final stage and temporary later-stage fallbacks. The original three demon sheets were checked in the running Canvas renderer, including the boss attack row and telegraph.
+Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `armored` uses the crimson elite sheet, `winged` uses demon 4, `reaper` uses demon 5, and `inferno` uses demon 6. Boss variants are selected by stage: samurai for chapter 1, inferno for chapter 2, and the original overlord for the final stage and temporary later-stage fallbacks. Chapter 2's boss is Asura, the Six-Armed Warlord: a Vanguard/Siege stance rotation (parryable Twin-Blade Flurry, jumpable Molten Chain Snare, stance-shifting Brazier Leap spear volley) that shatters his shackles at 50% HP into the Wrath of the Unchained phase (Ash Tempest lava wheel, front-guarded Titan's Shatter geysers, and a once-per-fight Thousand-Arm Cataclysm below 25% HP). The original three demon sheets were checked in the running Canvas renderer, including the boss attack row and telegraph.
 
 ## Architecture
 
