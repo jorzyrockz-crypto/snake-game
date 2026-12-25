@@ -274,6 +274,7 @@ export interface GameState {
   spawnIn: number;
   nextEnemyId: number;
   bossSpawned: boolean;
+  bossDefeated: boolean;
   shake: number;
   hitStop: number;
   banner: string;

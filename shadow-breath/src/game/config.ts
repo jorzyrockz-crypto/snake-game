@@ -74,7 +74,8 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     cellSize: 512,
     atlasSize: 2048,
     // Balanced prototype values: fragile, fast, and built around tempo.
-    hp: 90,
+    // SB_Stage1 §5: 105 HP (was 90) so Zeko clears alongside the roster.
+    hp: 105,
     speed: 270,
     damage: 17,
     range: 102,
@@ -177,7 +178,8 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
     cooldown: 9,
     castDuration: 0.32,
     hitAt: 0.06,
-    damage: 12,
+    // SB_Stage1 §5: 20 (was 12) — a 9s-cooldown skill must out-hit a basic.
+    damage: 20,
   },
 };
 
@@ -769,7 +771,25 @@ export function stageFor(mode: GameMode, chapter: number, wave: number): number 
   return mode === 'story' ? chapter : wave;
 }
 
+/**
+ * Story Stage 1 (Cherry Blossom Shrine) final tuning — SB_Stage1 v1.0.
+ * The 30-kill quota is only a safety rail above the 24-kill boss summon;
+ * the stage actually clears when the boss dies (see checkProgress). The
+ * 1.38s spawn interval is deliberately unchanged: it also sets boss-fight
+ * difficulty. While the boss lives, adds are throttled to 2 alive / 2.0s.
+ */
+export const STAGE_1_TUNING = {
+  goal: 30,
+  bossAtKills: 24,
+  spawnCap: 3,
+  spawnInterval: 1.38,
+  bossHp: 450,
+  bossAliveSpawnCap: 2,
+  bossAliveSpawnInterval: 2.0,
+} as const;
+
 export function goalFor(mode: GameMode, stage: number): number {
+  if (mode === 'story' && stage === 1) return STAGE_1_TUNING.goal;
   return stage * (mode === 'story' ? 20 : 14);
 }
 
