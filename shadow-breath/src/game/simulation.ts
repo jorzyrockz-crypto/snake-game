@@ -1077,11 +1077,13 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'earthAegis') {
-    player.aegisShield = EARTH_AEGIS.shield;
-    player.aegisTimer = EARTH_AEGIS.duration;
-    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.6, 0, true);
+    // Activation frames 0-3 play first; the shield itself goes live on frame 3
+    // (updateSkills), and Pebble's resonance follows on the frame-8 sync flash.
+    addSkillEffect(
+      state, skill, player.x, player.lane, player.facing,
+      EARTH_AEGIS.activationDelay + EARTH_AEGIS.duration + EARTH_AEGIS.expiryDuration, 0, false, [], 0,
+    );
     if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
-    triggerResonance(state);
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 20, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Earth-Spirit Aegis!', '#6ee7b7');
     return;
@@ -1177,6 +1179,22 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       effect.pulse = frame;
+    } else if (effect.kind === 'earthAegis') {
+      // The orb rides centered on Theo. Facing follows him so the frame-9
+      // deflect flash mirrors to his guard side — frozen during the flash at
+      // the absorbing attack's side, and once the break frames take over.
+      effect.x = player.x;
+      effect.lane = player.lane;
+      const phase = effect.damage ?? 0;
+      const deflecting = phase === 1 && effect.time - effect.pulse < EARTH_AEGIS.deflectDuration;
+      if (phase !== 2 && !deflecting) effect.facing = player.facing;
+      if (!effect.hit && effect.time >= EARTH_AEGIS.activationDelay) {
+        // Frame 3: the runic plates lock shut — shield (and Pebble resonance) goes live.
+        effect.hit = true;
+        player.aegisShield = EARTH_AEGIS.shield;
+        player.aegisTimer = EARTH_AEGIS.duration;
+        triggerResonance(state);
+      }
     } else if (effect.kind === 'seismicCounter') {
       if ((effect.damage ?? 0) === 0) {
         // Guard brace: the crossed fists ride with Theo for the whole window
@@ -1457,9 +1475,9 @@ function updateSkills(state: GameState, dt: number): void {
 
 
 /** Earth-Spirit Resonance: Pebble's S3/Ultimate sync (10s ICD) — micro-shield + energy. */
-function triggerResonance(state: GameState): void {
+function triggerResonance(state: GameState): boolean {
   const pet = state.pet;
-  if (!pet || pet.syncCd > 0) return;
+  if (!pet || pet.syncCd > 0) return false;
   const cfg = PET_CONFIGS[pet.id as PetId].sync;
   pet.syncCd = cfg.internalCooldownSec;
   const player = state.player;
@@ -1469,6 +1487,23 @@ function triggerResonance(state: GameState): void {
   state.stats.shadowArtCharge += cfg.bonusEnergy;
   burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
   floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+  // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
+  // active Aegis — scheduled right after the activation frames if still forming.
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  if (effect) {
+    effect.damage = 3;
+    effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+  }
+  return true;
+}
+
+/** Jump an active Aegis effect into its break/expiry frames (12-15) once. */
+function beginAegisBreak(state: GameState): void {
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  if (!effect) return;
+  effect.damage = 2;
+  effect.pulse = effect.time;
+  effect.duration = effect.time + EARTH_AEGIS.expiryDuration;
 }
 
 function triggerSeismicCounter(state: GameState): void {
@@ -1502,6 +1537,25 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     player.aegisShield -= absorbed;
     amount -= absorbed;
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 10, 140);
+    const aegisEffect = state.effects.find((effect) => effect.kind === 'earthAegis' && (effect.damage ?? 0) !== 2);
+    if (player.aegisShield <= 0) {
+      // Shield breaks: plates unlock and vent (frames 12-15), even on an exact absorb.
+      player.aegisShield = 0;
+      player.aegisTimer = 0;
+      if (aegisEffect) {
+        aegisEffect.damage = 2;
+        aegisEffect.pulse = aegisEffect.time;
+        aegisEffect.duration = aegisEffect.time + EARTH_AEGIS.expiryDuration;
+      }
+    } else if (aegisEffect) {
+      // Deflect flash (frames 9-11), mirrored toward the striking demon's side.
+      const attacker = state.enemies
+        .filter((enemy) => !enemy.dead)
+        .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85) - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
+      if (attacker) aegisEffect.facing = Math.sign(attacker.x - player.x) || player.facing;
+      aegisEffect.damage = 1;
+      aegisEffect.pulse = aegisEffect.time;
+    }
     if (amount <= 0) {
       floatText(state, player.x, groundY(player.lane) - 130, 'Aegis absorbs!', '#6ee7b7');
       return;
@@ -2995,7 +3049,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.guardTimer = Math.max(0, player.guardTimer - dt);
   if (player.aegisTimer > 0) {
     player.aegisTimer = Math.max(0, player.aegisTimer - dt);
-    if (player.aegisTimer <= 0) player.aegisShield = 0;
+    if (player.aegisTimer <= 0 && player.aegisShield > 0) {
+      player.aegisShield = 0;
+      beginAegisBreak(state); // expiry frames 12-15 play once as the orb fades
+    }
   }
   player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);

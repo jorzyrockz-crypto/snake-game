@@ -112,6 +112,7 @@ describe('Theo roster and Pebble companion', () => {
     });
     expect(SKILL_ATLASES.spiritFistBarrage.file).toContain('theo-');
     expect(SKILL_ATLASES.seismicCounter.file).toBe('theo-seismic-counter-atlas-v2.webp');
+    expect(SKILL_ATLASES.earthAegis.file).toBe('theo-earth-aegis-atlas-v2.webp');
     expect(SKILL_ATLASES.golemAwakening.file).toContain('awakening');
   });
 
@@ -225,17 +226,40 @@ describe('Theo roster and Pebble companion', () => {
     expect(enemy.hp).toBe(1000);
   });
 
-  it('drinks damage into the Earth-Spirit Aegis before HP', () => {
+  it('forms on frame 3, deflects into the Aegis, then breaks with the expiry frames', () => {
     const state = setup();
+    addEnemy(state, 1000, 200); // striking from Theo's left
     expect(startSkill(state, 'earthAegis')).toBe(true);
-    step(state, 0.25);
+    step(state, 0.25); // activation frames 0-2: plates still gathering, shield not live yet
+    expect(state.player.aegisShield).toBe(0);
+    step(state, 0.1); // frame 3: the runic plates lock shut
     expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield);
-    hurtPlayer(state, 20);
+    const aegis = state.effects.find((effect) => effect.kind === 'earthAegis');
+    expect(aegis).toBeTruthy();
+    hurtPlayer(state, 20); // absorbed: deflect flash (phase 1), mirrored to the attacker's side
     expect(state.player.hp).toBe(state.player.maxHp);
     expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield - 20);
+    expect(aegis!.damage).toBe(1); // deflect phase
+    expect(aegis!.facing).toBe(-1); // frame-9 flash mirrored toward the left-side attacker
     hurtPlayer(state, 60); // drains the rest, overflow lands on HP
     expect(state.player.aegisShield).toBe(0);
     expect(state.player.hp).toBe(state.player.maxHp - 35);
+    expect(aegis!.damage).toBe(2); // break/expiry phase (frames 12-15)
+    expect(aegis!.duration).toBeCloseTo(aegis!.time + EARTH_AEGIS.expiryDuration, 5);
+  });
+
+  it('plays the break frames once when the Aegis expires unbroken', () => {
+    const state = setup();
+    expect(startSkill(state, 'earthAegis')).toBe(true);
+    step(state, 0.4); // shield live (frame 3)
+    expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield);
+    step(state, 6.0); // past the 6s lifetime: expiry frames 12-15 are playing out
+    expect(state.player.aegisShield).toBe(0);
+    const aegis = state.effects.find((effect) => effect.kind === 'earthAegis');
+    expect(aegis).toBeTruthy();
+    expect(aegis!.damage).toBe(2); // expiry phase, not the orbit loop
+    step(state, 0.4); // break tail finishes and the effect is gone
+    expect(state.effects.some((effect) => effect.kind === 'earthAegis')).toBe(false);
   });
 
   it('pelts the nearest demon with spirit-stones and marks it for Theo', () => {
@@ -266,7 +290,7 @@ describe('Theo roster and Pebble companion', () => {
   it('resonates on S3 with a micro-shield and energy, then respects the 10s ICD', () => {
     const state = setup(true);
     expect(startSkill(state, 'earthAegis')).toBe(true);
-    step(state, 0.25);
+    step(state, 0.35); // frame-3 lock-in: shield grants, then Pebble syncs (frame-8 flash)
     // 45 skill shield + 10% of 135 max HP (13.5 → 14) micro-shield from the resonance.
     expect(state.player.aegisShield).toBe(
       EARTH_AEGIS.shield + Math.round(state.player.maxHp * PET_CONFIGS.pebble.sync.shieldPctMaxHp),

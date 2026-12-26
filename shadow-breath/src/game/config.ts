@@ -328,8 +328,26 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
 };
 
-/** Theo's S3 shield pool and lifetime (damage absorbed before HP). */
-export const EARTH_AEGIS = { shield: 45, duration: 6 } as const;
+/**
+ * Theo's S3 shield pool and lifetime (damage absorbed before HP), phased to
+ * the 4x4 sheet: activation frames 0-3 at 15fps (shield goes live on frame 3,
+ * activationDelay), the frames 4-7 orbit loop at 11fps while it holds, the
+ * frame-8 Pebble-resonance / frames 9-10 deflect flashes on sync or absorb,
+ * and frames 12-15 once when it breaks or expires. On the effect, `damage`
+ * is the phase code (0 active, 1 deflect, 2 expiry/break, 3 resonance) and
+ * `pulse` is the effect-local time that phase started.
+ */
+export const EARTH_AEGIS = {
+  shield: 45,
+  duration: 6,
+  activationFps: 15,
+  activationDelay: 0.2,
+  activationDuration: 0.267,
+  loopFps: 11,
+  resonanceDuration: 0.267,
+  deflectDuration: 0.2,
+  expiryDuration: 0.267,
+} as const;
 
 /** Theo's S2 brace window: block a hit inside it to trigger the counter-slam.
  * Two-part move matching the sheet: the crossed-fist brace loops (frames 0-3)
@@ -677,7 +695,7 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
   earthAegis: {
     asset: 'theoAegis',
-    file: 'theo-earth-aegis-atlas.webp',
+    file: 'theo-earth-aegis-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   golemAwakening: {

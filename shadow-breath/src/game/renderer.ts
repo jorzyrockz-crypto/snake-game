@@ -11,6 +11,7 @@ import {
   HERO_RENDER_SIZE,
   SEISMIC_COUNTER,
   SPIRIT_FIST_BARRAGE,
+  EARTH_AEGIS,
   GOLEM_AWAKENING,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
@@ -599,6 +600,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // over the full 2.5s zone instead of fading to near-empty in the last quarter.
     // Spirit Fist Barrage plays at a fixed 17fps (frames 0-15 over 0.941s) so
     // the simulation's frame beats (ticks 3/5/7, finisher 10) land on the art.
+    // Earth-Spirit Aegis is phase-driven (effect.damage = phase, effect.pulse =
+    // phase start): activation 0-3 at 15fps, orbit loop 4-7 at 11fps, resonance
+    // 8-11 on Pebble sync, deflect 9-11 on absorb (mirrored by effect.facing),
+    // break/expiry 12-15 once.
     // Seismic Counter's sheet is two-part: the brace (damage 0) loops frames 0-3
     // while the guard waits, and the slam jumps straight to the frame-4 parry
     // flash and plays frames 4-15 (wind-up dive -> spike eruption -> aftershock).
@@ -606,6 +611,19 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     if (atlas) {
       if (effect.kind === 'spiritFistBarrage') {
         frame = Math.min(15, Math.floor(local * SPIRIT_FIST_BARRAGE.fps));
+      } else if (effect.kind === 'earthAegis') {
+        const phase = effect.damage ?? 0;
+        if (phase === 2) {
+          frame = 12 + Math.min(3, Math.floor(Math.max(0, local - effect.pulse) * EARTH_AEGIS.activationFps));
+        } else if (phase === 1 && local >= effect.pulse && local < effect.pulse + EARTH_AEGIS.deflectDuration) {
+          frame = 9 + Math.min(2, Math.floor((local - effect.pulse) * EARTH_AEGIS.activationFps));
+        } else if (local < EARTH_AEGIS.activationDuration) {
+          frame = Math.min(3, Math.floor(local * EARTH_AEGIS.activationFps));
+        } else if (phase === 3 && local >= effect.pulse && local < effect.pulse + EARTH_AEGIS.resonanceDuration) {
+          frame = 8 + Math.min(3, Math.floor((local - effect.pulse) * EARTH_AEGIS.activationFps));
+        } else {
+          frame = 4 + (Math.floor(local * EARTH_AEGIS.loopFps) % 4);
+        }
       } else if (effect.kind === 'seismicCounter') {
         frame = (effect.damage ?? 0) === 0
           ? Math.floor(local * 8) % 4
@@ -1177,22 +1195,6 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ctx.globalAlpha = 0.5 + (player.guardTimer / SEISMIC_COUNTER.guardWindow) * 0.5;
       ctx.beginPath(); ctx.arc(0, 0, 44, -1.2, 1.2); ctx.stroke();
       ctx.beginPath(); ctx.arc(9, 0, 31, -1.1, 1.1); ctx.stroke();
-      ctx.restore();
-    }
-    if (player.aegisShield > 0) {
-      ctx.save();
-      ctx.translate(player.x, py - 58);
-      ctx.strokeStyle = '#34d399';
-      ctx.shadowColor = '#34d399';
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = 0.8;
-      for (let i = 0; i < 5; i += 1) {
-        const a = state.elapsed * 2.4 + (i * Math.PI * 2) / 5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 53, 31, 0, a, a + 0.9);
-        ctx.stroke();
-      }
       ctx.restore();
     }
   }
