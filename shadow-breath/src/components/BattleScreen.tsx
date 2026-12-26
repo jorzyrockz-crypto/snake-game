@@ -84,9 +84,11 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
     const app = document.getElementById('app');
     app?.classList.toggle('battle-touch-mode', touchMode);
     document.body.classList.toggle('battle-touch-active', touchMode);
+    document.body.classList.toggle('desktop-battle-active', !touchMode);
     return () => {
       app?.classList.remove('battle-touch-mode');
       document.body.classList.remove('battle-touch-active');
+      document.body.classList.remove('desktop-battle-active');
     };
   }, [touchMode]);
 
