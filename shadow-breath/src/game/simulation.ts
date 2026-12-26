@@ -350,7 +350,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
     player.lastAttack = state.elapsed;
     player.queued = false;
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
+    // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
     const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
     player.attack = {
       time: 0,

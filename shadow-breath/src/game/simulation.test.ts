@@ -1715,3 +1715,15 @@ describe('SB_B04 verification (HP anchor + flight tax)', () => {
     expect(boss.bossAttack?.airHeight).toBeGreaterThan(0);
   });
 });
+
+describe('SB_B08b_Corrections hero attack timing', () => {
+  it('sets Yuki light attack duration to 0.30s while keeping Theo at 0.34s', () => {
+    const yuki = createGameState('yuki', 'story');
+    expect(startAttack(yuki, 'light')).toBe(true);
+    expect(yuki.player.attack?.duration).toBeCloseTo(0.3, 5);
+
+    const theo = createGameState('theo', 'story');
+    expect(startAttack(theo, 'light')).toBe(true);
+    expect(theo.player.attack?.duration).toBeCloseTo(0.34, 5);
+  });
+});
