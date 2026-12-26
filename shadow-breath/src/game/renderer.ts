@@ -5,8 +5,10 @@ import {
   BOSS_ATLASES,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
+  PEBBLE_VFX_ATLAS,
   VEXA_BOLT_ATLAS,
   isGrimmVfxKind,
+  pebbleVfxFor,
   vexaBoltVfxFor,
   CHARACTERS,
   DEMON_ATLASES,
@@ -262,6 +264,30 @@ function drawZekoFallback(
 }
 
 function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind, size: number, grounded: boolean): void {
+  // Pebble's pet-VFX fallback: jade rings and crystal shards.
+  if (kind === 'pebbleStone' || kind === 'pebbleStoneCast' || kind === 'pebbleEarthMark'
+    || kind === 'pebbleResonance' || kind === 'pebbleShield') {
+    const y = grounded ? -size * 0.3 : 0;
+    ctx.save();
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.fillStyle = 'rgba(110,231,183,.35)';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = kind === 'pebbleShield' ? 11 : 6;
+    const radius = kind === 'pebbleStone' ? size * 0.16 : kind === 'pebbleShield' ? size * 0.42 : size * 0.34;
+    ctx.beginPath(); ctx.arc(size * 0.06, y, radius, 0, Math.PI * 2); ctx.stroke();
+    if (kind !== 'pebbleShield') {
+      ctx.fillStyle = '#a7f3d0';
+      for (let i = 0; i < 4; i += 1) {
+        const angle = (i / 4) * Math.PI * 2 + 0.4;
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * radius * 1.25, y + Math.sin(angle) * radius * 0.75, size * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    return;
+  }
   // Vexa's kit is procedural (no supplied VFX atlas yet): violet shadow-hex shapes.
   if (kind === 'hexBolt' || kind === 'crescentSweep' || kind === 'shadowBlink' || kind === 'hallOfMirrors'
     || kind === 'phantomEclipse' || kind === 'hexMist' || kind === 'eclipseHowl' || kind === 'grimmPounce') {
@@ -657,7 +683,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     if (local < 0 || local >= effect.duration) return;
     // Theo's barrage/counter/aegis/awakening use generated atlases (below);
     // only the tossed pebble and the Spirit Echo arc stay procedural.
-    if (effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho') {
+    if (effect.kind === 'spiritEcho') {
       drawTheoSkillEffect(ctx, state, effect, local);
       return;
     }
@@ -665,10 +691,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // these kinds resolve to the shared atlas and window their own row.
     const grimmVfx = isGrimmVfxKind(effect.kind) ? GRIMM_VFX_FRAMES[effect.kind] : undefined;
     const boltVfx = vexaBoltVfxFor(effect.kind);
+    const pebbleVfx = pebbleVfxFor(effect.kind);
     const atlas = grimmVfx
       ? GRIMM_VFX_ATLAS
       : boltVfx ? VEXA_BOLT_ATLAS
-        : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+        : pebbleVfx ? PEBBLE_VFX_ATLAS
+          : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
@@ -687,6 +715,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       if (grimmVfx) {
         // Play the four-frame window once, holding its last frame.
         frame = Math.min(grimmVfx.last, grimmVfx.first + Math.floor(local * grimmVfx.fps));
+      } else if (pebbleVfx) {
+        // The tossed crystal loops its two flight frames for the whole throw.
+        const span = pebbleVfx.last - pebbleVfx.first + 1;
+        frame = pebbleVfx.loop
+          ? pebbleVfx.first + (Math.floor(local * pebbleVfx.fps) % span)
+          : Math.min(pebbleVfx.last, pebbleVfx.first + Math.floor(local * pebbleVfx.fps));
       } else if (boltVfx) {
         // Travelling bolts spread their window over the flight; the rest run on a clock.
         const window = boltVfx.last - boltVfx.first + 1;
@@ -758,6 +792,11 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'shadowBlink' ? 160
                                             : effect.kind === 'hallOfMirrors' ? 420
                                             : effect.kind === 'eclipseHowl' ? 260
+                                            : effect.kind === 'pebbleStone' ? 110
+                                            : effect.kind === 'pebbleStoneCast' ? 130
+                                            : effect.kind === 'pebbleEarthMark' ? 150
+                                            : effect.kind === 'pebbleResonance' ? 260
+                                            : effect.kind === 'pebbleShield' ? 175
                                             : effect.kind === 'grimmPounce' ? 165
                                             : effect.kind === 'grimmHexBurst' ? 150
                                             : effect.kind === 'grimmEmpower' ? 130 : 320;

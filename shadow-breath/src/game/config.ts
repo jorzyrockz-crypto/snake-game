@@ -25,6 +25,7 @@ import type {
   LumiSkill,
   TheoSkill,
   GrimmVfxKind,
+  PebbleVfxKind,
   TheoAtlasEffectKind,
   VexaAtlasEffectKind,
   VexaBoltVfxKind,
@@ -926,6 +927,8 @@ export interface VfxWindow {
   duration: number;
   /** Drive the frames from the effect's progress instead of its clock (travelling effects). */
   progress?: boolean;
+  /** Loop the window for the effect's whole life (travelling projectiles). */
+  loop?: boolean;
 }
 
 export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, VfxWindow> = {
@@ -961,6 +964,38 @@ export const VEXA_BOLT_FRAMES: Record<VexaBoltVfxKind, VfxWindow> = {
   // 12-15 max range: breaking wisps -> ribbons -> haze -> fading glints.
   hexBoltFade: { first: 12, last: 15, fps: 14, duration: 0.3 },
 };
+
+/**
+ * Pebble's supplied pet-VFX sheet (2048², 4×4, cell 512): jade stone toss, the
+ * Earth Mark it leaves, the Earth-Spirit Resonance ring and the micro-shield
+ * dome. One image again, windowed per effect.
+ */
+export const PEBBLE_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'pebbleVfx',
+  file: 'pebble-skill-vfx-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const PEBBLE_VFX_FRAMES: Record<PebbleVfxKind | 'pebbleStone', VfxWindow> = {
+  // 0-1 cast: gathering swirl -> launch ring, at Pebble's shoulder.
+  pebbleStoneCast: { first: 0, last: 1, fps: 15, duration: 0.2 },
+  // 2-3 flight: the streaking jade crystal, looped for the whole flight.
+  pebbleStone: { first: 2, last: 3, fps: 16, duration: 0.5, loop: true },
+  // 4-7 impact: crystal burst -> rocky Earth Mark -> ripple -> rune fade.
+  pebbleEarthMark: { first: 4, last: 7, fps: 14, duration: 0.3 },
+  // 8-11 sync: inward vortex -> emerald shockwave -> shrine halo -> shield ring.
+  pebbleResonance: { first: 8, last: 11, fps: 14, duration: 0.32 },
+  // 12-15 the jade micro-shield dome and its fade.
+  pebbleShield: { first: 12, last: 15, fps: 11, duration: 0.4 },
+};
+
+export function pebbleVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'pebbleStoneCast' || kind === 'pebbleStone' || kind === 'pebbleEarthMark'
+    || kind === 'pebbleResonance' || kind === 'pebbleShield') {
+    return PEBBLE_VFX_FRAMES[kind as PebbleVfxKind | 'pebbleStone'];
+  }
+  return undefined;
+}
 
 export function vexaBoltVfxFor(kind: string): VfxWindow | undefined {
   if (kind === 'hexBoltCast' || kind === 'hexBolt' || kind === 'hexBoltHit' || kind === 'hexBoltFade') {

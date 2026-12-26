@@ -1,7 +1,7 @@
 # Shadow Breath — Agent Handover
 
 Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **171/171 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Tests: **174/174 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
@@ -66,6 +66,13 @@ The real v2 golem sheet finally landed (`Gemini_Generated_Image_0b7506370e44513a
 - Measured baseline: rock bases sit at ~96% of the cell, and the effect draws 75px above the lane, so the atlas anchor went **0.76 → 0.835** (`renderer.ts`, golemAwakening) to drop the caldera onto the ground instead of ~45px under it. Re-measure if the art is ever replaced.
 - Timing untouched (15fps, 16 frames, invuln 0–3, frame-7 hit, frame-8 cataclysm, frame-11 quake tick, 12–15 tail) — the new sheet's rows line up with it exactly.
 - `theo.test.ts` now pins the v2 filename + atlas shape.
+
+### B2. ✅ Pebble pet-VFX sheet — DONE (2026-12-26)
+The supplied Pebble sheet (`Gemini_Generated_Image_2072e9f37ab0c8e2 pebble pet skill.webp`, 2048² RGBA, 67% transparent) is built to `public/resources/pebble-skill-vfx-atlas.webp` (**2.84 MB**, hiddenRGB 0, 16px per-cell feather, 3px seams) and wired as one shared asset `PEBBLE_VFX_ATLAS` (`asset: 'pebbleVfx'`, loader total +3).
+- Like Grimm's and the crescent bolt's, it is a **windowed multi-sequence** sheet, so `VFX_FRAMES`-style windows drive it: cast `0–1` @15fps, stone `2–3` @16fps **looped** (new optional `VfxWindow.loop`), earthMark `4–7` @14fps, resonance `8–11` @14fps, shield `12–15` @11fps.
+- Simulation emits `pebbleStoneCast` at Pebble on the toss, `pebbleStone` (now atlas-drawn, no longer the Theo path) in flight, `pebbleEarthMark` over the struck demon on connect, and `pebbleResonance` + `pebbleShield` on Theo when the S3/ultimate sync fires. Sizes 130/110/150/260/175; jade `drawSkillFallback` covers a failed atlas load.
+- Values, cooldowns and the Earth Mark / micro-shield numbers are **unchanged** — this was an art pass only.
+- `theo.test.ts` gained 3 checks (atlas filename/shape + windows, cast→mark on the toss, resonance + shield on sync); suite is **174/174**.
 
 ### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.

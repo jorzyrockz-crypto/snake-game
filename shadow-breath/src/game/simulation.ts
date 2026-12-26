@@ -36,6 +36,7 @@ import {
   PHANTOM_ECLIPSE,
   ECLIPSE_HOWL,
   GRIMM_VFX_FRAMES,
+  PEBBLE_VFX_FRAMES,
   VEXA_BOLT_FRAMES,
   isTheoSkill,
   isVexaSkill,
@@ -1533,6 +1534,9 @@ function updateSkills(state: GameState, dt: number): void {
               const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
               enemy.earthMark = markCfg ? markCfg.assist.debuffDurationSec : 3;
               if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+              // Row 1: jade burst -> rocky Earth Mark -> ripple -> rune fade.
+              addSkillEffect(state, 'pebbleEarthMark', enemy.x, enemy.lane, effect.facing,
+                PEBBLE_VFX_FRAMES.pebbleEarthMark.duration, 0, true);
             }
             burst(state, enemy.x, groundY(enemy.lane) - 55, '#6ee7b7', 8, 120);
           }
@@ -1872,6 +1876,12 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
   }
   burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
   floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+  // Rows 2-3 of Pebble's sheet: the emerald resonance ring on Theo, then the
+  // jade micro-shield dome that the resonance granted.
+  addSkillEffect(state, 'pebbleResonance', player.x, player.lane, player.facing,
+    PEBBLE_VFX_FRAMES.pebbleResonance.duration, 0, true);
+  addSkillEffect(state, 'pebbleShield', player.x, player.lane, player.facing,
+    PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
   // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
   // active Aegis — scheduled right after the activation frames if still forming.
   const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
@@ -3798,6 +3808,9 @@ function updatePet(state: GameState, dt: number): void {
       const facing = Math.sign(target.x - pet.x) || player.facing;
       const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
       const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
+      // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
+      addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
+        PEBBLE_VFX_FRAMES.pebbleStoneCast.duration, 0, true);
       addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
         PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
         false, [], stoneDamage, 6);

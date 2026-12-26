@@ -81,13 +81,18 @@ export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spi
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
 /**
+ * Pebble's supplied pet-VFX sheet drives these sequences (see PEBBLE_VFX_FRAMES);
+ * `pebbleStone` is the tossed crystal already in the Theo effect union.
+ */
+export type PebbleVfxKind = 'pebbleStoneCast' | 'pebbleEarthMark' | 'pebbleResonance' | 'pebbleShield';
+/**
  * Vexa's supplied Crescent Hex Bolt sheet: cast flash, the travelling bolt
  * itself (`hexBolt`), its impact and its max-range fade.
  */
 export type VexaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBoltFade';
 /** Procedural Vexa effect: the decoy's hex mist. */
 export type VexaEffectKind = VexaAtlasEffectKind | 'hexMist' | GrimmVfxKind | VexaBoltVfxKind;
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind;
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export interface CharacterConfig {

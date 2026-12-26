@@ -9,6 +9,8 @@ import {
   SPIRIT_FIST_BARRAGE,
   HERO_SKILL_IDS,
   PEBBLE_PET,
+  PEBBLE_VFX_ATLAS,
+  PEBBLE_VFX_FRAMES,
   SKILL_ATLASES,
   SKILL_DEFINITIONS,
   THEO_SKILL_ATLASES,
@@ -339,5 +341,61 @@ describe('Theo roster and Pebble companion', () => {
     expect(near.hp).toBe(1000 - GOLEM_AWAKENING.damage - GOLEM_AWAKENING.quakeTickDamage);
     expect(far.hp).toBe(1000);
     expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true); // recovery tail still playing
+  });
+});
+
+describe('Pebble pet-VFX sheet (windowed rows)', () => {
+  it('registers the supplied sheet once with its five windowed sequences', () => {
+    expect(PEBBLE_VFX_ATLAS).toMatchObject({
+      asset: 'pebbleVfx',
+      file: 'pebble-skill-vfx-atlas.webp',
+      width: 2048,
+      height: 2048,
+      columns: 4,
+      rows: 4,
+      cellSize: 512,
+    });
+    expect(PEBBLE_VFX_FRAMES.pebbleStoneCast).toMatchObject({ first: 0, last: 1 });
+    expect(PEBBLE_VFX_FRAMES.pebbleStone).toMatchObject({ first: 2, last: 3, loop: true });
+    expect(PEBBLE_VFX_FRAMES.pebbleEarthMark).toMatchObject({ first: 4, last: 7 });
+    expect(PEBBLE_VFX_FRAMES.pebbleResonance).toMatchObject({ first: 8, last: 11 });
+    expect(PEBBLE_VFX_FRAMES.pebbleShield).toMatchObject({ first: 12, last: 15 });
+  });
+
+  it('flashes the cast row at Pebble and anchors the Earth Mark row on the victim', () => {
+    const state = setup(true);
+    const enemy = addEnemy(state, 1000, 430);
+    // Pebble's assist beat opens at 1.6s; the cast row only lives 0.2s at the pet,
+    // so walk frame by frame instead of jumping past it.
+    let cast;
+    for (let i = 0; i < 150 && !cast; i += 1) {
+      step(state, 1 / 60);
+      cast = state.effects.find((effect) => effect.kind === 'pebbleStoneCast');
+    }
+    expect(cast).toBeDefined();
+    expect(cast!.x).toBeCloseTo(state.pet!.x, 0);
+
+    // Walk forward until the tossed crystal connects (~0.5s), then check the mark row.
+    let mark;
+    for (let i = 0; i < 150 && !mark; i += 1) {
+      step(state, 1 / 60);
+      mark = state.effects.find((effect) => effect.kind === 'pebbleEarthMark');
+    }
+    expect(mark).toBeDefined();
+    expect(Math.abs(mark!.x - enemy.x)).toBeLessThan(20);
+    expect(enemy.earthMark).toBeGreaterThan(0);
+  });
+
+  it('rings Earth-Spirit Resonance on Theo and shows the jade micro-shield dome', () => {
+    const state = setup(true);
+    expect(startSkill(state, 'earthAegis')).toBe(true);
+    step(state, 0.35); // frame-3 lock-in, then Pebble syncs
+    const resonance = state.effects.find((effect) => effect.kind === 'pebbleResonance');
+    const shield = state.effects.find((effect) => effect.kind === 'pebbleShield');
+    expect(resonance).toBeDefined();
+    expect(shield).toBeDefined();
+    expect(resonance!.x).toBeCloseTo(state.player.x, 0);
+    expect(shield!.x).toBeCloseTo(state.player.x, 0);
+    expect(resonance!.duration).toBe(PEBBLE_VFX_FRAMES.pebbleResonance.duration);
   });
 });
