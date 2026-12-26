@@ -21,10 +21,15 @@ import type {
   SamuraiBossAttackKind,
   YukiEffectKind,
   YukiSkill,
+  LumiArrowVfxKind,
   LumiAtlasEffectKind,
   LumiSkill,
   TheoSkill,
+  GrimmVfxKind,
+  PebbleVfxKind,
   TheoAtlasEffectKind,
+  VexaAtlasEffectKind,
+  VexaBoltVfxKind,
   VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
@@ -106,8 +111,8 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     color: '#8be9e2',
     secondary: '#f9c5d5',
     ultimate: 'Celestial Soul Weaver (Shadow Burst)',
-    description: 'A guardian spirit who weaves astral arrows, blooms Spirit Threads, and snipes from beyond demon reach.',
-    skillDescription: 'Pierce · Bloom Barrage · Faerie Ward',
+    description: 'A guardian spirit archer: Spirit Arrows thread demons, the Lattice roots and shatters them, and the Phoenix rains lances from the sky.',
+    skillDescription: 'Bloom Barrage · Spirit Lattice · Faerie Ward',
   },
   theo: {
     id: 'theo',
@@ -204,9 +209,10 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   vexa: {
     asset: 'vexa',
-    // NOTE: the supplied sheet failed to load into the workspace (attachment
-    // storage limit) — drop the built atlas at this path to swap it in; the
-    // procedural fallback renders meanwhile. Rows: idle/run/attack/special.
+    // Supplied 2048² witch sheet, built from its real alpha (4×4, cell 512).
+    // Rows: idle 0-3 / run 4-7 / attack-orb & crescent 8-11 / special mirage
+    // crystals, afterimages and mirror doubles 12-15. drawVexaFallback stays as
+    // the load-failure path.
     file: 'vexa-mirage-trickster-spritesheet.webp',
     width: 2048,
     height: 2048,
@@ -308,29 +314,31 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
 };
 
 export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
-  astralPierce: {
-    name: 'Astral Pierce',
-    key: 'U / 1',
-    cooldown: 4,
-    castDuration: 0.45,
-    hitAt: 0.06,
-    damage: 30,
-  },
   spiritBloomBarrage: {
     name: 'Spirit Bloom Barrage',
-    key: 'I / 2',
-    cooldown: 9,
-    castDuration: 0.6,
-    hitAt: 0.1,
+    key: 'U / 1',
+    cooldown: 5.5,
+    castDuration: 0.32,
+    hitAt: 0.08,
+    // Per-arrow tick; the frame-8 lotus detonation adds SPIRIT_BLOOM_BARRAGE.detonateDamage.
     damage: 9,
+  },
+  spiritLattice: {
+    name: 'Spirit Lattice',
+    key: 'I / 2',
+    cooldown: 8.5,
+    castDuration: 0.28,
+    hitAt: 0.06,
+    // Frame-3 bind; the frame-9 shatter adds SPIRIT_THREAD.latticeShatterPerStack per stack.
+    damage: 12,
   },
   faerieWard: {
     name: 'Faerie Ward',
     key: 'O / 3',
-    cooldown: 6,
-    castDuration: 0.35,
+    cooldown: 11,
+    castDuration: 0.16,
     hitAt: 0.05,
-    damage: 18,
+    damage: 16,
   },
 };
 
@@ -366,7 +374,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   shadowBlink: {
     name: 'Shadow Blink',
     key: 'U / 1',
-    cooldown: 5,
+    cooldown: 6,
     castDuration: 0.35,
     hitAt: 0.05,
     damage: 8, // pass-through damage; the decoy detonation carries the rest
@@ -374,7 +382,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   crescentSweep: {
     name: 'Crescent Sweep',
     key: 'I / 2',
-    cooldown: 6,
+    cooldown: 4.5,
     castDuration: 0.4,
     hitAt: 0.1,
     damage: 16,
@@ -382,49 +390,89 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   hallOfMirrors: {
     name: 'Hall of Mirrors',
     key: 'O / 3',
-    cooldown: 10,
+    cooldown: 11,
     castDuration: 0.5,
     hitAt: 0.15,
     damage: 0, // the three decoys carry the damage (see VEXA_DECOYS)
   },
 };
 
-/** Vexa's Hex brand: hexed demons take +15% damage; Eclipse detonates the brand. */
+/**
+ * Vexa's Hex brand: hexed demons take +15% damage. Every application adds a
+ * stack (max 3) and refreshes the 4s brand; Phantom Eclipse spends the stacks
+ * for bonus damage. Shadow Blink's decoy detonation also blinds.
+ */
 export const VEXA_HEX = {
   duration: 4,
   damageTakenMultiplier: 1.15,
+  maxStacks: 3,
+  /** S1 decoy burst: blinded demons miss this often, for this long. */
+  blindDuration: 2.5,
+  blindMissChance: 0.4,
+  /** Phantom Eclipse: bonus damage per Hex stack consumed (fraction of its hit). */
+  stackDetonationBonusPct: 0.3,
   /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
   critChance: 0.08,
   critMultiplier: 1.5,
 } as const;
 
-/** Crescent Hex Bolt travelling basics (piercing; first landed hit feeds energy). */
+/**
+ * Crescent Hex Bolt travelling basics, tuned to the supplied spec: 560 px/s
+ * over a 350px lane reach (~0.625s of flight), piercing up to two demons and
+ * feeding +4 Energy on every landed hit while refreshing the Hex brand.
+ */
 export const HEX_BOLT = {
-  speed: 760,
-  duration: 0.42,
+  speed: 560,
+  range: 350,
+  duration: 350 / 560,
+  pierce: 2,
+  energyPerHit: 4,
   spawnOffset: 34,
   contactAhead: 64,
   contactBehind: 52,
-  firstHitEnergy: 6,
 } as const;
 
 /** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
 export const VEXA_DECOYS = {
   tauntRange: 320,
+  /** Mirage Step decoy left by a plain dash (no blind). */
   dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
-  blink: { duration: 1.4, damage: 16, radius: 118, slowDuration: 1.5 },
-  mirrors: { duration: 2.4, step: 0.45, damage: 17, radius: 132, slowDuration: 2.5 },
+  /** Shadow Blink decoy: taunts for 1.5s, then bursts into blinding hex mist. */
+  blink: { duration: 1.5, damage: 16, radius: 118, slowDuration: 1.5 },
+  /**
+   * Hall of Mirrors: the three clones taunt for 2.5s, then shatter in a rapid
+   * left -> centre -> right cascade (`step` between detonations).
+   */
+  mirrors: { duration: 2.5, step: 0.22, damage: 20, radius: 132, slowDuration: 2.5 },
   /** Grimm's Eclipse Howl empowers live decoys (detonation damage ×1.3). */
   empoweredMultiplier: 1.3,
 } as const;
 
-/** Twin curving phantom crescents (S2): they launch lane-offset and curve home. */
-export const CRESCENT_SWEEP = { speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4 } as const;
+/**
+ * Twin curving phantom crescents (S2): they launch lane-offset and curve home,
+ * Hexing (+1 stack) and disrupting whatever they clip. Every blade that
+ * connects feeds Grimm's Auto-Sync gauge (+2 Energy), so a clean double-blade
+ * sweep is worth +4.
+ */
+export const CRESCENT_SWEEP = {
+  speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4, energyPerBlade: 2,
+} as const;
 
 /** Phantom Eclipse (ultimate): screen-wide ambush that detonates every active Hex. */
 export const PHANTOM_ECLIPSE = {
   name: 'Phantom Eclipse (Shadow Burst)', key: 'E / K',
-  radius: 1600, damage: 26, hexDetonationDamage: 18, bossStun: 0.6, stun: 1.2, slowDuration: 2,
+  radius: 1600, damage: 26, bossStun: 0.8, stun: 2, slowDuration: 2,
+  /** Grimm's Eclipse energy surge: +15% movement for 5s after the ultimate. */
+  speedBuffPct: 0.15, speedBuffDuration: 5,
+} as const;
+
+/**
+ * Grimm's Eclipse Howl (auto-sync on Hall of Mirrors or the ultimate): the
+ * lunar ring detonates every live Hex within `radius` for a slice of Vexa's
+ * damage per stack, and its caster-side crit surge lasts `critBuffDuration`.
+ */
+export const ECLIPSE_HOWL = {
+  radius: 150, critDamageBonusPct: 0.2, critBuffDuration: 5, hexDetonationPct: 0.3,
 } as const;
 
 /**
@@ -509,7 +557,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   yuki: ['frostCrescent', 'glacialSpire', 'blizzardTempest'],
   ren: ['blazingLunge', 'flameWheel', 'dragonsBreath'],
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
-  lumi: ['astralPierce', 'spiritBloomBarrage', 'faerieWard'],
+  lumi: ['spiritBloomBarrage', 'spiritLattice', 'faerieWard'],
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
   vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
 };
@@ -545,7 +593,7 @@ export function isZekoSkill(skill: SkillId): skill is ZekoSkill {
 }
 
 export function isLumiSkill(skill: SkillId): skill is LumiSkill {
-  return skill === 'astralPierce' || skill === 'spiritBloomBarrage' || skill === 'faerieWard';
+  return skill === 'spiritBloomBarrage' || skill === 'spiritLattice' || skill === 'faerieWard';
 }
 
 export function isTheoSkill(skill: SkillId): skill is TheoSkill {
@@ -558,30 +606,116 @@ export function isVexaSkill(skill: SkillId): skill is VexaSkill {
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
 export const SPIRIT_THREAD = {
-  duration: 6,
-  damageTakenMultiplier: 1.25,
-  speedMultiplier: 0.85,
-  bloomDamage: 22,
-  bloomSplashDamage: 14,
-  bloomRadius: 115,
-  /** 3% of Lumi's energy (her MP analogue) restored when a thread blooms. */
-  bloomEnergy: 3,
+  /** How long a thread lingers before it unravels, refreshed by every new stack. */
+  duration: 5,
+  maxStacks: 4,
+  /** Each stack drags movement: 5% per stack, so four stacks cost 20% speed. */
+  slowPerStack: 0.05,
+  /** Spirit Lattice's frame-9 shatter: +6 damage for every stack it consumes. */
+  latticeShatterPerStack: 6,
+  /** Celestial Soul Weaver's sunburst: +25% finisher damage per stack consumed. */
+  weaverBonusPerStack: 0.25,
 } as const;
 
 /**
  * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
- * pierce down the lane, and hit on contact out to roughly 475px (normal) /
- * 520px (Trident fan) — about double her old hitscan range.
+ * pierce one extra demon down the lane and hit on contact out to ~509px, threading
+ * every demon they touch.
  */
 export const SPIRIT_ARROW = {
   /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
-  cooldown: 0.5,
-  speed: 820,
-  duration: 0.44,
-  tridentDuration: 0.5,
+  cooldown: 0.42,
+  speed: 640,
+  /** Flight time; 30 + 640 x 0.62 + 82 puts the reach at ~509px (spec 480-520). */
+  duration: 0.62,
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
+  damage: 11,
+  /** Energy restored on every demon the arrow touches. */
+  energyPerHit: 4,
+  /** Demons struck beyond the first before the shaft dissolves. */
+  pierce: 1,
+} as const;
+
+/**
+ * Spirit Bloom Barrage, phased to its supplied 4x4 sheet at 14fps (16 frames,
+ * 1.143s): frames 0-1 charge (no hitbox yet), the fan rakes frames 2/4/5 for 9
+ * each, the loose arrows bloom into lotuses on frames 6-7 (25% slow for 2s and
+ * +2 Spirit Threads), then detonate on frames 8-9 for 18 in the lotus radius.
+ * Frames 10-15 are the shockwave/petal recovery and carry no hitbox.
+ */
+export const SPIRIT_BLOOM_BARRAGE = {
+  fps: 14,
+  duration: 16 / 14,
+  /** The volley lands this far ahead of Lumi (clamped to the board). */
+  castDistance: 280,
+  radius: 150,
+  tickFrames: [2, 4, 5] as const,
+  tickDamage: 9,
+  tickKnockback: 6,
+  /** Bloom (slow + threads) opens on this frame and the lotus pops on the next. */
+  bloomFrame: 6,
+  detonateFrame: 8,
+  detonateDamage: 18,
+  slowDuration: 2,
+  /** The slow is 25%, softer than the generic hit-stun slow. */
+  slowFactor: 0.75,
+  threadStacks: 2,
+  energy: 10,
+} as const;
+
+/**
+ * Spirit Lattice, phased to its sheet at 12fps (16 frames, 1.333s): frames 0-2
+ * raise the ground rune and ribbons, frame 3 snaps the chains shut for 12
+ * damage plus a 1.6s root and one Spirit Thread, frames 5-7 overcharge, frame 9
+ * fractures the lattice for 22 + 6 per thread consumed, 11-15 is smoke.
+ */
+export const SPIRIT_LATTICE = {
+  fps: 12,
+  duration: 16 / 12,
+  /** Traps the cluster this far ahead of Lumi (clamped to the board). */
+  castDistance: 260,
+  radius: 135,
+  bindFrame: 3,
+  bindDamage: 12,
+  rootDuration: 1.6,
+  shatterFrame: 9,
+  shatterDamage: 22,
+  shatterKnockback: 26,
+  energy: 8,
+} as const;
+
+/**
+ * Faerie Ward, played on its sheet with a held dome: frames 0-1 ignite the
+ * floor rune, frame 2 locks the 35-point glyph shield (3.5s, +15% movement) and
+ * heals 8% of Max HP, frames 4-7 loop while it holds (frame 5 flashes on an
+ * absorb), frame 9 bursts for 16 damage and shoves demons back to bow range,
+ * then 11-15 fade. The dome tracks Lumi and fires early if the shield breaks.
+ */
+export const FAERIE_WARD = {
+  fps: 12,
+  duration: 4.15,
+  /** Frame 2 of the 12fps sheet: shield, heal and speed blessing land here. */
+  shieldFrame: 2,
+  shield: 35,
+  shieldDuration: 3.5,
+  healPct: 0.08,
+  speedPct: 0.15,
+  radius: 140,
+  burstFrame: 9,
+  burstDamage: 16,
+  burstRadius: 150,
+  /** Flat knockback shove (px) plus a light hit-stun nudge. */
+  knockback: 140,
+  burstKnockback: 26,
+  energy: 6,
+  /** Phase lengths used by the renderer and the burst beat. */
+  startupDuration: 0.16,
+  formDuration: 0.16,
+  loopFps: 10,
+  burstDuration: 0.25,
+  fadeDuration: 0.4,
 } as const;
 
 export const GLACIAL_NOVA = {
@@ -601,12 +735,27 @@ export const TEMPEST_FANG_OVERDRIVE = {
   staticBonus: 12,
 } as const;
 
+/**
+ * Celestial Soul Weaver, phased to its sheet at 12fps (16 frames, 1.333s):
+ * frames 0-1 spin the celestial vortex, 2-3 raise the Spirit Phoenix (Lumi has
+ * i-frames for 0-9), frames 4-7 rain spirit lances across the screen for 12
+ * each, frames 8-9 detonate every Spirit Thread in a sunburst (42 base, +25%
+ * per stack consumed, so up to 2.0x) and stun survivors for 2s, 11-15 is the
+ * astral cloud ring.
+ */
 export const CELESTIAL_SOUL_WEAVER = {
   name: 'Celestial Soul Weaver (Shadow Burst)',
   key: 'E / K',
-  damage: 58,
+  fps: 12,
+  duration: 16 / 12,
   radius: 1400,
+  rainFrames: [4, 5, 6, 7] as const,
+  rainDamage: 12,
+  burstFrame: 8,
+  burstDamage: 42,
   stun: 2,
+  bossStun: 0.8,
+  invulnFrames: 9,
 } as const;
 
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
@@ -727,59 +876,33 @@ export const ZEKO_SKILL_ATLASES: Record<ZekoAtlasEffectKind, EffectAtlasDefiniti
 };
 
 export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefinition> = {
-  spiritArrow: {
-    asset: 'lumiSpiritArrow',
-    file: 'lumi-spirit-arrow-atlas.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
-  },
-  tridentShot: {
-    asset: 'lumiTridentShot',
-    file: 'lumi-trident-shot-atlas.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
-  },
-  astralPierce: {
-    asset: 'lumiAstralPierce',
-    file: 'lumi-astral-pierce-atlas-v2.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
-  },
   spiritBloomBarrage: {
     asset: 'lumiSpiritBloomBarrage',
-    file: 'lumi-spirit-bloom-barrage-atlas-v2.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
+    // Supplied v3 sheet: charge sigil + loose fan, raking arrows, lotus blooms,
+    // the frame-8 detonation, then the shockwave/petal recovery.
+    file: 'lumi-spirit-bloom-barrage-atlas-v3.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  spiritLattice: {
+    asset: 'lumiSpiritLattice',
+    // Supplied sheet: ground rune + rising ribbons, the chained lattice, the
+    // frame-9 fracture and the smoke-ring fade.
+    file: 'lumi-spirit-lattice-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   faerieWard: {
     asset: 'lumiFaerieWard',
-    file: 'lumi-faerie-ward-atlas-v2.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
+    // Supplied v3 sheet: floor rune, the teal-gold hex dome, its absorb flash,
+    // the frame-9 shatter and the ripple fade.
+    file: 'lumi-faerie-ward-atlas-v3.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   celestialSoulWeaver: {
     asset: 'lumiCelestialSoulWeaver',
-    file: 'lumi-celestial-soul-weaver-atlas-v2.webp',
-    width: 2048,
-    height: 2048,
-    columns: 4,
-    rows: 4,
-    cellSize: 512,
+    // Supplied v3 sheet: celestial vortex, the Spirit Phoenix, the sky-wide
+    // lance rain, the sunburst and the astral cloud ring.
+    file: 'lumi-celestial-soul-weaver-atlas-v3.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 };
 
@@ -828,10 +951,165 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
   golemAwakening: {
     asset: 'theoAwakening',
-    file: 'theo-golem-awakening-atlas.webp',
+    // Supplied v2 golem sheet (2048², 4×4, cell 512, 16 frames): sigil + beam
+    // manifest, spirit golem, gauntleted fists, streaming punches, the slam
+    // (frame 7), the gold-burst cataclysm and rock-spike eruptions (8-11), then
+    // the quake rings and smoke tail (12-15). Cell edges are feathered so the
+    // art's clipped beams/dust fade instead of ending in hard rectangles.
+    file: 'theo-golem-awakening-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 };
+
+/** Vexa's four supplied skill sheets (2048², 4×4, cell 512, 16-frame sequences). */
+export const VEXA_SKILL_ATLASES: Record<VexaAtlasEffectKind, EffectAtlasDefinition> = {
+  shadowBlink: {
+    asset: 'vexaBlink',
+    file: 'vexa-shadow-blink-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crescentSweep: {
+    asset: 'vexaSweep',
+    file: 'vexa-crescent-sweep-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  hallOfMirrors: {
+    asset: 'vexaMirrors',
+    file: 'vexa-hall-of-mirrors-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  phantomEclipse: {
+    asset: 'vexaEclipse',
+    file: 'vexa-phantom-eclipse-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
+/**
+ * Grimm's supplied pet-VFX sheet (2048², 4×4, cell 512). One image carries four
+ * four-frame sequences, so it is registered once and windowed per effect:
+ * row 0 pounce (claw hits on frame 2), row 1 the Hex mark it leaves, row 2 the
+ * Eclipse Howl ring, row 3 the empowerment/fade overlay.
+ */
+export const GRIMM_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'grimmVfx',
+  file: 'grimm-skill-vfx-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+/** One windowed sequence inside a shared 4×4 VFX sheet. */
+export interface VfxWindow {
+  first: number;
+  last: number;
+  fps: number;
+  duration: number;
+  /** Drive the frames from the effect's progress instead of its clock (travelling effects). */
+  progress?: boolean;
+  /** Loop the window for the effect's whole life (travelling projectiles). */
+  loop?: boolean;
+}
+
+export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, VfxWindow> = {
+  grimmPounce: { first: 0, last: 3, fps: 15, duration: 0.28 },
+  grimmHexBurst: { first: 4, last: 7, fps: 14, duration: 0.3 },
+  eclipseHowl: { first: 8, last: 11, fps: 14, duration: 0.32 },
+  grimmEmpower: { first: 12, last: 15, fps: 11, duration: 0.4 },
+};
+
+export function isGrimmVfxKind(kind: string): kind is GrimmVfxKind {
+  return kind === 'grimmPounce' || kind === 'grimmHexBurst' || kind === 'eclipseHowl' || kind === 'grimmEmpower';
+}
+
+/**
+ * Vexa's supplied Crescent Hex Bolt sheet (2048², 4×4, cell 512), again one
+ * image with four windowed rows: cast/muzzle flash, the bolt in flight, the
+ * impact + Hex tag, and the max-range fade.
+ */
+export const VEXA_BOLT_ATLAS: EffectAtlasDefinition = {
+  asset: 'vexaBolt',
+  file: 'vexa-crescent-hex-bolt-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const VEXA_BOLT_FRAMES: Record<VexaBoltVfxKind, VfxWindow> = {
+  // 0-3 cast: crescent spark -> runic ring -> bolt surge -> fading ring, at the staff tip.
+  hexBoltCast: { first: 0, last: 3, fps: 17, duration: 0.24 },
+  // 4-7 flight: hex dart -> shadow-flame crescent -> crescent -> glowing tail,
+  // expanded across the bolt's travel instead of a fixed clock.
+  hexBolt: { first: 4, last: 7, fps: 14, duration: HEX_BOLT.duration, progress: true },
+  // 8-11 impact: starburst -> cleave splash -> crescent Hex brand -> shard scatter.
+  hexBoltHit: { first: 8, last: 11, fps: 14, duration: 0.3 },
+  // 12-15 max range: breaking wisps -> ribbons -> haze -> fading glints.
+  hexBoltFade: { first: 12, last: 15, fps: 14, duration: 0.3 },
+};
+
+/**
+ * Pebble's supplied pet-VFX sheet (2048², 4×4, cell 512): jade stone toss, the
+ * Earth Mark it leaves, the Earth-Spirit Resonance ring and the micro-shield
+ * dome. One image again, windowed per effect.
+ */
+export const PEBBLE_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'pebbleVfx',
+  file: 'pebble-skill-vfx-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const PEBBLE_VFX_FRAMES: Record<PebbleVfxKind | 'pebbleStone', VfxWindow> = {
+  // 0-1 cast: gathering swirl -> launch ring, at Pebble's shoulder.
+  pebbleStoneCast: { first: 0, last: 1, fps: 15, duration: 0.2 },
+  // 2-3 flight: the streaking jade crystal, looped for the whole flight.
+  pebbleStone: { first: 2, last: 3, fps: 16, duration: 0.5, loop: true },
+  // 4-7 impact: crystal burst -> rocky Earth Mark -> ripple -> rune fade.
+  pebbleEarthMark: { first: 4, last: 7, fps: 14, duration: 0.3 },
+  // 8-11 sync: inward vortex -> emerald shockwave -> shrine halo -> shield ring.
+  pebbleResonance: { first: 8, last: 11, fps: 14, duration: 0.32 },
+  // 12-15 the jade micro-shield dome and its fade.
+  pebbleShield: { first: 12, last: 15, fps: 11, duration: 0.4 },
+};
+
+export function pebbleVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'pebbleStoneCast' || kind === 'pebbleStone' || kind === 'pebbleEarthMark'
+    || kind === 'pebbleResonance' || kind === 'pebbleShield') {
+    return PEBBLE_VFX_FRAMES[kind as PebbleVfxKind | 'pebbleStone'];
+  }
+  return undefined;
+}
+
+/**
+ * Lumi's supplied Spirit Arrow sheet: cast flash -> the streaking arrow (with
+ * its feather wake) -> the impact starburst and runic mark -> the max-range
+ * dissolve. One image, four windows.
+ */
+export const LUMI_ARROW_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'lumiSpiritArrow',
+  file: 'lumi-spirit-arrow-atlas-v2.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const LUMI_ARROW_VFX_FRAMES: Record<LumiArrowVfxKind, VfxWindow> = {
+  // 0-3 muzzle: the bow ring gathers and the shaft forms, at Lumi's bow tip.
+  lumiArrowCast: { first: 0, last: 3, fps: 16, duration: 0.25 },
+  // 4-7 flight: arrow -> feather wake -> long shaft -> tail, looped at 640px/s.
+  spiritArrow: { first: 4, last: 7, fps: 14, duration: SPIRIT_ARROW.duration, loop: true },
+  // 8-11 impact: starburst -> feather fan -> runic ring -> shard scatter.
+  lumiArrowHit: { first: 8, last: 11, fps: 14, duration: 0.29 },
+  // 12-15 max range: the shaft breaks into motes and fades.
+  lumiArrowFade: { first: 12, last: 15, fps: 14, duration: 0.29 },
+};
+
+export function lumiArrowVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'lumiArrowCast' || kind === 'spiritArrow' || kind === 'lumiArrowHit' || kind === 'lumiArrowFade') {
+    return LUMI_ARROW_VFX_FRAMES[kind as LumiArrowVfxKind];
+  }
+  return undefined;
+}
+
+export function vexaBoltVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'hexBoltCast' || kind === 'hexBolt' || kind === 'hexBoltHit' || kind === 'hexBoltFade') {
+    return VEXA_BOLT_FRAMES[kind];
+  }
+  return undefined;
+}
 
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
@@ -839,6 +1117,7 @@ export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> 
   ...ZEKO_SKILL_ATLASES,
   ...LUMI_SKILL_ATLASES,
   ...THEO_SKILL_ATLASES,
+  ...VEXA_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {
