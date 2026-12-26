@@ -40,7 +40,10 @@ jobs:
 
       - name: Build game
         working-directory: shadow-breath
-        run: npm run build
+        run: |
+          mkdir -p public
+          printf '{\"version\":\"%s\"}\n' \"$GITHUB_SHA\" > public/version.json
+          npm run build
 
       - name: Commit compiled preview files
         run: |
