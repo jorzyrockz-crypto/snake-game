@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { TouchOverlayMode } from '../game/controls';
 import {
   DEFAULT_KEYBINDINGS,
   KEYBIND_META,
@@ -12,15 +13,30 @@ interface KeybindingsPanelProps {
   keybindings: Keybindings;
   onChange: (next: Keybindings) => void;
   onListeningChange?: (listening: boolean) => void;
+  touchOverlay?: TouchOverlayMode;
+  onChangeTouchOverlay?: (next: TouchOverlayMode) => void;
+  showTouchKeyHints?: boolean;
+  onChangeShowTouchKeyHints?: (next: boolean) => void;
+  onEditTouchLayout?: () => void;
   compact?: boolean;
 }
 
 const GROUPS: readonly ('Movement' | 'Combat' | 'System')[] = ['Movement', 'Combat', 'System'];
+const TOUCH_OPTIONS: readonly { id: TouchOverlayMode; label: string; desc: string }[] = [
+  { id: 'auto', label: 'Auto', desc: 'Follow device touch detection' },
+  { id: 'on', label: 'On', desc: 'Always show on-screen controls' },
+  { id: 'off', label: 'Off', desc: 'Hide on-screen controls' },
+];
 
 export function KeybindingsPanel({
   keybindings,
   onChange,
   onListeningChange,
+  touchOverlay = 'auto',
+  onChangeTouchOverlay,
+  showTouchKeyHints = true,
+  onChangeShowTouchKeyHints,
+  onEditTouchLayout,
   compact = false,
 }: KeybindingsPanelProps) {
   const [listening, setListening] = useState<KeybindAction | null>(null);
@@ -72,6 +88,57 @@ export function KeybindingsPanel({
 
   return (
     <div className={`keybinds-panel${compact ? ' is-compact' : ''}`}>
+      {onChangeTouchOverlay && (
+        <div className="controls-overlay-bar">
+          <div className="controls-overlay-title-wrap">
+            <span className="controls-overlay-title">Touch Overlay</span>
+            <span className="controls-overlay-desc">
+              {TOUCH_OPTIONS.find((opt) => opt.id === touchOverlay)?.desc}
+            </span>
+          </div>
+          <div className="controls-overlay-actions">
+            <div className="controls-overlay-tabs" role="group" aria-label="Touch controls overlay mode">
+              {TOUCH_OPTIONS.map((opt) => {
+                const selected = touchOverlay === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-sfx="toggle"
+                    data-touch-overlay-option={opt.id}
+                    aria-pressed={selected}
+                    className={`controls-overlay-tab${selected ? ' active' : ''}`}
+                    onClick={() => onChangeTouchOverlay(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {onChangeShowTouchKeyHints && touchOverlay !== 'off' && (
+              <button
+                type="button"
+                data-sfx="toggle"
+                aria-pressed={showTouchKeyHints}
+                className={`controls-overlay-link${showTouchKeyHints ? ' is-on' : ''}`}
+                onClick={() => onChangeShowTouchKeyHints(!showTouchKeyHints)}
+              >
+                Keys: {showTouchKeyHints ? 'Shown' : 'Hidden'}
+              </button>
+            )}
+            {onEditTouchLayout && (
+              <button
+                type="button"
+                data-sfx="toggle"
+                className="controls-overlay-link is-accent"
+                onClick={onEditTouchLayout}
+              >
+                ✦ Move / Resize
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="keybinds-head">
         <span>{listening ? 'Press any key… (Esc to cancel)' : 'Click a key to rebind'}</span>
         <button type="button" className="keybinds-reset-btn" data-sfx="toggle" onClick={handleReset}>

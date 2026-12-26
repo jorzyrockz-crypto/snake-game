@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3b13129",
+    "version": "#184cc0a",
     "date": "Dec 26, 2026",
     "tag": "AUDIO",
-    "title": "Full-screen spotlight hero select, interacti…",
+    "title": "Add Back to Home link, fluid Home/Loading sc…",
     "highlights": [
+      "Add Back to Home link, fluid Home/Loading scaling, 2-tier loader, custom keybinds, audio mixer, louder BGM, auto-generated Updates card & 30 unique skill SFX",
       "Full-screen spotlight hero select, interactive skill preview, minions & dynamic 5-scene BGM",
       "Add title screen and ambient music",
-      "Add 36 boss-clan minion & skill VFX sprite atlases (Sets 1-3)",
-      "Fix boss skill timing windows, charge double-hit guard, and wall wave cleanup"
+      "Add 36 boss-clan minion & skill VFX sprite atlases (Sets 1-3)"
     ]
   },
   {

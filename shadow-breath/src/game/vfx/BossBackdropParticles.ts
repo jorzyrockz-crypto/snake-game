@@ -304,7 +304,9 @@ export class BossBackdropParticles {
   }
 
   /** Layer 2: atmospheric depth particles rendered behind ground shadows and fighters. */
-  renderBack(ctx: CanvasRenderingContext2D): void {
+  renderBack(ctx: CanvasRenderingContext2D, density = 1): void {
+    if (density <= 0) return;
+    const step = density < 0.75 ? 2 : 1;
     ctx.save();
 
     // Subtle bottom heat haze for Asura (Volcanic War Fortress)
@@ -347,7 +349,7 @@ export class BossBackdropParticles {
     }
 
     // Pass 1: normal-blended back particles (ash, rain, mist, obsidian cores)
-    for (let i = 0; i < this.backCount; i += 1) {
+    for (let i = 0; i < this.backCount; i += step) {
       const p = this.pool[i];
       if (!p.active || p.alpha <= 0.01) continue;
       if (p.kind === 'ash' || p.kind === 'rainBack' || p.kind === 'mistBand' || p.kind === 'obsidianShard') {
@@ -358,7 +360,7 @@ export class BossBackdropParticles {
     // Pass 2: additive-blended glowing back particles (embers, sparks, motes, wisps, spores)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < this.backCount; i += 1) {
+    for (let i = 0; i < this.backCount; i += step) {
       const p = this.pool[i];
       if (!p.active || p.alpha <= 0.01) continue;
       if (
@@ -377,7 +379,9 @@ export class BossBackdropParticles {
   }
 
   /** Layer 4: sparse low-opacity foreground parallax keeping telegraphs 100% readable. */
-  renderFront(ctx: CanvasRenderingContext2D): void {
+  renderFront(ctx: CanvasRenderingContext2D, density = 1): void {
+    if (density <= 0) return;
+    const step = density < 0.75 ? 2 : 1;
     ctx.save();
 
     // Brief top-sky violet lightning flash for Dragon-Oni
@@ -398,7 +402,7 @@ export class BossBackdropParticles {
     const end = this.backCount + this.frontCount;
 
     // Pass 1: normal-blended foreground parallax (ofuda, soot, rain, void mist, petals, venom drops)
-    for (let i = start; i < end; i += 1) {
+    for (let i = start; i < end; i += step) {
       const p = this.pool[i];
       if (!p.active || p.alpha <= 0.01) continue;
       if (
@@ -416,7 +420,7 @@ export class BossBackdropParticles {
     // Pass 2: additive foreground sparks/cinders
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = start; i < end; i += 1) {
+    for (let i = start; i < end; i += step) {
       const p = this.pool[i];
       if (!p.active || p.alpha <= 0.01) continue;
       if (p.kind === 'crimsonSpark' || p.kind === 'floorCinder' || p.kind === 'staticSpark') {

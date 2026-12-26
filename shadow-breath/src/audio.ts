@@ -510,6 +510,85 @@ export class AudioManager {
     this.tone(95, 0.42, 'sawtooth', 0.05, 42);
     window.setTimeout(() => this.tone(170, 0.28, 'square', 0.025, 60), 90);
   }
+
+  /** Crisp ascending chime signaling a hard-cleared pre-boss wave advancing. */
+  playWaveAdvance(): void {
+    this.tone(440, 0.14, 'triangle', 0.038, 554.37);
+    window.setTimeout(() => this.tone(587.33, 0.22, 'sine', 0.04, 659.25), 95);
+    window.setTimeout(() => this.tone(880, 0.28, 'sine', 0.026, 876), 185);
+  }
+
+  /** Dramatic 3-act boss intro cue synced to 3.10s reveal: omen rumble -> arrival slam -> FIGHT bell. */
+  playBossIntro(bossId: string): void {
+    const pitch = bossId === 'kitsune' ? 1.24 : bossId === 'arachnid' ? 1.12 : bossId === 'inferno' ? 0.88 : bossId === 'demongod' ? 0.84 : bossId === 'dragononi' ? 0.94 : 1;
+    // Act 1 (0ms): Omen warning swell + eerie wind
+    this.noiseBurst(0.65, 320 * pitch, 1.1, 0.028, 0, 820 * pitch);
+    this.tone(72 * pitch, 0.78, 'sawtooth', 0.044, 58 * pitch);
+    // Act 2 (850ms): Boss arrival slam + roar
+    window.setTimeout(() => {
+      this.noiseBurst(0.36, 980 * pitch, 0.95, 0.046, 0, 180 * pitch);
+      this.tone(110 * pitch, 0.56, 'sawtooth', 0.068, 38 * pitch);
+      this.tone(62 * pitch, 0.72, 'sine', 0.075, 32 * pitch);
+    }, 850);
+    // Act 3 (2200ms): Crisp FIGHT! brass-bell chime
+    window.setTimeout(() => {
+      this.tone(392 * pitch, 0.34, 'triangle', 0.055, 523.25 * pitch);
+      this.tone(587.33 * pitch, 0.42, 'sine', 0.04, 584 * pitch);
+    }, 2200);
+  }
+
+  /** Dramatic 3-act boss defeat sound tuned to the 3.95s scene: impact slam -> kneel thud -> shattering gong. */
+  playBossDeath(bossId: string): void {
+    const pitch = bossId === 'kitsune' ? 1.28 : bossId === 'arachnid' ? 1.15 : bossId === 'inferno' ? 0.88 : bossId === 'demongod' ? 0.82 : bossId === 'dragononi' ? 0.94 : 1;
+    // Act 1 (0ms): Final-blow impact drop + glass/metal tear
+    this.noiseBurst(0.42, 1200 * pitch, 0.9, 0.05, 0, 220 * pitch);
+    this.tone(132 * pitch, 0.72, 'sawtooth', 0.072, 36 * pitch);
+    this.tone(68 * pitch, 0.95, 'sine', 0.088, 28 * pitch);
+    // Act 2 (580ms): Heavy kneeling drop + resonant breath fade
+    window.setTimeout(() => {
+      this.noiseBurst(0.32, 340 * pitch, 1.0, 0.044, 0, 105 * pitch);
+      this.tone(92 * pitch, 0.62, 'triangle', 0.062, 38 * pitch);
+    }, 580);
+    // Act 3 (2350ms): Soul shatter + haunting triumph temple gong
+    window.setTimeout(() => {
+      this.noiseBurst(0.68, 2400 * pitch, 1.4, 0.04, 0, 420 * pitch);
+      this.tone(196 * pitch, 1.45, 'sine', 0.058, 192 * pitch);
+      this.tone(293.66 * pitch, 1.32, 'triangle', 0.04, 288 * pitch);
+      this.tone(587.33 * pitch, 1.2, 'sine', 0.026, 580 * pitch);
+    }, 2350);
+  }
+
+  /** Silk-air upward whoosh synced to a flying Victory star swooping in. */
+  playStarFly(index: number): void {
+    const pitch = 1 + index * 0.12;
+    this.noiseBurst(0.32, 900 * pitch, 1.6, 0.024, 0, 3200 * pitch, true);
+    this.tone(360 * pitch, 0.28, 'sine', 0.016, 760 * pitch, 0, true);
+  }
+
+  /** Resonant celestial seal stamp synced to a Victory star landing (pitch ascends 1 -> 2 -> 3). */
+  playStarStamp(index: number): void {
+    const bellNotes = [587.33, 739.99, 880]; // D5 -> F#5 -> A5
+    const note = bellNotes[Math.min(bellNotes.length - 1, Math.max(0, index))];
+    // Low velvet impact stamp thud
+    this.tone(132 + index * 10, 0.24, 'triangle', 0.068, 44, 0, true);
+    this.tone(68, 0.28, 'sine', 0.072, 32, 0, true);
+    this.noiseBurst(0.11, 1850 + index * 260, 1.5, 0.03, 0, 520, true);
+    // Crisp antique-gold harmonic bell ring
+    this.tone(note, 0.62, 'triangle', 0.052, note * 0.996, 0.01, true);
+    this.tone(note * 2, 0.48, 'sine', 0.028, note * 2.004, 0.015, true);
+    this.tone(note * 3, 0.28, 'sine', 0.014, note * 2.98, 0.02, true);
+  }
+
+  /** Warm triumphant chord shimmer played when all 3/3 Victory stars finish stamping. */
+  playStarChord(): void {
+    const chord = [587.33, 739.99, 880, 1174.66]; // D major luminous triad + octave
+    chord.forEach((freq, i) => {
+      window.setTimeout(() => {
+        this.tone(freq, 1.05, 'sine', i === 3 ? 0.026 : 0.032, freq * 1.001, 0, true);
+      }, i * 38);
+    });
+    this.noiseBurst(0.36, 4200, 2.8, 0.014, 0, 6400, true);
+  }
 }
 
 declare global {

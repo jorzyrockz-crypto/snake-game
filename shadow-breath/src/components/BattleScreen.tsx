@@ -1,36 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
-import type { AssetLibrary } from '../game/assets';
+import { assetUrl, type AssetLibrary } from '../game/assets';
 import type { AudioSettings } from '../game/audioSettings';
-import type { Keybindings } from '../game/keybindings';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, backdropForStage, goalFor } from '../game/config';
-import { createGameState, hudForState } from '../game/simulation';
+import { buildHeroControls, resolveTouchOverlay, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
+import type { GraphicsSettings } from '../game/graphicsSettings';
+import { formatKeyLabel, type Keybindings } from '../game/keybindings';
+import { HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
+import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { AudioSettingsPanel } from './AudioSettingsPanel';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
+import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
 import { KeybindingsPanel } from './KeybindingsPanel';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
+import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { useFullscreen } from '../useFullscreen';
 
 interface BattleScreenProps {
   char: CharacterId;
   mode: GameMode;
+  difficulty: DifficultyId;
+  initialChapter?: number;
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
   audioSettings: AudioSettings;
   onChangeAudio: (next: AudioSettings) => void;
+  graphicsSettings: GraphicsSettings;
+  onChangeGraphics: (next: GraphicsSettings) => void;
   keybindings: Keybindings;
   onChangeKeybindings: (next: Keybindings) => void;
+  touchOverlay: TouchOverlayMode;
+  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
+  showTouchKeyHints: boolean;
+  onChangeShowTouchKeyHints: (next: boolean) => void;
+  touchLayout: TouchLayoutConfig;
+  onChangeTouchLayout: (next: TouchLayoutConfig) => void;
+  onEditTouchLayout: () => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
   onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
+  onStoryChapterClear?: (difficulty: DifficultyId, chapter: number, stars: number) => DifficultyId | null;
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
@@ -41,46 +58,59 @@ function hasTouchInput(): boolean {
     || window.matchMedia('(pointer: coarse)').matches;
 }
 
-function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
-  return hudForState(createGameState(char, mode));
+function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: DifficultyId, initialChapter = 1): HudSnapshot {
+  return hudForState(createGameState(char, mode, difficulty, true, initialChapter));
 }
 
 export function BattleScreen({
   char,
   mode,
+  difficulty,
+  initialChapter = 1,
   assets,
   audio,
   muted,
   audioSettings,
   onChangeAudio,
+  graphicsSettings,
+  onChangeGraphics,
   keybindings,
   onChangeKeybindings,
+  touchOverlay,
+  onChangeTouchOverlay,
+  showTouchKeyHints,
+  onChangeShowTouchKeyHints,
+  touchLayout,
+  onChangeTouchLayout,
+  onEditTouchLayout,
   survivalBestScore = 0,
   survivalBestWave = 0,
   onToggleMute,
   onExit,
   onRunEnd,
+  onStoryChapterClear,
   onBossMusicChange,
 }: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordedChapterRef = useRef<number>(0);
   const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
-  const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode));
+  const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode, difficulty, initialChapter));
   const [paused, setPaused] = useState(false);
-  const [pausePanel, setPausePanel] = useState<'none' | 'audio' | 'controls'>('none');
+  const [pausePanel, setPausePanel] = useState<'none' | 'audio' | 'graphics' | 'controls'>('none');
+  const [fps, setFps] = useState<number | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
+  const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [toast, setToast] = useState('');
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
   const [pendingStage, setPendingStage] = useState<number | null>(null);
-  const prevStageRef = useRef(1);
+  const prevStageRef = useRef(initialChapter);
   const pendingRef = useRef(false);
   const prefetchedStageRef = useRef(0);
-  const basicName = BASIC_ATTACK_NAMES[char];
-  const ultimateName = CHARACTERS[char].ultimate.replace(' (Shadow Burst)', '');
 
   const restoreCanvasFocus = useCallback(() => {
     canvasRef.current?.focus({ preventScroll: true });
@@ -147,9 +177,11 @@ export function BattleScreen({
         onRunEnd(nextResult);
       },
       onToast: showToast,
-    });
+      onFps: setFps,
+    }, difficulty, initialChapter);
     runtimeRef.current = runtime;
     runtime.setKeybindings(keybindings);
+    runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
     canvas.focus();
     return () => {
@@ -157,7 +189,7 @@ export function BattleScreen({
       if (runtimeRef.current === runtime) runtimeRef.current = null;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [assets, audio, char, mode, onRunEnd, showToast]);
+  }, [assets, audio, char, difficulty, initialChapter, mode, onRunEnd, showToast]);
 
   // Stage loading screen: Story pauses between chapters with the loading
   // card; Endless Survival transitions seamlessly inside the live arena.
@@ -191,6 +223,11 @@ export function BattleScreen({
   }, [keybindings]);
 
   useEffect(() => {
+    runtimeRef.current?.setGraphicsSettings(graphicsSettings);
+    if (!graphicsSettings.showFps) setFps(null);
+  }, [graphicsSettings]);
+
+  useEffect(() => {
     if (!paused) setPausePanel('none');
   }, [paused]);
 
@@ -222,11 +259,34 @@ export function BattleScreen({
   }, [onBossMusicChange]);
 
   useEffect(() => {
-    prevStageRef.current = 1;
+    prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
+    recordedChapterRef.current = 0;
     pendingRef.current = false;
     setPendingStage(null);
-  }, [char, mode]);
+    setUnlockedDifficulty(null);
+  }, [char, mode, difficulty, initialChapter]);
+
+  // Record Story chapter star rating as soon as a chapter is cleared (mid-campaign
+  // or final Victory) and capture any newly unlocked harder difficulty.
+  useEffect(() => {
+    if (mode !== 'story' || !onStoryChapterClear) return;
+    const clearedMid = !result && snapshot.stageCleared && Boolean(runtimeRef.current);
+    const clearedFinal = Boolean(result?.victory);
+    if (!clearedMid && !clearedFinal) {
+      if (recordedChapterRef.current !== 0 && !snapshot.stageCleared) recordedChapterRef.current = 0;
+      return;
+    }
+    const chapter = snapshot.stage;
+    if (recordedChapterRef.current === chapter) return;
+    recordedChapterRef.current = chapter;
+    const stats = clearedFinal && result ? result.stats : runtimeRef.current!.state.stats;
+    const { stars } = rankFor(stats, snapshot.goal || goalFor(mode, chapter), snapshot.maxHp);
+    // Guarantee every Story Victory records at least 1 star so sequential chapter unlocking never softlocks
+    const earnedStars = Math.max(1, stars);
+    const unlocked = onStoryChapterClear(difficulty, chapter, earnedStars);
+    if (unlocked) setUnlockedDifficulty(unlocked);
+  }, [difficulty, mode, onStoryChapterClear, result, snapshot.goal, snapshot.maxHp, snapshot.stage, snapshot.stageCleared]);
 
   const enterStage = () => {
     pendingRef.current = false;
@@ -259,7 +319,7 @@ export function BattleScreen({
     if (!runtime) return;
     if (mode === 'story') {
       // Keep the sim paused across the chapter-loading screen until enterStage() runs.
-      const next = snapshot.stage + 1;
+      const next = stageForState(runtime.state) + 1;
       pendingRef.current = true;
       prevStageRef.current = next;
       setPendingStage(next);
@@ -270,9 +330,20 @@ export function BattleScreen({
   };
 
   const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);
+  const showTouchOverlay = resolveTouchOverlay(touchOverlay, touchMode);
+  const heroControls = buildHeroControls(char, keybindings);
+  const moveLeftKey = formatKeyLabel(keybindings.moveLeft);
+  const moveRightKey = formatKeyLabel(keybindings.moveRight);
+  const moveUpKey = formatKeyLabel(keybindings.moveUp);
+  const moveDownKey = formatKeyLabel(keybindings.moveDown);
 
   return (
-    <section className={`screen battle-screen${touchMode ? ' touch-mode' : ' has-canvas-hud'}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
+    <section
+      className={`screen battle-screen${touchMode ? ' touch-mode' : ' has-canvas-hud'}${showTouchOverlay ? ' show-touch-overlay' : ''}`}
+      id="battleScreen"
+      data-touch-mode={touchMode ? 'true' : 'false'}
+      data-touch-overlay={showTouchOverlay ? 'true' : 'false'}
+    >
       <div className="canvas-shell" ref={shellRef}>
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
@@ -306,16 +377,46 @@ export function BattleScreen({
         )}
         <TouchControls
           char={char}
-          active={touchMode}
+          active={showTouchOverlay}
+          keybindings={keybindings}
+          showKeyHints={showTouchKeyHints}
+          layout={touchLayout}
+          onChangeLayout={onChangeTouchLayout}
           runtimeRef={runtimeRef}
           onAction={(action) => runtimeRef.current?.dispatch(action)}
           onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
         />
         <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
-        <div id="pauseOverlay" className="overlay" hidden={!paused || !!result}>
-          <div className={`overlay-card${pausePanel !== 'none' ? ' has-keybinds' : ''}`}>
-            <div className="overlay-kicker">Take a breath</div><div className="overlay-title">Paused</div>
+        {graphicsSettings.showFps && fps !== null && (
+          <div className="battle-fps-badge" aria-live="off">
+            <span>{fps}</span>
+            <em>FPS</em>
+          </div>
+        )}
+        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!paused || !!result}>
+          {paused && !result && <TitleBackdropParticles mode={graphicsSettings.ambientParticles} />}
+          <div className={`overlay-card pause-editorial-card${pausePanel !== 'none' ? ' has-keybinds' : ''}`}>
+            <img
+              src={assetUrl('ui/victory-emblem.webp')}
+              alt=""
+              className="pause-emblem"
+              draggable={false}
+              aria-hidden="true"
+            />
+            <div className="pause-kicker">Take a breath</div>
+            <div className="overlay-title">Paused</div>
+            <div className="pause-context">
+              <span style={{ color: DIFFICULTY_CONFIG[difficulty].color }}>
+                {DIFFICULTY_CONFIG[difficulty].label}
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span>
+                {mode === 'survival'
+                  ? `Endless Survival · Wave ${snapshot.stage}`
+                  : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
+              </span>
+            </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
             {pausePanel === 'audio' && (
               <div className="pause-keybinds-wrap">
@@ -327,25 +428,71 @@ export function BattleScreen({
                 />
               </div>
             )}
+            {pausePanel === 'graphics' && (
+              <div className="pause-keybinds-wrap">
+                <GraphicsSettingsPanel
+                  settings={graphicsSettings}
+                  onChange={onChangeGraphics}
+                  compact
+                />
+              </div>
+            )}
             {pausePanel === 'controls' && (
               <div className="pause-keybinds-wrap">
                 <KeybindingsPanel
                   keybindings={keybindings}
                   onChange={onChangeKeybindings}
+                  touchOverlay={touchOverlay}
+                  onChangeTouchOverlay={onChangeTouchOverlay}
+                  showTouchKeyHints={showTouchKeyHints}
+                  onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
+                  onEditTouchLayout={onEditTouchLayout}
                   onListeningChange={(listening) => runtimeRef.current?.setListeningForKeybind(listening)}
                   compact
                 />
               </div>
             )}
-            <div className="overlay-actions" style={{ marginTop: 20 }}>
-              <button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button>
-              <button id="pauseAudioBtn" className="secondary-btn" type="button" data-sfx="toggle" onClick={() => setPausePanel((p) => (p === 'audio' ? 'none' : 'audio'))}>
-                {pausePanel === 'audio' ? 'Hide Audio' : 'Audio'}
+            <div className="pause-editorial-actions">
+              <button id="resumeBtn" className="pause-cta" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>
+                Resume
               </button>
-              <button id="pauseControlsBtn" className="secondary-btn" type="button" data-sfx="toggle" onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}>
-                {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
-              </button>
-              <button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}>Main menu</button>
+              <div className="pause-editorial-links">
+                <button
+                  id="pauseAudioBtn"
+                  className={`pause-link${pausePanel === 'audio' ? ' is-active' : ''}`}
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => setPausePanel((p) => (p === 'audio' ? 'none' : 'audio'))}
+                >
+                  {pausePanel === 'audio' ? 'Hide Audio' : 'Audio'}
+                </button>
+                <button
+                  id="pauseGraphicsBtn"
+                  className={`pause-link${pausePanel === 'graphics' ? ' is-active' : ''}`}
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => setPausePanel((p) => (p === 'graphics' ? 'none' : 'graphics'))}
+                >
+                  {pausePanel === 'graphics' ? 'Hide Graphics' : 'Graphics'}
+                </button>
+                <button
+                  id="pauseControlsBtn"
+                  className={`pause-link${pausePanel === 'controls' ? ' is-active' : ''}`}
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}
+                >
+                  {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
+                </button>
+                <button
+                  id="pauseMenuBtn"
+                  className="pause-link is-quiet"
+                  type="button"
+                  onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+                >
+                  Main Menu
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -354,6 +501,7 @@ export function BattleScreen({
           <ResultsScreen
             char={char}
             mode={mode}
+            difficulty={difficulty}
             stage={snapshot.stage}
             victory={result.victory}
             finalVictory={result.victory && mode === 'story' && snapshot.stage >= STORY_CHAPTERS}
@@ -364,16 +512,20 @@ export function BattleScreen({
             nextXp={snapshot.nextXp}
             stageGoal={stageGoal}
             assets={assets}
+            audio={audio}
+            ambientParticles={graphicsSettings.ambientParticles}
             onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
             onReplay={replayStage}
             survivalBestScore={survivalBestScore}
             survivalBestWave={survivalBestWave}
+            unlockedDifficulty={unlockedDifficulty}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
           <ResultsScreen
             char={char}
             mode={mode}
+            difficulty={difficulty}
             stage={snapshot.stage}
             victory
             finalVictory={false}
@@ -384,9 +536,12 @@ export function BattleScreen({
             nextXp={snapshot.nextXp}
             stageGoal={stageGoal}
             assets={assets}
+            audio={audio}
+            ambientParticles={graphicsSettings.ambientParticles}
             onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
             onReplay={replayStage}
             onNextStage={nextStage}
+            unlockedDifficulty={unlockedDifficulty}
           />
         )}
         {pendingStage !== null && (
@@ -394,8 +549,18 @@ export function BattleScreen({
         )}
       </div>
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
-        <div className="status-text"><strong>J</strong> {basicName}{HERO_SKILL_IDS[char].map((skill) => <span key={skill}> · <strong>{SKILL_DEFINITIONS[skill].key}</strong> {SKILL_DEFINITIONS[skill].name}</span>)} · <strong>E / K</strong> {ultimateName}</div>
-        <div className="keyboard-help"><span><b>A D</b> move</span><span><b>W S</b> lane</span><span><b>Space</b> jump</span><span><b>J</b> {basicName}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {ultimateName}</span><span><b>Shift</b> dash</span></div>
+        <div className="status-text">
+          {heroControls.filter((c) => c.action === 'slash' || c.action === 'ultimate' || HERO_SKILL_IDS[char].includes(c.action as never)).map((ctrl, idx) => (
+            <span key={ctrl.action}>{idx > 0 ? ' · ' : ''}<strong>{ctrl.keyLabel}</strong> {ctrl.label}</span>
+          ))}
+        </div>
+        <div className="keyboard-help">
+          <span><b>{moveLeftKey} {moveRightKey}</b> move</span>
+          <span><b>{moveUpKey} {moveDownKey}</b> lane</span>
+          {heroControls.map((ctrl) => (
+            <span key={ctrl.action}><b>{ctrl.keyLabel}</b> {ctrl.label}</span>
+          ))}
+        </div>
       </div>
     </section>
   );

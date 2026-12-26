@@ -1,0 +1,1058 @@
+/* ── Frameless Editorial Victory & Defeat Results Screen ────────────────────
+ * Matches DESIGN.md: open atmospheric veil, Georgia serif display typography,
+ * hairline-led kickers, 3px silhouette tracks, custom generated star & emblem
+ * WebPs, animated SVG telemetry gauge, and smooth quartic count-up landings.
+ */
+
+.vres-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #03060c;
+  color: #f8fafc;
+  animation: vresFadeIn 0.35s ease both;
+}
+
+.vres-backdrop-art {
+  position: fixed;
+  inset: -4%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(18px) saturate(0.7) brightness(0.45);
+  transform: scale(1.06);
+  pointer-events: none;
+  animation: vresBackdropBreath 14s ease-in-out infinite alternate;
+}
+
+.vres-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 6%, rgba(212, 168, 87, 0.16), transparent 62%),
+    radial-gradient(ellipse 52% 44% at 14% 26%, rgba(141, 231, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 56% 48% at 88% 82%, rgba(212, 168, 87, 0.09), transparent 62%),
+    linear-gradient(180deg, rgba(3, 6, 12, 0.72) 0%, rgba(3, 6, 12, 0.88) 46%, rgba(2, 4, 9, 0.96) 100%);
+}
+
+.vres-overlay.is-defeat .vres-backdrop-art {
+  filter: blur(20px) saturate(0.28) brightness(0.32);
+}
+
+.vres-overlay.is-defeat .vres-veil {
+  background:
+    radial-gradient(ellipse 64% 46% at 50% 8%, rgba(159, 18, 57, 0.22), transparent 64%),
+    linear-gradient(180deg, rgba(5, 4, 8, 0.76) 0%, rgba(4, 4, 9, 0.9) 50%, rgba(2, 3, 7, 0.97) 100%);
+}
+
+.vres-scroll {
+  position: relative;
+  z-index: 2;
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 1.8vh, 22px) clamp(16px, 3.4vw, 44px) clamp(12px, 2vh, 24px);
+}
+
+.vres-stage {
+  width: min(1160px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.6vh, 18px);
+}
+
+/* ── Header, Custom Emblem & Victory Stars ───────────────────────────────── */
+.vres-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.vres-emblem {
+  width: min(230px, 52vw);
+  height: auto;
+  margin-bottom: 2px;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 18px rgba(246, 213, 138, 0.28));
+  animation: vresRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vres-overlay.is-defeat .vres-emblem {
+  filter: grayscale(0.85) brightness(0.55);
+  opacity: 0.55;
+}
+
+.vres-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #fde68a;
+  animation: vresRise 0.5s 0.08s ease-out both;
+}
+
+.vres-kicker::before,
+.vres-kicker::after {
+  content: "";
+  width: 28px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.85));
+}
+
+.vres-kicker::after {
+  background: linear-gradient(90deg, rgba(253, 230, 138, 0.85), transparent);
+}
+
+.vres-overlay.is-defeat .vres-kicker {
+  color: #fda4af;
+}
+
+.vres-overlay.is-defeat .vres-kicker::before {
+  background: linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.72));
+}
+
+.vres-overlay.is-defeat .vres-kicker::after {
+  background: linear-gradient(90deg, rgba(251, 113, 133, 0.72), transparent);
+}
+
+.vres-title {
+  margin: 2px 0 2px;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(34px, 5.4vh, 58px);
+  line-height: 0.96;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fffaf0 6%, #fde68a 42%, #c9932f 82%, #f0cd7e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.65));
+  animation: vresTitleReveal 0.65s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vres-overlay.is-defeat .vres-title {
+  background: linear-gradient(180deg, #ffe4e6 8%, #fb7185 48%, #9f1239 86%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.vres-subtitle {
+  margin: 2px 0 0;
+  font-size: clamp(9.5px, 1.35vh, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.8);
+  animation: vresRise 0.5s 0.2s ease-out both;
+}
+
+/* Custom Generated Victory Stars — Flying In & Stamping Into Place */
+.vres-stars-hero {
+  margin-top: 8px;
+}
+
+.vres-stars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vw, 20px);
+}
+
+.vres-star-slot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: clamp(40px, 5.4vh, 52px);
+  height: clamp(40px, 5.4vh, 52px);
+}
+
+.vres-star-slot.is-center {
+  width: clamp(48px, 6.6vh, 66px);
+  height: clamp(48px, 6.6vh, 66px);
+  transform: translateY(-4px);
+}
+
+/* Per-star flight launch vector */
+.vres-star-slot.star-pos-0 { --fly-x: -240px; --fly-y: -110px; --fly-rot: -260deg; }
+.vres-star-slot.star-pos-1 { --fly-x: 0px;    --fly-y: -210px; --fly-rot: -180deg; }
+.vres-star-slot.star-pos-2 { --fly-x: 240px;  --fly-y: -110px; --fly-rot: 260deg;  }
+
+.vres-star-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.vres-star-slot.is-lit .vres-star-img {
+  opacity: 0;
+  filter: drop-shadow(0 0 18px rgba(253, 224, 71, 0.58)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+  animation:
+    vresStarFlyStamp var(--star-flight-dur, 460ms) var(--star-delay, 340ms) cubic-bezier(0.22, 0.9, 0.3, 1.05) forwards,
+    vresStarFloat 3.8s calc(var(--star-stamp-delay, 680ms) + 260ms) ease-in-out infinite;
+}
+
+.vres-star-slot.is-dim .vres-star-img {
+  opacity: 0.44;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+  animation: vresRise 0.45s 0.35s ease-out both;
+}
+
+/* Expanding stamp shockwave ring triggered at exact impact moment */
+.vres-star-burst {
+  position: absolute;
+  inset: -18%;
+  z-index: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(253, 230, 138, 0.92);
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.65);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vres-star-slot.is-stamped .vres-star-burst {
+  animation: vresStarRing 0.62s ease-out forwards;
+}
+
+/* Sharp 4-point celestial glint flash on stamp impact */
+.vres-star-glint {
+  position: absolute;
+  inset: -28%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 68% 6% at 50% 50%, rgba(255, 251, 235, 0.95), transparent 72%),
+    radial-gradient(ellipse 6% 68% at 50% 50%, rgba(255, 251, 235, 0.95), transparent 72%);
+}
+
+.vres-star-slot.is-stamped .vres-star-glint {
+  animation: vresStarGlint 0.52s ease-out forwards;
+}
+
+.vres-star-halo {
+  position: absolute;
+  inset: -26%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.4) 0%, transparent 66%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vres-star-slot.is-stamped .vres-star-halo {
+  animation: vresHaloPulse 3s ease-in-out infinite;
+}
+
+.vres-unlock-line {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--unlock-color, #fbbf24) 55%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--unlock-color, #fbbf24) 55%, transparent);
+  color: var(--unlock-color, #fde68a);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--unlock-color, #fbbf24) 45%, transparent);
+  animation: vresRise 0.5s 1.3s ease-out both;
+}
+
+.vres-unlock-star {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+}
+
+/* ── Main 3-Column Open Layout ───────────────────────────────────────────── */
+.vres-body {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr) 264px;
+  gap: clamp(18px, 2.8vw, 38px);
+  align-items: start;
+  padding: 12px 0 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.vres-body.no-rewards {
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+
+/* ── Left: Hunter Spotlight (frameless) ──────────────────────────────────── */
+.vres-mvp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: vresRise 0.55s 0.24s ease-out both;
+}
+
+.vres-portrait-stage {
+  position: relative;
+  width: clamp(160px, 22vh, 198px);
+  height: clamp(160px, 22vh, 198px);
+  display: grid;
+  place-items: center;
+}
+
+.vres-orbit-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px dashed rgba(253, 230, 138, 0.26);
+  background: radial-gradient(circle at 50% 42%, rgba(246, 213, 138, 0.14), rgba(141, 231, 255, 0.04) 45%, transparent 72%);
+  animation: vresOrbit 32s linear infinite;
+}
+
+.vres-overlay.is-defeat .vres-orbit-ring {
+  border-color: rgba(251, 113, 133, 0.24);
+  background: radial-gradient(circle at 50% 42%, rgba(251, 113, 133, 0.12), transparent 68%);
+}
+
+.vres-portrait {
+  position: relative;
+  z-index: 2;
+  width: 94%;
+  height: 94%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.7));
+}
+
+.vres-rank-seal {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  z-index: 3;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(253, 230, 138, 0.65);
+  background: radial-gradient(circle at 35% 28%, rgba(253, 230, 138, 0.22), rgba(7, 10, 18, 0.92) 72%);
+  box-shadow: 0 0 22px rgba(246, 213, 138, 0.26), 0 8px 18px rgba(0, 0, 0, 0.6);
+  animation: vresSealPop 0.6s 0.72s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.vres-rank-seal.rank-a {
+  border-color: rgba(141, 231, 255, 0.65);
+  background: radial-gradient(circle at 35% 28%, rgba(141, 231, 255, 0.22), rgba(7, 10, 18, 0.92) 72%);
+  box-shadow: 0 0 24px rgba(141, 231, 255, 0.25), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.vres-rank-seal.rank-b {
+  border-color: rgba(203, 213, 225, 0.52);
+}
+
+.vres-rank-seal.rank-c,
+.vres-rank-seal.rank-d {
+  border-color: rgba(180, 138, 94, 0.52);
+}
+
+.vres-rank-letter {
+  font-family: Georgia, serif;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 0.92;
+  color: #fff6d8;
+}
+
+.vres-rank-seal.rank-a .vres-rank-letter {
+  color: #e0f7ff;
+}
+
+.vres-rank-caption {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(253, 230, 138, 0.8);
+}
+
+.vres-mvp-name {
+  margin-top: 10px;
+  font-family: Georgia, serif;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.vres-mvp-class {
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.82);
+}
+
+.vres-mvp-level {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+
+.vres-mvp-level span {
+  color: #fde68a;
+}
+
+.vres-rank-note {
+  margin-top: 4px;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 13.5px;
+  color: rgba(253, 230, 138, 0.8);
+}
+
+/* ── Center: Telemetry Gauge, Mini Chart & Hairline Stat Rows ───────────── */
+.vres-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vres-chart-strip {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  animation: vresRise 0.5s 0.28s ease-out both;
+}
+
+.vres-gauge-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+}
+
+.vres-gauge {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.vres-gauge-tick {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1;
+}
+
+.vres-gauge-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 3.5;
+}
+
+.vres-gauge-arc {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dashoffset: var(--gauge-circ, 238);
+  filter: drop-shadow(0 0 8px rgba(253, 230, 138, 0.45));
+  animation: vresGaugeDraw 1.25s 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vres-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.vres-gauge-num {
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.vres-gauge-cap {
+  margin-top: 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.65);
+}
+
+.vres-mini-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vres-mini-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #8de7ff;
+}
+
+.vres-mini-chart-head em {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 11.5px;
+  color: rgba(148, 163, 184, 0.75);
+}
+
+.vres-mini-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vres-mini-bar-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+}
+
+.vres-mini-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.76);
+}
+
+.vres-mini-track {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.vres-mini-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mini-color) 45%, transparent), var(--mini-color));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mini-color) 45%, transparent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: vresBarGrow 0.95s var(--mini-delay, 0.35s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vres-mini-pct {
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(241, 245, 249, 0.85);
+}
+
+/* Hairline Stat List */
+.vres-stat-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.vres-stat-row {
+  --tone-color: #fde68a;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  animation: vresRise 0.45s var(--vres-delay, 0.2s) ease-out both;
+}
+
+.vres-stat-row.tone-amber { --tone-color: #fde68a; }
+.vres-stat-row.tone-gold { --tone-color: #f59e0b; }
+.vres-stat-row.tone-rose { --tone-color: #fb7185; }
+.vres-stat-row.tone-cyan { --tone-color: #8de7ff; }
+.vres-stat-row.tone-violet { --tone-color: #c4b5fd; }
+
+.vres-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.vres-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.82);
+}
+
+.vres-stat-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--tone-color);
+  opacity: 0.88;
+}
+
+.vres-stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: Georgia, serif;
+  font-size: 15.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.vres-record-tag {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fde68a;
+  padding-bottom: 1px;
+  border-bottom: 1px solid rgba(253, 230, 138, 0.65);
+}
+
+/* Signature 3px Silhouette Track with Travelling Spark Tip */
+.vres-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: visible;
+}
+
+.vres-track-fill {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone-color, #fde68a) 40%, transparent), var(--tone-color, #fde68a));
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: vresBarGrow 1s var(--vres-delay, 0.2s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vres-track-spark {
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fffbeb;
+  box-shadow: 0 0 8px var(--tone-color, #fde68a), 0 0 14px var(--tone-color, #fde68a);
+  transform: translateY(-50%);
+  opacity: 0;
+  animation: vresSparkFlash 0.9s calc(var(--vres-delay, 0.2s) + 0.15s) ease-out forwards;
+}
+
+.vres-stat-sub {
+  margin-top: 5px;
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.72);
+}
+
+/* ── Right: Spoils & Progression ─────────────────────────────────────────── */
+.vres-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: vresRise 0.55s 0.42s ease-out both;
+}
+
+.vres-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.vres-section-head em {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(148, 163, 184, 0.72);
+}
+
+.vres-reward-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vres-reward-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  animation: vresRise 0.45s var(--vres-delay, 0.45s) ease-out both;
+}
+
+.vres-reward-dot {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  background: var(--reward-color, #fde68a);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--reward-color, #fde68a) 65%, transparent);
+}
+
+.vres-reward-name {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  color: rgba(241, 245, 249, 0.88);
+}
+
+.vres-reward-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+
+.vres-reward-amount {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.vres-xp-block {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vres-xp-track {
+  --tone-color: #fde68a;
+  height: 3px;
+}
+
+.vres-xp-words {
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(203, 213, 225, 0.78);
+}
+
+/* Landing pop when count-up numbers settle */
+.is-landed {
+  display: inline-block;
+  animation: vresNumLand 0.34s ease-out;
+}
+
+/* ── Footer Editorial Actions ────────────────────────────────────────────── */
+.vres-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 32px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  animation: vresRise 0.5s 0.75s ease-out both;
+}
+
+.vres-link {
+  padding: 5px 0;
+  border: none;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.24);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, text-shadow 140ms ease;
+}
+
+.vres-link:hover {
+  color: #f8fafc;
+  border-bottom-color: rgba(253, 230, 138, 0.75);
+}
+
+.vres-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 30px;
+  border: 1px solid rgba(253, 230, 138, 0.72);
+  border-radius: 2px;
+  background: linear-gradient(135deg, rgba(212, 168, 87, 0.32), rgba(212, 168, 87, 0.14));
+  color: #fffbeb;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(212, 168, 87, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.vres-cta:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(212, 168, 87, 0.48), rgba(212, 168, 87, 0.22));
+  box-shadow: 0 0 36px rgba(253, 230, 138, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* ── Keyframes ───────────────────────────────────────────────────────────── */
+@keyframes vresFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vresBackdropBreath {
+  from { transform: scale(1.06); }
+  to { transform: scale(1.11); }
+}
+
+@keyframes vresRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vresTitleReveal {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); letter-spacing: 0.16em; }
+  to { opacity: 1; transform: none; letter-spacing: 0.06em; }
+}
+
+@keyframes vresStarFlyStamp {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--fly-x, 0px), var(--fly-y, -180px), 0) scale(0.35) rotate(var(--fly-rot, -220deg));
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(calc(var(--fly-x, 0px) * 0.25), calc(var(--fly-y, -180px) * 0.22), 0) scale(1.48) rotate(calc(var(--fly-rot, -220deg) * 0.18));
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.62) rotate(-8deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(0.86) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes vresStarGlint {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.25) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9) rotate(45deg);
+  }
+}
+
+@keyframes vresStarFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes vresStarRing {
+  0% { opacity: 0.95; transform: scale(0.45); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes vresHaloPulse {
+  0%, 100% { opacity: 0.32; transform: scale(0.94); }
+  50% { opacity: 0.65; transform: scale(1.08); }
+}
+
+@keyframes vresSealPop {
+  0% { opacity: 0; transform: scale(0.5) rotate(-18deg); }
+  65% { opacity: 1; transform: scale(1.1) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes vresOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vresGaugeDraw {
+  to { stroke-dashoffset: var(--gauge-target, 0); }
+}
+
+@keyframes vresBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(var(--vres-fill, var(--mini-fill, 0))); }
+}
+
+@keyframes vresSparkFlash {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes vresNumLand {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.07); text-shadow: 0 0 12px rgba(253, 230, 138, 0.55); }
+  100% { transform: scale(1); }
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 980px) {
+  .vres-body,
+  .vres-body.no-rewards {
+    grid-template-columns: 1fr;
+    max-width: 620px;
+    margin: 0 auto;
+    width: 100%;
+    gap: 26px;
+  }
+
+  .vres-mvp {
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
+@media (max-width: 520px) {
+  .vres-chart-strip {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .vres-mini-chart {
+    width: 100%;
+  }
+
+  .vres-actions {
+    gap: 14px 20px;
+  }
+
+  .vres-cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .vres-scroll { padding: 8px 20px 10px; }
+  .vres-stage { gap: 8px; }
+  .vres-emblem { width: 150px; margin-bottom: 0; }
+  .vres-title { font-size: clamp(28px, 6.2vh, 38px); }
+  .vres-stars-hero { margin-top: 4px; }
+  .vres-star-slot { width: 34px; height: 34px; }
+  .vres-star-slot.is-center { width: 42px; height: 42px; }
+  .vres-body { gap: 18px; padding: 8px 0 4px; }
+  .vres-portrait-stage { width: 120px; height: 120px; }
+  .vres-rank-seal { width: 44px; height: 44px; }
+  .vres-rank-letter { font-size: 22px; }
+  .vres-mvp-name { font-size: 18px; margin-top: 4px; }
+  .vres-stat-row { padding: 4px 0; }
+  .vres-reward-row { padding: 4px 0; }
+  .vres-actions { padding-top: 6px; }
+  .vres-cta { padding: 8px 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vres-overlay,
+  .vres-backdrop-art,
+  .vres-emblem,
+  .vres-kicker,
+  .vres-title,
+  .vres-subtitle,
+  .vres-star-img,
+  .vres-star-burst,
+  .vres-star-glint,
+  .vres-star-halo,
+  .vres-unlock-line,
+  .vres-mvp,
+  .vres-orbit-ring,
+  .vres-rank-seal,
+  .vres-chart-strip,
+  .vres-gauge-arc,
+  .vres-mini-fill,
+  .vres-stat-row,
+  .vres-track-fill,
+  .vres-track-spark,
+  .vres-rewards,
+  .vres-reward-row,
+  .vres-actions,
+  .is-landed {
+    animation: none !important;
+  }
+
+  .vres-gauge-arc {
+    stroke-dashoffset: var(--gauge-target, 0);
+  }
+
+  .vres-mini-fill {
+    transform: scaleX(var(--mini-fill, 0));
+  }
+
+  .vres-track-fill {
+    transform: scaleX(var(--vres-fill, 0));
+  }
+
+  .vres-star-slot.is-lit .vres-star-img {
+    opacity: 1;
+  }
+}

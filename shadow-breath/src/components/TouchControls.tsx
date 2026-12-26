@@ -1,120 +1,62 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import { SKILL_DEFINITIONS } from '../game/config';
+import { assetUrl } from '../game/assets';
+import {
+  DEFAULT_TOUCH_LAYOUT,
+  TOUCH_BUTTON_MAX_OFFSET,
+  TOUCH_MAX_SCALE,
+  TOUCH_MIN_SCALE,
+  buildHeroControls,
+  sanitizeClusterLayout,
+  type TouchButtonSlotId,
+  type TouchClusterId,
+  type TouchLayoutConfig,
+  type TouchSkillIconSlot,
+} from '../game/controls';
+import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
 import type { DirectionAction, GameAction, GameRuntime } from '../game/runtime';
 import { skillCooldown } from '../game/simulation';
-import type { CharacterId, GameState, SkillId } from '../game/types';
+import type { CharacterId, GameState } from '../game/types';
 
 interface TouchControlsProps {
   char: CharacterId;
   active: boolean;
-  runtimeRef: RefObject<GameRuntime | null>;
-  onAction: (action: GameAction) => void;
-  onTouch: (action: DirectionAction, pointerId: number, active: boolean) => void;
-  onRelease: (pointerId: number) => void;
+  keybindings?: Keybindings;
+  showKeyHints?: boolean;
+  layout?: TouchLayoutConfig;
+  editing?: boolean;
+  selectedCluster?: TouchClusterId;
+  onSelectCluster?: (id: TouchClusterId) => void;
+  selectedButton?: TouchButtonSlotId | null;
+  onSelectButton?: (slot: TouchButtonSlotId | null) => void;
+  onChangeLayout?: (next: TouchLayoutConfig) => void;
+  runtimeRef?: RefObject<GameRuntime | null>;
+  onAction?: (action: GameAction) => void;
+  onTouch?: (action: DirectionAction, pointerId: number, active: boolean) => void;
+  onRelease?: (pointerId: number) => void;
 }
 
 type ControlAction = DirectionAction | GameAction;
-interface ActionItem {
-  action: GameAction;
-  label: string;
-  title?: string;
-}
-
-const directions: { action: DirectionAction; label: string; arrow: string }[] = [
-  { action: 'up', label: 'Move up', arrow: '↑' },
-  { action: 'left', label: 'Move left', arrow: '←' },
-  { action: 'down', label: 'Move down', arrow: '↓' },
-  { action: 'right', label: 'Move right', arrow: '→' },
-];
-
-const actions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Slash' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'ultimate', label: 'Ultimate' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const yukiActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Katana', title: 'Basic Katana Slash (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'frostCrescent', label: 'Crescent', title: 'Frost Crescent (U or 1)' },
-  { action: 'glacialSpire', label: 'Spire', title: 'Glacial Spire (I or 2)' },
-  { action: 'blizzardTempest', label: 'Tempest', title: 'Blizzard Tempest (O or 3)' },
-  { action: 'ultimate', label: 'Nova', title: 'Glacial Nova (Shadow Burst) (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const renActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Ember', title: 'Basic Ember Slash (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'blazingLunge', label: 'Lunge', title: 'Blazing Lunge (U or 1)' },
-  { action: 'flameWheel', label: 'Wheel', title: 'Flame Wheel (I or 2)' },
-  { action: 'dragonsBreath', label: 'Dragon', title: 'Dragon’s Breath (O or 3)' },
-  { action: 'ultimate', label: 'Inferno', title: 'Solar Inferno (Shadow Burst) (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const zekoActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Daggers', title: 'Dagger Slash (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'voltDash', label: 'Volt', title: 'Volt Dash (U or 1)' },
-  { action: 'stormbellSpin', label: 'Spin', title: 'Stormbell Spin (I or 2)' },
-  { action: 'cracklingBarrage', label: 'Barrage', title: 'Crackling Barrage (O or 3)' },
-  { action: 'ultimate', label: 'Overdrive', title: 'Tempest Fang Overdrive (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const lumiActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Arrow', title: 'Spirit Arrow (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'spiritBloomBarrage', label: 'Bloom', title: 'Spirit Bloom Barrage (U or 1)' },
-  { action: 'spiritLattice', label: 'Lattice', title: 'Spirit Lattice (I or 2)' },
-  { action: 'faerieWard', label: 'Ward', title: 'Faerie Ward (O or 3)' },
-  { action: 'ultimate', label: 'Weaver', title: 'Celestial Soul Weaver (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const theoActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Fists', title: 'Basic Spirit-Fist Combo (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'spiritFistBarrage', label: 'Barrage', title: 'Spirit Fist Barrage (U or 1)' },
-  { action: 'seismicCounter', label: 'Counter', title: 'Seismic Counter (I or 2)' },
-  { action: 'earthAegis', label: 'Aegis', title: 'Earth-Spirit Aegis (O or 3)' },
-  { action: 'ultimate', label: 'Awakening', title: 'Colossal Golem Awakening (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
-
-const vexaActions: ActionItem[] = [
-  { action: 'jump', label: 'Jump' },
-  { action: 'slash', label: 'Bolts', title: 'Basic Crescent Hex Bolt (J)' },
-  { action: 'heavy', label: 'Heavy' },
-  { action: 'shadowBlink', label: 'Blink', title: 'Shadow Blink (U or 1)' },
-  { action: 'crescentSweep', label: 'Sweep', title: 'Crescent Sweep (I or 2)' },
-  { action: 'hallOfMirrors', label: 'Mirrors', title: 'Hall of Mirrors (O or 3)' },
-  { action: 'ultimate', label: 'Eclipse', title: 'Phantom Eclipse (E or K)' },
-  { action: 'dash', label: 'Dash' },
-];
 
 const radialLayout = [
-  { angle: 180, radius: 170 },
-  { angle: 205, radius: 115 },
-  { angle: 245, radius: 140 },
-  { angle: 270, radius: 130 },
-  { angle: 270, radius: 190 },
+  { angle: 182, radius: 132 }, // Dash
+  { angle: 212, radius: 112 }, // Skill 1
+  { angle: 244, radius: 112 }, // Skill 2
+  { angle: 274, radius: 116 }, // Skill 3
+  { angle: 242, radius: 174 }, // Ultimate
 ];
 
 const directionOffsets: Record<DirectionAction, { x: number; y: number }> = {
-  up: { x: 0, y: -18 },
-  down: { x: 0, y: 18 },
-  left: { x: -18, y: 0 },
-  right: { x: 18, y: 0 },
+  up: { x: 0, y: -20 },
+  down: { x: 0, y: 20 },
+  left: { x: -20, y: 0 },
+  right: { x: 20, y: 0 },
+};
+
+const CLUSTER_LABELS: Record<TouchClusterId, string> = {
+  move: 'MOVE',
+  combat: 'COMBAT',
+  utility: 'UTILITY',
 };
 
 function isDirection(action: ControlAction): action is DirectionAction {
@@ -133,35 +75,114 @@ function stateCooldown(state: GameState, action: GameAction): number {
   return skillCooldown(state, action);
 }
 
-function cooldownDuration(action: GameAction): number {
-  if (action === 'dash' || action === 'heavy') return 1.1;
-  if (action in SKILL_DEFINITIONS) return SKILL_DEFINITIONS[action as SkillId].cooldown;
-  return 0;
+interface DragState {
+  kind: 'cluster' | 'button';
+  cluster: TouchClusterId;
+  slotId?: TouchButtonSlotId;
+  mode: 'move' | 'resize';
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startXPct: number;
+  startYPct: number;
+  startOffsetX: number;
+  startOffsetY: number;
+  startScale: number;
+  parentScale: number;
+  rectWidth: number;
+  rectHeight: number;
 }
 
-export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onRelease }: TouchControlsProps) {
+export function TouchControls({
+  char,
+  active,
+  keybindings = DEFAULT_KEYBINDINGS,
+  showKeyHints = true,
+  layout = DEFAULT_TOUCH_LAYOUT,
+  editing = false,
+  selectedCluster = 'combat',
+  onSelectCluster,
+  selectedButton = null,
+  onSelectButton,
+  onChangeLayout,
+  runtimeRef,
+  onAction,
+  onTouch,
+  onRelease,
+}: TouchControlsProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const movePadRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLSpanElement>(null);
   const directionPointers = useRef(new Map<number, DirectionAction | null>());
   const actionRefs = useRef(new Map<GameAction, HTMLButtonElement>());
   const cooldownTextRefs = useRef(new Map<GameAction, HTMLSpanElement>());
-  const dynamicActionsRef = useRef<GameAction[]>([]);
-  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : char === 'theo' ? theoActions : char === 'vexa' ? vexaActions : actions;
+  const dragRef = useRef<DragState | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+
+  const [failedIcons, setFailedIcons] = useState<Record<string, boolean>>({});
+  const onTouchRef = useRef(onTouch);
+  const onReleaseRef = useRef(onRelease);
+  onTouchRef.current = onTouch;
+  onReleaseRef.current = onRelease;
+
+  useEffect(() => {
+    setFailedIcons({});
+  }, [char]);
+
+  // Unified hero combat controls driven by the same config + live keybindings as desktop HUD
+  const controls = useMemo(() => buildHeroControls(char, keybindings), [char, keybindings]);
+  const primary = controls.find((item) => item.group === 'primary');
+  const radialActions = controls.filter((item) => item.group === 'radial');
+  const utilityActions = controls.filter((item) => item.group === 'utility');
+  const dynamicControls = useMemo(
+    () => [
+      ...radialActions,
+      ...utilityActions.filter((item) => item.cooldownDuration > 0),
+    ],
+    [radialActions, utilityActions],
+  );
+  const directions = useMemo<{ action: DirectionAction; label: string; arrow: string; keyLabel: string }[]>(
+    () => [
+      { action: 'up', label: 'Move up', arrow: '▲', keyLabel: formatKeyLabel(keybindings.moveUp) },
+      { action: 'left', label: 'Move left', arrow: '◀', keyLabel: formatKeyLabel(keybindings.moveLeft) },
+      { action: 'down', label: 'Move down', arrow: '▼', keyLabel: formatKeyLabel(keybindings.moveDown) },
+      { action: 'right', label: 'Move right', arrow: '▶', keyLabel: formatKeyLabel(keybindings.moveRight) },
+    ],
+    [keybindings.moveDown, keybindings.moveLeft, keybindings.moveRight, keybindings.moveUp],
+  );
 
   const setKnob = (x = 0, y = 0) => {
     if (knobRef.current) knobRef.current.style.transform = `translate(${x}px, ${y}px)`;
   };
 
+  const releaseAllDirections = () => {
+    if (directionPointers.current.size === 0) return;
+    for (const [pointerId, current] of directionPointers.current.entries()) {
+      if (current) onTouchRef.current?.(current, pointerId, false);
+      onReleaseRef.current?.(pointerId);
+    }
+    directionPointers.current.clear();
+    setKnob();
+  };
+
   const releaseDirection = (pointerId: number) => {
     if (!directionPointers.current.has(pointerId)) return;
     const current = directionPointers.current.get(pointerId);
-    if (current) onTouch(current, pointerId, false);
+    if (current) onTouch?.(current, pointerId, false);
     directionPointers.current.delete(pointerId);
-    onRelease(pointerId);
+    onRelease?.(pointerId);
     if (directionPointers.current.size === 0) setKnob();
   };
 
+  // Release any held touch/joystick inputs when disabled or entering layout edit mode
+  useEffect(() => {
+    if (active && !editing) return;
+    releaseAllDirections();
+  }, [active, editing]);
+
   const updateJoystick = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (editing) return;
     const pointerId = event.pointerId;
     if (!directionPointers.current.has(pointerId)) return;
     const pad = movePadRef.current;
@@ -173,17 +194,19 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
     const next = distance < 12 ? null : directionFromDelta(dx, dy);
     const previous = directionPointers.current.get(pointerId);
     if (previous !== next) {
-      if (previous) onTouch(previous, pointerId, false);
-      if (next) onTouch(next, pointerId, true);
+      if (previous) onTouch?.(previous, pointerId, false);
+      if (next) onTouch?.(next, pointerId, true);
       directionPointers.current.set(pointerId, next);
     }
-    const clamped = Math.min(distance, 42);
+    const maxOffset = Math.max(24, rect.width * 0.28);
+    const clamped = Math.min(distance, maxOffset);
     const angle = Math.atan2(dy, dx);
     if (distance < 12) setKnob();
     else setKnob(Math.cos(angle) * clamped, Math.sin(angle) * clamped);
   };
 
   const startJoystick = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (editing) return;
     if ((event.target as HTMLElement).closest('button')) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -194,7 +217,7 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
     const dy = event.clientY - (rect.top + rect.height / 2);
     const next = Math.hypot(dx, dy) < 12 ? null : directionFromDelta(dx, dy);
     directionPointers.current.set(event.pointerId, next);
-    if (next) onTouch(next, event.pointerId, true);
+    if (next) onTouch?.(next, event.pointerId, true);
     updateJoystick(event);
   };
 
@@ -203,64 +226,193 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
   };
 
   const pressDirection = (event: ReactPointerEvent<HTMLButtonElement>, action: DirectionAction) => {
+    if (editing) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     const previous = directionPointers.current.get(event.pointerId);
-    if (previous && previous !== action) onTouch(previous, event.pointerId, false);
+    if (previous && previous !== action) onTouch?.(previous, event.pointerId, false);
     directionPointers.current.set(event.pointerId, action);
-    onTouch(action, event.pointerId, true);
+    onTouch?.(action, event.pointerId, true);
     const offset = directionOffsets[action];
     setKnob(offset.x, offset.y);
   };
 
   const pressAction = (event: ReactPointerEvent<HTMLButtonElement>, action: GameAction) => {
+    if (editing) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    onAction(action);
+    onAction?.(action);
   };
 
   const release = (event: ReactPointerEvent<HTMLButtonElement>, action: ControlAction) => {
+    if (editing) return;
     if (isDirection(action)) releaseDirection(event.pointerId);
-    else onRelease(event.pointerId);
+    else onRelease?.(event.pointerId);
   };
 
-  const primary = visibleActions.find((item) => item.action === 'slash') ?? visibleActions[0];
-  const heroSkills = visibleActions.filter((item) => !['jump', 'slash', 'heavy', 'ultimate', 'dash'].includes(item.action));
-  const radialActions = [
-    ...visibleActions.filter((item) => item.action === 'dash'),
-    ...heroSkills,
-    ...visibleActions.filter((item) => item.action === 'ultimate'),
-  ];
-  const utilityActions = visibleActions.filter((item) => item.action === 'jump' || item.action === 'heavy');
-  dynamicActionsRef.current = [
-    ...radialActions.map((item) => item.action),
-    ...utilityActions.filter((item) => item.action === 'heavy').map((item) => item.action),
-  ];
+  // Drag-to-move & corner-drag-to-resize handlers for clusters AND individual buttons
+  const startClusterDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    cluster: TouchClusterId,
+    mode: 'move' | 'resize',
+  ) => {
+    if (!editing || !onChangeLayout) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectButton?.(null);
+    onSelectCluster?.(cluster);
+    const rootRect = rootRef.current?.getBoundingClientRect();
+    if (!rootRect || rootRect.width <= 0 || rootRect.height <= 0) return;
+    const current = layoutRef.current[cluster];
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      kind: 'cluster',
+      cluster,
+      mode,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startXPct: current.xPct,
+      startYPct: current.yPct,
+      startOffsetX: 0,
+      startOffsetY: 0,
+      startScale: current.scale,
+      parentScale: current.scale,
+      rectWidth: rootRect.width,
+      rectHeight: rootRect.height,
+    };
+  };
+
+  const startButtonDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    cluster: TouchClusterId,
+    slotId: TouchButtonSlotId,
+    mode: 'move' | 'resize',
+  ) => {
+    if (!editing || !onChangeLayout) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectCluster?.(cluster);
+    onSelectButton?.(slotId);
+    const current = layoutRef.current;
+    const offset = current.buttonOffsets?.[slotId] ?? { x: 0, y: 0, scale: 1 };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      kind: 'button',
+      cluster,
+      slotId,
+      mode,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startXPct: 0,
+      startYPct: 0,
+      startOffsetX: offset.x,
+      startOffsetY: offset.y,
+      startScale: offset.scale ?? 1,
+      parentScale: Math.max(0.5, current[cluster].scale),
+      rectWidth: 1,
+      rectHeight: 1,
+    };
+  };
+
+  const moveClusterDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !onChangeLayout) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    const prev = layoutRef.current;
+
+    if (drag.kind === 'button' && drag.slotId) {
+      const prevOffsets = prev.buttonOffsets ?? {};
+      if (drag.mode === 'move') {
+        const nextX = Math.max(-TOUCH_BUTTON_MAX_OFFSET, Math.min(TOUCH_BUTTON_MAX_OFFSET, drag.startOffsetX + dx / drag.parentScale));
+        const nextY = Math.max(-TOUCH_BUTTON_MAX_OFFSET, Math.min(TOUCH_BUTTON_MAX_OFFSET, drag.startOffsetY + dy / drag.parentScale));
+        onChangeLayout({
+          ...prev,
+          buttonOffsets: {
+            ...prevOffsets,
+            [drag.slotId]: {
+              x: Math.round(nextX * 100) / 100,
+              y: Math.round(nextY * 100) / 100,
+              scale: drag.startScale,
+            },
+          },
+        });
+      } else {
+        const delta = (dx - dy * 0.25) / (110 * drag.parentScale);
+        const nextScale = Math.round(Math.max(TOUCH_MIN_SCALE, Math.min(TOUCH_MAX_SCALE, drag.startScale + delta)) * 100) / 100;
+        onChangeLayout({
+          ...prev,
+          buttonOffsets: {
+            ...prevOffsets,
+            [drag.slotId]: {
+              x: drag.startOffsetX,
+              y: drag.startOffsetY,
+              scale: nextScale,
+            },
+          },
+        });
+      }
+      return;
+    }
+
+    if (drag.mode === 'move') {
+      const nextCluster = sanitizeClusterLayout(
+        {
+          xPct: drag.startXPct + (dx / drag.rectWidth) * 100,
+          yPct: drag.startYPct + (dy / drag.rectHeight) * 100,
+          scale: drag.startScale,
+        },
+        prev[drag.cluster],
+      );
+      onChangeLayout({ ...prev, [drag.cluster]: nextCluster });
+    } else {
+      const delta = (dx - dy * 0.25) / 140;
+      const nextScale = Math.max(TOUCH_MIN_SCALE, Math.min(TOUCH_MAX_SCALE, drag.startScale + delta));
+      const nextCluster = sanitizeClusterLayout(
+        {
+          xPct: drag.startXPct,
+          yPct: drag.startYPct,
+          scale: nextScale,
+        },
+        prev[drag.cluster],
+      );
+      onChangeLayout({ ...prev, [drag.cluster]: nextCluster });
+    }
+  };
+
+  const endClusterDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (dragRef.current && dragRef.current.pointerId === event.pointerId) {
+      dragRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || editing || !runtimeRef) return undefined;
     let frame = 0;
     const update = () => {
       const state = runtimeRef.current?.state;
       if (state) {
-        for (const action of dynamicActionsRef.current) {
-          const button = actionRefs.current.get(action);
+        for (const item of dynamicControls) {
+          const button = actionRefs.current.get(item.action);
           if (!button) continue;
-          const cooldown = stateCooldown(state, action);
-          const ultimate = action === 'ultimate';
+          const cooldown = stateCooldown(state, item.action);
+          const ultimate = item.action === 'ultimate';
           const energy = state.player.energy;
           const cooling = ultimate ? energy < 100 : cooldown > 0;
-          const duration = cooldownDuration(action);
-          const cooldownPercent = !ultimate && cooldown > 0 && duration > 0
-            ? Math.min(100, (cooldown / duration) * 100)
+          const cooldownPercent = !ultimate && cooldown > 0 && item.cooldownDuration > 0
+            ? Math.min(100, (cooldown / item.cooldownDuration) * 100)
             : 0;
           const chargePercent = ultimate ? Math.max(0, 100 - energy) : 0;
           button.style.setProperty('--cd-pct', `${ultimate ? chargePercent : cooldownPercent}%`);
           button.classList.toggle('on-cd', cooling);
           button.classList.toggle('ready', !cooling);
-          const text = cooldownTextRefs.current.get(action);
+          const text = cooldownTextRefs.current.get(item.action);
           if (text) {
             text.textContent = cooldown > 0
               ? `${cooldown.toFixed(1)}s`
@@ -274,7 +426,7 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, runtimeRef]);
+  }, [active, dynamicControls, editing, runtimeRef]);
 
   const setActionRef = (action: GameAction, node: HTMLButtonElement | null) => {
     if (node) actionRefs.current.set(action, node);
@@ -286,104 +438,240 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
     else cooldownTextRefs.current.delete(action);
   };
 
-  const radialStyle = (index: number): CSSProperties => {
-    const layout = radialLayout[index] ?? radialLayout[radialLayout.length - 1];
-    const angle = (layout.angle * Math.PI) / 180;
+  const buttonOffsetStyle = (slotId: TouchButtonSlotId): CSSProperties => {
+    const offset = layout.buttonOffsets?.[slotId];
     return {
-      '--x': `${Math.cos(angle) * layout.radius}px`,
-      '--y': `${Math.sin(angle) * layout.radius}px`,
-      '--cd-pct': '0%',
+      '--bx': `${offset?.x ?? 0}px`,
+      '--by': `${offset?.y ?? 0}px`,
+      '--bs': String(offset?.scale ?? 1),
     } as CSSProperties;
   };
 
-  return (
-    <div className="touch-controls" aria-label="Touch controls">
-      <div
-        className="move-pad joystick"
-        ref={movePadRef}
-        role="group"
-        aria-label="Movement joystick"
-        onPointerDown={startJoystick}
-        onPointerMove={updateJoystick}
-        onPointerUp={finishJoystick}
-        onPointerCancel={finishJoystick}
-        onLostPointerCapture={finishJoystick}
-        onContextMenu={(event) => event.preventDefault()}
-      >
-        {directions.map(({ action, label, arrow }) => (
-          <button
-            key={action}
-            type="button"
-            className="direction-button"
-            data-action={action}
-            aria-label={label}
-            onPointerDown={(event) => pressDirection(event, action)}
-            onPointerUp={(event) => release(event, action)}
-            onPointerCancel={(event) => release(event, action)}
-            onLostPointerCapture={(event) => release(event, action)}
-            onContextMenu={(event) => event.preventDefault()}
-          >{arrow}</button>
-        ))}
-        <span className="joystick-knob" ref={knobRef} aria-hidden="true" />
-      </div>
+  const radialStyle = (index: number, slotId: TouchButtonSlotId): CSSProperties => {
+    const pos = radialLayout[index] ?? radialLayout[radialLayout.length - 1];
+    const angle = (pos.angle * Math.PI) / 180;
+    return {
+      '--x': `${Math.cos(angle) * pos.radius}px`,
+      '--y': `${Math.sin(angle) * pos.radius}px`,
+      '--cd-pct': '0%',
+      ...buttonOffsetStyle(slotId),
+    } as CSSProperties;
+  };
 
-      <div className="utility-actions" aria-label="Utility actions">
-        {utilityActions.map((item) => (
-          <button
-            key={item.action}
-            type="button"
-            className="utility-btn"
-            data-action={item.action}
-            aria-label={item.title ?? item.label}
-            title={item.title}
-            ref={item.action === 'heavy' ? (node) => setActionRef(item.action, node) : undefined}
-            onPointerDown={(event) => pressAction(event, item.action)}
-            onPointerUp={(event) => release(event, item.action)}
-            onPointerCancel={(event) => release(event, item.action)}
-            onLostPointerCapture={(event) => release(event, item.action)}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            <span>{item.action === 'jump' ? 'JUMP' : 'HEAVY'}</span>
-            {item.action === 'heavy' && <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />}
-          </button>
-        ))}
-      </div>
+  const clusterStyle = (id: TouchClusterId): CSSProperties => ({
+    '--cx': `${layout[id].xPct}%`,
+    '--cy': `${layout[id].yPct}%`,
+    '--cs': String(layout[id].scale),
+  } as CSSProperties);
 
-      <div className="action-pad combat-cluster" aria-label="Combat actions">
-        {primary && (
-          <button
-            type="button"
-            className="btn-attack"
-            data-action={primary.action}
-            aria-label={primary.title ?? 'Attack'}
-            title={primary.title}
-            onPointerDown={(event) => pressAction(event, primary.action)}
-            onPointerUp={(event) => release(event, primary.action)}
-            onPointerCancel={(event) => release(event, primary.action)}
-            onLostPointerCapture={(event) => release(event, primary.action)}
-            onContextMenu={(event) => event.preventDefault()}
-          ><span>ATTACK</span></button>
+  const renderIcon = (iconSlot: TouchSkillIconSlot | undefined, glyph: string, label: string, isPrimary = false) => {
+    const key = iconSlot ? `${char}-${iconSlot}` : '';
+    const showImg = Boolean(iconSlot) && !failedIcons[key];
+    return (
+      <>
+        {showImg ? (
+          <img
+            className="touch-medallion-img"
+            src={assetUrl(`skills/${key}.webp`)}
+            alt=""
+            draggable={false}
+            onError={() => setFailedIcons((prev) => ({ ...prev, [key]: true }))}
+          />
+        ) : (
+          <span className={`touch-medallion-glyph${isPrimary ? ' is-primary' : ''}`} aria-hidden="true">
+            {glyph}
+          </span>
         )}
-        {radialActions.map((item, index) => (
-          <button
-            key={item.action}
-            type="button"
-            className="btn-skill"
-            data-action={item.action}
-            aria-label={item.title ?? item.label}
-            title={item.title}
-            style={radialStyle(index)}
-            ref={(node) => setActionRef(item.action, node)}
-            onPointerDown={(event) => pressAction(event, item.action)}
-            onPointerUp={(event) => release(event, item.action)}
-            onPointerCancel={(event) => release(event, item.action)}
-            onLostPointerCapture={(event) => release(event, item.action)}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            <span className="skill-label">{item.action === 'ultimate' ? 'ULT' : item.action === 'dash' ? 'DASH' : item.label}</span>
-            <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />
-          </button>
-        ))}
+        <span className="touch-medallion-scrim" aria-hidden="true" />
+        <span className="touch-medallion-label">{label}</span>
+      </>
+    );
+  };
+
+  const renderEditorChrome = (id: TouchClusterId) => {
+    if (!editing) return null;
+    const isSelected = selectedCluster === id && !selectedButton;
+    const isIndividualGroup = id === 'combat' || id === 'utility';
+    return (
+      <div
+        className={`touch-edit-frame${isSelected ? ' is-selected' : ''}${isIndividualGroup ? ' is-passthrough' : ''}`}
+        role={isIndividualGroup ? undefined : 'button'}
+        tabIndex={isIndividualGroup ? undefined : 0}
+        aria-label={isIndividualGroup ? undefined : `Drag to move ${CLUSTER_LABELS[id]} controls`}
+        onPointerDown={isIndividualGroup ? undefined : (e) => startClusterDrag(e, id, 'move')}
+        onPointerMove={isIndividualGroup ? undefined : moveClusterDrag}
+        onPointerUp={isIndividualGroup ? undefined : endClusterDrag}
+        onPointerCancel={isIndividualGroup ? undefined : endClusterDrag}
+      >
+        <span
+          className={`touch-edit-tag${isIndividualGroup ? ' is-draggable-handle' : ''}`}
+          role={isIndividualGroup ? 'button' : undefined}
+          tabIndex={isIndividualGroup ? 0 : undefined}
+          title={isIndividualGroup ? `Drag to move entire ${CLUSTER_LABELS[id]} group` : undefined}
+          onPointerDown={isIndividualGroup ? (e) => startClusterDrag(e, id, 'move') : undefined}
+          onPointerMove={isIndividualGroup ? moveClusterDrag : undefined}
+          onPointerUp={isIndividualGroup ? endClusterDrag : undefined}
+          onPointerCancel={isIndividualGroup ? endClusterDrag : undefined}
+        >
+          {isIndividualGroup ? '⠿ ' : ''}{CLUSTER_LABELS[id]} · {Math.round(layout[id].scale * 100)}%
+        </span>
+        <span
+          className="touch-resize-handle"
+          title={`Drag to resize ${CLUSTER_LABELS[id]} group`}
+          aria-label={`Resize ${CLUSTER_LABELS[id]} controls`}
+          onPointerDown={(e) => startClusterDrag(e, id, 'resize')}
+          onPointerMove={moveClusterDrag}
+          onPointerUp={endClusterDrag}
+          onPointerCancel={endClusterDrag}
+        >
+          ↘
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={`touch-controls${showKeyHints ? ' show-key-hints' : ''}${editing ? ' is-editing' : ''}`}
+      style={{ '--touch-opacity': String(layout.opacity) } as CSSProperties}
+      aria-label="Touch controls"
+      aria-hidden={!active && !editing}
+    >
+      {/* MOVE CLUSTER */}
+      <div
+        className={`touch-cluster touch-cluster-move${editing ? ' is-editable' : ''}${editing && selectedCluster === 'move' ? ' is-selected' : ''}`}
+        style={clusterStyle('move')}
+      >
+        <div
+          className="move-pad joystick"
+          ref={movePadRef}
+          role="group"
+          aria-label="Movement joystick"
+          onPointerDown={startJoystick}
+          onPointerMove={updateJoystick}
+          onPointerUp={finishJoystick}
+          onPointerCancel={finishJoystick}
+          onLostPointerCapture={finishJoystick}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <span className="joystick-ring" aria-hidden="true" />
+          {directions.map(({ action, label, arrow, keyLabel }) => (
+            <button
+              key={action}
+              type="button"
+              className="direction-button"
+              data-action={action}
+              aria-label={`${label} (${keyLabel})`}
+              title={`${label} (${keyLabel})`}
+              onPointerDown={(event) => pressDirection(event, action)}
+              onPointerUp={(event) => release(event, action)}
+              onPointerCancel={(event) => release(event, action)}
+              onLostPointerCapture={(event) => release(event, action)}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <span>{arrow}</span>
+              {showKeyHints && <kbd className="touch-key-hint is-dir">{keyLabel}</kbd>}
+            </button>
+          ))}
+          <span className="joystick-knob" ref={knobRef} aria-hidden="true" />
+        </div>
+        {renderEditorChrome('move')}
+      </div>
+
+      {/* UTILITY CLUSTER */}
+      <div
+        className={`touch-cluster touch-cluster-utility${editing ? ' is-editable' : ''}${editing && selectedCluster === 'utility' ? ' is-selected' : ''}`}
+        style={clusterStyle('utility')}
+      >
+        <div className="utility-actions" aria-label="Utility actions">
+          {utilityActions.map((item) => {
+            const isBtnSelected = editing && selectedButton === item.slotId;
+            return (
+              <button
+                key={item.action}
+                type="button"
+                className={`utility-btn touch-medallion is-utility${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
+                data-action={item.action}
+                data-slot={item.slotId}
+                style={buttonOffsetStyle(item.slotId)}
+                aria-label={editing ? `Drag to move ${item.label}` : item.title}
+                title={editing ? `Drag to move ${item.label}` : item.title}
+                ref={item.cooldownDuration > 0 ? (node) => setActionRef(item.action, node) : undefined}
+                onPointerDown={(event) => (editing ? startButtonDrag(event, 'utility', item.slotId, 'move') : pressAction(event, item.action))}
+                onPointerMove={editing ? moveClusterDrag : undefined}
+                onPointerUp={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onPointerCancel={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onLostPointerCapture={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                <span className="utility-glyph" aria-hidden="true">{item.glyph}</span>
+                <span className="utility-text">{item.shortLabel}</span>
+                {showKeyHints && <kbd className="touch-key-hint">{item.keyLabel}</kbd>}
+                {item.cooldownDuration > 0 && (
+                  <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {renderEditorChrome('utility')}
+      </div>
+
+      {/* COMBAT CLUSTER */}
+      <div
+        className={`touch-cluster touch-cluster-combat${editing ? ' is-editable' : ''}${editing && selectedCluster === 'combat' ? ' is-selected' : ''}`}
+        style={clusterStyle('combat')}
+      >
+        <div className="action-pad combat-cluster" aria-label="Combat actions">
+          {primary && (
+            <button
+              type="button"
+              className={`btn-attack touch-medallion is-primary${editing ? ' is-btn-editable' : ''}${editing && selectedButton === primary.slotId ? ' is-btn-selected' : ''}`}
+              data-action={primary.action}
+              data-slot={primary.slotId}
+              style={buttonOffsetStyle(primary.slotId)}
+              aria-label={editing ? `Drag to move ${primary.label}` : primary.title}
+              title={editing ? `Drag to move ${primary.label}` : primary.title}
+              onPointerDown={(event) => (editing ? startButtonDrag(event, 'combat', primary.slotId, 'move') : pressAction(event, primary.action))}
+              onPointerMove={editing ? moveClusterDrag : undefined}
+              onPointerUp={(event) => (editing ? endClusterDrag(event) : release(event, primary.action))}
+              onPointerCancel={(event) => (editing ? endClusterDrag(event) : release(event, primary.action))}
+              onLostPointerCapture={(event) => (editing ? endClusterDrag(event) : release(event, primary.action))}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              {renderIcon(primary.iconSlot, primary.glyph, primary.shortLabel, true)}
+              {showKeyHints && <kbd className="touch-key-hint is-medallion">{primary.keyLabel}</kbd>}
+            </button>
+          )}
+          {radialActions.map((item, index) => {
+            const isBtnSelected = editing && selectedButton === item.slotId;
+            return (
+              <button
+                key={item.action}
+                type="button"
+                className={`btn-skill touch-medallion${item.action === 'ultimate' ? ' is-ult' : item.action === 'dash' ? ' is-dash' : ''}${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
+                data-action={item.action}
+                data-slot={item.slotId}
+                aria-label={editing ? `Drag to move ${item.label}` : item.title}
+                title={editing ? `Drag to move ${item.label}` : item.title}
+                style={radialStyle(index, item.slotId)}
+                ref={(node) => setActionRef(item.action, node)}
+                onPointerDown={(event) => (editing ? startButtonDrag(event, 'combat', item.slotId, 'move') : pressAction(event, item.action))}
+                onPointerMove={editing ? moveClusterDrag : undefined}
+                onPointerUp={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onPointerCancel={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onLostPointerCapture={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                {renderIcon(item.iconSlot, item.glyph, item.shortLabel)}
+                {showKeyHints && <kbd className="touch-key-hint is-medallion">{item.keyLabel}</kbd>}
+                <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />
+              </button>
+            );
+          })}
+        </div>
+        {renderEditorChrome('combat')}
       </div>
     </div>
   );

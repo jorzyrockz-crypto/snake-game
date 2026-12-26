@@ -1,9 +1,18 @@
 import { AssetLibrary } from './assets';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  ambientParticleDensity,
+  type GraphicsSettings,
+} from './graphicsSettings';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
   BOSS_ATLASES,
+  BOSS_DEATH_SPRITES,
+  BOSS_INTRO_ARRIVE_AT,
+  BOSS_INTRO_FIGHT_AT,
+  BOSS_INTRO_SPECS,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
   PEBBLE_VFX_ATLAS,
@@ -3941,15 +3950,23 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   ctx.restore();
 }
 
-function drawEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
-  state.particles.forEach((particle) => {
+function drawEffects(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  graphics: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
+): void {
+  const step = graphics.combatVfx === 'low' ? 2 : 1;
+  for (let i = 0; i < state.particles.length; i += step) {
+    const particle = state.particles[i];
     ctx.globalAlpha = clamp(particle.life / particle.max, 0, 1);
     ctx.fillStyle = particle.color;
     ctx.beginPath();
     ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
     ctx.fill();
-  });
+  }
   ctx.globalAlpha = 1;
+
+  if (!graphics.damageNumbers) return;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -4109,38 +4126,592 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   ctx.restore();
 }
 
+/**
+ * Renders the dedicated 3-act cinematic Boss Intro Staging Sequence (3.10s):
+ *  - Act 1 (0.00–0.85s): Arena dim, letterbox bars, spinning summoning sigil & swirling omen motes
+ *  - Act 2 (0.85–2.20s): Per-boss dramatic entrance (slam/erupt/dive/descend/mist/emerge), shockwave,
+ *                        kanji watermark & Title Card (bossTitle + bossThreat + skip hint)
+ *  - Act 3 (2.20–3.10s): Letterbox retract & crisp gold FIGHT! callout releasing live combat
+ */
+function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const bi = state.bossIntro;
+  if (!bi) return;
+  const spec = BOSS_INTRO_SPECS[bi.bossId];
+  const t = bi.timer;
+  const p = clamp(t / bi.duration, 0, 1);
+  const footY = groundY(bi.lane);
+  const cx = bi.x;
+  const cy = footY - bi.size * 0.44;
+  const barEnv = p < 0.14 ? p / 0.14 : p > 0.78 ? clamp((1 - p) / 0.22, 0, 1) : 1;
+
+  ctx.save();
+
+  // Soft dramatic vignette focusing attention on the summoning sigil
+  const vignette = ctx.createRadialGradient(cx, cy, bi.size * 0.22, cx, cy, GAME_WIDTH * 0.74);
+  vignette.addColorStop(0, `rgba(6, 8, 16, ${(barEnv * 0.08).toFixed(3)})`);
+  vignette.addColorStop(0.56, `rgba(6, 8, 16, ${(barEnv * 0.34).toFixed(3)})`);
+  vignette.addColorStop(1, `rgba(2, 4, 10, ${(barEnv * 0.62).toFixed(3)})`);
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  // Spinning ground summoning sigil across Act 1 & Act 2
+  const sigilAlpha = t < BOSS_INTRO_FIGHT_AT
+    ? clamp(t / 0.4, 0, 1) * 0.85
+    : clamp(1 - (t - BOSS_INTRO_FIGHT_AT) / 0.55, 0, 1) * 0.85;
+  if (sigilAlpha > 0.02) {
+    const pulse = 0.92 + Math.sin(t * 9.5) * 0.08;
+    const rx = bi.size * 0.46 * pulse;
+    const ry = rx * 0.27;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = sigilAlpha;
+    const glow = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, rx * 1.15);
+    glow.addColorStop(0, spec.secondaryColor);
+    glow.addColorStop(0.45, spec.primaryColor);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 2, rx * 1.15, ry * 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer & inner arcane rings + rotating seal spokes
+    ctx.strokeStyle = spec.secondaryColor;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 2, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = spec.primaryColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 2, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 6; i += 1) {
+      const a = t * 2.2 + (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * rx * 0.72, footY + 2 + Math.sin(a) * ry * 0.72);
+      ctx.lineTo(cx + Math.cos(a) * rx, footY + 2 + Math.sin(a) * ry);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Dramatic vertical energy pillar right on arrival (t=0.85s..1.45s)
+  if (t >= BOSS_INTRO_ARRIVE_AT - 0.1 && t < BOSS_INTRO_ARRIVE_AT + 0.65) {
+    const bp = clamp((t - (BOSS_INTRO_ARRIVE_AT - 0.1)) / 0.75, 0, 1);
+    const beamW = bi.size * (0.48 + (1 - bp) * 0.25);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.56;
+    const beam = ctx.createLinearGradient(cx - beamW / 2, 0, cx + beamW / 2, 0);
+    beam.addColorStop(0, 'rgba(0,0,0,0)');
+    beam.addColorStop(0.32, spec.primaryColor);
+    beam.addColorStop(0.5, spec.secondaryColor);
+    beam.addColorStop(0.68, spec.primaryColor);
+    beam.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(cx - beamW / 2, 0, beamW, footY + 6);
+    ctx.restore();
+  }
+
+  // Expanding shockwave ring on arrival
+  if (t >= BOSS_INTRO_ARRIVE_AT && t < BOSS_INTRO_ARRIVE_AT + 0.9) {
+    const rp = (t - BOSS_INTRO_ARRIVE_AT) / 0.9;
+    const eased = 1 - Math.pow(1 - rp, 3);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (1 - rp) * 0.78;
+    ctx.strokeStyle = spec.secondaryColor;
+    ctx.lineWidth = 4 * (1 - rp * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(cx, footY - 2, 24 + eased * 290, 10 + eased * 58, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animate the boss atlas sprite entering during Act 2 (0.85s .. 2.20s)
+  if (t >= BOSS_INTRO_ARRIVE_AT && t < BOSS_INTRO_FIGHT_AT) {
+    const atlas = BOSS_ATLASES[bi.bossId];
+    const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+    if (image) {
+      const ap = clamp((t - BOSS_INTRO_ARRIVE_AT) / 0.34, 0, 1);
+      const easeOut = 1 - Math.pow(1 - ap, 3);
+      let offsetY = 0;
+      let alpha = 1;
+      let scaleX = 1;
+      let scaleY = 1;
+      switch (spec.arrival) {
+        case 'slam':
+          offsetY = -(1 - easeOut) * 280;
+          if (ap > 0.85) {
+            const sq = Math.sin(((ap - 0.85) / 0.15) * Math.PI);
+            scaleX = 1 + sq * 0.1;
+            scaleY = 1 - sq * 0.1;
+          }
+          break;
+        case 'erupt':
+        case 'emerge':
+          offsetY = (1 - easeOut) * 140;
+          alpha = clamp(ap * 1.4, 0, 1);
+          break;
+        case 'dive':
+        case 'descend':
+          offsetY = -(1 - easeOut) * 210;
+          alpha = clamp(ap * 1.5, 0, 1);
+          break;
+        case 'mist':
+          alpha = easeOut;
+          scaleX = 0.88 + easeOut * 0.12;
+          scaleY = 0.94 + easeOut * 0.06;
+          break;
+      }
+
+      // Switch from idle (row 0) to intimidating special/roar pose (row 3) briefly after landing
+      const row = ap < 0.8 ? atlas.rowMap.idle : atlas.rowMap.special;
+      const frame = Math.floor(t * 6) % atlas.columns;
+      const sx = frame * atlas.cellSize;
+      const sy = row * atlas.cellSize;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, footY + offsetY);
+      ctx.scale(-scaleX, scaleY); // face the player on the left
+      ctx.drawImage(
+        image,
+        sx,
+        sy,
+        atlas.cellSize,
+        atlas.cellSize,
+        -bi.size / 2,
+        -bi.size + 18,
+        bi.size,
+        bi.size,
+      );
+      if (ap < 0.35) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - ap / 0.35) * 0.65;
+        ctx.drawImage(
+          image,
+          sx,
+          sy,
+          atlas.cellSize,
+          atlas.cellSize,
+          -bi.size / 2,
+          -bi.size + 18,
+          bi.size,
+          bi.size,
+        );
+      }
+      ctx.restore();
+    }
+  }
+
+  // Subtle arrival impact flash
+  if (t >= BOSS_INTRO_ARRIVE_AT && t < BOSS_INTRO_ARRIVE_AT + 0.18) {
+    const fp = (t - BOSS_INTRO_ARRIVE_AT) / 0.18;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = spec.secondaryColor;
+    ctx.globalAlpha = (1 - fp) * 0.38;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.restore();
+  }
+
+  // Cinematic letterbox bars
+  const barH = 40 * barEnv;
+  if (barH > 0.5) {
+    ctx.fillStyle = 'rgba(2, 5, 11, 0.92)';
+    ctx.fillRect(0, 0, GAME_WIDTH, barH);
+    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH);
+    ctx.fillStyle = spec.primaryColor;
+    ctx.globalAlpha = barEnv * 0.4;
+    ctx.fillRect(0, barH - 1, GAME_WIDTH, 1);
+    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  // Act 2 Boss Title Card (kanji seal + chapter label + bossTitle + bossThreat + skip pill)
+  if (t >= BOSS_INTRO_ARRIVE_AT && t < BOSS_INTRO_FIGHT_AT + 0.25) {
+    const inP = clamp((t - BOSS_INTRO_ARRIVE_AT) / 0.32, 0, 1);
+    const outP = t >= BOSS_INTRO_FIGHT_AT ? clamp(1 - (t - BOSS_INTRO_FIGHT_AT) / 0.25, 0, 1) : 1;
+    const cardAlpha = inP * outP;
+    const centerY = 122 - (1 - inP) * 14;
+
+    ctx.save();
+    ctx.globalAlpha = cardAlpha;
+    ctx.textAlign = 'center';
+
+    // Feathered horizontal scrim band
+    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 300, centerY, GAME_WIDTH / 2 + 300, centerY);
+    scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
+    scrim.addColorStop(0.22, 'rgba(4, 6, 12, 0.62)');
+    scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.78)');
+    scrim.addColorStop(0.78, 'rgba(4, 6, 12, 0.62)');
+    scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(GAME_WIDTH / 2 - 300, centerY - 42, 600, 86);
+
+    // Kanji seal watermark
+    ctx.fillStyle = spec.primaryColor;
+    ctx.globalAlpha = cardAlpha * 0.24;
+    ctx.font = 'bold 66px Georgia, serif';
+    ctx.fillText(spec.kanji, GAME_WIDTH / 2, centerY + 22);
+    ctx.globalAlpha = cardAlpha;
+
+    // Tapered accent rules
+    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 220, 0, GAME_WIDTH / 2 + 220, 0);
+    rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
+    rule.addColorStop(0.3, spec.primaryColor);
+    rule.addColorStop(0.5, '#fde68a');
+    rule.addColorStop(0.7, spec.primaryColor);
+    rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
+    ctx.fillStyle = rule;
+    ctx.fillRect(GAME_WIDTH / 2 - 220, centerY - 36, 440, 1.5);
+    ctx.fillRect(GAME_WIDTH / 2 - 180, centerY + 34, 360, 1.2);
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = spec.secondaryColor;
+    ctx.font = '800 10px system-ui, sans-serif';
+    ctx.fillText(bi.label, GAME_WIDTH / 2, centerY - 19);
+
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.fillText(bi.title, GAME_WIDTH / 2, centerY + 6);
+
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 11.5px system-ui, sans-serif';
+    ctx.fillText(bi.threat, GAME_WIDTH / 2, centerY + 25);
+
+    // Subtle skip prompt in bottom letterbox bar
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = cardAlpha * 0.72;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 9.5px system-ui, sans-serif';
+    ctx.fillText('SPACE / ENTER · SKIP', GAME_WIDTH / 2, GAME_HEIGHT - 16);
+    ctx.restore();
+  }
+
+  // Act 3 gold FIGHT! callout releasing live combat
+  if (t >= BOSS_INTRO_FIGHT_AT) {
+    const fp = clamp((t - BOSS_INTRO_FIGHT_AT) / (bi.duration - BOSS_INTRO_FIGHT_AT), 0, 1);
+    const scale = fp < 0.2 ? 0.65 + (fp / 0.2) * 0.45 : 1.1 + (fp - 0.2) * 0.14;
+    const alpha = fp < 0.18 ? fp / 0.18 : clamp(1 - (fp - 0.18) / 0.82, 0, 1);
+    ctx.save();
+    ctx.translate(GAME_WIDTH / 2, GAME_HEIGHT * 0.42);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '900 58px Georgia, serif';
+    ctx.fillText('FIGHT!', 0, 18);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = spec.primaryColor;
+    ctx.strokeText('FIGHT!', 0, 18);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders the dedicated 3-act cinematic Boss Death Scene (3.95s):
+ *  - Act 1 (0.00–0.55s): Final-blow white-gold radial flash, anime speed-lines & impact tremor
+ *  - Act 2 (0.55–2.35s): Spotlight dim, letterbox bars, ground shockwaves & bespoke kneeling death sprite
+ *  - Act 3 (2.35–3.95s): Dissolving upward disintegration strips, shatter ring & BOSS SLAIN banner
+ */
+function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const bd = state.bossDeath;
+  if (!bd) return;
+  const spec = BOSS_DEATH_SPRITES[bd.bossId];
+  const t = bd.timer;
+  const p = clamp(t / bd.duration, 0, 1);
+  const footY = groundY(bd.lane);
+  const cx = bd.x;
+  const cy = footY - bd.size * 0.44;
+
+  // Smooth cinema envelope (fast ease-in, gentle ease-out near end)
+  const barEnv = p < 0.12 ? p / 0.12 : p > 0.88 ? (1 - p) / 0.12 : 1;
+  const dimAlpha = barEnv * 0.46;
+
+  ctx.save();
+
+  // Soft dramatic vignette spotlighting the fallen boss
+  const vignette = ctx.createRadialGradient(cx, cy, bd.size * 0.25, cx, cy, GAME_WIDTH * 0.72);
+  vignette.addColorStop(0, `rgba(6, 8, 16, ${(dimAlpha * 0.18).toFixed(3)})`);
+  vignette.addColorStop(0.55, `rgba(6, 8, 16, ${(dimAlpha * 0.72).toFixed(3)})`);
+  vignette.addColorStop(1, `rgba(2, 4, 10, ${(dimAlpha * 1.18).toFixed(3)})`);
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  // Ground scorch / spirit sigil beneath the kneeling boss
+  const sigilAlpha = barEnv * (bd.phase === 'dissolve' ? 0.62 * (1 - clamp((t - 2.35) / 1.6, 0, 1)) : 0.72);
+  if (sigilAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = sigilAlpha;
+    const scorch = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, bd.size * 0.56);
+    scorch.addColorStop(0, spec.primaryColor);
+    scorch.addColorStop(0.42, 'rgba(0, 0, 0, 0.78)');
+    scorch.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = scorch;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 2, bd.size * 0.56, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Expanding ground shockwave ring on impact (0s), kneel drop (0.55s) & soul shatter (2.35s)
+  const rings: Array<{ start: number; dur: number; maxR: number; color: string; width: number }> = [
+    { start: 0, dur: 0.65, maxR: 230, color: spec.secondaryColor, width: 4 },
+    { start: 0.55, dur: 0.9, maxR: 270, color: spec.primaryColor, width: 3.5 },
+    { start: 2.35, dur: 1.25, maxR: 370, color: spec.secondaryColor, width: 4.5 },
+  ];
+  for (const r of rings) {
+    if (t < r.start || t > r.start + r.dur) continue;
+    const rp = (t - r.start) / r.dur;
+    const eased = 1 - Math.pow(1 - rp, 3);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (1 - rp) * 0.72;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = r.width * (1 - rp * 0.65);
+    ctx.beginPath();
+    ctx.ellipse(cx, footY - 4, 24 + eased * r.maxR, 8 + eased * (r.maxR * 0.2), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Bespoke 512×512 transparent Boss Death Sprite
+  const image = usableImage(assets.get(spec.asset), spec.width, spec.height);
+  if (image) {
+    const tremor = t < 0.55 ? Math.sin(t * 72) * 5.8 * (1 - t / 0.55) : t < 0.85 ? Math.sin(t * 48) * 2.4 * (1 - (t - 0.55) / 0.3) : 0;
+    const dropOffset = t < 0.55 ? -10 * (1 - t / 0.55) : 0;
+    // Slight heavy squash settling into the kneel
+    const settleP = clamp((t - 0.48) / 0.3, 0, 1);
+    const squashX = t < 0.55 ? 1 : 1 + Math.sin(settleP * Math.PI) * 0.06;
+    const squashY = t < 0.55 ? 1 : 1 - Math.sin(settleP * Math.PI) * 0.07;
+    const drawSize = bd.size * 1.04;
+    const dissolveP = bd.phase === 'dissolve' ? clamp((t - 2.35) / 1.48, 0, 1) : 0;
+    const spriteAlpha = dissolveP > 0 ? clamp(1 - Math.pow(dissolveP, 1.3), 0, 1) : 1;
+
+    // Backlit element rim glow behind the fallen boss (gentle dying pulse during kneel hold)
+    const breathe = bd.phase === 'fall' ? 0.85 + Math.sin(t * 5.2) * 0.15 : 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = spriteAlpha * breathe * (bd.phase === 'impact' ? 0.58 : bd.phase === 'dissolve' ? 0.78 * (1 - dissolveP * 0.35) : 0.38);
+    const aura = ctx.createRadialGradient(cx, cy, drawSize * 0.08, cx, cy, drawSize * 0.58);
+    aura.addColorStop(0, spec.secondaryColor);
+    aura.addColorStop(0.45, spec.primaryColor);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, drawSize * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (spriteAlpha > 0.01) {
+      ctx.save();
+      ctx.translate(cx + tremor, footY + 6 + dropOffset);
+      ctx.scale(bd.facing < 0 ? -squashX : squashX, squashY);
+
+      if (dissolveP <= 0.01) {
+        ctx.globalAlpha = spriteAlpha;
+        ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
+      } else {
+        // Horizontal feathered disintegration strips rising & fading apart
+        const strips = 28;
+        const sh = spec.height / strips;
+        const dh = drawSize / strips;
+        for (let i = 0; i < strips; i += 1) {
+          const bandNorm = i / strips; // 0=top, 1=bottom
+          const stripDelay = (1 - bandNorm) * 0.34;
+          const sp = clamp((dissolveP - stripDelay) / 0.66, 0, 1);
+          if (sp >= 1) continue;
+          const driftX = Math.sin(i * 2.1 + t * 8.5) * sp * sp * 34;
+          const liftY = -sp * sp * 42;
+          ctx.globalAlpha = (1 - sp) * spriteAlpha;
+          ctx.drawImage(
+            image,
+            0,
+            i * sh,
+            spec.width,
+            sh,
+            -drawSize / 2 + driftX,
+            -drawSize + 10 + i * dh + liftY,
+            drawSize,
+            dh + 0.6,
+          );
+        }
+      }
+
+      // White-hot hit flash overlay during Act 1 final blow
+      if (t < 0.3) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - t / 0.3) * 0.7;
+        ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Act 1 anime radial speed-lines & impact screen flash
+  if (t < 0.5) {
+    const fp = t / 0.5;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = spec.secondaryColor;
+    ctx.globalAlpha = (1 - fp) * 0.55;
+    for (let i = 0; i < 20; i += 1) {
+      const angle = (i / 20) * Math.PI * 2 + 0.14;
+      const inner = 72 + fp * 150;
+      const outer = 520 + (i % 3) * 80;
+      ctx.lineWidth = i % 2 === 0 ? 3 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+      ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+      ctx.stroke();
+    }
+    if (t < 0.2) {
+      ctx.fillStyle = '#fffbeb';
+      ctx.globalAlpha = (1 - t / 0.2) * 0.52;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+    ctx.restore();
+  }
+
+  // Cinematic letterbox bars (top & bottom)
+  const barH = 40 * barEnv;
+  if (barH > 0.5) {
+    ctx.fillStyle = 'rgba(2, 5, 11, 0.92)';
+    ctx.fillRect(0, 0, GAME_WIDTH, barH);
+    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH);
+    ctx.fillStyle = spec.primaryColor;
+    ctx.globalAlpha = barEnv * 0.38;
+    ctx.fillRect(0, barH - 1, GAME_WIDTH, 1);
+    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  // Heroic BOSS SLAIN banner (enters cleanly right after kneel impact)
+  if (t >= 0.6) {
+    const bp = clamp((t - 0.6) / 0.42, 0, 1);
+    const out = p > 0.89 ? clamp((1 - p) / 0.11, 0, 1) : 1;
+    const bannerAlpha = bp * out;
+    const centerY = 128 - (1 - bp) * 14;
+
+    ctx.save();
+    ctx.globalAlpha = bannerAlpha;
+    ctx.textAlign = 'center';
+
+    // Feathered backdrop band
+    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 260, centerY, GAME_WIDTH / 2 + 260, centerY);
+    scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
+    scrim.addColorStop(0.24, 'rgba(4, 6, 12, 0.58)');
+    scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.72)');
+    scrim.addColorStop(0.76, 'rgba(4, 6, 12, 0.58)');
+    scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(GAME_WIDTH / 2 - 260, centerY - 38, 520, 74);
+
+    // Subtle kanji seal watermark
+    ctx.fillStyle = spec.primaryColor;
+    ctx.globalAlpha = bannerAlpha * 0.22;
+    ctx.font = 'bold 64px Georgia, serif';
+    ctx.fillText(spec.kanji, GAME_WIDTH / 2, centerY + 20);
+    ctx.globalAlpha = bannerAlpha;
+
+    // Tapered gold + boss-element rule lines
+    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 200, 0, GAME_WIDTH / 2 + 200, 0);
+    rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
+    rule.addColorStop(0.3, spec.primaryColor);
+    rule.addColorStop(0.5, '#fde68a');
+    rule.addColorStop(0.7, spec.primaryColor);
+    rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
+    ctx.fillStyle = rule;
+    ctx.fillRect(GAME_WIDTH / 2 - 200, centerY - 32, 400, 1.5);
+    ctx.fillRect(GAME_WIDTH / 2 - 165, centerY + 28, 330, 1.2);
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.fillText('BOSS SLAIN', GAME_WIDTH / 2, centerY + 4);
+
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = spec.secondaryColor;
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.fillText(bd.name.toUpperCase(), GAME_WIDTH / 2, centerY + 22);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   assets: AssetLibrary,
   backdropParticles?: BossBackdropParticles,
+  graphics: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
 ): void {
-  ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-  ctx.save();
-  if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-  const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
-  drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode);
-  backdropParticles?.renderBack(ctx);
-  drawBossHazards(ctx, state);
-  drawBossGroundTelegraphs(ctx, state);
-  drawBossAttackAtlasEffects(ctx, state, assets);
-  drawAsuraAttackAtlasEffects(ctx, state, assets);
-  drawDragonOniAttackAtlasEffects(ctx, state, assets);
-  drawDemonGodAttackAtlasEffects(ctx, state, assets);
-  drawKitsuneAttackAtlasEffects(ctx, state, assets);
-  drawArachnidAttackAtlasEffects(ctx, state, assets);
-  state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
-  drawMinionVfxBursts(ctx, state, assets);
-  drawSkillEffects(ctx, state, assets);
-  drawDecoys(ctx, state, assets);
-  drawPlayer(ctx, state, assets);
-  drawPlayerWebSnare(ctx, state);
-  drawPet(ctx, state, assets);
-  drawEarthMarks(ctx, state);
-  drawHexMarks(ctx, state);
-  drawBossAttackLabel(ctx, state);
-  backdropParticles?.renderFront(ctx);
-  drawEffects(ctx, state);
+  const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
+  const disableGlow = !graphics.glowEnabled;
+  let patchedShadow = false;
+  if (disableGlow) {
+    try {
+      ctx.shadowBlur = 0;
+      Object.defineProperty(ctx, 'shadowBlur', {
+        configurable: true,
+        get: () => 0,
+        set: () => {},
+      });
+      patchedShadow = true;
+    } catch {
+      patchedShadow = false;
+    }
+  }
+
+  try {
+    ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.save();
+    const shakeAmp = state.shake * graphics.shakeIntensity;
+    if (shakeAmp > 0.05) {
+      ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
+    }
+    const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
+    drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode);
+    if (ambientDensity > 0) backdropParticles?.renderBack(ctx, ambientDensity);
+    drawBossHazards(ctx, state);
+    drawBossGroundTelegraphs(ctx, state);
+    drawBossAttackAtlasEffects(ctx, state, assets);
+    drawAsuraAttackAtlasEffects(ctx, state, assets);
+    drawDragonOniAttackAtlasEffects(ctx, state, assets);
+    drawDemonGodAttackAtlasEffects(ctx, state, assets);
+    drawKitsuneAttackAtlasEffects(ctx, state, assets);
+    drawArachnidAttackAtlasEffects(ctx, state, assets);
+    state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => {
+      // Hide the boss during Act 1 omen/arrival so drawBossIntroScene animates their entrance
+      if (enemy.kind === 'boss' && state.bossIntro && state.bossIntro.timer < BOSS_INTRO_FIGHT_AT) return;
+      drawEnemy(ctx, state, enemy, assets);
+    });
+    drawMinionVfxBursts(ctx, state, assets);
+    drawSkillEffects(ctx, state, assets);
+    drawDecoys(ctx, state, assets);
+    drawPlayer(ctx, state, assets);
+    drawPlayerWebSnare(ctx, state);
+    drawPet(ctx, state, assets);
+    drawEarthMarks(ctx, state);
+    drawHexMarks(ctx, state);
+    drawBossAttackLabel(ctx, state);
+    if (ambientDensity > 0) backdropParticles?.renderFront(ctx, ambientDensity);
+    drawEffects(ctx, state, graphics);
+    drawBossIntroScene(ctx, state, assets);
+    drawBossDeathScene(ctx, state, assets);
 
   if (state.bannerTime > 0) {
     const alpha = Math.min(1, state.bannerTime * 2.2);
@@ -4185,9 +4756,18 @@ export function drawGame(
     ctx.font = '600 11px system-ui';
     ctx.fillText(state.bannerSub, GAME_WIDTH / 2, centerY + 16);
 
+      ctx.restore();
+    }
     ctx.restore();
+  } finally {
+    if (patchedShadow) {
+      try {
+        delete (ctx as unknown as { shadowBlur?: number }).shadowBlur;
+      } catch {
+        // safe fallback
+      }
+    }
   }
-  ctx.restore();
 }
 
 const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: number }> = {

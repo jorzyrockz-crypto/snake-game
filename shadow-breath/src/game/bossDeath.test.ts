@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { BOSS_DEATH_DURATION, BOSS_DEATH_SPRITES, goalFor } from './config';
+import {
+  advanceStage,
+  bossTriggerForState,
+  createGameState,
+  killEnemy,
+  restartStage,
+  spawnEnemy,
+  updateGame,
+} from './simulation';
+import type { BossId, InputState } from './types';
+
+const NO_INPUT: InputState = { left: false, right: false, up: false, down: false };
+
+function step(state: ReturnType<typeof createGameState>, seconds: number, dt = 0.03): void {
+  const frames = Math.ceil(seconds / dt);
+  for (let i = 0; i < frames; i += 1) {
+    updateGame(state, dt, NO_INPUT);
+  }
+}
+
+describe('Boss Death Scene & Dedicated Death Sprites', () => {
+  it('registers valid 512x512 death sprites for every boss ID', () => {
+    const bossIds: BossId[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'overlord'];
+    for (const bossId of bossIds) {
+      const spec = BOSS_DEATH_SPRITES[bossId];
+      expect(spec.file).toMatch(/^boss-\d+-.*-death\.webp$/);
+      expect(spec.width).toBe(512);
+      expect(spec.height).toBe(512);
+      expect(spec.asset.length).toBeGreaterThan(0);
+      expect(spec.kanji.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('plays the 3-act impact -> fall -> dissolve cinematic before clearing Story stage', () => {
+    const state = createGameState('yuki', 'story');
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+
+    killEnemy(state, boss);
+    expect(state.bossDeath).toBeTruthy();
+    expect(state.bossDeath!.phase).toBe('impact');
+    expect(state.bossDeath!.duration).toBe(BOSS_DEATH_DURATION);
+    expect(state.player.inv).toBeGreaterThan(BOSS_DEATH_DURATION);
+    expect(state.stageCleared).toBe(false);
+
+    // Advance past hitStop (0.26s) into Act 2 (kneeling fall & hold)
+    step(state, 1.0);
+    expect(state.bossDeath?.phase).toBe('fall');
+    expect(state.bossDeath?.fallTriggered).toBe(true);
+    expect(state.stageCleared).toBe(false);
+
+    // Advance into Act 3 (dissolve & soul shatter)
+    step(state, 1.9);
+    expect(state.bossDeath?.phase).toBe('dissolve');
+    expect(state.bossDeath?.shatterTriggered).toBe(true);
+    expect(state.stageCleared).toBe(false);
+
+    // Finish cinematic -> Stage Clear triggers cleanly
+    step(state, 1.6);
+    expect(state.bossDeath).toBeNull();
+    expect(state.stageCleared).toBe(true);
+    expect(state.chapter).toBe(1);
+    advanceStage(state);
+    expect(state.chapter).toBe(2);
+    expect(state.bossDeath).toBeNull();
+  });
+
+  it('holds Endless Survival wave transition until the boss death cinematic finishes', () => {
+    const state = createGameState('ren', 'survival');
+    state.kills = goalFor('survival', 1);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+
+    killEnemy(state, boss);
+    expect(state.bossDeath).toBeTruthy();
+    expect(state.wave).toBe(1);
+
+    step(state, 1.0);
+    expect(state.wave).toBe(1);
+
+    step(state, 3.6);
+    expect(state.bossDeath).toBeNull();
+    expect(state.wave).toBe(2);
+    expect(state.minionVfxBursts).toHaveLength(0);
+  });
+
+  it('clears active bossDeath cleanly on restartStage', () => {
+    const state = createGameState('theo', 'story');
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    killEnemy(state, boss);
+    expect(state.bossDeath).toBeTruthy();
+
+    restartStage(state);
+    expect(state.bossDeath).toBeNull();
+    expect(state.bossDefeated).toBe(false);
+    expect(state.stageCleared).toBe(false);
+  });
+
+  it('clears Story chapters 2-5 cleanly even if the boss dies before hitting the kill quota', () => {
+    for (const chapter of [2, 3, 4, 5]) {
+      const state = createGameState('ren', 'story');
+      state.chapter = chapter;
+      // Trigger boss right at 60% threshold (strictly below the chapter kill quota).
+      state.kills = bossTriggerForState(state);
+      expect(state.kills).toBeLessThan(goalFor('story', chapter));
+      const boss = spawnEnemy(state);
+      expect(boss.kind).toBe('boss');
+
+      killEnemy(state, boss);
+      expect(state.bossDefeated).toBe(true);
+      expect(state.bossDeath).toBeTruthy();
+      expect(state.kills).toBeLessThan(goalFor('story', chapter));
+
+      step(state, BOSS_DEATH_DURATION + 0.5);
+      expect(state.bossDeath).toBeNull();
+      expect(state.stageCleared).toBe(true);
+      expect(state.chapter).toBe(chapter);
+
+      advanceStage(state);
+      expect(state.chapter).toBe(chapter + 1);
+      expect(state.bossDeath).toBeNull();
+      expect(state.bossDefeated).toBe(false);
+      expect(state.stageCleared).toBe(false);
+    }
+  });
+});

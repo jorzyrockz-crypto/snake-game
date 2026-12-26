@@ -1,6 +1,7 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
+import { DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings } from './graphicsSettings';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawGame } from './renderer';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
@@ -11,6 +12,7 @@ import {
   hudForState,
   resultForState,
   restartStage as restartStageState,
+  skipBossIntro,
   startAttack,
   startDash,
   startJump,
@@ -20,6 +22,7 @@ import {
   updateGame,
 } from './simulation';
 import type { BossId, CharacterId, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+import type { DifficultyId } from './difficulty';
 
 export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
 export type DirectionAction = 'left' | 'right' | 'up' | 'down';
@@ -29,6 +32,7 @@ interface RuntimeCallbacks {
   onPause: (paused: boolean) => void;
   onResult: (result: RunResult) => void;
   onToast: (message: string) => void;
+  onFps?: (fps: number) => void;
 }
 
 const MOVEMENT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'shift']);
@@ -43,15 +47,21 @@ export class GameRuntime {
   private readonly callbacks: RuntimeCallbacks;
   private readonly keyboard = new Set<string>();
   private keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
+  private graphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
   private listeningForKeybind = false;
   private readonly touch = new Map<number, DirectionAction>();
   private readonly input: InputState = { left: false, right: false, up: false, down: false };
   private animationFrame = 0;
   private lastTime = 0;
   private lastHud = 0;
+  private fpsFrames = 0;
+  private fpsWindowStart = 0;
   private previousHp: number;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
+  private bossIntroAudioPlayed = false;
+  private bossDeathAudioPlayed = false;
+  private lastWaveBannerSeq = 0;
   private currentBackdropBoss: BossId;
   private resultSent = false;
   private disposed = false;
@@ -63,6 +73,8 @@ export class GameRuntime {
     assets: AssetLibrary,
     audio: AudioManager,
     callbacks: RuntimeCallbacks,
+    difficulty: DifficultyId = 'easy',
+    initialChapter = 1,
   ) {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D is not available in this browser.');
@@ -71,7 +83,8 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter);
+    this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
@@ -247,6 +260,12 @@ export class GameRuntime {
       return;
     }
     if (this.state.paused || this.state.over) return;
+    // Allow Space / Enter after Act 1 arrival (0.85s) to skip straight to FIGHT!
+    if (this.state.bossIntro && (key === ' ' || key === 'enter')) {
+      event.preventDefault();
+      skipBossIntro(this.state);
+      return;
+    }
     if (
       MOVEMENT_KEYS.has(key)
       || key === kb.moveLeft
@@ -311,6 +330,30 @@ export class GameRuntime {
   };
 
   private syncBossAudio(): void {
+    // Ascending chime whenever a new pre-boss wave starts
+    const seq = this.state.waveBannerSeq ?? 0;
+    if (seq !== this.lastWaveBannerSeq) {
+      this.lastWaveBannerSeq = seq;
+      this.audio.playWaveAdvance();
+    }
+    // Trigger bespoke 3-act boss intro cue exactly once when bossIntro starts
+    if (this.state.bossIntro) {
+      if (!this.bossIntroAudioPlayed) {
+        this.bossIntroAudioPlayed = true;
+        this.audio.playBossIntro(this.state.bossIntro.bossId);
+      }
+      return;
+    }
+    this.bossIntroAudioPlayed = false;
+    // Trigger bespoke 3-act boss defeat sound exactly once when bossDeath starts
+    if (this.state.bossDeath) {
+      if (!this.bossDeathAudioPlayed) {
+        this.bossDeathAudioPlayed = true;
+        this.audio.playBossDeath(this.state.bossDeath.bossId);
+      }
+      return;
+    }
+    this.bossDeathAudioPlayed = false;
     const boss = this.state.enemies.find((enemy) => enemy.kind === 'boss' && enemy.bossId === 'samurai' && !enemy.dead);
     const phase = boss?.bossPhase ?? 1;
     if (phase === 2 && this.previousSamuraiPhase === 1) this.audio.bossRoar();
@@ -324,12 +367,21 @@ export class GameRuntime {
     this.previousSamuraiAttack = attack;
   }
 
+  setGraphicsSettings(next: GraphicsSettings): void {
+    this.graphics = next;
+    if (!next.showFps) {
+      this.fpsFrames = 0;
+      this.fpsWindowStart = 0;
+    }
+    this.syncCanvasResolution();
+  }
+
   private syncCanvasResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // Match backing bitmap to rendered CSS size * DPR (clamped 960x540 .. 2560x1440)
-    // so sprites, bosses, and text stay crisp on large and HiDPI displays.
-    const targetW = Math.round(Math.min(2560, Math.max(GAME_WIDTH, (rect.width || GAME_WIDTH) * dpr)));
+    const dpr = Math.min(window.devicePixelRatio || 1, this.graphics.dprCap);
+    // Match backing bitmap to rendered CSS size * DPR * renderScale (clamped 640x360 .. 2560x1440)
+    const rawW = (rect.width || GAME_WIDTH) * dpr * this.graphics.renderScale;
+    const targetW = Math.round(Math.min(2560, Math.max(640, rawW)));
     const targetH = Math.round(targetW * (GAME_HEIGHT / GAME_WIDTH));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
@@ -359,12 +411,25 @@ export class GameRuntime {
     this.lastTime = timestamp;
     if (!this.state.paused && !this.state.over) {
       updateGame(this.state, dt, this.input);
-      this.syncBackdropParticles(false);
-      this.backdropParticles.update(dt);
+      if (this.graphics.ambientParticles !== 'off') {
+        this.syncBackdropParticles(false);
+        this.backdropParticles.update(dt);
+      }
     }
     this.syncBossAudio();
     this.syncCanvasResolution();
-    drawGame(this.context, this.state, this.assets, this.backdropParticles);
+    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+
+    if (this.graphics.showFps && this.callbacks.onFps) {
+      if (this.fpsWindowStart === 0) this.fpsWindowStart = timestamp;
+      this.fpsFrames += 1;
+      const elapsed = timestamp - this.fpsWindowStart;
+      if (elapsed >= 500) {
+        this.callbacks.onFps(Math.round((this.fpsFrames * 1000) / elapsed));
+        this.fpsFrames = 0;
+        this.fpsWindowStart = timestamp;
+      }
+    }
 
     if (this.state.player.hp < this.previousHp) this.audio.hurt();
     this.previousHp = this.state.player.hp;

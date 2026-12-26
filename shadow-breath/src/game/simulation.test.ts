@@ -231,7 +231,12 @@ describe('stage boss encounters', () => {
     expect(state.chapter).toBe(1);
     damageEnemy(state, boss, 10000);
     step(state, 0.1);
+    // Boss death cinematic holds Stage Clear until the 2.65s sequence finishes.
+    expect(state.bossDeath).toBeTruthy();
+    expect(state.stageCleared).toBe(false);
+    for (let i = 0; i < 155; i += 1) step(state, 0.03);
     // Stage-clear freeze: the results screen shows before advancing.
+    expect(state.bossDeath).toBeNull();
     expect(state.stageCleared).toBe(true);
     expect(state.chapter).toBe(1);
     advanceStage(state);
@@ -783,6 +788,10 @@ describe('mode progression and results', () => {
     expect(state.chapter).toBe(1);
     damageEnemy(state, boss, 100000);
     step(state, 0.1);
+    expect(state.bossDeath).toBeTruthy();
+    expect(state.stageCleared).toBe(false);
+    for (let i = 0; i < 155; i += 1) step(state, 0.03);
+    expect(state.bossDeath).toBeNull();
     expect(state.stageCleared).toBe(true);
     expect(state.chapter).toBe(1);
     advanceStage(state);
@@ -1323,6 +1332,9 @@ describe('run statistics (results screen)', () => {
     state.player.facing = 1;
     damageEnemy(state, boss, 100000);
     step(state, 0.1);
+    expect(state.bossDeath).toBeTruthy();
+    expect(state.stageCleared).toBe(false);
+    for (let i = 0; i < 155; i += 1) step(state, 0.03);
     expect(state.stageCleared).toBe(true);
     expect(state.chapter).toBe(1);
     expect(state.stats.bossesSlain).toBe(1);

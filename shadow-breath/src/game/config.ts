@@ -1674,6 +1674,110 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   overlord: DEMON_ATLASES.overlord,
 };
 
+/** Total duration of the cinematic boss intro staging sequence before combat resumes. */
+export const BOSS_INTRO_DURATION = 3.1;
+export const BOSS_INTRO_ARRIVE_AT = 0.85;
+export const BOSS_INTRO_FIGHT_AT = 2.2;
+
+export type BossIntroArrival = 'slam' | 'erupt' | 'dive' | 'descend' | 'mist' | 'emerge';
+
+export interface BossIntroSpec {
+  arrival: BossIntroArrival;
+  primaryColor: string;
+  secondaryColor: string;
+  kanji: string;
+}
+
+export const BOSS_INTRO_SPECS: Record<BossId, BossIntroSpec> = {
+  samurai: { arrival: 'slam', primaryColor: '#ef4444', secondaryColor: '#fde047', kanji: '鬼将' },
+  inferno: { arrival: 'erupt', primaryColor: '#ff6d00', secondaryColor: '#fff3b0', kanji: '阿修羅' },
+  dragononi: { arrival: 'dive', primaryColor: '#a78bfa', secondaryColor: '#f472b6', kanji: '竜鬼' },
+  demongod: { arrival: 'descend', primaryColor: '#e11d48', secondaryColor: '#fda4af', kanji: '魔神' },
+  kitsune: { arrival: 'mist', primaryColor: '#7dd3fc', secondaryColor: '#fb7185', kanji: '九尾' },
+  arachnid: { arrival: 'emerge', primaryColor: '#d946ef', secondaryColor: '#fda4af', kanji: '蜘蛛姫' },
+  overlord: { arrival: 'slam', primaryColor: '#ef4444', secondaryColor: '#fde047', kanji: '魔王' },
+};
+
+/** Total duration of the cinematic boss death scene before Stage Clear / next wave. */
+export const BOSS_DEATH_DURATION = 3.95;
+
+export interface BossDeathSpriteSpec {
+  asset: string;
+  file: string;
+  width: number;
+  height: number;
+  primaryColor: string;
+  secondaryColor: string;
+  kanji: string;
+}
+
+/** Dedicated transparent 512×512 kneeling/defeat death sprites for all 6 bosses. */
+export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
+  samurai: {
+    asset: 'boss1SamuraiDeath',
+    file: 'boss-1-samurai-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#ef4444',
+    secondaryColor: '#fde047',
+    kanji: '討伐',
+  },
+  inferno: {
+    asset: 'boss2AsuraDeath',
+    file: 'boss-2-asura-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#ff6d00',
+    secondaryColor: '#fff3b0',
+    kanji: '業火鎮',
+  },
+  dragononi: {
+    asset: 'boss3DragonOniDeath',
+    file: 'boss-3-dragon-oni-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#c084fc',
+    secondaryColor: '#f472b6',
+    kanji: '竜堕',
+  },
+  demongod: {
+    asset: 'boss4DemonGodDeath',
+    file: 'boss-4-demon-god-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#e11d48',
+    secondaryColor: '#fda4af',
+    kanji: '蝕滅',
+  },
+  kitsune: {
+    asset: 'boss5KitsuneDeath',
+    file: 'boss-5-kitsune-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#7dd3fc',
+    secondaryColor: '#fb7185',
+    kanji: '狐散',
+  },
+  arachnid: {
+    asset: 'boss6ArachnidDeath',
+    file: 'boss-6-arachnid-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#e879f9',
+    secondaryColor: '#fda4af',
+    kanji: '蜘蛛砕',
+  },
+  overlord: {
+    asset: 'boss1SamuraiDeath',
+    file: 'boss-1-samurai-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#ef4444',
+    secondaryColor: '#fde047',
+    kanji: '討伐',
+  },
+};
+
 /**
  * Six story stages. Only the first two pairs have been supplied so far; the other
  * entries deliberately retain the original art until their replacements arrive.
