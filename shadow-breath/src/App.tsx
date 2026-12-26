@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { BattleScreen } from './components/BattleScreen';
-import { LoadingScreen } from './components/LoadingScreen';
+import { TitleScreen } from './components/TitleScreen';
 import { MainMenu } from './components/MainMenu';
 import { AssetLibrary } from './game/assets';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
@@ -9,7 +9,7 @@ import { loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
-  const [screen, setScreen] = useState<'menu' | 'battle'>('menu');
+  const [screen, setScreen] = useState<'title' | 'menu' | 'battle' | 'credits'>('title');
   const [assetNotice, setAssetNotice] = useState('');
   const [allArtReady, setAllArtReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -93,7 +93,15 @@ export default function App() {
     audio.setMuted(next.muted);
   }, [audio]);
 
+  const openMenu = useCallback((mode?: GameMode) => {
+    if (mode) updateSave({ mode });
+    audio.startMusic();
+    audio.click();
+    setScreen('menu');
+  }, [audio, updateSave]);
+
   const start = useCallback(() => {
+    audio.startMusic();
     audio.click();
     setScreen('battle');
   }, [audio]);
@@ -104,17 +112,19 @@ export default function App() {
   }, [audio]);
 
   return (
-    <div id="app">
-      <header className="topbar">
+    <div id="app" className={`app-screen-${screen}`}>
+      {screen !== 'title' && screen !== 'credits' && <header className="topbar">
         <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>
         <button id="muteBtn" className="icon-btn" type="button" aria-label="Toggle sound" onClick={toggleMute}>{save.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
-      </header>
+      </header>}
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
-        {screen === 'menu' && !allArtReady ? (
-          <LoadingScreen progress={loadProgress} char={save.char} assets={assets} />
+        {screen === 'title' ? (
+          <TitleScreen save={save} loading={!allArtReady} progress={loadProgress} onNewGame={() => openMenu('story')} onContinue={() => openMenu(save.mode)} onSurvival={() => openMenu('survival')} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} />
         ) : screen === 'menu' ? (
           <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
+        ) : screen === 'credits' ? (
+          <section className="credits-screen"><div className="title-eyebrow">THE MAKING OF THE FRONTIER</div><h1>Credits</h1><p>Shadow Breath: Demon Hunter</p><p>Created as an original indie game project.</p><button className="title-primary" onClick={() => setScreen('title')}>BACK TO TITLE</button></section>
         ) : (
           <BattleScreen
             char={save.char}
