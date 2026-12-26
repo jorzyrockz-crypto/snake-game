@@ -701,6 +701,22 @@
   z-index: var(--z-pause-desktop);
 }
 
+.canvas-shell:fullscreen .stage-loading,
+.canvas-shell:-webkit-full-screen .stage-loading,
+.canvas-shell.is-pseudo-fullscreen .stage-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.canvas-shell:fullscreen .results-overlay,
+.canvas-shell:-webkit-full-screen .results-overlay,
+.canvas-shell.is-pseudo-fullscreen .results-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+
 /* 8. Final visual gap pass: edge-to-edge frame, medallion portrait, overlapping keycaps, circular ult & pseudo-fullscreen */
 body.pseudo-fullscreen-active {
   overflow: hidden;
