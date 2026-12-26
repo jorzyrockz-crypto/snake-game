@@ -15,6 +15,7 @@ import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
 import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
+import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
 import { loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
@@ -189,6 +190,13 @@ export default function App() {
   }, [updateSave]);
 
   const openTouchLayoutEditor = useCallback(() => {
+    // Automatically enable Touch Overlay so the live panel & buttons appear right away
+    setSave((current) => {
+      if (current.touchOverlay !== 'off') return current;
+      const next = { ...current, touchOverlay: 'on' as TouchOverlayMode };
+      persistSave(next);
+      return next;
+    });
     setEditingTouchLayout(true);
   }, []);
 
@@ -215,6 +223,8 @@ export default function App() {
   }, [audio, music]);
 
   const runEnded = useCallback((result: RunResult) => {
+    // Training Dojo is a sandbox — never overwrite any records
+    if (result.mode === 'training') return;
     setSave((current) => {
       if (result.mode === 'survival') {
         const nextBestScore = Math.max(current.survivalBestScore, result.score);
@@ -227,6 +237,22 @@ export default function App() {
           survivalBestScore: nextBestScore,
           survivalBestWave: nextBestWave,
         };
+        persistSave(next);
+        return next;
+      }
+      if (result.mode === 'bossRush') {
+        if (!result.victory) return current;
+        const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
+        const prev = current.bossRushBestTime ?? 0;
+        if (prev > 0 && sec >= prev) return current;
+        const next = { ...current, bossRushBestTime: sec };
+        persistSave(next);
+        return next;
+      }
+      if (result.mode === 'lanternDefense') {
+        const prevWave = current.lanternBestWave ?? 0;
+        if (result.stage <= prevWave) return current;
+        const next = { ...current, lanternBestWave: result.stage };
         persistSave(next);
         return next;
       }
@@ -280,8 +306,31 @@ export default function App() {
       ? 'is-battle-full'
       : `app-screen-${screen}`;
 
+  useEffect(() => {
+    if (!editingTouchLayout) return;
+    const onBack = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setSelectedTouchButton(null);
+      setEditingTouchLayout(false);
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+    return () => window.removeEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+  }, [editingTouchLayout]);
+
+  const handleFallbackInAppBack = useCallback(() => {
+    if (editingTouchLayout) {
+      setEditingTouchLayout(false);
+      return;
+    }
+    if (screen === 'credits' || screen === 'menu') {
+      goHome();
+    }
+  }, [editingTouchLayout, goHome, screen]);
+
   return (
     <div id="app" className={appClassName} data-gfx-preset={save.graphics.preset}>
+      <TouchSafeguardHost screen={screen} onFallbackBack={handleFallbackInAppBack} />
       {!hideOuterChrome && (
         <header className="topbar">
           <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>

@@ -1,0 +1,166 @@
+/* ============================================================================
+   Mobile / Android Chrome Native-App Touch Safeguards
+   - Overrides Chrome long-press context menu, callout, highlight & image drag
+   - Blocks pull-to-refresh and native horizontal swipe-back / swipe-to-close
+   - Styles the in-app edge swipe-back indicator pill
+   ============================================================================ */
+
+html,
+body {
+  overscroll-behavior: none !important;
+  overscroll-behavior-x: none !important;
+  overscroll-behavior-y: none !important;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#root {
+  overscroll-behavior: none !important;
+  overscroll-behavior-y: none !important;
+}
+
+/* Re-enable normal text selection strictly inside real editable controls */
+input:not([type="range"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]),
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Kill tap flash box, text highlight, and ghost image dragging across UI */
+#app,
+#app *,
+#app *::before,
+#app *::after {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+#app img,
+#app canvas,
+#app svg,
+#app a,
+#app button {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Fullscreen battle & spotlight shells strictly lock overscroll */
+#app.is-battle-full,
+#app.is-spotlight-full,
+.title-screen,
+.credits-screen,
+.loading-screen {
+  overscroll-behavior: none;
+}
+
+/* Subtle editorial in-app swipe-back indicator pill (left edge) */
+.swipe-back-indicator {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 62px;
+  margin-top: -31px;
+  border-radius: 0 999px 999px 0;
+  border: 1px solid rgba(253, 230, 138, 0.35);
+  border-left: none;
+  background: rgba(8, 13, 24, 0.86);
+  color: rgba(248, 250, 252, 0.72);
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-110%);
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.swipe-back-indicator.is-armed {
+  border-color: rgba(253, 230, 138, 0.88);
+  background: rgba(212, 168, 87, 0.28);
+  color: #fffbeb;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(253, 230, 138, 0.35);
+}
+
+/* ============================================================================
+   Unified Editorial Scrollbars
+   - Desktop: ultra-slim warm-gold hairline thumb on a transparent track
+   - Touch / Android / mobile: hidden native-app scrollbars (scroll still works)
+   ============================================================================ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(253, 230, 138, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(253, 230, 138, 0.26) 0%,
+    rgba(212, 168, 87, 0.16) 100%
+  );
+  border: 1px solid rgba(5, 8, 15, 0.35);
+  background-clip: padding-box;
+  transition: background 0.18s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(253, 230, 138, 0.56) 0%,
+    rgba(212, 168, 87, 0.38) 100%
+  );
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: rgba(253, 230, 138, 0.68);
+}
+
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}

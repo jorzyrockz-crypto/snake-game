@@ -472,6 +472,47 @@
   transform: translate(var(--bx, 0px), var(--by, 0px)) scale(calc(var(--bs, 1) * 0.92));
 }
 
+.battle-screen .touch-controls .utility-btn.touch-medallion.has-custom-icon,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion.has-custom-icon {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(253, 230, 138, 0.72);
+  background: #070b14;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58);
+}
+
+.battle-screen .touch-controls .utility-btn.touch-medallion.has-custom-icon .touch-medallion-label,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion.has-custom-icon .touch-medallion-label {
+  bottom: 4px;
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+}
+
+.battle-screen .touch-controls .utility-btn.touch-medallion.has-custom-icon .cd-text,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion.has-custom-icon .cd-text {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 900;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+  pointer-events: none;
+}
+
+.battle-screen .touch-controls .utility-btn.touch-medallion.has-custom-icon .cd-text:empty,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion.has-custom-icon .cd-text:empty {
+  display: none;
+}
+
 .utility-glyph {
   font-size: 13px;
   line-height: 1;
@@ -567,7 +608,7 @@
 .touch-layout-preview-modal {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: 10050;
   display: grid;
   place-items: center;
 }
@@ -582,14 +623,12 @@
 
 .touch-preview-stage {
   position: relative;
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
-  border: 1px solid rgba(212, 168, 87, 0.35);
-  border-radius: 12px;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72);
 }
 
 .touch-editor-bar {

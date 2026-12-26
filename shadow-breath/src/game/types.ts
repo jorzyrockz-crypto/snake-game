@@ -1,5 +1,5 @@
 export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
-export type GameMode = 'story' | 'survival';
+export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
 export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'overlord';
@@ -510,6 +510,23 @@ export interface BossDeathState {
   shatterTriggered: boolean;
 }
 
+export type EnemyProjectileStyle = 'talisman' | 'orb' | 'bolt' | 'wisp' | 'venom';
+
+export interface EnemyProjectile {
+  id: number;
+  x: number;
+  lane: number;
+  vx: number;
+  damage: number;
+  radius: number;
+  color: string;
+  coreColor: string;
+  style: EnemyProjectileStyle;
+  life: number;
+  maxLife: number;
+  minionId: MinionId;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -552,6 +569,8 @@ export interface GameState {
   hardWaveMode?: boolean;
   shake: number;
   hitStop: number;
+  /** Horizontal side-scrolling camera offset in world units (`0` centers the [0, GAME_WIDTH] boss arena). */
+  cameraX?: number;
   banner: string;
   bannerSub: string;
   bannerTime: number;
@@ -565,6 +584,16 @@ export interface GameState {
   pet: PetState | null;
   /** Additive attack & defeat VFX bursts for boss-clan minions. */
   minionVfxBursts?: MinionVfxBurst[];
+  /** Travelling dodgeable projectiles fired by ranged caster minions. */
+  enemyProjectiles?: EnemyProjectile[];
+  /** Spirit Lantern objective state used in Lantern Defense mode. */
+  lanternHp?: number;
+  lanternMaxHp?: number;
+  lanternFlash?: number;
+  /** Training Dojo sandbox toggles. */
+  dojoInfiniteEnergy?: boolean;
+  dojoFastCooldowns?: boolean;
+  dojoBossIndex?: number;
 }
 
 export interface DecoyState {
@@ -657,6 +686,10 @@ export interface SaveData {
   best: number;
   survivalBestScore: number;
   survivalBestWave: number;
+  /** Fastest total Boss Rush clear time in seconds (0 = not cleared yet). */
+  bossRushBestTime?: number;
+  /** Highest wave reached in Lantern Defense mode. */
+  lanternBestWave?: number;
   char: CharacterId;
   mode: GameMode;
   muted: boolean;

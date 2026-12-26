@@ -10,6 +10,7 @@ import {
   ARACHNID_BOSS_ATLASES,
   ATLASES,
   BACKGROUNDS,
+  LANTERN_SHRINE_BACKGROUND,
   SURVIVAL_BACKGROUNDS,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
@@ -172,10 +173,16 @@ export class AssetLibrary {
     // Register all story & survival backdrops up front
     const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
     const demonKeys = Object.values(DEMON_ATLASES).map((a) => register(a.asset, a.file, a.width, a.height));
-    // Ensure every declared backdrop (including legacy forest) is registered
+    // Ensure every declared backdrop (including legacy forest & Lantern Defense) is registered
     for (const bg of Object.values(BACKGROUNDS)) {
       register(bg.asset, bg.file, bg.width, bg.height);
     }
+    register(
+      LANTERN_SHRINE_BACKGROUND.asset,
+      LANTERN_SHRINE_BACKGROUND.file,
+      LANTERN_SHRINE_BACKGROUND.width,
+      LANTERN_SHRINE_BACKGROUND.height,
+    );
 
     // Register all bosses, boss skills, and clan minions matched to their actual stage backdrop
     const bossWaves: string[][] = BOSS_ORDER.map((bossId, idx) => {
@@ -224,9 +231,12 @@ export class AssetLibrary {
       this.backgroundWaves.push(stage1Wave, waveHeroVfx, ...bossWaves.slice(1));
     }
 
-    // Ensure forest + any remaining survival backdrops are queued at the end (desktop only)
-    const extraBackdrops = [BACKGROUNDS.forest.asset, ...survivalBgKeys.slice(BOSS_ORDER.length)]
-      .filter((key) => !this.bootKeys.includes(key));
+    // Ensure forest + Lantern Defense + any remaining survival backdrops are queued at the end (desktop only)
+    const extraBackdrops = [
+      BACKGROUNDS.forest.asset,
+      LANTERN_SHRINE_BACKGROUND.asset,
+      ...survivalBgKeys.slice(BOSS_ORDER.length),
+    ].filter((key) => !this.bootKeys.includes(key));
     if (!this.lowMemory && extraBackdrops.length) {
       this.backgroundWaves.push([...new Set(extraBackdrops)]);
     }

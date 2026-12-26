@@ -9,6 +9,7 @@ import {
   MINION_ATLASES,
   MINION_CONFIGS,
   MINION_VFX_ATLASES,
+  RANGED_MINION_SPECS,
   SAMURAI_BOSS_SIZE,
   bossForStage,
   pickMinionForStage,
@@ -122,5 +123,48 @@ describe('Boss-clan minion wiring (Sets 1–3)', () => {
     killEnemy(state, leftover);
     advanceStage(state);
     expect(state.minionVfxBursts).toHaveLength(0);
+  });
+
+  it('gives each boss clan one ranged caster minion that fires dodgeable projectiles', () => {
+    const casters = Object.keys(RANGED_MINION_SPECS);
+    expect(casters).toHaveLength(6);
+
+    const state = createGameState('yuki', 'story', 'normal', false, 1);
+    const enemy = spawnEnemy(state);
+    enemy.minionId = 'shrineAcolyte';
+    enemy.x = state.player.x + 260;
+    enemy.lane = state.player.lane;
+    enemy.state = 'chase';
+    enemy.attackCd = 0;
+
+    // Caster winds up from range (well outside 54px melee) and launches a projectile
+    for (let i = 0; i < 30; i += 1) {
+      updateGame(state, 0.03, NO_INPUT);
+      if ((state.enemyProjectiles?.length ?? 0) > 0) break;
+    }
+    expect(state.enemyProjectiles?.length).toBeGreaterThan(0);
+    const proj = state.enemyProjectiles![0];
+    expect(proj.vx).toBeLessThan(0);
+
+    // Jumping over the projectile cleanly avoids damage
+    const hpBeforeJump = state.player.hp;
+    proj.x = state.player.x;
+    proj.lane = state.player.lane;
+    state.player.jump = 70;
+    updateGame(state, 0.016, NO_INPUT);
+    expect(state.player.hp).toBe(hpBeforeJump);
+
+    // Dash i-frames cleanly pass through without taking damage
+    proj.x = state.player.x;
+    state.player.jump = 0;
+    state.player.inv = 0.25;
+    updateGame(state, 0.016, NO_INPUT);
+    expect(state.player.hp).toBe(hpBeforeJump);
+
+    // Standing unshielded takes damage and consumes the projectile
+    proj.x = state.player.x;
+    state.player.inv = 0;
+    updateGame(state, 0.016, NO_INPUT);
+    expect(state.player.hp).toBeLessThan(hpBeforeJump);
   });
 });
