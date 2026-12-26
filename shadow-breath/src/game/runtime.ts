@@ -68,6 +68,7 @@ export class GameRuntime {
   private lastWaveBannerSeq = 0;
   private currentBackdropBoss: BossId;
   private resultSent = false;
+  private stageClearedHudSent = false;
   private disposed = false;
 
   constructor(
@@ -484,7 +485,19 @@ export class GameRuntime {
 
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
+    try {
+      this.tick(timestamp);
+    } catch (error) {
+      // A single bad frame (e.g. a renderer edge case) must never freeze the
+      // game: log it and keep the loop alive for the next frame.
+      console.error('Shadow Breath: frame error recovered', error);
+    }
+    if (!this.disposed) {
+      this.animationFrame = requestAnimationFrame(this.frame);
+    }
+  };
 
+  private tick(timestamp: number): void {
     if (this.state.paused) {
       // Strictly freeze simulation, audio, particles, shake & redraws while paused.
       // Only repaint once on entering pause or when the canvas viewport resizes.
@@ -511,7 +524,14 @@ export class GameRuntime {
         drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
         this.state.shake = savedShake;
       }
-      this.animationFrame = requestAnimationFrame(this.frame);
+      // Stage-clear pauses the sim from inside updateGame(); this paused loop
+      // never reaches the throttled HUD send below, so deliver the cleared
+      // snapshot here or the results screen would never appear (softlock).
+      if (this.state.stageCleared && !this.stageClearedHudSent) {
+        this.stageClearedHudSent = true;
+        this.lastHud = timestamp;
+        this.callbacks.onHud(hudForState(this.state));
+      }
       return;
     }
 
@@ -525,6 +545,9 @@ export class GameRuntime {
         this.backdropParticles.update(dt);
       }
       this.syncBossAudio();
+    }
+    if (!this.state.stageCleared) {
+      this.stageClearedHudSent = false;
     }
     this.syncCanvasResolution();
     const vt = this.viewportTransform;
@@ -560,12 +583,18 @@ export class GameRuntime {
       this.resultSent = true;
       this.callbacks.onResult(resultForState(this.state));
     }
-    if (timestamp - this.lastHud > 100) {
+    // Deliver the stage-cleared snapshot on the very frame it happens: the
+    // sim pauses itself there, so waiting for the throttled send below could
+    // strand the run on a frozen frame with no results screen.
+    if (this.state.stageCleared && !this.stageClearedHudSent) {
+      this.stageClearedHudSent = true;
+      this.lastHud = timestamp;
+      this.callbacks.onHud(hudForState(this.state));
+    } else if (timestamp - this.lastHud > 100) {
       this.callbacks.onHud(hudForState(this.state));
       this.lastHud = timestamp;
     }
-    this.animationFrame = requestAnimationFrame(this.frame);
-  };
+  }
 }
 
 export { finishRun };
