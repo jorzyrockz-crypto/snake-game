@@ -210,11 +210,14 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const wispStamps = createWispStamps();
-    const pool: TitleParticle[] = [];
     const scale = mode === 'low' ? 0.45 : 1;
-    for (const spec of POOL_SPECS) {
-      const target = Math.max(1, Math.round(spec.count * scale));
-      for (let i = 0; i < target; i += 1) {
+    const scaledSpecs = POOL_SPECS.map((spec) => ({
+      kind: spec.kind,
+      count: Math.max(1, Math.round(spec.count * scale)),
+    }));
+    const pool: TitleParticle[] = [];
+    for (const spec of scaledSpecs) {
+      for (let i = 0; i < spec.count; i += 1) {
         pool.push(createEmptyParticle());
       }
     }
@@ -237,7 +240,7 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
 
       if (!initialized) {
         let idx = 0;
-        for (const spec of POOL_SPECS) {
+        for (const spec of scaledSpecs) {
           for (let i = 0; i < spec.count; i += 1, idx += 1) {
             resetParticle(pool[idx], spec.kind, width, height, true);
           }
