@@ -66,6 +66,20 @@ export default function App() {
 
   const runEnded = useCallback((result: RunResult) => {
     setSave((current) => {
+      if (result.mode === 'survival') {
+        const nextBestScore = Math.max(current.survivalBestScore, result.score);
+        const nextBestWave = Math.max(current.survivalBestWave, result.stage);
+        if (nextBestScore === current.survivalBestScore && nextBestWave === current.survivalBestWave) {
+          return current;
+        }
+        const next = {
+          ...current,
+          survivalBestScore: nextBestScore,
+          survivalBestWave: nextBestWave,
+        };
+        persistSave(next);
+        return next;
+      }
       if (result.score <= current.best) return current;
       const next = { ...current, best: result.score };
       persistSave(next);
@@ -108,6 +122,8 @@ export default function App() {
             assets={assets}
             audio={audio}
             muted={save.muted}
+            survivalBestScore={save.survivalBestScore}
+            survivalBestWave={save.survivalBestWave}
             onToggleMute={toggleMute}
             onExit={exit}
             onRunEnd={runEnded}

@@ -283,6 +283,7 @@ export function hudForState(state: GameState): HudSnapshot {
     kills: state.kills,
     goal: goalForState(state),
     score: state.score,
+    elapsed: state.elapsed,
   };
 }
 
@@ -291,6 +292,7 @@ export function resultForState(state: GameState): RunResult {
     score: state.score,
     kills: state.kills,
     level: state.player.level,
+    stage: stageForState(state),
     victory: state.victory,
     mode: state.mode,
     stats: { ...state.stats },
@@ -4391,7 +4393,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     kind = 'boss';
     state.bossSpawned = true;
   } else {
-    const pool = demonPoolForStage(stage);
+    const pool = demonPoolForStage(stage, state.mode);
     const roll = Math.random();
     if (roll < 0.25 && pool.includes('fast')) kind = 'fast';
     else if (roll < 0.43 && pool.includes('armored')) kind = 'armored';
@@ -4432,9 +4434,11 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     stun: 0,
     dead: false,
   };
-  if (kind === 'boss' && isStage1Tuned(state)) {
-    enemy.hp = STAGE_1_TUNING.bossHp;
-    enemy.maxHp = STAGE_1_TUNING.bossHp;
+  const survivalBossScale = state.mode === 'survival' ? 1 + Math.floor((stage - 1) / 6) * 0.25 : 1;
+  if (kind === 'boss' && (isStage1Tuned(state) || (state.mode === 'survival' && bossId === 'samurai'))) {
+    const hp = Math.round(STAGE_1_TUNING.bossHp * survivalBossScale);
+    enemy.hp = hp;
+    enemy.maxHp = hp;
   }
   if (bossId === 'samurai') {
     enemy.bossPhase = 1;
@@ -4449,9 +4453,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossUltimateUsed = false;
     enemy.bossStance = 'vanguard';
     enemy.speed = 54;
-    if (isAsuraTuned(state)) {
-      enemy.hp = ASURA_STORY_HP;
-      enemy.maxHp = ASURA_STORY_HP;
+    if (isAsuraTuned(state) || state.mode === 'survival') {
+      const hp = Math.round(ASURA_STORY_HP * survivalBossScale);
+      enemy.hp = hp;
+      enemy.maxHp = hp;
     }
   }
   if (bossId === 'dragononi') {
@@ -4460,9 +4465,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 58;
-    if (isDragonOniTuned(state)) {
-      enemy.hp = DRAGON_ONI_STORY_HP;
-      enemy.maxHp = DRAGON_ONI_STORY_HP;
+    if (isDragonOniTuned(state) || state.mode === 'survival') {
+      const hp = Math.round(DRAGON_ONI_STORY_HP * survivalBossScale);
+      enemy.hp = hp;
+      enemy.maxHp = hp;
     }
   }
   if (bossId === 'demongod') {
@@ -4472,9 +4478,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossUltimateUsed = false;
     enemy.bossStance = 'vanguard';
     enemy.speed = 52;
-    if (isDemonGodTuned(state)) {
-      enemy.hp = DEMON_GOD_STORY_HP;
-      enemy.maxHp = DEMON_GOD_STORY_HP;
+    if (isDemonGodTuned(state) || state.mode === 'survival') {
+      const hp = Math.round(DEMON_GOD_STORY_HP * survivalBossScale);
+      enemy.hp = hp;
+      enemy.maxHp = hp;
     }
   }
   if (bossId === 'kitsune') {
@@ -4483,9 +4490,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 88; // fastest boss in the roster (SB_B05 modelled 95) — she lives on the glide
-    if (isKitsuneTuned(state)) {
-      enemy.hp = KITSUNE_STORY_HP;
-      enemy.maxHp = KITSUNE_STORY_HP;
+    if (isKitsuneTuned(state) || state.mode === 'survival') {
+      const hp = Math.round(KITSUNE_STORY_HP * survivalBossScale);
+      enemy.hp = hp;
+      enemy.maxHp = hp;
     }
   }
   if (bossId === 'arachnid') {
@@ -4494,9 +4502,10 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 74; // relentless skittering rushdown pressure
-    if (isArachnidTuned(state)) {
-      enemy.hp = ARACHNID_STORY_HP;
-      enemy.maxHp = ARACHNID_STORY_HP;
+    if (isArachnidTuned(state) || state.mode === 'survival') {
+      const hp = Math.round(ARACHNID_STORY_HP * survivalBossScale);
+      enemy.hp = hp;
+      enemy.maxHp = hp;
     }
   }
   state.nextEnemyId += 1;
@@ -4755,8 +4764,25 @@ function checkProgress(state: GameState): void {
     finishRun(state, true);
     return;
   }
-  // Stage cleared: freeze the sim and let the results screen report this
-  // stage's stats before advanceStage() moves on to the next one.
+  // Endless Survival transitions seamlessly into the next wave without pausing
+  // into a ResultsScreen or resetting cumulative run stats.
+  if (state.mode === 'survival') {
+    const waveBonus = 250 * state.wave;
+    state.score += waveBonus;
+    state.wave += 1;
+    state.bossHazards = [];
+    state.bossSpawned = false;
+    state.bossDefeated = false;
+    state.spawnIn = 1.6;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 30);
+    state.player.webSnareTimer = 0;
+    state.banner = `Wave ${state.wave}`;
+    state.bannerSub = `${stageContentFor(state.wave).name} · +30 HP · +${waveBonus.toLocaleString()} bonus`;
+    state.bannerTime = 2.6;
+    return;
+  }
+  // Story stage cleared: freeze the sim and let the results screen report this
+  // stage's stats before advanceStage() moves on to the next chapter.
   state.bossHazards = [];
   state.stageCleared = true;
   state.paused = true;
@@ -4979,8 +5005,17 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   // 2.0s interval) so the fight stays in the calibrated difficulty band.
   const bossAlive = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
   const throttledAdds = isStage1Tuned(state) && bossAlive;
-  const cap = throttledAdds ? STAGE_1_TUNING.bossAliveSpawnCap : Math.min(8, 3 + Math.floor(stage / 2));
-  const spawnInterval = throttledAdds ? STAGE_1_TUNING.bossAliveSpawnInterval : Math.max(0.48, 1.45 - stage * 0.07);
+  const isSurvival = state.mode === 'survival';
+  const cap = throttledAdds
+    ? STAGE_1_TUNING.bossAliveSpawnCap
+    : isSurvival
+      ? Math.min(8, 3 + Math.floor(stage * 0.7))
+      : Math.min(8, 3 + Math.floor(stage / 2));
+  const spawnInterval = throttledAdds
+    ? STAGE_1_TUNING.bossAliveSpawnInterval
+    : isSurvival
+      ? Math.max(0.45, 1.28 - stage * 0.08)
+      : Math.max(0.48, 1.45 - stage * 0.07);
   const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (state.spawnIn <= 0 && (state.enemies.length < cap || bossDue)) {
     spawnEnemy(state);

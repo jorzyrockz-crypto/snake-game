@@ -1763,8 +1763,15 @@ export const ENEMIES: Record<EnemyKind, {
 };
 
 /** Earlier demon archetypes remain available as later sheets unlock. */
-export function demonPoolForStage(stage: number): EnemyKind[] {
+export function demonPoolForStage(stage: number, mode: GameMode = 'story'): EnemyKind[] {
   const pool: EnemyKind[] = ['demon', 'fast'];
+  if (mode === 'survival') {
+    pool.push('armored');
+    if (stage >= 2) pool.push('winged');
+    if (stage >= 3) pool.push('reaper');
+    if (stage >= 4) pool.push('inferno');
+    return pool;
+  }
   if (stage >= 2) pool.push('armored');
   if (stage >= 4) pool.push('winged');
   if (stage >= 5) pool.push('reaper');

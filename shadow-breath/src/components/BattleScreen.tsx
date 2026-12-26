@@ -18,6 +18,8 @@ interface BattleScreenProps {
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
+  survivalBestScore?: number;
+  survivalBestWave?: number;
   onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
@@ -34,7 +36,18 @@ function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
   return hudForState(createGameState(char, mode));
 }
 
-export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, onExit, onRunEnd }: BattleScreenProps) {
+export function BattleScreen({
+  char,
+  mode,
+  assets,
+  audio,
+  muted,
+  survivalBestScore = 0,
+  survivalBestWave = 0,
+  onToggleMute,
+  onExit,
+  onRunEnd,
+}: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
@@ -130,17 +143,17 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
     };
   }, [assets, audio, char, mode, onRunEnd, showToast]);
 
-  // Stage loading screen: when the simulation advances chapter/wave, pause
-  // and show the next stage's loading screen (see StageLoadingScreen).
+  // Stage loading screen: Story pauses between chapters with the loading
+  // card; Endless Survival transitions seamlessly inside the live arena.
   useEffect(() => {
     const previous = prevStageRef.current;
     prevStageRef.current = snapshot.stage;
-    if (snapshot.stage > previous && !result && !pendingRef.current) {
+    if (mode === 'story' && snapshot.stage > previous && !result && !pendingRef.current) {
       pendingRef.current = true;
       setPendingStage(snapshot.stage);
       runtimeRef.current?.setPaused(true);
     }
-  }, [snapshot.stage, result]);
+  }, [mode, snapshot.stage, result]);
 
   // Prefetch (decode) the next stage's art while this stage's boss is alive,
   // so the transition screen is usually ready the moment the boss falls.
@@ -211,6 +224,7 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
             onToggleFullscreen={() => { void toggleFullscreen(); }}
             onPause={() => runtimeRef.current?.togglePause()}
             onRestoreFocus={restoreCanvasFocus}
+            survivalBestWave={survivalBestWave}
           />
         )}
         {touchMode && (
@@ -256,6 +270,8 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
             assets={assets}
             onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
             onReplay={replayStage}
+            survivalBestScore={survivalBestScore}
+            survivalBestWave={survivalBestWave}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (

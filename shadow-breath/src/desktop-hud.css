@@ -976,3 +976,45 @@ body.pseudo-fullscreen-active {
 .canvas-shell.is-pseudo-fullscreen #pauseOverlay {
   z-index: var(--z-pause-desktop);
 }
+
+/* ── Endless Survival HUD accent ─────────────────────────────────────── */
+.desktop-objective-pill.is-survival .desktop-stage-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fde68a;
+  letter-spacing: 0.08em;
+}
+
+.desktop-survival-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fff7ed;
+  background: linear-gradient(135deg, #b91c1c, #ea580c);
+  box-shadow: 0 0 10px rgba(234, 88, 12, 0.45);
+}
+
+.desktop-survival-clock {
+  font-variant-numeric: tabular-nums;
+  color: #fed7aa;
+  font-weight: 700;
+}
+
+.desktop-survival-best {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(120, 53, 15, 0.35);
+}
+
+.desktop-objective-pill.is-survival .objective-bar > i {
+  background: linear-gradient(90deg, #dc2626, #f97316, #fbbf24);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.55);
+}

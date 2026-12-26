@@ -4,19 +4,35 @@ import type { SaveData } from './game/types';
 export const DEFAULT_SAVE: SaveData = {
   version: 1,
   best: 0,
+  survivalBestScore: 0,
+  survivalBestWave: 0,
   char: 'yuki',
   mode: 'story',
   muted: false,
 };
 
+function nonNegativeNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
 export function loadSave(): SaveData {
   if (typeof localStorage === 'undefined') return { ...DEFAULT_SAVE };
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') as Partial<SaveData>;
+    const char =
+      raw.char === 'ren' ||
+      raw.char === 'zeko' ||
+      raw.char === 'lumi' ||
+      raw.char === 'theo' ||
+      raw.char === 'vexa'
+        ? raw.char
+        : 'yuki';
     return {
       version: 1,
-      best: typeof raw.best === 'number' && Number.isFinite(raw.best) ? Math.max(0, raw.best) : 0,
-      char: raw.char === 'ren' || raw.char === 'zeko' || raw.char === 'lumi' ? raw.char : 'yuki',
+      best: nonNegativeNumber(raw.best),
+      survivalBestScore: nonNegativeNumber(raw.survivalBestScore),
+      survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
+      char,
       mode: raw.mode === 'survival' ? 'survival' : 'story',
       muted: raw.muted === true,
     };

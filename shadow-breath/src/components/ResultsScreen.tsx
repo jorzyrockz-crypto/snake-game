@@ -22,6 +22,8 @@ interface ResultsScreenProps {
   onReturnCamp: () => void;
   onReplay: () => void;
   onNextStage?: () => void;
+  survivalBestScore?: number;
+  survivalBestWave?: number;
 }
 
 function clamp01(value: number): number {
@@ -184,7 +186,7 @@ function RewardAmount({ amount, countTo, prefix, delay }: { amount: string; coun
 
 export function ResultsScreen({
   char, mode, stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, onReturnCamp, onReplay, onNextStage,
+  assets, onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0,
 }: ResultsScreenProps) {
   const character = CHARACTERS[char];
   const stageContent = stageContentFor(stage);
@@ -214,8 +216,17 @@ export function ResultsScreen({
 
   const bossDefeated = stats.bossesSlain > 0;
   const bossTitle = (stageContent.bossTitle ?? 'THE BOSS').toUpperCase();
+  const isNewSurvivalWave = mode === 'survival' && stage > survivalBestWave && stage >= 1;
+  const bestSurvivalLabel = mode === 'survival'
+    ? ` · ${isNewSurvivalWave ? `NEW BEST W${stage}` : `BEST W${Math.max(survivalBestWave, stage)}`}`
+    : '';
+  const bestScoreNote = mode === 'survival' && survivalBestScore > 0
+    ? ` · BEST ${survivalBestScore.toLocaleString()}`
+    : '';
   const subtitle = !victory
-    ? `FALLEN AT ${mode === 'story' ? 'CHAPTER' : 'WAVE'} ${stage} · ${stageContent.name.toUpperCase()}`
+    ? mode === 'survival'
+      ? `ENDLESS SURVIVAL · WAVE ${stage} · ${formatTime(stats.clearTime)}${bestSurvivalLabel}${bestScoreNote}`
+      : `FALLEN AT CHAPTER ${stage} · ${stageContent.name.toUpperCase()}`
     : finalVictory
       ? `CAMPAIGN CLEAR · ${bossTitle} DEFEATED`
       : mode === 'story'

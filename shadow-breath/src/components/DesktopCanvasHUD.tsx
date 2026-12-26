@@ -33,6 +33,14 @@ interface DesktopCanvasHUDProps {
   onToggleFullscreen: () => void;
   onPause: () => void;
   onRestoreFocus: () => void;
+  survivalBestWave?: number;
+}
+
+function formatRunClock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function percent(value: number, total: number): number {
@@ -150,6 +158,7 @@ export function DesktopCanvasHUD({
   onToggleFullscreen,
   onPause,
   onRestoreFocus,
+  survivalBestWave = 0,
 }: DesktopCanvasHUDProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const portraitRef = useRef<HTMLCanvasElement>(null);
@@ -163,6 +172,7 @@ export function DesktopCanvasHUD({
   const xpBarRef = useRef<HTMLDivElement>(null);
   const killsTextRef = useRef<HTMLElement>(null);
   const scoreTextRef = useRef<HTMLElement>(null);
+  const timerTextRef = useRef<HTMLElement>(null);
   const basicHintRef = useRef<HTMLElement>(null);
   const skillSlotRefs = useRef<Partial<Record<SkillId, HTMLButtonElement | null>>>({});
   const skillStatusRefs = useRef<Partial<Record<SkillId, HTMLElement | null>>>({});
@@ -247,6 +257,9 @@ export function DesktopCanvasHUD({
         energyGroupRef.current?.classList.toggle('is-ready', isUltReady);
         if (killsTextRef.current) killsTextRef.current.textContent = `${Math.min(state.kills, goal)} / ${goal}`;
         if (scoreTextRef.current) scoreTextRef.current.textContent = state.score.toLocaleString();
+        if (timerTextRef.current && state.mode === 'survival') {
+          timerTextRef.current.textContent = formatRunClock(state.elapsed);
+        }
         if (basicHintRef.current && state.char === 'zeko') {
           basicHintRef.current.textContent = basicHintFor(state.char, state.player.momentum);
         }
@@ -365,9 +378,18 @@ export function DesktopCanvasHUD({
           </div>
         </div>
 
-        <div className="desktop-objective-pill">
+        <div className={`desktop-objective-pill${snapshot.mode === 'survival' ? ' is-survival' : ''}`}>
           <div className="desktop-stage-kicker">
-            {snapshot.mode === 'story' ? `CHAPTER ${snapshot.stage}` : `WAVE ${snapshot.stage}`} · {stage.name}
+            {snapshot.mode === 'story' ? (
+              <>CHAPTER {snapshot.stage} · {stage.name}</>
+            ) : (
+              <>
+                <span className="desktop-survival-tag">SURVIVAL</span>
+                <span>WAVE {snapshot.stage}</span>
+                <span className="desktop-survival-clock" ref={timerTextRef}>{formatRunClock(snapshot.elapsed)}</span>
+                {survivalBestWave > 0 && <span className="desktop-survival-best">BEST W{survivalBestWave}</span>}
+              </>
+            )}
           </div>
           <div className="desktop-objective-meta">
             <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong>

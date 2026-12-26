@@ -788,18 +788,43 @@ describe('mode progression and results', () => {
     expect(state.chapter).toBe(2);
   });
 
-  it('advances Survival at the wave kill threshold after its boss encounter', () => {
+  it('advances Survival seamlessly into the next wave without pausing into a results screen', () => {
     const state = setup('ren', 'survival');
+    state.player.hp = 40;
     addEnemy(state, 1);
     state.bossSpawned = true;
     state.kills = goalFor('survival', 1) - 1;
+    const scoreBefore = state.score;
     startAttack(state);
     step(state, 0.14);
     expect(state.kills).toBe(goalFor('survival', 1));
-    expect(state.stageCleared).toBe(true);
-    expect(state.wave).toBe(1);
-    advanceStage(state);
+    expect(state.stageCleared).toBe(false);
+    expect(state.paused).toBe(false);
     expect(state.wave).toBe(2);
+    expect(state.bossSpawned).toBe(false);
+    expect(state.player.hp).toBeGreaterThan(40);
+    expect(state.score).toBeGreaterThan(scoreBefore + 200);
+  });
+
+  it('gives Survival bosses calibrated HP with cycle scaling and an earlier mixed demon pool', () => {
+    const wave1 = setup('yuki', 'survival');
+    wave1.kills = goalFor('survival', 1);
+    const wave1Boss = spawnEnemy(wave1);
+    expect(wave1Boss.kind).toBe('boss');
+    expect(wave1Boss.maxHp).toBe(600);
+
+    const wave7 = setup('yuki', 'survival');
+    wave7.wave = 7;
+    wave7.kills = goalFor('survival', 7);
+    const wave7Boss = spawnEnemy(wave7);
+    expect(wave7Boss.kind).toBe('boss');
+    expect(wave7Boss.maxHp).toBe(750); // 600 * 1.25 cycle scaling
+
+    expect(demonPoolForStage(1, 'survival')).toContain('armored');
+    expect(demonPoolForStage(2, 'survival')).toContain('winged');
+    expect(demonPoolForStage(3, 'survival')).toContain('reaper');
+    expect(demonPoolForStage(4, 'survival')).toContain('inferno');
+    expect(demonPoolForStage(1, 'story')).not.toContain('armored');
   });
 
   it('clears the campaign after chapter six', () => {
