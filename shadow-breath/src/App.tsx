@@ -3,15 +3,15 @@ import { AudioManager } from './audio';
 import { DungeonMusicEngine, sceneForMode } from './dungeonMusic';
 import { BattleScreen } from './components/BattleScreen';
 import { LandscapeGate } from './components/LandscapeGate';
-import { LoadingScreen } from './components/LoadingScreen';
 import { MainMenu } from './components/MainMenu';
+import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary } from './game/assets';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
 import { loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
-  const [screen, setScreen] = useState<'menu' | 'battle'>('menu');
+  const [screen, setScreen] = useState<'title' | 'menu' | 'battle' | 'credits'>('title');
   const [assetNotice, setAssetNotice] = useState('');
   const [allArtReady, setAllArtReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -52,13 +52,13 @@ export default function App() {
   }, []);
 
   // Procedural cinematic BGM loops:
-  //   - 'menu'       → brooding hunter-reactive dungeon hall
+  //   - 'menu'       → brooding hunter-reactive dungeon hall (title, credits & hero select)
   //   - 'story'      → sweeping heroic campaign march
   //   - 'survival'   → relentless dark gauntlet pulse
   //   - 'boss'       → thundering Demon Lord showdown (Phase 1)
   //   - 'bossPhase2' → cataclysmic enraged Phase 2 fury
   useEffect(() => {
-    if (screen === 'menu' && allArtReady) {
+    if ((screen === 'title' || screen === 'credits' || screen === 'menu') && allArtReady) {
       music.setScene('menu', save.char);
     } else if (screen === 'battle') {
       if (bossMusic.active) {
@@ -155,6 +155,13 @@ export default function App() {
     audio.click('danger', 0.9);
   }, [audio, music]);
 
+  const openMenu = useCallback((mode?: GameMode) => {
+    if (mode) updateSave({ mode });
+    music.setScene('menu', save.char);
+    audio.click('toggle', 0.5);
+    setScreen('menu');
+  }, [audio, music, save.char, updateSave]);
+
   const start = useCallback(() => {
     audio.startHunt();
     setScreen('battle');
@@ -167,8 +174,12 @@ export default function App() {
 
   const isFullSpotlight = screen === 'menu' && allArtReady;
   const isBattleFull = screen === 'battle';
-  const hideOuterChrome = isFullSpotlight || isBattleFull;
-  const appClassName = isFullSpotlight ? 'is-spotlight-full' : isBattleFull ? 'is-battle-full' : undefined;
+  const hideOuterChrome = screen === 'title' || screen === 'credits' || isFullSpotlight || isBattleFull;
+  const appClassName = isFullSpotlight
+    ? 'is-spotlight-full'
+    : isBattleFull
+      ? 'is-battle-full'
+      : `app-screen-${screen}`;
 
   return (
     <div id="app" className={appClassName}>
@@ -180,8 +191,17 @@ export default function App() {
       )}
       {assetNotice && !hideOuterChrome && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
-        {screen === 'menu' && !allArtReady ? (
-          <LoadingScreen progress={loadProgress} char={save.char} assets={assets} />
+        {screen === 'title' ? (
+          <TitleScreen
+            save={save}
+            loading={!allArtReady}
+            progress={loadProgress}
+            onNewGame={() => openMenu('story')}
+            onContinue={() => openMenu(save.mode)}
+            onSurvival={() => openMenu('survival')}
+            onToggleMute={toggleMute}
+            onCredits={() => setScreen('credits')}
+          />
         ) : screen === 'menu' ? (
           <MainMenu
             save={save}
@@ -194,6 +214,14 @@ export default function App() {
             onStart={start}
             onResetSave={reset}
           />
+        ) : screen === 'credits' ? (
+          <section className="credits-screen">
+            <div className="title-eyebrow">THE MAKING OF THE FRONTIER</div>
+            <h1>Credits</h1>
+            <p>Shadow Breath: Demon Hunter</p>
+            <p>Created as an original indie game project.</p>
+            <button className="title-primary" type="button" onClick={() => setScreen('title')}>BACK TO TITLE</button>
+          </section>
         ) : (
           <BattleScreen
             char={save.char}
