@@ -813,19 +813,22 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
       - (lumiArrowLift ? state.player.jump : 0);
-    // Align Lumi's ground ring and torso shield with their gameplay anchors:
-    // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
-    // shield (cell centre) sits at her torso height where she cast it.
+    // Lumi's four sheets carry 6-10% empty padding under their ground rune, dome
+    // and celestial ring, so anchoring by the cell bottom floated the art ~55-75px
+    // above the lane (her dome's floor rune sat at chest height). These multipliers
+    // put each sheet's real alpha bottom ~15px off the lane line, the same seat the
+    // roster's grounded skills use (frost crescent -13, crescent sweep -13,
+    // golem caldera -16). Measured per sheet across all 16 frames, median frame.
     // The v2 golem sheet's rock bases sit at ~96% of the cell, and this effect
     // is drawn 75px above the lane, so anchor 0.835 drops the caldera onto the
     // ground instead of sinking it ~45px under the floor (the old sheet's 0.76).
     const atlasY = effect.kind === 'golemAwakening' ? -size * 0.835
       : effect.kind === 'seismicCounter' ? -size * 0.65
         : effect.kind === 'earthAegis' ? -size * 0.44
-        : effect.kind === 'spiritBloomBarrage' ? -size * 0.88
-      : effect.kind === 'spiritLattice' ? -size * 0.9
-      : effect.kind === 'faerieWard' ? -size * 0.88
-      : effect.kind === 'celestialSoulWeaver' ? -size * 0.9
+        : effect.kind === 'spiritBloomBarrage' ? -size * 0.705
+      : effect.kind === 'spiritLattice' ? -size * 0.705
+      : effect.kind === 'faerieWard' ? -size * 0.72
+      : effect.kind === 'celestialSoulWeaver' ? -size * 0.857
         : effect.kind === 'glacialSpire' ? -size * 0.61
           : effect.kind === 'frostCrescent' ? -size * 0.55
             : grounded ? -size * 0.12 : -size / 2;
