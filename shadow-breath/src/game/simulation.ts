@@ -61,6 +61,7 @@ import {
   groundY,
   stageContentFor,
   stageFor,
+  survivalArenaNameFor,
 } from './config';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import { clamp, randomBetween } from './random';
@@ -142,7 +143,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     banner: mode === 'story' ? 'Chapter 1' : 'Wave 1',
     bannerSub: mode === 'story'
       ? `${stageContentFor(1).name} · Survive the hunt.`
-      : 'How long can you hold the line?',
+      : `${survivalArenaNameFor(1)} · How long can you hold the line?`,
     bannerTime: 2.2,
     over: false,
     paused: false,
@@ -4777,7 +4778,7 @@ function checkProgress(state: GameState): void {
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + 30);
     state.player.webSnareTimer = 0;
     state.banner = `Wave ${state.wave}`;
-    state.bannerSub = `${stageContentFor(state.wave).name} · +30 HP · +${waveBonus.toLocaleString()} bonus`;
+    state.bannerSub = `${survivalArenaNameFor(state.wave)} · +30 HP · +${waveBonus.toLocaleString()} bonus`;
     state.bannerTime = 2.6;
     return;
   }

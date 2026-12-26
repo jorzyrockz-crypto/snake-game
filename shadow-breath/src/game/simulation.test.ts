@@ -827,6 +827,18 @@ describe('mode progression and results', () => {
     expect(demonPoolForStage(1, 'story')).not.toContain('armored');
   });
 
+  it('cycles dedicated Endless Survival backdrops distinct from Story arenas', () => {
+    for (let wave = 1; wave <= 6; wave += 1) {
+      const survivalBg = backdropForStage(wave, 'survival');
+      const storyBg = backdropForStage(wave, 'story');
+      expect(survivalBg.width).toBe(1920);
+      expect(survivalBg.height).toBe(1080);
+      expect(survivalBg.file).toMatch(/^survival-/);
+      expect(survivalBg.file).not.toBe(storyBg.file);
+    }
+    expect(backdropForStage(7, 'survival').file).toBe(backdropForStage(1, 'survival').file);
+  });
+
   it('clears the campaign after chapter six', () => {
     const state = setup('yuki', 'story');
     addEnemy(state, 1);

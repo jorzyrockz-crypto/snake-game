@@ -76,8 +76,8 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
   return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, stage: number, enraged: boolean, elapsed: number): void {
-  const background = backdropForStage(stage);
+function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, stage: number, enraged: boolean, elapsed: number, mode: GameState['mode'] = 'story'): void {
+  const background = backdropForStage(stage, mode);
   const image = usableImage(assets.get(background.asset), background.width, background.height);
   if (image) {
     const scale = Math.max(GAME_WIDTH / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
@@ -4061,7 +4061,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.save();
   if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
   const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
-  drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed);
+  drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode);
   drawBossHazards(ctx, state);
   drawBossGroundTelegraphs(ctx, state);
   drawBossAttackAtlasEffects(ctx, state, assets);

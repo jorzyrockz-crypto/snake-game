@@ -237,6 +237,33 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   webbedCavern: { asset: 'webbedCavernBackground', file: 'boss-6-webbed-cavern-backdrop.webp', width: 2688, height: 1512 },
 };
 
+/**
+ * Dedicated Endless Survival arenas (1920x1080 WebP) cycling every 6 waves
+ * so Survival looks unmistakably distinct from Story Campaign.
+ */
+export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
+  { asset: 'survivalAshColosseum', file: 'survival-1-ash-colosseum.webp', width: 1920, height: 1080 },
+  { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 },
+  { asset: 'survivalBoneGraveyard', file: 'survival-3-bone-graveyard.webp', width: 1920, height: 1080 },
+  { asset: 'survivalVoidRift', file: 'survival-4-void-rift.webp', width: 1920, height: 1080 },
+  { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 },
+  { asset: 'survivalEclipseCrucible', file: 'survival-6-eclipse-crucible.webp', width: 1920, height: 1080 },
+];
+
+export const SURVIVAL_ARENA_NAMES: readonly string[] = [
+  'Ashen Colosseum',
+  'Tempest Bridge',
+  'Obsidian Bonefield',
+  'Shattered Void Rift',
+  'Frozen Abyss',
+  'Eclipse Crucible',
+];
+
+export function survivalArenaNameFor(wave: number): string {
+  const normalized = Math.max(1, Math.floor(wave));
+  return SURVIVAL_ARENA_NAMES[(normalized - 1) % SURVIVAL_ARENA_NAMES.length];
+}
+
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   frostCrescent: {
     name: 'Frost Crescent',
@@ -1739,7 +1766,11 @@ export function bossForStage(stage: number): BossId {
   return stageContentFor(stage).boss;
 }
 
-export function backdropForStage(stage: number): BackgroundDefinition {
+export function backdropForStage(stage: number, mode: GameMode = 'story'): BackgroundDefinition {
+  if (mode === 'survival') {
+    const normalized = Math.max(1, Math.floor(stage));
+    return SURVIVAL_BACKGROUNDS[(normalized - 1) % SURVIVAL_BACKGROUNDS.length];
+  }
   return BACKGROUNDS[stageContentFor(stage).backdrop];
 }
 

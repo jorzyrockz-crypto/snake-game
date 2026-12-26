@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import type { AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, goalFor } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, backdropForStage, goalFor } from '../game/config';
 import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
@@ -162,9 +162,13 @@ export function BattleScreen({
     if (!runtime || result || pendingStage !== null) return;
     if (runtime.state.bossSpawned && !runtime.state.bossDefeated && prefetchedStageRef.current !== snapshot.stage) {
       prefetchedStageRef.current = snapshot.stage;
-      void assets.ensureDecoded(stageDecodeEntries(snapshot.stage + 1));
+      const entries = stageDecodeEntries(snapshot.stage + 1);
+      if (mode === 'survival') {
+        entries.push({ key: backdropForStage(snapshot.stage + 1, 'survival').asset, weight: 40 });
+      }
+      void assets.ensureDecoded(entries);
     }
-  }, [assets, pendingStage, result, snapshot]);
+  }, [assets, mode, pendingStage, result, snapshot]);
 
   useEffect(() => {
     prevStageRef.current = 1;
