@@ -52,24 +52,7 @@ export class AssetLibrary {
   private allLoad: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
   private loadedCount = 0;
-  private readonly totalCount: number;
   readonly errors: string[] = [];
-
-  constructor() {
-    this.totalCount = Object.values(ATLASES).length
-      + Object.values(BACKGROUNDS).length
-      + Object.values(DEMON_ATLASES).length
-      + Object.values(BOSS_ATLASES).length
-      + Object.values(SAMURAI_BOSS_ATLASES).length
-      + Object.values(ASURA_BOSS_ATLASES).length
-      + Object.values(DRAGON_ONI_BOSS_ATLASES).length
-      + Object.values(DEMON_GOD_BOSS_ATLASES).length
-      + Object.values(KITSUNE_BOSS_ATLASES).length
-      + Object.values(ARACHNID_BOSS_ATLASES).length
-      + Object.values(SKILL_ATLASES).length
-      + 4 // shared VFX sheets (Grimm's pet sheet, Pebble's pet sheet, Vexa's bolt, Lumi's arrow)
-      + 2; // companion pet sheets (Pebble + Grimm)
-  }
 
   /** Report (loaded, total) as each asset settles; used by the loading screen. */
   setProgressHandler(handler: AssetProgressHandler): void {
