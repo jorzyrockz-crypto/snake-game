@@ -3903,7 +3903,24 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.fillStyle = '#e9d5ff';
     ctx.font = 'bold 10px system-ui';
     ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(5,9,18,.9)';
+    ctx.lineWidth = 3;
+    ctx.strokeText('PHASE 2', barCenterX, Math.max(12, barY - 6));
     ctx.fillText('PHASE 2', barCenterX, Math.max(12, barY - 6));
+  } else if (boss || enemy.kind === 'armored') {
+    const tag = boss
+      ? `${enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS'} · Lv. ${state.player.level}`
+      : `ARMORED · Lv. ${state.player.level}`;
+    ctx.font = 'bold 9px system-ui';
+    ctx.textAlign = 'center';
+    const tagHalf = ctx.measureText(tag).width * 0.5 + 6;
+    const tagX = clamp(barCenterX, tagHalf, GAME_WIDTH - tagHalf);
+    const tagY = Math.max(11, barY - 5);
+    ctx.strokeStyle = 'rgba(5,9,18,.92)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(tag, tagX, tagY);
+    ctx.fillStyle = boss ? '#f6d58a' : '#dbeafe';
+    ctx.fillText(tag, tagX, tagY);
   }
   ctx.restore();
 }

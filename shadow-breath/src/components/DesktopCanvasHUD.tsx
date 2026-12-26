@@ -179,18 +179,20 @@ export function DesktopCanvasHUD({
     const src = !failedIcons[key] ? skillIconUrl(snapshot.char, slot) : null;
     return (
       <span className={`desktop-skill-frame${src ? ' has-icon' : ''}`}>
-        {src ? (
-          <img
-            className="desktop-skill-icon"
-            src={src}
-            alt=""
-            draggable={false}
-            onError={() => markIconFailed(key)}
-          />
-        ) : (
-          <span className="desktop-skill-glyph" aria-hidden="true">{glyph}</span>
-        )}
-        <span className="desktop-skill-sweep" aria-hidden="true" />
+        <span className="desktop-skill-icon-clip">
+          {src ? (
+            <img
+              className="desktop-skill-icon"
+              src={src}
+              alt=""
+              draggable={false}
+              onError={() => markIconFailed(key)}
+            />
+          ) : (
+            <span className="desktop-skill-glyph" aria-hidden="true">{glyph}</span>
+          )}
+          <span className="desktop-skill-sweep" aria-hidden="true" />
+        </span>
         <kbd className="desktop-skill-key">{keyLabel}</kbd>
       </span>
     );
@@ -306,7 +308,9 @@ export function DesktopCanvasHUD({
       <div className="desktop-hud-top">
         <div className="desktop-hero-card">
           <div className="desktop-portrait-wrap">
-            <canvas className="desktop-portrait" ref={portraitRef} width={96} height={96} aria-hidden="true" />
+            <div className="desktop-portrait-ring">
+              <canvas className="desktop-portrait" ref={portraitRef} width={96} height={96} aria-hidden="true" />
+            </div>
             <span className="desktop-level-badge" ref={levelRef}>Lv. {snapshot.level}</span>
           </div>
           <div className="desktop-hero-bars">
@@ -366,8 +370,8 @@ export function DesktopCanvasHUD({
             {snapshot.mode === 'story' ? `CHAPTER ${snapshot.stage}` : `WAVE ${snapshot.stage}`} · {stage.name}
           </div>
           <div className="desktop-objective-meta">
-            <span>Objective</span>
             <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong>
+            <span>KILLS</span>
           </div>
           <div
             className="desktop-bar objective-bar"
