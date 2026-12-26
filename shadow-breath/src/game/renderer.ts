@@ -1,5 +1,6 @@
 import { AssetLibrary } from './assets';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
+import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
   BOSS_ATLASES,
@@ -16,6 +17,9 @@ import {
   CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
+  MINION_ATLASES,
+  MINION_CONFIGS,
+  MINION_VFX_ATLASES,
   GAME_HEIGHT,
   GAME_WIDTH,
   HERO_RENDER_SIZE,
@@ -3639,11 +3643,19 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (enemy.kind === 'boss' && enemy.bossId === 'kitsune' && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 20 + Math.sin(state.elapsed * 2.6) * 6;
   }
+  const minionCfg = enemy.kind !== 'boss' && enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+  if (minionCfg?.aerial && enemy.freeze <= 0) {
+    airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
-  const atlas = boss ? BOSS_ATLASES[enemy.bossId ?? 'overlord'] : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : config.size;
+  const atlas = boss
+    ? BOSS_ATLASES[enemy.bossId ?? 'overlord']
+    : minionCfg
+      ? MINION_ATLASES[minionCfg.id]
+      : DEMON_ATLASES[config.atlas];
+  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -3651,8 +3663,12 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     row = atlas.rowMap.attack;
     const windupDuration = enemy.bossAttack?.windup ?? (boss ? 0.75 : 0.55);
     frame = Math.floor(clamp(1 - enemy.timer / windupDuration, 0, 0.99) * atlas.columns);
-  } else if (enemy.state === 'recover' && enemy.freeze <= 0) {
+  } else if (minionCfg && enemy.freeze <= 0 && (enemy.flash > 0 || (enemy.stun ?? 0) > 0)) {
+    // Standardized 4×4 minion sheet: Row 3 frames 0–1 are Hit Stagger (2–3 are defeat).
     row = atlas.rowMap.special;
+    frame = Math.floor(state.elapsed * 8) % 2;
+  } else if (enemy.state === 'recover' && enemy.freeze <= 0) {
+    row = minionCfg ? atlas.rowMap.idle : atlas.rowMap.special;
     frame = Math.floor(state.elapsed * 6) % atlas.columns;
   }
   // Asura's remodeled 4x4 sheet: idle/vanguard (0) · rush (1) · sword/chain-flail combos (2) · leap/slam/recover (3).
@@ -4056,12 +4072,55 @@ function drawEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.globalAlpha = 1;
 }
 
-export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const bursts = state.minionVfxBursts;
+  if (!bursts || bursts.length === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  for (let i = 0; i < bursts.length; i += 1) {
+    const burst = bursts[i];
+    const atlas = MINION_VFX_ATLASES[burst.minionId];
+    const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+    if (!image) continue;
+    const progress = clamp(burst.time / burst.duration, 0, 0.999);
+    const frame = Math.floor(progress * atlas.columns);
+    const cfg = MINION_CONFIGS[burst.minionId];
+    const y = groundY(burst.lane) - (cfg.aerial ? 20 : 0) - burst.size * 0.42;
+    const fade = progress < 0.72 ? 1 : (1 - progress) / 0.28;
+    ctx.save();
+    ctx.translate(burst.x, y);
+    ctx.scale(burst.facing, 1);
+    ctx.globalAlpha = clamp(fade * 0.92, 0, 1);
+    ctx.drawImage(
+      image,
+      frame * atlas.cellSize,
+      burst.row * atlas.cellSize,
+      atlas.cellSize,
+      atlas.cellSize,
+      -burst.size * 0.5,
+      -burst.size * 0.5,
+      burst.size,
+      burst.size,
+    );
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawGame(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets: AssetLibrary,
+  backdropParticles?: BossBackdropParticles,
+): void {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   ctx.save();
   if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
   const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
   drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode);
+  backdropParticles?.renderBack(ctx);
   drawBossHazards(ctx, state);
   drawBossGroundTelegraphs(ctx, state);
   drawBossAttackAtlasEffects(ctx, state, assets);
@@ -4071,6 +4130,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawKitsuneAttackAtlasEffects(ctx, state, assets);
   drawArachnidAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
+  drawMinionVfxBursts(ctx, state, assets);
   drawSkillEffects(ctx, state, assets);
   drawDecoys(ctx, state, assets);
   drawPlayer(ctx, state, assets);
@@ -4079,6 +4139,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawEarthMarks(ctx, state);
   drawHexMarks(ctx, state);
   drawBossAttackLabel(ctx, state);
+  backdropParticles?.renderFront(ctx);
   drawEffects(ctx, state);
 
   if (state.bannerTime > 0) {
@@ -4138,12 +4199,168 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   vexa: { x: 162, y: 58, size: 205 },
 };
 
+export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
+
+export interface PreviewSkillAction {
+  slot: PreviewSkillSlot;
+  elapsed: number;
+  duration: number;
+}
+
+const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, AtlasSkillEffectKind>>> = {
+  yuki: {
+    skill1: 'frostCrescent',
+    skill2: 'glacialSpire',
+    skill3: 'blizzardTempest',
+    ult: 'glacialNova',
+  },
+  ren: {
+    skill1: 'blazingLunge',
+    skill2: 'flameWheel',
+    skill3: 'dragonsBreath',
+    ult: 'solarInferno',
+  },
+  zeko: {
+    skill1: 'voltDash',
+    skill2: 'stormbellSpin',
+    skill3: 'cracklingBarrage',
+    ult: 'tempestFangOverdrive',
+  },
+  lumi: {
+    skill1: 'spiritBloomBarrage',
+    skill2: 'spiritLattice',
+    skill3: 'faerieWard',
+    ult: 'celestialSoulWeaver',
+  },
+  theo: {
+    skill1: 'spiritFistBarrage',
+    skill2: 'seismicCounter',
+    skill3: 'earthAegis',
+    ult: 'golemAwakening',
+  },
+  vexa: {
+    skill1: 'shadowBlink',
+    skill2: 'crescentSweep',
+    skill3: 'hallOfMirrors',
+    ult: 'phantomEclipse',
+  },
+};
+
+function drawPreviewSkillVfx(
+  ctx: CanvasRenderingContext2D,
+  characterId: CharacterId,
+  assets: AssetLibrary,
+  action: PreviewSkillAction,
+  width: number,
+  height: number,
+  scale: number,
+): void {
+  const progress = clamp(action.elapsed / Math.max(0.01, action.duration), 0, 0.999);
+  const character = CHARACTERS[characterId];
+  const centerX = width * 0.5;
+  const footY = height - 18 * scale;
+
+  // Ground cast shockwave ring for punchy anticipation
+  if (progress < 0.48) {
+    const rp = progress / 0.48;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = action.slot === 'ult' ? '#f6d58a' : character.color;
+    ctx.globalAlpha = (1 - rp) * 0.78;
+    ctx.lineWidth = (action.slot === 'ult' ? 3.5 : 2.2) * scale;
+    ctx.beginPath();
+    ctx.ellipse(centerX, footY, (32 + rp * 86) * scale, (8 + rp * 22) * scale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Ranged signature basics use their real shipped projectile VFX sheets
+  if (action.slot === 'basic' && (characterId === 'lumi' || characterId === 'vexa')) {
+    const atlas = characterId === 'lumi' ? LUMI_ARROW_VFX_ATLAS : VEXA_BOLT_ATLAS;
+    const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+    if (image) {
+      const idx = 4 + (Math.floor(progress * 8) % 4);
+      const col = idx % atlas.columns;
+      const row = Math.floor(idx / atlas.columns);
+      const size = 128 * scale;
+      const px = centerX + (14 + progress * 92) * scale;
+      const py = height - 102 * scale;
+      const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, px - size * 0.5, py - size * 0.5, size, size);
+      ctx.restore();
+      return;
+    }
+  }
+
+  // Melee basic attacks render a crisp dual-arc elemental slash
+  if (action.slot === 'basic') {
+    const arcAlpha = progress < 0.2 ? progress / 0.2 : Math.max(0, 1 - (progress - 0.2) / 0.65);
+    const sweep = -1.15 + progress * 2.1;
+    ctx.save();
+    ctx.translate(centerX + 26 * scale, height - 104 * scale);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = arcAlpha;
+    ctx.strokeStyle = character.color;
+    ctx.lineWidth = 14 * scale * (1 - progress * 0.5);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, 74 * scale, sweep - 0.9, sweep + 0.55);
+    ctx.stroke();
+    ctx.strokeStyle = character.secondary;
+    ctx.lineWidth = 5 * scale * (1 - progress * 0.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, 74 * scale, sweep - 0.75, sweep + 0.5);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Skills 1–3 & Ultimate play their REAL shipped 2048×2048 4×4 SKILL_ATLASES sheet
+  const effectKind = PREVIEW_SKILL_ATLAS[characterId][action.slot];
+  if (!effectKind) return;
+  const atlas = SKILL_ATLASES[effectKind];
+  const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  if (!image) return;
+
+  const totalFrames = atlas.columns * atlas.rows;
+  const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+  const col = frameIndex % atlas.columns;
+  const row = Math.floor(frameIndex / atlas.columns);
+  const fade = progress < 0.8 ? 1 : (1 - progress) / 0.2;
+  const isUlt = action.slot === 'ult';
+  const vfxSize = (isUlt ? 268 : 238) * scale;
+  const offsetX = isUlt || action.slot === 'skill3' ? 0 : 28 * scale;
+  const offsetY = isUlt ? -18 * scale : -10 * scale;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = clamp(fade * (isUlt ? 1 : 0.95), 0, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    image,
+    col * atlas.cellSize,
+    row * atlas.cellSize,
+    atlas.cellSize,
+    atlas.cellSize,
+    centerX + offsetX - vfxSize * 0.5,
+    height - vfxSize * 0.9 + offsetY,
+    vfxSize,
+    vfxSize,
+  );
+  ctx.restore();
+}
+
 export function drawCharacterPreview(
   ctx: CanvasRenderingContext2D,
   characterId: CharacterId,
   assets: AssetLibrary,
   timestamp: number,
   mode: 'full' | 'bust' = 'full',
+  previewAction?: PreviewSkillAction,
 ): void {
   const canvas = ctx.canvas;
   const width = canvas.width;
@@ -4191,7 +4408,16 @@ export function drawCharacterPreview(
   ctx.ellipse(width / 2, height - 18 * scale, (characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'vexa' ? 58 : 48) * scale, Math.max(3, 7 * scale), 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const frame = Math.floor(timestamp / 130) % atlas.columns;
+  const activeAction = previewAction && previewAction.elapsed < previewAction.duration ? previewAction : undefined;
+  const actionProgress = activeAction ? clamp(activeAction.elapsed / Math.max(0.01, activeAction.duration), 0, 0.999) : 0;
+  const lungeX = activeAction ? Math.sin(actionProgress * Math.PI) * (activeAction.slot === 'ult' ? 14 : 22) * scale : 0;
+  const frame = activeAction
+    ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
+    : Math.floor(timestamp / 210) % atlas.columns;
+  const row = activeAction
+    ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
+    : atlas.rowMap.idle;
+
   if (image) {
     const size = 225 * scale;
     ctx.imageSmoothingEnabled = true;
@@ -4199,20 +4425,24 @@ export function drawCharacterPreview(
     ctx.drawImage(
       image,
       frame * atlas.cellSize,
-      atlas.rowMap.run * atlas.cellSize,
+      row * atlas.cellSize,
       atlas.cellSize,
       atlas.cellSize,
-      width / 2 - size / 2,
+      width / 2 - size / 2 + lungeX,
       height - size - 5 * scale,
       size,
       size,
     );
   } else if (characterId === 'zeko') {
-    drawZekoFallback(ctx, width / 2, height - 12 * scale, 1, 180 * scale, frame, atlas.rowMap.run);
+    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale, frame, row);
   } else if (characterId === 'vexa') {
-    drawVexaFallback(ctx, width / 2, height - 12 * scale, 1, 180 * scale);
+    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale);
   } else {
-    fallbackFighter(ctx, width / 2, height - 12 * scale, character.color, 1, 180 * scale);
+    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale, character.color, 1, 180 * scale);
+  }
+
+  if (activeAction) {
+    drawPreviewSkillVfx(ctx, characterId, assets, activeAction, width, height, scale);
   }
 }
 

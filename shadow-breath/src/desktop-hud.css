@@ -1018,3 +1018,129 @@ body.pseudo-fullscreen-active {
   background: linear-gradient(90deg, #dc2626, #f97316, #fbbf24);
   box-shadow: 0 0 10px rgba(249, 115, 22, 0.55);
 }
+
+/* ── True Edge-to-Edge Fullscreen Battle by Default (Desktop & Mobile) ── */
+#app.is-battle-full {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #070a10;
+}
+
+#app.is-battle-full > main,
+#app.is-battle-full .battle-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: block;
+  animation: none;
+  transform: none;
+}
+
+#app.is-battle-full .battle-screen .canvas-shell,
+#app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  background: #070a10;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+#app.is-battle-full .battle-screen .canvas-shell > #game,
+#app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > #game {
+  display: block;
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* Pin HUD, vignette & mobile touch controls cleanly to the active 16:9 battlefield */
+#app.is-battle-full .battle-screen .canvas-shell > .canvas-vignette,
+#app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > .canvas-vignette,
+#app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > .desktop-canvas-hud,
+#app.is-battle-full .battle-screen.touch-mode .canvas-shell > .mobile-hud,
+#app.is-battle-full .battle-screen.touch-mode .canvas-shell > .touch-controls {
+  position: absolute;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+}
+
+/* Keep touch pad docked inside the bottom of the active 16:9 frame */
+#app.is-battle-full .battle-screen.touch-mode .canvas-shell > .touch-controls {
+  top: auto;
+  bottom: max(0px, calc((100dvh - min(100dvh, 56.25vw)) / 2));
+  height: auto;
+  transform: translateX(-50%);
+  padding: 0 12px 10px;
+}
+
+/* Keep full-screen overlays truly edge-to-edge & scale Pause card proportionally */
+#app.is-battle-full .overlay,
+#app.is-battle-full #pauseOverlay,
+#app.is-battle-full .stage-loading,
+#app.is-battle-full .results-overlay {
+  position: fixed;
+  inset: 0;
+}
+
+#app.is-battle-full .overlay-card {
+  width: clamp(320px, 32vw, 480px);
+  padding: clamp(22px, 2.4vw, 36px);
+  border-radius: clamp(14px, 1.3vw, 22px);
+}
+
+#app.is-battle-full .overlay-title {
+  font-size: clamp(28px, 2.8vw, 44px);
+}
+
+#app.is-battle-full .overlay-sub {
+  font-size: clamp(13px, 1vw, 16px);
+}
+
+#app.is-battle-full .overlay-kicker {
+  font-size: clamp(9px, 0.72vw, 12px);
+}
+
+/* Keep battle toast cleanly centered above the bottom skill bar in fullscreen */
+#app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud #gameToast {
+  bottom: clamp(86px, 11vh, 126px);
+}
+
+/* Smooth responsive scaling of Desktop HUD on larger monitors */
+#app.is-battle-full .desktop-canvas-hud {
+  padding: clamp(10px, 1.2vw, 20px) clamp(14px, 1.6vw, 26px) clamp(8px, 1vw, 16px);
+}
+
+/* Mobile landscape touch-mode override: never push HUD to a cramped side column */
+@media (max-height: 520px) and (orientation: landscape) {
+  #app.is-battle-full .battle-screen.touch-mode {
+    display: block;
+  }
+}
+

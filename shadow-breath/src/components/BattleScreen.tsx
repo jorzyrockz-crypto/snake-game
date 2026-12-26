@@ -23,6 +23,7 @@ interface BattleScreenProps {
   onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
+  onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
 function hasTouchInput(): boolean {
@@ -47,6 +48,7 @@ export function BattleScreen({
   onToggleMute,
   onExit,
   onRunEnd,
+  onBossMusicChange,
 }: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -169,6 +171,33 @@ export function BattleScreen({
       void assets.ensureDecoded(entries);
     }
   }, [assets, mode, pendingStage, result, snapshot]);
+
+  const lastBossMusicRef = useRef<string>('off');
+
+  // Notify parent BGM engine only when boss presence or phase actually changes
+  useEffect(() => {
+    if (!onBossMusicChange) return;
+    const runtime = runtimeRef.current;
+    const bossEnemy = runtime && !result && pendingStage === null && runtime.state.bossSpawned && !runtime.state.bossDefeated
+      ? runtime.state.enemies.find((enemy) => (enemy.kind === 'boss' || Boolean(enemy.bossId)) && enemy.hp > 0)
+      : undefined;
+    const active = Boolean(bossEnemy);
+    const phase: 1 | 2 = bossEnemy?.bossPhase === 2 ? 2 : 1;
+    const key = active ? `p${phase}` : 'off';
+    if (lastBossMusicRef.current !== key) {
+      lastBossMusicRef.current = key;
+      onBossMusicChange(active, phase);
+    }
+  }, [onBossMusicChange, pendingStage, result, snapshot]);
+
+  useEffect(() => {
+    return () => {
+      if (onBossMusicChange && lastBossMusicRef.current !== 'off') {
+        lastBossMusicRef.current = 'off';
+        onBossMusicChange(false, 1);
+      }
+    };
+  }, [onBossMusicChange]);
 
   useEffect(() => {
     prevStageRef.current = 1;

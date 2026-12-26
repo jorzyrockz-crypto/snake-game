@@ -10,6 +10,8 @@ import type {
   EffectAtlasDefinition,
   EnemyKind,
   GameMode,
+  MinionId,
+  MinionTier,
   RenEffectKind,
   RenSkill,
   SkillDefinition,
@@ -1812,6 +1814,160 @@ export function demonPoolForStage(stage: number, mode: GameMode = 'story'): Enem
 
 export function stageFor(mode: GameMode, chapter: number, wave: number): number {
   return mode === 'story' ? chapter : wave;
+}
+
+export interface MinionConfig {
+  id: MinionId;
+  name: string;
+  bossId: Exclude<BossId, 'overlord'>;
+  tier: MinionTier;
+  /** Compact render size strictly locked to 45%–55% of its boss's height. */
+  size: number;
+  /** True for hovering/winged silhouettes that bob smoothly above the lane line. */
+  aerial: boolean;
+  /** Fallback tint matching the parent boss clan. */
+  color: string;
+  /** Row in the 4×4 VFX atlas used for this minion's signature attack burst. */
+  attackVfxRow: 0 | 1 | 2;
+  /** Row in the 4×4 VFX atlas used for defeat dissolution. */
+  defeatVfxRow: 3;
+}
+
+function minionAtlas(asset: string, file: string): AtlasDefinition {
+  return {
+    asset,
+    file,
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  };
+}
+
+function minionVfxAtlas(asset: string, file: string): EffectAtlasDefinition {
+  return {
+    asset,
+    file,
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+  };
+}
+
+/** 18 transparent sRGBA 4×4 character sheets (Sets 1–3, 6 clans × 3 tiers). */
+export const MINION_ATLASES: Record<MinionId, AtlasDefinition> = {
+  // Boss 1 — Oni Lord (Samurai)
+  shrineAcolyte: minionAtlas('minion1ShrineAcolyte', 'minion-1-shrine-acolyte-atlas.webp'),
+  ashigaruBrute: minionAtlas('minion2AshigaruBrute', 'minion2-1-ashigaru-brute-atlas.webp'),
+  crimsonBannerOni: minionAtlas('minion3CrimsonBannerOni', 'minion3-1-crimson-banner-oni-atlas.webp'),
+  // Boss 2 — Asura
+  ashSlave: minionAtlas('minion1AshSlave', 'minion-2-ash-slave-atlas.webp'),
+  cinderBellCaster: minionAtlas('minion2CinderBellCaster', 'minion2-2-cinder-bell-caster-atlas.webp'),
+  furnaceGuard: minionAtlas('minion3FurnaceGuard', 'minion3-2-furnace-guard-atlas.webp'),
+  // Boss 3 — Dragon-Oni
+  stormWyrmling: minionAtlas('minion1StormWyrmling', 'minion-3-storm-wyrmling-atlas.webp'),
+  tempestHatchling: minionAtlas('minion2TempestHatchling', 'minion2-3-tempest-hatchling-atlas.webp'),
+  galeHornSentinel: minionAtlas('minion3GaleHornSentinel', 'minion3-3-gale-horn-sentinel-atlas.webp'),
+  // Boss 4 — Demon God
+  eclipseHerald: minionAtlas('minion1EclipseHerald', 'minion-4-eclipse-herald-atlas.webp'),
+  bloodRiftReaver: minionAtlas('minion2BloodRiftReaver', 'minion2-4-blood-rift-reaver-atlas.webp'),
+  abyssalEclipseKnight: minionAtlas('minion3AbyssalEclipseKnight', 'minion3-4-abyssal-eclipse-knight-atlas.webp'),
+  // Boss 5 — Kitsune
+  foxFirePhantom: minionAtlas('minion1FoxFirePhantom', 'minion-5-fox-fire-phantom-atlas.webp'),
+  lanternKitsune: minionAtlas('minion2LanternKitsune', 'minion2-5-lantern-kitsune-atlas.webp'),
+  warFanDancer: minionAtlas('minion3WarFanDancer', 'minion3-5-war-fan-dancer-atlas.webp'),
+  // Boss 6 — Arachnid
+  silkBroodling: minionAtlas('minion1SilkBroodling', 'minion-6-silk-broodling-atlas.webp'),
+  webSpinnerWeaver: minionAtlas('minion2WebSpinnerWeaver', 'minion2-6-web-spinner-weaver-atlas.webp'),
+  widowMatron: minionAtlas('minion3WidowMatron', 'minion3-6-widow-matron-atlas.webp'),
+};
+
+/** 18 pure-black additive 4×4 skill & defeat VFX sheets paired with MINION_ATLASES. */
+export const MINION_VFX_ATLASES: Record<MinionId, EffectAtlasDefinition> = {
+  shrineAcolyte: minionVfxAtlas('minionVfx1ShrineAcolyte', 'minion-1-acolyte-talisman-vfx-atlas.webp'),
+  ashigaruBrute: minionVfxAtlas('minionVfx2AshigaruBrute', 'minion2-1-ashigaru-slam-vfx-atlas.webp'),
+  crimsonBannerOni: minionVfxAtlas('minionVfx3CrimsonBannerOni', 'minion3-1-banner-oni-vfx-atlas.webp'),
+  ashSlave: minionVfxAtlas('minionVfx1AshSlave', 'minion-2-ash-slave-chain-vfx-atlas.webp'),
+  cinderBellCaster: minionVfxAtlas('minionVfx2CinderBellCaster', 'minion2-2-cinder-bell-vfx-atlas.webp'),
+  furnaceGuard: minionVfxAtlas('minionVfx3FurnaceGuard', 'minion3-2-furnace-guard-vfx-atlas.webp'),
+  stormWyrmling: minionVfxAtlas('minionVfx1StormWyrmling', 'minion-3-wyrmling-lightning-vfx-atlas.webp'),
+  tempestHatchling: minionVfxAtlas('minionVfx2TempestHatchling', 'minion2-3-hatchling-fang-vfx-atlas.webp'),
+  galeHornSentinel: minionVfxAtlas('minionVfx3GaleHornSentinel', 'minion3-3-gale-horn-vfx-atlas.webp'),
+  eclipseHerald: minionVfxAtlas('minionVfx1EclipseHerald', 'minion-4-herald-eclipse-vfx-atlas.webp'),
+  bloodRiftReaver: minionVfxAtlas('minionVfx2BloodRiftReaver', 'minion2-4-reaver-rift-vfx-atlas.webp'),
+  abyssalEclipseKnight: minionVfxAtlas('minionVfx3AbyssalEclipseKnight', 'minion3-4-eclipse-knight-vfx-atlas.webp'),
+  foxFirePhantom: minionVfxAtlas('minionVfx1FoxFirePhantom', 'minion-5-foxfire-phantom-vfx-atlas.webp'),
+  lanternKitsune: minionVfxAtlas('minionVfx2LanternKitsune', 'minion2-5-lantern-kitsune-vfx-atlas.webp'),
+  warFanDancer: minionVfxAtlas('minionVfx3WarFanDancer', 'minion3-5-war-fan-vfx-atlas.webp'),
+  silkBroodling: minionVfxAtlas('minionVfx1SilkBroodling', 'minion-6-silk-broodling-vfx-atlas.webp'),
+  webSpinnerWeaver: minionVfxAtlas('minionVfx2WebSpinnerWeaver', 'minion2-6-web-spinner-vfx-atlas.webp'),
+  widowMatron: minionVfxAtlas('minionVfx3WidowMatron', 'minion3-6-widow-matron-vfx-atlas.webp'),
+};
+
+/** Minion gameplay metadata (scale locked to 45%–55% of each boss's render height). */
+export const MINION_CONFIGS: Record<MinionId, MinionConfig> = {
+  // Boss 1 — Samurai (320px): 148 (46%), 156 (49%), 174 (54%)
+  shrineAcolyte: { id: 'shrineAcolyte', name: 'Cursed Shrine Acolyte', bossId: 'samurai', tier: 'scout', size: 148, aerial: false, color: '#f97316', attackVfxRow: 2, defeatVfxRow: 3 },
+  ashigaruBrute: { id: 'ashigaruBrute', name: 'Cursed Ashigaru Brute', bossId: 'samurai', tier: 'striker', size: 156, aerial: false, color: '#ef4444', attackVfxRow: 0, defeatVfxRow: 3 },
+  crimsonBannerOni: { id: 'crimsonBannerOni', name: 'Crimson Banner Oni', bossId: 'samurai', tier: 'elite', size: 174, aerial: false, color: '#dc2626', attackVfxRow: 0, defeatVfxRow: 3 },
+  // Boss 2 — Asura (310px): 144 (46%), 152 (49%), 168 (54%)
+  ashSlave: { id: 'ashSlave', name: 'Chained Ash Slave', bossId: 'inferno', tier: 'scout', size: 144, aerial: false, color: '#fb923c', attackVfxRow: 1, defeatVfxRow: 3 },
+  cinderBellCaster: { id: 'cinderBellCaster', name: 'Cinder Bell Caster', bossId: 'inferno', tier: 'striker', size: 152, aerial: true, color: '#f59e0b', attackVfxRow: 2, defeatVfxRow: 3 },
+  furnaceGuard: { id: 'furnaceGuard', name: 'Four-Armed Furnace Guard', bossId: 'inferno', tier: 'elite', size: 168, aerial: false, color: '#ea580c', attackVfxRow: 0, defeatVfxRow: 3 },
+  // Boss 3 — Dragon-Oni (330px): 152 (46%), 158 (48%), 178 (54%)
+  stormWyrmling: { id: 'stormWyrmling', name: 'Storm Wyrmling', bossId: 'dragononi', tier: 'scout', size: 152, aerial: true, color: '#a78bfa', attackVfxRow: 1, defeatVfxRow: 3 },
+  tempestHatchling: { id: 'tempestHatchling', name: 'Tempest Fang Hatchling', bossId: 'dragononi', tier: 'striker', size: 158, aerial: false, color: '#8b5cf6', attackVfxRow: 0, defeatVfxRow: 3 },
+  galeHornSentinel: { id: 'galeHornSentinel', name: 'Gale Horn Sentinel', bossId: 'dragononi', tier: 'elite', size: 178, aerial: false, color: '#c084fc', attackVfxRow: 0, defeatVfxRow: 3 },
+  // Boss 4 — Demon God (335px): 154 (46%), 162 (48%), 182 (54%)
+  eclipseHerald: { id: 'eclipseHerald', name: 'Eclipse Herald', bossId: 'demongod', tier: 'scout', size: 154, aerial: true, color: '#f43f5e', attackVfxRow: 1, defeatVfxRow: 3 },
+  bloodRiftReaver: { id: 'bloodRiftReaver', name: 'Blood-Rift Reaver', bossId: 'demongod', tier: 'striker', size: 162, aerial: false, color: '#e11d48', attackVfxRow: 0, defeatVfxRow: 3 },
+  abyssalEclipseKnight: { id: 'abyssalEclipseKnight', name: 'Abyssal Eclipse Knight', bossId: 'demongod', tier: 'elite', size: 182, aerial: false, color: '#be123c', attackVfxRow: 0, defeatVfxRow: 3 },
+  // Boss 5 — Kitsune (380px): 172 (45%), 178 (47%), 196 (52%)
+  foxFirePhantom: { id: 'foxFirePhantom', name: 'Fox-Fire Phantom', bossId: 'kitsune', tier: 'scout', size: 172, aerial: true, color: '#7dd3fc', attackVfxRow: 2, defeatVfxRow: 3 },
+  lanternKitsune: { id: 'lanternKitsune', name: 'Shrine Lantern Kitsune', bossId: 'kitsune', tier: 'striker', size: 178, aerial: false, color: '#38bdf8', attackVfxRow: 0, defeatVfxRow: 3 },
+  warFanDancer: { id: 'warFanDancer', name: 'Shrine War-Fan Dancer', bossId: 'kitsune', tier: 'elite', size: 196, aerial: true, color: '#a855f7', attackVfxRow: 0, defeatVfxRow: 3 },
+  // Boss 6 — Arachnid (340px): 154 (45%), 166 (49%), 184 (54%)
+  silkBroodling: { id: 'silkBroodling', name: 'Silk Broodling', bossId: 'arachnid', tier: 'scout', size: 154, aerial: false, color: '#d946ef', attackVfxRow: 0, defeatVfxRow: 3 },
+  webSpinnerWeaver: { id: 'webSpinnerWeaver', name: 'Web-Spinner Weaver', bossId: 'arachnid', tier: 'striker', size: 166, aerial: true, color: '#c084fc', attackVfxRow: 1, defeatVfxRow: 3 },
+  widowMatron: { id: 'widowMatron', name: 'Obsidian Widow Matron', bossId: 'arachnid', tier: 'elite', size: 184, aerial: false, color: '#e879f9', attackVfxRow: 0, defeatVfxRow: 3 },
+};
+
+/** 3-tier clan minion roster mapped directly to each boss. */
+export const BOSS_MINION_ROSTER: Record<
+  Exclude<BossId, 'overlord'>,
+  { scout: MinionId; striker: MinionId; elite: MinionId }
+> = {
+  samurai: { scout: 'shrineAcolyte', striker: 'ashigaruBrute', elite: 'crimsonBannerOni' },
+  inferno: { scout: 'ashSlave', striker: 'cinderBellCaster', elite: 'furnaceGuard' },
+  dragononi: { scout: 'stormWyrmling', striker: 'tempestHatchling', elite: 'galeHornSentinel' },
+  demongod: { scout: 'eclipseHerald', striker: 'bloodRiftReaver', elite: 'abyssalEclipseKnight' },
+  kitsune: { scout: 'foxFirePhantom', striker: 'lanternKitsune', elite: 'warFanDancer' },
+  arachnid: { scout: 'silkBroodling', striker: 'webSpinnerWeaver', elite: 'widowMatron' },
+};
+
+/** Choose a clan-matched minion for the given stage and enemy stat archetype. */
+export function pickMinionForStage(
+  stage: number,
+  kind: EnemyKind,
+  rng: () => number = Math.random,
+): MinionId | undefined {
+  if (kind === 'boss') return undefined;
+  const rawBoss = bossForStage(stage);
+  const bossKey = rawBoss === 'overlord' ? 'samurai' : rawBoss;
+  const roster = BOSS_MINION_ROSTER[bossKey];
+  if (kind === 'armored' || kind === 'inferno') return roster.elite;
+  if (kind === 'fast' || kind === 'winged' || kind === 'reaper') {
+    return rng() < 0.65 ? roster.striker : roster.scout;
+  }
+  // Regular 'demon' spawns mix mostly scouts with occasional strikers & rare elites.
+  const roll = rng();
+  if (roll < 0.56) return roster.scout;
+  if (roll < 0.88) return roster.striker;
+  return roster.elite;
 }
 
 /**

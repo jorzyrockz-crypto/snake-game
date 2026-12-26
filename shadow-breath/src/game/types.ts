@@ -3,6 +3,47 @@ export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
 export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'overlord';
+
+/** All 18 dedicated boss-clan minion archetypes across Sets 1–3 (6 clans × 3 tiers). */
+export type MinionId =
+  // Boss 1 — Oni Lord (Samurai)
+  | 'shrineAcolyte'
+  | 'ashigaruBrute'
+  | 'crimsonBannerOni'
+  // Boss 2 — Asura
+  | 'ashSlave'
+  | 'cinderBellCaster'
+  | 'furnaceGuard'
+  // Boss 3 — Dragon-Oni
+  | 'stormWyrmling'
+  | 'tempestHatchling'
+  | 'galeHornSentinel'
+  // Boss 4 — Demon God
+  | 'eclipseHerald'
+  | 'bloodRiftReaver'
+  | 'abyssalEclipseKnight'
+  // Boss 5 — Kitsune
+  | 'foxFirePhantom'
+  | 'lanternKitsune'
+  | 'warFanDancer'
+  // Boss 6 — Arachnid
+  | 'silkBroodling'
+  | 'webSpinnerWeaver'
+  | 'widowMatron';
+
+export type MinionTier = 'scout' | 'striker' | 'elite';
+
+export interface MinionVfxBurst {
+  minionId: MinionId;
+  x: number;
+  lane: number;
+  facing: number;
+  /** Row in the 4×4 VFX atlas (0–3). Attack bursts use row 0–2; defeats use row 3. */
+  row: 0 | 1 | 2 | 3;
+  time: number;
+  duration: number;
+  size: number;
+}
 export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
@@ -334,6 +375,8 @@ export interface EnemyStateData {
   kind: EnemyKind;
   /** The supplied boss variant; regular demons do not need a boss id. */
   bossId?: BossId;
+  /** Dedicated boss-clan minion sheet (Sets 1–3) assigned at spawn. */
+  minionId?: MinionId;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
@@ -473,6 +516,8 @@ export interface GameState {
   player: PlayerState;
   /** Theo's companion pet entity (Pebble); null for every other hero. */
   pet: PetState | null;
+  /** Additive attack & defeat VFX bursts for boss-clan minions. */
+  minionVfxBursts?: MinionVfxBurst[];
 }
 
 export interface DecoyState {

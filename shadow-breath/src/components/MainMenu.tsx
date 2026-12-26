@@ -1,78 +1,563 @@
-import type { CSSProperties } from 'react';
-import { assetUrl } from '../game/assets';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import type { AudioManager } from '../audio';
+import { assetUrl, type AssetLibrary } from '../game/assets';
 import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS } from '../game/config';
-import type { CharacterId, GameMode, SaveData } from '../game/types';
-import { CharacterCard } from './CharacterCard';
-import type { AssetLibrary } from '../game/assets';
+import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
+import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
+import { toggleDocumentFullscreen } from './LandscapeGate';
 
 interface MainMenuProps {
   save: SaveData;
   assets: AssetLibrary;
+  audio: AudioManager;
+  muted: boolean;
+  onToggleMute: () => void;
   onSelectChar: (id: CharacterId) => void;
   onSelectMode: (mode: GameMode) => void;
   onStart: () => void;
   onResetSave: () => void;
 }
 
-export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, onResetSave }: MainMenuProps) {
-  const heroStyle = {
-    backgroundImage: `linear-gradient(90deg,rgba(5,8,15,.97) 0%,rgba(5,8,15,.88) 36%,rgba(5,8,15,.38) 58%,rgba(5,8,15,.62) 100%),url("${assetUrl('splash-screen.webp')}")`,
-    backgroundSize: 'cover',
-    backgroundPosition: '65% 24%',
-  } as CSSProperties;
+const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa'];
+
+const HUNTER_KICKERS: Record<CharacterId, string> = {
+  yuki: 'Control · Defense',
+  ren: 'Aggression · Burn',
+  zeko: 'Mobility · Chain Lightning',
+  lumi: 'Range · Spirit Threads',
+  theo: 'Guard · Companion',
+  vexa: 'Illusion · Shadow Hex',
+};
+
+const HUNTER_BACKDROPS: Record<CharacterId, string> = {
+  yuki: 'survival-5-frozen-abyss.webp',
+  ren: 'boss-2-inferno-backdrop.webp',
+  zeko: 'survival-2-tempest-bridge.webp',
+  lumi: 'boss-5-kitsune-shrine-backdrop.webp',
+  theo: 'survival-1-ash-colosseum.webp',
+  vexa: 'boss-4-blood-citadel-backdrop.webp',
+};
+
+type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
+
+interface SkillPreviewItem {
+  slot: SlotKey;
+  keyLabel: string;
+  name: string;
+  badge: string;
+  detail: string;
+}
+
+interface AmbientDot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  a: number;
+  phase: number;
+}
+
+function PortraitSlot({
+  character,
+  selected,
+  assets,
+  onSelect,
+  onHover,
+}: {
+  character: CharacterConfig;
+  selected: boolean;
+  assets: AssetLibrary;
+  onSelect: (id: CharacterId) => void;
+  onHover: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let frame = 0;
+    const render = (ts: number) => {
+      drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
+      frame = requestAnimationFrame(render);
+    };
+    frame = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(frame);
+  }, [assets, character.id]);
 
   return (
-    <section className="screen" id="menuScreen">
-      <div className="hero" style={heroStyle}>
-        <div className="hero-copy">
-          <div className="eyebrow">A four-hunter action RPG</div>
-          <h1>Shadow Breath <span>Demon Hunter</span></h1>
-          <p>Step into a world where the shadows are waking. Choose your hunter, chain your signature attacks, and unleash an ultimate before the demons close in.</p>
-          <div className="hero-tag">✦ Roster: Yuki · Ren · Zeko · Lumi</div>
+    <button
+      className={`spotlight-slot${selected ? ' selected' : ''}`}
+      type="button"
+      data-char={character.id}
+      data-sfx="custom"
+      aria-pressed={selected}
+      aria-label={`Select ${character.name}, ${character.className}`}
+      style={{ '--slot-color': character.color } as CSSProperties}
+      onMouseEnter={onHover}
+      onClick={() => onSelect(character.id)}
+    >
+      <span className="spotlight-slot-inner">
+        <canvas ref={canvasRef} width={160} height={160} aria-hidden="true" />
+        <span className="spotlight-slot-name">{character.name}</span>
+      </span>
+    </button>
+  );
+}
+
+function AmbientParticles({ color }: { color: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const count = 42;
+    const dots: AmbientDot[] = Array.from({ length: count }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.028,
+      vy: -(0.02 + Math.random() * 0.048),
+      r: 1.4 + Math.random() * 3.1,
+      a: 0.22 + Math.random() * 0.48,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: rect.width || 1, h: rect.height || 1 };
+    };
+
+    let size = resize();
+    let raf = 0;
+    let last = 0;
+
+    const onResize = () => {
+      size = resize();
+    };
+    window.addEventListener('resize', onResize);
+
+    const draw = (ts: number) => {
+      const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+      last = ts;
+      ctx.clearRect(0, 0, size.w, size.h);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = color;
+      for (let i = 0; i < count; i += 1) {
+        const d = dots[i];
+        d.phase += dt * 1.6;
+        d.x += (d.vx + Math.sin(d.phase) * 0.012) * dt;
+        d.y += d.vy * dt;
+        if (d.y < -0.05) {
+          d.y = 1.05;
+          d.x = Math.random();
+        }
+        if (d.x < -0.04) d.x += 1.08;
+        if (d.x > 1.04) d.x -= 1.08;
+        const pulse = 0.72 + Math.sin(d.phase * 1.4) * 0.28;
+        ctx.globalAlpha = d.a * pulse;
+        ctx.beginPath();
+        ctx.arc(d.x * size.w, d.y * size.h, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [color]);
+
+  return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
+}
+
+export function MainMenu({
+  save,
+  assets,
+  audio,
+  muted,
+  onToggleMute,
+  onSelectChar,
+  onSelectMode,
+  onStart,
+  onResetSave,
+}: MainMenuProps) {
+  const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
+  const rootRef = useRef<HTMLElement>(null);
+  const heroCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
+  const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
+  const [casting, setCasting] = useState<number>(0);
+  const [showControls, setShowControls] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Track fullscreen state cleanly
+  useEffect(() => {
+    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFs);
+    syncFs();
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, []);
+
+  // Reset highlighted skill & any active preview cast when switching hunters
+  useEffect(() => {
+    setActiveSlot('ult');
+    previewActionRef.current = null;
+    setCasting(0);
+  }, [selectedChar.id]);
+
+  // Animate large spotlight hunter figure + live skill VFX preview on click
+  useEffect(() => {
+    const canvas = heroCanvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let frame = 0;
+    const draw = (ts: number) => {
+      const current = previewActionRef.current;
+      if (current) {
+        const elapsed = (ts - current.startedAt) / 1000;
+        if (elapsed >= current.duration) {
+          previewActionRef.current = null;
+          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+        } else {
+          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', {
+            slot: current.slot,
+            elapsed: Math.max(0, elapsed),
+            duration: current.duration,
+          });
+        }
+      } else {
+        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [assets, selectedChar.id]);
+
+  const triggerSkillPreview = (slot: SlotKey) => {
+    setActiveSlot(slot);
+    audio.skillPreview(slot, selectedChar.id);
+    const duration = slot === 'ult' ? 1.15 : slot === 'basic' ? 0.62 : 0.85;
+    previewActionRef.current = {
+      slot,
+      startedAt: performance.now(),
+      duration,
+    };
+    setCasting((n) => n + 1);
+  };
+
+  // Keyboard shortcuts: ArrowLeft/ArrowRight cycle hunters, Enter starts hunt, Escape closes controls popover
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (event.key === 'Escape' && showControls) {
+        setShowControls(false);
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const idx = HUNTER_ORDER.indexOf(selectedChar.id);
+        const dir = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = (idx + dir + HUNTER_ORDER.length) % HUNTER_ORDER.length;
+        onSelectChar(HUNTER_ORDER[nextIdx]);
+      } else if (event.key === 'Enter' && target?.tagName !== 'BUTTON') {
+        event.preventDefault();
+        onStart();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onSelectChar, onStart, selectedChar.id, showControls]);
+
+  // Zero-rerender pointer parallax driving CSS custom properties --px / --py
+  const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const el = rootRef.current;
+    if (!el || event.pointerType === 'touch') return;
+    const nx = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+    el.style.setProperty('--px', nx.toFixed(3));
+    el.style.setProperty('--py', ny.toFixed(3));
+  };
+
+  const handlePointerLeave = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.style.setProperty('--px', '0');
+    el.style.setProperty('--py', '0');
+  };
+
+  const handleFullscreen = () => {
+    void toggleDocumentFullscreen().then(setIsFullscreen);
+  };
+
+  const skillItems = useMemo<SkillPreviewItem[]>(() => {
+    const ids = HERO_SKILL_IDS[selectedChar.id];
+    const items: SkillPreviewItem[] = [
+      {
+        slot: 'basic',
+        keyLabel: 'J',
+        name: BASIC_ATTACK_NAMES[selectedChar.id],
+        badge: 'Basic',
+        detail: `Chain attack · ${selectedChar.damage} base power · ${selectedChar.range} reach.`,
+      },
+    ];
+    ids.forEach((skillId: SkillId, idx) => {
+      const def = SKILL_DEFINITIONS[skillId];
+      items.push({
+        slot: (`skill${idx + 1}` as SlotKey),
+        keyLabel: def.key,
+        name: def.name,
+        badge: `${def.cooldown}s CD`,
+        detail: def.damage > 0
+          ? `${def.damage} base power · ${def.castDuration.toFixed(1)}s cast · press ${def.key}.`
+          : `Utility / defensive art · ${def.castDuration.toFixed(1)}s cast · press ${def.key}.`,
+      });
+    });
+    items.push({
+      slot: 'ult',
+      keyLabel: 'E/K',
+      name: selectedChar.ultimate.replace(' (Shadow Burst)', ''),
+      badge: 'Ultimate',
+      detail: selectedChar.skillDescription,
+    });
+    return items;
+  }, [selectedChar]);
+
+  const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
+
+  const statRows = [
+    { label: 'HP', value: selectedChar.hp, pct: Math.min(100, Math.round((selectedChar.hp / 130) * 100)) },
+    { label: 'ATK', value: selectedChar.damage, pct: Math.min(100, Math.round((selectedChar.damage / 24) * 100)) },
+    { label: 'SPD', value: selectedChar.speed, pct: Math.min(100, Math.round((selectedChar.speed / 280) * 100)) },
+    { label: 'RCH', value: selectedChar.range, pct: Math.min(100, Math.round((selectedChar.range / 225) * 100)) },
+  ];
+
+  const bestLabel = save.mode === 'survival'
+    ? (save.survivalBestWave > 0 || save.survivalBestScore > 0
+      ? `W${save.survivalBestWave} · ${save.survivalBestScore.toLocaleString()}`
+      : 'No runs yet')
+    : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
+
+  return (
+    <section
+      ref={rootRef}
+      className="screen spotlight-screen spotlight-fullscreen"
+      id="menuScreen"
+      style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      {/* Crossfading parallax atmospheric stage backdrops */}
+      <div className="spotlight-backdrop-layer" aria-hidden="true">
+        {HUNTER_ORDER.map((id) => (
+          <div
+            key={id}
+            className={`spotlight-backdrop${selectedChar.id === id ? ' active' : ''}`}
+            style={{ backgroundImage: `url("${assetUrl(HUNTER_BACKDROPS[id])}")` }}
+          />
+        ))}
+      </div>
+      <div className="spotlight-scrim" aria-hidden="true" />
+      <AmbientParticles color={selectedChar.color} />
+      <div key={`flash-${selectedChar.id}`} className="spotlight-flash" aria-hidden="true" />
+
+      {/* Integrated full-screen top bar */}
+      <header className="spotlight-top">
+        <div className="spotlight-brand">
+          <div className="brand-mark">◇</div>
+          <div>
+            <div className="brand-name">SHADOW BREATH</div>
+            <div className="brand-sub">DEMON HUNTER</div>
+          </div>
+        </div>
+
+        <div className="spotlight-mode-pill" aria-label="Game mode">
+          <button
+            className={`spotlight-mode-btn${save.mode === 'story' ? ' active' : ''}`}
+            type="button"
+            data-mode="story"
+            data-sfx="custom"
+            aria-pressed={save.mode === 'story'}
+            onClick={() => onSelectMode('story')}
+          >
+            Story Campaign
+          </button>
+          <button
+            className={`spotlight-mode-btn${save.mode === 'survival' ? ' active' : ''}`}
+            type="button"
+            data-mode="survival"
+            data-sfx="custom"
+            aria-pressed={save.mode === 'survival'}
+            onClick={() => onSelectMode('survival')}
+          >
+            Endless Survival
+          </button>
+        </div>
+
+        <div className="spotlight-top-meta">
+          <span className="spotlight-best-badge">✦ {bestLabel}</span>
+          <button
+            type="button"
+            className="spotlight-util-btn"
+            data-sfx="toggle"
+            aria-expanded={showControls}
+            onClick={() => setShowControls((v) => !v)}
+          >
+            Controls ?
+          </button>
+          <button
+            type="button"
+            className="spotlight-util-btn"
+            data-sfx="toggle"
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            onClick={handleFullscreen}
+          >
+            {isFullscreen ? '⤡' : '⛶'}
+          </button>
+          <button
+            id="muteBtn"
+            type="button"
+            className="spotlight-util-btn"
+            data-sfx="custom"
+            aria-label="Toggle sound"
+            onClick={onToggleMute}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <button type="button" className="spotlight-util-btn danger" data-sfx="custom" onClick={onResetSave}>
+            Reset
+          </button>
+        </div>
+      </header>
+
+      {/* Collapsible Controls Popover */}
+      {showControls && (
+        <div className="spotlight-controls-pop" role="region" aria-label="Controls">
+          <span><b>A D / ← →</b> move</span>
+          <span><b>W S / ↑ ↓</b> lane</span>
+          <span><b>Space</b> jump</span>
+          <span><b>J</b> {BASIC_ATTACK_NAMES[selectedChar.id]}</span>
+          <span><b>L</b> heavy / parry</span>
+          {HERO_SKILL_IDS[selectedChar.id].map((skill) => (
+            <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>
+          ))}
+          <span><b>E / K</b> ultimate</span>
+          <span><b>Shift</b> dash</span>
+          <span><b>P / Esc</b> pause</span>
+        </div>
+      )}
+
+      {/* Main Spotlight Stage */}
+      <div className="spotlight-stage">
+        <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
+          <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
+          <div className="spotlight-title-group">
+            <h1 className="spotlight-name">{selectedChar.name}</h1>
+            <span className="spotlight-class">{selectedChar.className}</span>
+          </div>
+          <p className="spotlight-desc">{selectedChar.description}</p>
+
+          <div className="spotlight-stats" aria-label="Hunter stats">
+            {statRows.map((stat) => (
+              <div className="spotlight-stat" key={stat.label}>
+                <span className="spotlight-stat-label">{stat.label}</span>
+                <span className="spotlight-stat-track">
+                  <span className="spotlight-stat-fill" style={{ width: `${stat.pct}%` }} />
+                </span>
+                <span className="spotlight-stat-val">{stat.value}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="spotlight-skills">
+            <div className="spotlight-skill-row" role="tablist" aria-label="Hunter skills">
+              {skillItems.map((item, idx) => (
+                <button
+                  key={item.slot}
+                  type="button"
+                  role="tab"
+                  data-sfx="custom"
+                  aria-selected={activeSlot === item.slot}
+                  className={`spotlight-skill-chip${item.slot === 'ult' ? ' is-ult' : ''}${activeSlot === item.slot ? ' active' : ''}`}
+                  onMouseEnter={() => {
+                    setActiveSlot(item.slot);
+                    audio.hover(0.15 + idx * 0.08);
+                  }}
+                  onFocus={() => setActiveSlot(item.slot)}
+                  onClick={() => triggerSkillPreview(item.slot)}
+                >
+                  <img
+                    src={assetUrl(`skills/${selectedChar.id}-${item.slot}.webp`)}
+                    alt={item.name}
+                    loading="eager"
+                  />
+                  <span className="spotlight-skill-key">{item.keyLabel}</span>
+                </button>
+              ))}
+            </div>
+            <div className="spotlight-skill-detail">
+              <span className="spotlight-skill-badge">{activeSkill.badge}</span>
+              <strong>{activeSkill.name}</strong>
+              {activeSkill.detail}
+              <span className="spotlight-skill-hint"> · Click icon to cast</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
+          {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
+          <div className="spotlight-aura" aria-hidden="true" />
+          <div className="spotlight-pedestal" aria-hidden="true" />
+          <canvas
+            className="spotlight-canvas"
+            ref={heroCanvasRef}
+            width={512}
+            height={512}
+            aria-label={`${selectedChar.name} animated preview`}
+          />
         </div>
       </div>
 
-      <div className="menu-grid">
-        <div>
-          <div className="section-head">
-            <div>
-              <h2>Choose your path</h2>
-              <p>
-                {save.mode === 'survival'
-                  ? (save.survivalBestWave > 0 || save.survivalBestScore > 0
-                    ? `Best wave · W${save.survivalBestWave} · Best score · ${save.survivalBestScore.toLocaleString()}`
-                    : 'No Survival runs yet')
-                  : (save.best ? `Local best score · ${save.best.toLocaleString()}` : 'No Story runs yet')}
-              </p>
-            </div>
-            <div className="mode-switch" aria-label="Game mode">
-              <button className={`mode-btn${save.mode === 'story' ? ' active' : ''}`} type="button" data-mode="story" aria-pressed={save.mode === 'story'} onClick={() => onSelectMode('story')}>Story Campaign</button>
-              <button className={`mode-btn${save.mode === 'survival' ? ' active' : ''}`} type="button" data-mode="survival" aria-pressed={save.mode === 'survival'} onClick={() => onSelectMode('survival')}>Endless Survival</button>
-            </div>
-          </div>
-          <div className="roster" id="roster">
-            {Object.values(CHARACTERS).map((character) => (
-              <CharacterCard
-                key={character.id}
-                character={character}
-                selected={save.char === character.id}
-                assets={assets}
-                onSelect={onSelectChar}
-              />
-            ))}
-          </div>
+      {/* Bottom docked 6-portrait selector + primary CTA */}
+      <div className="spotlight-dock">
+        <div className="spotlight-roster" id="roster" role="group" aria-label="Choose your hunter">
+          {HUNTER_ORDER.map((id, idx) => (
+            <PortraitSlot
+              key={id}
+              character={CHARACTERS[id]}
+              selected={selectedChar.id === id}
+              assets={assets}
+              onHover={() => audio.hover(0.1 + idx * 0.14)}
+              onSelect={onSelectChar}
+            />
+          ))}
         </div>
-        <div className="menu-actions">
-          <div className="menu-note">
-            <strong>{save.mode === 'story' ? 'Six chapters · escalating demons and bosses' : 'Non-stop waves · mixed hordes · scaled bosses'}</strong><br />
-            Progress and best scores are saved locally on this device.
-          </div>
-          <button className="primary-btn" type="button" id="startBtn" onClick={onStart}>Enter the hunt →</button>
+
+        <div className="spotlight-cta-wrap">
+          <button className="spotlight-cta" type="button" id="startBtn" data-sfx="custom" onClick={onStart}>
+            Enter the hunt →
+          </button>
+          <span className="spotlight-cta-sub">
+            {save.mode === 'story' ? 'Six chapters · six hunters' : 'Endless waves · six hunters'} · ← → cycle · Enter start
+          </span>
         </div>
-        <div className="control-strip">
-          <span><b>A D / ← →</b> move</span><span><b>W S / ↑ ↓</b> change lane</span><span><b>Space</b> jump</span><span><b>J</b> {BASIC_ATTACK_NAMES[save.char]}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[save.char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {CHARACTERS[save.char].ultimate.replace(' (Shadow Burst)', '')}</span><span><b>Shift</b> dash</span><span><b>P / Esc</b> pause</span>
-        </div>
-        <div className="menu-footer"><span>Local prototype · four hunters · no cloud save</span><button type="button" className="reset-btn" onClick={onResetSave}>Reset save</button></div>
       </div>
     </section>
   );

@@ -1,0 +1,717 @@
+import type { CharacterId, GameMode } from './game/types';
+
+export type MusicScene = 'menu' | 'story' | 'survival' | 'boss' | 'bossPhase2';
+
+/**
+ * Procedural cinematic dark-fantasy BGM engine (Web Audio API).
+ * Zero external audio downloads, seamless infinite loops, shared synthesized
+ * cavern reverb, and 5 distinct atmospheric scenes:
+ *   - 'menu'       → brooding hunter-reactive dungeon hall (~70 BPM)
+ *   - 'story'      → sweeping heroic campaign march (~104 BPM)
+ *   - 'survival'   → relentless dark gauntlet pulse (~132 BPM)
+ *   - 'boss'       → thundering Demon Lord showdown (~146 BPM)
+ *   - 'bossPhase2' → cataclysmic enraged Phase 2 fury (~164 BPM)
+ */
+
+// Hunter root frequencies (Hz) for hero-select harmonic shifts
+const HUNTER_ROOTS: Record<CharacterId, number> = {
+  yuki: 73.42, // D2 — icy crystal cavern
+  ren: 65.41, // C2 — ember furnace hall
+  zeko: 82.41, // E2 — tempest watchtower
+  lumi: 55.0, // A1 — misty spirit shrine
+  theo: 61.74, // B1 — ancient stone sanctum
+  vexa: 69.3, // C#2 — eclipse blood citadel
+};
+
+// Menu: traditional dark Japanese Hirajoshi intervals
+const HIRAJOSHI = [0, 2, 3, 7, 8, 12, 14, 15, 19];
+const MENU_MOTIFS: number[][] = [
+  [0, -1, 2, -1, 3, -1, 4, 2],
+  [5, -1, 3, 2, -1, 0, -1, 4],
+  [0, 3, -1, 7, -1, 4, 3, -1],
+  [2, -1, 5, -1, 4, 3, 2, -1],
+];
+
+// Story: heroic dark minor campaign progression (i -> VI -> VII -> v)
+const STORY_ROOTS = [73.42, 58.27, 65.41, 55.0]; // D2, Bb1, C2, A1
+const STORY_SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15];
+const STORY_OSTINATO: number[][] = [
+  [0, 4, 2, 4, 0, 4, 3, 4],
+  [0, 4, 3, 4, 2, 4, 5, 4],
+];
+const STORY_LEAD: number[][] = [
+  [7, -1, -1, 5, 4, -1, 2, -1],
+  [3, -1, 4, -1, 7, -1, -1, -1],
+  [9, -1, 7, -1, 5, -1, 4, 2],
+  [3, -1, 2, -1, 0, -1, -1, -1],
+];
+
+// Survival: relentless Phrygian-dominant gauntlet groove (tension + adrenaline)
+const SURVIVAL_ROOTS = [69.3, 73.42, 69.3, 61.74]; // C#2, D2, C#2, B1
+const SURVIVAL_SCALE = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16];
+const SURVIVAL_BASS_PATTERN = [0, 0, 7, 0, 1, 0, 7, 4];
+const SURVIVAL_LEAD: number[][] = [
+  [7, -1, 8, -1, 9, -1, 7, -1],
+  [4, -1, 5, 4, -1, 2, -1, 1],
+];
+
+// Boss Phase 1 & Phase 2: sinister harmonic-minor orchestral showdown
+const BOSS_ROOTS = [55.0, 58.27, 43.65, 41.2]; // A1, Bb1, F1, E1 (doom escalation)
+const BOSS_SCALE = [0, 2, 3, 5, 7, 8, 11, 12, 14, 15]; // Harmonic minor
+const BOSS_BASS_RIFF = [0, 0, 7, 0, 8, 0, 7, 6];
+const BOSS_LEAD_P1: number[][] = [
+  [7, -1, 8, 7, -1, 6, -1, 7],
+  [9, -1, 8, -1, 7, -1, 5, -1],
+];
+const BOSS_LEAD_P2: number[][] = [
+  [7, 8, 9, 8, 7, 6, 7, 9],
+  [9, 8, 7, 5, 6, 7, 8, 6],
+];
+
+const SCENE_CONFIG: Record<MusicScene, {
+  stepMs: number;
+  volume: number;
+  reverbSend: number;
+  droneFilterHz: number;
+  droneGain: number;
+  windGain: number;
+}> = {
+  menu: { stepMs: 428, volume: 0.24, reverbSend: 0.68, droneFilterHz: 190, droneGain: 0.24, windGain: 0.11 },
+  story: { stepMs: 288, volume: 0.19, reverbSend: 0.42, droneFilterHz: 265, droneGain: 0.2, windGain: 0.06 },
+  survival: { stepMs: 227, volume: 0.17, reverbSend: 0.26, droneFilterHz: 340, droneGain: 0.17, windGain: 0.04 },
+  boss: { stepMs: 205, volume: 0.21, reverbSend: 0.3, droneFilterHz: 420, droneGain: 0.23, windGain: 0.05 },
+  bossPhase2: { stepMs: 183, volume: 0.23, reverbSend: 0.32, droneFilterHz: 540, droneGain: 0.26, windGain: 0.07 },
+};
+
+function semiToHz(rootHz: number, semitones: number): number {
+  return rootHz * Math.pow(2, semitones / 12);
+}
+
+export class DungeonMusicEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private reverbSend: GainNode | null = null;
+  private droneGain: GainNode | null = null;
+  private windGain: GainNode | null = null;
+  private droneOscs: OscillatorNode[] = [];
+  private droneFilter: BiquadFilterNode | null = null;
+  private noiseSource: AudioBufferSourceNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private lfoOsc: OscillatorNode | null = null;
+  private stepTimer: number | null = null;
+  private unlockBound = false;
+
+  private running = false;
+  private muted: boolean;
+  private currentScene: MusicScene = 'menu';
+  private currentChar: CharacterId = 'yuki';
+  private stepIndex = 0;
+  private barIndex = 0;
+
+  constructor(muted: boolean) {
+    this.muted = muted;
+  }
+
+  private onFirstGesture = (): void => {
+    if (!this.running || this.muted) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx
+        .resume()
+        .then(() => this.fadeTo(SCENE_CONFIG[this.currentScene].volume, 1.1))
+        .catch(() => undefined);
+    } else if (!this.ctx) {
+      this.bootGraph();
+    }
+    this.detachUnlock();
+  };
+
+  private attachUnlock(): void {
+    if (this.unlockBound) return;
+    this.unlockBound = true;
+    window.addEventListener('pointerdown', this.onFirstGesture, { passive: true });
+    window.addEventListener('keydown', this.onFirstGesture, { passive: true });
+  }
+
+  private detachUnlock(): void {
+    if (!this.unlockBound) return;
+    this.unlockBound = false;
+    window.removeEventListener('pointerdown', this.onFirstGesture);
+    window.removeEventListener('keydown', this.onFirstGesture);
+  }
+
+  private createImpulseResponse(ctx: AudioContext, seconds = 3.2, decay = 2.6): AudioBuffer {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i += 1) {
+        const env = Math.pow(1 - i / length, decay);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+    }
+    return buffer;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.max(1, Math.floor(ctx.sampleRate * 4.5));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.01) * 1.4;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private activeRoot(): number {
+    if (this.currentScene === 'story') {
+      return STORY_ROOTS[Math.floor(this.barIndex / 2) % STORY_ROOTS.length];
+    }
+    if (this.currentScene === 'survival') {
+      return SURVIVAL_ROOTS[Math.floor(this.barIndex / 2) % SURVIVAL_ROOTS.length];
+    }
+    if (this.currentScene === 'boss' || this.currentScene === 'bossPhase2') {
+      return BOSS_ROOTS[Math.floor(this.barIndex / 2) % BOSS_ROOTS.length];
+    }
+    return HUNTER_ROOTS[this.currentChar];
+  }
+
+  private fadeTo(gain: number, seconds = 0.8): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const tc = Math.max(0.04, seconds / 3);
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(Math.max(0.0001, gain), now, tc);
+  }
+
+  private retuneDrone(rootHz: number, tc = 0.45): void {
+    if (!this.ctx || this.droneOscs.length < 4) return;
+    const now = this.ctx.currentTime;
+    const ratios = [1, 1, 1.5, 0.5];
+    this.droneOscs.forEach((osc, i) => {
+      osc.frequency.cancelScheduledValues(now);
+      osc.frequency.setTargetAtTime(rootHz * ratios[i], now, tc);
+    });
+  }
+
+  private applySceneMix(scene: MusicScene): void {
+    const cfg = SCENE_CONFIG[scene];
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      this.reverbSend?.gain.setTargetAtTime(cfg.reverbSend, now, 0.35);
+      this.droneGain?.gain.setTargetAtTime(cfg.droneGain, now, 0.35);
+      this.windGain?.gain.setTargetAtTime(cfg.windGain, now, 0.35);
+      this.droneFilter?.frequency.setTargetAtTime(cfg.droneFilterHz, now, 0.45);
+      this.retuneDrone(this.activeRoot(), 0.35);
+    }
+    if (this.stepTimer !== null) {
+      window.clearInterval(this.stepTimer);
+      this.stepTimer = null;
+    }
+    if (this.ctx) {
+      this.stepTimer = window.setInterval(() => this.tickStep(), cfg.stepMs);
+    }
+  }
+
+  private bootGraph(): void {
+    if (this.ctx) return;
+    try {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCtor) return;
+      const ctx = new AudioContextCtor();
+      this.ctx = ctx;
+      const cfg = SCENE_CONFIG[this.currentScene];
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+      master.connect(ctx.destination);
+      this.masterGain = master;
+
+      // Shared cavern convolution reverb
+      const convolver = ctx.createConvolver();
+      convolver.buffer = this.createImpulseResponse(ctx, 3.4, 2.5);
+      const reverbGain = ctx.createGain();
+      reverbGain.gain.setValueAtTime(0.55, ctx.currentTime);
+      const reverbFilter = ctx.createBiquadFilter();
+      reverbFilter.type = 'lowpass';
+      reverbFilter.frequency.setValueAtTime(2200, ctx.currentTime);
+      convolver.connect(reverbFilter);
+      reverbFilter.connect(reverbGain);
+      reverbGain.connect(master);
+
+      const reverbSend = ctx.createGain();
+      reverbSend.gain.setValueAtTime(cfg.reverbSend, ctx.currentTime);
+      reverbSend.connect(convolver);
+      this.reverbSend = reverbSend;
+
+      // Layer 1: Detuned dark drone + breathing low-pass filter
+      const root = this.activeRoot();
+      const droneFilter = ctx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.setValueAtTime(cfg.droneFilterHz, ctx.currentTime);
+      droneFilter.Q.setValueAtTime(1.4, ctx.currentTime);
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(cfg.droneGain, ctx.currentTime);
+      droneFilter.connect(droneGain);
+      droneGain.connect(master);
+      droneGain.connect(reverbSend);
+      this.droneFilter = droneFilter;
+      this.droneGain = droneGain;
+
+      const droneDefs: Array<{ ratio: number; detune: number; type: OscillatorType; vol: number }> = [
+        { ratio: 1, detune: -6, type: 'sawtooth', vol: 0.42 },
+        { ratio: 1, detune: 6, type: 'sawtooth', vol: 0.36 },
+        { ratio: 1.5, detune: -3, type: 'triangle', vol: 0.32 },
+        { ratio: 0.5, detune: 0, type: 'sine', vol: 0.48 },
+      ];
+
+      this.droneOscs = droneDefs.map((def) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = def.type;
+        osc.frequency.setValueAtTime(root * def.ratio, ctx.currentTime);
+        osc.detune.setValueAtTime(def.detune, ctx.currentTime);
+        g.gain.setValueAtTime(def.vol, ctx.currentTime);
+        osc.connect(g);
+        g.connect(droneFilter);
+        osc.start();
+        return osc;
+      });
+
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.085, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(95, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(droneFilter.frequency);
+      lfo.start();
+      this.lfoOsc = lfo;
+
+      // Layer 2: Distant cavern wind / shrine air
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getNoiseBuffer(ctx);
+      noise.loop = true;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.setValueAtTime(340, ctx.currentTime);
+      windFilter.Q.setValueAtTime(0.9, ctx.currentTime);
+      const windGain = ctx.createGain();
+      windGain.gain.setValueAtTime(cfg.windGain, ctx.currentTime);
+      noise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(master);
+      windGain.connect(reverbSend);
+      noise.start();
+      this.noiseSource = noise;
+      this.windGain = windGain;
+
+      this.stepIndex = 0;
+      this.barIndex = 0;
+      this.stepTimer = window.setInterval(() => this.tickStep(), cfg.stepMs);
+
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => undefined);
+        this.attachUnlock();
+      }
+      if (!this.muted) {
+        this.fadeTo(cfg.volume, 1.4);
+      }
+    } catch {
+      // Audio is optional if browser blocks Web Audio.
+    }
+  }
+
+  private playTaiko(accent = 1, tight = false): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const decay = tight ? 0.24 : 0.56;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime((tight ? 124 : 98) * accent, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + decay * 0.62);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime((tight ? 0.36 : 0.32) * accent, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+    osc.connect(gain);
+    gain.connect(master);
+    if (this.reverbSend && !tight) gain.connect(this.reverbSend);
+    osc.start(now);
+    osc.stop(now + decay + 0.04);
+  }
+
+  private playPercClick(freq = 2800, volume = 0.09, duration = 0.05): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(freq, now);
+    filter.Q.setValueAtTime(2.6, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
+  private playPluck(freq: number, intensity = 1, sharp = false): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const dur = sharp ? 0.42 : 1.65;
+
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = sharp ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2.005, now);
+
+    const overtoneGain = ctx.createGain();
+    overtoneGain.gain.setValueAtTime(sharp ? 0.16 : 0.28, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(4800, freq * (sharp ? 5.2 : 6.5)), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 1.4), now + dur * 0.72);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime((sharp ? 0.09 : 0.11) * intensity, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(filter);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    if (this.reverbSend) gain.connect(this.reverbSend);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + dur + 0.06);
+    overtone.stop(now + dur + 0.06);
+  }
+
+  private playPulseBass(freq: number, volume = 0.24): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(640, now);
+    filter.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+    filter.Q.setValueAtTime(2.8, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  private playShimmerChord(rootHz: number, bright = false): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const intervals = bright ? [0, 3, 7, 12] : [0, 7, 15];
+    for (const semi of intervals) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = bright ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(semiToHz(rootHz * 2, semi), now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(bright ? 0.032 : 0.026, now + 0.45);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 2.1 : 3.2));
+      osc.connect(gain);
+      gain.connect(this.reverbSend || master);
+      osc.start(now);
+      osc.stop(now + (bright ? 2.2 : 3.3));
+    }
+  }
+
+  private tickMenu(beat: number): void {
+    const root = HUNTER_ROOTS[this.currentChar];
+    if (beat === 0) this.playTaiko(1.0);
+    else if (beat === 3 && this.barIndex % 2 === 1) this.playTaiko(0.6);
+    else if (beat === 5) this.playTaiko(0.72);
+
+    if (beat === 0 && this.barIndex % 2 === 0) {
+      this.playShimmerChord(root, false);
+    }
+
+    const pattern = MENU_MOTIFS[this.barIndex % MENU_MOTIFS.length];
+    const degree = pattern[beat];
+    if (degree >= 0) {
+      const semitones = HIRAJOSHI[degree % HIRAJOSHI.length];
+      const octaveMul = degree >= 5 ? 4 : 2;
+      this.playPluck(semiToHz(root * octaveMul, semitones), 0.72 + Math.random() * 0.34, false);
+    }
+  }
+
+  private tickStory(beat: number): void {
+    const root = this.activeRoot();
+    if (beat === 0) this.retuneDrone(root, 0.35);
+
+    // Sweeping heroic campaign war drums
+    if (beat === 0) this.playTaiko(1.08, false);
+    else if (beat === 3) this.playTaiko(0.7, false);
+    else if (beat === 4) this.playTaiko(0.86, false);
+    else if (beat === 6) this.playTaiko(0.62, false);
+    if (beat === 2 || beat === 6) this.playPercClick(1650, 0.08, 0.065);
+
+    // Warm heroic brass/shrine chord swell every 2 bars
+    if (beat === 0 && this.barIndex % 2 === 0) {
+      this.playShimmerChord(root, true);
+    }
+
+    // Driving low shamisen/string ostinato
+    const ost = STORY_OSTINATO[this.barIndex % STORY_OSTINATO.length];
+    const ostDeg = ost[beat];
+    this.playPluck(semiToHz(root * 2, STORY_SCALE[ostDeg % STORY_SCALE.length]), beat % 2 === 0 ? 0.62 : 0.44, true);
+
+    // Soaring campaign lead motif
+    const lead = STORY_LEAD[this.barIndex % STORY_LEAD.length];
+    const leadDeg = lead[beat];
+    if (leadDeg >= 0) {
+      this.playPluck(semiToHz(root * 4, STORY_SCALE[leadDeg % STORY_SCALE.length]), 0.96, false);
+    }
+  }
+
+  private tickSurvival(beat: number): void {
+    const root = this.activeRoot();
+    if (beat === 0) this.retuneDrone(root, 0.25);
+
+    // Relentless double-time gauntlet kick + sharp metallic percussion
+    if (beat === 0 || beat === 4) this.playTaiko(1.12, true);
+    else if (beat === 2 || beat === 6) this.playTaiko(0.76, true);
+    else if (beat === 7 && this.barIndex % 2 === 1) this.playTaiko(0.82, true);
+
+    if (beat % 2 === 1) this.playPercClick(4200, 0.085, 0.036);
+    if (beat === 2 || beat === 6) this.playPercClick(2100, 0.11, 0.06);
+
+    // Aggressive pulsing Phrygian bass riff
+    const bassDeg = SURVIVAL_BASS_PATTERN[beat];
+    this.playPulseBass(semiToHz(root, SURVIVAL_SCALE[bassDeg % SURVIVAL_SCALE.length]), beat % 2 === 0 ? 0.25 : 0.18);
+
+    // Sharp urgent lead stabs over alternating bars
+    const lead = SURVIVAL_LEAD[this.barIndex % SURVIVAL_LEAD.length];
+    const leadDeg = lead[beat];
+    if (leadDeg >= 0) {
+      this.playPluck(semiToHz(root * 4, SURVIVAL_SCALE[leadDeg % SURVIVAL_SCALE.length]), 0.85, true);
+    }
+  }
+
+  private playBrassStab(rootHz: number, enraged = false): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    const now = ctx.currentTime;
+    const freqs = enraged
+      ? [rootHz, rootHz * 1.5, semiToHz(rootHz * 2, 1), semiToHz(rootHz * 2, 7)]
+      : [rootHz, rootHz * 1.5, rootHz * 2];
+    const dur = enraged ? 0.68 : 0.92;
+    for (const f of freqs) {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      osc.detune.setValueAtTime((Math.random() - 0.5) * 14, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(enraged ? 1850 : 1200, now);
+      filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(enraged ? 0.055 : 0.048, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      if (this.reverbSend) gain.connect(this.reverbSend);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    }
+  }
+
+  private tickBoss(beat: number, enraged: boolean): void {
+    const root = this.activeRoot();
+    if (beat === 0) this.retuneDrone(root, 0.2);
+
+    // Thundering double-taiko / war drum barrage
+    if (beat === 0 || beat === 4) this.playTaiko(enraged ? 1.24 : 1.16, true);
+    else if (beat === 2 || beat === 6) this.playTaiko(enraged ? 0.95 : 0.84, true);
+    else if (enraged || beat === 7) this.playTaiko(enraged ? 0.72 : 0.66, true);
+
+    // Sharp metallic snare & hi-hat tension
+    if (beat === 2 || beat === 6) this.playPercClick(1850, enraged ? 0.14 : 0.11, 0.075);
+    if (enraged || beat % 2 === 1) this.playPercClick(4800, enraged ? 0.095 : 0.07, 0.032);
+
+    // Heavy low power-chord brass hit on bar starts
+    if (beat === 0 && (enraged || this.barIndex % 2 === 0)) {
+      this.playBrassStab(root, enraged);
+    }
+
+    // Relentless driving harmonic-minor bass riff
+    const bassDeg = BOSS_BASS_RIFF[beat];
+    this.playPulseBass(semiToHz(root, BOSS_SCALE[bassDeg % BOSS_SCALE.length]), enraged ? 0.3 : 0.27);
+
+    // Sinister boss lead (frantic continuous arpeggio in Phase 2!)
+    const leads = enraged ? BOSS_LEAD_P2 : BOSS_LEAD_P1;
+    const leadDeg = leads[this.barIndex % leads.length][beat];
+    if (leadDeg >= 0) {
+      this.playPluck(
+        semiToHz(root * 4, BOSS_SCALE[leadDeg % BOSS_SCALE.length]),
+        enraged ? 1.05 : 0.92,
+        true,
+      );
+    }
+  }
+
+  private tickStep(): void {
+    if (!this.running || this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const beat = this.stepIndex % 8;
+
+    if (this.currentScene === 'story') this.tickStory(beat);
+    else if (this.currentScene === 'survival') this.tickSurvival(beat);
+    else if (this.currentScene === 'boss') this.tickBoss(beat, false);
+    else if (this.currentScene === 'bossPhase2') this.tickBoss(beat, true);
+    else this.tickMenu(beat);
+
+    this.stepIndex += 1;
+    if (this.stepIndex % 8 === 0) {
+      this.barIndex += 1;
+    }
+  }
+
+  setScene(scene: MusicScene, characterId: CharacterId): void {
+    const sceneChanged = scene !== this.currentScene;
+    this.currentScene = scene;
+    this.currentChar = characterId;
+    this.running = true;
+
+    if (!this.ctx) {
+      this.bootGraph();
+      this.attachUnlock();
+      return;
+    }
+
+    if (sceneChanged) {
+      this.stepIndex = 0;
+      this.barIndex = 0;
+      this.applySceneMix(scene);
+      if ((scene === 'boss' || scene === 'bossPhase2') && !this.muted && this.ctx.state === 'running') {
+        const enraged = scene === 'bossPhase2';
+        this.playTaiko(enraged ? 1.3 : 1.18, false);
+        this.playBrassStab(BOSS_ROOTS[0], enraged);
+      }
+    } else if (scene === 'menu') {
+      this.setCharacter(characterId);
+    }
+
+    if (!this.muted) {
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => undefined);
+        this.attachUnlock();
+      }
+      this.fadeTo(SCENE_CONFIG[scene].volume, sceneChanged ? 0.9 : 0.7);
+    }
+  }
+
+  start(characterId: CharacterId): void {
+    this.setScene('menu', characterId);
+  }
+
+  setCharacter(characterId: CharacterId): void {
+    this.currentChar = characterId;
+    if (this.currentScene !== 'menu' || !this.ctx) return;
+    this.retuneDrone(HUNTER_ROOTS[characterId], 0.45);
+    if (this.droneFilter) {
+      this.droneFilter.frequency.setTargetAtTime(characterId === 'ren' || characterId === 'zeko' ? 250 : 185, this.ctx.currentTime, 0.5);
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (!this.ctx || !this.masterGain) return;
+    if (muted) {
+      this.fadeTo(0.0001, 0.25);
+    } else if (this.running) {
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => undefined);
+      }
+      this.fadeTo(SCENE_CONFIG[this.currentScene].volume, 0.7);
+    }
+  }
+
+  stop(): void {
+    this.running = false;
+    this.detachUnlock();
+    if (this.ctx && this.masterGain) {
+      this.fadeTo(0.0001, 0.45);
+    }
+  }
+
+  dispose(): void {
+    this.stop();
+    if (this.stepTimer !== null) {
+      window.clearInterval(this.stepTimer);
+      this.stepTimer = null;
+    }
+    try {
+      this.droneOscs.forEach((o) => o.stop());
+      this.lfoOsc?.stop();
+      this.noiseSource?.stop();
+      void this.ctx?.close();
+    } catch {
+      // Already closed
+    }
+    this.droneOscs = [];
+    this.lfoOsc = null;
+    this.noiseSource = null;
+    this.noiseBuffer = null;
+    this.ctx = null;
+    this.masterGain = null;
+    this.reverbSend = null;
+    this.droneGain = null;
+    this.windGain = null;
+    this.droneFilter = null;
+  }
+}
+
+export function sceneForMode(mode: GameMode): MusicScene {
+  return mode === 'survival' ? 'survival' : 'story';
+}
