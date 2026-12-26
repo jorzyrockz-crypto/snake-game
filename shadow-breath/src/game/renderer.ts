@@ -3228,6 +3228,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.filter = enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
+    // bottom 0.93-0.95 of the cell vs 0.963-0.975 for bosses 1-4), so the
+    // generic -size seat leaves her hovering ~17px above the lane line.
+    // 0.955 drops her art back onto it; re-measure if the sheet is replaced.
+    const seat = boss && enemy.bossId === 'kitsune' ? -size * 0.955 : -size;
     ctx.drawImage(
       image,
       frame * atlas.cellSize,
@@ -3235,7 +3240,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       atlas.cellSize,
       atlas.cellSize,
       -size / 2,
-      -size,
+      seat,
       size,
       size,
     );

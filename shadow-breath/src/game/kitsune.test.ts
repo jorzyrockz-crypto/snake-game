@@ -78,7 +78,7 @@ describe('Kitsune boss registration (Stage 5)', () => {
       rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
     });
     expect(KITSUNE_STORY_HP).toBe(700); // SB_B05 recalibration band (600/650/650/600/700)
-    expect(KITSUNE_BOSS_SIZE).toBeGreaterThan(335); // widest tails in the roster
+    expect(KITSUNE_BOSS_SIZE).toBe(380); // widest tails in the roster; 380 renders ~319px tall like the samurai
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 1)).toHaveLength(3);
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 2)).toHaveLength(3);
     expect(KITSUNE_BOSS_SKILLS.kitsuneRequiem.phase).toBe(2);

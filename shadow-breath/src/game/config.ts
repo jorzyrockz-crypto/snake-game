@@ -1285,7 +1285,12 @@ export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
 };
 
 /** Her nine tails blaze wider than any other boss frame. */
-export const KITSUNE_BOSS_SIZE = 345;
+/**
+ * Render size only. The supplied sheet keeps ~6% empty padding under her feet and
+ * its art fills 430/512 of a cell, so 380 puts her ~319px tall on screen (the
+ * samurai's 320) — see the kitsune seat offset in `drawEnemy`.
+ */
+export const KITSUNE_BOSS_SIZE = 380;
 
 /** Story Stage 5 boss HP anchor — SB_B05 measured at 700 HP. Survival keeps generic stage scaling. */
 export const KITSUNE_STORY_HP = 700; // SB_B05 measured at 700 HP; homing wisps carry the threat, health just rides along.
@@ -1504,9 +1509,8 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   },
   kitsune: {
     asset: 'boss5Kitsune',
-    // NOTE: the supplied sheet failed to load into the workspace (attachment
-    // storage limit) — drop the built atlas at this path to swap it in; the
-    // procedural nine-tailed fallback renders meanwhile. Rows: idle / glide-dash / thrust / cast.
+    // Supplied 2048² 4×4 sheet (real alpha, ~50% transparent, no black matte;
+    // hidden RGB zeroed, 3px seams cleaned). Rows: idle / glide-dash / thrust / cast.
     file: 'boss-5-kitsune-atlas.webp',
     width: 2048,
     height: 2048,
