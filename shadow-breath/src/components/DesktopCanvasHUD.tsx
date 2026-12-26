@@ -1,0 +1,394 @@
+import { useEffect, useRef } from 'react';
+import type { CSSProperties, MouseEvent, RefObject } from 'react';
+import type { AssetLibrary } from '../game/assets';
+import {
+  BASIC_ATTACK_NAMES,
+  CELESTIAL_SOUL_WEAVER,
+  CHARACTERS,
+  GLACIAL_NOVA,
+  GOLEM_AWAKENING,
+  HERO_SKILL_IDS,
+  PHANTOM_ECLIPSE,
+  SKILL_DEFINITIONS,
+  SOLAR_INFERNO,
+  TEMPEST_FANG_OVERDRIVE,
+  stageContentFor,
+} from '../game/config';
+import { drawCharacterPreview } from '../game/renderer';
+import type { GameAction, GameRuntime } from '../game/runtime';
+import { goalForState, skillCooldown } from '../game/simulation';
+import type { CharacterId, HudSnapshot, SkillId } from '../game/types';
+
+interface DesktopCanvasHUDProps {
+  snapshot: HudSnapshot;
+  assets: AssetLibrary;
+  runtimeRef: RefObject<GameRuntime | null>;
+  paused: boolean;
+  disabled: boolean;
+  muted: boolean;
+  onToggleMute: () => void;
+  onPause: () => void;
+  onRestoreFocus: () => void;
+}
+
+function percent(value: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, (value / total) * 100));
+}
+
+function ultimateFor(char: CharacterId) {
+  if (char === 'yuki') return GLACIAL_NOVA;
+  if (char === 'ren') return SOLAR_INFERNO;
+  if (char === 'lumi') return CELESTIAL_SOUL_WEAVER;
+  if (char === 'theo') return GOLEM_AWAKENING;
+  if (char === 'vexa') return PHANTOM_ECLIPSE;
+  return TEMPEST_FANG_OVERDRIVE;
+}
+
+function energyLabelFor(char: CharacterId): string {
+  if (char === 'yuki') return 'Shadow Art';
+  if (char === 'ren') return 'Energy · Ignite';
+  if (char === 'zeko') return 'Energy · Static';
+  if (char === 'lumi') return 'Energy · Threads';
+  if (char === 'theo') return 'Energy · Spirit Echo';
+  return 'Energy · Hex';
+}
+
+function ultimateEffectFor(char: CharacterId): string {
+  if (char === 'yuki') return 'glacialNova';
+  if (char === 'ren') return 'solarInferno';
+  if (char === 'lumi') return 'celestialSoulWeaver';
+  if (char === 'theo') return 'golemAwakening';
+  if (char === 'vexa') return 'phantomEclipse';
+  return 'tempestFangOverdrive';
+}
+
+function basicHintFor(char: CharacterId, momentum: number): string {
+  if (char === 'yuki') return 'Builds Shadow Art';
+  if (char === 'ren') return 'Refresh Ignite';
+  if (char === 'zeko') return `Momentum ${momentum}/6`;
+  if (char === 'lumi') return 'Threads 1-4';
+  if (char === 'theo') return '3rd · Spirit Echo';
+  return 'Hex Bolts';
+}
+
+function energyTooltipFor(char: CharacterId): string | undefined {
+  if (char === 'ren') return 'Ignite stacks detonate with Dragon’s Breath';
+  if (char === 'zeko') return 'Static detonates with Tempest Fang Overdrive';
+  if (char === 'lumi') return 'Spirit Threads slow · Lattice and Weaver detonate them';
+  if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
+  if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
+  return undefined;
+}
+
+/**
+ * Desktop in-canvas HUD rendered inside .canvas-shell when !touchMode.
+ * Fast-changing values (portrait animation, bars, score, objective, cooldown
+ * sweeps) are written straight to the DOM in requestAnimationFrame via refs
+ * and CSS variables so React does not re-render per frame.
+ */
+export function DesktopCanvasHUD({
+  snapshot,
+  assets,
+  runtimeRef,
+  paused,
+  disabled,
+  muted,
+  onToggleMute,
+  onPause,
+  onRestoreFocus,
+}: DesktopCanvasHUDProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const portraitRef = useRef<HTMLCanvasElement>(null);
+  const levelRef = useRef<HTMLSpanElement>(null);
+  const hpTextRef = useRef<HTMLSpanElement>(null);
+  const energyTextRef = useRef<HTMLSpanElement>(null);
+  const energyGroupRef = useRef<HTMLDivElement>(null);
+  const hpBarRef = useRef<HTMLDivElement>(null);
+  const energyBarRef = useRef<HTMLDivElement>(null);
+  const objectiveBarRef = useRef<HTMLDivElement>(null);
+  const xpBarRef = useRef<HTMLDivElement>(null);
+  const killsTextRef = useRef<HTMLElement>(null);
+  const scoreTextRef = useRef<HTMLElement>(null);
+  const basicHintRef = useRef<HTMLElement>(null);
+  const skillSlotRefs = useRef<Partial<Record<SkillId, HTMLButtonElement | null>>>({});
+  const skillStatusRefs = useRef<Partial<Record<SkillId, HTMLElement | null>>>({});
+  const ultSlotRef = useRef<HTMLButtonElement>(null);
+  const ultStatusRef = useRef<HTMLElement>(null);
+
+  const character = CHARACTERS[snapshot.char];
+  const stage = stageContentFor(snapshot.stage);
+  const skillIds = HERO_SKILL_IDS[snapshot.char];
+  const ultimate = ultimateFor(snapshot.char);
+  const ultimateName = ultimate.name.replace(' (Shadow Burst)', '');
+  const energyLabel = energyLabelFor(snapshot.char);
+  const ultimateEffect = ultimateEffectFor(snapshot.char);
+  const basicName = BASIC_ATTACK_NAMES[snapshot.char];
+
+  const hpPercent = percent(snapshot.hp, snapshot.maxHp);
+  const energyPercent = percent(snapshot.energy, 100);
+  const objectivePercent = percent(snapshot.kills, snapshot.goal);
+  const xpPercent = percent(snapshot.xp, snapshot.nextXp);
+  const ultReady = snapshot.energy >= 100;
+
+  useEffect(() => {
+    let frame = 0;
+    const update = (timestamp: number) => {
+      const state = runtimeRef.current?.state;
+      const root = rootRef.current;
+      if (state && root) {
+        const hp = percent(state.player.hp, state.player.maxHp);
+        const energy = percent(state.player.energy, 100);
+        const goal = goalForState(state);
+        const objective = percent(state.kills, goal);
+        const xp = percent(state.player.xp, state.player.nextXp);
+        const energyWhole = Math.floor(state.player.energy);
+        const isUltReady = state.player.energy >= 100;
+
+        root.style.setProperty('--hp-pct', `${hp}%`);
+        root.style.setProperty('--energy-pct', `${energy}%`);
+        root.style.setProperty('--objective-pct', `${objective}%`);
+        root.style.setProperty('--xp-pct', `${xp}%`);
+
+        hpBarRef.current?.setAttribute('aria-valuenow', String(Math.max(0, Math.ceil(state.player.hp))));
+        hpBarRef.current?.setAttribute('aria-valuemax', String(state.player.maxHp));
+        energyBarRef.current?.setAttribute('aria-valuenow', String(energyWhole));
+        objectiveBarRef.current?.setAttribute('aria-valuenow', String(Math.min(state.kills, goal)));
+        objectiveBarRef.current?.setAttribute('aria-valuemax', String(goal));
+        xpBarRef.current?.setAttribute('aria-valuenow', String(Math.floor(state.player.xp)));
+        xpBarRef.current?.setAttribute('aria-valuemax', String(state.player.nextXp));
+        if (xpBarRef.current) xpBarRef.current.title = `${state.player.xp} / ${state.player.nextXp} XP`;
+
+        if (levelRef.current) levelRef.current.textContent = `Lv. ${state.player.level}`;
+        if (hpTextRef.current) hpTextRef.current.textContent = `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`;
+        if (energyTextRef.current) energyTextRef.current.textContent = `${energyWhole}%`;
+        energyGroupRef.current?.classList.toggle('is-ready', isUltReady);
+        if (killsTextRef.current) killsTextRef.current.textContent = `${Math.min(state.kills, goal)} / ${goal}`;
+        if (scoreTextRef.current) scoreTextRef.current.textContent = state.score.toLocaleString();
+        if (basicHintRef.current && state.char === 'zeko') {
+          basicHintRef.current.textContent = basicHintFor(state.char, state.player.momentum);
+        }
+
+        for (const id of HERO_SKILL_IDS[state.char]) {
+          const def = SKILL_DEFINITIONS[id];
+          const cd = Math.max(0, skillCooldown(state, id));
+          const cdPct = def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
+          const btn = skillSlotRefs.current[id];
+          const status = skillStatusRefs.current[id];
+          if (btn) {
+            btn.style.setProperty('--cd-pct', `${cdPct}%`);
+            btn.classList.toggle('is-cooling', cd > 0);
+            btn.classList.toggle('is-ready', cd <= 0);
+          }
+          if (status) status.textContent = cd > 0 ? `${cd.toFixed(1)}s` : 'Ready';
+        }
+
+        if (ultSlotRef.current) {
+          ultSlotRef.current.style.setProperty('--cd-pct', `${isUltReady ? 0 : Math.max(0, 100 - energy)}%`);
+          ultSlotRef.current.classList.toggle('is-ready', isUltReady);
+          ultSlotRef.current.classList.toggle('is-cooling', !isUltReady);
+        }
+        if (ultStatusRef.current) {
+          ultStatusRef.current.textContent = isUltReady ? 'Ready' : `${energyWhole}%`;
+        }
+
+        const portrait = portraitRef.current;
+        const ctx = portrait?.getContext('2d');
+        if (ctx) drawCharacterPreview(ctx, state.char, assets, timestamp);
+      }
+      frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(frame);
+  }, [assets, runtimeRef, snapshot.char]);
+
+  const preserveCanvasFocus = (event: MouseEvent<HTMLButtonElement>, action: () => void) => {
+    action();
+    event.currentTarget.blur();
+    onRestoreFocus();
+  };
+
+  const dispatchAction = (action: GameAction) => {
+    if (disabled || paused) return;
+    runtimeRef.current?.dispatch(action);
+  };
+
+  const initialStyle = {
+    '--hero': character.color,
+    '--hp-pct': `${hpPercent}%`,
+    '--energy-pct': `${energyPercent}%`,
+    '--objective-pct': `${objectivePercent}%`,
+    '--xp-pct': `${xpPercent}%`,
+  } as CSSProperties;
+
+  return (
+    <div className="desktop-canvas-hud" ref={rootRef} style={initialStyle} aria-label="Battle status">
+      <div className="desktop-hud-top">
+        <div className="desktop-hero-card">
+          <div className="desktop-portrait-wrap">
+            <canvas className="desktop-portrait" ref={portraitRef} width={96} height={96} aria-hidden="true" />
+            <span className="desktop-level-badge" ref={levelRef}>Lv. {snapshot.level}</span>
+          </div>
+          <div className="desktop-hero-bars">
+            <div className="desktop-hero-row">
+              <strong className="desktop-hero-name">{character.name} · <span>{character.className}</span></strong>
+              <span className="desktop-hp-text" ref={hpTextRef}>{Math.max(0, Math.ceil(snapshot.hp))} / {snapshot.maxHp}</span>
+            </div>
+            <div
+              className="desktop-bar hp-bar"
+              ref={hpBarRef}
+              role="progressbar"
+              aria-label="Health"
+              aria-valuemin={0}
+              aria-valuemax={snapshot.maxHp}
+              aria-valuenow={Math.max(0, Math.ceil(snapshot.hp))}
+            >
+              <i />
+            </div>
+            <div
+              className={`desktop-energy-group${ultReady ? ' is-ready' : ''}`}
+              ref={energyGroupRef}
+              title={energyTooltipFor(snapshot.char)}
+            >
+              <div className="desktop-energy-meta">
+                <span>{energyLabel}</span>
+                <span className="desktop-energy-pct" ref={energyTextRef}>{Math.floor(snapshot.energy)}%</span>
+              </div>
+              <div
+                className="desktop-bar energy-bar"
+                ref={energyBarRef}
+                role="progressbar"
+                aria-label={energyLabel}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.floor(snapshot.energy)}
+              >
+                <i />
+              </div>
+            </div>
+            <div
+              className="desktop-bar xp-bar"
+              ref={xpBarRef}
+              role="progressbar"
+              aria-label="Experience"
+              aria-valuemin={0}
+              aria-valuemax={snapshot.nextXp}
+              aria-valuenow={Math.floor(snapshot.xp)}
+              title={`${snapshot.xp} / ${snapshot.nextXp} XP`}
+            >
+              <i />
+            </div>
+          </div>
+        </div>
+
+        <div className="desktop-objective-pill">
+          <div className="desktop-stage-kicker">
+            {snapshot.mode === 'story' ? `CHAPTER ${snapshot.stage}` : `WAVE ${snapshot.stage}`} · {stage.name}
+          </div>
+          <div className="desktop-objective-meta">
+            <span>Objective</span>
+            <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong>
+          </div>
+          <div
+            className="desktop-bar objective-bar"
+            ref={objectiveBarRef}
+            role="progressbar"
+            aria-label="Stage objective"
+            aria-valuemin={0}
+            aria-valuemax={snapshot.goal}
+            aria-valuenow={Math.min(snapshot.kills, snapshot.goal)}
+          >
+            <i />
+          </div>
+        </div>
+
+        <div className="desktop-score-box">
+          <div className="desktop-score-readout">
+            <span>SCORE</span>
+            <strong ref={scoreTextRef}>{snapshot.score.toLocaleString()}</strong>
+          </div>
+          <button
+            className="desktop-hud-btn hud-interactive"
+            type="button"
+            data-role="sound-btn"
+            aria-label={muted ? 'Unmute sound' : 'Mute sound'}
+            title={muted ? 'Sound off' : 'Sound on'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => preserveCanvasFocus(e, onToggleMute)}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <button
+            className="desktop-hud-btn desktop-pause-btn hud-interactive"
+            type="button"
+            data-role="pause-btn"
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => preserveCanvasFocus(e, onPause)}
+          >
+            {paused ? 'Resume' : 'Pause'}
+          </button>
+        </div>
+      </div>
+
+      <div className="desktop-skill-dock" aria-label={`${character.name} skill controls`}>
+        <button
+          className="desktop-skill-slot is-ready hud-interactive"
+          type="button"
+          data-skill="basic"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('slash'))}
+        >
+          <span className="desktop-skill-key">J</span>
+          <span className="desktop-skill-name">{basicName}</span>
+          <small className="desktop-skill-status" ref={basicHintRef}>{basicHintFor(snapshot.char, snapshot.momentum)}</small>
+        </button>
+
+        {skillIds.map((id) => {
+          const def = SKILL_DEFINITIONS[id];
+          const cd = Math.max(0, snapshot.skillCooldowns[id]);
+          const cdPct = def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
+          return (
+            <button
+              key={id}
+              ref={(node) => { skillSlotRefs.current[id] = node; }}
+              className={`desktop-skill-slot hud-interactive${cd > 0 ? ' is-cooling' : ' is-ready'}`}
+              style={{ '--cd-pct': `${cdPct}%` } as CSSProperties}
+              type="button"
+              data-skill={id}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => preserveCanvasFocus(e, () => dispatchAction(id))}
+            >
+              <span className="desktop-skill-sweep" aria-hidden="true" />
+              <span className="desktop-skill-key">{def.key}</span>
+              <span className="desktop-skill-name">{def.name}</span>
+              <small
+                className="desktop-skill-status"
+                ref={(node) => { skillStatusRefs.current[id] = node; }}
+              >
+                {cd > 0 ? `${cd.toFixed(1)}s` : 'Ready'}
+              </small>
+            </button>
+          );
+        })}
+
+        <button
+          ref={ultSlotRef}
+          className={`desktop-skill-slot is-ult hud-interactive${ultReady ? ' is-ready' : ' is-cooling'}`}
+          style={{ '--cd-pct': `${ultReady ? 0 : Math.max(0, 100 - energyPercent)}%` } as CSSProperties}
+          type="button"
+          data-skill={ultimateEffect}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('ultimate'))}
+        >
+          <span className="desktop-skill-sweep" aria-hidden="true" />
+          <span className="desktop-skill-key">{ultimate.key}</span>
+          <span className="desktop-skill-name">{ultimateName}</span>
+          <small className="desktop-skill-status" ref={ultStatusRef}>
+            {ultReady ? 'Ready' : `${Math.floor(snapshot.energy)}%`}
+          </small>
+        </button>
+      </div>
+    </div>
+  );
+}
