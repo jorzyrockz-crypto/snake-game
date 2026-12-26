@@ -1,12 +1,12 @@
 {
   "name": "Shadow Breath: Demon Hunter",
   "short_name": "Shadow Breath",
-  "description": "A three-hunter Canvas action game featuring Yuki Frostblade, Ren Flame Striker, and Zeko Thunder-Spark Assassin.",
+  "description": "A six-hunter anime action RPG featuring Yuki, Ren, Zeko, Lumi, Theo, and Vexa.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
-  "orientation": "any",
-  "background_color": "#080d18",
-  "theme_color": "#080d18",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#060b14",
+  "theme_color": "#060b14",
   "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

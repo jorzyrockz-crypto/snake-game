@@ -3,6 +3,7 @@ import App from './App';
 import './styles.css';
 import './hybrid.css';
 import './desktop-hud.css';
+import './styles/hero-spotlight.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');

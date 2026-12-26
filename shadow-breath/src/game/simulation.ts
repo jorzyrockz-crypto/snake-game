@@ -3,6 +3,8 @@ import {
   CHARACTERS,
   bossForStage,
   demonPoolForStage,
+  MINION_CONFIGS,
+  pickMinionForStage,
   ENEMIES,
   GAME_WIDTH,
   GLACIAL_NOVA,
@@ -590,12 +592,40 @@ function gainXp(state: GameState, amount: number): void {
   }
 }
 
+const MAX_MINION_VFX_BURSTS = 24;
+
+function pushMinionVfx(
+  state: GameState,
+  enemy: EnemyStateData,
+  row: 0 | 1 | 2 | 3,
+  duration: number,
+): void {
+  if (!enemy.minionId) return;
+  const cfg = MINION_CONFIGS[enemy.minionId];
+  if (!state.minionVfxBursts) state.minionVfxBursts = [];
+  if (state.minionVfxBursts.length >= MAX_MINION_VFX_BURSTS) {
+    state.minionVfxBursts.shift();
+  }
+  state.minionVfxBursts.push({
+    minionId: enemy.minionId,
+    x: enemy.x,
+    lane: enemy.lane,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    row,
+    time: 0,
+    duration,
+    size: cfg.size * 0.92,
+  });
+}
+
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
   if (enemy.kind === 'boss') {
     state.bossHazards = [];
     state.bossDefeated = true;
+  } else if (enemy.minionId) {
+    pushMinionVfx(state, enemy, MINION_CONFIGS[enemy.minionId].defeatVfxRow, 0.48);
   }
   state.kills += 1;
   if (enemy.kind === 'boss') state.stats.bossesSlain += 1;
@@ -4412,6 +4442,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
   }
   const definition = ENEMIES[kind];
   const bossId = kind === 'boss' ? bossForStage(stage) : undefined;
+  const minionId = kind === 'boss' ? undefined : pickMinionForStage(stage, kind);
   const scale = 1 + (stage - 1) * 0.17;
   // Enemies enter from both left and right in Story and Endless Survival.
   // Bosses always enter from the opposite side of the player for fair readability.
@@ -4421,6 +4452,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     id: state.nextEnemyId,
     kind,
     bossId,
+    minionId,
     x: spawnX,
     lane: Math.floor(randomBetween(0, 3)),
     hp: definition.hp * scale,
@@ -4429,7 +4461,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     damage: definition.damage + Math.floor(stage / 2),
     xp: definition.xp,
     score: definition.score,
-    color: definition.color,
+    color: minionId ? MINION_CONFIGS[minionId].color : definition.color,
     state: 'chase',
     timer: 0,
     attackCd: randomBetween(0.5, 1.3),
@@ -4715,6 +4747,9 @@ function updateEnemies(state: GameState, dt: number): void {
     if (enemy.state === 'windup') {
       enemy.timer -= dt;
       if (enemy.timer <= 0) {
+        if (enemy.minionId) {
+          pushMinionVfx(state, enemy, MINION_CONFIGS[enemy.minionId].attackVfxRow, 0.36);
+        }
         const reach = enemy.kind === 'boss' ? 96 : 64;
         if (distanceX < reach && Math.abs(laneDifference) < 0.58) {
           if (decoy) detonateDecoy(state, decoy); // struck: the mirage bursts in the attacker's face
@@ -4799,6 +4834,7 @@ function checkProgress(state: GameState): void {
   state.effects = [];
   state.bossHazards = [];
   state.decoys = [];
+  state.minionVfxBursts = [];
   state.stageCleared = true;
   state.paused = true;
 }
@@ -4820,6 +4856,7 @@ export function advanceStage(state: GameState): void {
   state.particles = [];
   state.texts = [];
   state.decoys = [];
+  state.minionVfxBursts = [];
   state.stageCleared = false;
   state.paused = false;
   state.bossSpawned = false;
@@ -4851,6 +4888,7 @@ export function restartStage(state: GameState): void {
   state.bossHazards = [];
   state.particles = [];
   state.texts = [];
+  state.minionVfxBursts = [];
   state.bossSpawned = false;
   state.bossDefeated = false;
   state.stageCleared = false;
@@ -5003,6 +5041,20 @@ function updateEffects(state: GameState, dt: number): void {
     }
   }
   state.texts.length = writeIdx;
+
+  const bursts = state.minionVfxBursts;
+  if (bursts && bursts.length > 0) {
+    let bw = 0;
+    for (let i = 0; i < bursts.length; i += 1) {
+      const b = bursts[i];
+      b.time += dt;
+      if (b.time < b.duration) {
+        bursts[bw] = b;
+        bw += 1;
+      }
+    }
+    bursts.length = bw;
+  }
 }
 
 export function updateGame(state: GameState, dt: number, input: InputState): void {

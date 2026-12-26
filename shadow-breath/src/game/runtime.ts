@@ -1,7 +1,8 @@
 import { AudioManager } from '../audio';
-import { GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
+import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
 import { drawGame } from './renderer';
+import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   advanceStage as advanceStageState,
   createGameState,
@@ -17,7 +18,7 @@ import {
   skillCooldown,
   updateGame,
 } from './simulation';
-import type { CharacterId, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+import type { BossId, CharacterId, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
 
 export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
 export type DirectionAction = 'left' | 'right' | 'up' | 'down';
@@ -33,6 +34,7 @@ const MOVEMENT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown'
 
 export class GameRuntime {
   readonly state: GameState;
+  readonly backdropParticles = new BossBackdropParticles();
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly assets: AssetLibrary;
@@ -47,6 +49,7 @@ export class GameRuntime {
   private previousHp: number;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
+  private currentBackdropBoss: BossId;
   private resultSent = false;
   private disposed = false;
 
@@ -67,6 +70,8 @@ export class GameRuntime {
     this.callbacks = callbacks;
     this.state = createGameState(char, mode);
     this.previousHp = this.state.player.hp;
+    this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
+    this.backdropParticles.setStage(this.currentBackdropBoss);
   }
 
   start(): void {
@@ -110,6 +115,7 @@ export class GameRuntime {
   /** Move to the next stage after the results screen's Next Stage button. */
   advanceStage(pauseAfter = false): void {
     advanceStageState(this.state);
+    this.syncBackdropParticles(true);
     this.state.paused = pauseAfter;
     this.clearInput();
     this.callbacks.onPause(pauseAfter);
@@ -120,6 +126,7 @@ export class GameRuntime {
   /** Restart the current stage in place (results screen Replay / Retry). */
   restartStage(): void {
     restartStageState(this.state);
+    this.syncBackdropParticles(true);
     this.resultSent = false;
     this.previousHp = this.state.player.hp;
     this.clearInput();
@@ -300,14 +307,33 @@ export class GameRuntime {
     this.context.setTransform(targetW / GAME_WIDTH, 0, 0, targetH / GAME_HEIGHT, 0, 0);
   }
 
+  private syncBackdropParticles(forceReset: boolean): void {
+    const bossId = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
+    if (forceReset || bossId !== this.currentBackdropBoss) {
+      this.currentBackdropBoss = bossId;
+      this.backdropParticles.setStage(bossId);
+    }
+    const activeBoss = this.state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.dead);
+    if (activeBoss) {
+      const escalated = activeBoss.hp < activeBoss.maxHp * 0.5 || (activeBoss.bossPhase ?? 1) === 2;
+      this.backdropParticles.setBossPhase(escalated ? 2 : 1);
+    } else if (forceReset) {
+      this.backdropParticles.setBossPhase(1);
+    }
+  }
+
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
     const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
     this.lastTime = timestamp;
-    if (!this.state.paused && !this.state.over) updateGame(this.state, dt, this.input);
+    if (!this.state.paused && !this.state.over) {
+      updateGame(this.state, dt, this.input);
+      this.syncBackdropParticles(false);
+      this.backdropParticles.update(dt);
+    }
     this.syncBossAudio();
     this.syncCanvasResolution();
-    drawGame(this.context, this.state, this.assets);
+    drawGame(this.context, this.state, this.assets, this.backdropParticles);
 
     if (this.state.player.hp < this.previousHp) this.audio.hurt();
     this.previousHp = this.state.player.hp;

@@ -13,6 +13,8 @@ import {
   SURVIVAL_BACKGROUNDS,
   BOSS_ATLASES,
   DEMON_ATLASES,
+  MINION_ATLASES,
+  MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
 } from './config';
@@ -60,6 +62,8 @@ export class AssetLibrary {
       + Object.values(BACKGROUNDS).length
       + SURVIVAL_BACKGROUNDS.length
       + Object.values(DEMON_ATLASES).length
+      + Object.values(MINION_ATLASES).length
+      + Object.values(MINION_VFX_ATLASES).length
       + Object.values(BOSS_ATLASES).length
       + Object.values(SAMURAI_BOSS_ATLASES).length
       + Object.values(ASURA_BOSS_ATLASES).length
@@ -99,6 +103,8 @@ export class AssetLibrary {
       ...Object.values(BACKGROUNDS).map((background) => this.loadOne(background.asset, background.file, background)),
       ...SURVIVAL_BACKGROUNDS.map((background) => this.loadOne(background.asset, background.file, background)),
       ...Object.values(DEMON_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(MINION_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(MINION_VFX_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SAMURAI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(ASURA_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
