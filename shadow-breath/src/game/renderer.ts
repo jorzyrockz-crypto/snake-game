@@ -609,7 +609,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // flash and plays frames 4-15 (wind-up dive -> spike eruption -> aftershock).
     let frame = 0;
     if (atlas) {
-      if (effect.kind === 'spiritFistBarrage') {
+      if (effect.kind === 'golemAwakening') {
+        frame = Math.min(15, Math.floor(local * GOLEM_AWAKENING.fps));
+      } else if (effect.kind === 'spiritFistBarrage') {
         frame = Math.min(15, Math.floor(local * SPIRIT_FIST_BARRAGE.fps));
       } else if (effect.kind === 'earthAegis') {
         const phase = effect.damage ?? 0;

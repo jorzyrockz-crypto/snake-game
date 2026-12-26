@@ -361,8 +361,19 @@ export const SEISMIC_COUNTER = {
   backReach: 190, forwardReach: 160, laneTolerance: 0.72, bossStun: 0.35, stun: 0.9,
 } as const;
 
-/** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
-export const GOLEM_AWAKENING = { name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K', radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
+/**
+ * Theo's ultimate, phased to the 4x4 sheet at 15fps (16 frames, ~1.067s):
+ * frames 0-3 manifest (invulnerable), 4-6 meteor descent, frame 7 initial
+ * heavy hit, frames 8-10 cataclysm (shake + stun window), frame 11 lingering
+ * quake tick, frames 12-15 recovery with the hitbox off. The effect anchors
+ * anchorOffset ahead of Theo at cast, facing locked (art flips with facing).
+ */
+export const GOLEM_AWAKENING = {
+  name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K',
+  radius: 430, damage: 48, bossStun: 0.6, stun: 1.4,
+  fps: 15, duration: 1.067, invulnDuration: 0.267, anchorOffset: 60,
+  firstHitFrame: 7, quakeFrame: 8, quakeTickFrame: 11, quakeTickDamage: 8,
+} as const;
 
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
 export const PEBBLE_PET = {

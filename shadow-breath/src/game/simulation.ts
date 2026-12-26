@@ -388,9 +388,19 @@ export function startUltimate(state: GameState): boolean {
         // The profile channels the Soul Weaver for about a second before releasing it.
         ? { time: 0, duration: 1.25, hitAt: 1.0, combo: 3, hit: false, kind: 'ultimate' }
         : state.char === 'theo'
-          // Theo leaps high, then slams both Spirit-Fists down at the hit beat.
-          ? { time: 0, duration: 1.3, hitAt: 0.95, combo: 3, hit: false, kind: 'ultimate' }
+          // Manifest frames 0-3, descent 4-6, first heavy hit on frame 7 (see GOLEM_AWAKENING).
+          ? { time: 0, duration: GOLEM_AWAKENING.duration, hitAt: GOLEM_AWAKENING.firstHitFrame / GOLEM_AWAKENING.fps, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  if (state.char === 'theo') {
+    // The golem manifests ahead of Theo from the press (frames 0-3): invulnerable
+    // while it forms; the frame-7 hit and frame-8/11 quake beats run in updateSkills.
+    player.inv = Math.max(player.inv, GOLEM_AWAKENING.invulnDuration);
+    addSkillEffect(
+      state, 'golemAwakening',
+      clamp(player.x + player.facing * GOLEM_AWAKENING.anchorOffset, 60, GAME_WIDTH - 60),
+      player.lane, player.facing, GOLEM_AWAKENING.duration, 0, false, [], 0,
+    );
+  }
   return true;
 }
 
@@ -844,25 +854,27 @@ function lumiUltimateHit(state: GameState): void {
 
 
 function theoUltimateHit(state: GameState): void {
+  // Frame 7: the colossal fists land — initial heavy hit centered on the
+  // manifestation point. The frame-8 cataclysm shake/resonance and the
+  // frame-11 quake tick run from the effect in updateSkills.
   const player = state.player;
-  const pet = state.pet;
-  if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
-  triggerResonance(state);
+  const effect = state.effects.find((candidate) => candidate.kind === 'golemAwakening');
+  const originX = effect?.x ?? player.x;
+  const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    const distance = Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85);
     if (distance > GOLEM_AWAKENING.radius) return;
-    const direction = Math.sign(enemy.x - player.x) || player.facing;
+    const direction = Math.sign(enemy.x - originX) || player.facing;
     damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
     if (!enemy.dead) {
       enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? GOLEM_AWAKENING.bossStun : GOLEM_AWAKENING.stun);
     }
   });
-  addSkillEffect(state, 'golemAwakening', player.x, player.lane, player.facing, 1.2, 0, true);
-  burst(state, player.x, groundY(player.lane) - 30, '#34d399', 36, 260);
-  burst(state, player.x, groundY(player.lane) - 30, '#a7f3d0', 22, 190);
-  state.shake = 22;
-  floatText(state, player.x, groundY(player.lane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
+  if (effect) effect.pulse = Math.max(effect.pulse, GOLEM_AWAKENING.firstHitFrame);
+  burst(state, originX, groundY(originLane) - 40, '#34d399', 24, 230);
+  state.shake = Math.max(state.shake, 8);
+  floatText(state, originX, groundY(originLane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
 }
 
 export function ultimateHit(state: GameState): void {
@@ -1176,6 +1188,31 @@ function updateSkills(state: GameState, dt: number): void {
           });
           burst(state, player.x + effect.facing * 150, groundY(effect.lane) - 60, '#34d399', 20, 230);
           state.shake = Math.max(state.shake, 5);
+        }
+      }
+      effect.pulse = frame;
+    } else if (effect.kind === 'golemAwakening') {
+      const frame = Math.min(15, Math.floor(effect.time * GOLEM_AWAKENING.fps));
+      for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
+        if (beat === GOLEM_AWAKENING.quakeFrame) {
+          // Frame 8: emerald beam + gold burst — Pebble syncs, resonance fires, heavy shake.
+          if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 1.5);
+          triggerResonance(state);
+          burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 36, 260);
+          burst(state, effect.x, groundY(effect.lane) - 40, '#a7f3d0', 22, 190);
+          state.shake = 22;
+        }
+        if (beat === GOLEM_AWAKENING.quakeTickFrame) {
+          // Frame 11: the fissured earth vents one last jade-lightning tick.
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead) return;
+            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+            if (distance > GOLEM_AWAKENING.radius) return;
+            const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+            damageEnemy(state, enemy, GOLEM_AWAKENING.quakeTickDamage, direction, false, 4);
+          });
+          burst(state, effect.x, groundY(effect.lane) - 35, '#34d399', 16, 200);
+          state.shake = Math.max(state.shake, 8);
         }
       }
       effect.pulse = frame;

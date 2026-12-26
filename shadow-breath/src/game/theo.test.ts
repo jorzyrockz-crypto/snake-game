@@ -317,16 +317,26 @@ describe('Theo roster and Pebble companion', () => {
     expect(state.pet!.syncCd).toBe(0);
   });
 
-  it('crushes a wide radius with the Colossal Golem Awakening', () => {
-    const state = setup();
+  it('manifests invulnerable, lands the frame-7 hit, then ticks the quake on frame 11', () => {
+    const state = setup(); // Theo at x=300 facing right; the golem anchors 60px ahead (x=360)
     const near = addEnemy(state, 1000, 380);
-    const far = addEnemy(state, 1000, 850);
+    const far = addEnemy(state, 1000, 850); // beyond the 430px radius from the anchor
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
-    step(state, 1.4);
-    expect(near.hp).toBeLessThanOrEqual(1000 - GOLEM_AWAKENING.damage);
+    const awakening = state.effects.find((effect) => effect.kind === 'golemAwakening');
+    expect(awakening).toBeTruthy(); // manifestation starts on the press (frames 0-3)
+    expect(awakening!.x).toBe(state.player.x + GOLEM_AWAKENING.anchorOffset);
+    expect(state.player.inv).toBeGreaterThan(0); // invulnerable while the golem forms
+    hurtPlayer(state, 10);
+    expect(state.player.hp).toBe(state.player.maxHp); // manifest window negates the hit
+    step(state, 0.35); // descent (frames 4-6): no contact yet
+    expect(near.hp).toBe(1000);
+    step(state, 0.25); // frame 7: colossal fists land; frame 8 cataclysm shake follows
+    expect(near.hp).toBe(1000 - GOLEM_AWAKENING.damage);
     expect(near.stun).toBeGreaterThan(0.5);
+    step(state, 0.35); // frame 11: lingering quake tick vents through the fissured earth
+    expect(near.hp).toBe(1000 - GOLEM_AWAKENING.damage - GOLEM_AWAKENING.quakeTickDamage);
     expect(far.hp).toBe(1000);
-    expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true);
+    expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true); // recovery tail still playing
   });
 });
