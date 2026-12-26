@@ -84,6 +84,11 @@ const SCENE_CONFIG: Record<MusicScene, {
   bossPhase2: { stepMs: 183, volume: 0.82, reverbSend: 0.32, droneFilterHz: 560, droneGain: 0.27, windGain: 0.07 },
 };
 
+const CUSTOM_TRACK_BASE = () => `${import.meta.env.BASE_URL}resources/music/`;
+const CUSTOM_TRACK_SCENES: readonly MusicScene[] = ['menu', 'story', 'survival', 'boss', 'bossPhase2'];
+
+type CustomTrackSlot = 'unprobed' | 'probing' | 'missing' | HTMLAudioElement;
+
 function semiToHz(rootHz: number, semitones: number): number {
   return rootHz * Math.pow(2, semitones / 12);
 }
@@ -108,6 +113,9 @@ export class DungeonMusicEngine {
   private currentChar: CharacterId = 'yuki';
   private stepIndex = 0;
   private barIndex = 0;
+  private customTracks: Partial<Record<MusicScene, CustomTrackSlot>> = {};
+  private activeCustomScene: MusicScene | null = null;
+  private customFadeTimers: Partial<Record<MusicScene, number>> = {};
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
@@ -123,12 +131,142 @@ export class DungeonMusicEngine {
     return Math.max(0.0001, SCENE_CONFIG[this.currentScene].volume * effectiveMusicMultiplier(this.settings));
   }
 
+  private targetCustomVolume(scene: MusicScene): number {
+    if (!this.isAudible()) return 0;
+    return Math.max(0, Math.min(1, SCENE_CONFIG[scene].volume * 0.9 * effectiveMusicMultiplier(this.settings)));
+  }
+
+  private customTrackUrl(scene: MusicScene): string {
+    return `${CUSTOM_TRACK_BASE()}${scene}.mp3`;
+  }
+
+  private clearCustomFade(scene: MusicScene): void {
+    const timer = this.customFadeTimers[scene];
+    if (timer !== undefined) {
+      window.clearInterval(timer);
+      delete this.customFadeTimers[scene];
+    }
+  }
+
+  private fadeCustomElement(scene: MusicScene, el: HTMLAudioElement, target: number, ms = 750, pauseAtZero = false): void {
+    this.clearCustomFade(scene);
+    const startVol = el.volume;
+    const clampedTarget = Math.max(0, Math.min(1, target));
+    if (ms <= 0 || Math.abs(startVol - clampedTarget) < 0.005) {
+      el.volume = clampedTarget;
+      if (pauseAtZero && clampedTarget <= 0.001) el.pause();
+      return;
+    }
+    const start = performance.now();
+    this.customFadeTimers[scene] = window.setInterval(() => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      el.volume = Math.max(0, Math.min(1, startVol + (clampedTarget - startVol) * t));
+      if (t >= 1) {
+        this.clearCustomFade(scene);
+        if (pauseAtZero && clampedTarget <= 0.001) el.pause();
+      }
+    }, 30);
+  }
+
+  private activateCustomTrack(scene: MusicScene, el: HTMLAudioElement): void {
+    // Fade out any other playing custom track smoothly
+    for (const s of CUSTOM_TRACK_SCENES) {
+      if (s === scene) continue;
+      const other = this.customTracks[s];
+      if (other instanceof HTMLAudioElement && !other.paused) {
+        this.fadeCustomElement(s, other, 0, 750, true);
+      }
+    }
+    this.activeCustomScene = scene;
+    // Quiet procedural score whenever a custom MP3 takes over this scene
+    this.fadeTo(0.0001, 0.55);
+
+    if (!this.running || !this.isAudible()) {
+      el.volume = 0;
+      return;
+    }
+    el.volume = Math.max(el.volume, 0);
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise
+        .then(() => this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750))
+        .catch(() => this.attachUnlock());
+    } else {
+      this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750);
+    }
+  }
+
+  private fadeOutAllCustom(ms = 550): void {
+    this.activeCustomScene = null;
+    for (const s of CUSTOM_TRACK_SCENES) {
+      const slot = this.customTracks[s];
+      if (slot instanceof HTMLAudioElement && !slot.paused) {
+        this.fadeCustomElement(s, slot, 0, ms, true);
+      }
+    }
+  }
+
+  /** Checks once whether /resources/music/<scene>.mp3 exists (ignoring SPA HTML fallbacks). */
+  private probeCustomTrack(scene: MusicScene): void {
+    if (typeof fetch !== 'function' || typeof Audio === 'undefined') {
+      this.customTracks[scene] = 'missing';
+      return;
+    }
+    const existing = this.customTracks[scene];
+    if (existing instanceof HTMLAudioElement) {
+      this.activateCustomTrack(scene, existing);
+      return;
+    }
+    if (existing === 'missing' || existing === 'probing') return;
+
+    this.customTracks[scene] = 'probing';
+    const url = this.customTrackUrl(scene);
+    void fetch(url, { method: 'HEAD' })
+      .then((res) => {
+        const type = res.headers.get('content-type') ?? '';
+        if (!res.ok || !type.toLowerCase().includes('audio')) {
+          this.customTracks[scene] = 'missing';
+          return;
+        }
+        const el = new Audio(url);
+        el.loop = true;
+        el.preload = 'auto';
+        el.volume = 0;
+        el.onerror = () => {
+          this.customTracks[scene] = 'missing';
+          if (this.activeCustomScene === scene) {
+            this.activeCustomScene = null;
+            if (this.running && this.isAudible()) this.fadeTo(this.targetGain(), 0.7);
+          }
+        };
+        this.customTracks[scene] = el;
+        // Only start playback if this scene is still active when probe finishes
+        if (this.running && this.currentScene === scene) {
+          this.activateCustomTrack(scene, el);
+        }
+      })
+      .catch(() => {
+        this.customTracks[scene] = 'missing';
+      });
+  }
+
   private onFirstGesture = (): void => {
     if (!this.running || !this.isAudible()) return;
+    if (this.activeCustomScene) {
+      const customEl = this.customTracks[this.activeCustomScene];
+      if (customEl instanceof HTMLAudioElement) {
+        void customEl
+          .play()
+          .then(() => this.fadeCustomElement(this.activeCustomScene!, customEl, this.targetCustomVolume(this.activeCustomScene!), 550))
+          .catch(() => undefined);
+      }
+    }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx
         .resume()
-        .then(() => this.fadeTo(this.targetGain(), 1.1))
+        .then(() => {
+          if (!this.activeCustomScene) this.fadeTo(this.targetGain(), 1.1);
+        })
         .catch(() => undefined);
     } else if (!this.ctx) {
       this.bootGraph();
@@ -642,6 +780,25 @@ export class DungeonMusicEngine {
     this.currentChar = characterId;
     this.running = true;
 
+    const customSlot = this.customTracks[scene];
+    if (customSlot instanceof HTMLAudioElement) {
+      if (!this.ctx) {
+        this.bootGraph();
+      }
+      this.activateCustomTrack(scene, customSlot);
+      this.attachUnlock();
+      return;
+    }
+
+    // Leaving a custom MP3 scene for a procedural/unprobed scene: crossfade out cleanly
+    if (sceneChanged && this.activeCustomScene && this.activeCustomScene !== scene) {
+      this.fadeOutAllCustom(650);
+    }
+    // Lazily probe once for /resources/music/<scene>.mp3; falls back smoothly if missing
+    if (customSlot === undefined || customSlot === 'unprobed') {
+      this.probeCustomTrack(scene);
+    }
+
     if (!this.ctx) {
       this.bootGraph();
       this.attachUnlock();
@@ -652,7 +809,7 @@ export class DungeonMusicEngine {
       this.stepIndex = 0;
       this.barIndex = 0;
       this.applySceneMix(scene);
-      if ((scene === 'boss' || scene === 'bossPhase2') && this.isAudible() && this.ctx.state === 'running') {
+      if ((scene === 'boss' || scene === 'bossPhase2') && !this.activeCustomScene && this.isAudible() && this.ctx.state === 'running') {
         const enraged = scene === 'bossPhase2';
         this.playTaiko(enraged ? 1.3 : 1.18, false);
         this.playBrassStab(BOSS_ROOTS[0], enraged);
@@ -661,7 +818,7 @@ export class DungeonMusicEngine {
       this.setCharacter(characterId);
     }
 
-    if (this.isAudible()) {
+    if (this.isAudible() && !this.activeCustomScene) {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => undefined);
         this.attachUnlock();
@@ -689,6 +846,19 @@ export class DungeonMusicEngine {
 
   applySettings(settings: AudioSettings): void {
     this.settings = { ...settings };
+    if (this.activeCustomScene) {
+      const customEl = this.customTracks[this.activeCustomScene];
+      if (customEl instanceof HTMLAudioElement) {
+        if (!this.isAudible()) {
+          this.fadeCustomElement(this.activeCustomScene, customEl, 0, 220);
+        } else if (this.running) {
+          if (customEl.paused) void customEl.play().catch(() => undefined);
+          this.fadeCustomElement(this.activeCustomScene, customEl, this.targetCustomVolume(this.activeCustomScene), 220);
+        }
+      }
+      if (this.ctx && this.masterGain) this.fadeTo(0.0001, 0.18);
+      return;
+    }
     if (!this.ctx || !this.masterGain) return;
     if (!this.isAudible()) {
       this.fadeTo(0.0001, 0.18);
@@ -703,6 +873,7 @@ export class DungeonMusicEngine {
   stop(): void {
     this.running = false;
     this.detachUnlock();
+    this.fadeOutAllCustom(450);
     if (this.ctx && this.masterGain) {
       this.fadeTo(0.0001, 0.45);
     }
@@ -710,6 +881,16 @@ export class DungeonMusicEngine {
 
   dispose(): void {
     this.stop();
+    for (const s of CUSTOM_TRACK_SCENES) {
+      this.clearCustomFade(s);
+      const slot = this.customTracks[s];
+      if (slot instanceof HTMLAudioElement) {
+        slot.pause();
+        slot.src = '';
+      }
+    }
+    this.customTracks = {};
+    this.activeCustomScene = null;
     if (this.stepTimer !== null) {
       window.clearInterval(this.stepTimer);
       this.stepTimer = null;

@@ -545,7 +545,18 @@ export function BattleScreen({
           />
         )}
         {pendingStage !== null && (
-          <StageLoadingScreen stage={pendingStage} mode={mode} char={char} assets={assets} onEnter={enterStage} />
+          <StageLoadingScreen
+            stage={pendingStage}
+            mode={mode}
+            difficulty={difficulty}
+            char={char}
+            assets={assets}
+            audio={audio}
+            keybindings={keybindings}
+            touchMode={touchMode}
+            ambientParticles={graphicsSettings.ambientParticles}
+            onEnter={enterStage}
+          />
         )}
       </div>
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>

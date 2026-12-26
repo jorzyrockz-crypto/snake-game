@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import type { AssetLibrary } from '../game/assets';
-import { assetUrl } from '../game/assets';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { AudioManager } from '../audio';
+import { assetUrl, type AssetLibrary } from '../game/assets';
 import {
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
@@ -15,8 +14,12 @@ import {
   demonPoolForStage,
   stageContentFor,
 } from '../game/config';
+import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
+import type { AmbientParticlesMode } from '../game/graphicsSettings';
+import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { drawBossPreview, drawCharacterPreview, drawEnemyPreview } from '../game/renderer';
 import type { CharacterId, EnemyKind, GameMode } from '../game/types';
+import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 export interface StageDecodeEntry {
   key: string;
@@ -24,9 +27,8 @@ export interface StageDecodeEntry {
 }
 
 /**
- * Weighted decode readiness for a stage entry: backdrop 40%, boss atlas 35%,
- * demon-pool atlases share the remaining 25%. Used by the loading screen for
- * progress and by BattleScreen to prefetch the next stage during the boss fight.
+ * Weighted decode readiness for a stage entry: backdrop 34%, boss atlas 28%,
+ * boss death sprite 8%, demon-pool & clan minion atlases share the remaining 30%.
  */
 export function stageDecodeEntries(stage: number): StageDecodeEntry[] {
   const definition = stageContentFor(stage);
@@ -46,10 +48,7 @@ export function stageDecodeEntries(stage: number): StageDecodeEntry[] {
   return entries;
 }
 
-const FALLBACK_TIPS = [
-  'Dash (Shift) grants brief invulnerability — slip through telegraphs, not into them.',
-  'A full Shadow Gauge (E/K) unleashes your ultimate. Spend it before the boss does.',
-];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
   demon: 'Demon',
@@ -60,16 +59,86 @@ const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
   inferno: 'Inferno Demon',
 };
 
-const MIN_DISPLAY_MS = 1200;
-const MAX_DISPLAY_MS = 4000;
-const AUTO_ENTER_MS = 800;
+const MIN_DISPLAY_MS = 1100;
+const MAX_DISPLAY_MS = 3800;
+const AUTO_ENTER_MS = 720;
 
 interface StageLoadingScreenProps {
   stage: number;
   mode: GameMode;
+  difficulty?: DifficultyId;
   char: CharacterId;
   assets: AssetLibrary;
+  audio?: AudioManager;
+  keybindings?: Keybindings;
+  touchMode?: boolean;
+  ambientParticles?: AmbientParticlesMode;
   onEnter: () => void;
+}
+
+function WarningGlyph() {
+  return (
+    <svg
+      className="sload-threat-icon"
+      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 2.2 14.2 13H1.8L8 2.2z" />
+      <path d="M8 6.4v3.1" />
+      <circle cx="8" cy="11.4" r="0.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function KeyCap({ children }: { children: ReactNode }) {
+  return <kbd className="sload-keycap">{children}</kbd>;
+}
+
+/** Builds live tips bound to the player's actual keybindings (or touch-friendly copy). */
+function buildTips(
+  keybindings: Keybindings,
+  touchMode: boolean,
+  stageTips?: readonly string[],
+): ReactNode[] {
+  const dashKey = formatKeyLabel(keybindings.dash);
+  const ultKey = formatKeyLabel(keybindings.ultimate);
+  const skill1Key = formatKeyLabel(keybindings.skill1);
+  const jumpKey = formatKeyLabel(keybindings.jump);
+
+  const liveTips: ReactNode[] = touchMode
+    ? [
+        <>Tap <strong>Dash</strong> to slip cleanly through boss telegraphs with brief invulnerability.</>,
+        <>A full <strong>Shadow Gauge</strong> unlocks your Ultimate — spend it before the boss enrages.</>,
+        <>Chain your <strong>Skill</strong> medallions between lane dodges to sustain high combo flow.</>,
+      ]
+    : [
+        <>Dash <KeyCap>{dashKey}</KeyCap> grants brief invulnerability — slip through telegraphs, not into them.</>,
+        <>A full Shadow Gauge unleashes your Ultimate <KeyCap>{ultKey}</KeyCap>. Spend it before the boss does.</>,
+        <>Weave <KeyCap>{skill1Key}</KeyCap> between lane swaps and jump <KeyCap>{jumpKey}</KeyCap> shockwaves to keep combos alive.</>,
+      ];
+
+  if (!stageTips || stageTips.length === 0) return liveTips;
+
+  // Replace hardcoded legacy key hints inside stage tips if present
+  const dynamicStageTips = stageTips.map((raw) => {
+    let text = raw;
+    if (touchMode) {
+      text = text.replace(/\s*\((?:Shift|Space|E\/K|E|K)\)/gi, '');
+      return text;
+    }
+    return text
+      .replace(/\(Shift\)/gi, `(${dashKey})`)
+      .replace(/\(E\/K\)/gi, `(${ultKey})`);
+  });
+
+  return [...dynamicStageTips, liveTips[0], liveTips[1]];
 }
 
 function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContentFor>['boss']; assets: AssetLibrary }) {
@@ -86,7 +155,7 @@ function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContent
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [assets, bossId]);
-  return <canvas ref={canvasRef} className="stage-loading-boss-canvas" width={320} height={320} aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="sload-boss-canvas" width={320} height={320} aria-hidden="true" />;
 }
 
 function HunterCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
@@ -103,7 +172,7 @@ function HunterCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrar
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [assets, char]);
-  return <canvas ref={canvasRef} className="stage-loading-hunter-canvas" width={256} height={256} aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="sload-hunter-canvas" width={256} height={256} aria-hidden="true" />;
 }
 
 function EnemyChip({ kind, assets }: { kind: EnemyKind; assets: AssetLibrary }) {
@@ -121,20 +190,35 @@ function EnemyChip({ kind, assets }: { kind: EnemyKind; assets: AssetLibrary }) 
     return () => cancelAnimationFrame(frame);
   }, [assets, kind]);
   return (
-    <span className="stage-loading-chip" title={ENEMY_LABELS[kind] ?? kind}>
-      <canvas ref={canvasRef} width={96} height={96} aria-hidden="true" />
+    <span className="sload-chip" title={ENEMY_LABELS[kind] ?? kind}>
+      <canvas ref={canvasRef} width={88} height={88} aria-hidden="true" />
       <span>{ENEMY_LABELS[kind] ?? kind}</span>
     </span>
   );
 }
 
-export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: StageLoadingScreenProps) {
+export function StageLoadingScreen({
+  stage,
+  mode,
+  difficulty = 'easy',
+  char,
+  assets,
+  audio,
+  keybindings = DEFAULT_KEYBINDINGS,
+  touchMode = false,
+  ambientParticles = 'full',
+  onEnter,
+}: StageLoadingScreenProps) {
   const definition = stageContentFor(stage);
-  const backdrop = backdropForStage(stage);
+  const backdrop = backdropForStage(stage, mode);
+  const diffCfg = DIFFICULTY_CONFIG[difficulty];
   const pool = demonPoolForStage(stage);
   const hunter = CHARACTERS[char];
-  const accent = definition.accent ?? '#f6d58a';
-  const tips = definition.tips && definition.tips.length > 0 ? definition.tips : FALLBACK_TIPS;
+  const accent = definition.accent ?? '#fde68a';
+  const tips = useMemo(
+    () => buildTips(keybindings, touchMode, definition.tips),
+    [definition.tips, keybindings, touchMode],
+  );
 
   const entries = useMemo(() => stageDecodeEntries(stage), [stage]);
   const startRef = useRef(Date.now());
@@ -149,8 +233,9 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
   const enter = useCallback(() => {
     if (enteredRef.current) return;
     enteredRef.current = true;
+    audio?.playStageEnter();
     onEnter();
-  }, [onEnter]);
+  }, [audio, onEnter]);
 
   // Real readiness: decode this stage's backdrop/boss/pool art.
   useEffect(() => {
@@ -167,10 +252,9 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
     };
   }, [assets, entries]);
 
-  // Display clock (minimum-show floor) + tip rotation.
   useEffect(() => {
     const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 100);
-    const tipTimer = window.setInterval(() => setTipIndex((current) => (current + 1) % tips.length), 3000);
+    const tipTimer = window.setInterval(() => setTipIndex((current) => (current + 1) % tips.length), 3200);
     return () => {
       window.clearInterval(tick);
       window.clearInterval(tipTimer);
@@ -180,7 +264,6 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
   const canEnter = ready && elapsed >= MIN_DISPLAY_MS;
   canEnterRef.current = canEnter;
 
-  // Auto-enter shortly after becoming ready; hard ceiling so play is never trapped.
   useEffect(() => {
     if (!canEnter) return;
     const timer = window.setTimeout(enter, AUTO_ENTER_MS);
@@ -192,7 +275,6 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
     return () => window.clearTimeout(timer);
   }, [enter]);
 
-  // Enter to continue; Escape is swallowed so the game cannot unpause behind this screen.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -211,13 +293,16 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
   }, [enter]);
 
   const progress = ready
-    ? Math.min(100, 90 + (Math.max(0, elapsed - (readyAtRef.current ?? elapsed)) / 300) * 10)
+    ? Math.min(100, 90 + (Math.max(0, elapsed - (readyAtRef.current ?? elapsed)) / 260) * 10)
     : decodeProgress * 0.9;
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+  const chapterLabel = mode === 'story'
+    ? `Chapter ${ROMAN[stage - 1] ?? stage}`
+    : `Wave ${stage} · Survival`;
 
   return (
     <div
-      className="stage-loading"
+      className="stage-loading sload-editorial"
       role="dialog"
       aria-label={`${definition.name} loading`}
       style={{ '--stage-accent': accent } as CSSProperties}
@@ -226,73 +311,95 @@ export function StageLoadingScreen({ stage, mode, char, assets, onEnter }: Stage
       }}
     >
       <div
-        className="stage-loading-bg"
-        style={{ backgroundImage: `url(${assetUrl(backdrop.file)})` }}
+        className="sload-bg"
+        style={{ backgroundImage: `url("${assetUrl(backdrop.file)}")` }}
         aria-hidden="true"
       />
-      <div className="stage-loading-shade" aria-hidden="true" />
-      <div className="stage-loading-inner">
-        <header className="stage-loading-head">
-          <div className="stage-loading-eyebrow">{mode === 'story' ? `Chapter ${stage} · Story` : `Wave ${stage} · Survival`}</div>
-          <h1 className="stage-loading-title">{definition.name}</h1>
-          {definition.subtitle && <div className="stage-loading-subtitle">{definition.subtitle}</div>}
+      <div className="sload-veil" aria-hidden="true" />
+      <TitleBackdropParticles mode={ambientParticles} />
+
+      <div className="sload-inner">
+        <header className="sload-head">
+          <div className="sload-kicker">
+            <span>{chapterLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
+          </div>
+          <h1 className="sload-title">{definition.name}</h1>
+          {definition.subtitle && <div className="sload-subtitle">{definition.subtitle}</div>}
         </header>
 
-        <div className="stage-loading-versus">
-          <figure className="stage-loading-figure stage-loading-hunter" style={{ animationDelay: '60ms' }}>
-            <div className="stage-loading-badge stage-loading-badge-left">Your Hunter</div>
+        <div className="sload-versus">
+          <figure className="sload-figure" style={{ animationDelay: '60ms' }}>
+            <span className="sload-role-label sload-role-hunter">Hunter</span>
             <HunterCanvas char={char} assets={assets} />
             <figcaption>
-              <div className="stage-loading-name">{hunter.name}</div>
-              <div className="stage-loading-sub">{hunter.className}</div>
+              <div className="sload-name">{hunter.name}</div>
+              <div className="sload-sub">{hunter.className}</div>
             </figcaption>
           </figure>
-          <div className="stage-loading-vs" aria-hidden="true">VS</div>
-          <figure className="stage-loading-figure stage-loading-boss" style={{ animationDelay: '160ms' }}>
-            <div className="stage-loading-badge stage-loading-badge-right">🔥 Boss</div>
+
+          <div className="sload-vs" aria-hidden="true">
+            <span className="sload-slash" />
+            <span className="sload-vs-word">vs</span>
+          </div>
+
+          <figure className="sload-figure" style={{ animationDelay: '150ms' }}>
+            <span className="sload-role-label sload-role-boss">Boss</span>
             <BossCanvas bossId={definition.boss} assets={assets} />
             <figcaption>
-              <div className="stage-loading-name">{definition.bossTitle ?? definition.boss}</div>
+              <div className="sload-name">{definition.bossTitle ?? definition.boss}</div>
               {definition.bossThreat && (
-                <div className="stage-loading-sub stage-loading-threat">
-                  <span aria-hidden="true">⚠</span> {definition.bossThreat}
+                <div className="sload-sub sload-threat">
+                  <WarningGlyph />
+                  <span>{definition.bossThreat}</span>
                 </div>
               )}
             </figcaption>
           </figure>
         </div>
 
-        <div className="stage-loading-ahead" style={{ animationDelay: '260ms' }}>
-          <span className="stage-loading-ahead-label">Demons ahead</span>
-          <span className="stage-loading-chips">
+        <div className="sload-ahead">
+          <span className="sload-ahead-label">Demons Ahead</span>
+          <span className="sload-chips">
             {pool.map((kind) => <EnemyChip key={kind} kind={kind} assets={assets} />)}
           </span>
         </div>
 
-        <div className="loading-bottom stage-loading-bottom">
-          <div className="loading-tip stage-loading-tip" key={tipIndex}>
-            <span className="loading-tip-label">Tip</span>
-            <span>{tips[tipIndex]}</span>
+        <footer className="sload-bottom">
+          <div className="sload-tip" key={tipIndex}>
+            <span className="sload-tip-label">Tip</span>
+            <span className="sload-tip-text">{tips[tipIndex]}</span>
           </div>
-          <div className="loading-bar-row">
+
+          <div className="sload-bar-row">
             <div
-              className="loading-bar stage-loading-bar"
+              className="sload-track"
               role="progressbar"
               aria-valuenow={clamped}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label="Stage loading progress"
             >
-              <i style={{ width: `${clamped}%` }} />
+              <span className="sload-track-fill" style={{ width: `${clamped}%` }}>
+                <i className="sload-track-spark" aria-hidden="true" />
+              </span>
             </div>
-            <div className="loading-percent">{clamped}%</div>
+            <div className="sload-percent">{clamped}%</div>
           </div>
-          <div className="stage-loading-status" aria-live="polite">
+
+          <div className="sload-status" aria-live="polite">
             {canEnter ? (
-              <>Press <span className="stage-loading-key">Enter</span> to challenge<span className="stage-loading-tap">Tap to enter</span></>
-            ) : ready ? 'Entering…' : 'Preparing the arena…'}
+              <span className="sload-ready-link">
+                {touchMode ? 'Tap to enter →' : <>Press <KeyCap>Enter</KeyCap> to challenge →</>}
+              </span>
+            ) : ready ? (
+              'Entering the arena…'
+            ) : (
+              'Preparing the arena…'
+            )}
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   );

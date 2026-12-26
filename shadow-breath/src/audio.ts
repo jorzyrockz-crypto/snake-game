@@ -589,6 +589,13 @@ export class AudioManager {
     });
     this.noiseBurst(0.36, 4200, 2.8, 0.014, 0, 6400, true);
   }
+
+  /** Subtle steel-unsheathe + distant temple chime when entering a battle chapter. */
+  playStageEnter(): void {
+    this.noiseBurst(0.22, 2600, 2.2, 0.02, 0, 5200, true);
+    this.tone(293.66, 0.55, 'sine', 0.028, 291, 0.04, true);
+    this.tone(587.33, 0.42, 'triangle', 0.018, 585, 0.06, true);
+  }
 }
 
 declare global {

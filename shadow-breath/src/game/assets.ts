@@ -19,6 +19,7 @@ import {
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  stageContentFor,
 } from './config';
 import { PET_CONFIGS } from './pets';
 import type { BossId, CharacterId } from './types';
@@ -110,9 +111,22 @@ export class AssetLibrary {
       return key;
     };
 
-    // Tier 1 (Immediate / blocking): 6 hunter spritesheets for Hero Select & idle previews
+    // Tier 1 (Immediate / blocking): 6 hunter spritesheets + Stage 1 boss arena/atlas/death
+    // so Chapter 1 opens immediately with its boss stage already pre-downloaded.
     for (const atlas of Object.values(ATLASES)) {
       this.bootKeys.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+    }
+    const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
+    if (stage1BgDef) {
+      this.bootKeys.push(register(stage1BgDef.asset, stage1BgDef.file, stage1BgDef.width, stage1BgDef.height));
+    }
+    const stage1Boss = BOSS_ATLASES.samurai;
+    if (stage1Boss) {
+      this.bootKeys.push(register(stage1Boss.asset, stage1Boss.file, stage1Boss.width, stage1Boss.height));
+    }
+    const stage1Death = BOSS_DEATH_SPRITES.samurai;
+    if (stage1Death) {
+      this.bootKeys.push(register(stage1Death.asset, stage1Death.file, stage1Death.width, stage1Death.height));
     }
 
     // Tier 2 — Wave A: Hero skill VFX + projectiles + companion pets & pet VFX
@@ -131,22 +145,34 @@ export class AssetLibrary {
     }
 
     // Register all story & survival backdrops up front
-    const storyBgKeys = Object.values(BACKGROUNDS).map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
     const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
     const demonKeys = Object.values(DEMON_ATLASES).map((a) => register(a.asset, a.file, a.width, a.height));
+    // Ensure every declared backdrop (including legacy forest) is registered
+    for (const bg of Object.values(BACKGROUNDS)) {
+      register(bg.asset, bg.file, bg.width, bg.height);
+    }
 
-    // Register all bosses, boss skills, and clan minions
+    // Register all bosses, boss skills, and clan minions matched to their actual stage backdrop
     const bossWaves: string[][] = BOSS_ORDER.map((bossId, idx) => {
       const wave: string[] = [];
-      const storyBg = storyBgKeys[idx];
+      const storyBgDef = BACKGROUNDS[stageContentFor(idx + 1).backdrop];
+      if (storyBgDef) {
+        const bgKey = register(storyBgDef.asset, storyBgDef.file, storyBgDef.width, storyBgDef.height);
+        if (!this.bootKeys.includes(bgKey)) wave.push(bgKey);
+      }
       const survivalBg = survivalBgKeys[idx];
-      if (storyBg) wave.push(storyBg);
       if (survivalBg) wave.push(survivalBg);
 
       const bossAtlas = BOSS_ATLASES[bossId];
-      if (bossAtlas) wave.push(register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height));
+      if (bossAtlas) {
+        const bossKey = register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height);
+        if (!this.bootKeys.includes(bossKey)) wave.push(bossKey);
+      }
       const deathSprite = BOSS_DEATH_SPRITES[bossId];
-      if (deathSprite) wave.push(register(deathSprite.asset, deathSprite.file, deathSprite.width, deathSprite.height));
+      if (deathSprite) {
+        const deathKey = register(deathSprite.asset, deathSprite.file, deathSprite.width, deathSprite.height);
+        if (!this.bootKeys.includes(deathKey)) wave.push(deathKey);
+      }
       for (const skillAtlas of bossSkillAtlases(bossId)) {
         wave.push(register(skillAtlas.asset, skillAtlas.file, skillAtlas.width, skillAtlas.height));
       }
@@ -160,14 +186,16 @@ export class AssetLibrary {
       return wave;
     });
 
-    // Stage 1 combat wave comes first (right behind hero VFX), then Stages 2–6 sequentially
+    // Stage 1 combat wave (skills, minions, core demons) comes FIRST so Chapter 1 feels instant,
+    // followed by hero skill VFX, then Stages 2–6 sequentially.
     const stage1Wave = bossWaves[0] ?? [];
     stage1Wave.push(...demonKeys);
-    this.backgroundWaves.push(waveHeroVfx, stage1Wave, ...bossWaves.slice(1));
+    this.backgroundWaves.push(stage1Wave, waveHeroVfx, ...bossWaves.slice(1));
 
-    // Ensure any remaining survival backdrops (if >6) are also queued at the end
-    const extraSurvival = survivalBgKeys.slice(BOSS_ORDER.length);
-    if (extraSurvival.length) this.backgroundWaves.push(extraSurvival);
+    // Ensure forest + any remaining survival backdrops are queued at the end
+    const extraBackdrops = [BACKGROUNDS.forest.asset, ...survivalBgKeys.slice(BOSS_ORDER.length)]
+      .filter((key) => !this.bootKeys.includes(key));
+    if (extraBackdrops.length) this.backgroundWaves.push([...new Set(extraBackdrops)]);
   }
 
   /** Report boot progress (loaded, total) as critical assets settle on the loading screen. */
