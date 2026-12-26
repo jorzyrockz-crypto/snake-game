@@ -22,6 +22,7 @@ import {
   DEMON_GOD_BOSS_SIZE,
   DEMON_GOD_BOSS_SKILLS,
   KITSUNE_BOSS_SIZE,
+  KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
@@ -721,7 +722,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                             : effect.kind === 'astralPierce' ? 310
                               : effect.kind === 'spiritArrow' ? 165
                                 : effect.kind === 'tridentShot' ? 300
-                                : effect.kind === 'spiritBloomBarrage' ? 320
+                                : effect.kind === 'spiritBloomBarrage' ? 350
                                   : effect.kind === 'faerieWard' ? 205
                                     : effect.kind === 'celestialSoulWeaver' ? 440
                                       : effect.kind === 'glacialNova' ? 300
@@ -1524,11 +1525,23 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   const y = groundY(lane);
   const local = hazard.time - hazard.delay;
   if (local < 0) {
+    if (hazard.kind === 'soulWisp') {
+      // Homing wisps hang mid-air, swelling, before they curve after the hunter.
+      const wy = y - 52;
+      const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
+      const grad = ctx.createRadialGradient(hazard.x, wy, 1, hazard.x, wy, hazard.radius * swell);
+      grad.addColorStop(0, 'rgba(255,255,255,.95)');
+      grad.addColorStop(0.5, 'rgba(103,232,249,.8)');
+      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     const pulse = 0.5 + Math.sin(hazard.time * 18) * 0.5;
     ctx.save();
     ctx.globalAlpha = 0.35 + pulse * 0.35;
     ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c'
-      : (hazard.kind === 'foxFirePillar' || hazard.kind === 'soulWisp' || hazard.kind === 'phantomThrust') ? '#7dd3fc'
+      : (hazard.kind === 'foxFirePillar' || hazard.kind === 'phantomThrust') ? '#7dd3fc'
       : (hazard.kind === 'eclipseBolt' || hazard.kind === 'abyssalVortex' || hazard.kind === 'obsidianSpike' || hazard.kind === 'dragonMaw' || hazard.kind === 'shadowWave') ? '#c084fc'
       : (hazard.kind === 'bloodBolt' || hazard.kind === 'bloodCrystal' || hazard.kind === 'abyssRift' || hazard.kind === 'bloodWave') ? '#f43f5e' : '#fb7185';
     ctx.lineWidth = 3;
@@ -1695,6 +1708,16 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.beginPath(); ctx.moveTo(-hazard.radius * 0.7, 0); ctx.lineTo(hazard.radius * 1.2, 0); ctx.stroke();
   } else if (hazard.kind === 'soulWisp') {
     ctx.globalAlpha = 1 - progress * 0.3;
+    if (hazard.vx) {
+      for (let g = 1; g <= 2; g += 1) {
+        ctx.globalAlpha = (1 - progress * 0.3) * (0.32 - g * 0.12);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath();
+        ctx.arc(-hazard.vx * 0.07 * g, -(hazard.vlane ?? 0) * 85 * 0.07 * g, hazard.radius * (0.82 - g * 0.22), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1 - progress * 0.3;
+    }
     const flicker = 1 + Math.sin(hazard.time * 16 + hazard.x) * 0.12;
     ctx.translate(hazard.x, y - 52);
     ctx.scale(flicker, flicker);
@@ -2914,7 +2937,7 @@ function drawKitsuneAttackFx(ctx: CanvasRenderingContext2D, state: GameState, en
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.globalAlpha = 0.4;
-      ctx.translate(attack.targetX + side * 170, groundY(cloneLane));
+      ctx.translate(attack.targetX + side * KITSUNE_CLONE_OFFSET, groundY(cloneLane));
       drawKitsuneFallback(ctx, size, side < 0 ? 1 : -1, state.elapsed, true);
       ctx.restore();
     }

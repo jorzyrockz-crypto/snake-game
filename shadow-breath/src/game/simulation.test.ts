@@ -1302,7 +1302,7 @@ describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
     const boss = spawnEnemy(state);
     expect(boss.kind).toBe('boss');
     expect(boss.bossId).toBe('dragononi');
-    expect(DRAGON_ONI_STORY_HP).toBe(520); // SB_B03 calibration anchor (450 → 480 → 520 ramp)
+    expect(DRAGON_ONI_STORY_HP).toBe(650); // SB_B05 recalibration (flat 600–650 band)
     expect(boss.maxHp).toBe(DRAGON_ONI_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(boss.speed).toBe(58);
@@ -1524,7 +1524,7 @@ describe('Demon God sovereign boss (Stage 4)', () => {
     const state = setup();
     const boss = addDemonGod(state);
     expect(boss.bossId).toBe('demongod');
-    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B04 calibration anchor (450 → 480 → 520 → 600 ramp)
+    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B05 recalibration keeps Demon God at 600
     expect(boss.maxHp).toBe(DEMON_GOD_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(Object.keys(DEMON_GOD_BOSS_ATLASES).sort())

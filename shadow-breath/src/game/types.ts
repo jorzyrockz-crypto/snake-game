@@ -210,6 +210,11 @@ export interface BossHazard {
   /** Optional direction/source for directional ground shocks. */
   facing?: number;
   sourceX?: number;
+  /** Homing projectiles (Kitsune's soul wisps): current velocity + cruise speed + steering rate. */
+  vx?: number;
+  vlane?: number;
+  speed?: number;
+  turn?: number;
 }
 
 export interface AttackState {

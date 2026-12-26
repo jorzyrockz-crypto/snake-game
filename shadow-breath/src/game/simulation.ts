@@ -18,6 +18,8 @@ import {
   DEMON_GOD_STORY_HP,
   KITSUNE_BOSS_SKILLS,
   KITSUNE_STORY_HP,
+  KITSUNE_CLONE_OFFSET,
+  KITSUNE_WISP_SPEED,
   DRAGON_ONI_BOSS_SKILLS,
   DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
@@ -1659,8 +1661,10 @@ function updateSkills(state: GameState, dt: number): void {
       effect.pulse -= dt;
       if (effect.pulse <= 0) {
         effect.pulse = 0.3;
+        // SB_B05 lane-pressure fix: softened lane falloff + wider radius so the
+        // bloom answers lane-wide boss pressure instead of hugging one lane.
         const inZone = state.enemies.filter((enemy) => !enemy.dead
-          && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 150);
+          && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 62) < 175);
         const wasThreadedById = new Map(inZone.map((enemy) => [enemy.id, hasSpiritThread(enemy)]));
         inZone.forEach((enemy) => {
           if (enemy.dead) return;
@@ -3193,9 +3197,8 @@ function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number)
 // ----- Boss 5: Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune') -----
 const KITSUNE_PHASE_ONE_BANDS: KitsuneBossAttackKind[] = ['spiritMistDash', 'phantomThrust', 'foxFireSpire'];
 const KITSUNE_PHASE_TWO_ROTATION: KitsuneBossAttackKind[] = ['mirageAmbush', 'wispBarrage', 'spiritMistDash', 'phantomThrust', 'foxFireSpire'];
-const KITSUNE_FAN_DAMAGE = 10;
-const KITSUNE_WISP_DAMAGE = 8;
-const KITSUNE_CLONE_DAMAGE = 12;
+const KITSUNE_FAN_DAMAGE = 8;
+const KITSUNE_CLONE_DAMAGE = 10;
 const KITSUNE_SPIRIT_DAMAGE = 12;
 
 function isKitsuneBoss(enemy: EnemyStateData): boolean {
@@ -3317,26 +3320,6 @@ function phantomThrustFan(state: GameState, enemy: EnemyStateData, attack: BossA
   });
 }
 
-/** A curving soul-wisp flight path baked into a chain of timed orbs (pause, then streak home). */
-function wispChain(
-  state: GameState, fromX: number, fromLane: number, toX: number, toLane: number,
-  bend: number, delay0: number, damage: number,
-): void {
-  const cx = (fromX + toX) / 2;
-  const cy = (fromLane + toLane) / 2 + bend;
-  const steps = 6;
-  for (let i = 0; i < steps; i += 1) {
-    const t = i / (steps - 1);
-    const x = (1 - t) * (1 - t) * fromX + 2 * (1 - t) * t * cx + t * t * toX;
-    const lane = clamp((1 - t) * (1 - t) * fromLane + 2 * (1 - t) * t * cy + t * t * toLane, 0, 2);
-    addBossHazard(state, {
-      kind: 'soulWisp', x: clamp(x, 40, GAME_WIDTH - 40), lane,
-      delay: delay0 + i * 0.09, duration: 0.3, radius: 38, damage,
-    });
-  }
-  burst(state, toX, groundY(toLane) - 42, '#7dd3fc', 8, 130);
-}
-
 /** Spectral fox spirits surging across a lane from both edges toward center stage. */
 function spiritSurge(state: GameState, lane: number, baseDelay: number, count: number, damage: number): void {
   for (const side of [-1, 1]) {
@@ -3447,7 +3430,7 @@ function updateKitsuneAttack(state: GameState, enemy: EnemyStateData, attack: Bo
     attack.airHeight = Math.max(0, 36 - active * 45);
     if (attack.step === 0 && active >= 0.3) {
       attack.step = 1;
-      const cloneX = attack.targetX - 170;
+      const cloneX = attack.targetX - KITSUNE_CLONE_OFFSET;
       if (Math.abs(player.x - cloneX) < 105 && Math.abs(player.lane - attack.targetLane) < 0.65) {
         damagePlayerFromBoss(state, KITSUNE_CLONE_DAMAGE);
       }
@@ -3456,7 +3439,7 @@ function updateKitsuneAttack(state: GameState, enemy: EnemyStateData, attack: Bo
     }
     if (attack.step === 1 && active >= 0.5) {
       attack.step = 2;
-      const cloneX = attack.targetX + 170;
+      const cloneX = attack.targetX + KITSUNE_CLONE_OFFSET;
       if (Math.abs(player.x - cloneX) < 105 && Math.abs(player.lane - attack.targetLane) < 0.65) {
         damagePlayerFromBoss(state, KITSUNE_CLONE_DAMAGE);
       }
@@ -3479,15 +3462,21 @@ function updateKitsuneAttack(state: GameState, enemy: EnemyStateData, attack: Bo
   } else if (attack.kind === 'wispBarrage') {
     attack.airHeight = Math.max(0, 50 - active * 40);
     if (attack.step < 3 && active >= attack.step * 0.45) {
-      const pair = attack.step;
       attack.step += 1;
+      // SB_B05: the wisps actually HOME — hover a breath, then curve after the hunter.
       for (const side of [-1, 1]) {
-        wispChain(
-          state,
-          enemy.x + side * 44, clamp(enemy.lane + side * 0.35, 0, 2),
-          player.x, player.lane,
-          side * (0.7 + pair * 0.25), 0, KITSUNE_WISP_DAMAGE,
-        );
+        const fromX = clamp(enemy.x + side * 44, 40, GAME_WIDTH - 40);
+        const fromLane = clamp(enemy.lane + side * 0.35, 0, 2);
+        const dx = player.x - fromX;
+        const dlPx = (player.lane - fromLane) * 85;
+        const dist = Math.max(1, Math.hypot(dx, dlPx));
+        addBossHazard(state, {
+          kind: 'soulWisp', x: fromX, lane: fromLane,
+          delay: 0.5, duration: 2.8, radius: 40, damage: definition.damage,
+          vx: (dx / dist) * KITSUNE_WISP_SPEED * 0.35,
+          vlane: ((dlPx / dist) * KITSUNE_WISP_SPEED * 0.35) / 85,
+          speed: KITSUNE_WISP_SPEED, turn: 620,
+        });
       }
       burst(state, enemy.x, groundY(enemy.lane) - 110, '#7dd3fc', 14, 180);
     }
@@ -3566,6 +3555,10 @@ function updateKitsuneBoss(state: GameState, enemy: EnemyStateData, dt: number):
     burst(state, enemy.x, groundY(enemy.lane) - 70, '#7dd3fc', 16, 190);
     return;
   }
+  // Punish window (SB_B05): a hunter caught mid-strike eats an immediate mist dash.
+  if (state.player.attack && enemy.attackCd <= 0 && distance < 520 && enemy.bossLastKind !== 'spiritMistDash') {
+    if (startKitsuneBossAttack(state, enemy, 'spiritMistDash')) return;
+  }
   if (distance > 170 || needsClose) {
     enemy.state = 'chase';
     enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
@@ -3604,6 +3597,27 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
 function updateBossHazards(state: GameState, dt: number): void {
   state.bossHazards.forEach((hazard) => {
     hazard.time += dt;
+    // Kitsune's homing soul wisps: hover while charging, then curve after the hunter.
+    if (hazard.kind === 'soulWisp' && hazard.speed) {
+      if (hazard.time >= hazard.delay) {
+        const player = state.player;
+        const dx = player.x - hazard.x;
+        const dlPx = (player.lane - hazard.lane) * 85;
+        const dist = Math.max(1, Math.hypot(dx, dlPx));
+        const turn = (hazard.turn ?? 620) * dt;
+        hazard.vx = (hazard.vx ?? 0) + clamp((dx / dist) * hazard.speed - (hazard.vx ?? 0), -turn, turn);
+        hazard.vlane = (hazard.vlane ?? 0) + clamp(((dlPx / dist) * hazard.speed) / 85 - (hazard.vlane ?? 0), -turn / 85, turn / 85);
+        hazard.x = clamp(hazard.x + (hazard.vx ?? 0) * dt, 24, GAME_WIDTH - 24);
+        hazard.lane = clamp(hazard.lane + (hazard.vlane ?? 0) * dt, 0, 2);
+        if (!hazard.hit && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.62) {
+          hazard.hit = true;
+          damagePlayerFromBoss(state, hazard.damage);
+          burst(state, hazard.x, groundY(hazard.lane) - 52, '#7dd3fc', 12, 150);
+          hazard.time = hazard.delay + hazard.duration; // spent on impact
+        }
+      }
+      return;
+    }
     // Dragon-Oni's twin vortexes and the Demon God's rift drag a grounded hunter inward.
     if ((hazard.kind === 'abyssalVortex' || hazard.kind === 'abyssRift') && hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration) {
       const player = state.player;
@@ -3726,7 +3740,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossTransition = 0;
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
-    enemy.speed = 68; // fastest boss in the roster — she lives on the glide
+    enemy.speed = 88; // fastest boss in the roster (SB_B05 modelled 95) — she lives on the glide
     if (isKitsuneTuned(state)) {
       enemy.hp = KITSUNE_STORY_HP;
       enemy.maxHp = KITSUNE_STORY_HP;

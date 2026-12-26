@@ -60,7 +60,7 @@ function addKitsune(state: GameState): EnemyStateData {
 }
 
 describe('Kitsune boss registration (Stage 5)', () => {
-  it('takes over Stage 5 with her shrine backdrop, atlas contract, and 660 HP ramp anchor', () => {
+  it('takes over Stage 5 with her shrine backdrop, atlas contract, and 700 HP recalibration anchor', () => {
     expect(bossForStage(5)).toBe('kitsune');
     const stage = STAGE_DEFINITIONS[4];
     expect(stage).toMatchObject({
@@ -77,20 +77,22 @@ describe('Kitsune boss registration (Stage 5)', () => {
       width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
       rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
     });
-    expect(KITSUNE_STORY_HP).toBe(660); // 450 → 480 → 520 → 600 → 660 ramp
+    expect(KITSUNE_STORY_HP).toBe(700); // SB_B05 recalibration band (600/650/650/600/700)
     expect(KITSUNE_BOSS_SIZE).toBeGreaterThan(335); // widest tails in the roster
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 1)).toHaveLength(3);
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 2)).toHaveLength(3);
     expect(KITSUNE_BOSS_SKILLS.kitsuneRequiem.phase).toBe(2);
   });
 
-  it('spawns tuned at 660 HP as the fastest boss body', () => {
+  it('spawns tuned at 700 HP as the fastest boss body', () => {
     const state = setup();
-    const boss = addKitsune(state);
+    state.chapter = 5;
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
     expect(boss.bossId).toBe('kitsune');
     expect(boss.maxHp).toBe(KITSUNE_STORY_HP);
     expect(boss.bossPhase).toBe(1);
-    expect(boss.speed).toBe(0); // helper froze chase movement; spawn tuning set 68
+    expect(boss.speed).toBe(88); // fastest boss in the roster (SB_B05 modelled 95)
   });
 
   it('gates phase-2 skills until the Nine-Tailed Mirage', () => {
@@ -105,7 +107,7 @@ describe('Kitsune boss registration (Stage 5)', () => {
   it('ascends at 50% HP and locks phase-1 skills', () => {
     const state = setup();
     const boss = addKitsune(state);
-    boss.hp = 300; // below 50% of 660
+    boss.hp = 300; // below 50% of 700
     damageEnemy(state, boss, 5, -1, false, 0);
     expect(boss.bossPhase).toBe(2);
     expect(state.banner).toBe('Nine-Tailed Mirage');
@@ -121,7 +123,7 @@ describe('Kitsune Phase 1 — Shrine Phantom', () => {
     const boss = addKitsune(state);
     state.player.x = 430;
     expect(startKitsuneBossAttack(state, boss, 'spiritMistDash')).toBe(true);
-    step(state, 0.55 + 0.3);
+    step(state, 0.5 + 0.3);
     expect(state.player.hp).toBeLessThan(1000); // caught mid-glide
     step(state, 0.4);
     expect(boss.x).toBeGreaterThan(state.player.x); // reappeared behind her dash line
@@ -134,14 +136,14 @@ describe('Kitsune Phase 1 — Shrine Phantom', () => {
     step(state, 0.8 + 0.45);
     const fan = state.bossHazards.filter((hazard) => hazard.kind === 'phantomThrust');
     expect(fan.length).toBeGreaterThanOrEqual(5);
-    expect(fan.every((hazard) => hazard.damage === 10)).toBe(true);
+    expect(fan.every((hazard) => hazard.damage === 8)).toBe(true);
   });
 
   it('Fox-Fire Spire pillars erupt on the locked spot — and can be leapt', () => {
     const grounded = setup();
     const bossA = addKitsune(grounded);
     expect(startKitsuneBossAttack(grounded, bossA, 'foxFireSpire')).toBe(true);
-    step(grounded, 0.9 + 0.5);
+    step(grounded, 0.75 + 0.5);
     expect(grounded.player.hp).toBeLessThan(1000);
     const pillars = grounded.bossHazards.filter((hazard) => hazard.kind === 'foxFirePillar');
     expect(pillars.length).toBeGreaterThanOrEqual(1);
@@ -149,7 +151,7 @@ describe('Kitsune Phase 1 — Shrine Phantom', () => {
     const leaping = setup();
     const bossB = addKitsune(leaping);
     expect(startKitsuneBossAttack(leaping, bossB, 'foxFireSpire')).toBe(true);
-    step(leaping, 0.9 + 0.28);
+    step(leaping, 0.75 + 0.28);
     leaping.player.jump = 70;
     leaping.player.jumpVy = 300;
     step(leaping, 0.25);
@@ -178,15 +180,27 @@ describe('Kitsune Phase 2 — Nine-Tailed Mirage', () => {
     expect(state.player.hp).toBeLessThan(1000);
   });
 
-  it('Soul-Wisp Barrage launches curving wisp pairs toward the hunter', () => {
+  it('Soul-Wisp Barrage launches homing wisps that curve after a stationary hunter', () => {
     const state = setup();
     const boss = addKitsune(state);
     boss.bossPhase = 2;
     expect(startKitsuneBossAttack(state, boss, 'wispBarrage')).toBe(true);
-    step(state, 1.0 + 0.2);
+    step(state, 0.8 + 0.15);
     const wisps = state.bossHazards.filter((hazard) => hazard.kind === 'soulWisp');
-    expect(wisps.length).toBeGreaterThanOrEqual(8);
-    expect(wisps.every((hazard) => hazard.damage === 8)).toBe(true);
+    expect(wisps).toHaveLength(2); // first pair is airborne (still hovering pre-launch)
+    expect(wisps.every((hazard) => hazard.damage === 10 && (hazard.speed ?? 0) > 0)).toBe(true);
+    step(state, 2.4);
+    // Only the barrage is live in this window, so any damage taken is a homing hit.
+    expect(state.player.hp).toBeLessThan(1000);
+  });
+
+  it('punishes a mid-attack hunter with an immediate Spirit-Mist Dash', () => {
+    const state = setup();
+    const boss = addKitsune(state);
+    boss.attackCd = 0;
+    state.player.attack = { time: 0, duration: 0.34, hitAt: 0.11, combo: 0, hit: false, kind: 'light' };
+    step(state, 0.05);
+    expect(boss.bossAttack?.kind).toBe('spiritMistDash');
   });
 
   it('Moonlit Kitsune Requiem surges fox spirits from both edges, then detonates center stage — once', () => {
@@ -195,7 +209,7 @@ describe('Kitsune Phase 2 — Nine-Tailed Mirage', () => {
     boss.bossPhase = 2;
     boss.hp = 150;
     expect(startKitsuneBossAttack(state, boss, 'kitsuneRequiem')).toBe(true);
-    step(state, 1.6 + 0.35);
+    step(state, 1.8 + 0.35);
     expect(state.bossHazards.some((hazard) => hazard.kind === 'soulWisp')).toBe(true);
     step(state, 1.1);
     const center = state.bossHazards.find(

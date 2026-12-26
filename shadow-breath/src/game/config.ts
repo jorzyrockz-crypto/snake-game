@@ -940,8 +940,8 @@ export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
 /** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
 export const ASURA_BOSS_SIZE = 310;
 
-/** Story Stage 2 boss HP — SB_B02 calibration anchor (450–520 band). Survival wave bosses keep generic stage scaling. */
-export const ASURA_STORY_HP = 480;
+/** Story Stage 2 boss HP — SB_B05 recalibration (verified multi-tick skill damage; flat 600–650 band). Survival wave bosses keep generic stage scaling. */
+export const ASURA_STORY_HP = 650;
 
 /** Boss 3 — Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi'). */
 export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
@@ -962,8 +962,8 @@ export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
 /** Broad wings and tail need a larger frame than the other bosses. */
 export const DRAGON_ONI_BOSS_SIZE = 330;
 
-/** Story Stage 3 boss HP — SB_B03 calibration anchor (clean 450 → 480 → 520 ramp across Bosses 1-3). Survival keeps generic stage scaling. */
-export const DRAGON_ONI_STORY_HP = 520;
+/** Story Stage 3 boss HP — SB_B05 recalibration (flat 600–650 band; kits, not health, separate the bosses). Survival keeps generic stage scaling. */
+export const DRAGON_ONI_STORY_HP = 650;
 
 /** Boss 4 — Demon God, Sovereign of the Eclipse (Stage 4 / bossId 'demongod'). */
 export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
@@ -984,7 +984,7 @@ export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
 /** The Demon God's halo and wings need the largest frame of any boss so far. */
 export const DEMON_GOD_BOSS_SIZE = 335;
 
-/** Story Stage 4 boss HP anchor per the SB_B04 calibration (450 → 480 → 520 → 600; the model's cliff sits between 600 and 700). Survival keeps generic scaling. */
+/** Story Stage 4 boss HP anchor — SB_B05 recalibration keeps Demon God at 600 (600 measured best-fit). Survival keeps generic scaling. */
 export const DEMON_GOD_STORY_HP = 600;
 
 /** Boss 5 — Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune'). Fastest, most evasive boss: dash-throughs, phantom thrust fans, fox-fire pillars, clone ambushes, homing wisps. */
@@ -995,19 +995,27 @@ export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
   duration: number;
   damage: number;
 }> = {
-  spiritMistDash: { name: 'Spirit-Mist Dash', phase: 1, windup: 0.55, duration: 1.5, damage: 14 },
-  phantomThrust: { name: 'Five-Fold Phantom Thrust', phase: 1, windup: 0.8, duration: 2.0, damage: 15 },
-  foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.9, duration: 2.2, damage: 16 },
-  mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.0, damage: 16 },
-  wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 1.0, duration: 2.6, damage: 8 },
-  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.6, duration: 5.2, damage: 18 },
+  // SB_B05 home-truth numbers: threat has to come from landed rate (homing wisps,
+  // converging clones, punish dash), not from health.
+  spiritMistDash: { name: 'Spirit-Mist Dash', phase: 1, windup: 0.5, duration: 1.5, damage: 20 },
+  phantomThrust: { name: 'Five-Fold Phantom Thrust', phase: 1, windup: 0.6, duration: 1.8, damage: 12 },
+  foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.75, duration: 2.2, damage: 14 },
+  mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.4, damage: 14 },
+  wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 0.8, duration: 2.6, damage: 10 },
+  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 3.4, damage: 20 },
 };
 
 /** Her nine tails blaze wider than any other boss frame. */
 export const KITSUNE_BOSS_SIZE = 345;
 
-/** Story Stage 5 boss HP anchor (clean 450 → 480 → 520 → 600 → 660 ramp). Survival keeps generic stage scaling. */
-export const KITSUNE_STORY_HP = 660;
+/** Story Stage 5 boss HP anchor — SB_B05 measured at 700 HP. Survival keeps generic stage scaling. */
+export const KITSUNE_STORY_HP = 700; // SB_B05 measured at 700 HP; homing wisps carry the threat, health just rides along.
+
+/** Clone convergence offset (px from the locked spot) — mid-field, so the center is never free. */
+export const KITSUNE_CLONE_OFFSET = 135;
+
+/** Homing soul-wisp cruise speed (px/s) for the Spiral Barrage. */
+export const KITSUNE_WISP_SPEED = 265;
 
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
@@ -1374,7 +1382,7 @@ export const STAGE_1_TUNING = {
   bossAtKills: 24,
   spawnCap: 3,
   spawnInterval: 1.38,
-  bossHp: 450,
+  bossHp: 600, // SB_B05 recalibration: verified multi-tick skill damage (was 450)
   bossAliveSpawnCap: 2,
   bossAliveSpawnInterval: 2.0,
 } as const;
