@@ -1,13 +1,14 @@
 # Shadow Breath — Agent Handover
 
-Last updated: 2026-12-25 (Cebu). Branch: `arena/6cb02f10-snake-game` (PR open, base `36e4d37` on `main`).
-HEAD: `3ee419b`. Tests: **155/155 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
+Tests: **155/155 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
 - **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)**.
 - **4 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04). Don't change this without the user asking.
-- PRs #4–#11 already merged to `main`. All recent work sits on this branch, pushed to origin.
+- PRs #4–#12 already merged to `main` (#12 = Theo S1–S4 redesigns, Vexa + Grimm, this handover). Vexa's witch sheet and Grimm's familiar sheet are now **built and shipped** — see §3A.
+- `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
 - Recent commits (newest first): `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
 
 ## 2. How to run things
@@ -26,11 +27,13 @@ npx tsc --noEmit --skipLibCheck   # typecheck only
 
 ## 3. ⏳ Pending work (in priority order)
 
-### A. Vexa + Grimm art swap (waiting on user re-upload)
-The user's Vexa sheet and Grimm sheet **never landed in the workspace** (attachment storage-limit failure — verified absent from `/tmp/arena-coding-uploads/` and the whole filesystem). Mechanics shipped fully procedural. When the user re-uploads smaller (ask for **≤2048px, <~3MB WebP/PNG**):
-- Build hero atlas → `shadow-breath/public/resources/vexa-mirage-trickster-spritesheet.webp` (2048², 4×4 grid, cell 512; rows: idle/run/attack/special). Code already expects this path (`ATLASES.vexa` in `config.ts`) — just drop the file in.
-- Build pet atlas → `shadow-breath/public/resources/vexa-grimm-pet-atlas.webp` (2048², 4×4; rows: idle/follow/assist/sync). Already wired via `PET_CONFIGS.grimm.atlas`.
-- Atlas-building rules (§6) are mandatory: real alpha + premultiplied resize, never RGB-flatten/brightness-key.
+### A. ✅ Vexa + Grimm art swap — DONE (2026-12-26)
+Both sheets finally landed (`/tmp/arena-coding-uploads/`, 2048² 8-bit RGBA, real alpha 0–255). Built with the §6 rules (no resize needed — the sources are already 2048²/cell 512; hidden RGB zeroed under alpha < 8, 3px cell seams cleaned, lossless WebP with `exact=True`, QC'd over magenta/green):
+- `shadow-breath/public/resources/vexa-mirage-trickster-spritesheet.webp` — 2.30 MB, 2048², 4×4, rows idle/run/attack/special. Idle content height 448–450px vs the roster's 454–480 and baseline gap 18px vs 13–20, so she lands on the ground line with the others and needs no offset.
+- `shadow-breath/public/resources/vexa-grimm-pet-atlas.webp` — 2.08 MB, 2048², 4×4, rows idle/follow/assist/sync.
+- Per-row playback moved into `PET_CONFIGS[id].anim` (`pets.ts`, all optional, Pebble untouched): `idleFps/followFps/syncFps/syncFrames/syncAnimSec/assistStartFrame`. Grimm = idle 9fps, follow 11fps, Eclipse Howl plays gather→flare→ring once over the 0.9s sync window and holds the ring, pounce starts on the lunge frame so the slash reads as the impact. `drawPet` honours it.
+- **Still procedural:** Vexa's skill/decoy VFX (no skill atlases supplied) and `drawVexaFallback`/`drawGrimmFallback` (load-failure paths, kept).
+- `vexa.test.ts` now pins the shipped filenames/dimensions/row maps and Grimm's `anim` block.
 
 ### B. Theo S4 atlas v2 swap (also waiting on re-upload)
 S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:
@@ -38,7 +41,7 @@ S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning
 - Feather the baked floor strips on Row 3 (frames 8/9/11) and clip Row 2 top-left speed trails (frames 4–6) — same vertical-fade technique used for S2 frames 8–15 (`46d7c89`).
 - S4 timing spec (already implemented, don't regress): 15fps over 1.067s; effect spawns on press anchored 60px ahead of Theo (clamped 60..GAME_WIDTH−60, facing locked); frames 0–3 manifest = invulnerable; 4–6 descent no contact; frame 7 heavy hit (48 dmg, stun); frame 8 cataclysm (Pebble sync, resonance, shake 22); frame 11 quake tick (8 dmg); 12–15 hitbox-off tail.
 
-### C. Nothing else is half-done.
+### C. Nothing else is half-done (Vexa art aside, §3A is closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 
 ## 4. The game at a glance
@@ -95,12 +98,12 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 
 ## 7. Git / PR state
 
-- Branch `arena/6cb02f10-snake-game`, PR open against `main`, HEAD `3ee419b`, pushed, tree clean.
-- Session rule: work **only** on this branch; commit + `git push origin arena/6cb02f10-snake-game`. Never switch/create branches.
+- Current session branch `arena/824f7e09-snake-game` (fast-forwarded to `main` @ `06d56e6`); bed the Vexa/Grimm art build into it and push to `origin/arena/824f7e09-snake-game`. Open a PR when the user asks.
+- Session rule: work **only** on the current branch; never switch/create branches. Previous session branch `arena/6cb02f10-snake-game` is fully merged (PR #12) and can be ignored.
 - Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP ramp 450→480→520→600; generated-art atlases from real alpha only.
 
 ## 8. Suggested first moves for the next agent
 
-1. If the user re-uploaded art → do §3A/§3B (verify files exist first!), run tests+build, restart preview, commit.
+1. If the user re-uploads art → do §3B (verify files exist first with `ls`/`find`!), run tests+build, restart preview, commit.
 2. If the user just wants to playtest Vexa → preview is the deliverable; ask about balance feel (numbers in §4 are all first guesses).
 3. If a new hero/skill is requested → clone the Vexa pattern end-to-end (types → config → pets if bonded → simulation → renderer → HUD/TouchControls/runtime ternaries → `vexa.test.ts`-style tests incl. input mapping), then full suite + build + preview verify.

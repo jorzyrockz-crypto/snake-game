@@ -87,6 +87,13 @@ describe('Vexa roster wiring', () => {
       ultimate: 'Phantom Eclipse (Shadow Burst)',
     });
     expect(ATLASES.vexa).toMatchObject({ asset: 'vexa', columns: 4, rows: 4, cellSize: 512 });
+    // Supplied witch sheet: idle/run/attack/special rows at 2048², 512 cells.
+    expect(ATLASES.vexa).toMatchObject({
+      file: 'vexa-mirage-trickster-spritesheet.webp',
+      width: 2048,
+      height: 2048,
+      rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+    });
     expect(VEXA_SKILLS.shadowBlink).toMatchObject({ name: 'Shadow Blink', key: 'U / 1', cooldown: 5 });
     expect(VEXA_SKILLS.crescentSweep).toMatchObject({ name: 'Crescent Sweep', key: 'I / 2', cooldown: 6 });
     expect(VEXA_SKILLS.hallOfMirrors).toMatchObject({ name: 'Hall of Mirrors', key: 'O / 3', cooldown: 10 });
@@ -101,6 +108,15 @@ describe('Vexa roster wiring', () => {
     expect(grimm.passive).toMatchObject({ bonusSpeedPct: 0.06, critChance: 0.08, bonusMaxHpPct: 0 });
     expect(grimm.assist).toMatchObject({ cooldownSec: 4.0, behavior: 'pounce', debuffTag: 'hex' });
     expect(grimm.sync).toMatchObject({ id: 'eclipse_howl', triggersOn: ['s3', 'ultimate'], bonusEnergy: 8 });
+    // Supplied Grimm sheet rows: idle / follow / Shadow Pounce / Eclipse Howl.
+    expect(grimm.atlas).toMatchObject({
+      asset: 'grimmPet',
+      path: 'vexa-grimm-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
+    });
+    // Pounce playback starts on the lunge; Eclipse Howl plays gather→flare→ring once.
+    expect(grimm.anim).toMatchObject({ assistStartFrame: 1, syncFrames: [0, 1, 2, 3], syncAnimSec: 0.9 });
 
     const state = setup();
     expect(state.pet?.id).toBe('grimm');

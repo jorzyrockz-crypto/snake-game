@@ -204,9 +204,10 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   vexa: {
     asset: 'vexa',
-    // NOTE: the supplied sheet failed to load into the workspace (attachment
-    // storage limit) — drop the built atlas at this path to swap it in; the
-    // procedural fallback renders meanwhile. Rows: idle/run/attack/special.
+    // Supplied 2048² witch sheet, built from its real alpha (4×4, cell 512).
+    // Rows: idle 0-3 / run 4-7 / attack-orb & crescent 8-11 / special mirage
+    // crystals, afterimages and mirror doubles 12-15. drawVexaFallback stays as
+    // the load-failure path.
     file: 'vexa-mirage-trickster-spritesheet.webp',
     width: 2048,
     height: 2048,

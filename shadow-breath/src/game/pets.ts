@@ -59,6 +59,24 @@ export interface PetConfig {
     grid: { cols: number; rows: number };
     rows: Record<PetAnimState, number>;
   };
+  /**
+   * Optional per-pet sheet playback. Every field falls back to the original
+   * Pebble timing, so pets without an override render exactly as before.
+   */
+  anim?: {
+    /** Idle bob loop rate (default 2fps). */
+    idleFps?: number;
+    /** Follow/glide loop rate (default 10fps). */
+    followFps?: number;
+    /** Sync one-shot rate; the sequence holds its last frame (default 5fps). */
+    syncFps?: number;
+    /** Sync frame order played once per sync window (default: alternate 2/3). */
+    syncFrames?: number[];
+    /** Length of the sync window the sequence is spread over (default 0.9s). */
+    syncAnimSec?: number;
+    /** First assist frame to play (default 0 = the whole row). */
+    assistStartFrame?: number;
+  };
 }
 
 export const PET_CONFIGS: Record<PetId, PetConfig> = {
@@ -155,6 +173,21 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
         assist: 2,
         sync: 3,
       },
+    },
+    // Supplied Grimm sheet: row 0 floating bob with orbiting wisps (0-3),
+    // row 1 wing-swept glide (4-7), row 2 Shadow Pounce — claw charge, lunge,
+    // violet claw slash, rebound (8-11), row 3 Eclipse Howl — gather, eye/crescent
+    // flare, expanding eclipse ring (12-15). The pounce damage lands the instant
+    // Grimm blinks in, so playback starts on the lunge and the slash frame reads
+    // as the impact; the Eclipse Howl window (0.9s) plays the whole row once and
+    // holds the final ring frame.
+    anim: {
+      idleFps: 9,
+      followFps: 11,
+      syncFps: 9,
+      syncFrames: [0, 1, 2, 3],
+      syncAnimSec: 0.9,
+      assistStartFrame: 1,
     },
   },
 };

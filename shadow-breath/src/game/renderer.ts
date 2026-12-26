@@ -1368,11 +1368,27 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   const ground = groundY(pet.lane);
   const bottomY = ground + cfg.followOffset.y + bob - state.player.jump * 0.45;
   const row = pet.state === 'idle' ? 0 : pet.state === 'follow' ? 1 : pet.state === 'assist' ? 2 : 3;
+  // Optional per-pet sheet playback (pets.ts `anim`); defaults keep Pebble's
+  // original 2fps bob / 10fps glide / alternating ring frames.
+  const anim = cfg.anim ?? {};
   let frame = 0;
-  if (pet.state === 'idle') frame = Math.floor(state.elapsed * 2) % 4;
-  else if (pet.state === 'follow') frame = Math.floor(state.elapsed * 10) % 4;
-  else if (pet.state === 'assist') frame = Math.min(3, Math.floor(clamp((PEBBLE_ASSIST_ANIM.animSec - pet.assistTimer) / PEBBLE_ASSIST_ANIM.animSec, 0, 1) * 4));
-  else frame = [2, 3][Math.floor(state.elapsed * 5) % 2];
+  if (pet.state === 'idle') {
+    frame = Math.floor(state.elapsed * (anim.idleFps ?? 2)) % 4;
+  } else if (pet.state === 'follow') {
+    frame = Math.floor(state.elapsed * (anim.followFps ?? 10)) % 4;
+  } else if (pet.state === 'assist') {
+    const progress = clamp((PEBBLE_ASSIST_ANIM.animSec - pet.assistTimer) / PEBBLE_ASSIST_ANIM.animSec, 0, 1);
+    const start = anim.assistStartFrame ?? 0;
+    frame = Math.min(3, start + Math.floor(progress * (4 - start)));
+  } else if (anim.syncFrames?.length) {
+    // One-shot sync sequence spread across the sync window, holding the last frame.
+    const syncWindow = anim.syncAnimSec ?? 0.9;
+    const elapsedSync = Math.max(0, syncWindow - Math.min(pet.syncTimer, syncWindow));
+    const index = Math.min(anim.syncFrames.length - 1, Math.floor(elapsedSync * (anim.syncFps ?? 12)));
+    frame = anim.syncFrames[index];
+  } else {
+    frame = [2, 3][Math.floor(state.elapsed * 5) % 2];
+  }
 
   // Soft contact shadow seats the hovering sprite in the lane.
   ctx.save();
