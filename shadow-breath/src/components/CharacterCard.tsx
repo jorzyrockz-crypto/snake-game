@@ -27,22 +27,13 @@ export function CharacterCard({ character, selected, assets, onSelect }: Charact
   }, [assets, character.id]);
 
   return (
-    <button
-      className={`hunter-card${selected ? ' selected' : ''}`}
-      type="button"
-      data-char={character.id}
-      aria-pressed={selected}
-      onClick={() => onSelect(character.id)}
-    >
-      <canvas className="portrait" ref={canvasRef} width={256} height={256} aria-hidden="true" />
-      <span className="card-copy">
-        <span className="card-kicker">{character.id === 'yuki' ? 'Control · Defense' : character.id === 'ren' ? 'Aggression · Burn' : character.id === 'lumi' ? 'Range · Spirit Threads' : character.id === 'theo' ? 'Guard · Companion' : character.id === 'vexa' ? 'Illusion · Shadow Hex' : 'Mobility · Chain Lightning'}</span>
-        <span className="card-name">{character.name}</span>
-        <span className="card-class">{character.className}</span>
-        <span className="card-desc">{character.description}</span>
-        <span className="card-skill"><strong>{character.ultimate}</strong>{character.skillDescription}</span>
-      </span>
-      <span className="card-check" aria-hidden="true">✓</span>
+    <button className={`hunter-icon-card${selected ? ' selected' : ''}`} type="button"
+      data-char={character.id} aria-label={`Select ${character.name}, ${character.className}`}
+      aria-pressed={selected} onClick={() => onSelect(character.id)}>
+      <canvas className="hunter-icon-art" ref={canvasRef} width={128} height={128} aria-hidden="true" />
+      <span className="hunter-icon-name">{character.name}</span>
+      <span className="hunter-icon-class">{character.className}</span>
+      <span className="hunter-icon-check" aria-hidden="true">✓</span>
     </button>
   );
 }
