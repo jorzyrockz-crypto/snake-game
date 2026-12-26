@@ -479,16 +479,18 @@ export function TouchControls({
   ) => {
     const customFile = action ? CUSTOM_ACTION_ICONS[action] : undefined;
     const key = customFile ?? (iconSlot ? `skills/${char}-${iconSlot}.webp` : '');
-    const showImg = Boolean(key) && !failedIcons[key];
+    const src = key ? assetUrl(key) : '';
+    const showImg = Boolean(src) && !failedIcons[src];
     return (
       <>
         {showImg ? (
           <img
+            key={src}
             className="touch-medallion-img"
-            src={assetUrl(key)}
+            src={src}
             alt=""
             draggable={false}
-            onError={() => setFailedIcons((prev) => ({ ...prev, [key]: true }))}
+            onError={() => setFailedIcons((prev) => ({ ...prev, [src]: true }))}
           />
         ) : (
           <span className={`touch-medallion-glyph${isPrimary ? ' is-primary' : ''}`} aria-hidden="true">

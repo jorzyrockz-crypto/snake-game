@@ -21,6 +21,7 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   lumi: { baseFreq: 784, endFreq: 1175, harmonicFreq: 1568, type: 'triangle', noiseFreq: 3600, volume: 0.042 },
   theo: { baseFreq: 138, endFreq: 74, harmonicFreq: 276, type: 'triangle', noiseFreq: 620, volume: 0.055 },
   vexa: { baseFreq: 340, endFreq: 185, harmonicFreq: 680, type: 'sawtooth', noiseFreq: 2100, volume: 0.03 },
+  hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
 };
 
 export class AudioManager {
@@ -270,6 +271,12 @@ export class AudioManager {
         this.tone(960 * j, 0.09, 'sine', 0.016, 620 * j, 0.015);
         this.noiseBurst(0.09, 2500 * j, 2.1, 0.018, 0, 1100 * j);
         break;
+      case 'hana':
+        // Crystalline sakura petal bolt chime
+        this.tone(988 * j, 0.1, 'sine', 0.028, 1480 * j);
+        this.tone(1319 * j, 0.08, 'triangle', 0.018, 1760 * j, 0.02);
+        this.noiseBurst(0.06, 4400 * j, 3.0, 0.012, 0, 2200 * j);
+        break;
     }
   }
 
@@ -457,6 +464,14 @@ export class AudioManager {
         [0.12, 0.19, 0.27].forEach((d, idx) => {
           this.noiseBurst(0.18, (3200 + idx * 800) * j, 2.8, 0.024, d, 1400 * j);
         });
+        break;
+      case 'hana':
+        // Thousand-Petal Eclipse: shimmering sakura harp arpeggio + warm bell swell
+        [523, 659, 784, 1047, 1319].forEach((f, idx) => {
+          this.tone(f * j, 0.44, 'sine', 0.034, f * 1.12 * j, idx * 0.065);
+        });
+        this.tone(262 * j, 0.7, 'triangle', 0.04, 196 * j, 0.05);
+        this.noiseBurst(0.42, 4600 * j, 2.4, 0.022, 0.08, 1800 * j);
         break;
     }
   }

@@ -35,7 +35,7 @@ interface MainMenuProps {
   onResetSave: () => void;
 }
 
-const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa'];
+const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana'];
 
 const HUNTER_KICKERS: Record<CharacterId, string> = {
   yuki: 'Control · Defense',
@@ -44,6 +44,7 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   lumi: 'Range · Spirit Threads',
   theo: 'Guard · Companion',
   vexa: 'Illusion · Shadow Hex',
+  hana: 'Range · Sakura Arcana',
 };
 
 const HUNTER_BACKDROPS: Record<CharacterId, string> = {
@@ -53,6 +54,7 @@ const HUNTER_BACKDROPS: Record<CharacterId, string> = {
   lumi: 'boss-5-kitsune-shrine-backdrop.webp',
   theo: 'survival-1-ash-colosseum.webp',
   vexa: 'boss-4-blood-citadel-backdrop.webp',
+  hana: 'lantern-shrine-bg.webp',
 };
 
 type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -724,14 +726,14 @@ export function MainMenu({
             {save.mode === 'story'
               ? selectingStage
                 ? 'Click portrait to view hunter · Esc back · Enter start'
-                : 'Six chapters · six hunters · ← → cycle · Enter next'
+                : 'Six chapters · seven hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
                 ? '6 Demon Lords back-to-back · +45% HP between bosses'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'
                     ? 'Infinite HP · Spawn enemies & bosses · Test combos'
-                    : 'Endless waves · six hunters · ← → cycle · Enter start'}
+                    : 'Endless waves · seven hunters · ← → cycle · Enter start'}
           </span>
         </div>
       </div>

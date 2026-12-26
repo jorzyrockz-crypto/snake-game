@@ -82,7 +82,7 @@ function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateDat
 
 describe('Lumi roster, sheets and figures', () => {
   it('registers the new kit, the four skill atlases and the Spirit Arrow sheet', () => {
-    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa']);
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana']);
     expect(CHARACTERS.lumi.hp).toBeLessThan(CHARACTERS.zeko.hp);
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
     expect(HERO_SKILL_IDS.lumi).toEqual(['spiritBloomBarrage', 'spiritLattice', 'faerieWard']);

@@ -1,4 +1,4 @@
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -134,7 +134,8 @@ export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
 export type LumiSkill = 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard';
 export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
 export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill;
+export type HanaSkill = 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -152,7 +153,8 @@ export type LumiArrowVfxKind = 'lumiArrowCast' | 'spiritArrow' | 'lumiArrowHit' 
 export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 /** Vexa's four supplied skill sheets; her bolts, hex mist, howl and pounce stay procedural. */
 export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind;
+export type HanaAtlasEffectKind = HanaSkill | 'thousandPetalEclipse';
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind | HanaAtlasEffectKind;
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
@@ -168,7 +170,9 @@ export type PebbleVfxKind = 'pebbleStoneCast' | 'pebbleEarthMark' | 'pebbleReson
 export type VexaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBoltFade';
 /** Procedural Vexa effect: the decoy's hex mist. */
 export type VexaEffectKind = VexaAtlasEffectKind | 'hexMist' | GrimmVfxKind | VexaBoltVfxKind;
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind;
+export type HanaBoltVfxKind = 'petalBoltCast' | 'petalBolt' | 'petalBoltHit' | 'petalBoltFade';
+export type HanaEffectKind = HanaAtlasEffectKind | HanaBoltVfxKind;
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export interface CharacterConfig {
@@ -347,6 +351,9 @@ export interface PlayerState {
   shadowBlinkCd: number;
   crescentSweepCd: number;
   hallOfMirrorsCd: number;
+  blossomSnareCd: number;
+  starfallRibbonCd: number;
+  dreamstepBloomCd: number;
   /** Theo's Seismic Counter brace window (seconds remaining). */
   guardTimer: number;
   /** Theo's Earth-Spirit Aegis shield pool (absorbs damage before HP). */

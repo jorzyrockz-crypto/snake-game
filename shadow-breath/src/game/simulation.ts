@@ -22,8 +22,10 @@ import {
   ARACHNID_BOSS_SIZE,
   SAMURAI_BOSS_SIZE,
   GLACIAL_NOVA,
+  HANA_SKILLS,
   LUMI_ARROW_VFX_FRAMES,
   SOLAR_INFERNO,
+  THOUSAND_PETAL_ECLIPSE,
   SPIRIT_ARROW,
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
@@ -69,6 +71,7 @@ import {
   VEXA_BOLT_FRAMES,
   isTheoSkill,
   isVexaSkill,
+  isHanaSkill,
   isLumiSkill,
   isRenSkill,
   isYukiSkill,
@@ -243,6 +246,9 @@ export function createGameState(
       shadowBlinkCd: 0,
       crescentSweepCd: 0,
       hallOfMirrorsCd: 0,
+      blossomSnareCd: 0,
+      starfallRibbonCd: 0,
+      dreamstepBloomCd: 0,
       guardTimer: 0,
       aegisShield: 0,
       aegisTimer: 0,
@@ -345,6 +351,9 @@ export function hudForState(state: GameState): HudSnapshot {
       shadowBlink: state.player.shadowBlinkCd,
       crescentSweep: state.player.crescentSweepCd,
       hallOfMirrors: state.player.hallOfMirrorsCd,
+      blossomSnare: state.player.blossomSnareCd,
+      starfallRibbon: state.player.starfallRibbonCd,
+      dreamstepBloom: state.player.dreamstepBloomCd,
     },
     kills: state.kills,
     goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
@@ -425,8 +434,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     player.lastAttack = state.elapsed;
     player.queued = false;
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -461,6 +470,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'shadowBlink') return player.shadowBlinkCd;
   if (skill === 'crescentSweep') return player.crescentSweepCd;
   if (skill === 'hallOfMirrors') return player.hallOfMirrorsCd;
+  if (skill === 'blossomSnare') return player.blossomSnareCd;
+  if (skill === 'starfallRibbon') return player.starfallRibbonCd;
+  if (skill === 'dreamstepBloom') return player.dreamstepBloomCd;
   return player.cracklingBarrageCd;
 }
 
@@ -483,6 +495,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'shadowBlink') player.shadowBlinkCd = value;
   else if (skill === 'crescentSweep') player.crescentSweepCd = value;
   else if (skill === 'hallOfMirrors') player.hallOfMirrorsCd = value;
+  else if (skill === 'blossomSnare') player.blossomSnareCd = value;
+  else if (skill === 'starfallRibbon') player.starfallRibbonCd = value;
+  else if (skill === 'dreamstepBloom') player.dreamstepBloomCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -496,7 +511,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
         ? state.char === 'zeko'
         : (isLumiSkill(skill) && state.char === 'lumi')
           || (isTheoSkill(skill) && state.char === 'theo')
-          || (isVexaSkill(skill) && state.char === 'vexa');
+          || (isVexaSkill(skill) && state.char === 'vexa')
+          || (isHanaSkill(skill) && state.char === 'hana');
   if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
@@ -538,6 +554,8 @@ export function startUltimate(state: GameState): boolean {
           ? { time: 0, duration: GOLEM_AWAKENING.duration, hitAt: GOLEM_AWAKENING.firstHitFrame / GOLEM_AWAKENING.fps, combo: 3, hit: false, kind: 'ultimate' }
         : state.char === 'vexa'
           ? { time: 0, duration: 1.1, hitAt: 0.55, combo: 3, hit: false, kind: 'ultimate' }
+        : state.char === 'hana'
+          ? { time: 0, duration: THOUSAND_PETAL_ECLIPSE.duration, hitAt: 0.38, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
   if (state.char === 'lumi') {
     // The Spirit Phoenix rises over the whole board: the sheet plays from the
@@ -1081,8 +1099,67 @@ function breakShadowWebsInRange(state: GameState, range: number, laneWindow: num
   }
 }
 
+function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const character = CHARACTERS.hana;
+  const isHeavy = kind === 'heavy';
+  const reach = isHeavy ? 470 : 420;
+  // Heavy Aegis Seal clears nearby enemy projectiles in a burst of pink petals!
+  if (isHeavy && state.enemyProjectiles?.length) {
+    let cleared = 0;
+    state.enemyProjectiles = state.enemyProjectiles.filter((p) => {
+      const hit = Math.abs(p.x - player.x) < 165 && Math.abs(p.lane - player.lane) < 1.15;
+      if (hit) {
+        cleared += 1;
+        burst(state, p.x, groundY(p.lane) - 50, '#fbcfe8', 6, 120);
+      }
+      return !hit;
+    });
+    if (cleared > 0) floatText(state, player.x, groundY(player.lane) - 135, `Seal ×${cleared}!`, '#fde68a');
+  }
+  const dmg = Math.round((character.damage + (player.level - 1) * 2.5) * (isHeavy ? 1.55 : combo === 3 ? 1.3 : 1));
+  addSkillEffect(state, 'petalBolt', player.x + player.facing * 42, player.lane, player.facing, isHeavy ? 0.55 : 0.42, 0, true);
+  let hits = 0;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    if (dx >= -35 && dx <= reach && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
+      damageEnemy(state, enemy, dmg, player.facing, isHeavy);
+      hits += 1;
+    }
+  });
+  if (hits > 0) {
+    player.energy = Math.min(100, player.energy + (isHeavy ? 10 : 6));
+  }
+  burst(state, player.x + player.facing * 48, groundY(player.lane) - 62, '#f472b6', isHeavy ? 12 : 6, 130);
+}
+
+function hanaUltimateHit(state: GameState): void {
+  const player = state.player;
+  const dmg = Math.round(THOUSAND_PETAL_ECLIPSE.damage + (player.level - 1) * 8);
+  addSkillEffect(state, 'thousandPetalEclipse', player.x, player.lane, player.facing, 1.35, 0, true);
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dir = Math.sign(enemy.x - player.x) || player.facing;
+    damageEnemy(state, enemy, dmg, dir, true);
+    enemy.slow = Math.max(enemy.slow, 2.6);
+    burst(state, enemy.x, groundY(enemy.lane) - 65, '#f9a8d4', 10, 170);
+  });
+  player.hp = Math.min(player.maxHp, player.hp + THOUSAND_PETAL_ECLIPSE.healHp);
+  if (state.mode === 'lanternDefense' && state.lanternHp !== undefined && state.lanternMaxHp) {
+    state.lanternHp = Math.min(state.lanternMaxHp, state.lanternHp + THOUSAND_PETAL_ECLIPSE.lanternHeal);
+  }
+  state.shake = Math.max(state.shake, 11);
+  burst(state, player.x, groundY(player.lane) - 70, '#fde68a', 26, 230);
+  floatText(state, player.x, groundY(player.lane) - 175, 'THOUSAND-PETAL ECLIPSE!', '#fbcfe8');
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
   breakShadowWebsInRange(state, CHARACTERS[state.char].range + (kind === 'heavy' ? 48 : combo * 10), kind === 'heavy' ? 0.85 : 0.72);
+  if (state.char === 'hana') {
+    hanaBasicHit(state, combo, kind);
+    return;
+  }
   if (state.char === 'vexa') {
     vexaBasicHit(state, combo, kind);
     return;
@@ -1251,6 +1328,10 @@ function theoUltimateHit(state: GameState): void {
 }
 
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'hana') {
+    hanaUltimateHit(state);
+    return;
+  }
   if (state.char === 'vexa') {
     vexaUltimateHit(state);
     return;
@@ -1515,6 +1596,70 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     });
     burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#c084fc', 16, 180);
     floatText(state, player.x, groundY(player.lane) - 155, 'Crescent Sweep!', '#e9d5ff');
+    return;
+  }
+  if (skill === 'blossomSnare') {
+    // Smart-lock nearest enemy within 520px inside worldBoundsX and pull nearby demons inward!
+    const bounds = worldBoundsX(state);
+    const lock = state.enemies
+      .filter((e) => !e.dead && Math.abs(e.x - player.x) <= 520)
+      .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 90) - Math.hypot(b.x - player.x, (b.lane - player.lane) * 90))[0];
+    const centerX = lock
+      ? clamp(lock.x, bounds.min + 60, bounds.max - 60)
+      : clamp(player.x + player.facing * 240, bounds.min + 60, bounds.max - 60);
+    const centerLane = lock ? lock.lane : player.lane;
+    const dmg = Math.round(HANA_SKILLS.blossomSnare.damage + (player.level - 1) * 3.5);
+    addSkillEffect(state, 'blossomSnare', centerX, centerLane, player.facing, 1.15, 0, true);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (Math.hypot(enemy.x - centerX, (enemy.lane - centerLane) * 85) <= 180) {
+        if (enemy.kind !== 'boss') {
+          enemy.x += (centerX - enemy.x) * 0.45;
+          enemy.lane = Math.round((enemy.lane + centerLane) / 2);
+        }
+        enemy.slow = Math.max(enemy.slow, 2.0);
+        damageEnemy(state, enemy, dmg, Math.sign(enemy.x - centerX) || player.facing, true);
+      }
+    });
+    burst(state, centerX, groundY(centerLane) - 40, '#f472b6', 22, 175);
+    floatText(state, centerX, groundY(centerLane) - 140, 'Blossom Snare!', '#fbcfe8');
+    return;
+  }
+  if (skill === 'starfallRibbon') {
+    // Wide 3-lane sakura-gold ribbon wave shredding rushing waves!
+    const dmg = Math.round(HANA_SKILLS.starfallRibbon.damage + (player.level - 1) * 4);
+    addSkillEffect(state, 'starfallRibbon', player.x + player.facing * 45, 1, player.facing, 0.72, 0, true);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      const dx = (enemy.x - player.x) * player.facing;
+      if (dx >= -40 && dx <= 490) {
+        damageEnemy(state, enemy, dmg, player.facing, true);
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#fde68a', 8, 130);
+      }
+    });
+    burst(state, player.x + player.facing * 90, groundY(player.lane) - 68, '#f9a8d4', 18, 200);
+    floatText(state, player.x, groundY(player.lane) - 150, 'Starfall Ribbon!', '#fde68a');
+    return;
+  }
+  if (skill === 'dreamstepBloom') {
+    // Invulnerable blink leaving behind a blooming rune burst + energy refill!
+    const originX = player.x;
+    const originLane = player.lane;
+    const bounds = worldBoundsX(state);
+    player.x = clamp(player.x + player.facing * 185, bounds.min + 40, bounds.max - 40);
+    player.inv = Math.max(player.inv, 0.42);
+    player.energy = Math.min(100, player.energy + 14);
+    const dmg = Math.round(HANA_SKILLS.dreamstepBloom.damage + (player.level - 1) * 3);
+    addSkillEffect(state, 'dreamstepBloom', originX, originLane, player.facing, 0.9, 0, true);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85) <= 155) {
+        damageEnemy(state, enemy, dmg, Math.sign(enemy.x - originX) || player.facing, true);
+      }
+    });
+    burst(state, originX, groundY(originLane) - 55, '#f472b6', 18, 165);
+    burst(state, player.x, groundY(player.lane) - 55, '#fde68a', 12, 135);
+    floatText(state, player.x, groundY(player.lane) - 145, 'Dreamstep Bloom!', '#fbcfe8');
     return;
   }
   if (skill === 'hallOfMirrors') {
@@ -4683,6 +4828,9 @@ function reducePlayerCooldowns(player: GameState['player'], delta: number): void
   player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - delta);
   player.crescentSweepCd = Math.max(0, player.crescentSweepCd - delta);
   player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - delta);
+  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - delta);
+  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - delta);
+  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - delta);
 }
 
 export function hurtLantern(state: GameState, amount: number): void {
@@ -4978,6 +5126,9 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - dt);
   player.crescentSweepCd = Math.max(0, player.crescentSweepCd - dt);
   player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - dt);
+  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - dt);
+  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - dt);
+  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
   player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
