@@ -1,29 +1,29 @@
 # Shadow Breath — Agent Handover
 
-Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **174/174 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`; all 11 of its commits are now on `main` via the PR #14 merge `ceb4371`).
+Tests: **174/174 passing** (simulation 101, vexa 32, theo 15, lumi 13, zeko 10). Build: clean — `dist/assets/index-FTlcaJC5.js` + `index-VBezDNuK.css`. Live preview: `npm run dev` (Vite, port 5173) or `npm run preview -- --port 4173` (see §2, §7).
 
 ## 1. Where things stand
 
 - **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)** — Vexa now has her witch sheet, Grimm's familiar sheet and all four skill atlases in place.
 - **4 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04). Don't change this without the user asking.
-- PRs #4–#12 already merged to `main` (#12 = Theo S1–S4 redesigns, Vexa + Grimm, this handover). Vexa's witch sheet and Grimm's familiar sheet are now **built and shipped** — see §3A.
+- PRs #4–#14 are merged to `main`. **#14** (merge commit `ceb4371`) carried this branch's 11 commits: Vexa + Grimm atlases, Vexa's S1–S4 spec pass, Grimm's pet-VFX sheet, the Crescent Hex Bolt retune, Theo's golem v2, Pebble's pet-VFX sheet, Lumi's five sheets + kit rebuild, witch-clone decoys and the Lumi skill-anchor fix.
 - `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
-- Recent commits (newest first): `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
+- Recent commits (newest first): `028c630` Lumi skill anchors · `b6e996f` merge of `main` + dist rebuild · `2a604c7` decoy preview doc · `3447d25` Vexa decoys as clones · `de97f6b` Lumi kit rebuild · `c91d91f` Pebble pet VFX · `e94b72e` Theo golem v2 · `6e7982c` Crescent Hex Bolt · `39a9be1` Grimm pet VFX · `2fa13c9` Vexa S1–S4 spec · `ab3e57e` Vexa + Grimm atlases.
 
 ## 2. How to run things
 
-All game code lives in `shadow-breath/`. `node_modules` is already installed.
+All game code lives in `shadow-breath/`. A fresh sandbox has no `node_modules` — run `npm install` in `shadow-breath/` first.
 
 ```bash
 cd shadow-breath
-npx vitest run          # full suite (155 tests, ~2s)
+npx vitest run          # full suite (174 tests, ~2s)
 npm run build           # tsc + vite → dist/
 npx tsc --noEmit --skipLibCheck   # typecheck only
 ```
 
 - `dist/` is **tracked in git** — build churn (new hashed bundle, deleted old one) gets committed with feature commits. That's expected, don't fight it.
-- Preview: use the `start_process` tool: `npm run preview -- --host 0.0.0.0 --port 4173 --strictPort`. If the port is taken by an orphaned Vite, find the pid with `ss -ltnp | grep 4173`, kill it, restart. The preview URL is shown to the user automatically.
+- Preview: use the `start_process` tool with `npm run dev` (port 5173, hot reload) — or `npm run preview -- --host 0.0.0.0 --port 4173 --strictPort` to serve the built `dist/`. Both bind `0.0.0.0` and set `allowedHosts: true` in `vite.config.ts`, so the sandbox preview host works. If a port is taken by an orphaned Vite, find the pid with `ss -ltnp | grep 5173`, kill it, restart — **never** `pkill -f vite` (it kills the wrapping shell and you lose the command's output). The preview URL is shown to the user automatically.
 
 ## 3. ⏳ Pending work (in priority order)
 
@@ -153,9 +153,10 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 
 ## 7. Git / PR state
 
-- Current session branch `arena/824f7e09-snake-game` (fast-forwarded to `main` @ `06d56e6`); bed the Vexa/Grimm art build into it and push to `origin/arena/824f7e09-snake-game`. Open a PR when the user asks.
-- Session rule: work **only** on the current branch; never switch/create branches. Previous session branch `arena/6cb02f10-snake-game` is fully merged (PR #12) and can be ignored.
-- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP ramp 450→480→520→600; generated-art atlases from real alpha only.
+- **PR #14 is merged**: `arena/824f7e09-snake-game` → `main` as merge commit `ceb4371` (2026-12-26, 11 commits / 62 files). `main` before it was `d246f7b` (PR #13, Victory-screen animation). The branch tip `028c630` is an ancestor of `main`, so `git log origin/main..HEAD` is empty — nothing pending from it.
+- Committed `dist/` guarantees a conflict whenever `main` moves: resolve by taking `main`'s `dist/index.html`, `git add`, then re-run `npm run build` so the bundle carries both sides, and commit the merge with `git add -A` (see `b6e996f`).
+- Session rule: work **only** on the current branch; never switch/create branches. PRs #4–#13 (incl. `arena/6cb02f10-snake-game`) are merged and can be ignored.
+- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP ramp 450→480→520→600; generated-art atlases from real alpha only; **never retune balance numbers unless the user supplies a new table** (Lumi's kit was checked against her sheet and is mid/low-pack — see §3D/§3F).
 
 ## 8. Suggested first moves for the next agent
 
