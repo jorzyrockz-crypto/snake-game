@@ -667,7 +667,23 @@
   aspect-ratio: 16 / 9;
 }
 
-/* Keep overlays visible above canvas in fullscreen */
+/* Keep HUD, vignette & overlays pinned to the 16:9 canvas in fullscreen and pseudo-fullscreen */
+.canvas-shell:fullscreen .canvas-vignette,
+.canvas-shell:-webkit-full-screen .canvas-vignette,
+.canvas-shell.is-pseudo-fullscreen .canvas-vignette,
+.canvas-shell:fullscreen .desktop-canvas-hud,
+.canvas-shell:-webkit-full-screen .desktop-canvas-hud,
+.canvas-shell.is-pseudo-fullscreen .desktop-canvas-hud {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+}
+
 .canvas-shell:fullscreen .desktop-canvas-hud,
 .canvas-shell:-webkit-full-screen .desktop-canvas-hud {
   z-index: var(--z-desktop-hud);
