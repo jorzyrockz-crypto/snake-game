@@ -73,12 +73,12 @@ export class AssetLibrary {
   /** Report (loaded, total) as each asset settles; used by the loading screen. */
   setProgressHandler(handler: AssetProgressHandler): void {
     this.progressHandler = handler;
-    handler(this.loadedCount, this.totalCount);
+    handler(this.loadedCount, Object.values(ATLASES).length);
   }
 
   private settleOne(): void {
     this.loadedCount += 1;
-    this.progressHandler?.(this.loadedCount, this.totalCount);
+    this.progressHandler?.(this.loadedCount, Object.values(ATLASES).length);
   }
 
   /** Load available hunter sheets first so menu portraits never wait behind effect art. */
