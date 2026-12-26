@@ -481,6 +481,35 @@ export interface RunStats {
   comboTimer: number;
 }
 
+export interface BossIntroState {
+  bossId: BossId;
+  title: string;
+  threat: string;
+  label: string;
+  x: number;
+  lane: number;
+  size: number;
+  timer: number;
+  duration: number;
+  phase: 'omen' | 'arrive' | 'fight';
+  arriveTriggered: boolean;
+  fightTriggered: boolean;
+}
+
+export interface BossDeathState {
+  bossId: BossId;
+  name: string;
+  x: number;
+  lane: number;
+  facing: 1 | -1;
+  size: number;
+  timer: number;
+  duration: number;
+  phase: 'impact' | 'fall' | 'dissolve';
+  fallTriggered: boolean;
+  shatterTriggered: boolean;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -503,6 +532,24 @@ export interface GameState {
   nextEnemyId: number;
   bossSpawned: boolean;
   bossDefeated: boolean;
+  /** Active boss intro staging sequence; null outside the 3.1s boss reveal. */
+  bossIntro?: BossIntroState | null;
+  /** Active boss death cinematic state; null outside the defeat sequence. */
+  bossDeath?: BossDeathState | null;
+  /** Active difficulty scaling & pre-boss wave count. */
+  difficulty?: DifficultyId;
+  /** 0-based index of the current pre-boss wave inside the stage. */
+  stageWaveIndex?: number;
+  /** Number of regular demons spawned so far in the current pre-boss wave. */
+  stageWaveSpawned?: number;
+  /** Number of regular demons killed so far in the current pre-boss wave. */
+  stageWaveKilled?: number;
+  /** Brief breather timer after hard-clearing a wave before starting the next. */
+  waveClearHold?: number;
+  /** Increments each time a new wave begins (triggers audio chime in runtime). */
+  waveBannerSeq?: number;
+  /** Enables hard-clear wave gating (active in live runs). */
+  hardWaveMode?: boolean;
   shake: number;
   hitStop: number;
   banner: string;
@@ -580,6 +627,12 @@ export interface HudSnapshot {
   goal: number;
   score: number;
   elapsed: number;
+  difficulty?: DifficultyId;
+  waveIndex?: number;
+  totalWaves?: number;
+  waveKills?: number;
+  waveGoal?: number;
+  bossSpawned?: boolean;
 }
 
 export interface RunResult {
@@ -594,6 +647,9 @@ export interface RunResult {
 }
 
 import type { AudioSettings } from './audioSettings';
+import type { GraphicsSettings } from './graphicsSettings';
+import type { TouchLayoutConfig, TouchOverlayMode } from './controls';
+import type { ChapterStarsMap, DifficultyId } from './difficulty';
 import type { Keybindings } from './keybindings';
 
 export interface SaveData {
@@ -605,5 +661,11 @@ export interface SaveData {
   mode: GameMode;
   muted: boolean;
   audio: AudioSettings;
+  graphics: GraphicsSettings;
   keybindings: Keybindings;
+  touchOverlay: TouchOverlayMode;
+  showTouchKeyHints: boolean;
+  touchLayout: TouchLayoutConfig;
+  difficulty: DifficultyId;
+  chapterStars: ChapterStarsMap;
 }

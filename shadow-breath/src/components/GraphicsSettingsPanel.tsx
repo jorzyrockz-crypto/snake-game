@@ -1,0 +1,227 @@
+import {
+  GRAPHICS_PRESET_ORDER,
+  applyGraphicsPreset,
+  detectRecommendedGraphicsPreset,
+  patchGraphicsSettings,
+  type AmbientParticlesMode,
+  type CombatVfxMode,
+  type GraphicsPresetId,
+  type GraphicsSettings,
+} from '../game/graphicsSettings';
+
+interface GraphicsSettingsPanelProps {
+  settings: GraphicsSettings;
+  onChange: (next: GraphicsSettings) => void;
+  compact?: boolean;
+}
+
+const PRESET_META: Readonly<Record<GraphicsPresetId, { label: string; accent: string }>> = {
+  low: { label: 'Low', accent: '#94a3b8' },
+  medium: { label: 'Medium', accent: '#7dd3fc' },
+  high: { label: 'High', accent: '#8de7ff' },
+  ultra: { label: 'Ultra', accent: '#fde68a' },
+};
+
+const AMBIENT_OPTIONS: readonly { id: AmbientParticlesMode; label: string }[] = [
+  { id: 'off', label: 'Off' },
+  { id: 'low', label: 'Low' },
+  { id: 'full', label: 'Full' },
+];
+
+const VFX_OPTIONS: readonly { id: CombatVfxMode; label: string }[] = [
+  { id: 'low', label: 'Low' },
+  { id: 'full', label: 'Full' },
+];
+
+export function GraphicsSettingsPanel({
+  settings,
+  onChange,
+  compact = false,
+}: GraphicsSettingsPanelProps) {
+  const recommended = detectRecommendedGraphicsPreset();
+  const isCustom = settings.preset === 'custom';
+
+  const patch = (nextPatch: Partial<Omit<GraphicsSettings, 'preset'>>) => {
+    onChange(patchGraphicsSettings(settings, nextPatch));
+  };
+
+  const selectPreset = (preset: GraphicsPresetId) => {
+    onChange(applyGraphicsPreset(preset, settings.showFps));
+  };
+
+  return (
+    <div className={`graphics-panel${compact ? ' is-compact' : ''}`}>
+      <div className="graphics-preset-bar">
+        <div className="graphics-preset-tabs" role="tablist" aria-label="Graphics quality preset">
+          {GRAPHICS_PRESET_ORDER.map((id) => {
+            const meta = PRESET_META[id];
+            const active = settings.preset === id;
+            const isRec = id === recommended;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                data-sfx="toggle"
+                aria-selected={active}
+                className={`graphics-preset-tab${active ? ' active' : ''}`}
+                style={{ '--tab-accent': meta.accent } as React.CSSProperties}
+                onClick={() => selectPreset(id)}
+              >
+                {meta.label}
+                {isRec && <span className="graphics-rec-dot" title="Recommended for this device" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="graphics-preset-meta">
+          {isCustom ? (
+            <span className="graphics-custom-tag">Custom</span>
+          ) : (
+            <span className="graphics-rec-note">
+              Recommended: <strong>{PRESET_META[recommended].label}</strong>
+            </span>
+          )}
+          <button
+            type="button"
+            className="keybinds-reset-btn"
+            data-sfx="toggle"
+            onClick={() => onChange(applyGraphicsPreset(recommended, false))}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Render Scale */}
+      <div className="audio-row">
+        <div className="audio-row-head">
+          <div className="audio-row-title">
+            <span className="audio-label">Render Scale</span>
+            <span className="audio-sub">Internal resolution sharpness (DPR cap {settings.dprCap.toFixed(2).replace(/\.00$/, '')}×)</span>
+          </div>
+          <span className="graphics-readout">{Math.round(settings.renderScale * 100)}%</span>
+        </div>
+        <input
+          className="audio-slider"
+          type="range"
+          min={65}
+          max={125}
+          step={5}
+          value={Math.round(settings.renderScale * 100)}
+          aria-label="Render scale percentage"
+          onChange={(e) => patch({ renderScale: Number(e.target.value) / 100 })}
+        />
+      </div>
+
+      {/* Screen Shake */}
+      <div className="audio-row">
+        <div className="audio-row-head">
+          <div className="audio-row-title">
+            <span className="audio-label">Screen Shake</span>
+            <span className="audio-sub">Camera impact intensity on hits &amp; ultimates</span>
+          </div>
+          <span className="graphics-readout">{Math.round(settings.shakeIntensity * 100)}%</span>
+        </div>
+        <input
+          className="audio-slider"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(settings.shakeIntensity * 100)}
+          aria-label="Screen shake intensity"
+          onChange={(e) => patch({ shakeIntensity: Number(e.target.value) / 100 })}
+        />
+      </div>
+
+      {/* Ambient Particles */}
+      <div className="graphics-inline-row">
+        <div className="audio-row-title">
+          <span className="audio-label">Ambient Particles</span>
+          {!compact && <span className="audio-sub">Stage embers, petals &amp; menu backdrop dust</span>}
+        </div>
+        <div className="controls-overlay-tabs" role="radiogroup" aria-label="Ambient particles">
+          {AMBIENT_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              data-sfx="toggle"
+              aria-checked={settings.ambientParticles === opt.id}
+              className={`controls-overlay-tab${settings.ambientParticles === opt.id ? ' active' : ''}`}
+              onClick={() => patch({ ambientParticles: opt.id })}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Combat VFX */}
+      <div className="graphics-inline-row">
+        <div className="audio-row-title">
+          <span className="audio-label">Combat VFX</span>
+          {!compact && <span className="audio-sub">Attack sparks &amp; burst particles (telegraphs stay full)</span>}
+        </div>
+        <div className="controls-overlay-tabs" role="radiogroup" aria-label="Combat VFX density">
+          {VFX_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              data-sfx="toggle"
+              aria-checked={settings.combatVfx === opt.id}
+              className={`controls-overlay-tab${settings.combatVfx === opt.id ? ' active' : ''}`}
+              onClick={() => patch({ combatVfx: opt.id })}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Minimal Toggles */}
+      <div className="graphics-toggles-grid">
+        <div className="graphics-toggle-item">
+          <span className="audio-label">Glow &amp; Bloom</span>
+          <button
+            type="button"
+            data-sfx="toggle"
+            aria-pressed={settings.glowEnabled}
+            className={`audio-toggle${settings.glowEnabled ? ' is-on' : ''}`}
+            onClick={() => patch({ glowEnabled: !settings.glowEnabled })}
+          >
+            {settings.glowEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="graphics-toggle-item">
+          <span className="audio-label">Damage Numbers</span>
+          <button
+            type="button"
+            data-sfx="toggle"
+            aria-pressed={settings.damageNumbers}
+            className={`audio-toggle${settings.damageNumbers ? ' is-on' : ''}`}
+            onClick={() => patch({ damageNumbers: !settings.damageNumbers })}
+          >
+            {settings.damageNumbers ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="graphics-toggle-item">
+          <span className="audio-label">Show FPS</span>
+          <button
+            type="button"
+            data-sfx="toggle"
+            aria-pressed={settings.showFps}
+            className={`audio-toggle${settings.showFps ? ' is-on' : ''}`}
+            onClick={() => patch({ showFps: !settings.showFps })}
+          >
+            {settings.showFps ? 'On' : 'Off'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

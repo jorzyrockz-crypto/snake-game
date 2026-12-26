@@ -1,0 +1,223 @@
+import { STORY_CHAPTERS } from './config';
+import type { GameMode, RunStats } from './types';
+
+export type DifficultyId = 'easy' | 'normal' | 'hell';
+
+export const DIFFICULTY_ORDER: readonly DifficultyId[] = ['easy', 'normal', 'hell'];
+
+export type ChapterStarsMap = Record<DifficultyId, Record<number, number>>;
+
+export interface DifficultyConfig {
+  id: DifficultyId;
+  label: string;
+  badge: string;
+  color: string;
+  enemyHpMul: number;
+  enemyDmgMul: number;
+  bossHpMul: number;
+  /** Pre-boss wave kill arrays for Story Chapters 1..6. */
+  storyWaves: Readonly<Record<number, readonly number[]>>;
+  /** Number of pre-boss waves inside each Endless Survival arena wave. */
+  survivalWaveCount: number;
+  /** Optional prerequisite difficulty requiring 3 stars on all 6 Story chapters. */
+  requires?: DifficultyId;
+  unlockHint: string;
+}
+
+export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>> = {
+  easy: {
+    id: 'easy',
+    label: 'Easy',
+    badge: 'EASY',
+    color: '#7dd3fc',
+    enemyHpMul: 0.8,
+    enemyDmgMul: 0.75,
+    bossHpMul: 0.85,
+    storyWaves: {
+      1: [6, 8],          // 2 waves -> 14 kills
+      2: [8, 8],          // 2 waves -> 16 kills
+      3: [7, 8, 9],       // 3 waves -> 24 kills
+      4: [8, 9, 10],      // 3 waves -> 27 kills
+      5: [9, 10, 11],     // 3 waves -> 30 kills
+      6: [10, 11, 12],    // 3 waves -> 33 kills
+    },
+    survivalWaveCount: 2,
+    unlockHint: 'Always unlocked',
+  },
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    badge: 'NORMAL',
+    color: '#fbbf24',
+    enemyHpMul: 1.0,
+    enemyDmgMul: 1.0,
+    bossHpMul: 1.0,
+    storyWaves: {
+      1: [8, 8, 8],           // 3 waves -> 24 kills (matches STAGE_1_TUNING.bossAtKills)
+      2: [8, 10, 10],         // 3 waves -> 28 kills
+      3: [8, 9, 10, 10],      // 4 waves -> 37 kills
+      4: [10, 10, 12, 12],    // 4 waves -> 44 kills
+      5: [9, 10, 10, 11, 12], // 5 waves -> 52 kills
+      6: [10, 11, 12, 12, 13],// 5 waves -> 58 kills
+    },
+    survivalWaveCount: 3,
+    requires: 'easy',
+    unlockHint: 'Earn ★★★ on all 6 Story chapters in Easy mode',
+  },
+  hell: {
+    id: 'hell',
+    label: 'Hell',
+    badge: 'HELL',
+    color: '#fb7185',
+    enemyHpMul: 1.3,
+    enemyDmgMul: 1.3,
+    bossHpMul: 1.3,
+    storyWaves: {
+      1: [8, 9, 9, 10],             // 4 waves -> 36 kills
+      2: [9, 10, 11, 12],           // 4 waves -> 42 kills
+      3: [9, 10, 11, 12, 12],       // 5 waves -> 54 kills
+      4: [10, 11, 12, 13, 14],      // 5 waves -> 60 kills
+      5: [10, 11, 12, 12, 13, 14],  // 6 waves -> 72 kills
+      6: [11, 12, 13, 13, 14, 15],  // 6 waves -> 78 kills
+    },
+    survivalWaveCount: 4,
+    requires: 'normal',
+    unlockHint: 'Earn ★★★ on all 6 Story chapters in Normal mode',
+  },
+};
+
+export function emptyChapterStars(): ChapterStarsMap {
+  return { easy: {}, normal: {}, hell: {} };
+}
+
+export function sanitizeDifficulty(raw: unknown): DifficultyId {
+  if (raw === 'easy' || raw === 'normal' || raw === 'hell') return raw;
+  return 'easy';
+}
+
+export function sanitizeChapterStars(raw: unknown): ChapterStarsMap {
+  const result = emptyChapterStars();
+  if (!raw || typeof raw !== 'object') return result;
+  const source = raw as Record<string, unknown>;
+  for (const diff of DIFFICULTY_ORDER) {
+    const bucket = source[diff];
+    if (!bucket || typeof bucket !== 'object') continue;
+    for (const [k, v] of Object.entries(bucket as Record<string, unknown>)) {
+      const ch = Math.floor(Number(k));
+      const stars = Math.floor(Number(v));
+      if (ch >= 1 && ch <= STORY_CHAPTERS && Number.isFinite(stars) && stars > 0) {
+        result[diff][ch] = Math.min(3, stars);
+      }
+    }
+  }
+  return result;
+}
+
+export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
+  if (!chapterStars) return 0;
+  const bucket = chapterStars[difficulty] ?? {};
+  let count = 0;
+  for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
+    if ((bucket[ch] ?? 0) >= 3) count += 1;
+  }
+  return count;
+}
+
+export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): boolean {
+  const req = DIFFICULTY_CONFIG[difficulty].requires;
+  if (!req) return true;
+  if (threeStarCountFor(chapterStars, req) < STORY_CHAPTERS) return false;
+  return isDifficultyUnlocked(chapterStars, req);
+}
+
+export function recordChapterStars(
+  chapterStars: ChapterStarsMap,
+  difficulty: DifficultyId,
+  chapter: number,
+  stars: number,
+): { next: ChapterStarsMap; unlocked: DifficultyId | null; improved: boolean } {
+  const clampedChapter = Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(chapter)));
+  const clampedStars = Math.max(0, Math.min(3, Math.floor(stars)));
+  const prevBucket = chapterStars[difficulty] ?? {};
+  const prevStars = prevBucket[clampedChapter] ?? 0;
+  if (clampedStars <= prevStars) {
+    return { next: chapterStars, unlocked: null, improved: false };
+  }
+
+  const beforeNormal = isDifficultyUnlocked(chapterStars, 'normal');
+  const beforeHell = isDifficultyUnlocked(chapterStars, 'hell');
+
+  const next: ChapterStarsMap = {
+    easy: { ...chapterStars.easy },
+    normal: { ...chapterStars.normal },
+    hell: { ...chapterStars.hell },
+  };
+  next[difficulty][clampedChapter] = clampedStars;
+
+  let unlocked: DifficultyId | null = null;
+  if (!beforeNormal && isDifficultyUnlocked(next, 'normal')) unlocked = 'normal';
+  else if (!beforeHell && isDifficultyUnlocked(next, 'hell')) unlocked = 'hell';
+
+  return { next, unlocked, improved: true };
+}
+
+/** Pre-boss wave kill targets for a given mode, stage/wave, and difficulty. */
+export function wavePlanFor(mode: GameMode, stage: number, difficulty: DifficultyId): readonly number[] {
+  const cfg = DIFFICULTY_CONFIG[difficulty];
+  const clampedStage = Math.max(1, Math.floor(stage));
+  if (mode === 'story') {
+    const storyIdx = ((clampedStage - 1) % STORY_CHAPTERS) + 1;
+    return cfg.storyWaves[storyIdx] ?? cfg.storyWaves[1];
+  }
+  // Endless Survival: structured escalating sub-waves before each arena boss
+  const count = cfg.survivalWaveCount;
+  const base = Math.max(4, Math.round((4 + clampedStage * 0.9) * (difficulty === 'hell' ? 1.15 : difficulty === 'easy' ? 0.85 : 1)));
+  return Array.from({ length: count }, (_, idx) => base + idx);
+}
+
+export function totalPreBossKills(plan: readonly number[]): number {
+  return plan.reduce((sum, n) => sum + n, 0);
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+export function totalStarsFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
+  if (!chapterStars) return 0;
+  const bucket = chapterStars[difficulty] ?? {};
+  let sum = 0;
+  for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
+    sum += Math.max(0, Math.min(3, bucket[ch] ?? 0));
+  }
+  return sum;
+}
+
+/** Chapter 1 is always unlocked; Chapter N unlocks once Chapter N-1 is cleared on this difficulty. */
+export function isChapterUnlocked(
+  chapterStars: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+  chapter: number,
+): boolean {
+  const ch = Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(chapter)));
+  if (ch <= 1) return true;
+  if (!chapterStars) return false;
+  return (chapterStars[difficulty]?.[ch - 1] ?? 0) >= 1;
+}
+
+export type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
+
+/** Deterministic stage rank from clear pace, damage taken and combo peak. */
+export function rankFor(stats: RunStats, stageGoal: number, maxHp: number): { rank: Rank; stars: number } {
+  const parTime = 30 + stageGoal * 1.6;
+  const timeScore = (stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0) * 40;
+  const damagePool = Math.max(1, maxHp * 6);
+  const damageScore = clamp01(1 - stats.damageTaken / damagePool) * 40;
+  const comboScore = clamp01(stats.maxCombo / 40) * 20;
+  const total = timeScore + damageScore + comboScore;
+  if (total >= 88) return { rank: 'S', stars: 3 };
+  if (total >= 72) return { rank: 'A', stars: 2 };
+  if (total >= 56) return { rank: 'B', stars: 2 };
+  if (total >= 40) return { rank: 'C', stars: 1 };
+  return { rank: 'D', stars: 0 };
+}

@@ -1,0 +1,740 @@
+/* =========================================================================
+   Shadow Breath — Obsidian-Gold Glass Touch Controls & Live Layout Editor
+   ========================================================================= */
+
+.battle-screen .touch-controls,
+.touch-layout-preview-modal .touch-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: none;
+  pointer-events: none;
+  opacity: var(--touch-opacity, 0.92);
+  transition: opacity 120ms ease;
+}
+
+.battle-screen.show-touch-overlay .touch-controls,
+.touch-layout-preview-modal .touch-controls {
+  display: block;
+}
+
+/* Fix active 16:9 coordinate frame so custom X/Y percentages stay exact */
+#app.is-battle-full .battle-screen.show-touch-overlay .canvas-shell > .touch-controls {
+  position: absolute;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+  padding: 0;
+  bottom: auto;
+}
+
+/* Subtle alignment grid visible only while editing layout */
+.touch-controls.is-editing {
+  opacity: 1;
+  background-image:
+    linear-gradient(to right, rgba(212, 168, 87, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 168, 87, 0.09) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+
+/* =========================================================================
+   Draggable / Resizable Cluster Anchors (--cx, --cy, --cs)
+   ========================================================================= */
+.touch-cluster {
+  position: absolute;
+  left: var(--cx, 50%);
+  top: var(--cy, 50%);
+  transform: translate(-50%, -50%) scale(var(--cs, 1));
+  transform-origin: center center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.touch-cluster.is-editable {
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.touch-cluster.is-selected {
+  z-index: 6;
+}
+
+.touch-cluster.is-editable > :not(.touch-edit-frame) {
+  opacity: var(--touch-opacity, 0.92);
+}
+
+.touch-cluster-move.is-editable > :not(.touch-edit-frame) {
+  pointer-events: none;
+}
+
+.touch-cluster.is-editable .move-pad,
+.touch-cluster.is-editable .action-pad,
+.touch-cluster.is-editable .utility-actions {
+  pointer-events: none;
+}
+
+.touch-cluster.is-editable .is-btn-editable {
+  pointer-events: auto !important;
+  cursor: grab;
+  touch-action: none;
+  outline: 1.5px dashed rgba(246, 213, 138, 0.85);
+  outline-offset: 2px;
+  transition: none;
+}
+
+.touch-cluster.is-editable .is-btn-editable:active {
+  cursor: grabbing;
+}
+
+.touch-cluster.is-editable .is-btn-selected {
+  outline: 2px solid #fde68a;
+  outline-offset: 3px;
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.65), 0 0 0 2px rgba(8, 12, 22, 0.9) !important;
+  z-index: 25;
+}
+
+/* Neutralize legacy corner positioning inside cluster wrappers */
+.battle-screen .touch-controls .move-pad,
+.battle-screen .touch-controls .action-pad,
+.battle-screen .touch-controls .utility-actions,
+.touch-layout-preview-modal .touch-controls .move-pad,
+.touch-layout-preview-modal .touch-controls .action-pad,
+.touch-layout-preview-modal .touch-controls .utility-actions {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+  margin: 0;
+}
+
+/* =========================================================================
+   Compass Movement Joystick
+   ========================================================================= */
+.battle-screen .touch-controls .move-pad,
+.touch-layout-preview-modal .touch-controls .move-pad {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  border: 1.5px solid rgba(212, 168, 87, 0.56);
+  background:
+    radial-gradient(circle at 50% 35%, rgba(28, 38, 56, 0.62), rgba(7, 11, 20, 0.86) 72%),
+    rgba(6, 10, 18, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 213, 138, 0.24),
+    inset 0 0 22px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(212, 168, 87, 0.14);
+}
+
+.joystick-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(212, 168, 87, 0.28);
+  pointer-events: none;
+}
+
+.battle-screen .touch-controls .move-pad button,
+.touch-layout-preview-modal .touch-controls .move-pad button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 168, 87, 0.28);
+  background: rgba(14, 22, 36, 0.78);
+  color: rgba(246, 232, 198, 0.9);
+  font-size: 13px !important;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 90ms ease, border-color 110ms ease, background 110ms ease;
+}
+
+.battle-screen .touch-controls .move-pad button:active,
+.touch-layout-preview-modal .touch-controls .move-pad button:active {
+  border-color: #fde68a;
+  background: rgba(212, 168, 87, 0.28);
+  transform: scale(0.92);
+}
+
+.battle-screen .touch-controls .move-pad [data-action="up"],
+.touch-layout-preview-modal .touch-controls .move-pad [data-action="up"] { left: 50%; top: 5px; transform: translateX(-50%); }
+.battle-screen .touch-controls .move-pad [data-action="down"],
+.touch-layout-preview-modal .touch-controls .move-pad [data-action="down"] { left: 50%; bottom: 5px; top: auto; transform: translateX(-50%); }
+.battle-screen .touch-controls .move-pad [data-action="left"],
+.touch-layout-preview-modal .touch-controls .move-pad [data-action="left"] { left: 5px; top: 50%; transform: translateY(-50%); }
+.battle-screen .touch-controls .move-pad [data-action="right"],
+.touch-layout-preview-modal .touch-controls .move-pad [data-action="right"] { right: 5px; left: auto; top: 50%; transform: translateY(-50%); }
+
+.battle-screen .touch-controls .joystick-knob,
+.touch-layout-preview-modal .touch-controls .joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1.5px solid rgba(246, 213, 138, 0.85);
+  background: radial-gradient(circle at 38% 32%, rgba(246, 213, 138, 0.38), rgba(20, 30, 48, 0.94) 68%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 245, 214, 0.3),
+    0 4px 12px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(246, 213, 138, 0.32);
+  transition: transform 60ms linear;
+}
+
+/* =========================================================================
+   Painted Skill Medallions (Combat Arc + Primary Attack)
+   ========================================================================= */
+.battle-screen .touch-controls .action-pad,
+.touch-layout-preview-modal .touch-controls .action-pad {
+  display: block;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
+.battle-screen .touch-controls .touch-medallion,
+.touch-layout-preview-modal .touch-controls .touch-medallion {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(212, 168, 87, 0.72);
+  background: radial-gradient(circle at 50% 30%, rgba(28, 38, 58, 0.92), rgba(7, 11, 20, 0.96));
+  color: #fdf6e3;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 204, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 90ms ease, filter 110ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.battle-screen .touch-controls .touch-medallion:active,
+.touch-layout-preview-modal .touch-controls .touch-medallion:active {
+  transform: scale(0.92);
+  filter: brightness(1.18);
+}
+
+.battle-screen .touch-controls .btn-attack,
+.touch-layout-preview-modal .touch-controls .btn-attack {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 88px;
+  height: 88px;
+  min-width: 88px;
+  min-height: 88px;
+  margin: -44px 0 0 -44px;
+  padding: 0;
+  transform: translate(var(--bx, 0px), var(--by, 0px)) scale(var(--bs, 1));
+  border: 2px solid rgba(246, 213, 138, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 214, 0.36),
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(246, 213, 138, 0.28);
+}
+
+.battle-screen .touch-controls .btn-attack:active,
+.touch-layout-preview-modal .touch-controls .btn-attack:active {
+  transform: translate(var(--bx, 0px), var(--by, 0px)) scale(calc(var(--bs, 1) * 0.93));
+}
+
+.battle-screen .touch-controls .btn-skill,
+.touch-layout-preview-modal .touch-controls .btn-skill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  min-height: 58px;
+  margin: -29px 0 0 -29px;
+  padding: 0;
+  transform: translate(calc(var(--x) + var(--bx, 0px)), calc(var(--y) + var(--by, 0px))) scale(var(--bs, 1));
+}
+
+.battle-screen .touch-controls .btn-skill:active,
+.touch-layout-preview-modal .touch-controls .btn-skill:active {
+  transform: translate(calc(var(--x) + var(--bx, 0px)), calc(var(--y) + var(--by, 0px))) scale(calc(var(--bs, 1) * 0.92));
+}
+
+.battle-screen .touch-controls .btn-skill.is-ult,
+.touch-layout-preview-modal .touch-controls .btn-skill.is-ult {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  margin: -32px 0 0 -32px;
+  border-width: 2px;
+  border-color: rgba(246, 213, 138, 0.9);
+}
+
+.battle-screen .touch-controls .btn-skill.is-ult.ready,
+.touch-layout-preview-modal .touch-controls .btn-skill.is-ult.ready {
+  border-color: #fde68a;
+  box-shadow:
+    inset 0 0 12px rgba(251, 191, 36, 0.4),
+    0 0 22px rgba(251, 191, 36, 0.72),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+  animation: touchUltPulse 1.4s ease-in-out infinite;
+}
+
+.battle-screen .touch-controls .btn-skill.is-dash,
+.touch-layout-preview-modal .touch-controls .btn-skill.is-dash {
+  width: 50px;
+  height: 50px;
+  min-width: 50px;
+  min-height: 50px;
+  margin: -25px 0 0 -25px;
+  border-color: rgba(141, 231, 255, 0.72);
+}
+
+.battle-screen .touch-controls .btn-skill.ready:not(.is-ult):not(.is-dash),
+.touch-layout-preview-modal .touch-controls .btn-skill.ready:not(.is-ult):not(.is-dash) {
+  border-color: rgba(246, 213, 138, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 212, 0.25),
+    0 0 12px rgba(246, 213, 138, 0.24),
+    0 6px 16px rgba(0, 0, 0, 0.48);
+}
+
+.battle-screen .touch-controls .btn-skill::after,
+.touch-layout-preview-modal .touch-controls .btn-skill::after {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(rgba(4, 7, 14, 0.76) var(--cd-pct, 0%), transparent var(--cd-pct, 0%));
+  content: '';
+}
+
+.touch-medallion-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.touch-medallion-glyph {
+  position: relative;
+  z-index: 1;
+  font-size: 18px;
+  line-height: 1;
+  color: #fde68a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.touch-medallion-glyph.is-primary {
+  font-size: 26px;
+}
+
+.touch-medallion-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(4, 7, 14, 0.86) 0%, rgba(4, 7, 14, 0.22) 48%, rgba(255, 242, 204, 0.08) 100%);
+}
+
+.touch-medallion-label {
+  position: absolute;
+  bottom: 6px;
+  left: 3px;
+  right: 3px;
+  z-index: 4;
+  text-align: center;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fef9ea;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.btn-attack .touch-medallion-label {
+  bottom: 10px;
+  font-size: 9px;
+  letter-spacing: 0.09em;
+}
+
+.battle-screen .touch-controls .btn-skill .cd-text,
+.touch-layout-preview-modal .touch-controls .btn-skill .cd-text {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+  pointer-events: none;
+}
+
+.battle-screen .touch-controls .btn-skill .cd-text:empty,
+.touch-layout-preview-modal .touch-controls .btn-skill .cd-text:empty {
+  display: none;
+}
+
+/* Keycap hints */
+.touch-key-hint {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(246, 213, 138, 0.45);
+  background: rgba(5, 10, 18, 0.85);
+  color: #fde68a;
+  font-family: inherit;
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.touch-key-hint.is-medallion {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+
+.touch-key-hint.is-dir {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  padding: 0 2px;
+  font-size: 6.5px;
+  line-height: 1.1;
+}
+
+/* =========================================================================
+   Utility Cluster (Jump + Heavy Pill Buttons)
+   ========================================================================= */
+.battle-screen .touch-controls .utility-actions,
+.touch-layout-preview-modal .touch-controls .utility-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battle-screen .touch-controls .utility-btn.touch-medallion,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion {
+  border-radius: 14px;
+  min-width: 66px;
+  min-height: 44px;
+  padding: 5px 11px;
+  gap: 1px;
+  border: 1.5px solid rgba(212, 168, 87, 0.52);
+  background: linear-gradient(180deg, rgba(24, 34, 52, 0.82), rgba(7, 11, 20, 0.9));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transform: translate(var(--bx, 0px), var(--by, 0px)) scale(var(--bs, 1));
+}
+
+.battle-screen .touch-controls .utility-btn.touch-medallion:active,
+.touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion:active {
+  transform: translate(var(--bx, 0px), var(--by, 0px)) scale(calc(var(--bs, 1) * 0.92));
+}
+
+.utility-glyph {
+  font-size: 13px;
+  line-height: 1;
+  color: #fde68a;
+}
+
+.utility-text {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* =========================================================================
+   Interactive Edit Mode Chrome (Dashed Gold Box + Corner Resize Handle)
+   ========================================================================= */
+.touch-edit-frame {
+  position: absolute;
+  inset: -10px;
+  z-index: 20;
+  border-radius: 20px;
+  border: 1.5px dashed rgba(246, 213, 138, 0.65);
+  background: rgba(246, 213, 138, 0.06);
+  cursor: move;
+  touch-action: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.touch-cluster-combat .touch-edit-frame {
+  inset: -170px -24px -18px -155px;
+  border-radius: 24px;
+}
+
+.touch-edit-frame.is-selected {
+  border-style: solid;
+  border-color: #fde68a;
+  background: rgba(246, 213, 138, 0.11);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.25), inset 0 0 14px rgba(251, 191, 36, 0.08);
+}
+
+.touch-edit-tag {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 213, 138, 0.78);
+  background: rgba(8, 12, 22, 0.94);
+  color: #fde68a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.touch-edit-frame.is-passthrough {
+  pointer-events: none;
+  z-index: 2;
+  background: rgba(246, 213, 138, 0.03);
+}
+
+.touch-edit-tag.is-draggable-handle {
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+
+.touch-resize-handle {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #fde68a;
+  background: radial-gradient(circle, #fbbf24 0%, #92400e 100%);
+  color: #0b0f19;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* =========================================================================
+   Full-Screen Layout Editor Modal & Top Floating Toolbar
+   ========================================================================= */
+.touch-layout-preview-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+}
+
+.touch-preview-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 40%, rgba(20, 28, 48, 0.86), rgba(4, 7, 14, 0.94));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.touch-preview-stage {
+  position: relative;
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+  border: 1px solid rgba(212, 168, 87, 0.35);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72);
+}
+
+.touch-editor-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(94%, 610px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 168, 87, 0.62);
+  background: rgba(8, 12, 22, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  color: #f8fafc;
+}
+
+.touch-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.touch-editor-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.touch-editor-hint {
+  font-size: 10px;
+  color: rgba(226, 238, 255, 0.68);
+  text-align: center;
+  flex: 1;
+}
+
+.touch-editor-done {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid #fde68a;
+  background: linear-gradient(135deg, #d4a857, #a16207);
+  color: #090d16;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.touch-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.touch-editor-pills {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(4, 7, 14, 0.72);
+}
+
+.touch-editor-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 238, 255, 0.74);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.touch-editor-pill.active {
+  border-color: #fde68a;
+  background: rgba(246, 213, 138, 0.22);
+  color: #fde68a;
+}
+
+.touch-editor-slider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: rgba(226, 238, 255, 0.8);
+}
+
+.touch-editor-slider b {
+  color: #fde68a;
+}
+
+.touch-editor-slider input[type="range"] {
+  width: 90px;
+  accent-color: #d4a857;
+  cursor: pointer;
+}
+
+.touch-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.touch-editor-mini {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.touch-editor-mini:hover {
+  border-color: rgba(246, 213, 138, 0.65);
+  color: #fde68a;
+}
+
+.touch-editor-mini.is-reset {
+  border-color: rgba(251, 113, 133, 0.5);
+  color: #fda4af;
+}
+
+@keyframes touchUltPulse {
+  0%, 100% { box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.4), 0 0 18px rgba(251, 191, 36, 0.65), 0 6px 18px rgba(0, 0, 0, 0.55); }
+  50% { box-shadow: inset 0 0 16px rgba(251, 191, 36, 0.6), 0 0 28px rgba(253, 224, 71, 0.95), 0 6px 18px rgba(0, 0, 0, 0.55); }
+}
+
+@media (max-width: 640px) {
+  .touch-editor-hint { display: none; }
+  .touch-editor-slider input[type="range"] { width: 70px; }
+}

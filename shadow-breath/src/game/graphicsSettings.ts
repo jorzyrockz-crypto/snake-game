@@ -1,0 +1,197 @@
+export type GraphicsPresetId = 'low' | 'medium' | 'high' | 'ultra';
+export type GraphicsPreset = GraphicsPresetId | 'custom';
+export type AmbientParticlesMode = 'off' | 'low' | 'full';
+export type CombatVfxMode = 'low' | 'full';
+
+export interface GraphicsSettings {
+  preset: GraphicsPreset;
+  /** Render resolution multiplier applied on top of canvas CSS size (0.65 .. 1.25). */
+  renderScale: number;
+  /** Maximum devicePixelRatio cap (1.0 .. 2.0). */
+  dprCap: number;
+  ambientParticles: AmbientParticlesMode;
+  glowEnabled: boolean;
+  /** Camera screen-shake multiplier (0 .. 1). */
+  shakeIntensity: number;
+  combatVfx: CombatVfxMode;
+  damageNumbers: boolean;
+  showFps: boolean;
+}
+
+export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'high', 'ultra'];
+
+export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSettings, 'preset'>>> = {
+  low: {
+    renderScale: 0.75,
+    dprCap: 1.0,
+    ambientParticles: 'off',
+    glowEnabled: false,
+    shakeIntensity: 0.5,
+    combatVfx: 'low',
+    damageNumbers: true,
+    showFps: false,
+  },
+  medium: {
+    renderScale: 0.9,
+    dprCap: 1.25,
+    ambientParticles: 'low',
+    glowEnabled: false,
+    shakeIntensity: 0.75,
+    combatVfx: 'full',
+    damageNumbers: true,
+    showFps: false,
+  },
+  high: {
+    renderScale: 1.0,
+    dprCap: 1.5,
+    ambientParticles: 'full',
+    glowEnabled: true,
+    shakeIntensity: 1.0,
+    combatVfx: 'full',
+    damageNumbers: true,
+    showFps: false,
+  },
+  ultra: {
+    renderScale: 1.25,
+    dprCap: 2.0,
+    ambientParticles: 'full',
+    glowEnabled: true,
+    shakeIntensity: 1.0,
+    combatVfx: 'full',
+    damageNumbers: true,
+    showFps: false,
+  },
+};
+
+export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
+  preset: 'high',
+  ...GRAPHICS_PRESETS.high,
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function roundStep(value: number, step = 0.05): number {
+  return Math.round(value / step) * step;
+}
+
+/**
+ * Recommends a first-time default preset based on device capability.
+ * Touch / mobile devices default to 'medium' (or 'low' on constrained hardware)
+ * while desktop browsers default to 'high'.
+ */
+export function detectRecommendedGraphicsPreset(): GraphicsPresetId {
+  if (typeof window === 'undefined') return 'high';
+  const isTouch =
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  if (!isTouch) return 'high';
+
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 4;
+  const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 4;
+  if (cores <= 4 || mem <= 3) return 'low';
+  return 'medium';
+}
+
+export function applyGraphicsPreset(preset: GraphicsPresetId, keepShowFps?: boolean): GraphicsSettings {
+  const base = GRAPHICS_PRESETS[preset];
+  return {
+    preset,
+    ...base,
+    ...(keepShowFps !== undefined ? { showFps: keepShowFps } : {}),
+  };
+}
+
+/** Match a concrete settings object back to one of the 4 named presets (ignoring showFps). */
+export function detectMatchingPreset(settings: Omit<GraphicsSettings, 'preset'>): GraphicsPreset {
+  for (const id of GRAPHICS_PRESET_ORDER) {
+    const p = GRAPHICS_PRESETS[id];
+    if (
+      Math.abs(settings.renderScale - p.renderScale) < 0.011 &&
+      Math.abs(settings.dprCap - p.dprCap) < 0.05 &&
+      settings.ambientParticles === p.ambientParticles &&
+      settings.glowEnabled === p.glowEnabled &&
+      Math.abs(settings.shakeIntensity - p.shakeIntensity) < 0.011 &&
+      settings.combatVfx === p.combatVfx &&
+      settings.damageNumbers === p.damageNumbers
+    ) {
+      return id;
+    }
+  }
+  return 'custom';
+}
+
+/** Applies a partial patch and recomputes the active preset tag automatically. */
+export function patchGraphicsSettings(
+  current: GraphicsSettings,
+  patch: Partial<Omit<GraphicsSettings, 'preset'>>,
+): GraphicsSettings {
+  const merged = {
+    renderScale: clamp(roundStep(patch.renderScale ?? current.renderScale, 0.05), 0.65, 1.25),
+    dprCap: clamp(roundStep(patch.dprCap ?? current.dprCap, 0.25), 1.0, 2.0),
+    ambientParticles: patch.ambientParticles ?? current.ambientParticles,
+    glowEnabled: patch.glowEnabled ?? current.glowEnabled,
+    shakeIntensity: clamp(roundStep(patch.shakeIntensity ?? current.shakeIntensity, 0.05), 0, 1),
+    combatVfx: patch.combatVfx ?? current.combatVfx,
+    damageNumbers: patch.damageNumbers ?? current.damageNumbers,
+    showFps: patch.showFps ?? current.showFps,
+  };
+  return {
+    ...merged,
+    preset: detectMatchingPreset(merged),
+  };
+}
+
+export function sanitizeGraphicsSettings(
+  raw: unknown,
+  useRecommendedOnMissing = false,
+): GraphicsSettings {
+  if (!raw || typeof raw !== 'object') {
+    const preset = useRecommendedOnMissing ? detectRecommendedGraphicsPreset() : 'high';
+    return applyGraphicsPreset(preset);
+  }
+  const input = raw as Partial<GraphicsSettings>;
+  const fallback = GRAPHICS_PRESETS.high;
+  const ambientParticles: AmbientParticlesMode =
+    input.ambientParticles === 'off' || input.ambientParticles === 'low' || input.ambientParticles === 'full'
+      ? input.ambientParticles
+      : fallback.ambientParticles;
+  const combatVfx: CombatVfxMode =
+    input.combatVfx === 'low' || input.combatVfx === 'full' ? input.combatVfx : fallback.combatVfx;
+  const renderScale =
+    typeof input.renderScale === 'number' && Number.isFinite(input.renderScale)
+      ? clamp(roundStep(input.renderScale, 0.05), 0.65, 1.25)
+      : fallback.renderScale;
+  const dprCap =
+    typeof input.dprCap === 'number' && Number.isFinite(input.dprCap)
+      ? clamp(roundStep(input.dprCap, 0.25), 1.0, 2.0)
+      : fallback.dprCap;
+  const shakeIntensity =
+    typeof input.shakeIntensity === 'number' && Number.isFinite(input.shakeIntensity)
+      ? clamp(roundStep(input.shakeIntensity, 0.05), 0, 1)
+      : fallback.shakeIntensity;
+
+  const merged = {
+    renderScale,
+    dprCap,
+    ambientParticles,
+    glowEnabled: typeof input.glowEnabled === 'boolean' ? input.glowEnabled : fallback.glowEnabled,
+    shakeIntensity,
+    combatVfx,
+    damageNumbers: typeof input.damageNumbers === 'boolean' ? input.damageNumbers : fallback.damageNumbers,
+    showFps: typeof input.showFps === 'boolean' ? input.showFps : fallback.showFps,
+  };
+
+  return {
+    ...merged,
+    preset: detectMatchingPreset(merged),
+  };
+}
+
+export function ambientParticleDensity(mode: AmbientParticlesMode): number {
+  if (mode === 'off') return 0;
+  if (mode === 'low') return 0.45;
+  return 1;
+}

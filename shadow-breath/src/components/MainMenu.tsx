@@ -1,24 +1,36 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
+import {
+  isChapterUnlocked,
+  type DifficultyId,
+} from '../game/difficulty';
 import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
+import type { TouchOverlayMode } from '../game/controls';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { KeybindingsPanel } from './KeybindingsPanel';
+import { StageSelectorPanel } from './StageSelectorPanel';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 
 interface MainMenuProps {
   save: SaveData;
+  selectedChapter: number;
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
   onToggleMute: () => void;
   onChangeKeybindings: (next: Keybindings) => void;
+  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
+  onChangeShowTouchKeyHints: (next: boolean) => void;
+  onEditTouchLayout: () => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
   onSelectMode: (mode: GameMode) => void;
-  onStart: () => void;
+  onSelectDifficulty: (difficulty: DifficultyId) => void;
+  onSelectChapter: (chapter: number) => void;
+  onStart: (chapter?: number) => void;
   onResetSave: () => void;
 }
 
@@ -191,14 +203,20 @@ function AmbientParticles({ color }: { color: string }) {
 
 export function MainMenu({
   save,
+  selectedChapter,
   assets,
   audio,
   muted,
   onToggleMute,
   onChangeKeybindings,
+  onChangeTouchOverlay,
+  onChangeShowTouchKeyHints,
+  onEditTouchLayout,
   onBackHome,
   onSelectChar,
   onSelectMode,
+  onSelectDifficulty,
+  onSelectChapter,
   onStart,
   onResetSave,
 }: MainMenuProps) {
@@ -209,8 +227,39 @@ export function MainMenu({
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
+  const [selectingStage, setSelectingStage] = useState(false);
   const [listeningKey, setListeningKey] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // If user switches to Survival while stage selector is open, return to dossier
+  useEffect(() => {
+    if (save.mode !== 'story' && selectingStage) setSelectingStage(false);
+  }, [save.mode, selectingStage]);
+
+  // Clamp selectedChapter cleanly when switching difficulty tiers
+  useEffect(() => {
+    if (isChapterUnlocked(save.chapterStars, save.difficulty, selectedChapter)) return;
+    let highest = 1;
+    for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
+      if (isChapterUnlocked(save.chapterStars, save.difficulty, ch)) highest = ch;
+    }
+    if (highest !== selectedChapter) onSelectChapter(highest);
+  }, [onSelectChapter, save.chapterStars, save.difficulty, selectedChapter]);
+
+  const handleSelectHunter = (id: CharacterId) => {
+    onSelectChar(id);
+    // Pressing any hero portrait reveals the hero dossier again
+    setSelectingStage(false);
+  };
+
+  const handlePrimaryCta = () => {
+    if (save.mode === 'story' && !selectingStage) {
+      audio.click('toggle', 0.65);
+      setSelectingStage(true);
+      return;
+    }
+    onStart(save.mode === 'story' ? selectedChapter : 1);
+  };
 
   // Track fullscreen state cleanly
   useEffect(() => {
@@ -279,6 +328,8 @@ export function MainMenu({
       if (event.key === 'Escape') {
         if (showControls) {
           setShowControls(false);
+        } else if (selectingStage) {
+          setSelectingStage(false);
         } else {
           onBackHome();
         }
@@ -289,15 +340,15 @@ export function MainMenu({
         const idx = HUNTER_ORDER.indexOf(selectedChar.id);
         const dir = event.key === 'ArrowRight' ? 1 : -1;
         const nextIdx = (idx + dir + HUNTER_ORDER.length) % HUNTER_ORDER.length;
-        onSelectChar(HUNTER_ORDER[nextIdx]);
+        handleSelectHunter(HUNTER_ORDER[nextIdx]);
       } else if (event.key === 'Enter' && target?.tagName !== 'BUTTON') {
         event.preventDefault();
-        onStart();
+        handlePrimaryCta();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, showControls]);
+  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -484,7 +535,7 @@ export function MainMenu({
       {showControls && (
         <div className="spotlight-controls-pop" role="region" aria-label="Controls">
           <div className="spotlight-controls-head">
-            <strong>Keyboard Controls</strong>
+            <strong>Controls (Desktop &amp; Touch)</strong>
             <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowControls(false)}>
               Done
             </button>
@@ -492,6 +543,11 @@ export function MainMenu({
           <KeybindingsPanel
             keybindings={save.keybindings}
             onChange={onChangeKeybindings}
+            touchOverlay={save.touchOverlay}
+            onChangeTouchOverlay={onChangeTouchOverlay}
+            showTouchKeyHints={save.showTouchKeyHints}
+            onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
+            onEditTouchLayout={onEditTouchLayout}
             onListeningChange={setListeningKey}
             compact
           />
@@ -500,6 +556,18 @@ export function MainMenu({
 
       {/* Main Spotlight Stage */}
       <div className="spotlight-stage">
+        {selectingStage && save.mode === 'story' ? (
+          <StageSelectorPanel
+            difficulty={save.difficulty}
+            chapterStars={save.chapterStars}
+            selectedChapter={selectedChapter}
+            assets={assets}
+            onSelectDifficulty={onSelectDifficulty}
+            onSelectChapter={onSelectChapter}
+            onStartChapter={(ch) => onStart(ch)}
+            onBackToHunter={() => setSelectingStage(false)}
+          />
+        ) : (
         <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
           <div className="spotlight-title-group">
@@ -554,6 +622,7 @@ export function MainMenu({
             </div>
           </div>
         </div>
+        )}
 
         <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
@@ -579,17 +648,25 @@ export function MainMenu({
               selected={selectedChar.id === id}
               assets={assets}
               onHover={() => audio.hover(0.1 + idx * 0.14)}
-              onSelect={onSelectChar}
+              onSelect={handleSelectHunter}
             />
           ))}
         </div>
 
         <div className="spotlight-cta-wrap">
-          <button className="spotlight-cta" type="button" id="startBtn" data-sfx="custom" onClick={onStart}>
-            Enter the hunt →
+          <button className="spotlight-cta" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
+            {save.mode === 'story'
+              ? selectingStage
+                ? `Start Chapter ${selectedChapter} →`
+                : 'Select Chapter →'
+              : 'Enter the hunt →'}
           </button>
           <span className="spotlight-cta-sub">
-            {save.mode === 'story' ? 'Six chapters · six hunters' : 'Endless waves · six hunters'} · ← → cycle · Enter start
+            {save.mode === 'story'
+              ? selectingStage
+                ? 'Click portrait to view hunter · Esc back · Enter start'
+                : 'Six chapters · six hunters · ← → cycle · Enter next'
+              : 'Endless waves · six hunters · ← → cycle · Enter start'}
           </span>
         </div>
       </div>

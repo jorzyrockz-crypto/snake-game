@@ -16,9 +16,10 @@ import {
   stageContentFor,
 } from '../game/config';
 import { drawCharacterPreview } from '../game/renderer';
+import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor } from '../game/difficulty';
 import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
 import type { GameAction, GameRuntime } from '../game/runtime';
-import { goalForState, skillCooldown } from '../game/simulation';
+import { goalForState, skillCooldown, stageForState } from '../game/simulation';
 import type { CharacterId, HudSnapshot, SkillId } from '../game/types';
 
 interface DesktopCanvasHUDProps {
@@ -173,6 +174,10 @@ export function DesktopCanvasHUD({
   const energyBarRef = useRef<HTMLDivElement>(null);
   const objectiveBarRef = useRef<HTMLDivElement>(null);
   const xpBarRef = useRef<HTMLDivElement>(null);
+  const waveMapRef = useRef<HTMLDivElement>(null);
+  const waveLabelRef = useRef<HTMLSpanElement>(null);
+  const waveNodeRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const waveBossNodeRef = useRef<HTMLSpanElement | null>(null);
   const killsTextRef = useRef<HTMLElement>(null);
   const scoreTextRef = useRef<HTMLElement>(null);
   const timerTextRef = useRef<HTMLElement>(null);
@@ -220,6 +225,9 @@ export function DesktopCanvasHUD({
   const ultimateEffect = ultimateEffectFor(snapshot.char);
   const basicName = BASIC_ATTACK_NAMES[snapshot.char];
 
+  const diffCfg = DIFFICULTY_CONFIG[snapshot.difficulty ?? 'easy'];
+  const waveTotal = Math.max(1, snapshot.totalWaves ?? wavePlanFor(snapshot.mode, snapshot.stage, snapshot.difficulty ?? 'easy').length);
+
   const hpPercent = percent(snapshot.hp, snapshot.maxHp);
   const energyPercent = percent(snapshot.energy, 100);
   const objectivePercent = percent(snapshot.kills, snapshot.goal);
@@ -234,11 +242,45 @@ export function DesktopCanvasHUD({
       if (state && root) {
         const hp = percent(state.player.hp, state.player.maxHp);
         const energy = percent(state.player.energy, 100);
-        const goal = goalForState(state);
+        const goal = state.hardWaveMode
+          ? totalPreBossKills(wavePlanFor(state.mode, stageForState(state), state.difficulty ?? 'normal'))
+          : goalForState(state);
         const objective = percent(state.kills, goal);
         const xp = percent(state.player.xp, state.player.nextXp);
         const energyWhole = Math.floor(state.player.energy);
         const isUltReady = state.player.energy >= 100;
+
+        // Live Wave -> Boss node map update (zero React re-renders)
+        const stageNum = stageForState(state);
+        const plan = wavePlanFor(state.mode, stageNum, state.difficulty ?? 'normal');
+        const totalW = Math.max(1, plan.length);
+        const wIdx = Math.min(totalW - 1, state.stageWaveIndex ?? 0);
+        const wGoal = plan[wIdx] ?? 1;
+        const wKilled = state.bossSpawned
+          ? wGoal
+          : state.hardWaveMode
+            ? Math.min(wGoal, state.stageWaveKilled ?? 0)
+            : Math.min(wGoal, state.kills);
+        const waveFrac = state.bossSpawned ? 1 : (wIdx + wKilled / Math.max(1, wGoal)) / totalW;
+        root.style.setProperty('--wave-pct', `${Math.max(0, Math.min(100, waveFrac * 100))}%`);
+        if (waveMapRef.current) {
+          waveMapRef.current.classList.toggle('is-boss', state.bossSpawned);
+        }
+        if (waveLabelRef.current) {
+          if (state.bossSpawned) {
+            waveLabelRef.current.textContent = 'BOSS ENCOUNTER';
+          } else {
+            const left = Math.max(0, wGoal - wKilled);
+            waveLabelRef.current.textContent = left > 0 ? `WAVE ${wIdx + 1}/${totalW} · ${left} LEFT` : `WAVE ${wIdx + 1}/${totalW} CLEAR`;
+          }
+        }
+        for (let i = 0; i < totalW; i += 1) {
+          const node = waveNodeRefs.current[i];
+          if (!node) continue;
+          node.classList.toggle('is-done', state.bossSpawned || i < wIdx);
+          node.classList.toggle('is-current', !state.bossSpawned && i === wIdx);
+        }
+        waveBossNodeRef.current?.classList.toggle('is-boss-active', state.bossSpawned);
 
         root.style.setProperty('--hp-pct', `${hp}%`);
         root.style.setProperty('--energy-pct', `${energy}%`);
@@ -383,6 +425,12 @@ export function DesktopCanvasHUD({
 
         <div className={`desktop-objective-pill${snapshot.mode === 'survival' ? ' is-survival' : ''}`}>
           <div className="desktop-stage-kicker">
+            <span
+              className="desktop-diff-badge"
+              style={{ color: diffCfg.color, borderColor: `${diffCfg.color}80` }}
+            >
+              {diffCfg.label.toUpperCase()}
+            </span>
             {snapshot.mode === 'story' ? (
               <>CHAPTER {snapshot.stage} · {stage.name}</>
             ) : (
@@ -394,7 +442,33 @@ export function DesktopCanvasHUD({
               </>
             )}
           </div>
-          <div className="desktop-objective-meta">
+          <div className="desktop-wave-map" ref={waveMapRef} aria-label="Stage wave progress">
+            <div className="desktop-wave-track">
+              <div className="desktop-wave-fill" />
+              {Array.from({ length: waveTotal }).map((_, i) => (
+                <span
+                  key={i}
+                  ref={(el) => { waveNodeRefs.current[i] = el; }}
+                  className={`desktop-wave-node${i === 0 ? ' is-current' : ''}`}
+                  aria-hidden="true"
+                />
+              ))}
+              <span
+                ref={waveBossNodeRef}
+                className="desktop-wave-node is-boss-node"
+                title="Stage Boss"
+                aria-hidden="true"
+              >
+                ☠
+              </span>
+            </div>
+            <span className="desktop-wave-label" ref={waveLabelRef}>
+              {snapshot.bossSpawned
+                ? 'BOSS ENCOUNTER'
+                : `WAVE ${(snapshot.waveIndex ?? 0) + 1}/${waveTotal} · ${Math.max(0, (snapshot.waveGoal ?? 1) - (snapshot.waveKills ?? 0))} LEFT`}
+            </span>
+          </div>
+          <div className="desktop-objective-meta" style={{ display: 'none' }}>
             <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong>
             <span>KILLS</span>
           </div>
@@ -406,6 +480,7 @@ export function DesktopCanvasHUD({
             aria-valuemin={0}
             aria-valuemax={snapshot.goal}
             aria-valuenow={Math.min(snapshot.kills, snapshot.goal)}
+            style={{ display: 'none' }}
           >
             <i />
           </div>

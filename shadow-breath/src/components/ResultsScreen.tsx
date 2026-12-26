@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { AssetLibrary } from '../game/assets';
-import { CHARACTERS, stageContentFor } from '../game/config';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { AudioManager } from '../audio';
+import { assetUrl, type AssetLibrary } from '../game/assets';
+import { CHARACTERS, backdropForStage, stageContentFor } from '../game/config';
+import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
+import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId, GameMode, RunStats } from '../game/types';
+import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 interface ResultsScreenProps {
   char: CharacterId;
   mode: GameMode;
+  difficulty?: DifficultyId;
   stage: number;
   victory: boolean;
   /** True when the whole story campaign was cleared (no next stage exists). */
@@ -19,12 +24,20 @@ interface ResultsScreenProps {
   /** Kills required by this stage (boss included) — for bar scaling/subtext. */
   stageGoal: number;
   assets: AssetLibrary;
+  audio?: AudioManager;
+  ambientParticles?: AmbientParticlesMode;
   onReturnCamp: () => void;
   onReplay: () => void;
   onNextStage?: () => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
+  /** Non-null when this clear unlocked a harder difficulty tier. */
+  unlockedDifficulty?: DifficultyId | null;
 }
+
+const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
+const STAR_DIM_SRC = assetUrl('ui/star-dim.webp');
+const VICTORY_EMBLEM_SRC = assetUrl('ui/victory-emblem.webp');
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -46,49 +59,57 @@ function prefersReducedMotion(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Subtly counts 0 → target with an ease-out curve (numbers on the results screen). */
-function useCountUp(target: number, delayMs = 0, durationMs = 900): number {
-  const [value, setValue] = useState(() => (prefersReducedMotion() ? target : 0));
+/**
+ * Counts 0 → target with a quartic ease-out glide and exposes `done`
+ * so numbers can flash/settle with a subtle spring pulse upon landing.
+ */
+function useCountUp(target: number, delayMs = 0, durationMs = 1050): { value: number; done: boolean } {
+  const [state, setState] = useState(() => (
+    prefersReducedMotion()
+      ? { value: target, done: true }
+      : { value: 0, done: false }
+  ));
+
   useEffect(() => {
     if (prefersReducedMotion()) {
-      setValue(target);
+      setState({ value: target, done: true });
       return undefined;
     }
     let raf = 0;
     let start: number | null = null;
     const tick = (now: number) => {
       if (start === null) start = now;
-      const progress = Math.min(1, Math.max(0, (now - start - delayMs) / durationMs));
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(target * eased));
+      const elapsed = now - start - delayMs;
+      if (elapsed <= 0) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 4);
+      const value = progress >= 1 ? target : Math.round(target * eased);
+      setState({ value, done: progress >= 1 });
       if (progress < 1) raf = requestAnimationFrame(tick);
     };
+    setState({ value: 0, done: false });
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [target, delayMs, durationMs]);
-  return value;
-}
 
-type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
-
-/** Deterministic stage rank from clear pace, damage taken and combo peak. */
-function rankFor(stats: RunStats, stageGoal: number, maxHp: number): { rank: Rank; stars: number } {
-  const parTime = 30 + stageGoal * 1.6;
-  const timeScore = (stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0) * 40;
-  const damagePool = Math.max(1, maxHp * 6);
-  const damageScore = clamp01(1 - stats.damageTaken / damagePool) * 40;
-  const comboScore = clamp01(stats.maxCombo / 40) * 20;
-  const total = timeScore + damageScore + comboScore;
-  if (total >= 88) return { rank: 'S', stars: 3 };
-  if (total >= 72) return { rank: 'A', stars: 2 };
-  if (total >= 56) return { rank: 'B', stars: 2 };
-  if (total >= 40) return { rank: 'C', stars: 1 };
-  return { rank: 'D', stars: 0 };
+  return state;
 }
 
 function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg className="results-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className="vres-stat-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {children}
     </svg>
   );
@@ -96,12 +117,12 @@ function Icon({ children }: { children: ReactNode }) {
 
 const ICONS = {
   time: <Icon><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Icon>,
-  damage: <Icon><path d="M5 19L15.5 8.5" /><path d="M13.5 4.5L19 3l-1.5 5.5L8 19l-2.5.5L6 17l7.5-12.5z" /><path d="M4 4l2 2M20 20l-2-2" opacity="0.55" /></Icon>,
+  damage: <Icon><path d="M5 19L15.5 8.5" /><path d="M13.5 4.5L19 3l-1.5 5.5L8 19l-2.5.5L6 17l7.5-12.5z" /></Icon>,
   combo: <Icon><path d="M12 3c.8 2.8-1.8 3.9-1.8 6.3a3.6 3.6 0 0 0 7.2 0c0-1.3-.5-2.2-1-3.1 1.5 1.2 2.6 3 2.6 5.3a7 7 0 1 1-14 0C5 7.6 8.7 5.7 12 3z" /></Icon>,
-  taken: <Icon><path d="M12 3l7 2.6V12c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V5.6L12 3z" /><path d="M9 9.5h6M12 9.5V15" opacity="0.6" /></Icon>,
-  demons: <Icon><path d="M7 4.5C5.5 3 4.5 3 4 3c.3 1.8 1 3 2 4M17 4.5C18.5 3 19.5 3 20 3c-.3 1.8-1 3-2 4" /><path d="M12 4a7 7 0 0 1 7 7c0 2.4-1.1 3.9-2.6 4.9V19h-2.3M12 4a7 7 0 0 0-7 7c0 2.4 1.1 3.9 2.6 4.9V19h2.3" /><circle cx="9.3" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="14.7" cy="11.5" r="1" fill="currentColor" stroke="none" /><path d="M12 19v-2.4" /></Icon>,
-  skills: <Icon><path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9L12 3z" /><path d="M18.5 3.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" opacity="0.6" /></Icon>,
-  shadowArt: <Icon><circle cx="12" cy="12" r="8.5" strokeDasharray="4.5 3.2" /><circle cx="12" cy="12" r="3.6" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" opacity="0.6" /></Icon>,
+  taken: <Icon><path d="M12 3l7 2.6V12c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V5.6L12 3z" /><path d="M9 9.5h6M12 9.5V15" opacity="0.65" /></Icon>,
+  demons: <Icon><path d="M7 4.5C5.5 3 4.5 3 4 3c.3 1.8 1 3 2 4M17 4.5C18.5 3 19.5 3 20 3c-.3 1.8-1 3-2 4" /><path d="M12 4a7 7 0 0 1 7 7c0 2.4-1.1 3.9-2.6 4.9V19h-2.3M12 4a7 7 0 0 0-7 7c0 2.4 1.1 3.9 2.6 4.9V19h2.3" /><circle cx="9.3" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="14.7" cy="11.5" r="1" fill="currentColor" stroke="none" /></Icon>,
+  skills: <Icon><path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9L12 3z" /></Icon>,
+  shadowArt: <Icon><circle cx="12" cy="12" r="8.5" strokeDasharray="4 3" /><circle cx="12" cy="12" r="3.4" /></Icon>,
 };
 
 function MvpPortrait({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
@@ -120,7 +141,208 @@ function MvpPortrait({ char, assets }: { char: CharacterId; assets: AssetLibrary
     return () => cancelAnimationFrame(frame);
   }, [assets, char]);
 
-  return <canvas className="results-portrait" ref={canvasRef} width={256} height={256} aria-hidden="true" />;
+  return <canvas className="vres-portrait" ref={canvasRef} width={280} height={280} aria-hidden="true" />;
+}
+
+const STAR_FLIGHT_START_MS = [340, 720, 1100] as const;
+const STAR_FLIGHT_DURATION_MS = 460;
+const STAR_STAMP_IMPACT_OFFSET_MS = 340; // stamp happens at ~74% of flight keyframe
+
+function CustomStars({
+  stars,
+  audio,
+  size = 'lg',
+  label,
+}: {
+  stars: number;
+  audio?: AudioManager;
+  size?: 'lg' | 'sm';
+  label?: string;
+}) {
+  const [stamped, setStamped] = useState<boolean[]>(() => (
+    prefersReducedMotion() ? [true, true, true] : [false, false, false]
+  ));
+
+  useEffect(() => {
+    if (size !== 'lg' || stars <= 0 || prefersReducedMotion()) return undefined;
+    const timers: number[] = [];
+
+    for (let i = 0; i < Math.min(3, stars); i += 1) {
+      const startMs = STAR_FLIGHT_START_MS[i];
+      // Flight whoosh sound as star launches toward its seal
+      timers.push(window.setTimeout(() => {
+        audio?.playStarFly(i);
+      }, startMs));
+
+      // Impact stamp sound + visual burst trigger right as the star slams down
+      timers.push(window.setTimeout(() => {
+        setStamped((prev) => {
+          const next = [...prev];
+          next[i] = true;
+          return next;
+        });
+        audio?.playStarStamp(i);
+      }, startMs + STAR_STAMP_IMPACT_OFFSET_MS));
+    }
+
+    // Triumphant warm chord shimmer when all 3/3 stars land
+    if (stars >= 3) {
+      timers.push(window.setTimeout(() => {
+        audio?.playStarChord();
+      }, STAR_FLIGHT_START_MS[2] + STAR_STAMP_IMPACT_OFFSET_MS + 160));
+    }
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [audio, size, stars]);
+
+  return (
+    <div className={`vres-stars vres-stars-${size}`} role="img" aria-label={label ?? `${stars} of 3 stars`}>
+      {[0, 1, 2].map((index) => {
+        const earned = index < stars;
+        const startMs = STAR_FLIGHT_START_MS[index];
+        const stampMs = startMs + STAR_STAMP_IMPACT_OFFSET_MS;
+        return (
+          <span
+            key={index}
+            className={`vres-star-slot${earned ? ' is-lit' : ' is-dim'}${index === 1 ? ' is-center' : ''}${earned && stamped[index] ? ' is-stamped' : ''} star-pos-${index}`}
+            style={
+              {
+                '--star-delay': `${startMs}ms`,
+                '--star-flight-dur': `${STAR_FLIGHT_DURATION_MS}ms`,
+                '--star-stamp-delay': `${stampMs}ms`,
+              } as CSSProperties
+            }
+          >
+            {earned && <span className="vres-star-burst" aria-hidden="true" />}
+            {earned && <span className="vres-star-glint" aria-hidden="true" />}
+            {earned && <span className="vres-star-halo" aria-hidden="true" />}
+            <img
+              src={earned ? STAR_LIT_SRC : STAR_DIM_SRC}
+              alt=""
+              draggable={false}
+              className="vres-star-img"
+            />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+interface TelemetryMetric {
+  label: string;
+  value: number; // 0..1
+  color: string;
+}
+
+/**
+ * Editorial combat performance readout:
+ * - Animated radial efficiency gauge with dial ticks & glowing tip
+ * - 5-axis horizontal/mini-bar radar profile that glides open on mount
+ */
+function PerformanceChart({
+  scorePct,
+  metrics,
+  victory,
+}: {
+  scorePct: number;
+  metrics: TelemetryMetric[];
+  victory: boolean;
+}) {
+  const { value: animatedPct, done } = useCountUp(scorePct, 360, 1200);
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference * (1 - clamp01(scorePct / 100));
+
+  return (
+    <div className="vres-chart-strip" aria-label={`Performance rating ${scorePct} percent`}>
+      <div className="vres-gauge-wrap">
+        <svg className="vres-gauge" viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <linearGradient id="vresGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={victory ? '#fde68a' : '#fda4af'} />
+              <stop offset="60%" stopColor={victory ? '#f59e0b' : '#fb7185'} />
+              <stop offset="100%" stopColor={victory ? '#8de7ff' : '#9f1239'} />
+            </linearGradient>
+          </defs>
+          {/* Subtle architectural dial ticks */}
+          {Array.from({ length: 24 }, (_, i) => {
+            const angle = (i / 24) * 360 - 90;
+            const r1 = i % 6 === 0 ? 45 : 46.2;
+            const r2 = 48.2;
+            const rad = (angle * Math.PI) / 180;
+            return (
+              <line
+                key={i}
+                x1={50 + Math.cos(rad) * r1}
+                y1={50 + Math.sin(rad) * r1}
+                x2={50 + Math.cos(rad) * r2}
+                y2={50 + Math.sin(rad) * r2}
+                className="vres-gauge-tick"
+              />
+            );
+          })}
+          <circle cx="50" cy="50" r={radius} className="vres-gauge-track" />
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            className="vres-gauge-arc"
+            stroke="url(#vresGaugeGrad)"
+            strokeDasharray={circumference}
+            style={
+              {
+                '--gauge-circ': `${circumference}`,
+                '--gauge-target': `${offset}`,
+              } as CSSProperties
+            }
+          />
+        </svg>
+        <div className="vres-gauge-center">
+          <span className={`vres-gauge-num${done ? ' is-landed' : ''}`}>{animatedPct}%</span>
+          <span className="vres-gauge-cap">Score</span>
+        </div>
+      </div>
+
+      <div className="vres-mini-chart">
+        <div className="vres-mini-chart-head">
+          <span>Combat Profile</span>
+          <em>Normalized vs. Par</em>
+        </div>
+        <div className="vres-mini-bars">
+          {metrics.map((metric, idx) => {
+            const pct = Math.round(clamp01(metric.value) * 100);
+            return (
+              <div
+                key={metric.label}
+                className="vres-mini-bar-row"
+                style={
+                  {
+                    '--mini-fill': clamp01(metric.value).toFixed(3),
+                    '--mini-color': metric.color,
+                    '--mini-delay': `${0.32 + idx * 0.09}s`,
+                  } as CSSProperties
+                }
+              >
+                <span className="vres-mini-label">{metric.label}</span>
+                <span className="vres-mini-track" aria-hidden="true">
+                  <i className="vres-mini-fill" />
+                </span>
+                <MiniPct value={pct} delayMs={320 + idx * 90} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MiniPct({ value, delayMs }: { value: number; delayMs: number }) {
+  const { value: shown } = useCountUp(value, delayMs, 950);
+  return <span className="vres-mini-pct">{shown}%</span>;
 }
 
 interface StatRowProps {
@@ -130,30 +352,36 @@ interface StatRowProps {
   fill: number;
   subtext?: string;
   badge?: string;
-  tone?: 'gold' | 'red' | 'violet' | 'teal' | 'amber';
-  /** When set, the value counts up from 0 to this number (formatted with `format`). */
+  tone?: 'gold' | 'cyan' | 'rose' | 'violet' | 'amber';
   countTo?: number;
   format?: (value: number) => string;
-  /** Stagger delay in seconds — shared by the row entrance, bar grow, and count-up. */
   delay?: number;
 }
 
-function StatRow({ icon, label, value, fill, subtext, badge, tone = 'gold', countTo, format = formatNumber, delay = 0 }: StatRowProps) {
-  const animated = useCountUp(countTo ?? 0, delay * 1000);
+function StatRow({
+  icon, label, value, fill, subtext, badge, tone = 'gold', countTo, format = formatNumber, delay = 0,
+}: StatRowProps) {
+  const { value: animated, done } = useCountUp(countTo ?? 0, delay * 1000, 1000);
   const shown = countTo === undefined ? value : format(animated);
+  const clamped = clamp01(fill);
   return (
-    <div className={`results-stat-row tone-${tone}`} style={{ '--results-delay': `${delay}s` } as CSSProperties}>
-      <div className="results-stat-top">
-        <span className="results-stat-label">{icon}{label}</span>
-        <span className="results-stat-value">
+    <div
+      className={`vres-stat-row tone-${tone}`}
+      style={{ '--vres-delay': `${delay}s`, '--vres-fill': clamped.toFixed(3) } as CSSProperties}
+    >
+      <div className="vres-stat-top">
+        <span className="vres-stat-label">{icon}{label}</span>
+        <span className={`vres-stat-value${done && countTo !== undefined ? ' is-landed' : ''}`}>
           {shown}
-          {badge && <span className="results-record-chip">{badge}</span>}
+          {badge && <span className="vres-record-tag">{badge}</span>}
         </span>
       </div>
-      <div className={`results-bar tone-${tone}`} aria-hidden="true">
-        <span className="results-bar-fill" style={{ '--results-fill': clamp01(fill).toFixed(3) } as CSSProperties} />
+      <div className="vres-track" aria-hidden="true">
+        <span className="vres-track-fill">
+          <i className="vres-track-spark" />
+        </span>
       </div>
-      {subtext && <div className="results-stat-sub">{subtext}</div>}
+      {subtext && <div className="vres-stat-sub">{subtext}</div>}
     </div>
   );
 }
@@ -163,38 +391,47 @@ interface RewardPlaceholder {
   amount: string;
   countTo?: number;
   prefix?: string;
-  tone: string;
+  color: string;
   tag?: string;
 }
 
 const REWARD_PLACEHOLDERS: RewardPlaceholder[] = [
-  { name: 'Demon Essence', amount: '+4,200', countTo: 4200, prefix: '+', tone: 'cyan' },
-  { name: 'Cursed Shards', amount: '+350', countTo: 350, prefix: '+', tone: 'violet' },
-  { name: 'Inferno Core', amount: 'EPIC', tone: 'orange', tag: 'RARE' },
-  { name: "Warden's Fragment", amount: '×1', tone: 'red' },
-  { name: 'Soul Thread', amount: '+120', countTo: 120, prefix: '+', tone: 'teal' },
+  { name: 'Demon Essence', amount: '+4,200', countTo: 4200, prefix: '+', color: '#8de7ff' },
+  { name: 'Cursed Shards', amount: '+350', countTo: 350, prefix: '+', color: '#c4b5fd' },
+  { name: 'Inferno Core', amount: 'EPIC', color: '#fbbf24', tag: 'Rare' },
+  { name: "Warden's Fragment", amount: '×1', color: '#fb7185' },
+  { name: 'Soul Thread', amount: '+120', countTo: 120, prefix: '+', color: '#7dd3fc' },
 ];
 
 function RewardAmount({ amount, countTo, prefix, delay }: { amount: string; countTo?: number; prefix?: string; delay: number }) {
-  const animated = useCountUp(countTo ?? 0, delay * 1000, 800);
+  const { value: animated, done } = useCountUp(countTo ?? 0, delay * 1000, 900);
   return (
-    <span className="results-reward-amount">
+    <span className={`vres-reward-amount${done && countTo !== undefined ? ' is-landed' : ''}`}>
       {countTo === undefined ? amount : `${prefix ?? ''}${formatNumber(animated)}`}
     </span>
   );
 }
 
+const RANK_COPY: Readonly<Record<string, string>> = {
+  S: 'Masterful clear',
+  A: 'Exemplary hunt',
+  B: 'Resolute clear',
+  C: 'Hard-won victory',
+  D: 'Survived the night',
+};
+
 export function ResultsScreen({
-  char, mode, stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0,
+  char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
+  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, unlockedDifficulty = null,
 }: ResultsScreenProps) {
   const character = CHARACTERS[char];
   const stageContent = stageContentFor(stage);
+  const diffCfg = DIFFICULTY_CONFIG[difficulty];
   const { rank, stars } = rankFor(stats, stageGoal, maxHp);
   const [isRecord, setIsRecord] = useState(false);
-  const recordKey = `sb-best-time-${mode}-${stage}`;
+  const recordKey = `sb-best-time-${mode}-${difficulty}-${stage}`;
+  const backdropFile = backdropForStage(stage, mode).file;
 
-  // Persist the fastest clear per stage; flag a first-ever or beaten best.
   useEffect(() => {
     if (!victory || stats.clearTime <= 0) return;
     const previous = Number(window.localStorage.getItem(recordKey));
@@ -203,10 +440,9 @@ export function ResultsScreen({
     window.localStorage.setItem(recordKey, String(stats.clearTime));
   }, [recordKey, stats.clearTime, victory]);
 
-  // Enter advances (Next Stage mid-run, Replay after a fall).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter') return;
+      if (event.key !== 'Enter' || event.repeat) return;
       if (onNextStage) onNextStage();
       else if (!victory) onReplay();
     };
@@ -215,154 +451,271 @@ export function ResultsScreen({
   }, [onNextStage, onReplay, victory]);
 
   const bossDefeated = stats.bossesSlain > 0;
-  const bossTitle = (stageContent.bossTitle ?? 'THE BOSS').toUpperCase();
+  const bossTitle = stageContent.bossTitle ?? 'the Boss';
   const isNewSurvivalWave = mode === 'survival' && stage > survivalBestWave && stage >= 1;
   const bestSurvivalLabel = mode === 'survival'
-    ? ` · ${isNewSurvivalWave ? `NEW BEST W${stage}` : `BEST W${Math.max(survivalBestWave, stage)}`}`
+    ? ` · ${isNewSurvivalWave ? `New Best W${stage}` : `Best W${Math.max(survivalBestWave, stage)}`}`
     : '';
   const bestScoreNote = mode === 'survival' && survivalBestScore > 0
-    ? ` · BEST ${survivalBestScore.toLocaleString()}`
+    ? ` · Best ${survivalBestScore.toLocaleString()}`
     : '';
+
   const subtitle = !victory
     ? mode === 'survival'
-      ? `ENDLESS SURVIVAL · WAVE ${stage} · ${formatTime(stats.clearTime)}${bestSurvivalLabel}${bestScoreNote}`
-      : `FALLEN AT CHAPTER ${stage} · ${stageContent.name.toUpperCase()}`
+      ? `Endless Survival · Wave ${stage} · ${formatTime(stats.clearTime)}${bestSurvivalLabel}${bestScoreNote}`
+      : `Fallen at Chapter ${stage} · ${stageContent.name}`
     : finalVictory
-      ? `CAMPAIGN CLEAR · ${bossTitle} DEFEATED`
+      ? `Campaign Clear · ${bossTitle} Defeated`
       : mode === 'story'
-        ? `CHAPTER ${stage} · ${stageContent.name.toUpperCase()}${bossDefeated ? ` — ${bossTitle} DEFEATED` : ' CLEARED'}`
-        : `WAVE ${stage} · ${stageContent.name.toUpperCase()} CLEARED`;
+        ? `Chapter ${stage} · ${stageContent.name}${bossDefeated ? ` — ${bossTitle} Defeated` : ' Cleared'}`
+        : `Wave ${stage} · ${stageContent.name} Cleared`;
 
   const parTime = 30 + stageGoal * 1.6;
   const damagePool = Math.max(1, maxHp * 6);
   const xpPct = nextXp > 0 ? clamp01(xp / nextXp) : 0;
-  const animatedExpGained = useCountUp(stats.expGained, 900);
-  const animatedXp = useCountUp(xp, 850);
+
+  const expCount = useCountUp(stats.expGained, 820, 1000);
+  const xpCount = useCountUp(xp, 760, 1050);
+
+  const metrics = useMemo<TelemetryMetric[]>(() => {
+    const pace = stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0;
+    const dmg = clamp01(stats.damageDealt / Math.max(1000, stageGoal * 3000));
+    const combo = clamp01(stats.maxCombo / 60);
+    const guard = clamp01(1 - stats.damageTaken / damagePool);
+    const tempo = clamp01(stats.skillsCast / 45);
+    return [
+      { label: 'Pace', value: pace, color: '#fde68a' },
+      { label: 'Power', value: dmg, color: '#f59e0b' },
+      { label: 'Combo', value: combo, color: '#fb7185' },
+      { label: 'Guard', value: guard, color: '#7dd3fc' },
+      { label: 'Tempo', value: tempo, color: '#c4b5fd' },
+    ];
+  }, [damagePool, parTime, stageGoal, stats.clearTime, stats.damageDealt, stats.damageTaken, stats.maxCombo, stats.skillsCast]);
+
+  const compositeScore = useMemo(() => {
+    const avg = metrics.reduce((sum, m) => sum + m.value, 0) / metrics.length;
+    const bonus = victory ? 0.14 + stars * 0.04 : 0;
+    return Math.round(clamp01(avg * 0.86 + bonus) * 100);
+  }, [metrics, stars, victory]);
 
   return (
-    <div className={`results-overlay${victory ? '' : ' defeat'}`} role="dialog" aria-label={victory ? 'Stage clear results' : 'Run results'}>
-      <div className="results-scroll">
-        <div className="results-panel">
-          <header className="results-header">
-            <div className="results-crest" aria-hidden="true">
-              <span className="results-wing left" />
-              <span className="results-gem" />
-              <span className="results-wing right" />
+    <div
+      className={`vres-overlay${victory ? ' is-victory' : ' is-defeat'}`}
+      role="dialog"
+      aria-label={victory ? 'Stage clear results' : 'Run results'}
+    >
+      <div
+        className="vres-backdrop-art"
+        style={{ backgroundImage: `url("${assetUrl(backdropFile)}")` }}
+        aria-hidden="true"
+      />
+      <div className="vres-veil" aria-hidden="true" />
+      <TitleBackdropParticles mode={ambientParticles} />
+
+      <div className="vres-scroll">
+        <div className="vres-stage">
+          <header className="vres-header">
+            <img
+              src={VICTORY_EMBLEM_SRC}
+              alt=""
+              className="vres-emblem"
+              draggable={false}
+              aria-hidden="true"
+            />
+            <div className="vres-kicker">
+              {victory ? (finalVictory ? 'Campaign Complete' : 'Stage Clear') : 'The Hunt Ends'}
             </div>
-            <div className="results-kicker">{victory ? (finalVictory ? 'Campaign complete' : 'Stage clear') : 'The hunt ends'}</div>
-            <h1 className="results-title">{victory ? 'VICTORY' : 'DEFEATED'}</h1>
-            <div className="results-subtitle">{subtitle}</div>
+            <h1 className="vres-title">{victory ? 'Victory' : 'Defeated'}</h1>
+            <p className="vres-subtitle">
+              <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{subtitle}</span>
+            </p>
+
+            {victory && (
+              <div className="vres-stars-hero">
+                <CustomStars stars={stars} audio={audio} size="lg" label={`${stars} of 3 victory stars`} />
+              </div>
+            )}
+
+            {unlockedDifficulty && (
+              <div
+                className="vres-unlock-line"
+                role="status"
+                style={{ '--unlock-color': DIFFICULTY_CONFIG[unlockedDifficulty].color } as CSSProperties}
+              >
+                <img src={STAR_LIT_SRC} alt="" className="vres-unlock-star" aria-hidden="true" />
+                <span>{DIFFICULTY_CONFIG[unlockedDifficulty].label} Mode Unlocked</span>
+                <img src={STAR_LIT_SRC} alt="" className="vres-unlock-star" aria-hidden="true" />
+              </div>
+            )}
           </header>
 
-          <div className={`results-body${victory ? '' : ' no-rewards'}`}>
-            <section className="results-mvp">
-              <div className="results-portrait-frame">
+          <div className={`vres-body${victory ? '' : ' no-rewards'}`}>
+            <section className="vres-mvp">
+              <div className="vres-portrait-stage">
+                <span className="vres-orbit-ring" aria-hidden="true" />
                 <MvpPortrait char={char} assets={assets} />
                 {victory && (
-                  <div className={`results-shield rank-${rank.toLowerCase()}`}>
-                    <span className="results-shield-letter">{rank}</span>
-                    <span className="results-stars" aria-label={`${stars} of 3 stars`}>
-                      {[0, 1, 2].map((index) => (
-                        <span key={index} className={index < stars ? 'lit' : ''}>★</span>
-                      ))}
-                    </span>
+                  <div className={`vres-rank-seal rank-${rank.toLowerCase()}`} aria-label={`Rank ${rank}`}>
+                    <span className="vres-rank-letter">{rank}</span>
+                    <span className="vres-rank-caption">Rank</span>
                   </div>
                 )}
               </div>
-              <div className="results-mvp-name">{victory ? 'MVP · ' : ''}{character.name.toUpperCase()}</div>
-              <div className="results-mvp-class">{character.className}</div>
-              <div className="results-mvp-level">
+
+              <div className="vres-mvp-name">{character.name}</div>
+              <div className="vres-mvp-class">{character.className}</div>
+              <div className="vres-mvp-level">
                 Lv. {level}
-                {stats.expGained > 0 && <span> (+{formatNumber(animatedExpGained)} EXP)</span>}
+                {stats.expGained > 0 && (
+                  <span className={expCount.done ? 'is-landed' : ''}>
+                    {' '}(+{formatNumber(expCount.value)} EXP)
+                  </span>
+                )}
               </div>
-              {victory && <div className="results-rank-word">{rank}-RANK CLEAR</div>}
+              {victory && (
+                <div className="vres-rank-note">
+                  {RANK_COPY[rank] ?? `${rank}-Rank Clear`}
+                </div>
+              )}
             </section>
 
-            <section className="results-stats" aria-label="Run statistics">
-              <StatRow
-                icon={ICONS.time} label="Clear Time" value={formatTime(stats.clearTime)}
-                countTo={stats.clearTime} format={formatTime} delay={0.2}
-                fill={stats.clearTime > 0 ? parTime / stats.clearTime : 0}
-                badge={isRecord ? 'NEW RECORD!' : undefined} tone="amber"
-              />
-              <StatRow
-                icon={ICONS.damage} label="Damage Dealt" value={formatNumber(stats.damageDealt)}
-                countTo={stats.damageDealt} delay={0.3}
-                fill={stats.damageDealt / Math.max(1000, stageGoal * 3000)} tone="gold"
-              />
-              <StatRow
-                icon={ICONS.combo} label="Max Combo" value={formatNumber(stats.maxCombo)}
-                countTo={stats.maxCombo} delay={0.4}
-                fill={stats.maxCombo / 60} tone="red"
-              />
-              <StatRow
-                icon={ICONS.taken} label="Damage Taken" value={formatNumber(stats.damageTaken)}
-                countTo={stats.damageTaken} delay={0.5}
-                fill={stats.damageTaken / damagePool} tone="violet"
-              />
-              <StatRow
-                icon={ICONS.demons} label="Demons Slain" value={formatNumber(stats.demonsSlain + stats.bossesSlain)}
-                countTo={stats.demonsSlain + stats.bossesSlain} delay={0.6}
-                fill={(stats.demonsSlain + stats.bossesSlain) / Math.max(1, stageGoal)}
-                subtext={`${formatNumber(stats.demonsSlain)} minions · ${formatNumber(stats.bossesSlain)} boss${stats.bossesSlain === 1 ? '' : 'es'} defeated`}
-                tone="violet"
-              />
-              <StatRow
-                icon={ICONS.skills} label="Skills Cast" value={formatNumber(stats.skillsCast)}
-                countTo={stats.skillsCast} delay={0.7}
-                fill={stats.skillsCast / 50}
-                subtext={`Ultimate cast ×${formatNumber(stats.ultimatesCast)}`}
-                tone="teal"
-              />
-              <StatRow
-                icon={ICONS.shadowArt} label="Shadow Art Charge" value={formatNumber(stats.shadowArtCharge)}
-                countTo={stats.shadowArtCharge} delay={0.8}
-                fill={stats.shadowArtCharge / 1600} tone="violet"
-              />
+            <section className="vres-stats" aria-label="Run statistics">
+              <PerformanceChart scorePct={compositeScore} metrics={metrics} victory={victory} />
+
+              <div className="vres-stat-list">
+                <StatRow
+                  icon={ICONS.time}
+                  label="Clear Time"
+                  value={formatTime(stats.clearTime)}
+                  countTo={stats.clearTime}
+                  format={formatTime}
+                  delay={0.26}
+                  fill={stats.clearTime > 0 ? parTime / stats.clearTime : 0}
+                  badge={isRecord ? 'New Record' : undefined}
+                  tone="amber"
+                />
+                <StatRow
+                  icon={ICONS.damage}
+                  label="Damage Dealt"
+                  value={formatNumber(stats.damageDealt)}
+                  countTo={stats.damageDealt}
+                  delay={0.34}
+                  fill={stats.damageDealt / Math.max(1000, stageGoal * 3000)}
+                  tone="gold"
+                />
+                <StatRow
+                  icon={ICONS.combo}
+                  label="Max Combo"
+                  value={formatNumber(stats.maxCombo)}
+                  countTo={stats.maxCombo}
+                  delay={0.42}
+                  fill={stats.maxCombo / 60}
+                  tone="rose"
+                />
+                <StatRow
+                  icon={ICONS.taken}
+                  label="Damage Taken"
+                  value={formatNumber(stats.damageTaken)}
+                  countTo={stats.damageTaken}
+                  delay={0.5}
+                  fill={stats.damageTaken / damagePool}
+                  tone="cyan"
+                />
+                <StatRow
+                  icon={ICONS.demons}
+                  label="Demons Slain"
+                  value={formatNumber(stats.demonsSlain + stats.bossesSlain)}
+                  countTo={stats.demonsSlain + stats.bossesSlain}
+                  delay={0.58}
+                  fill={(stats.demonsSlain + stats.bossesSlain) / Math.max(1, stageGoal)}
+                  subtext={`${formatNumber(stats.demonsSlain)} minions · ${formatNumber(stats.bossesSlain)} boss${stats.bossesSlain === 1 ? '' : 'es'} defeated`}
+                  tone="violet"
+                />
+                <StatRow
+                  icon={ICONS.skills}
+                  label="Skills Cast"
+                  value={formatNumber(stats.skillsCast)}
+                  countTo={stats.skillsCast}
+                  delay={0.66}
+                  fill={stats.skillsCast / 50}
+                  subtext={`Ultimate cast ×${formatNumber(stats.ultimatesCast)}`}
+                  tone="cyan"
+                />
+                <StatRow
+                  icon={ICONS.shadowArt}
+                  label="Shadow Art Charge"
+                  value={formatNumber(stats.shadowArtCharge)}
+                  countTo={stats.shadowArtCharge}
+                  delay={0.74}
+                  fill={stats.shadowArtCharge / 1600}
+                  tone="violet"
+                />
+              </div>
             </section>
 
             {victory && (
-              <aside className="results-rewards" aria-label="Rewards (coming soon)">
-                <div className="results-rewards-head">
-                  <span>REWARDS EARNED</span>
-                  <span className="results-coming-soon">COMING SOON</span>
+              <aside className="vres-rewards" aria-label="Spoils and progression">
+                <div className="vres-section-head">
+                  <span>Spoils Earned</span>
+                  <em>Coming Soon</em>
                 </div>
-                <ul className="results-reward-list">
+                <ul className="vres-reward-list">
                   {REWARD_PLACEHOLDERS.map((reward, index) => (
                     <li
                       key={reward.name}
-                      className="results-reward"
-                      aria-hidden="true"
-                      style={{ '--results-delay': `${0.55 + index * 0.12}s` } as CSSProperties}
+                      className="vres-reward-row"
+                      style={
+                        {
+                          '--vres-delay': `${0.48 + index * 0.1}s`,
+                          '--reward-color': reward.color,
+                        } as CSSProperties
+                      }
                     >
-                      <span className={`results-reward-gem tone-${reward.tone}`} />
-                      <span className="results-reward-name">{reward.name}</span>
-                      {reward.tag && <span className="results-reward-tag">{reward.tag}</span>}
-                      <RewardAmount amount={reward.amount} countTo={reward.countTo} prefix={reward.prefix} delay={0.55 + index * 0.12} />
+                      <span className="vres-reward-dot" aria-hidden="true" />
+                      <span className="vres-reward-name">{reward.name}</span>
+                      {reward.tag && <span className="vres-reward-tag">{reward.tag}</span>}
+                      <RewardAmount
+                        amount={reward.amount}
+                        countTo={reward.countTo}
+                        prefix={reward.prefix}
+                        delay={0.48 + index * 0.1}
+                      />
                     </li>
                   ))}
                 </ul>
-                <p className="results-rewards-note">Rewards arrive in a future update.</p>
-                <div className="results-level-progress">
-                  <div className="results-level-line">
-                    <span>Lv. {stats.levelAtStart}</span>
-                    <span className="results-level-arrow">{level > stats.levelAtStart ? '→' : '·'}</span>
-                    <span>Lv. {level}</span>
+
+                <div className="vres-xp-block">
+                  <div className="vres-section-head">
+                    <span>Hunter Progression</span>
+                    <em>Lv. {stats.levelAtStart} {level > stats.levelAtStart ? `→ Lv. ${level}` : `· Lv. ${level}`}</em>
                   </div>
-                  <div className="results-bar tone-gold results-xp-bar" aria-hidden="true">
-                    <span className="results-bar-fill" style={{ '--results-fill': xpPct.toFixed(3), '--results-delay': '0.85s' } as CSSProperties} />
+                  <div className="vres-track vres-xp-track" aria-hidden="true" style={{ '--vres-fill': xpPct.toFixed(3), '--vres-delay': '0.78s' } as CSSProperties}>
+                    <span className="vres-track-fill">
+                      <i className="vres-track-spark" />
+                    </span>
                   </div>
-                  <div className="results-xp-words">{formatNumber(animatedXp)} / {formatNumber(nextXp)} EXP</div>
+                  <div className={`vres-xp-words${xpCount.done ? ' is-landed' : ''}`}>
+                    {formatNumber(xpCount.value)} / {formatNumber(nextXp)} EXP
+                  </div>
                 </div>
               </aside>
             )}
           </div>
 
-          <footer className="results-actions">
-            <button type="button" className="results-btn ghost" onClick={onReturnCamp}>RETURN TO CAMP</button>
-            <button type="button" className="results-btn ghost" onClick={onReplay}>{victory ? 'REPLAY STAGE' : 'RETRY STAGE'}</button>
+          <footer className="vres-actions">
+            <button type="button" className="vres-link" data-sfx="toggle" onClick={onReturnCamp}>
+              ← Return to Camp
+            </button>
+            <button type="button" className="vres-link" data-sfx="toggle" onClick={onReplay}>
+              {victory ? 'Replay Stage' : 'Retry Stage'}
+            </button>
             {onNextStage && (
-              <button type="button" className="results-btn gold" onClick={onNextStage}>NEXT STAGE →</button>
+              <button type="button" className="vres-cta" onClick={onNextStage}>
+                <span>Next Stage</span>
+                <span aria-hidden="true">→</span>
+              </button>
             )}
           </footer>
         </div>

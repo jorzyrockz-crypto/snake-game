@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { MusicScene } from '../dungeonMusic';
 import { assetUrl } from '../game/assets';
 import type { AudioSettings } from '../game/audioSettings';
+import type { TouchOverlayMode } from '../game/controls';
+import type { GraphicsSettings } from '../game/graphicsSettings';
 import type { Keybindings } from '../game/keybindings';
 import { GAME_UPDATES } from '../game/updates';
 import type { SaveData } from '../game/types';
 import { AudioSettingsPanel } from './AudioSettingsPanel';
+import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
 import { KeybindingsPanel } from './KeybindingsPanel';
+import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -17,10 +21,14 @@ interface TitleScreenProps {
   onSurvival: () => void;
   onToggleMute: () => void;
   onChangeAudio: (next: AudioSettings) => void;
+  onChangeGraphics: (next: GraphicsSettings) => void;
   onPreviewSfx: (kind: 'click' | 'slash') => void;
   activePreviewScene: MusicScene | null;
   onPreviewScene: (scene: MusicScene | null) => void;
   onChangeKeybindings: (next: Keybindings) => void;
+  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
+  onChangeShowTouchKeyHints: (next: boolean) => void;
+  onEditTouchLayout: () => void;
   onCredits: () => void;
 }
 
@@ -40,13 +48,18 @@ export function TitleScreen({
   onSurvival,
   onToggleMute,
   onChangeAudio,
+  onChangeGraphics,
   onPreviewSfx,
   activePreviewScene,
   onPreviewScene,
   onChangeKeybindings,
+  onChangeTouchOverlay,
+  onChangeShowTouchKeyHints,
+  onEditTouchLayout,
   onCredits,
 }: TitleScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'audio' | 'graphics' | 'controls'>('audio');
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updatesHidden, setUpdatesHidden] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
@@ -64,6 +77,7 @@ export function TitleScreen({
 
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
+      <TitleBackdropParticles mode={save.graphics.ambientParticles} />
       <div className="title-topline"><span>AN ORIGINAL ACTION RPG</span><span>WISTERIA FRONTIER</span></div>
       <div className="title-content">
         <div className="title-mark">影</div>
@@ -142,16 +156,35 @@ export function TitleScreen({
       </div>
       {updatesOpen && !loading && (
         <div className="title-modal-backdrop" role="presentation" onClick={() => setUpdatesOpen(false)}>
-          <section className="title-modal title-modal-wide" role="dialog" aria-modal="true" aria-label="Game updates and changelog" onClick={event => event.stopPropagation()}>
-            <div className="title-eyebrow">PATCH NOTES</div>
-            <h2>Updates &amp; Changelog</h2>
-            <div className="changelog-list">
+          <section
+            className="title-modal title-modal-editorial title-modal-editorial-updates"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Game updates and changelog"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="settings-header">
+              <div>
+                <div className="settings-kicker">Patch Notes</div>
+                <h2>Updates &amp; Changelog</h2>
+              </div>
+              <button
+                className="settings-done-link"
+                type="button"
+                data-sfx="toggle"
+                onClick={() => setUpdatesOpen(false)}
+              >
+                Done
+              </button>
+            </header>
+
+            <div className="changelog-editorial-list">
               {GAME_UPDATES.map((entry) => (
-                <article className="changelog-entry" key={entry.version}>
-                  <div className="changelog-entry-head">
-                    <span className="title-updates-badge">{entry.tag}</span>
-                    <strong className="changelog-version">{entry.version}</strong>
-                    <span className="changelog-date">{entry.date}</span>
+                <article className="changelog-editorial-entry" key={entry.version}>
+                  <div className="changelog-editorial-meta">
+                    <span className={`changelog-editorial-tag tag-${entry.tag.toLowerCase()}`}>{entry.tag}</span>
+                    <span className="changelog-editorial-version">{entry.version}</span>
+                    <span className="changelog-editorial-date">{entry.date}</span>
                   </div>
                   <h3>{entry.title}</h3>
                   <ul>
@@ -162,28 +195,111 @@ export function TitleScreen({
                 </article>
               ))}
             </div>
-            <button className="title-primary modal-close" type="button" onClick={() => setUpdatesOpen(false)}>CLOSE</button>
+
+            <p className="settings-foot-note">
+              Compiled automatically from recent Shadow Breath milestones.
+            </p>
           </section>
         </div>
       )}
-      {settingsOpen && !loading && <div className="title-modal-backdrop" role="presentation" onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}>
-        <section className="title-modal title-modal-wide" role="dialog" aria-modal="true" aria-label="Settings" onClick={event => event.stopPropagation()}>
-          <div className="title-eyebrow">GAME OPTIONS</div><h2>Settings</h2>
-          <div className="settings-section-label">MUSIC &amp; SOUND EFFECTS</div>
-          <AudioSettingsPanel
-            settings={save.audio}
-            onChange={onChangeAudio}
-            onPreviewSfx={onPreviewSfx}
-            activePreviewScene={activePreviewScene}
-            onPreviewScene={onPreviewScene}
-            showTrackPreview
-          />
-          <div className="settings-section-label">KEYBOARD CONTROLS</div>
-          <KeybindingsPanel keybindings={save.keybindings} onChange={onChangeKeybindings} />
-          <p>Audio and keybindings are saved on this device.</p>
-          <button className="title-primary modal-close" type="button" onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}>DONE</button>
-        </section>
-      </div>}
+      {settingsOpen && !loading && (
+        <div
+          className="title-modal-backdrop"
+          role="presentation"
+          onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}
+        >
+          <section
+            className="title-modal title-modal-editorial"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="settings-header">
+              <div>
+                <div className="settings-kicker">Game Options</div>
+                <h2>Settings</h2>
+              </div>
+              <button
+                className="settings-done-link"
+                type="button"
+                data-sfx="toggle"
+                onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}
+              >
+                Done
+              </button>
+            </header>
+
+            <nav className="settings-tabs" role="tablist" aria-label="Settings sections">
+              <button
+                type="button"
+                role="tab"
+                data-sfx="toggle"
+                aria-selected={settingsTab === 'audio'}
+                className={`settings-tab${settingsTab === 'audio' ? ' active' : ''}`}
+                style={{ '--tab-accent': '#8de7ff' } as CSSProperties}
+                onClick={() => setSettingsTab('audio')}
+              >
+                Audio
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-sfx="toggle"
+                aria-selected={settingsTab === 'graphics'}
+                className={`settings-tab${settingsTab === 'graphics' ? ' active' : ''}`}
+                style={{ '--tab-accent': '#c4b5fd' } as CSSProperties}
+                onClick={() => setSettingsTab('graphics')}
+              >
+                Graphics
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-sfx="toggle"
+                aria-selected={settingsTab === 'controls'}
+                className={`settings-tab${settingsTab === 'controls' ? ' active' : ''}`}
+                style={{ '--tab-accent': '#fde68a' } as CSSProperties}
+                onClick={() => setSettingsTab('controls')}
+              >
+                Controls
+              </button>
+            </nav>
+
+            <div className="settings-body" key={settingsTab}>
+              {settingsTab === 'audio' ? (
+                <AudioSettingsPanel
+                  settings={save.audio}
+                  onChange={onChangeAudio}
+                  onPreviewSfx={onPreviewSfx}
+                  activePreviewScene={activePreviewScene}
+                  onPreviewScene={onPreviewScene}
+                  showTrackPreview
+                />
+              ) : settingsTab === 'graphics' ? (
+                <GraphicsSettingsPanel
+                  settings={save.graphics}
+                  onChange={onChangeGraphics}
+                />
+              ) : (
+                <KeybindingsPanel
+                  keybindings={save.keybindings}
+                  onChange={onChangeKeybindings}
+                  touchOverlay={save.touchOverlay}
+                  onChangeTouchOverlay={onChangeTouchOverlay}
+                  showTouchKeyHints={save.showTouchKeyHints}
+                  onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
+                  onEditTouchLayout={onEditTouchLayout}
+                />
+              )}
+            </div>
+
+            <p className="settings-foot-note">
+              Audio, graphics, touch layout, and keybindings save automatically on this device.
+            </p>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

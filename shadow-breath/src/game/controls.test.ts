@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DASH_COOLDOWN_SEC,
+  DEFAULT_TOUCH_LAYOUT,
+  HEAVY_COOLDOWN_SEC,
+  TOUCH_BUTTON_MAX_OFFSET,
+  TOUCH_LAYOUT_PRESETS,
+  TOUCH_MAX_OPACITY,
+  TOUCH_MAX_SCALE,
+  TOUCH_MIN_OPACITY,
+  TOUCH_MIN_SCALE,
+  buildHeroControls,
+  flipTouchLayoutHorizontal,
+  resolveTouchOverlay,
+  sanitizeButtonOffsets,
+  sanitizeTouchLayout,
+  sanitizeTouchOverlay,
+} from './controls';
+import { DEFAULT_KEYBINDINGS, rebindKey } from './keybindings';
+import { HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
+import type { CharacterId } from './types';
+import { DEFAULT_SAVE, loadSave, persistSave } from '../save';
+
+const HEROES: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa'];
+
+describe('unified desktop & touch controls', () => {
+  it('sanitizes and resolves touch overlay modes deterministically', () => {
+    expect(sanitizeTouchOverlay('auto')).toBe('auto');
+    expect(sanitizeTouchOverlay('on')).toBe('on');
+    expect(sanitizeTouchOverlay('off')).toBe('off');
+    expect(sanitizeTouchOverlay('invalid')).toBe('auto');
+    expect(sanitizeTouchOverlay(undefined)).toBe('auto');
+
+    expect(resolveTouchOverlay('auto', false)).toBe(false);
+    expect(resolveTouchOverlay('auto', true)).toBe(true);
+    expect(resolveTouchOverlay('on', false)).toBe(true);
+    expect(resolveTouchOverlay('on', true)).toBe(true);
+    expect(resolveTouchOverlay('off', false)).toBe(false);
+    expect(resolveTouchOverlay('off', true)).toBe(false);
+  });
+
+  it('builds complete hero controls with accurate cooldowns for all 6 heroes', () => {
+    for (const hero of HEROES) {
+      const controls = buildHeroControls(hero, DEFAULT_KEYBINDINGS);
+      expect(controls.length).toBe(8);
+
+      const byAction = new Map(controls.map((c) => [c.action, c]));
+      expect(byAction.get('jump')?.group).toBe('utility');
+      expect(byAction.get('heavy')?.cooldownDuration).toBe(HEAVY_COOLDOWN_SEC);
+      expect(byAction.get('slash')?.group).toBe('primary');
+      expect(byAction.get('dash')?.cooldownDuration).toBe(DASH_COOLDOWN_SEC);
+      expect(byAction.get('ultimate')?.group).toBe('radial');
+
+      for (const skillId of HERO_SKILL_IDS[hero]) {
+        const ctrl = byAction.get(skillId);
+        expect(ctrl).toBeDefined();
+        expect(ctrl?.cooldownDuration).toBe(SKILL_DEFINITIONS[skillId].cooldown);
+        expect(ctrl?.label).toBe(SKILL_DEFINITIONS[skillId].name);
+      }
+    }
+  });
+
+  it('propagates rebound keybindings into shared control labels and titles', () => {
+    const rebound = rebindKey(
+      rebindKey(DEFAULT_KEYBINDINGS, 'skill1', 'q'),
+      'slash',
+      'z',
+    );
+    const controls = buildHeroControls('yuki', rebound);
+    const skill1 = controls.find((c) => c.action === 'frostCrescent');
+    const slash = controls.find((c) => c.action === 'slash');
+
+    expect(skill1?.keyLabel).toBe('Q');
+    expect(skill1?.title).toBe('Frost Crescent (Q)');
+    expect(slash?.keyLabel).toBe('Z');
+    expect(slash?.title).toContain('(Z)');
+  });
+
+  it('defaults touch overlay preferences cleanly in save.ts', () => {
+    expect(DEFAULT_SAVE.touchOverlay).toBe('auto');
+    expect(DEFAULT_SAVE.showTouchKeyHints).toBe(true);
+    expect(DEFAULT_SAVE.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    // In Node without localStorage, loadSave/persistSave must return defaults safely
+    const loaded = loadSave();
+    expect(loaded.touchOverlay).toBe('auto');
+    expect(loaded.showTouchKeyHints).toBe(true);
+    expect(loaded.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(() => persistSave(loaded)).not.toThrow();
+  });
+
+  it('clamps customized touch layouts safely and flips horizontally for left-handed play', () => {
+    const clamped = sanitizeTouchLayout({
+      move: { xPct: -20, yPct: 120, scale: 9 },
+      combat: { xPct: 200, yPct: -5, scale: 0.1 },
+      utility: { xPct: Number.NaN, yPct: 80, scale: 1.05 },
+      opacity: 0.05,
+    });
+    expect(clamped.move).toEqual({ xPct: 6, yPct: 94, scale: TOUCH_MAX_SCALE });
+    expect(clamped.combat).toEqual({ xPct: 94, yPct: 14, scale: TOUCH_MIN_SCALE });
+    expect(clamped.utility).toEqual({ xPct: DEFAULT_TOUCH_LAYOUT.utility.xPct, yPct: 80, scale: 1.05 });
+    expect(clamped.opacity).toBe(TOUCH_MIN_OPACITY);
+
+    const tooOpaque = sanitizeTouchLayout({ opacity: 5 });
+    expect(tooOpaque.opacity).toBe(TOUCH_MAX_OPACITY);
+
+    const flipped = flipTouchLayoutHorizontal(DEFAULT_TOUCH_LAYOUT);
+    expect(flipped.move.xPct).toBe(100 - DEFAULT_TOUCH_LAYOUT.move.xPct);
+    expect(flipped.combat.xPct).toBe(100 - DEFAULT_TOUCH_LAYOUT.combat.xPct);
+    expect(flipped.utility.xPct).toBe(DEFAULT_TOUCH_LAYOUT.utility.xPct);
+    expect(DEFAULT_TOUCH_LAYOUT.move.xPct).toBe(12); // unchanged
+
+    for (const preset of Object.values(TOUCH_LAYOUT_PRESETS)) {
+      expect(sanitizeTouchLayout(preset)).toEqual({ ...preset, buttonOffsets: {} });
+    }
+  });
+
+  it('sanitizes and mirrors individual per-button offsets across combat skills', () => {
+    const offsets = sanitizeButtonOffsets({
+      skill1: { x: 999, y: -999, scale: 2.5 },
+      ultimate: { x: -42, y: 18, scale: 1.15 },
+      slash: { x: 0, y: 0, scale: 1 }, // identity entry omitted
+      unknown: { x: 10, y: 10, scale: 1 },
+    });
+    expect(offsets.skill1).toEqual({
+      x: TOUCH_BUTTON_MAX_OFFSET,
+      y: -TOUCH_BUTTON_MAX_OFFSET,
+      scale: TOUCH_MAX_SCALE,
+    });
+    expect(offsets.ultimate).toEqual({ x: -42, y: 18, scale: 1.15 });
+    expect(offsets.slash).toBeUndefined();
+
+    const flipped = flipTouchLayoutHorizontal({
+      ...DEFAULT_TOUCH_LAYOUT,
+      buttonOffsets: offsets,
+    });
+    expect(flipped.buttonOffsets?.ultimate).toEqual({ x: 42, y: 18, scale: 1.15 });
+    expect(flipped.buttonOffsets?.skill1?.x).toBe(-TOUCH_BUTTON_MAX_OFFSET);
+  });
+
+  it('maps all 5 painted skill icon slots for every hero', () => {
+    for (const hero of HEROES) {
+      const slots = buildHeroControls(hero, DEFAULT_KEYBINDINGS)
+        .map((c) => c.iconSlot)
+        .filter(Boolean);
+      expect(slots).toEqual(['basic', 'skill1', 'skill2', 'skill3', 'ult']);
+    }
+  });
+});

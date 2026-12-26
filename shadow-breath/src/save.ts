@@ -1,5 +1,16 @@
 import { SAVE_KEY } from './game/config';
 import { DEFAULT_AUDIO_SETTINGS, sanitizeAudioSettings } from './game/audioSettings';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  sanitizeGraphicsSettings,
+} from './game/graphicsSettings';
+import {
+  DEFAULT_TOUCH_LAYOUT,
+  cloneTouchLayout,
+  sanitizeTouchLayout,
+  sanitizeTouchOverlay,
+} from './game/controls';
+import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { SaveData } from './game/types';
 
@@ -12,7 +23,13 @@ export const DEFAULT_SAVE: SaveData = {
   mode: 'story',
   muted: false,
   audio: { ...DEFAULT_AUDIO_SETTINGS },
+  graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
   keybindings: { ...DEFAULT_KEYBINDINGS },
+  touchOverlay: 'auto',
+  showTouchKeyHints: true,
+  touchLayout: cloneTouchLayout(DEFAULT_TOUCH_LAYOUT),
+  difficulty: 'easy',
+  chapterStars: emptyChapterStars(),
 };
 
 function nonNegativeNumber(value: unknown): number {
@@ -21,7 +38,13 @@ function nonNegativeNumber(value: unknown): number {
 
 export function loadSave(): SaveData {
   if (typeof localStorage === 'undefined') {
-    return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
+    return {
+      ...DEFAULT_SAVE,
+      audio: { ...DEFAULT_AUDIO_SETTINGS },
+      graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
+      keybindings: { ...DEFAULT_KEYBINDINGS },
+      chapterStars: emptyChapterStars(),
+    };
   }
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') as Partial<SaveData>;
@@ -34,6 +57,10 @@ export function loadSave(): SaveData {
         ? raw.char
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
+    const graphics = sanitizeGraphicsSettings(raw.graphics, true);
+    const chapterStars = sanitizeChapterStars(raw.chapterStars);
+    const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
+    const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';
     return {
       version: 1,
       best: nonNegativeNumber(raw.best),
@@ -43,10 +70,22 @@ export function loadSave(): SaveData {
       mode: raw.mode === 'survival' ? 'survival' : 'story',
       muted: audio.muted,
       audio,
+      graphics,
       keybindings: sanitizeKeybindings(raw.keybindings),
+      touchOverlay: sanitizeTouchOverlay(raw.touchOverlay),
+      showTouchKeyHints: raw.showTouchKeyHints !== false,
+      touchLayout: sanitizeTouchLayout(raw.touchLayout),
+      difficulty,
+      chapterStars,
     };
   } catch {
-    return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
+    return {
+      ...DEFAULT_SAVE,
+      audio: { ...DEFAULT_AUDIO_SETTINGS },
+      graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
+      keybindings: { ...DEFAULT_KEYBINDINGS },
+      chapterStars: emptyChapterStars(),
+    };
   }
 }
 
@@ -63,5 +102,10 @@ export function resetSave(): SaveData {
   if (typeof localStorage !== 'undefined') {
     try { localStorage.removeItem(SAVE_KEY); } catch { /* safe fallback */ }
   }
-  return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
+  return {
+    ...DEFAULT_SAVE,
+    audio: { ...DEFAULT_AUDIO_SETTINGS },
+    keybindings: { ...DEFAULT_KEYBINDINGS },
+    chapterStars: emptyChapterStars(),
+  };
 }

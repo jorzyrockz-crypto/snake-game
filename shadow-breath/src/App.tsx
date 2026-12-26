@@ -2,13 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
+import type { GraphicsSettings } from './game/graphicsSettings';
 import { BattleScreen } from './components/BattleScreen';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
+import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary } from './game/assets';
+import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
+import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
+import { TouchControls } from './components/TouchControls';
+import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
@@ -19,6 +25,10 @@ export default function App() {
   const [loadProgress, setLoadProgress] = useState(0);
   const [bossMusic, setBossMusic] = useState<{ active: boolean; phase: 1 | 2 }>({ active: false, phase: 1 });
   const [previewMusicScene, setPreviewMusicScene] = useState<MusicScene | null>(null);
+  const [selectedChapter, setSelectedChapter] = useState<number>(1);
+  const [editingTouchLayout, setEditingTouchLayout] = useState(false);
+  const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
+  const [selectedTouchButton, setSelectedTouchButton] = useState<TouchButtonSlotId | null>(null);
   const assetsRef = useRef<AssetLibrary | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const musicRef = useRef<DungeonMusicEngine | null>(null);
@@ -129,15 +139,57 @@ export default function App() {
     audio.click('toggle');
   }, [audio, updateSave]);
 
+  const selectDifficulty = useCallback((difficulty: DifficultyId) => {
+    setSave((current) => {
+      if (!isDifficultyUnlocked(current.chapterStars, difficulty)) return current;
+      const next = { ...current, difficulty };
+      persistSave(next);
+      return next;
+    });
+    audio.click('toggle');
+  }, [audio]);
+
+  const handleStoryChapterClear = useCallback((difficulty: DifficultyId, chapter: number, stars: number): DifficultyId | null => {
+    const { unlocked } = recordChapterStars(save.chapterStars, difficulty, chapter, stars);
+    setSave((current) => {
+      const recorded = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
+      if (!recorded.improved) return current;
+      const next = { ...current, chapterStars: recorded.next };
+      persistSave(next);
+      return next;
+    });
+    return unlocked;
+  }, [save.chapterStars]);
+
   const updateKeybindings = useCallback((keybindings: Keybindings) => {
     updateSave({ keybindings });
   }, [updateSave]);
+
+  const updateTouchOverlay = useCallback((touchOverlay: TouchOverlayMode) => {
+    updateSave({ touchOverlay });
+  }, [updateSave]);
+
+  const updateShowTouchKeyHints = useCallback((showTouchKeyHints: boolean) => {
+    updateSave({ showTouchKeyHints });
+  }, [updateSave]);
+
+  const updateTouchLayout = useCallback((touchLayout: TouchLayoutConfig) => {
+    updateSave({ touchLayout });
+  }, [updateSave]);
+
+  const openTouchLayoutEditor = useCallback(() => {
+    setEditingTouchLayout(true);
+  }, []);
 
   const updateAudioSettings = useCallback((nextAudio: AudioSettings) => {
     audio.applySettings(nextAudio);
     music.applySettings(nextAudio);
     updateSave({ audio: nextAudio, muted: nextAudio.muted });
   }, [audio, music, updateSave]);
+
+  const updateGraphicsSettings = useCallback((nextGraphics: GraphicsSettings) => {
+    updateSave({ graphics: nextGraphics });
+  }, [updateSave]);
 
   const toggleMute = useCallback(() => {
     setSave((current) => {
@@ -194,7 +246,10 @@ export default function App() {
     setScreen('title');
   }, [audio]);
 
-  const start = useCallback(() => {
+  const start = useCallback((chapter?: number) => {
+    if (typeof chapter === 'number' && Number.isFinite(chapter)) {
+      setSelectedChapter(Math.max(1, Math.min(6, Math.floor(chapter))));
+    }
     audio.startHunt();
     setScreen('battle');
   }, [audio]);
@@ -233,54 +288,146 @@ export default function App() {
             onSurvival={() => openMenu('survival')}
             onToggleMute={toggleMute}
             onChangeAudio={updateAudioSettings}
+            onChangeGraphics={updateGraphicsSettings}
             onPreviewSfx={(kind) => audio.previewSfx(kind)}
             activePreviewScene={previewMusicScene}
             onPreviewScene={setPreviewMusicScene}
             onChangeKeybindings={updateKeybindings}
+            onChangeTouchOverlay={updateTouchOverlay}
+            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
+            onEditTouchLayout={openTouchLayoutEditor}
             onCredits={() => setScreen('credits')}
           />
         ) : screen === 'menu' ? (
           <MainMenu
             save={save}
+            selectedChapter={selectedChapter}
             assets={assets}
             audio={audio}
             muted={save.muted}
             onToggleMute={toggleMute}
             onChangeKeybindings={updateKeybindings}
+            onChangeTouchOverlay={updateTouchOverlay}
+            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
+            onEditTouchLayout={openTouchLayoutEditor}
             onBackHome={goHome}
             onSelectChar={selectChar}
             onSelectMode={selectMode}
+            onSelectDifficulty={selectDifficulty}
+            onSelectChapter={setSelectedChapter}
             onStart={start}
             onResetSave={reset}
           />
         ) : screen === 'credits' ? (
-          <section className="credits-screen">
-            <div className="title-eyebrow">THE MAKING OF THE FRONTIER</div>
-            <h1>Credits</h1>
-            <p>Shadow Breath: Demon Hunter</p>
-            <p>Created as an original indie game project.</p>
-            <button className="title-primary" type="button" onClick={() => setScreen('title')}>BACK TO TITLE</button>
+          <section className="credits-screen credits-editorial">
+            <TitleBackdropParticles mode={save.graphics.ambientParticles} />
+            <div className="credits-editorial-inner">
+              <div className="credits-kicker">The Making of the Frontier</div>
+              <h1>Credits</h1>
+              <p className="credits-subtitle">Shadow Breath: Demon Hunter</p>
+
+              <dl className="credits-list">
+                <div className="credits-row">
+                  <dt>Project</dt>
+                  <dd>Original Indie Action RPG</dd>
+                </div>
+                <div className="credits-row">
+                  <dt>Roster &amp; Realms</dt>
+                  <dd>5 Hunters · 6 Chapters · Endless Survival</dd>
+                </div>
+                <div className="credits-row">
+                  <dt>Art &amp; Motion</dt>
+                  <dd>Sprite atlases, animated backdrops &amp; VFX</dd>
+                </div>
+                <div className="credits-row">
+                  <dt>Sound &amp; Score</dt>
+                  <dd>Dynamic 5-scene BGM &amp; 30 skill audio cues</dd>
+                </div>
+              </dl>
+
+              <p className="credits-note">
+                Thank you for stepping into the night and hunting with us.
+              </p>
+
+              <button
+                className="credits-back-link"
+                type="button"
+                data-sfx="toggle"
+                onClick={() => setScreen('title')}
+              >
+                ← Back to Title
+              </button>
+            </div>
           </section>
         ) : (
           <BattleScreen
             char={save.char}
             mode={save.mode}
+            difficulty={save.difficulty}
+            initialChapter={selectedChapter}
             assets={assets}
             audio={audio}
             muted={save.muted}
             audioSettings={save.audio}
             onChangeAudio={updateAudioSettings}
+            graphicsSettings={save.graphics}
+            onChangeGraphics={updateGraphicsSettings}
             keybindings={save.keybindings}
             onChangeKeybindings={updateKeybindings}
+            touchOverlay={save.touchOverlay}
+            onChangeTouchOverlay={updateTouchOverlay}
+            showTouchKeyHints={save.showTouchKeyHints}
+            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
+            touchLayout={save.touchLayout}
+            onChangeTouchLayout={updateTouchLayout}
+            onEditTouchLayout={openTouchLayoutEditor}
             survivalBestScore={save.survivalBestScore}
             survivalBestWave={save.survivalBestWave}
             onToggleMute={toggleMute}
             onExit={exit}
             onRunEnd={runEnded}
+            onStoryChapterClear={handleStoryChapterClear}
             onBossMusicChange={handleBossMusicChange}
           />
         )}
       </main>
+      {editingTouchLayout && (
+        <div
+          className="battle-screen show-touch-overlay touch-layout-preview-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Customize touch controls layout"
+        >
+          <div className="touch-preview-backdrop" />
+          <div className="touch-preview-stage">
+            <TouchLayoutEditorBar
+              layout={save.touchLayout}
+              selectedCluster={selectedTouchCluster}
+              onSelectCluster={setSelectedTouchCluster}
+              selectedButton={selectedTouchButton}
+              onSelectButton={setSelectedTouchButton}
+              onChangeLayout={updateTouchLayout}
+              onDone={() => {
+                setSelectedTouchButton(null);
+                setEditingTouchLayout(false);
+              }}
+            />
+            <TouchControls
+              char={save.char}
+              active
+              editing
+              keybindings={save.keybindings}
+              showKeyHints={save.showTouchKeyHints}
+              layout={save.touchLayout}
+              selectedCluster={selectedTouchCluster}
+              onSelectCluster={setSelectedTouchCluster}
+              selectedButton={selectedTouchButton}
+              onSelectButton={setSelectedTouchButton}
+              onChangeLayout={updateTouchLayout}
+            />
+          </div>
+        </div>
+      )}
       <LandscapeGate />
     </div>
   );

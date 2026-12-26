@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DIFFICULTY_CONFIG,
+  emptyChapterStars,
+  isDifficultyUnlocked,
+  recordChapterStars,
+  sanitizeChapterStars,
+  sanitizeDifficulty,
+  threeStarCountFor,
+  totalPreBossKills,
+  wavePlanFor,
+} from './difficulty';
+import { createGameState, hudForState, spawnEnemy, updateGame } from './simulation';
+import type { InputState } from './types';
+
+const IDLE: InputState = { left: false, right: false, up: false, down: false };
+
+describe('difficulty & pre-boss wave plan', () => {
+  it('scales pre-boss wave counts and kill totals from Easy -> Normal -> Hell', () => {
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const easy = wavePlanFor('story', ch, 'easy');
+      const normal = wavePlanFor('story', ch, 'normal');
+      const hell = wavePlanFor('story', ch, 'hell');
+      expect(totalPreBossKills(easy)).toBeLessThan(totalPreBossKills(normal));
+      expect(totalPreBossKills(normal)).toBeLessThan(totalPreBossKills(hell));
+      expect(easy.length).toBeLessThanOrEqual(normal.length);
+      expect(normal.length).toBeLessThanOrEqual(hell.length);
+    }
+    expect(wavePlanFor('survival', 1, 'easy').length).toBe(2);
+    expect(wavePlanFor('survival', 1, 'normal').length).toBe(3);
+    expect(wavePlanFor('survival', 1, 'hell').length).toBe(4);
+    expect(totalPreBossKills(wavePlanFor('survival', 4, 'normal'))).toBeGreaterThan(
+      totalPreBossKills(wavePlanFor('survival', 1, 'normal')),
+    );
+  });
+
+  it('requires 3 stars on all 6 Story chapters to unlock Normal and Hell', () => {
+    let map = emptyChapterStars();
+    expect(isDifficultyUnlocked(map, 'easy')).toBe(true);
+    expect(isDifficultyUnlocked(map, 'normal')).toBe(false);
+    expect(isDifficultyUnlocked(map, 'hell')).toBe(false);
+
+    // 3★ on chapters 1–5 and 2★ on chapter 6 must keep Normal locked
+    for (let ch = 1; ch <= 5; ch += 1) map = recordChapterStars(map, 'easy', ch, 3).next;
+    map = recordChapterStars(map, 'easy', 6, 2).next;
+    expect(threeStarCountFor(map, 'easy')).toBe(5);
+    expect(isDifficultyUnlocked(map, 'normal')).toBe(false);
+
+    // Reaching 3★ on chapter 6 unlocks Normal (while Hell stays locked)
+    const unlockNormal = recordChapterStars(map, 'easy', 6, 3);
+    map = unlockNormal.next;
+    expect(unlockNormal.unlocked).toBe('normal');
+    expect(unlockNormal.improved).toBe(true);
+    expect(isDifficultyUnlocked(map, 'normal')).toBe(true);
+    expect(isDifficultyUnlocked(map, 'hell')).toBe(false);
+
+    // Recording a lower score later must never downgrade 3★
+    const downgrade = recordChapterStars(map, 'easy', 6, 1);
+    map = downgrade.next;
+    expect(downgrade.improved).toBe(false);
+    expect(map.easy[6]).toBe(3);
+    expect(isDifficultyUnlocked(map, 'normal')).toBe(true);
+
+    // 3★ on all 6 Normal chapters unlocks Hell
+    let lastUnlocked: string | null = null;
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const res = recordChapterStars(map, 'normal', ch, 3);
+      map = res.next;
+      if (res.unlocked) lastUnlocked = res.unlocked;
+    }
+    expect(lastUnlocked).toBe('hell');
+    expect(isDifficultyUnlocked(map, 'hell')).toBe(true);
+  });
+
+  it('sanitizes legacy or tampered save difficulty values', () => {
+    const empty = sanitizeChapterStars(undefined);
+    expect(sanitizeDifficulty('unknown')).toBe('easy');
+    expect(isDifficultyUnlocked(empty, sanitizeDifficulty('hell'))).toBe(false);
+    expect(isDifficultyUnlocked(empty, sanitizeDifficulty('normal'))).toBe(false);
+
+    let unlockedNormal = emptyChapterStars();
+    for (let ch = 1; ch <= 6; ch += 1) unlockedNormal = recordChapterStars(unlockedNormal, 'easy', ch, 3).next;
+    expect(isDifficultyUnlocked(unlockedNormal, 'normal')).toBe(true);
+    expect(isDifficultyUnlocked(unlockedNormal, 'hell')).toBe(false);
+  });
+
+  it('scales spawned enemy HP and damage by difficulty multiplier', () => {
+    const easy = createGameState('yuki', 'story', 'easy', true);
+    const normal = createGameState('yuki', 'story', 'normal', true);
+    const hell = createGameState('yuki', 'story', 'hell', true);
+    const eMob = spawnEnemy(easy);
+    const nMob = spawnEnemy(normal);
+    const hMob = spawnEnemy(hell);
+
+    expect(eMob.maxHp).toBeLessThan(nMob.maxHp);
+    expect(hMob.maxHp).toBeGreaterThan(nMob.maxHp);
+    expect(DIFFICULTY_CONFIG.easy.enemyHpMul).toBe(0.8);
+    expect(DIFFICULTY_CONFIG.hell.enemyHpMul).toBe(1.3);
+  });
+
+  it('enforces hard-clear pre-boss waves and triggers Boss Intro after the final wave', () => {
+    const state = createGameState('yuki', 'story', 'easy', true);
+    state.player.inv = 999; // keep player alive while advancing ticks
+    const plan = wavePlanFor('story', 1, 'easy'); // [6, 8]
+    expect(plan.length).toBe(2);
+
+    // Exhaust Wave 1 quota — Wave 2 must NOT start while a mob is still alive
+    for (let i = 0; i < plan[0]; i += 1) spawnEnemy(state);
+    expect(state.stageWaveSpawned).toBe(plan[0]);
+    state.spawnIn = 0;
+    updateGame(state, 0.05, IDLE);
+    expect(state.stageWaveIndex).toBe(0);
+    expect(state.enemies.filter((e) => !e.dead).length).toBe(plan[0]);
+
+    // Kill all Wave 1 enemies -> triggers breather -> advances to Wave 2 with chime seq
+    for (const enemy of state.enemies) {
+      enemy.dead = true;
+      enemy.hp = 0;
+    }
+    state.stageWaveKilled = plan[0];
+    for (let i = 0; i < 40; i += 1) updateGame(state, 0.04, IDLE);
+    expect(state.stageWaveIndex).toBe(1);
+    expect(state.waveBannerSeq).toBeGreaterThanOrEqual(1);
+    expect(state.bossSpawned).toBe(false);
+
+    // Exhaust & hard-clear final Wave 2 -> launches 3-act Boss Intro
+    state.enemies = [];
+    for (let i = 0; i < plan[1]; i += 1) spawnEnemy(state);
+    for (const enemy of state.enemies) {
+      enemy.dead = true;
+      enemy.hp = 0;
+    }
+    state.stageWaveKilled = plan[1];
+    for (let i = 0; i < 40; i += 1) updateGame(state, 0.04, IDLE);
+    expect(state.bossSpawned).toBe(true);
+    expect(state.bossIntro).not.toBeNull();
+    expect(hudForState(state).bossSpawned).toBe(true);
+  });
+});

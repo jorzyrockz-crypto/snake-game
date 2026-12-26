@@ -12,6 +12,7 @@ import {
   BACKGROUNDS,
   SURVIVAL_BACKGROUNDS,
   BOSS_ATLASES,
+  BOSS_DEATH_SPRITES,
   BOSS_MINION_ROSTER,
   DEMON_ATLASES,
   MINION_ATLASES,
@@ -26,6 +27,7 @@ import type { BossId, CharacterId } from './types';
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'boss-2-asura-atlas.webp': 'remodel1',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
+  'boss-3-dragon-oni-death.webp': 'kneel1',
   'boss-4-demon-god-atlas.webp': 'remodel1',
   'boss-6-arachnid-atlas.webp': 'remodel1',
 };
@@ -143,6 +145,8 @@ export class AssetLibrary {
 
       const bossAtlas = BOSS_ATLASES[bossId];
       if (bossAtlas) wave.push(register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height));
+      const deathSprite = BOSS_DEATH_SPRITES[bossId];
+      if (deathSprite) wave.push(register(deathSprite.asset, deathSprite.file, deathSprite.width, deathSprite.height));
       for (const skillAtlas of bossSkillAtlases(bossId)) {
         wave.push(register(skillAtlas.asset, skillAtlas.file, skillAtlas.width, skillAtlas.height));
       }

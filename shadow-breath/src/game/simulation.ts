@@ -1,4 +1,10 @@
 import {
+  BOSS_DEATH_DURATION,
+  BOSS_DEATH_SPRITES,
+  BOSS_INTRO_ARRIVE_AT,
+  BOSS_INTRO_DURATION,
+  BOSS_INTRO_FIGHT_AT,
+  BOSS_INTRO_SPECS,
   CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   bossForStage,
@@ -7,6 +13,12 @@ import {
   pickMinionForStage,
   ENEMIES,
   GAME_WIDTH,
+  ASURA_BOSS_SIZE,
+  DRAGON_ONI_BOSS_SIZE,
+  DEMON_GOD_BOSS_SIZE,
+  KITSUNE_BOSS_SIZE,
+  ARACHNID_BOSS_SIZE,
+  SAMURAI_BOSS_SIZE,
   GLACIAL_NOVA,
   LUMI_ARROW_VFX_FRAMES,
   SOLAR_INFERNO,
@@ -66,6 +78,7 @@ import {
   survivalArenaNameFor,
 } from './config';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
+import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor, type DifficultyId } from './difficulty';
 import { clamp, randomBetween } from './random';
 import type {
   BossAttackState,
@@ -112,8 +125,15 @@ function freshRunStats(): RunStats {
   };
 }
 
-export function createGameState(char: CharacterId, mode: GameMode): GameState {
+export function createGameState(
+  char: CharacterId,
+  mode: GameMode,
+  difficulty: DifficultyId = 'normal',
+  hardWaveMode = false,
+  initialChapter = 1,
+): GameState {
   const character = CHARACTERS[char];
+  const startChapter = mode === 'story' ? Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(initialChapter || 1))) : 1;
   // Bonded-pet passives: Pebble's Mossy Bulwark (+8% Max HP for Theo),
   // Grimm's Nightstalker's Guile (+6% speed for Vexa; crit lands in damageEnemy).
   const petCfg = char === 'theo' ? PET_CONFIGS.pebble : char === 'vexa' ? PET_CONFIGS.grimm : undefined;
@@ -127,7 +147,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     kills: 0,
     score: 0,
     stats: freshRunStats(),
-    chapter: 1,
+    chapter: startChapter,
     wave: 1,
     enemies: [],
     effects: [],
@@ -140,11 +160,18 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     nextEnemyId: 1,
     bossSpawned: false,
     bossDefeated: false,
+    difficulty,
+    stageWaveIndex: 0,
+    stageWaveSpawned: 0,
+    stageWaveKilled: 0,
+    waveClearHold: 0,
+    waveBannerSeq: 0,
+    hardWaveMode,
     shake: 0,
     hitStop: 0,
-    banner: mode === 'story' ? 'Chapter 1' : 'Wave 1',
+    banner: mode === 'story' ? `Chapter ${startChapter}` : 'Wave 1',
     bannerSub: mode === 'story'
-      ? `${stageContentFor(1).name} · Survive the hunt.`
+      ? `${stageContentFor(startChapter).name} · Survive the hunt.`
       : `${survivalArenaNameFor(1)} · How long can you hold the line?`,
     bannerTime: 2.2,
     over: false,
@@ -250,6 +277,16 @@ export function bossTriggerForState(state: GameState): number {
 
 export function hudForState(state: GameState): HudSnapshot {
   const character = CHARACTERS[state.char];
+  const stage = stageForState(state);
+  const difficulty = state.difficulty ?? 'normal';
+  const plan = wavePlanFor(state.mode, stage, difficulty);
+  const waveIndex = Math.min(plan.length - 1, state.stageWaveIndex ?? 0);
+  const waveGoal = plan[waveIndex] ?? 1;
+  const waveKills = state.bossSpawned
+    ? waveGoal
+    : state.hardWaveMode
+      ? Math.min(waveGoal, state.stageWaveKilled ?? 0)
+      : Math.min(waveGoal, Math.max(0, state.kills - (stage <= 1 ? 0 : goalFor(state.mode, stage - 1))));
   return {
     char: state.char,
     mode: state.mode,
@@ -284,9 +321,15 @@ export function hudForState(state: GameState): HudSnapshot {
       hallOfMirrors: state.player.hallOfMirrorsCd,
     },
     kills: state.kills,
-    goal: goalForState(state),
+    goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
     score: state.score,
     elapsed: state.elapsed,
+    difficulty,
+    waveIndex,
+    totalWaves: plan.length,
+    waveKills,
+    waveGoal,
+    bossSpawned: state.bossSpawned,
   };
 }
 
@@ -624,8 +667,59 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.kind === 'boss') {
     state.bossHazards = [];
     state.bossDefeated = true;
+    const bossId = enemy.bossId ?? 'overlord';
+    const size = bossId === 'samurai' ? SAMURAI_BOSS_SIZE
+      : bossId === 'inferno' ? ASURA_BOSS_SIZE
+      : bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE
+      : bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE
+      : bossId === 'kitsune' ? KITSUNE_BOSS_SIZE
+      : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
+      : ENEMIES.boss.size;
+    const rawFacing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
+    const facing: 1 | -1 = rawFacing < 0 ? -1 : 1;
+    const deathSpec = BOSS_DEATH_SPRITES[bossId];
+    const bossNames: Record<typeof bossId, string> = {
+      samurai: 'Oni Lord',
+      inferno: 'Asura',
+      dragononi: 'Dragon-Oni',
+      demongod: 'Demon God',
+      kitsune: 'Kitsune',
+      arachnid: 'Arachnid',
+      overlord: 'Demon Overlord',
+    };
+    // Freeze the player safely and sweep away stray minions so the boss death
+    // scene plays cleanly without unfair hits or clutter.
+    state.player.inv = Math.max(state.player.inv, BOSS_DEATH_DURATION + 0.6);
+    state.player.webSnareTimer = 0;
+    for (const other of state.enemies) {
+      if (other !== enemy && !other.dead) {
+        other.dead = true;
+        if (other.minionId) pushMinionVfx(state, other, MINION_CONFIGS[other.minionId].defeatVfxRow, 0.48);
+        burst(state, other.x, groundY(other.lane) - 36, deathSpec.primaryColor, 6, 85);
+      }
+    }
+    state.bossDeath = {
+      bossId,
+      name: bossNames[bossId],
+      x: enemy.x,
+      lane: enemy.lane,
+      facing,
+      size,
+      timer: 0,
+      duration: BOSS_DEATH_DURATION,
+      phase: 'impact',
+      fallTriggered: false,
+      shatterTriggered: false,
+    };
+    state.shake = Math.max(state.shake, 26);
+    state.hitStop = Math.max(state.hitStop, 0.26);
+    burst(state, enemy.x, groundY(enemy.lane) - size * 0.45, deathSpec.primaryColor, 26, 210);
+    burst(state, enemy.x, groundY(enemy.lane) - size * 0.45, deathSpec.secondaryColor, 18, 170);
   } else if (enemy.minionId) {
     pushMinionVfx(state, enemy, MINION_CONFIGS[enemy.minionId].defeatVfxRow, 0.48);
+  }
+  if (state.hardWaveMode && !state.bossSpawned && enemy.kind !== 'boss') {
+    state.stageWaveKilled = (state.stageWaveKilled ?? 0) + 1;
   }
   state.kills += 1;
   if (enemy.kind === 'boss') state.stats.bossesSlain += 1;
@@ -4423,10 +4517,25 @@ function updateBossHazards(state: GameState, dt: number): void {
   state.bossHazards = state.bossHazards.filter((hazard) => hazard.time < hazard.delay + hazard.duration);
 }
 
-export function spawnEnemy(state: GameState): EnemyStateData {
+export function skipBossIntro(state: GameState): boolean {
+  const intro = state.bossIntro;
+  if (!intro || intro.timer < BOSS_INTRO_ARRIVE_AT) return false;
+  state.bossIntro = null;
+  state.player.inv = Math.max(state.player.inv, 0.55);
+  return true;
+}
+
+export function spawnEnemy(
+  state: GameState,
+  options?: { cinematicIntro?: boolean; forceBoss?: boolean },
+): EnemyStateData {
   const stage = stageForState(state);
   let kind: EnemyKind = 'demon';
-  const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  const bossDue = options?.forceBoss
+    ? !state.bossSpawned
+    : state.hardWaveMode
+      ? false
+      : !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (bossDue) {
     kind = 'boss';
     state.bossSpawned = true;
@@ -4479,6 +4588,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     dead: false,
   };
   const survivalBossScale = state.mode === 'survival' ? 1 + Math.floor((stage - 1) / 6) * 0.25 : 1;
+  const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
   if (kind === 'boss' && (isStage1Tuned(state) || (state.mode === 'survival' && bossId === 'samurai'))) {
     const hp = Math.round(STAGE_1_TUNING.bossHp * survivalBossScale);
     enemy.hp = hp;
@@ -4552,8 +4662,73 @@ export function spawnEnemy(state: GameState): EnemyStateData {
       enemy.maxHp = hp;
     }
   }
+  // Apply difficulty scaling uniformly across all enemies & bosses
+  if (kind === 'boss') {
+    if (diffCfg.bossHpMul !== 1) {
+      const scaled = Math.max(1, Math.round(enemy.maxHp * diffCfg.bossHpMul));
+      enemy.hp = scaled;
+      enemy.maxHp = scaled;
+    }
+  } else if (diffCfg.enemyHpMul !== 1) {
+    const scaled = Math.max(1, Math.round(enemy.maxHp * diffCfg.enemyHpMul));
+    enemy.hp = scaled;
+    enemy.maxHp = scaled;
+  }
+  if (diffCfg.enemyDmgMul !== 1) {
+    enemy.damage = Math.max(1, Math.round(enemy.damage * diffCfg.enemyDmgMul));
+  }
+  if (state.hardWaveMode && kind !== 'boss' && !state.bossSpawned) {
+    state.stageWaveSpawned = (state.stageWaveSpawned ?? 0) + 1;
+  }
   state.nextEnemyId += 1;
   state.enemies.push(enemy);
+  if (kind === 'boss' && bossId && options?.cinematicIntro) {
+    const content = stageContentFor(stage);
+    const bossSize = bossId === 'samurai' ? SAMURAI_BOSS_SIZE
+      : bossId === 'inferno' ? ASURA_BOSS_SIZE
+      : bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE
+      : bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE
+      : bossId === 'kitsune' ? KITSUNE_BOSS_SIZE
+      : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
+      : ENEMIES.boss.size;
+    // Stage the boss cleanly on the center-right arena sigil facing the hunter
+    enemy.x = 730;
+    enemy.lane = 1;
+    enemy.attackCd = 0.75;
+    // Sweep away stray minions & hazards so the reveal is clean and fair
+    state.bossHazards = [];
+    for (const other of state.enemies) {
+      if (other !== enemy && !other.dead) {
+        other.dead = true;
+        if (other.minionId) pushMinionVfx(state, other, MINION_CONFIGS[other.minionId].defeatVfxRow, 0.42);
+      }
+    }
+    state.enemies = state.enemies.filter((e) => !e.dead);
+    state.player.inv = Math.max(state.player.inv, BOSS_INTRO_DURATION + 0.5);
+    state.player.webSnareTimer = 0;
+    state.player.attack = null;
+    state.player.queued = false;
+    if (state.player.x > 460) {
+      state.player.x = 340;
+      state.player.facing = 1;
+    }
+    state.bannerTime = 0;
+    state.shake = Math.max(state.shake, 10);
+    state.bossIntro = {
+      bossId,
+      title: (content.bossTitle ?? 'DEMON BOSS').toUpperCase(),
+      threat: content.bossThreat ?? 'Stand ready.',
+      label: state.mode === 'story' ? `CHAPTER ${stage} · BOSS` : `WAVE ${stage} · BOSS`,
+      x: enemy.x,
+      lane: enemy.lane,
+      size: bossSize,
+      timer: 0,
+      duration: BOSS_INTRO_DURATION,
+      phase: 'omen',
+      arriveTriggered: false,
+      fightTriggered: false,
+    };
+  }
   return enemy;
 }
 
@@ -4786,15 +4961,21 @@ function updateEnemies(state: GameState, dt: number): void {
 
 function checkProgress(state: GameState): void {
   if (state.over) return;
-  if (isStage1Tuned(state)) {
-    // SB_Stage1 §3: in Story Stage 1 the quota is only the boss's summoning
-    // condition. Once he has spawned, killing him clears the stage outright —
-    // no straggler hunt back up to the quota.
+  // Hold Stage Clear / Victory / next Survival wave until the cinematic boss death finishes.
+  if (state.bossDeath && state.bossDeath.timer < state.bossDeath.duration) return;
+  if (state.bossDefeated) {
+    // Once a stage's boss falls (and its 3.95s death scene completes), clear the
+    // stage immediately in every chapter/wave — never softlock waiting on quota kills
+    // after killEnemy() already swept the remaining minions.
+  } else if (isStage1Tuned(state)) {
     if (!state.bossSpawned && state.kills >= bossTriggerForState(state)) {
       state.spawnIn = 0;
-      return;
     }
-    if (!state.bossDefeated) return;
+    return;
+  } else if (state.hardWaveMode) {
+    // In live hard-clear wave mode, stages strictly clear after defeating the boss
+    // (never early from kill counts alone).
+    return;
   } else {
     if (state.kills < goalForState(state)) return;
     const livingBoss = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
@@ -4806,6 +4987,7 @@ function checkProgress(state: GameState): void {
       return;
     }
   }
+  state.bossDeath = null;
   if (state.mode === 'story' && state.chapter >= STORY_CHAPTERS) {
     state.bossHazards = [];
     finishRun(state, true);
@@ -4818,8 +5000,14 @@ function checkProgress(state: GameState): void {
     state.score += waveBonus;
     state.wave += 1;
     state.bossHazards = [];
+    state.minionVfxBursts = [];
+    state.bossIntro = null;
     state.bossSpawned = false;
     state.bossDefeated = false;
+    state.stageWaveIndex = 0;
+    state.stageWaveSpawned = 0;
+    state.stageWaveKilled = 0;
+    state.waveClearHold = 0;
     state.spawnIn = 1.6;
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + 30);
     state.player.webSnareTimer = 0;
@@ -4861,6 +5049,12 @@ export function advanceStage(state: GameState): void {
   state.paused = false;
   state.bossSpawned = false;
   state.bossDefeated = false;
+  state.bossIntro = null;
+  state.bossDeath = null;
+  state.stageWaveIndex = 0;
+  state.stageWaveSpawned = 0;
+  state.stageWaveKilled = 0;
+  state.waveClearHold = 0;
   state.spawnIn = 0.8;
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
   state.player.x = 220;
@@ -4891,6 +5085,12 @@ export function restartStage(state: GameState): void {
   state.minionVfxBursts = [];
   state.bossSpawned = false;
   state.bossDefeated = false;
+  state.bossIntro = null;
+  state.bossDeath = null;
+  state.stageWaveIndex = 0;
+  state.stageWaveSpawned = 0;
+  state.stageWaveKilled = 0;
+  state.waveClearHold = 0;
   state.stageCleared = false;
   state.over = false;
   state.victory = false;
@@ -5075,6 +5275,96 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
 
+  // Dedicated cinematic boss death sequence (3.95s):
+  // Act 1 (0.00–0.55s) Impact -> Act 2 (0.55–2.35s) Kneeling Hold -> Act 3 (2.35–3.95s) Dissolve
+  if (state.bossDeath) {
+    const bd = state.bossDeath;
+    const spec = BOSS_DEATH_SPRITES[bd.bossId];
+    bd.timer += step;
+    if (bd.timer < 0.55) bd.phase = 'impact';
+    else if (bd.timer < 2.35) bd.phase = 'fall';
+    else bd.phase = 'dissolve';
+
+    if (!bd.fallTriggered && bd.timer >= 0.55) {
+      bd.fallTriggered = true;
+      state.shake = Math.max(state.shake, 18);
+      burst(state, bd.x, groundY(bd.lane) - 18, spec.primaryColor, 20, 155);
+      burst(state, bd.x, groundY(bd.lane) - 12, '#d6d3d1', 16, 115);
+    }
+    if (!bd.shatterTriggered && bd.timer >= 2.35) {
+      bd.shatterTriggered = true;
+      state.shake = Math.max(state.shake, 24);
+      burst(state, bd.x, groundY(bd.lane) - bd.size * 0.42, spec.primaryColor, 34, 235);
+      burst(state, bd.x, groundY(bd.lane) - bd.size * 0.42, spec.secondaryColor, 26, 205);
+    }
+    // Gentle rising element embers drifting off the kneeling/dissolving sprite
+    if (Math.random() < (bd.phase === 'dissolve' ? 0.92 : 0.48)) {
+      const spreadX = (Math.random() - 0.5) * bd.size * 0.7;
+      const startY = groundY(bd.lane) - Math.random() * bd.size * 0.78;
+      const pLife = 0.55 + Math.random() * 0.5;
+      state.particles.push({
+        x: bd.x + spreadX,
+        y: startY,
+        vx: (Math.random() - 0.5) * 42,
+        vy: -(48 + Math.random() * 88),
+        life: pLife,
+        max: pLife,
+        size: 2.5 + Math.random() * 3.8,
+        color: Math.random() < 0.45 ? spec.secondaryColor : spec.primaryColor,
+      });
+    }
+    // Keep player smoothly grounded & effects drifting in dramatic slow motion
+    updateEffects(state, step * 0.45);
+    checkProgress(state);
+    return;
+  }
+
+  // Dedicated cinematic boss intro staging sequence (3.10s):
+  // Act 1 (0.00–0.85s) Omen & summoning sigil -> Act 2 (0.85–2.20s) Arrival & Title Card -> Act 3 (2.20–3.10s) FIGHT!
+  if (state.bossIntro) {
+    const bi = state.bossIntro;
+    const spec = BOSS_INTRO_SPECS[bi.bossId];
+    bi.timer += step;
+    if (bi.timer < BOSS_INTRO_ARRIVE_AT) bi.phase = 'omen';
+    else if (bi.timer < BOSS_INTRO_FIGHT_AT) bi.phase = 'arrive';
+    else bi.phase = 'fight';
+
+    if (!bi.arriveTriggered && bi.timer >= BOSS_INTRO_ARRIVE_AT) {
+      bi.arriveTriggered = true;
+      state.shake = Math.max(state.shake, 22);
+      burst(state, bi.x, groundY(bi.lane) - 24, spec.primaryColor, 26, 195);
+      burst(state, bi.x, groundY(bi.lane) - 18, spec.secondaryColor, 18, 165);
+    }
+    if (!bi.fightTriggered && bi.timer >= BOSS_INTRO_FIGHT_AT) {
+      bi.fightTriggered = true;
+      state.shake = Math.max(state.shake, 8);
+    }
+    // Gentle inward-swirling summoning motes during Act 1 omen
+    if (bi.phase === 'omen' && Math.random() < 0.72) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 55 + Math.random() * 85;
+      const px = bi.x + Math.cos(ang) * dist;
+      const py = groundY(bi.lane) - 14 + Math.sin(ang) * (dist * 0.28);
+      const pLife = 0.42 + Math.random() * 0.28;
+      state.particles.push({
+        x: px,
+        y: py,
+        vx: (bi.x - px) * 1.9,
+        vy: -30 - Math.random() * 48,
+        life: pLife,
+        max: pLife,
+        size: 2.2 + Math.random() * 3.0,
+        color: Math.random() < 0.45 ? spec.secondaryColor : spec.primaryColor,
+      });
+    }
+    updateEffects(state, step * 0.7);
+    if (bi.timer >= bi.duration) {
+      state.bossIntro = null;
+      state.player.inv = Math.max(state.player.inv, 0.55);
+    }
+    return;
+  }
+
   updatePlayer(state, step, input);
   updateSkills(state, step);
   updateDecoys(state, step);
@@ -5102,8 +5392,63 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
       ? Math.max(0.45, 1.28 - stage * 0.08)
       : Math.max(0.48, 1.45 - stage * 0.07);
   const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  if (state.hardWaveMode && !state.bossSpawned) {
+    const plan = wavePlanFor(state.mode, stage, state.difficulty ?? 'normal');
+    const waveIdx = Math.min(plan.length - 1, state.stageWaveIndex ?? 0);
+    const waveGoal = plan[waveIdx] ?? 1;
+    const spawned = state.stageWaveSpawned ?? 0;
+    const livingMobs = state.enemies.filter((enemy) => !enemy.dead && enemy.kind !== 'boss').length;
+
+    // Brief breather after hard-clearing a wave before starting the next
+    if ((state.waveClearHold ?? 0) > 0) {
+      state.waveClearHold = Math.max(0, (state.waveClearHold ?? 0) - step);
+      if (state.waveClearHold === 0) {
+        if (waveIdx + 1 < plan.length) {
+          state.stageWaveIndex = waveIdx + 1;
+          state.stageWaveSpawned = 0;
+          state.stageWaveKilled = 0;
+          state.spawnIn = 0.35;
+          state.banner = `Wave ${waveIdx + 2} / ${plan.length}`;
+          state.bannerSub = `${stageContentFor(stage).name} · ${plan[waveIdx + 1]} enemies incoming`;
+          state.bannerTime = 1.9;
+          state.waveBannerSeq = (state.waveBannerSeq ?? 0) + 1;
+        } else {
+          // Final pre-boss wave hard-cleared -> launch cinematic Boss Intro!
+          spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+          state.spawnIn = spawnInterval;
+        }
+      }
+      updateEffects(state, step);
+      return;
+    }
+
+    // Hard-clear gate: stop spawning once wave quota is out, wait until livingMobs === 0
+    if (spawned >= waveGoal) {
+      if (livingMobs === 0) {
+        state.waveClearHold = waveIdx + 1 < plan.length ? 0.95 : 0.7;
+        if (waveIdx + 1 < plan.length) {
+          state.banner = `Wave ${waveIdx + 1} Clear!`;
+          state.bannerSub = 'Prepare for the next assault…';
+          state.bannerTime = 1.1;
+        } else {
+          state.banner = 'All Waves Cleared!';
+          state.bannerSub = 'A deadly presence approaches…';
+          state.bannerTime = 1.0;
+        }
+      }
+      updateEffects(state, step);
+      return;
+    }
+
+    if (state.spawnIn <= 0 && livingMobs < cap) {
+      spawnEnemy(state);
+      state.spawnIn = spawnInterval;
+    }
+    updateEffects(state, step);
+    return;
+  }
   if (state.spawnIn <= 0 && (state.enemies.length < cap || bossDue)) {
-    spawnEnemy(state);
+    spawnEnemy(state, { cinematicIntro: true });
     state.spawnIn = spawnInterval;
   }
   updateEffects(state, step);

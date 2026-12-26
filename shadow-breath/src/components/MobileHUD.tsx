@@ -3,8 +3,9 @@ import type { CSSProperties, RefObject } from 'react';
 import type { AssetLibrary } from '../game/assets';
 import { CHARACTERS, stageContentFor } from '../game/config';
 import { drawCharacterPreview } from '../game/renderer';
+import { DIFFICULTY_CONFIG, wavePlanFor } from '../game/difficulty';
 import type { GameRuntime } from '../game/runtime';
-import { goalForState } from '../game/simulation';
+import { goalForState, stageForState } from '../game/simulation';
 import type { HudSnapshot } from '../game/types';
 
 interface MobileHUDProps {
@@ -39,6 +40,10 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
   const hpBarRef = useRef<HTMLDivElement>(null);
   const energyBarRef = useRef<HTMLDivElement>(null);
   const objectiveBarRef = useRef<HTMLDivElement>(null);
+  const waveMapRef = useRef<HTMLDivElement>(null);
+  const waveLabelRef = useRef<HTMLSpanElement>(null);
+  const waveNodeRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const waveBossNodeRef = useRef<HTMLSpanElement | null>(null);
   const character = CHARACTERS[snapshot.char];
   const stage = stageContentFor(snapshot.stage);
   const hpPercent = percent(snapshot.hp, snapshot.maxHp);
@@ -57,6 +62,34 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         const goal = goalForState(state);
         const objective = percent(state.kills, goal);
         const xp = percent(state.player.xp, state.player.nextXp);
+        const stageNum = stageForState(state);
+        const plan = wavePlanFor(state.mode, stageNum, state.difficulty ?? 'normal');
+        const totalW = Math.max(1, plan.length);
+        const wIdx = Math.min(totalW - 1, state.stageWaveIndex ?? 0);
+        const wGoal = plan[wIdx] ?? 1;
+        const wKilled = state.bossSpawned
+          ? wGoal
+          : state.hardWaveMode
+            ? Math.min(wGoal, state.stageWaveKilled ?? 0)
+            : Math.min(wGoal, state.kills);
+        const waveFrac = state.bossSpawned ? 1 : (wIdx + wKilled / Math.max(1, wGoal)) / totalW;
+        root.style.setProperty('--wave-pct', `${Math.max(0, Math.min(100, waveFrac * 100))}%`);
+        if (waveMapRef.current) waveMapRef.current.classList.toggle('is-boss', state.bossSpawned);
+        if (waveLabelRef.current) {
+          if (state.bossSpawned) {
+            waveLabelRef.current.textContent = 'BOSS ENCOUNTER';
+          } else {
+            const left = Math.max(0, wGoal - wKilled);
+            waveLabelRef.current.textContent = left > 0 ? `W${wIdx + 1}/${totalW} · ${left} LEFT` : `W${wIdx + 1}/${totalW} CLEAR`;
+          }
+        }
+        for (let i = 0; i < totalW; i += 1) {
+          const node = waveNodeRefs.current[i];
+          if (!node) continue;
+          node.classList.toggle('is-done', state.bossSpawned || i < wIdx);
+          node.classList.toggle('is-current', !state.bossSpawned && i === wIdx);
+        }
+        waveBossNodeRef.current?.classList.toggle('is-boss-active', state.bossSpawned);
         root.style.setProperty('--hp-pct', `${hp}%`);
         root.style.setProperty('--energy-pct', `${energy}%`);
         root.style.setProperty('--objective-pct', `${objective}%`);
@@ -105,10 +138,38 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
       </div>
 
       <div className="mobile-stage-hud">
-        <div className="mobile-stage-kicker">{snapshot.mode === 'story' ? 'CHAPTER' : 'WAVE'} {snapshot.stage}</div>
+        <div className="mobile-stage-kicker">
+          <span style={{ color: DIFFICULTY_CONFIG[snapshot.difficulty ?? 'easy'].color, marginRight: 6 }}>
+            {DIFFICULTY_CONFIG[snapshot.difficulty ?? 'easy'].label.toUpperCase()}
+          </span>
+          {snapshot.mode === 'story' ? 'CHAPTER' : 'WAVE'} {snapshot.stage}
+        </div>
         <div className="mobile-stage-name">{stage.name}</div>
-        <div className="mobile-objective">Defeat incoming demons <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong></div>
-        <div className="mobile-objective-bar" ref={objectiveBarRef} role="progressbar" aria-label="Stage objective" aria-valuemin={0} aria-valuemax={snapshot.goal} aria-valuenow={Math.min(snapshot.kills, snapshot.goal)}><i /></div>
+        <div className="desktop-wave-map is-mobile" ref={waveMapRef} aria-label="Stage wave progress">
+          <div className="desktop-wave-track">
+            <div className="desktop-wave-fill" />
+            {Array.from({ length: Math.max(1, snapshot.totalWaves ?? wavePlanFor(snapshot.mode, snapshot.stage, snapshot.difficulty ?? 'easy').length) }).map((_, i) => (
+              <span
+                key={i}
+                ref={(el) => { waveNodeRefs.current[i] = el; }}
+                className={`desktop-wave-node${i === 0 ? ' is-current' : ''}`}
+                aria-hidden="true"
+              />
+            ))}
+            <span
+              ref={waveBossNodeRef}
+              className="desktop-wave-node is-boss-node"
+              aria-hidden="true"
+            >
+              ☠
+            </span>
+          </div>
+          <span className="desktop-wave-label" ref={waveLabelRef}>
+            {snapshot.bossSpawned ? 'BOSS ENCOUNTER' : `W${(snapshot.waveIndex ?? 0) + 1}/${snapshot.totalWaves ?? 1}`}
+          </span>
+        </div>
+        <div className="mobile-objective" style={{ display: 'none' }}>Defeat incoming demons <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong></div>
+        <div className="mobile-objective-bar" ref={objectiveBarRef} role="progressbar" aria-label="Stage objective" aria-valuemin={0} aria-valuemax={snapshot.goal} aria-valuenow={Math.min(snapshot.kills, snapshot.goal)} style={{ display: 'none' }}><i /></div>
       </div>
 
       <div className="mobile-score-hud">
