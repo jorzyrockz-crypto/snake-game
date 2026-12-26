@@ -238,24 +238,24 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
 };
 
 /**
- * Dedicated Endless Survival arenas (1920x1080 WebP) cycling every 6 waves
- * so Survival looks unmistakably distinct from Story Campaign.
+ * Dedicated Endless Survival arenas (1920x1080 WebP) cycling every 6 waves,
+ * ordered for high figure-ground color contrast against each wave's boss.
  */
 export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
-  { asset: 'survivalAshColosseum', file: 'survival-1-ash-colosseum.webp', width: 1920, height: 1080 },
-  { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 },
-  { asset: 'survivalBoneGraveyard', file: 'survival-3-bone-graveyard.webp', width: 1920, height: 1080 },
-  { asset: 'survivalVoidRift', file: 'survival-4-void-rift.webp', width: 1920, height: 1080 },
-  { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 },
-  { asset: 'survivalEclipseCrucible', file: 'survival-6-eclipse-crucible.webp', width: 1920, height: 1080 },
+  { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 }, // W1 Samurai (crimson on cyan-blue ice)
+  { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 }, // W2 Asura (orange flame on teal storm)
+  { asset: 'survivalAshColosseum', file: 'survival-1-ash-colosseum.webp', width: 1920, height: 1080 }, // W3 Dragon Oni (purple/magenta on warm copper)
+  { asset: 'survivalBoneGraveyard', file: 'survival-3-bone-graveyard.webp', width: 1920, height: 1080 }, // W4 Demon God (crimson eclipse on cool silver moon)
+  { asset: 'survivalVoidRift', file: 'survival-4-void-rift.webp', width: 1920, height: 1080 }, // W5 Kitsune (bright white/coral glow on dark void)
+  { asset: 'survivalEclipseCrucible', file: 'survival-6-eclipse-crucible.webp', width: 1920, height: 1080 }, // W6 Arachnid (violet runes on warm gold corona)
 ];
 
 export const SURVIVAL_ARENA_NAMES: readonly string[] = [
-  'Ashen Colosseum',
+  'Frozen Abyss',
   'Tempest Bridge',
+  'Ashen Colosseum',
   'Obsidian Bonefield',
   'Shattered Void Rift',
-  'Frozen Abyss',
   'Eclipse Crucible',
 ];
 
