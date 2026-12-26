@@ -1,4 +1,6 @@
 import { SAVE_KEY } from './game/config';
+import { DEFAULT_AUDIO_SETTINGS, sanitizeAudioSettings } from './game/audioSettings';
+import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { SaveData } from './game/types';
 
 export const DEFAULT_SAVE: SaveData = {
@@ -9,6 +11,8 @@ export const DEFAULT_SAVE: SaveData = {
   char: 'yuki',
   mode: 'story',
   muted: false,
+  audio: { ...DEFAULT_AUDIO_SETTINGS },
+  keybindings: { ...DEFAULT_KEYBINDINGS },
 };
 
 function nonNegativeNumber(value: unknown): number {
@@ -16,7 +20,9 @@ function nonNegativeNumber(value: unknown): number {
 }
 
 export function loadSave(): SaveData {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_SAVE };
+  if (typeof localStorage === 'undefined') {
+    return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
+  }
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') as Partial<SaveData>;
     const char =
@@ -27,6 +33,7 @@ export function loadSave(): SaveData {
       raw.char === 'vexa'
         ? raw.char
         : 'yuki';
+    const audio = sanitizeAudioSettings(raw.audio, raw.muted);
     return {
       version: 1,
       best: nonNegativeNumber(raw.best),
@@ -34,10 +41,12 @@ export function loadSave(): SaveData {
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
       char,
       mode: raw.mode === 'survival' ? 'survival' : 'story',
-      muted: raw.muted === true,
+      muted: audio.muted,
+      audio,
+      keybindings: sanitizeKeybindings(raw.keybindings),
     };
   } catch {
-    return { ...DEFAULT_SAVE };
+    return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
   }
 }
 
@@ -54,5 +63,5 @@ export function resetSave(): SaveData {
   if (typeof localStorage !== 'undefined') {
     try { localStorage.removeItem(SAVE_KEY); } catch { /* safe fallback */ }
   }
-  return { ...DEFAULT_SAVE };
+  return { ...DEFAULT_SAVE, audio: { ...DEFAULT_AUDIO_SETTINGS }, keybindings: { ...DEFAULT_KEYBINDINGS } };
 }

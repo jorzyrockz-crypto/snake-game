@@ -593,6 +593,9 @@ export interface RunResult {
   stats: RunStats;
 }
 
+import type { AudioSettings } from './audioSettings';
+import type { Keybindings } from './keybindings';
+
 export interface SaveData {
   version: 1;
   best: number;
@@ -601,4 +604,6 @@ export interface SaveData {
   char: CharacterId;
   mode: GameMode;
   muted: boolean;
+  audio: AudioSettings;
+  keybindings: Keybindings;
 }

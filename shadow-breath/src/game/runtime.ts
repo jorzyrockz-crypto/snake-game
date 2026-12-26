@@ -1,6 +1,7 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
+import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawGame } from './renderer';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
@@ -41,6 +42,8 @@ export class GameRuntime {
   private readonly audio: AudioManager;
   private readonly callbacks: RuntimeCallbacks;
   private readonly keyboard = new Set<string>();
+  private keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
+  private listeningForKeybind = false;
   private readonly touch = new Map<number, DirectionAction>();
   private readonly input: InputState = { left: false, right: false, up: false, down: false };
   private animationFrame = 0;
@@ -146,7 +149,7 @@ export class GameRuntime {
       return;
     }
     if (action === 'slash') {
-      if (startAttack(this.state, 'light')) this.audio.slash();
+      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char);
       return;
     }
     if (action === 'heavy') {
@@ -169,9 +172,7 @@ export class GameRuntime {
         return;
       }
       if (startSkill(this.state, skill)) {
-        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash' || skill === 'faerieWard') this.audio.slash();
-        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin' || skill === 'spiritBloomBarrage' || skill === 'spiritLattice' || skill === 'spiritFistBarrage') this.audio.heavy();
-        else this.audio.ultimate();
+        this.audio.playSkill(skill);
       }
       return;
     }
@@ -194,7 +195,7 @@ export class GameRuntime {
         this.callbacks.onToast('Finish the current strike first');
         return;
       }
-      if (startUltimate(this.state)) this.audio.ultimate();
+      if (startUltimate(this.state)) this.audio.playUltimate(this.state.char);
     }
   }
 
@@ -209,13 +210,23 @@ export class GameRuntime {
     this.syncInput();
   }
 
+  setKeybindings(next: Keybindings): void {
+    this.keybindings = { ...next };
+    this.syncInput();
+  }
+
+  setListeningForKeybind(listening: boolean): void {
+    this.listeningForKeybind = listening;
+  }
+
   private syncInput(): void {
+    const kb = this.keybindings;
     const hasKeyboard = (...keys: string[]) => keys.some((key) => this.keyboard.has(key));
     const hasTouch = (action: DirectionAction) => [...this.touch.values()].includes(action);
-    this.input.left = hasKeyboard('arrowleft', 'a') || hasTouch('left');
-    this.input.right = hasKeyboard('arrowright', 'd') || hasTouch('right');
-    this.input.up = hasKeyboard('arrowup', 'w') || hasTouch('up');
-    this.input.down = hasKeyboard('arrowdown', 's') || hasTouch('down');
+    this.input.left = hasKeyboard(kb.moveLeft, ...(isKeyBound(kb, 'arrowleft') ? [] : ['arrowleft'])) || hasTouch('left');
+    this.input.right = hasKeyboard(kb.moveRight, ...(isKeyBound(kb, 'arrowright') ? [] : ['arrowright'])) || hasTouch('right');
+    this.input.up = hasKeyboard(kb.moveUp, ...(isKeyBound(kb, 'arrowup') ? [] : ['arrowup'])) || hasTouch('up');
+    this.input.down = hasKeyboard(kb.moveDown, ...(isKeyBound(kb, 'arrowdown') ? [] : ['arrowdown'])) || hasTouch('down');
   }
 
   private clearInput(): void {
@@ -225,48 +236,68 @@ export class GameRuntime {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    const key = event.key.toLowerCase();
-    if (key === 'p' || key === 'escape') {
+    if (this.listeningForKeybind) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    const key = normalizeKey(event.key);
+    const kb = this.keybindings;
+    if (key === kb.pause || key === 'escape') {
       event.preventDefault();
       this.togglePause();
       return;
     }
     if (this.state.paused || this.state.over) return;
-    if (MOVEMENT_KEYS.has(key)) event.preventDefault();
-    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
+    if (
+      MOVEMENT_KEYS.has(key)
+      || key === kb.moveLeft
+      || key === kb.moveRight
+      || key === kb.moveUp
+      || key === kb.moveDown
+      || key === kb.jump
+      || key === kb.dash
+    ) {
+      event.preventDefault();
+    }
+    if (
+      key === kb.moveLeft
+      || key === kb.moveRight
+      || key === kb.moveUp
+      || key === kb.moveDown
+      || (!isKeyBound(kb, key) && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key))
+    ) {
       this.keyboard.add(key);
       this.syncInput();
     }
     if (event.repeat) return;
-    if (key === 'j') {
+    if (key === kb.slash) {
       event.preventDefault();
       this.dispatch('slash');
-    } else if (key === 'l') {
+    } else if (key === kb.heavy) {
       event.preventDefault();
       this.dispatch('heavy');
-    } else if (key === 'u' || key === '1') {
+    } else if (key === kb.skill1 || (key === '1' && !isKeyBound(kb, '1'))) {
       event.preventDefault();
       this.dispatch(HERO_SKILL_IDS[this.state.char][0]);
-    } else if (key === 'i' || key === '2') {
+    } else if (key === kb.skill2 || (key === '2' && !isKeyBound(kb, '2'))) {
       event.preventDefault();
       this.dispatch(HERO_SKILL_IDS[this.state.char][1]);
-    } else if (key === 'o' || key === '3') {
+    } else if (key === kb.skill3 || (key === '3' && !isKeyBound(kb, '3'))) {
       event.preventDefault();
       this.dispatch(HERO_SKILL_IDS[this.state.char][2]);
-    } else if (key === 'e' || key === 'k') {
+    } else if (key === kb.ultimate || (key === 'k' && !isKeyBound(kb, 'k'))) {
       event.preventDefault();
       this.dispatch('ultimate');
-    } else if (key === 'shift') {
+    } else if (key === kb.dash) {
       event.preventDefault();
       this.dispatch('dash');
-    } else if (key === ' ') {
+    } else if (key === kb.jump) {
       event.preventDefault();
       this.dispatch('jump');
     }
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
-    this.keyboard.delete(event.key.toLowerCase());
+    this.keyboard.delete(normalizeKey(event.key));
     this.syncInput();
   };
 

@@ -12,6 +12,7 @@ import {
   BACKGROUNDS,
   SURVIVAL_BACKGROUNDS,
   BOSS_ATLASES,
+  BOSS_MINION_ROSTER,
   DEMON_ATLASES,
   MINION_ATLASES,
   MINION_VFX_ATLASES,
@@ -19,6 +20,7 @@ import {
   SKILL_ATLASES,
 } from './config';
 import { PET_CONFIGS } from './pets';
+import type { BossId, CharacterId } from './types';
 
 /** Cache-busting query tokens for art replaced in place at an existing filename. */
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
@@ -48,78 +50,189 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
 
 export type AssetProgressHandler = (loaded: number, total: number) => void;
 
-/** Loads each image independently so a missing asset never prevents fallback rendering. */
+interface AssetManifestEntry {
+  key: string;
+  file: string;
+  expected: ImageDimensions;
+}
+
+const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
+  yuki: ['yukiFrostCrescent', 'yukiGlacialSpire', 'yukiBlizzardTempest', 'yukiGlacialNova'],
+  ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno'],
+  zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive'],
+  lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver'],
+  theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
+  vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
+};
+
+const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid'];
+
+function bossSkillAtlases(bossId: Exclude<BossId, 'overlord'>) {
+  switch (bossId) {
+    case 'samurai': return Object.values(SAMURAI_BOSS_ATLASES);
+    case 'inferno': return Object.values(ASURA_BOSS_ATLASES);
+    case 'dragononi': return Object.values(DRAGON_ONI_BOSS_ATLASES);
+    case 'demongod': return Object.values(DEMON_GOD_BOSS_ATLASES);
+    case 'kitsune': return Object.values(KITSUNE_BOSS_ATLASES);
+    case 'arachnid': return Object.values(ARACHNID_BOSS_ATLASES);
+  }
+}
+
+/**
+ * Two-tier asset loader:
+ *  - Tier 1 (Boot / Blocking): 6 hunter spritesheets (~13 MB) so the Title screen
+ *    and Hero Select portraits become interactive ~14× faster than loading all ~192 MB.
+ *  - Tier 2 (Background Priority Waves): skill VFX → pets → Stage 1 arena/boss/minions
+ *    → Stages 2–6 sequentially in the background while the player browses or fights.
+ *  - On-demand safety: `ensureDecoded()` triggers `ensureLoaded()` automatically if
+ *    a player reaches any asset before its background wave completes.
+ */
 export class AssetLibrary {
   private readonly loaded = new Map<string, HTMLImageElement>();
-  private characterLoad: Promise<void> | undefined;
+  private readonly inflight = new Map<string, Promise<void>>();
+  private readonly manifest = new Map<string, AssetManifestEntry>();
+  private readonly bootKeys: string[] = [];
+  private readonly backgroundWaves: string[][] = [];
+
+  private bootPromise: Promise<void> | undefined;
+  private backgroundPromise: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
-  private loadedCount = 0;
-  private readonly totalCount: number;
+  private bootLoadedCount = 0;
   readonly errors: string[] = [];
 
   constructor() {
-    this.totalCount = Object.values(ATLASES).length
-      + Object.values(BACKGROUNDS).length
-      + SURVIVAL_BACKGROUNDS.length
-      + Object.values(DEMON_ATLASES).length
-      + Object.values(MINION_ATLASES).length
-      + Object.values(MINION_VFX_ATLASES).length
-      + Object.values(BOSS_ATLASES).length
-      + Object.values(SAMURAI_BOSS_ATLASES).length
-      + Object.values(ASURA_BOSS_ATLASES).length
-      + Object.values(DRAGON_ONI_BOSS_ATLASES).length
-      + Object.values(DEMON_GOD_BOSS_ATLASES).length
-      + Object.values(KITSUNE_BOSS_ATLASES).length
-      + Object.values(ARACHNID_BOSS_ATLASES).length
-      + Object.values(SKILL_ATLASES).length
-      + 4 // shared VFX sheets (Grimm's pet sheet, Pebble's pet sheet, Vexa's bolt, Lumi's arrow)
-      + 2; // companion pet sheets (Pebble + Grimm)
+    const register = (key: string, file: string, width: number, height: number): string => {
+      if (!this.manifest.has(key)) {
+        this.manifest.set(key, { key, file, expected: { width, height } });
+      }
+      return key;
+    };
+
+    // Tier 1 (Immediate / blocking): 6 hunter spritesheets for Hero Select & idle previews
+    for (const atlas of Object.values(ATLASES)) {
+      this.bootKeys.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+    }
+
+    // Tier 2 — Wave A: Hero skill VFX + projectiles + companion pets & pet VFX
+    const waveHeroVfx: string[] = [];
+    for (const atlas of Object.values(SKILL_ATLASES)) {
+      waveHeroVfx.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+    }
+    waveHeroVfx.push(
+      register(VEXA_BOLT_ATLAS.asset, VEXA_BOLT_ATLAS.file, VEXA_BOLT_ATLAS.width, VEXA_BOLT_ATLAS.height),
+      register(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
+      register(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
+      register(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
+    );
+    for (const cfg of Object.values(PET_CONFIGS)) {
+      waveHeroVfx.push(register(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
+    }
+
+    // Register all story & survival backdrops up front
+    const storyBgKeys = Object.values(BACKGROUNDS).map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
+    const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
+    const demonKeys = Object.values(DEMON_ATLASES).map((a) => register(a.asset, a.file, a.width, a.height));
+
+    // Register all bosses, boss skills, and clan minions
+    const bossWaves: string[][] = BOSS_ORDER.map((bossId, idx) => {
+      const wave: string[] = [];
+      const storyBg = storyBgKeys[idx];
+      const survivalBg = survivalBgKeys[idx];
+      if (storyBg) wave.push(storyBg);
+      if (survivalBg) wave.push(survivalBg);
+
+      const bossAtlas = BOSS_ATLASES[bossId];
+      if (bossAtlas) wave.push(register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height));
+      for (const skillAtlas of bossSkillAtlases(bossId)) {
+        wave.push(register(skillAtlas.asset, skillAtlas.file, skillAtlas.width, skillAtlas.height));
+      }
+      const clan = BOSS_MINION_ROSTER[bossId];
+      for (const minionId of Object.values(clan)) {
+        const mAtlas = MINION_ATLASES[minionId];
+        wave.push(register(mAtlas.asset, mAtlas.file, mAtlas.width, mAtlas.height));
+        const vAtlas = MINION_VFX_ATLASES[minionId];
+        wave.push(register(vAtlas.asset, vAtlas.file, vAtlas.width, vAtlas.height));
+      }
+      return wave;
+    });
+
+    // Stage 1 combat wave comes first (right behind hero VFX), then Stages 2–6 sequentially
+    const stage1Wave = bossWaves[0] ?? [];
+    stage1Wave.push(...demonKeys);
+    this.backgroundWaves.push(waveHeroVfx, stage1Wave, ...bossWaves.slice(1));
+
+    // Ensure any remaining survival backdrops (if >6) are also queued at the end
+    const extraSurvival = survivalBgKeys.slice(BOSS_ORDER.length);
+    if (extraSurvival.length) this.backgroundWaves.push(extraSurvival);
   }
 
-  /** Report (loaded, total) as each asset settles; used by the loading screen. */
+  /** Report boot progress (loaded, total) as critical assets settle on the loading screen. */
   setProgressHandler(handler: AssetProgressHandler): void {
     this.progressHandler = handler;
-    handler(this.loadedCount, this.totalCount);
+    handler(this.bootLoadedCount, this.bootKeys.length);
   }
 
-  private settleOne(): void {
-    this.loadedCount += 1;
-    this.progressHandler?.(this.loadedCount, this.totalCount);
-  }
-
-  /** Load available hunter sheets first so menu portraits never wait behind effect art. */
-  loadCharacters(): Promise<void> {
-    if (!this.characterLoad) {
-      this.characterLoad = Promise.all(
-        Object.values(ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+  /** Load critical Tier 1 boot assets (the 6 hunter spritesheets — ~13 MB). */
+  loadBootAssets(): Promise<void> {
+    if (!this.bootPromise) {
+      this.bootPromise = Promise.all(
+        this.bootKeys.map(async (key) => {
+          await this.ensureLoaded(key);
+          this.bootLoadedCount += 1;
+          this.progressHandler?.(this.bootLoadedCount, this.bootKeys.length);
+        }),
       ).then(() => undefined);
     }
-    return this.characterLoad;
+    return this.bootPromise;
   }
 
+  /** Backward-compatible alias for boot hunter loading. */
+  loadCharacters(): Promise<void> {
+    return this.loadBootAssets();
+  }
+
+  /**
+   * Kick off silent, non-blocking background loading in priority wave order:
+   * hero skill VFX/pets first, then Stage 1 combat, then Stages 2–6 sequentially.
+   */
+  startBackgroundPreload(): Promise<void> {
+    if (!this.backgroundPromise) {
+      this.backgroundPromise = (async () => {
+        for (const wave of this.backgroundWaves) {
+          await Promise.all(wave.map((key) => this.ensureLoaded(key)));
+        }
+      })();
+    }
+    return this.backgroundPromise;
+  }
+
+  /** Prioritize a specific hunter's skill VFX sheets right away (e.g. on Hero Select). */
+  prioritizeHeroVfx(characterId: CharacterId): void {
+    const keys = HERO_VFX_KEYS[characterId] ?? [];
+    for (const key of keys) {
+      void this.ensureLoaded(key);
+    }
+  }
+
+  /** Load everything sequentially by priority tier (kept for callers expecting full preload). */
   async loadAll(): Promise<void> {
-    const characterLoad = this.loadCharacters();
-    const jobs: Promise<void>[] = [
-      ...Object.values(BACKGROUNDS).map((background) => this.loadOne(background.asset, background.file, background)),
-      ...SURVIVAL_BACKGROUNDS.map((background) => this.loadOne(background.asset, background.file, background)),
-      ...Object.values(DEMON_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(MINION_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(MINION_VFX_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(SAMURAI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(ASURA_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(DRAGON_ONI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(DEMON_GOD_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(KITSUNE_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(ARACHNID_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      ...Object.values(PET_CONFIGS).map((cfg) => this.loadAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048)),
-      this.loadAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
-      this.loadAtlas(VEXA_BOLT_ATLAS.asset, VEXA_BOLT_ATLAS.file, VEXA_BOLT_ATLAS.width, VEXA_BOLT_ATLAS.height),
-      this.loadAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
-      this.loadAtlas(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
-    ];
-    await Promise.all([characterLoad, ...jobs]);
+    await this.loadBootAssets();
+    await this.startBackgroundPreload();
+  }
+
+  /** Ensure a specific manifest asset is requested and cached (deduplicated). */
+  ensureLoaded(key: string): Promise<void> {
+    if (this.loaded.has(key)) return Promise.resolve();
+    const existing = this.inflight.get(key);
+    if (existing) return existing;
+    const entry = this.manifest.get(key);
+    if (!entry) return Promise.resolve();
+
+    const promise = this.loadOne(entry.key, entry.file, entry.expected).finally(() => {
+      this.inflight.delete(key);
+    });
+    this.inflight.set(key, promise);
+    return promise;
   }
 
   get(key: string): HTMLImageElement | undefined {
@@ -127,10 +240,9 @@ export class AssetLibrary {
   }
 
   /**
-   * Wait until already-loaded images are decoded (ready to paint at full
-   * quality), reporting weighted completion 0–100. Missing or broken images
-   * settle immediately — readiness must never hard-block play. Decoded at
-   * boot by loadAll(); this is for stage-transition smoothness/prefetch.
+   * Ensure the given asset keys are downloaded AND decoded before painting at
+   * full quality, reporting weighted completion 0–100. Missing or broken images
+   * settle immediately — readiness must never hard-block play.
    */
   async ensureDecoded(
     entries: Array<{ key: string; weight: number }>,
@@ -143,17 +255,11 @@ export class AssetLibrary {
     }
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
+      await this.ensureLoaded(entry.key);
       const image = this.loaded.get(entry.key);
       if (image) {
         try {
-          if (!image.complete) {
-            await new Promise<void>((resolve) => {
-              image.onload = () => resolve();
-              image.onerror = () => resolve();
-            });
-          } else if (image.decode) {
-            await image.decode();
-          }
+          if (image.decode) await image.decode();
         } catch {
           // Decode failures settle like load errors: never block the player.
         }
@@ -162,10 +268,6 @@ export class AssetLibrary {
       onProgress?.(Math.min(100, (done / total) * 100));
     }));
     onProgress?.(100);
-  }
-
-  private async loadAtlas(key: string, file: string, width: number, height: number): Promise<void> {
-    await this.loadOne(key, file, { width, height });
   }
 
   private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {
@@ -177,12 +279,10 @@ export class AssetLibrary {
           if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
         }
         this.loaded.set(key, image);
-        this.settleOne();
         resolve();
       };
       image.onerror = () => {
         this.errors.push(`${key}: could not load ${file}`);
-        this.settleOne();
         resolve();
       };
       image.src = assetUrl(file);

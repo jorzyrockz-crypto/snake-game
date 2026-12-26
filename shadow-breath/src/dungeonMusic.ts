@@ -1,3 +1,4 @@
+import { DEFAULT_AUDIO_SETTINGS, effectiveMusicMultiplier, type AudioSettings } from './game/audioSettings';
 import type { CharacterId, GameMode } from './game/types';
 
 export type MusicScene = 'menu' | 'story' | 'survival' | 'boss' | 'bossPhase2';
@@ -76,11 +77,11 @@ const SCENE_CONFIG: Record<MusicScene, {
   droneGain: number;
   windGain: number;
 }> = {
-  menu: { stepMs: 428, volume: 0.24, reverbSend: 0.68, droneFilterHz: 190, droneGain: 0.24, windGain: 0.11 },
-  story: { stepMs: 288, volume: 0.19, reverbSend: 0.42, droneFilterHz: 265, droneGain: 0.2, windGain: 0.06 },
-  survival: { stepMs: 227, volume: 0.17, reverbSend: 0.26, droneFilterHz: 340, droneGain: 0.17, windGain: 0.04 },
-  boss: { stepMs: 205, volume: 0.21, reverbSend: 0.3, droneFilterHz: 420, droneGain: 0.23, windGain: 0.05 },
-  bossPhase2: { stepMs: 183, volume: 0.23, reverbSend: 0.32, droneFilterHz: 540, droneGain: 0.26, windGain: 0.07 },
+  menu: { stepMs: 428, volume: 0.72, reverbSend: 0.68, droneFilterHz: 210, droneGain: 0.26, windGain: 0.1 },
+  story: { stepMs: 288, volume: 0.64, reverbSend: 0.42, droneFilterHz: 290, droneGain: 0.22, windGain: 0.06 },
+  survival: { stepMs: 227, volume: 0.62, reverbSend: 0.26, droneFilterHz: 360, droneGain: 0.19, windGain: 0.04 },
+  boss: { stepMs: 205, volume: 0.74, reverbSend: 0.3, droneFilterHz: 450, droneGain: 0.24, windGain: 0.05 },
+  bossPhase2: { stepMs: 183, volume: 0.82, reverbSend: 0.32, droneFilterHz: 560, droneGain: 0.27, windGain: 0.07 },
 };
 
 function semiToHz(rootHz: number, semitones: number): number {
@@ -102,22 +103,32 @@ export class DungeonMusicEngine {
   private unlockBound = false;
 
   private running = false;
-  private muted: boolean;
+  private settings: AudioSettings;
   private currentScene: MusicScene = 'menu';
   private currentChar: CharacterId = 'yuki';
   private stepIndex = 0;
   private barIndex = 0;
 
-  constructor(muted: boolean) {
-    this.muted = muted;
+  constructor(mutedOrSettings: boolean | AudioSettings) {
+    this.settings = typeof mutedOrSettings === 'boolean'
+      ? { ...DEFAULT_AUDIO_SETTINGS, muted: mutedOrSettings }
+      : { ...mutedOrSettings };
+  }
+
+  private isAudible(): boolean {
+    return effectiveMusicMultiplier(this.settings) > 0.0005;
+  }
+
+  private targetGain(): number {
+    return Math.max(0.0001, SCENE_CONFIG[this.currentScene].volume * effectiveMusicMultiplier(this.settings));
   }
 
   private onFirstGesture = (): void => {
-    if (!this.running || this.muted) return;
+    if (!this.running || !this.isAudible()) return;
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx
         .resume()
-        .then(() => this.fadeTo(SCENE_CONFIG[this.currentScene].volume, 1.1))
+        .then(() => this.fadeTo(this.targetGain(), 1.1))
         .catch(() => undefined);
     } else if (!this.ctx) {
       this.bootGraph();
@@ -234,7 +245,15 @@ export class DungeonMusicEngine {
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.connect(ctx.destination);
+      // Soft safety compressor/limiter so louder cinematic BGM stays full & punchy without clipping
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.setValueAtTime(-10, ctx.currentTime);
+      limiter.knee.setValueAtTime(14, ctx.currentTime);
+      limiter.ratio.setValueAtTime(6, ctx.currentTime);
+      limiter.attack.setValueAtTime(0.004, ctx.currentTime);
+      limiter.release.setValueAtTime(0.18, ctx.currentTime);
+      master.connect(limiter);
+      limiter.connect(ctx.destination);
       this.masterGain = master;
 
       // Shared cavern convolution reverb
@@ -324,8 +343,8 @@ export class DungeonMusicEngine {
         void ctx.resume().catch(() => undefined);
         this.attachUnlock();
       }
-      if (!this.muted) {
-        this.fadeTo(cfg.volume, 1.4);
+      if (this.isAudible()) {
+        this.fadeTo(this.targetGain(), 1.4);
       }
     } catch {
       // Audio is optional if browser blocks Web Audio.
@@ -335,7 +354,7 @@ export class DungeonMusicEngine {
   private playTaiko(accent = 1, tight = false): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const decay = tight ? 0.24 : 0.56;
 
@@ -357,7 +376,7 @@ export class DungeonMusicEngine {
   private playPercClick(freq = 2800, volume = 0.09, duration = 0.05): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.getNoiseBuffer(ctx);
@@ -378,7 +397,7 @@ export class DungeonMusicEngine {
   private playPluck(freq: number, intensity = 1, sharp = false): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const dur = sharp ? 0.42 : 1.65;
 
@@ -400,7 +419,7 @@ export class DungeonMusicEngine {
     filter.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 1.4), now + dur * 0.72);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime((sharp ? 0.09 : 0.11) * intensity, now + 0.01);
+    gain.gain.linearRampToValueAtTime((sharp ? 0.16 : 0.19) * intensity, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(filter);
@@ -419,7 +438,7 @@ export class DungeonMusicEngine {
   private playPulseBass(freq: number, volume = 0.24): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
@@ -446,7 +465,7 @@ export class DungeonMusicEngine {
   private playShimmerChord(rootHz: number, bright = false): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const intervals = bright ? [0, 3, 7, 12] : [0, 7, 15];
     for (const semi of intervals) {
@@ -455,7 +474,7 @@ export class DungeonMusicEngine {
       osc.type = bright ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(semiToHz(rootHz * 2, semi), now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(bright ? 0.032 : 0.026, now + 0.45);
+      gain.gain.linearRampToValueAtTime(bright ? 0.056 : 0.048, now + 0.45);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 2.1 : 3.2));
       osc.connect(gain);
       gain.connect(this.reverbSend || master);
@@ -539,7 +558,7 @@ export class DungeonMusicEngine {
   private playBrassStab(rootHz: number, enraged = false): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || ctx.state !== 'running' || !this.isAudible()) return;
     const now = ctx.currentTime;
     const freqs = enraged
       ? [rootHz, rootHz * 1.5, semiToHz(rootHz * 2, 1), semiToHz(rootHz * 2, 7)]
@@ -602,7 +621,7 @@ export class DungeonMusicEngine {
   }
 
   private tickStep(): void {
-    if (!this.running || this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (!this.running || !this.isAudible() || !this.ctx || this.ctx.state !== 'running') return;
     const beat = this.stepIndex % 8;
 
     if (this.currentScene === 'story') this.tickStory(beat);
@@ -633,7 +652,7 @@ export class DungeonMusicEngine {
       this.stepIndex = 0;
       this.barIndex = 0;
       this.applySceneMix(scene);
-      if ((scene === 'boss' || scene === 'bossPhase2') && !this.muted && this.ctx.state === 'running') {
+      if ((scene === 'boss' || scene === 'bossPhase2') && this.isAudible() && this.ctx.state === 'running') {
         const enraged = scene === 'bossPhase2';
         this.playTaiko(enraged ? 1.3 : 1.18, false);
         this.playBrassStab(BOSS_ROOTS[0], enraged);
@@ -642,12 +661,12 @@ export class DungeonMusicEngine {
       this.setCharacter(characterId);
     }
 
-    if (!this.muted) {
+    if (this.isAudible()) {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => undefined);
         this.attachUnlock();
       }
-      this.fadeTo(SCENE_CONFIG[scene].volume, sceneChanged ? 0.9 : 0.7);
+      this.fadeTo(this.targetGain(), sceneChanged ? 0.9 : 0.7);
     }
   }
 
@@ -665,15 +684,19 @@ export class DungeonMusicEngine {
   }
 
   setMuted(muted: boolean): void {
-    this.muted = muted;
+    this.applySettings({ ...this.settings, muted });
+  }
+
+  applySettings(settings: AudioSettings): void {
+    this.settings = { ...settings };
     if (!this.ctx || !this.masterGain) return;
-    if (muted) {
-      this.fadeTo(0.0001, 0.25);
+    if (!this.isAudible()) {
+      this.fadeTo(0.0001, 0.18);
     } else if (this.running) {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => undefined);
       }
-      this.fadeTo(SCENE_CONFIG[this.currentScene].volume, 0.7);
+      this.fadeTo(this.targetGain(), 0.22);
     }
   }
 

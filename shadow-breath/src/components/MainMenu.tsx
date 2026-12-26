@@ -3,7 +3,9 @@ import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS } from '../game/config';
 import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
+import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
+import { KeybindingsPanel } from './KeybindingsPanel';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 
 interface MainMenuProps {
@@ -12,6 +14,8 @@ interface MainMenuProps {
   audio: AudioManager;
   muted: boolean;
   onToggleMute: () => void;
+  onChangeKeybindings: (next: Keybindings) => void;
+  onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
   onSelectMode: (mode: GameMode) => void;
   onStart: () => void;
@@ -191,6 +195,8 @@ export function MainMenu({
   audio,
   muted,
   onToggleMute,
+  onChangeKeybindings,
+  onBackHome,
   onSelectChar,
   onSelectMode,
   onStart,
@@ -203,6 +209,7 @@ export function MainMenu({
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
+  const [listeningKey, setListeningKey] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Track fullscreen state cleanly
@@ -213,12 +220,14 @@ export function MainMenu({
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
 
-  // Reset highlighted skill & any active preview cast when switching hunters
+  // Reset highlighted skill, cancel any active preview cast, and prioritize
+  // this hunter's real VFX sheets so clicking skills plays them instantly.
   useEffect(() => {
     setActiveSlot('ult');
     previewActionRef.current = null;
     setCasting(0);
-  }, [selectedChar.id]);
+    assets.prioritizeHeroVfx(selectedChar.id);
+  }, [assets, selectedChar.id]);
 
   // Animate large spotlight hunter figure + live skill VFX preview on click
   useEffect(() => {
@@ -264,10 +273,15 @@ export function MainMenu({
   // Keyboard shortcuts: ArrowLeft/ArrowRight cycle hunters, Enter starts hunt, Escape closes controls popover
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (listeningKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (event.key === 'Escape' && showControls) {
-        setShowControls(false);
+      if (event.key === 'Escape') {
+        if (showControls) {
+          setShowControls(false);
+        } else {
+          onBackHome();
+        }
         return;
       }
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -283,7 +297,7 @@ export function MainMenu({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onSelectChar, onStart, selectedChar.id, showControls]);
+  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, showControls]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -307,11 +321,12 @@ export function MainMenu({
   };
 
   const skillItems = useMemo<SkillPreviewItem[]>(() => {
+    const kb = save.keybindings;
     const ids = HERO_SKILL_IDS[selectedChar.id];
     const items: SkillPreviewItem[] = [
       {
         slot: 'basic',
-        keyLabel: 'J',
+        keyLabel: formatKeyLabel(kb.slash),
         name: BASIC_ATTACK_NAMES[selectedChar.id],
         badge: 'Basic',
         detail: `Chain attack · ${selectedChar.damage} base power · ${selectedChar.range} reach.`,
@@ -319,25 +334,26 @@ export function MainMenu({
     ];
     ids.forEach((skillId: SkillId, idx) => {
       const def = SKILL_DEFINITIONS[skillId];
+      const boundKey = formatKeyLabel(idx === 0 ? kb.skill1 : idx === 1 ? kb.skill2 : kb.skill3);
       items.push({
         slot: (`skill${idx + 1}` as SlotKey),
-        keyLabel: def.key,
+        keyLabel: boundKey,
         name: def.name,
         badge: `${def.cooldown}s CD`,
         detail: def.damage > 0
-          ? `${def.damage} base power · ${def.castDuration.toFixed(1)}s cast · press ${def.key}.`
-          : `Utility / defensive art · ${def.castDuration.toFixed(1)}s cast · press ${def.key}.`,
+          ? `${def.damage} base power · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`
+          : `Utility / defensive art · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`,
       });
     });
     items.push({
       slot: 'ult',
-      keyLabel: 'E/K',
+      keyLabel: formatKeyLabel(kb.ultimate),
       name: selectedChar.ultimate.replace(' (Shadow Burst)', ''),
       badge: 'Ultimate',
       detail: selectedChar.skillDescription,
     });
     return items;
-  }, [selectedChar]);
+  }, [selectedChar, save.keybindings]);
 
   const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
 
@@ -379,12 +395,29 @@ export function MainMenu({
 
       {/* Integrated full-screen top bar */}
       <header className="spotlight-top">
-        <div className="spotlight-brand">
-          <div className="brand-mark">◇</div>
-          <div>
-            <div className="brand-name">SHADOW BREATH</div>
-            <div className="brand-sub">DEMON HUNTER</div>
-          </div>
+        <div className="spotlight-top-left">
+          <button
+            type="button"
+            className="spotlight-home-btn"
+            data-sfx="custom"
+            aria-label="Back to home title screen"
+            onClick={onBackHome}
+          >
+            ← Home
+          </button>
+          <button
+            type="button"
+            className="spotlight-brand spotlight-brand-btn"
+            data-sfx="custom"
+            aria-label="Return to title screen"
+            onClick={onBackHome}
+          >
+            <div className="brand-mark">◇</div>
+            <div>
+              <div className="brand-name">SHADOW BREATH</div>
+              <div className="brand-sub">DEMON HUNTER</div>
+            </div>
+          </button>
         </div>
 
         <div className="spotlight-mode-pill" aria-label="Game mode">
@@ -447,20 +480,21 @@ export function MainMenu({
         </div>
       </header>
 
-      {/* Collapsible Controls Popover */}
+      {/* Collapsible Controls Popover with live key rebinding */}
       {showControls && (
         <div className="spotlight-controls-pop" role="region" aria-label="Controls">
-          <span><b>A D / ← →</b> move</span>
-          <span><b>W S / ↑ ↓</b> lane</span>
-          <span><b>Space</b> jump</span>
-          <span><b>J</b> {BASIC_ATTACK_NAMES[selectedChar.id]}</span>
-          <span><b>L</b> heavy / parry</span>
-          {HERO_SKILL_IDS[selectedChar.id].map((skill) => (
-            <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>
-          ))}
-          <span><b>E / K</b> ultimate</span>
-          <span><b>Shift</b> dash</span>
-          <span><b>P / Esc</b> pause</span>
+          <div className="spotlight-controls-head">
+            <strong>Keyboard Controls</strong>
+            <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowControls(false)}>
+              Done
+            </button>
+          </div>
+          <KeybindingsPanel
+            keybindings={save.keybindings}
+            onChange={onChangeKeybindings}
+            onListeningChange={setListeningKey}
+            compact
+          />
         </div>
       )}
 

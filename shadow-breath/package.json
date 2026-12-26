@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/generate-updates.mjs && vite",
+    "prebuild": "node scripts/generate-updates.mjs",
     "build": "tsc --noEmit && vite build",
+    "updates:gen": "node scripts/generate-updates.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
