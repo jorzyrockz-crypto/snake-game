@@ -393,12 +393,19 @@ export interface Particle {
   size: number;
 }
 
+export type FloatTextTier = 'normal' | 'elemental' | 'crit' | 'ultimate';
+
 export interface FloatText {
   x: number;
   y: number;
   text: string;
   color: string;
   life: number;
+  maxLife?: number;
+  tier?: FloatTextTier;
+  vx?: number;
+  vy?: number;
+  jitter?: number;
 }
 
 

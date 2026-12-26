@@ -3868,8 +3868,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const enragedSamurai = boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2;
 
   ctx.save();
+  // Subtle outer dark halo backing so bars stay crisp over bright VFX
+  ctx.fillStyle = 'rgba(0,0,0,.72)';
+  ctx.fillRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2);
   // Dark obsidian backing
-  ctx.fillStyle = 'rgba(7,10,18,.92)';
+  ctx.fillStyle = 'rgba(7,10,18,.94)';
   ctx.fillRect(barX, barY, barWidth, barHeight);
   // Crimson gradient fill (Phase 2 samurai keeps its purple-rose accent)
   if (fillWidth > 0) {
@@ -3914,13 +3917,125 @@ function drawEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
     ctx.fill();
   });
   ctx.globalAlpha = 1;
-  state.texts.forEach((text) => {
-    ctx.globalAlpha = clamp(text.life / 0.7, 0, 1);
-    ctx.fillStyle = text.color;
-    ctx.font = 'bold 15px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(text.text, text.x, text.y);
-  });
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+
+  for (let i = 0; i < state.texts.length; i += 1) {
+    const popup = state.texts[i];
+    const maxLife = popup.maxLife ?? 0.72;
+    const progress = clamp(1 - popup.life / maxLife, 0, 1);
+    const alpha = progress < 0.72 ? 1 : clamp((1 - progress) / 0.28, 0, 1);
+    const tier = popup.tier ?? 'normal';
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (tier === 'ultimate') {
+      const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
+      ctx.font = '800 18px Georgia, serif';
+      const halfW = ctx.measureText(popup.text).width * 0.55 + 14;
+      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 26, GAME_HEIGHT - 22);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      const grad = ctx.createLinearGradient(-halfW * 0.8, -10, halfW * 0.8, 10);
+      grad.addColorStop(0, '#fff7d6');
+      grad.addColorStop(0.5, '#f6d58a');
+      grad.addColorStop(1, '#8de7ff');
+
+      // Subtle glowing halo + dark outline
+      ctx.shadowColor = 'rgba(246, 213, 138, 0.72)';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(5, 9, 18, 0.96)';
+      ctx.lineWidth = 5;
+      ctx.strokeText(popup.text, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fillText(popup.text, 0, 0);
+
+      // Tapered underline glint
+      ctx.shadowBlur = 0;
+      const lineW = Math.min(180, ctx.measureText(popup.text).width * 0.82);
+      const rule = ctx.createLinearGradient(-lineW / 2, 0, lineW / 2, 0);
+      rule.addColorStop(0, 'rgba(246,213,138,0)');
+      rule.addColorStop(0.5, 'rgba(141,231,255,0.9)');
+      rule.addColorStop(1, 'rgba(246,213,138,0)');
+      ctx.fillStyle = rule;
+      ctx.fillRect(-lineW / 2, 11, lineW, 1.5);
+    } else if (tier === 'crit') {
+      const pop = progress < 0.2 ? 1.25 - (progress / 0.2) * 0.25 : 1;
+      const jitterX = progress < 0.24 ? Math.sin(progress * 52) * (popup.jitter ?? 2.8) * (1 - progress / 0.24) : 0;
+      ctx.font = '900 19px system-ui, sans-serif';
+      const label = popup.text.toUpperCase().includes('CRIT') ? popup.text.replace(/\s*CRIT!?$/i, '') : popup.text;
+      const halfW = Math.max(ctx.measureText(label).width, 34) * 0.58 + 10;
+      const px = clamp(popup.x + jitterX, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 26, GAME_HEIGHT - 18);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      const grad = ctx.createLinearGradient(0, -11, 0, 11);
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.52, '#fb923c');
+      grad.addColorStop(1, '#f43f5e');
+
+      ctx.strokeStyle = 'rgba(5, 8, 16, 0.96)';
+      ctx.lineWidth = 4.5;
+      ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fillText(label, 0, 0);
+
+      // Compact CRIT! tag tucked right above
+      ctx.font = '800 9px system-ui, sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeText('CRIT!', 0, -13);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('CRIT!', 0, -13);
+    } else if (tier === 'elemental') {
+      ctx.font = '700 11px system-ui, sans-serif';
+      const textW = ctx.measureText(popup.text).width;
+      const pillW = textW + 14;
+      const pillH = 18;
+      const px = clamp(popup.x, pillW / 2 + 8, GAME_WIDTH - pillW / 2 - 8);
+      const py = clamp(popup.y, pillH / 2 + 8, GAME_HEIGHT - pillH / 2 - 8);
+      ctx.translate(px, py);
+
+      // Tinted dark-obsidian pill matching the hero/element accent
+      ctx.fillStyle = 'rgba(6, 11, 20, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 9);
+      ctx.fill();
+      ctx.strokeStyle = popup.color;
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = popup.color;
+      ctx.fillText(popup.text, 0, 0.5);
+    } else {
+      const pop = progress < 0.14 ? 1.12 - (progress / 0.14) * 0.12 : 1;
+      ctx.font = '800 15px system-ui, sans-serif';
+      const halfW = ctx.measureText(popup.text).width * 0.54 + 8;
+      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 18, GAME_HEIGHT - 14);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      ctx.strokeStyle = 'rgba(6, 9, 16, 0.94)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(popup.text, 0, 0);
+      ctx.fillStyle = popup.color === '#ffffff' ? '#fff7e2' : popup.color;
+      ctx.fillText(popup.text, 0, 0);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 
