@@ -75,8 +75,8 @@ export default function App() {
     setSave(current => { if (result.score <= current.best) return current; const next = { ...current, best: result.score }; persistSave(next); return next; });
   }, []);
   const reset = useCallback(() => { const next = resetSave(); setSave(next); audio.setMuted(next.muted); }, [audio]);
-  const start = useCallback(() => { audio.click(); setScreen('battle'); }, [audio]);
-  const openMenu = useCallback((mode?: GameMode) => { if (mode) updateSave({ mode }); audio.click(); setScreen('menu'); void assets.loadAll(); }, [assets, audio, updateSave]);
+  const start = useCallback(() => { audio.startMusic(); audio.click(); setScreen('battle'); }, [audio]);
+  const openMenu = useCallback((mode?: GameMode) => { if (mode) updateSave({ mode }); audio.startMusic(); audio.click(); setScreen('menu'); void assets.loadAll(); }, [assets, audio, updateSave]);
   const exit = useCallback(() => { audio.click(); setScreen('title'); }, [audio]);
 
   return (
