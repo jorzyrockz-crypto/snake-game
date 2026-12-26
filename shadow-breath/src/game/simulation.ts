@@ -23,6 +23,12 @@ import {
   KITSUNE_STORY_HP,
   KITSUNE_CLONE_OFFSET,
   KITSUNE_WISP_SPEED,
+  ARACHNID_BOSS_SKILLS,
+  ARACHNID_STORY_HP,
+  ARACHNID_WEB_DAMAGE,
+  ARACHNID_WEB_SLOW,
+  ARACHNID_WEB_SLOW_DURATION,
+  ARACHNID_WAVE_SPEED,
   DRAGON_ONI_BOSS_SKILLS,
   DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
@@ -73,6 +79,7 @@ import type {
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
   KitsuneBossAttackKind,
+  ArachnidBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
@@ -186,6 +193,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       wardTimer: 0,
       critBonusTimer: 0,
       hexSpeedTimer: 0,
+      webSnareTimer: 0,
       momentum: 0,
       momentumTimer: 0,
       basicAttackCount: 0,
@@ -540,7 +548,7 @@ export function damageEnemy(
   gainEnergy = true,
   knockback = 9,
 ): void {
-  if (enemy.dead) return;
+  if (enemy.dead || isArachnidSubmerged(enemy)) return;
   state.stats.damageDealt += amount;
   state.stats.comboChain = (state.stats.comboChain ?? 0) + 1;
   state.stats.comboTimer = COMBO_WINDOW_SECONDS;
@@ -586,7 +594,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); }
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -829,7 +837,32 @@ function vexaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   );
 }
 
+/** Destroys any active Shadow-Silk web snares caught in a hero's attack reach. */
+function breakShadowWebsInRange(state: GameState, range: number, laneWindow: number): void {
+  if (!state.bossHazards.some((hazard) => hazard.kind === 'shadowWeb')) return;
+  const player = state.player;
+  const kept: BossHazard[] = [];
+  let broke = 0;
+  for (const hazard of state.bossHazards) {
+    if (hazard.kind === 'shadowWeb' && hazard.time >= hazard.delay) {
+      const dx = (hazard.x - player.x) * player.facing;
+      if (dx > -40 && dx < range + hazard.radius && Math.abs(hazard.lane - player.lane) <= laneWindow + 0.35) {
+        burst(state, hazard.x, groundY(hazard.lane) - 8, '#e879f9', 10, 140);
+        broke += 1;
+        continue;
+      }
+    }
+    kept.push(hazard);
+  }
+  if (broke > 0) {
+    state.bossHazards = kept;
+    player.webSnareTimer = 0;
+    floatText(state, player.x + player.facing * 50, groundY(player.lane) - 105, 'Web Cut!', '#f5d0fe');
+  }
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
+  breakShadowWebsInRange(state, CHARACTERS[state.char].range + (kind === 'heavy' ? 48 : combo * 10), kind === 'heavy' ? 0.85 : 0.72);
   if (state.char === 'vexa') {
     vexaBasicHit(state, combo, kind);
     return;
@@ -3726,6 +3759,463 @@ function updateKitsuneBoss(state: GameState, enemy: EnemyStateData, dt: number):
   }
 }
 
+// ----- Boss 6: Arachnid, Queen of the Webbed Abyss (Stage 6 / bossId 'arachnid') -----
+const ARACHNID_PHASE_ONE_BANDS: ArachnidBossAttackKind[] = ['crossCleave', 'skitteringRush', 'venomCrystalStomp'];
+const ARACHNID_PHASE_TWO_ROTATION: ArachnidBossAttackKind[] = [
+  'shadowSilkSnare',
+  'subterraneanAmbush',
+  'skitteringRush',
+  'crossCleave',
+  'venomCrystalStomp',
+];
+const ARACHNID_CRYSTAL_DAMAGE = 16;
+const ARACHNID_WAVE_DAMAGE = 14;
+
+function isArachnidBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'arachnid';
+}
+
+function arachnidPhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isArachnidTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 6;
+}
+
+/** True while Arachnid is hidden beneath the cavern ruins during Subterranean Ambush. */
+export function isArachnidSubmerged(enemy: EnemyStateData): boolean {
+  const atk = enemy.bossAttack;
+  if (!isArachnidBoss(enemy) || atk?.kind !== 'subterraneanAmbush') return false;
+  const active = atk.time - atk.windup;
+  return active >= 0.08 && active < 1.32;
+}
+
+function checkArachnidPhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isArachnidBoss(enemy) || enemy.dead || arachnidPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.45;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.45;
+  state.bossHazards = [];
+  state.banner = 'Venomous Brood Awakening';
+  state.bannerSub = 'Arachnid · the silk cocoons pulse with venom';
+  state.bannerTime = 2.3;
+  state.shake = 22;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#d946ef', 38, 240);
+  burst(state, enemy.x, groundY(enemy.lane) - 40, '#f43f5e', 18, 180);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'VENOMOUS BROOD AWAKENING', '#f5d0fe');
+}
+
+function nextArachnidKind(enemy: EnemyStateData, distance: number): ArachnidBossAttackKind {
+  if (arachnidPhase(enemy) === 1) {
+    // Close: sweeping cross cleave; mid: skittering scythe rush; far: venom-crystal stomp.
+    const band = distance < 250 ? 0 : distance <= 520 ? 1 : 2;
+    let kind = ARACHNID_PHASE_ONE_BANDS[band];
+    if (kind === enemy.bossLastKind) kind = ARACHNID_PHASE_ONE_BANDS[(band + 1) % 3];
+    return kind;
+  }
+  const pool = ARACHNID_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startArachnidBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: ArachnidBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isArachnidBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = arachnidPhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextArachnidKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = ARACHNID_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'abyssalBroodCataclysm') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  const flavor: Partial<Record<ArachnidBossAttackKind, string>> = {
+    skitteringRush: 'Skittering Rush!',
+    crossCleave: 'Cross Cleave!',
+    venomCrystalStomp: 'Venom-Crystal Stomp!',
+    shadowSilkSnare: 'Shadow-Silk Snare!',
+    subterraneanAmbush: 'Subterranean Ambush!',
+  };
+  if (flavor[kind]) floatText(state, enemy.x, groundY(enemy.lane) - 205, flavor[kind] as string, '#f5d0fe');
+  if (kind === 'abyssalBroodCataclysm') {
+    state.bossHazards = [];
+    // Invert the roster's "flee to the rim" rule: explicitly glow the center safe zone!
+    addBossHazard(state, {
+      kind: 'safeZone',
+      x: GAME_WIDTH / 2,
+      lane: 1,
+      delay: 0,
+      duration: 2.9,
+      radius: 135,
+      damage: 0,
+    });
+    state.banner = definition.name;
+    state.bannerSub = 'Move to the glowing SAFE center · dash the X-cleave';
+    state.bannerTime = 2.5;
+  }
+  return true;
+}
+
+function finishArachnidAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.36;
+  if (kind === 'skitteringRush') enemy.attackCd = randomBetween(0.9, 1.3);
+  else if (kind === 'crossCleave') enemy.attackCd = randomBetween(1.0, 1.4);
+  else if (kind === 'venomCrystalStomp') enemy.attackCd = randomBetween(1.2, 1.6);
+  else if (kind === 'shadowSilkSnare') enemy.attackCd = randomBetween(0.85, 1.2);
+  else if (kind === 'subterraneanAmbush') enemy.attackCd = randomBetween(0.9, 1.3);
+  else if (kind === 'abyssalBroodCataclysm') enemy.attackCd = randomBetween(1.3, 1.7);
+  else enemy.attackCd = arachnidPhase(enemy) === 2 ? randomBetween(0.65, 0.95) : randomBetween(1.0, 1.35);
+}
+
+/** Spawns a radial fan of jagged purple-magenta venom crystals from a ground stomp. */
+function spawnVenomCrystalBurst(
+  state: GameState,
+  originX: number,
+  originLane: number,
+  baseDelay: number,
+  damage: number,
+): void {
+  const rings: Array<{ dx: number; dLane: number; delay: number; radius: number }> = [
+    { dx: -115, dLane: 0, delay: 0.05, radius: 52 },
+    { dx: 115, dLane: 0, delay: 0.05, radius: 52 },
+    { dx: -230, dLane: 0, delay: 0.16, radius: 54 },
+    { dx: 230, dLane: 0, delay: 0.16, radius: 54 },
+    { dx: -95, dLane: -1, delay: 0.12, radius: 48 },
+    { dx: 95, dLane: -1, delay: 0.12, radius: 48 },
+    { dx: -95, dLane: 1, delay: 0.12, radius: 48 },
+    { dx: 95, dLane: 1, delay: 0.12, radius: 48 },
+  ];
+  rings.forEach((ring) => {
+    const lane = originLane + ring.dLane;
+    if (lane < 0 || lane > 2) return;
+    addBossHazard(state, {
+      kind: 'venomCrystal',
+      x: clamp(originX + ring.dx, 44, GAME_WIDTH - 44),
+      lane,
+      delay: baseDelay + ring.delay,
+      duration: 0.58,
+      radius: ring.radius,
+      damage,
+    });
+  });
+}
+
+function updateArachnidAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = ARACHNID_BOSS_SKILLS[attack.kind as ArachnidBossAttackKind];
+  const player = state.player;
+  attack.time += dt;
+
+  // Windup staging: Cataclysm anchors her at center stage; stomp rears up slightly.
+  if (attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    if (attack.kind === 'abyssalBroodCataclysm') {
+      enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+      enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+      attack.airHeight = Math.sin(progress * Math.PI) * 32;
+    } else if (attack.kind === 'venomCrystalStomp') {
+      attack.airHeight = progress * 46;
+    } else if (attack.kind === 'subterraneanAmbush') {
+      attack.airHeight = Math.max(0, 18 * (1 - progress));
+    } else {
+      attack.airHeight = 0;
+    }
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'skitteringRush') {
+    if (active < 0.72) {
+      enemy.x = clamp(enemy.x + attack.facing * 590 * dt, 60, GAME_WIDTH - 60);
+      enemy.lane += clamp(attack.targetLane - enemy.lane, -2.2 * dt, 2.2 * dt);
+      if (Math.random() < 0.55) {
+        burst(state, enemy.x - attack.facing * 45, groundY(enemy.lane) - 6, '#9ca3af', 1, 55);
+      }
+    }
+    // Mid-rush collision check + final violet-edged scythe uppercut (both parryable!).
+    if (attack.step === 0 && active >= 0.16) {
+      if (Math.abs(player.x - enemy.x) < 165 && Math.abs(player.lane - enemy.lane) < 0.78) {
+        attack.step = 1;
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, Math.round(definition.damage * 0.75));
+      }
+    }
+    if (attack.step < 2 && active >= 0.68) {
+      attack.step = 2;
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -35 && Math.abs(dx) < 225 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage, true);
+      }
+      burst(state, enemy.x + attack.facing * 120, groundY(enemy.lane) - 58, '#d946ef', 16, 195);
+      burst(state, enemy.x + attack.facing * 100, groundY(enemy.lane) - 42, '#f43f5e', 10, 160);
+      state.shake = Math.max(state.shake, 9);
+    }
+  } else if (attack.kind === 'crossCleave') {
+    if (attack.step === 0 && active >= 0.08) {
+      attack.step = 1;
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -20 && Math.abs(dx) < 195 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      // Intersecting crimson & violet crescent scythe energy waves rushing mid-screen.
+      for (const offset of [0, 0.45, -0.45]) {
+        const lane = clamp(enemy.lane + offset, 0, 2);
+        addBossHazard(state, {
+          kind: 'crimsonCrossWave',
+          x: clamp(enemy.x + attack.facing * 95, 40, GAME_WIDTH - 40),
+          lane,
+          delay: offset === 0 ? 0.02 : 0.14,
+          duration: 1.05,
+          radius: 56,
+          damage: ARACHNID_WAVE_DAMAGE,
+          facing: attack.facing,
+          sourceX: enemy.x,
+          vx: attack.facing * ARACHNID_WAVE_SPEED,
+        });
+      }
+      burst(state, enemy.x + attack.facing * 110, groundY(enemy.lane) - 70, '#e879f9', 16, 195);
+      burst(state, enemy.x + attack.facing * 110, groundY(enemy.lane) - 70, '#f43f5e', 14, 185);
+      state.shake = Math.max(state.shake, 10);
+    }
+    if (attack.step === 1 && active >= 0.56) {
+      attack.step = 2;
+      addBossHazard(state, {
+        kind: 'crimsonCrossWave',
+        x: clamp(enemy.x + attack.facing * 100, 40, GAME_WIDTH - 40),
+        lane: enemy.lane,
+        delay: 0.02,
+        duration: 0.95,
+        radius: 64,
+        damage: ARACHNID_WAVE_DAMAGE,
+        facing: attack.facing,
+        sourceX: enemy.x,
+        vx: attack.facing * (ARACHNID_WAVE_SPEED * 1.12),
+      });
+      state.shake = Math.max(state.shake, 7);
+    }
+  } else if (attack.kind === 'venomCrystalStomp') {
+    attack.airHeight = Math.max(0, 46 - active * 220);
+    if (attack.step === 0 && active >= 0.14) {
+      attack.step = 1;
+      // Direct ground slam hit under Arachnid.
+      if (Math.abs(player.x - enemy.x) < 155 && Math.abs(player.lane - enemy.lane) < 0.78 && player.jump <= ASURA_JUMP_CLEAR) {
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      spawnVenomCrystalBurst(state, enemy.x, Math.round(enemy.lane), 0.12, ARACHNID_CRYSTAL_DAMAGE);
+      burst(state, enemy.x, groundY(enemy.lane) - 16, '#c084fc', 24, 210);
+      burst(state, enemy.x, groundY(enemy.lane) - 8, '#e879f9', 18, 175);
+      state.shake = Math.max(state.shake, 14);
+    }
+  } else if (attack.kind === 'shadowSilkSnare') {
+    if (attack.step === 0 && active >= 0.05) {
+      attack.step = 1;
+      // SB_B06_Arachnid: 3 sticky Shadow-Silk web traps (8 bite dmg each) followed by a lunging strike (16).
+      const targets: Array<{ x: number; lane: number }> = [
+        { x: clamp(player.x, 90, GAME_WIDTH - 90), lane: clamp(Math.round(player.lane), 0, 2) },
+        { x: clamp(player.x - 165, 90, GAME_WIDTH - 90), lane: clamp(Math.round(player.lane), 0, 2) },
+        { x: clamp(player.x + 150, 90, GAME_WIDTH - 90), lane: clamp((Math.round(player.lane) + 1) % 3, 0, 2) },
+      ];
+      targets.forEach((spot, index) => {
+        addBossHazard(state, {
+          kind: 'shadowWeb',
+          x: spot.x,
+          lane: spot.lane,
+          delay: 0.25 + index * 0.07,
+          duration: 6.2,
+          radius: 62,
+          damage: ARACHNID_WEB_DAMAGE,
+          snareTriggered: false,
+        });
+      });
+      burst(state, enemy.x + attack.facing * 80, groundY(enemy.lane) - 70, '#e9d5ff', 18, 190);
+      state.shake = Math.max(state.shake, 6);
+    }
+  } else if (attack.kind === 'subterraneanAmbush') {
+    // Drop into shadows, lock two staggered purple ambush rings (0.7s telegraph, 16 dmg each), then burst out!
+    if (attack.step === 0 && active >= 0.08) {
+      attack.step = 1;
+      burst(state, enemy.x, groundY(enemy.lane) - 55, '#9333ea', 24, 210);
+      addBossHazard(state, {
+        kind: 'ambushRing',
+        x: clamp(player.x, 80, GAME_WIDTH - 80),
+        lane: clamp(Math.round(player.lane), 0, 2),
+        delay: 0.7,
+        duration: 0.52,
+        radius: 82,
+        damage: definition.damage,
+      });
+    }
+    if (attack.step === 1 && active >= 0.65) {
+      attack.step = 2;
+      attack.targetX = clamp(player.x, 80, GAME_WIDTH - 80);
+      attack.targetLane = clamp(Math.round(player.lane), 0, 2);
+      addBossHazard(state, {
+        kind: 'ambushRing',
+        x: attack.targetX,
+        lane: attack.targetLane,
+        delay: 0.7,
+        duration: 0.6,
+        radius: 108,
+        damage: definition.damage,
+      });
+    }
+    if (attack.step === 2 && active >= 1.35) {
+      attack.step = 3;
+      enemy.x = attack.targetX;
+      enemy.lane = attack.targetLane;
+      attack.facing = player.x < enemy.x ? -1 : 1;
+      // Upward venom splash + spinning scythe burst on emergence!
+      if (Math.abs(player.x - enemy.x) < 130 && Math.abs(player.lane - enemy.lane) < 0.78) {
+        damagePlayerFromBoss(state, definition.damage, true);
+      }
+      addBossHazard(state, {
+        kind: 'venomCrystal',
+        x: clamp(enemy.x - 135, 50, GAME_WIDTH - 50),
+        lane: enemy.lane,
+        delay: 0.08,
+        duration: 0.52,
+        radius: 52,
+        damage: ARACHNID_CRYSTAL_DAMAGE,
+      });
+      addBossHazard(state, {
+        kind: 'venomCrystal',
+        x: clamp(enemy.x + 135, 50, GAME_WIDTH - 50),
+        lane: enemy.lane,
+        delay: 0.08,
+        duration: 0.52,
+        radius: 52,
+        damage: ARACHNID_CRYSTAL_DAMAGE,
+      });
+      burst(state, enemy.x, groundY(enemy.lane) - 45, '#d946ef', 28, 240);
+      burst(state, enemy.x, groundY(enemy.lane) - 80, '#f43f5e', 16, 195);
+      state.shake = 15;
+    }
+  } else if (attack.kind === 'abyssalBroodCataclysm') {
+    attack.airHeight = Math.max(0, Math.sin(clamp(active / 1.4, 0, 1) * Math.PI) * 28);
+    // SB_B06_Arachnid: crystals converge from both outer edges inward toward the glowing SAFE center (16+16+18=50).
+    if (attack.step === 0 && active >= 0.05) {
+      attack.step = 1;
+      const offsets = [415, 315, 215]; // leave the center safeZone (radius 135) crystal-free
+      offsets.forEach((offset, i) => {
+        for (const side of [-1, 1]) {
+          for (const lane of [0, 1, 2]) {
+            addBossHazard(state, {
+              kind: 'venomCrystal',
+              x: clamp(GAME_WIDTH / 2 + side * offset, 44, GAME_WIDTH - 44),
+              lane,
+              delay: 0.05 + i * 0.18,
+              duration: 0.48,
+              radius: 54,
+              damage: ARACHNID_CRYSTAL_DAMAGE,
+            });
+          }
+        }
+      });
+      state.shake = Math.max(state.shake, 11);
+    }
+    if (attack.step === 1 && active >= 0.55) {
+      attack.step = 2;
+      // Massive screen-wide crimson-violet X-cleave finale (i-frame / dash cleanly through — no crouch verb).
+      addBossHazard(state, {
+        kind: 'cataclysmX',
+        x: GAME_WIDTH / 2,
+        lane: 1,
+        delay: 0.42,
+        duration: 0.5,
+        radius: GAME_WIDTH / 2,
+        damage: definition.damage,
+      });
+      burst(state, GAME_WIDTH / 2, groundY(1) - 110, '#f43f5e', 30, 260);
+      burst(state, GAME_WIDTH / 2, groundY(1) - 110, '#d946ef', 30, 240);
+      state.shake = 18;
+    }
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishArachnidAttack(enemy);
+}
+
+function updateArachnidBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateArachnidAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (arachnidPhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startArachnidBossAttack(state, enemy, 'abyssalBroodCataclysm')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+
+  // Immediate lunging scythe strike if the hunter is snared in a Shadow-Silk web!
+  if ((state.player.webSnareTimer ?? 0) > 0 && enemy.attackCd <= 0.4) {
+    if (startArachnidBossAttack(state, enemy, 'skitteringRush')) return;
+  }
+
+  const upcoming = nextArachnidKind(enemy, distance);
+  const needsClose = upcoming === 'crossCleave' && distance > 300;
+  if (distance > 165 || needsClose) {
+    enemy.state = 'chase';
+    const pace = arachnidPhase(enemy) === 2 ? enemy.speed * 1.18 : enemy.speed;
+    enemy.x = clamp(enemy.x + Math.sign(dx) * pace * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -1.85 * dt, 1.85 * dt);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startArachnidBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startArachnidBossAttack(state, enemy);
+  }
+}
+
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
   // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
@@ -3737,10 +4227,15 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
     || hazard.kind === 'shadowWave' || hazard.kind === 'dragonMaw' || hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb'
     || hazard.kind === 'obsidianRing' || hazard.kind === 'obsidianSpike'
     || hazard.kind === 'bloodWave' || hazard.kind === 'bloodCrystal'
+    || hazard.kind === 'venomCrystal' || hazard.kind === 'shadowWeb'
     || hazard.kind === 'foxFirePillar' || hazard.kind === 'phantomThrust') && player.jump > ASURA_JUMP_CLEAR) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
+  }
+  if (hazard.kind === 'cataclysmX') {
+    // Massive screen-wide X-cleave — only dash/i-frames (checked inside hurtPlayer) bypass it.
+    return true;
   }
   if (Math.abs(player.lane - hazard.lane) > 0.72) return false;
   if (hazard.kind === 'groundShockwave' && hazard.facing !== undefined && hazard.sourceX !== undefined) {
@@ -3773,6 +4268,33 @@ function updateBossHazards(state: GameState, dt: number): void {
       }
       return;
     }
+    // Arachnid's Crimson-Violet Cross Cleave crescent wave rushes forward across the cavern floor.
+    if (hazard.kind === 'crimsonCrossWave' && hazard.time >= hazard.delay) {
+      hazard.x = clamp(hazard.x + (hazard.vx ?? 0) * dt, 24, GAME_WIDTH - 24);
+      const player = state.player;
+      if (!hazard.hit && player.jump <= ASURA_JUMP_CLEAR && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.68) {
+        hazard.hit = true;
+        damagePlayerFromBoss(state, hazard.damage);
+        burst(state, hazard.x, groundY(hazard.lane) - 48, '#e879f9', 12, 160);
+      }
+      return;
+    }
+    // Arachnid's sticky Shadow-Silk web slows a grounded hunter and triggers her lunging scythe rush.
+    if (hazard.kind === 'shadowWeb' && hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration) {
+      const player = state.player;
+      if (player.jump <= ASURA_JUMP_CLEAR && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.72) {
+        player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, ARACHNID_WEB_SLOW_DURATION);
+        if (!hazard.snareTriggered) {
+          hazard.snareTriggered = true;
+          if (hazard.damage > 0) damagePlayerFromBoss(state, hazard.damage);
+          burst(state, player.x, groundY(player.lane) - 18, '#e9d5ff', 14, 150);
+          floatText(state, player.x, groundY(player.lane) - 110, 'SNARED!', '#f5d0fe');
+          const queen = state.enemies.find((enemy) => isArachnidBoss(enemy) && !enemy.dead && !enemy.bossAttack && (enemy.bossTransition ?? 0) <= 0);
+          if (queen) startArachnidBossAttack(state, queen, 'skitteringRush');
+        }
+      }
+      return;
+    }
     // Dragon-Oni's twin vortexes and the Demon God's rift drag a grounded hunter inward.
     if ((hazard.kind === 'abyssalVortex' || hazard.kind === 'abyssRift') && hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration) {
       const player = state.player;
@@ -3789,6 +4311,7 @@ function updateBossHazards(state: GameState, dt: number): void {
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
         || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
         || hazard.kind === 'foxFirePillar' || hazard.kind === 'soulWisp' || hazard.kind === 'phantomThrust'
+        || hazard.kind === 'venomCrystal' || hazard.kind === 'ambushRing' || hazard.kind === 'cataclysmX'
         ? '#c084fc' : '#fb7185';
       burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
     }
@@ -3901,6 +4424,17 @@ export function spawnEnemy(state: GameState): EnemyStateData {
       enemy.maxHp = KITSUNE_STORY_HP;
     }
   }
+  if (bossId === 'arachnid') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.speed = 74; // relentless skittering rushdown pressure
+    if (isArachnidTuned(state)) {
+      enemy.hp = ARACHNID_STORY_HP;
+      enemy.maxHp = ARACHNID_STORY_HP;
+    }
+  }
   state.nextEnemyId += 1;
   state.enemies.push(enemy);
   return enemy;
@@ -3942,6 +4476,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   // Grimm's Eclipse Howl crit surge and Phantom Eclipse's movement surge.
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
+  player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -3965,7 +4500,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const momentumMultiplier = state.char === 'zeko' ? 1 + player.momentum * 0.04 : 1;
   const wardMultiplier = player.wardTimer > 0 ? 1 + FAERIE_WARD.speedPct : 1;
   const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier;
+  const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -4077,6 +4613,10 @@ function updateEnemies(state: GameState, dt: number): void {
       updateKitsuneBoss(state, enemy, dt);
       return;
     }
+    if (isArachnidBoss(enemy)) {
+      updateArachnidBoss(state, enemy, dt);
+      return;
+    }
 
     // Mirage taunt: regular demons chase the nearest decoy in range instead of Vexa.
     const decoy = enemy.kind === 'boss' ? undefined : state.decoys
@@ -4171,6 +4711,7 @@ export function advanceStage(state: GameState): void {
   state.bossDefeated = false;
   state.spawnIn = 0.8;
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
+  state.player.webSnareTimer = 0;
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(state.mode === 'story' ? state.chapter : state.wave).name} · vitality restored`;
   state.bannerTime = 2;
@@ -4234,6 +4775,7 @@ export function restartStage(state: GameState): void {
   }
   player.arrowCd = 0;
   player.wardTimer = 0;
+  player.webSnareTimer = 0;
   player.momentum = 0;
   player.momentumTimer = 0;
   player.laneCd = 0;
