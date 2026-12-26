@@ -10,6 +10,7 @@ import {
   GAME_WIDTH,
   HERO_RENDER_SIZE,
   SEISMIC_COUNTER,
+  SPIRIT_FIST_BARRAGE,
   GOLEM_AWAKENING,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
@@ -596,12 +597,16 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
     // over the full 2.5s zone instead of fading to near-empty in the last quarter.
+    // Spirit Fist Barrage plays at a fixed 17fps (frames 0-15 over 0.941s) so
+    // the simulation's frame beats (ticks 3/5/7, finisher 10) land on the art.
     // Seismic Counter's sheet is two-part: the brace (damage 0) loops frames 0-3
     // while the guard waits, and the slam jumps straight to the frame-4 parry
     // flash and plays frames 4-15 (wind-up dive -> spike eruption -> aftershock).
     let frame = 0;
     if (atlas) {
-      if (effect.kind === 'seismicCounter') {
+      if (effect.kind === 'spiritFistBarrage') {
+        frame = Math.min(15, Math.floor(local * SPIRIT_FIST_BARRAGE.fps));
+      } else if (effect.kind === 'seismicCounter') {
         frame = (effect.damage ?? 0) === 0
           ? Math.floor(local * 8) % 4
           : 4 + Math.min(11, Math.floor((local / effect.duration) * 12));

@@ -1063,7 +1063,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritFistBarrage') {
-    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.3);
+    addSkillEffect(state, skill, player.x + player.facing * SPIRIT_FIST_BARRAGE.anchorOffset, player.lane, player.facing, SPIRIT_FIST_BARRAGE.duration);
     burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#34d399', 16, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Fist Barrage!', '#6ee7b7');
     return;
@@ -1140,32 +1140,43 @@ function updateSkills(state: GameState, dt: number): void {
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
     } else if (effect.kind === 'spiritFistBarrage') {
-      // Redesigned S1: Theo launches a stream of spectral fists down his lane.
-      // Each demon the stream pierces takes one contact hit; when the stream
-      // reaches the far wall (or burns out) it detonates in a jade impact burst.
-      effect.x += effect.facing * SPIRIT_FIST_BARRAGE.speed * dt;
-      state.enemies.forEach((enemy) => {
-        if (enemy.dead || effect.hits.includes(enemy.id)) return;
-        const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -52 || dx >= 74 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
-        effect.hits.push(enemy.id);
-        damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 16);
-        burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 8, 140);
-      });
-      const spent = effect.x <= 46 || effect.x >= GAME_WIDTH - 46 || effect.time >= effect.duration - 0.02;
-      if (!effect.hit && spent) {
-        effect.hit = true;
-        state.enemies.forEach((enemy) => {
-          if (enemy.dead) return;
-          const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
-          if (distance > SPIRIT_FIST_BARRAGE.impactRadius) return;
-          const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, SPIRIT_FIST_BARRAGE.impactDamage, direction, false, 20);
-        });
-        burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 22, 220);
-        state.shake = Math.max(state.shake, 6);
-        effect.duration = effect.time + 0.12;
+      // Phase-timed front cone (see SPIRIT_FIST_BARRAGE): the spectral fists
+      // anchor just ahead of Theo — facing locked at cast, riding with him as
+      // he moves — and only bite on their sheet beats. Frames 0-2 are pure
+      // startup, 3/5/7 are stagger ticks, frame 10 is the heavy finisher,
+      // and frames 12-15 are recovery with the hitbox off.
+      effect.x = player.x + effect.facing * SPIRIT_FIST_BARRAGE.anchorOffset;
+      effect.lane = player.lane;
+      const frame = Math.min(15, Math.floor(effect.time * SPIRIT_FIST_BARRAGE.fps));
+      const inCone = (enemy: EnemyStateData, range: number): boolean => {
+        const dx = (enemy.x - player.x) * effect.facing;
+        return dx >= -SPIRIT_FIST_BARRAGE.backReach && dx <= range
+          && Math.abs(enemy.lane - effect.lane) < SPIRIT_FIST_BARRAGE.laneTolerance;
+      };
+      for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
+        if (SPIRIT_FIST_BARRAGE.tickFrames.some((tickFrame) => tickFrame === beat)) {
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead || !inCone(enemy, SPIRIT_FIST_BARRAGE.range)) return;
+            damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, SPIRIT_FIST_BARRAGE.tickKnockback);
+            if (!enemy.dead) {
+              enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SPIRIT_FIST_BARRAGE.bossStagger : SPIRIT_FIST_BARRAGE.stagger);
+            }
+          });
+        }
+        if (beat === SPIRIT_FIST_BARRAGE.finisherFrame && !effect.hit) {
+          effect.hit = true;
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead || !inCone(enemy, SPIRIT_FIST_BARRAGE.finisherRange)) return;
+            damageEnemy(state, enemy, SPIRIT_FIST_BARRAGE.finisherDamage, effect.facing, false, SPIRIT_FIST_BARRAGE.finisherKnockback);
+            if (!enemy.dead) {
+              enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SPIRIT_FIST_BARRAGE.bossFinisherStagger : SPIRIT_FIST_BARRAGE.finisherStagger);
+            }
+          });
+          burst(state, player.x + effect.facing * 150, groundY(effect.lane) - 60, '#34d399', 20, 230);
+          state.shake = Math.max(state.shake, 5);
+        }
       }
+      effect.pulse = frame;
     } else if (effect.kind === 'seismicCounter') {
       if ((effect.damage ?? 0) === 0) {
         // Guard brace: the crossed fists ride with Theo for the whole window

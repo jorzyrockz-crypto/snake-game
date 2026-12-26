@@ -147,21 +147,43 @@ describe('Theo roster and Pebble companion', () => {
     expect(state.player.basicAttackCount).toBe(3);
   });
 
-  it('launches a piercing fist-stream down the lane that detonates on impact', () => {
-    const state = setup();
-    const near = addEnemy(state, 1000, 420);
-    const far = addEnemy(state, 1000, 850);
-    const behind = addEnemy(state, 1000, 120);
+  it('pummels a front cone on the sheet beats: ticks on frames 3/5/7, finisher on frame 10', () => {
+    const state = setup(); // Theo at x=300, lane 1, facing right
+    const inCone = addEnemy(state, 1000, 430); // 130 ahead: inside the flurry cone
+    const farAhead = addEnemy(state, 1000, 650); // 350 ahead: beyond cone and finisher
+    const behind = addEnemy(state, 1000, 180); // behind Theo: outside the cone
+    const otherLane = addEnemy(state, 1000, 430, 2); // adjacent lane: fists stay in Theo's lane
+    expect(SPIRIT_FIST_BARRAGE.fps).toBe(17); // 16 frames over ~0.941s
+    expect(SPIRIT_FIST_BARRAGE.duration).toBeCloseTo(16 / 17, 2);
     expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
-    step(state, 0.6); // cast spent, fists mid-flight past the near demon
-    const flying = state.effects.find((effect) => effect.kind === 'spiritFistBarrage');
-    expect(flying).toBeTruthy();
-    expect(flying!.x).toBeGreaterThan(420);
-    step(state, 1.2); // stream reaches the far wall and detonates
-    expect(near.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage); // one piercing contact hit
-    expect(near.x).toBeGreaterThan(420); // knocked back by the stream
-    expect(far.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage - SPIRIT_FIST_BARRAGE.impactDamage); // pierced on the way through + caught in the blast
-    expect(behind.hp).toBe(1000); // never in the stream's path
+    step(state, 0.2); // startup frames 0-2: the vortex/portals manifest, hitbox still off
+    expect(inCone.hp).toBe(1000);
+    step(state, 0.15); // frame 3 lead punch: first tick lands
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage);
+    expect(inCone.stun).toBeGreaterThan(0); // light stagger from the tick
+    step(state, 0.3); // frames 5 and 7 ticks land; finisher (frame 10) not yet
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage * 3);
+    step(state, 0.5); // frame 10: twin-fist finisher + knockback burst, then recovery tail
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage * 3 - SPIRIT_FIST_BARRAGE.finisherDamage);
+    expect(inCone.x).toBeGreaterThan(430); // driven back by ticks + finisher
+    expect(farAhead.hp).toBe(1000); // never in reach
+    expect(behind.hp).toBe(1000);
+    expect(otherLane.hp).toBe(1000);
+  });
+
+  it('anchors the barrage just ahead of Theo and keeps cast facing while he moves', () => {
+    const state = setup();
+    expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
+    step(state, 0.2); // effect manifested in front of Theo
+    const barrage = state.effects.find((effect) => effect.kind === 'spiritFistBarrage');
+    expect(barrage).toBeTruthy();
+    expect(barrage!.facing).toBe(1);
+    expect(barrage!.x).toBe(state.player.x + SPIRIT_FIST_BARRAGE.anchorOffset);
+    const left: InputState = { left: true, right: false, up: false, down: false };
+    for (let i = 0; i < 12; i += 1) updateGame(state, 1 / 60, left);
+    expect(state.player.facing).toBe(-1); // Theo turned around...
+    expect(barrage!.facing).toBe(1); // ...but the cast cone keeps its locked facing
+    expect(barrage!.x).toBe(state.player.x + SPIRIT_FIST_BARRAGE.anchorOffset); // and rides with him
   });
 
   it('negates a hit inside the Seismic Counter window and slams forward on impact', () => {

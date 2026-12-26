@@ -307,7 +307,8 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
     cooldown: 5,
     castDuration: 0.45,
     hitAt: 0.08,
-    damage: 13,
+    // Per-tick flurry damage; the frame-10 finisher uses SPIRIT_FIST_BARRAGE.finisherDamage.
+    damage: 6,
   },
   seismicCounter: {
     name: 'Seismic Counter',
@@ -636,7 +637,32 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
-export const SPIRIT_FIST_BARRAGE = { speed: 560, impactDamage: 12, impactRadius: 125 } as const;
+/**
+ * Theo's S1 phase timing, tied to the 4x4 sheet at 17fps (16 frames, 0.941s):
+ * frames 0-2 startup (no hitbox), first tick on frame 3, flurry ticks on
+ * frames 3/5/7, heavy finisher on frame 10, frames 12-15 recovery (no hitbox).
+ * The cone anchors 40px in front of Theo (locked facing) and rides with him.
+ * Range/backReach are measured from Theo; laneTolerance is in lane units.
+ */
+export const SPIRIT_FIST_BARRAGE = {
+  duration: 0.941,
+  fps: 17,
+  anchorOffset: 40,
+  tickFrames: [3, 5, 7] as const,
+  tickDamage: 6,
+  finisherFrame: 10,
+  finisherDamage: 18,
+  range: 255,
+  finisherRange: 275,
+  backReach: 20,
+  laneTolerance: 0.9,
+  tickKnockback: 8,
+  finisherKnockback: 34,
+  stagger: 0.22,
+  bossStagger: 0.06,
+  finisherStagger: 0.35,
+  bossFinisherStagger: 0.12,
+} as const;
 
 export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefinition> = {
   spiritFistBarrage: {
