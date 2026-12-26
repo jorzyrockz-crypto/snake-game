@@ -4406,11 +4406,15 @@ export function spawnEnemy(state: GameState): EnemyStateData {
   const definition = ENEMIES[kind];
   const bossId = kind === 'boss' ? bossForStage(stage) : undefined;
   const scale = 1 + (stage - 1) * 0.17;
+  // Enemies enter from both left and right in Story and Endless Survival.
+  // Bosses always enter from the opposite side of the player for fair readability.
+  const spawnFromLeft = kind === 'boss' ? state.player.x > GAME_WIDTH / 2 : Math.random() < 0.5;
+  const spawnX = spawnFromLeft ? randomBetween(-120, -25) : randomBetween(GAME_WIDTH + 25, GAME_WIDTH + 120);
   const enemy: EnemyStateData = {
     id: state.nextEnemyId,
     kind,
     bossId,
-    x: randomBetween(985, 1080),
+    x: spawnX,
     lane: Math.floor(randomBetween(0, 3)),
     hp: definition.hp * scale,
     maxHp: definition.hp * scale,

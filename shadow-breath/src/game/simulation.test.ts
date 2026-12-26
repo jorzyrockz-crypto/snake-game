@@ -839,6 +839,36 @@ describe('mode progression and results', () => {
     expect(backdropForStage(7, 'survival').file).toBe(backdropForStage(1, 'survival').file);
   });
 
+  it('spawns regular demons from both left and right edges in Story and Survival', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      for (const mode of ['story', 'survival'] as const) {
+        const state = setup('yuki', mode);
+        state.bossSpawned = true;
+        spy.mockReturnValue(0.1);
+        const leftEnemy = spawnEnemy(state);
+        expect(leftEnemy.x).toBeLessThan(0);
+
+        spy.mockReturnValue(0.9);
+        const rightEnemy = spawnEnemy(state);
+        expect(rightEnemy.x).toBeGreaterThan(GAME_WIDTH);
+      }
+
+      // Boss enters from the far edge opposite the player.
+      const rightSidePlayer = setup('yuki', 'story');
+      rightSidePlayer.player.x = GAME_WIDTH - 120;
+      rightSidePlayer.kills = bossTriggerForState(rightSidePlayer);
+      expect(spawnEnemy(rightSidePlayer).x).toBeLessThan(0);
+
+      const leftSidePlayer = setup('yuki', 'survival');
+      leftSidePlayer.player.x = 120;
+      leftSidePlayer.kills = goalFor('survival', 1);
+      expect(spawnEnemy(leftSidePlayer).x).toBeGreaterThan(GAME_WIDTH);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('clears the campaign after chapter six', () => {
     const state = setup('yuki', 'story');
     addEnemy(state, 1);
