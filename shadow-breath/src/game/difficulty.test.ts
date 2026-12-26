@@ -88,9 +88,11 @@ describe('difficulty & pre-boss wave plan', () => {
     const easy = createGameState('yuki', 'story', 'easy', true);
     const normal = createGameState('yuki', 'story', 'normal', true);
     const hell = createGameState('yuki', 'story', 'hell', true);
-    const eMob = spawnEnemy(easy);
-    const nMob = spawnEnemy(normal);
-    const hMob = spawnEnemy(hell);
+    // Force the same mob kind: a random kind per spawn would compare
+    // different base HP values and flake (hell demon < normal brute, etc.).
+    const eMob = spawnEnemy(easy, { forceKind: 'demon' });
+    const nMob = spawnEnemy(normal, { forceKind: 'demon' });
+    const hMob = spawnEnemy(hell, { forceKind: 'demon' });
 
     expect(eMob.maxHp).toBeLessThan(nMob.maxHp);
     expect(hMob.maxHp).toBeGreaterThan(nMob.maxHp);
