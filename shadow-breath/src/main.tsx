@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
@@ -9,6 +10,73 @@ import './styles/editorial-settings.css';
 import './styles/editorial-results.css';
 import './styles/editorial-stage-loading.css';
 
+interface ErrorBoundaryState {
+  error: Error | null;
+}
+
+/** Prevents blank white/black screens on mobile browsers by showing a clear recovery UI. */
+class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            padding: '24px',
+            background: '#05080f',
+            color: '#f8fafc',
+            textAlign: 'center',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+          }}
+        >
+          <div style={{ maxWidth: 420 }}>
+            <div style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: '#fde68a', fontWeight: 800 }}>
+              Shadow Breath
+            </div>
+            <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 500, fontSize: 32, margin: '8px 0' }}>
+              Unable to load
+            </h1>
+            <p style={{ fontSize: 13, color: 'rgba(203,213,225,0.8)', lineHeight: 1.5, marginBottom: 18 }}>
+              {this.state.error.message || 'An unexpected display error occurred on this device.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{
+                padding: '10px 26px',
+                border: '1px solid rgba(253,230,138,0.7)',
+                background: 'rgba(212,168,87,0.2)',
+                color: '#fffbeb',
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+              }}
+            >
+              Reload Game
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');
-createRoot(root).render(<App />);
+createRoot(root).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>,
+);

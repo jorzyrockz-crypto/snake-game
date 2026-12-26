@@ -90,12 +90,33 @@ function bossSkillAtlases(bossId: Exclude<BossId, 'overlord'>) {
  *  - On-demand safety: `ensureDecoded()` triggers `ensureLoaded()` automatically if
  *    a player reaches any asset before its background wave completes.
  */
+/**
+ * Detects touch / mobile / constrained-RAM devices (such as Android tablets)
+ * where preloading all ~197 MB of compressed WebPs (1+ GB decoded RGBA) would
+ * exceed browser tab memory limits and cause crashes or reloads.
+ */
+export function isLowMemoryDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const isTouch =
+    navigator.maxTouchPoints > 0 ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  const lowMem = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4;
+  const lowCpu = typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4;
+  return isTouch || lowMem || lowCpu;
+}
+
+const IMAGE_LOAD_TIMEOUT_MS = 12_000;
+const IMAGE_DECODE_TIMEOUT_MS = 5_000;
+
 export class AssetLibrary {
   private readonly loaded = new Map<string, HTMLImageElement>();
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly manifest = new Map<string, AssetManifestEntry>();
   private readonly bootKeys: string[] = [];
+  private readonly stageAssetKeys = new Map<number, string[]>();
   private readonly backgroundWaves: string[][] = [];
+  private readonly lowMemory: boolean;
 
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
@@ -104,6 +125,7 @@ export class AssetLibrary {
   readonly errors: string[] = [];
 
   constructor() {
+    this.lowMemory = isLowMemoryDevice();
     const register = (key: string, file: string, width: number, height: number): string => {
       if (!this.manifest.has(key)) {
         this.manifest.set(key, { key, file, expected: { width, height } });
@@ -111,22 +133,25 @@ export class AssetLibrary {
       return key;
     };
 
-    // Tier 1 (Immediate / blocking): 6 hunter spritesheets + Stage 1 boss arena/atlas/death
-    // so Chapter 1 opens immediately with its boss stage already pre-downloaded.
+    // Tier 1 (Immediate / blocking): 6 hunter spritesheets.
+    // On desktop, also include Stage 1's boss arena/atlas/death so Chapter 1 opens instantly.
+    // On Android/mobile/low-RAM devices, keep boot lean (~13 MB) so Home unlocks fast.
     for (const atlas of Object.values(ATLASES)) {
       this.bootKeys.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
     }
-    const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
-    if (stage1BgDef) {
-      this.bootKeys.push(register(stage1BgDef.asset, stage1BgDef.file, stage1BgDef.width, stage1BgDef.height));
-    }
-    const stage1Boss = BOSS_ATLASES.samurai;
-    if (stage1Boss) {
-      this.bootKeys.push(register(stage1Boss.asset, stage1Boss.file, stage1Boss.width, stage1Boss.height));
-    }
-    const stage1Death = BOSS_DEATH_SPRITES.samurai;
-    if (stage1Death) {
-      this.bootKeys.push(register(stage1Death.asset, stage1Death.file, stage1Death.width, stage1Death.height));
+    if (!this.lowMemory) {
+      const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
+      if (stage1BgDef) {
+        this.bootKeys.push(register(stage1BgDef.asset, stage1BgDef.file, stage1BgDef.width, stage1BgDef.height));
+      }
+      const stage1Boss = BOSS_ATLASES.samurai;
+      if (stage1Boss) {
+        this.bootKeys.push(register(stage1Boss.asset, stage1Boss.file, stage1Boss.width, stage1Boss.height));
+      }
+      const stage1Death = BOSS_DEATH_SPRITES.samurai;
+      if (stage1Death) {
+        this.bootKeys.push(register(stage1Death.asset, stage1Death.file, stage1Death.width, stage1Death.height));
+      }
     }
 
     // Tier 2 — Wave A: Hero skill VFX + projectiles + companion pets & pet VFX
@@ -183,19 +208,28 @@ export class AssetLibrary {
         const vAtlas = MINION_VFX_ATLASES[minionId];
         wave.push(register(vAtlas.asset, vAtlas.file, vAtlas.width, vAtlas.height));
       }
+      this.stageAssetKeys.set(idx + 1, [...wave]);
       return wave;
     });
 
     // Stage 1 combat wave (skills, minions, core demons) comes FIRST so Chapter 1 feels instant,
     // followed by hero skill VFX, then Stages 2–6 sequentially.
+    // On low-memory / Android devices, keep background preload strictly capped to Stage 1
+    // so the browser tab never balloons past RAM limits — later stages load on demand.
     const stage1Wave = bossWaves[0] ?? [];
     stage1Wave.push(...demonKeys);
-    this.backgroundWaves.push(stage1Wave, waveHeroVfx, ...bossWaves.slice(1));
+    if (this.lowMemory) {
+      this.backgroundWaves.push(stage1Wave);
+    } else {
+      this.backgroundWaves.push(stage1Wave, waveHeroVfx, ...bossWaves.slice(1));
+    }
 
-    // Ensure forest + any remaining survival backdrops are queued at the end
+    // Ensure forest + any remaining survival backdrops are queued at the end (desktop only)
     const extraBackdrops = [BACKGROUNDS.forest.asset, ...survivalBgKeys.slice(BOSS_ORDER.length)]
       .filter((key) => !this.bootKeys.includes(key));
-    if (extraBackdrops.length) this.backgroundWaves.push([...new Set(extraBackdrops)]);
+    if (!this.lowMemory && extraBackdrops.length) {
+      this.backgroundWaves.push([...new Set(extraBackdrops)]);
+    }
   }
 
   /** Report boot progress (loaded, total) as critical assets settle on the loading screen. */
@@ -272,9 +306,29 @@ export class AssetLibrary {
   }
 
   /**
+   * Release cached boss/backdrop bitmaps for inactive Story stages on constrained
+   * devices so advancing Chapters 1 -> 6 does not exhaust Android tab memory.
+   */
+  releaseOtherStages(keepStage: number): void {
+    if (!this.lowMemory) return;
+    const keep = new Set<string>([...this.bootKeys, ...(this.stageAssetKeys.get(keepStage) ?? [])]);
+    for (const [stage, keys] of this.stageAssetKeys.entries()) {
+      if (stage === keepStage) continue;
+      for (const key of keys) {
+        if (keep.has(key)) continue;
+        const img = this.loaded.get(key);
+        if (img) {
+          img.src = '';
+          this.loaded.delete(key);
+        }
+      }
+    }
+  }
+
+  /**
    * Ensure the given asset keys are downloaded AND decoded before painting at
-   * full quality, reporting weighted completion 0–100. Missing or broken images
-   * settle immediately — readiness must never hard-block play.
+   * full quality, reporting weighted completion 0–100. Missing, broken, or stalled
+   * images settle within a bounded timeout — readiness must never hard-block play.
    */
   async ensureDecoded(
     entries: Array<{ key: string; weight: number }>,
@@ -289,9 +343,12 @@ export class AssetLibrary {
     await Promise.all(entries.map(async (entry) => {
       await this.ensureLoaded(entry.key);
       const image = this.loaded.get(entry.key);
-      if (image) {
+      if (image && image.decode) {
         try {
-          if (image.decode) await image.decode();
+          await Promise.race([
+            image.decode(),
+            new Promise<void>((resolve) => window.setTimeout(resolve, IMAGE_DECODE_TIMEOUT_MS)),
+          ]);
         } catch {
           // Decode failures settle like load errors: never block the player.
         }
@@ -304,18 +361,31 @@ export class AssetLibrary {
 
   private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {
     return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const timer = window.setTimeout(() => {
+        this.errors.push(`${key}: timed out loading ${file}`);
+        finish();
+      }, IMAGE_LOAD_TIMEOUT_MS);
+
       const image = new Image();
+      image.decoding = 'async';
       image.onload = () => {
         if (expected) {
           const issues = validateAtlas({ width: image.naturalWidth, height: image.naturalHeight }, expected);
           if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
         }
         this.loaded.set(key, image);
-        resolve();
+        finish();
       };
       image.onerror = () => {
         this.errors.push(`${key}: could not load ${file}`);
-        resolve();
+        finish();
       };
       image.src = assetUrl(file);
     });
