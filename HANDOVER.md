@@ -6,9 +6,9 @@ HEAD: `3ee419b`. Tests: **155/155 passing**. Build: clean. Live preview: `vite p
 ## 1. Where things stand
 
 - **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)**.
-- **4 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04). Don't change this without the user asking.
+- **5 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600 → 660** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04 / **Kitsune B05, Stage 5**). Don't change this without the user asking. Stage 6 remains the Overlord placeholder final.
 - PRs #4–#11 already merged to `main`. All recent work sits on this branch, pushed to origin.
-- Recent commits (newest first): `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
+- Recent commits (newest first): Kitsune B05 + card-check fix + Victory animations (PR #13 merged) · `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
 
 ## 2. How to run things
 
@@ -38,7 +38,13 @@ S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning
 - Feather the baked floor strips on Row 3 (frames 8/9/11) and clip Row 2 top-left speed trails (frames 4–6) — same vertical-fade technique used for S2 frames 8–15 (`46d7c89`).
 - S4 timing spec (already implemented, don't regress): 15fps over 1.067s; effect spawns on press anchored 60px ahead of Theo (clamped 60..GAME_WIDTH−60, facing locked); frames 0–3 manifest = invulnerable; 4–6 descent no contact; frame 7 heavy hit (48 dmg, stun); frame 8 cataclysm (Pebble sync, resonance, shake 22); frame 11 quake tick (8 dmg); 12–15 hitbox-off tail.
 
-### C. Nothing else is half-done.
+### C. Boss 5 Kitsune art swap (also waiting on re-upload)
+Kitsune's sprite sheet (`boss 5.webp`, black-background sheet — needs flood-fill matte removal from the corners, NOT brightness keying; see §6) and shrine backdrop (`boss 5 backdrop.jpeg`) both failed to land (storage limit). Mechanics shipped fully procedural. When re-uploaded smaller:
+- Build atlas → `public/resources/boss-5-kitsune-atlas.webp` (2048², 4×4; rows idle/glide/thrust/cast — already wired in `BOSS_ATLASES.kitsune`).
+- Convert backdrop → `public/resources/boss-5-kitsune-shrine-backdrop.webp` (1920×1080; already wired in `BACKGROUNDS.kitsuneShrine`).
+- Kitsune kit summary: fastest boss (speed 68, evasive flank-blink when crowded). P1: Spirit-Mist Dash (glide-through + far-flank reappear), Five-Fold Phantom Thrust (crescent + 5-blade fan, jumpable), Fox-Fire Spire (2 staggered jumpable pillars). P2 (<50%, banner 'Nine-Tailed Mirage'): Mirage Clone Ambush (2 clone slashes, real strikes last w/ crimson burst), Soul-Wisp Barrage (6 wisps, 3 staggered pairs, curving chains), Ult Moonlit Kitsune Requiem at ≤25% HP once (edge spirit surges + center pillar + ring). Constants: `KITSUNE_BOSS_SKILLS` in config.ts; logic mirrors DemonGod patterns in simulation.ts; tests in `kitsune.test.ts`.
+
+### D. Nothing else is half-done.
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 
 ## 4. The game at a glance

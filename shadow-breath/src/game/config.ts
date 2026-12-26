@@ -17,6 +17,7 @@ import type {
   StageDefinition,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
+  KitsuneBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
@@ -223,6 +224,9 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
   bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
+  // NOTE: the supplied backdrop jpeg failed to load into the workspace (attachment
+  // storage limit) — drop the converted webp at this path to swap it in.
+  kitsuneShrine: { asset: 'kitsuneShrineBackground', file: 'boss-5-kitsune-shrine-backdrop.webp', width: 1920, height: 1080 },
 };
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -983,6 +987,28 @@ export const DEMON_GOD_BOSS_SIZE = 335;
 /** Story Stage 4 boss HP anchor per the SB_B04 calibration (450 → 480 → 520 → 600; the model's cliff sits between 600 and 700). Survival keeps generic scaling. */
 export const DEMON_GOD_STORY_HP = 600;
 
+/** Boss 5 — Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune'). Fastest, most evasive boss: dash-throughs, phantom thrust fans, fox-fire pillars, clone ambushes, homing wisps. */
+export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  spiritMistDash: { name: 'Spirit-Mist Dash', phase: 1, windup: 0.55, duration: 1.5, damage: 14 },
+  phantomThrust: { name: 'Five-Fold Phantom Thrust', phase: 1, windup: 0.8, duration: 2.0, damage: 15 },
+  foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.9, duration: 2.2, damage: 16 },
+  mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.0, damage: 16 },
+  wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 1.0, duration: 2.6, damage: 8 },
+  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.6, duration: 5.2, damage: 18 },
+};
+
+/** Her nine tails blaze wider than any other boss frame. */
+export const KITSUNE_BOSS_SIZE = 345;
+
+/** Story Stage 5 boss HP anchor (clean 450 → 480 → 520 → 600 → 660 ramp). Survival keeps generic stage scaling. */
+export const KITSUNE_STORY_HP = 660;
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -1189,6 +1215,19 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  kitsune: {
+    asset: 'boss5Kitsune',
+    // NOTE: the supplied sheet failed to load into the workspace (attachment
+    // storage limit) — drop the built atlas at this path to swap it in; the
+    // procedural nine-tailed fallback renders meanwhile. Rows: idle / glide-dash / thrust / cast.
+    file: 'boss-5-kitsune-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
   // The original overlord remains the final boss and the safe fallback for unfinished stages.
   overlord: DEMON_ATLASES.overlord,
 };
@@ -1250,15 +1289,16 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'Harvest season never ends.',
-    bossTitle: 'Teal Reaper',
-    bossThreat: 'It reaps where you linger.',
-    accent: '#2dd4bf',
+    stage: 5, name: 'Moonlit Kitsune Shrine', backdrop: 'kitsuneShrine', boss: 'kitsune',
+    subtitle: 'Beneath the full moon, nine tails wake.',
+    bossTitle: 'Kitsune, the Nine-Tailed Mirage',
+    bossThreat: 'Mind the mist. Punish the plunge.',
+    accent: '#7dd3fc',
     tips: [
-      'Reapers sweep the lane they mark — camp a lane and you get harvested.',
-      'Chain your crowd control: freeze, stun, and detonate in one window.',
-      'XP levels heal your power curve. Greed a kill, but not a grave.',
+      'Dash opposite her Spirit-Mist glide, or heavy-strike (L) the pass-through to parry it.',
+      'Jump the Five-Fold Phantom Thrust fan and the Fox-Fire pillars — dash behind her during the thrust lock.',
+      'The real Kitsune strikes last in the Mirage Ambush — her tails keep their crimson tips.',
+      'In the Requiem, weave the horizontal fox spirits, then sprint to the far edges before the center detonation.',
     ],
   },
   {

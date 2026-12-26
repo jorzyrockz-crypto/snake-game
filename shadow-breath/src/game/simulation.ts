@@ -16,6 +16,8 @@ import {
   ASURA_STORY_HP,
   DEMON_GOD_BOSS_SKILLS,
   DEMON_GOD_STORY_HP,
+  KITSUNE_BOSS_SKILLS,
+  KITSUNE_STORY_HP,
   DRAGON_ONI_BOSS_SKILLS,
   DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
@@ -61,6 +63,7 @@ import type {
   RunResult,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
+  KitsuneBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
@@ -553,7 +556,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); }
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -3187,6 +3190,394 @@ function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number)
   }
 }
 
+// ----- Boss 5: Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune') -----
+const KITSUNE_PHASE_ONE_BANDS: KitsuneBossAttackKind[] = ['spiritMistDash', 'phantomThrust', 'foxFireSpire'];
+const KITSUNE_PHASE_TWO_ROTATION: KitsuneBossAttackKind[] = ['mirageAmbush', 'wispBarrage', 'spiritMistDash', 'phantomThrust', 'foxFireSpire'];
+const KITSUNE_FAN_DAMAGE = 10;
+const KITSUNE_WISP_DAMAGE = 8;
+const KITSUNE_CLONE_DAMAGE = 12;
+const KITSUNE_SPIRIT_DAMAGE = 12;
+
+function isKitsuneBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'kitsune';
+}
+
+function kitsunePhase(enemy: EnemyStateData): 1 | 2 {
+  return enemy.bossPhase ?? 1;
+}
+
+function isKitsuneTuned(state: GameState): boolean {
+  return state.mode === 'story' && stageForState(state) === 5;
+}
+
+function checkKitsunePhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isKitsuneBoss(enemy) || enemy.dead || kitsunePhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  enemy.bossPhase = 2;
+  enemy.bossTransition = 1.4;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 1.4;
+  state.bossHazards = [];
+  state.banner = 'Nine-Tailed Mirage';
+  state.bannerSub = 'Kitsune · all nine tails blaze';
+  state.bannerTime = 2.2;
+  state.shake = 20;
+  burst(state, enemy.x, groundY(enemy.lane) - 90, '#7dd3fc', 36, 230);
+  floatText(state, enemy.x, groundY(enemy.lane) - 195, 'NINE-TAILED MIRAGE', '#bae6fd');
+}
+
+function nextKitsuneKind(enemy: EnemyStateData, distance: number): KitsuneBossAttackKind {
+  if (kitsunePhase(enemy) === 1) {
+    // Range bands: close = mist dash through you, mid = phantom thrusts, far = fox-fire spire.
+    const band = distance < 280 ? 0 : distance <= 480 ? 1 : 2;
+    let kind = KITSUNE_PHASE_ONE_BANDS[band];
+    if (kind === enemy.bossLastKind) kind = KITSUNE_PHASE_ONE_BANDS[(band + 1) % 3];
+    return kind;
+  }
+  const pool = KITSUNE_PHASE_TWO_ROTATION;
+  return pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+}
+
+export function startKitsuneBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: KitsuneBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isKitsuneBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  const phase = kitsunePhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextKitsuneKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = KITSUNE_BOSS_SKILLS[kind];
+  if (definition.phase !== phase) return false;
+  if (kind === 'kitsuneRequiem') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  const flavor: Partial<Record<KitsuneBossAttackKind, string>> = {
+    spiritMistDash: 'Spirit-Mist Dash!',
+    foxFireSpire: 'Fox-Fire Spire!',
+    mirageAmbush: 'Mirage Clone Ambush!',
+    wispBarrage: 'Soul-Wisp Barrage!',
+  };
+  if (flavor[kind]) floatText(state, enemy.x, groundY(enemy.lane) - 205, flavor[kind] as string, '#bae6fd');
+  if (kind === 'kitsuneRequiem') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Weave the fox spirits · flee the center detonation';
+    state.bannerTime = 2.4;
+  }
+  return true;
+}
+
+function finishKitsuneAttack(enemy: EnemyStateData): void {
+  const kind = enemy.bossAttack?.kind;
+  enemy.bossAttack = undefined;
+  enemy.state = 'recover';
+  enemy.timer = 0.35;
+  if (kind === 'spiritMistDash') enemy.attackCd = randomBetween(0.9, 1.3);
+  else if (kind === 'phantomThrust') enemy.attackCd = randomBetween(1.1, 1.5);
+  else if (kind === 'foxFireSpire') enemy.attackCd = randomBetween(1.4, 1.8);
+  else if (kind === 'mirageAmbush') enemy.attackCd = randomBetween(0.8, 1.1);
+  else if (kind === 'wispBarrage') enemy.attackCd = randomBetween(0.9, 1.2);
+  else if (kind === 'kitsuneRequiem') enemy.attackCd = randomBetween(1.2, 1.6);
+  else enemy.attackCd = kitsunePhase(enemy) === 2 ? randomBetween(0.6, 0.9) : randomBetween(1.0, 1.4);
+}
+
+/** Five-fold fan (or three-fold encore) of spectral naginata thrusts ahead of her. */
+function phantomThrustFan(state: GameState, enemy: EnemyStateData, attack: BossAttackState, laneOffsets: number[]): void {
+  laneOffsets.forEach((offset, index) => {
+    addBossHazard(state, {
+      kind: 'phantomThrust',
+      x: clamp(enemy.x + attack.facing * (120 + index * 44), 40, GAME_WIDTH - 40),
+      lane: clamp(enemy.lane + offset, 0, 2),
+      delay: index * 0.09, duration: 0.4, radius: 56, damage: KITSUNE_FAN_DAMAGE, facing: attack.facing,
+    });
+  });
+}
+
+/** A curving soul-wisp flight path baked into a chain of timed orbs (pause, then streak home). */
+function wispChain(
+  state: GameState, fromX: number, fromLane: number, toX: number, toLane: number,
+  bend: number, delay0: number, damage: number,
+): void {
+  const cx = (fromX + toX) / 2;
+  const cy = (fromLane + toLane) / 2 + bend;
+  const steps = 6;
+  for (let i = 0; i < steps; i += 1) {
+    const t = i / (steps - 1);
+    const x = (1 - t) * (1 - t) * fromX + 2 * (1 - t) * t * cx + t * t * toX;
+    const lane = clamp((1 - t) * (1 - t) * fromLane + 2 * (1 - t) * t * cy + t * t * toLane, 0, 2);
+    addBossHazard(state, {
+      kind: 'soulWisp', x: clamp(x, 40, GAME_WIDTH - 40), lane,
+      delay: delay0 + i * 0.09, duration: 0.3, radius: 38, damage,
+    });
+  }
+  burst(state, toX, groundY(toLane) - 42, '#7dd3fc', 8, 130);
+}
+
+/** Spectral fox spirits surging across a lane from both edges toward center stage. */
+function spiritSurge(state: GameState, lane: number, baseDelay: number, count: number, damage: number): void {
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < count; i += 1) {
+      addBossHazard(state, {
+        kind: 'soulWisp',
+        x: clamp(GAME_WIDTH / 2 + side * (430 - i * 88), 40, GAME_WIDTH - 40),
+        lane, delay: baseDelay + i * 0.07, duration: 0.32, radius: 44, damage,
+      });
+    }
+  }
+}
+
+function updateKitsuneAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  const definition = KITSUNE_BOSS_SKILLS[attack.kind as KitsuneBossAttackKind];
+  const player = state.player;
+  attack.time += dt;
+
+  // Windup staging: the spire climbs to its plunge anchor, the requiem rises to center stage.
+  if (attack.time < attack.windup) {
+    const progress = clamp(attack.time / attack.windup, 0, 1);
+    if (attack.kind === 'foxFireSpire') {
+      const anchorX = clamp(attack.targetX - attack.facing * 170, 60, GAME_WIDTH - 60);
+      enemy.x = attack.startX + (anchorX - attack.startX) * progress;
+      enemy.lane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+      attack.airHeight = progress * 70;
+    } else if (attack.kind === 'kitsuneRequiem') {
+      enemy.x = attack.startX + (GAME_WIDTH / 2 - attack.startX) * progress;
+      enemy.lane = attack.startLane + (1 - attack.startLane) * progress;
+      attack.airHeight = progress * 130;
+    } else if (attack.kind === 'spiritMistDash') {
+      attack.airHeight = progress * 26;
+    } else if (attack.kind === 'mirageAmbush') {
+      attack.airHeight = progress * 36;
+    } else if (attack.kind === 'wispBarrage') {
+      attack.airHeight = progress * 50;
+    }
+    enemy.state = 'windup';
+    enemy.timer = attack.windup - attack.time;
+    return;
+  }
+  enemy.state = 'chase';
+  const active = attack.time - attack.windup;
+
+  if (attack.kind === 'spiritMistDash') {
+    enemy.x = clamp(enemy.x + attack.facing * 640 * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(attack.targetLane - enemy.lane, -2.4 * dt, 2.4 * dt);
+    attack.airHeight = Math.max(0, 26 - active * 40);
+    if (attack.step === 0 && active >= 0.16) {
+      attack.step = 1;
+      if (Math.abs(player.x - enemy.x) < 190 && Math.abs(player.lane - enemy.lane) < 0.78) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x - attack.facing * 60, groundY(enemy.lane) - 40, '#bae6fd', 12, 160);
+    }
+    if (attack.step === 1 && active >= 0.5) {
+      attack.step = 2;
+      // Vanish from the glide line and reappear on the opposite flank.
+      burst(state, enemy.x, groundY(enemy.lane) - 60, '#7dd3fc', 20, 200);
+      enemy.x = clamp(player.x - attack.facing * 320, 60, GAME_WIDTH - 60);
+      enemy.lane = clamp(attack.targetLane, 0, 2);
+      burst(state, enemy.x, groundY(enemy.lane) - 60, '#7dd3fc', 20, 200);
+      floatText(state, enemy.x, groundY(enemy.lane) - 170, 'Vanished!', '#bae6fd');
+      state.shake = Math.max(state.shake, 4);
+    }
+  } else if (attack.kind === 'phantomThrust') {
+    attack.airHeight = Math.max(0, 18 - active * 60);
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -10 && Math.abs(dx) < 215 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 130, groundY(enemy.lane) - 80, '#7dd3fc', 16, 190);
+      state.shake = Math.max(state.shake, 8);
+    }
+    if (attack.step === 1 && active >= 0.35) {
+      attack.step = 2;
+      phantomThrustFan(state, enemy, attack, [-1, -0.5, 0, 0.5, 1]);
+    }
+    if (attack.step === 2 && active >= 1.0) {
+      attack.step = 3;
+      phantomThrustFan(state, enemy, attack, [-0.5, 0, 0.5]);
+      burst(state, enemy.x + attack.facing * 110, groundY(enemy.lane) - 70, '#bae6fd', 12, 170);
+    }
+  } else if (attack.kind === 'foxFireSpire') {
+    attack.airHeight = Math.max(0, 70 - active * 55);
+    if (attack.step === 0 && active >= 0) {
+      attack.step = 1;
+      addBossHazard(state, {
+        kind: 'foxFirePillar', x: attack.targetX, lane: attack.targetLane,
+        delay: 0.35, duration: 0.55, radius: 60, damage: definition.damage,
+      });
+      addBossHazard(state, {
+        kind: 'foxFirePillar', x: clamp(attack.targetX + attack.facing * 195, 50, GAME_WIDTH - 50),
+        lane: attack.targetLane, delay: 1.0, duration: 0.55, radius: 60, damage: definition.damage,
+      });
+      burst(state, attack.targetX, groundY(attack.targetLane) - 16, '#7dd3fc', 16, 170);
+      state.shake = Math.max(state.shake, 8);
+    }
+    if (attack.step === 1 && active >= 0.65) {
+      attack.step = 2;
+      burst(state, clamp(attack.targetX + attack.facing * 195, 50, GAME_WIDTH - 50), groundY(attack.targetLane) - 16, '#7dd3fc', 16, 170);
+    }
+  } else if (attack.kind === 'mirageAmbush') {
+    attack.airHeight = Math.max(0, 36 - active * 45);
+    if (attack.step === 0 && active >= 0.3) {
+      attack.step = 1;
+      const cloneX = attack.targetX - 170;
+      if (Math.abs(player.x - cloneX) < 105 && Math.abs(player.lane - attack.targetLane) < 0.65) {
+        damagePlayerFromBoss(state, KITSUNE_CLONE_DAMAGE);
+      }
+      burst(state, cloneX, groundY(attack.targetLane) - 70, '#7dd3fc', 18, 200);
+      state.shake = Math.max(state.shake, 6);
+    }
+    if (attack.step === 1 && active >= 0.5) {
+      attack.step = 2;
+      const cloneX = attack.targetX + 170;
+      if (Math.abs(player.x - cloneX) < 105 && Math.abs(player.lane - attack.targetLane) < 0.65) {
+        damagePlayerFromBoss(state, KITSUNE_CLONE_DAMAGE);
+      }
+      burst(state, cloneX, groundY(attack.targetLane) - 70, '#7dd3fc', 18, 200);
+      state.shake = Math.max(state.shake, 6);
+    }
+    if (attack.step === 2 && active >= 0.85) {
+      attack.step = 3;
+      // The real Kitsune strikes last — crimson tips and all.
+      enemy.x = clamp(attack.targetX - attack.facing * 150, 60, GAME_WIDTH - 60);
+      enemy.lane = clamp(attack.targetLane, 0, 2);
+      const dx = player.x - enemy.x;
+      if (dx * attack.facing > -10 && Math.abs(dx) < 205 && Math.abs(player.lane - enemy.lane) < 0.85) {
+        if (tryParryBossCharge(state, enemy)) return;
+        damagePlayerFromBoss(state, definition.damage);
+      }
+      burst(state, enemy.x + attack.facing * 120, groundY(enemy.lane) - 80, '#fb7185', 20, 210);
+      state.shake = 10;
+    }
+  } else if (attack.kind === 'wispBarrage') {
+    attack.airHeight = Math.max(0, 50 - active * 40);
+    if (attack.step < 3 && active >= attack.step * 0.45) {
+      const pair = attack.step;
+      attack.step += 1;
+      for (const side of [-1, 1]) {
+        wispChain(
+          state,
+          enemy.x + side * 44, clamp(enemy.lane + side * 0.35, 0, 2),
+          player.x, player.lane,
+          side * (0.7 + pair * 0.25), 0, KITSUNE_WISP_DAMAGE,
+        );
+      }
+      burst(state, enemy.x, groundY(enemy.lane) - 110, '#7dd3fc', 14, 180);
+    }
+  } else if (attack.kind === 'kitsuneRequiem') {
+    attack.airHeight = Math.max(0, 130 - active * 70);
+    if (attack.step === 0 && active >= 0.2) {
+      attack.step = 1;
+      const lanes = [attack.targetLane, (attack.targetLane + 1) % 3, (attack.targetLane + 2) % 3];
+      lanes.forEach((lane, index) => spiritSurge(state, lane, index * 0.25, 5, KITSUNE_SPIRIT_DAMAGE));
+      burst(state, 60, groundY(attack.targetLane) - 60, '#7dd3fc', 14, 170);
+      burst(state, GAME_WIDTH - 60, groundY(attack.targetLane) - 60, '#7dd3fc', 14, 170);
+      state.shake = Math.max(state.shake, 10);
+    }
+    if (attack.step === 1 && active >= 1.15) {
+      attack.step = 2;
+      addBossHazard(state, {
+        kind: 'foxFirePillar', x: GAME_WIDTH / 2, lane: 1,
+        delay: 0.8, duration: 0.9, radius: 150, damage: definition.damage,
+      });
+      burst(state, GAME_WIDTH / 2, groundY(1) - 20, '#bae6fd', 26, 220);
+      state.shake = 14;
+    }
+    if (attack.step === 2 && active >= 2.1) {
+      attack.step = 3;
+      addBossHazard(state, {
+        kind: 'obsidianRing', x: GAME_WIDTH / 2, lane: 1,
+        delay: 0, duration: 0.5, radius: 240, damage: 15,
+      });
+      state.shake = 12;
+    }
+    if (attack.step === 3 && active >= 2.8) {
+      attack.step = 4;
+      for (const lane of [0, 1, 2]) spiritSurge(state, lane, lane * 0.15, 3, KITSUNE_SPIRIT_DAMAGE);
+      state.shake = Math.max(state.shake, 8);
+    }
+  }
+
+  if (!enemy.bossAttack) return;
+  if (attack.time >= attack.duration) finishKitsuneAttack(enemy);
+}
+
+function updateKitsuneBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    return;
+  }
+  if (enemy.bossAttack) {
+    updateKitsuneAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+  if (kitsunePhase(enemy) === 2 && !enemy.bossUltimateUsed && enemy.hp <= enemy.maxHp * 0.25) {
+    if (startKitsuneBossAttack(state, enemy, 'kitsuneRequiem')) return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  const upcoming = nextKitsuneKind(enemy, distance);
+  // The glide needs its range first; everything else opens from the hover.
+  const needsClose = upcoming === 'spiritMistDash' && distance > 430;
+  // Evasive spacing: crowd her and she blinks to the far flank in a puff of mist.
+  if (distance < 150 && enemy.attackCd > 0.45) {
+    const away = enemy.x <= state.player.x ? -330 : 330;
+    burst(state, enemy.x, groundY(enemy.lane) - 70, '#7dd3fc', 16, 190);
+    enemy.x = clamp(state.player.x + away, 60, GAME_WIDTH - 60);
+    enemy.lane = clamp(state.player.lane + (Math.random() < 0.5 ? -1 : 1), 0, 2);
+    enemy.attackCd = 0.9;
+    burst(state, enemy.x, groundY(enemy.lane) - 70, '#7dd3fc', 16, 190);
+    return;
+  }
+  if (distance > 170 || needsClose) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -1.7 * dt, 1.7 * dt);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startKitsuneBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startKitsuneBossAttack(state, enemy);
+  }
+}
+
 function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   const player = state.player;
   // Ethereal Flight: Lumi hovers over small ground hazards and falling debris.
@@ -3197,7 +3588,8 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   if ((hazard.kind === 'chainSnare' || hazard.kind === 'chainSpark' || hazard.kind === 'bladeWave' || hazard.kind === 'lavaPuddle'
     || hazard.kind === 'shadowWave' || hazard.kind === 'dragonMaw' || hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb'
     || hazard.kind === 'obsidianRing' || hazard.kind === 'obsidianSpike'
-    || hazard.kind === 'bloodWave' || hazard.kind === 'bloodCrystal') && player.jump > ASURA_JUMP_CLEAR) return false;
+    || hazard.kind === 'bloodWave' || hazard.kind === 'bloodCrystal'
+    || hazard.kind === 'foxFirePillar' || hazard.kind === 'phantomThrust') && player.jump > ASURA_JUMP_CLEAR) return false;
   if (hazard.kind === 'cursedShockwave') {
     const inSafeZone = state.bossHazards.some((zone) => zone.kind === 'safeZone' && Math.abs(player.x - zone.x) <= zone.radius);
     return !inSafeZone;
@@ -3227,6 +3619,7 @@ function updateBossHazards(state: GameState, dt: number): void {
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
         || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
+        || hazard.kind === 'foxFirePillar' || hazard.kind === 'soulWisp' || hazard.kind === 'phantomThrust'
         ? '#c084fc' : '#fb7185';
       burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
     }
@@ -3326,6 +3719,17 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     if (isDemonGodTuned(state)) {
       enemy.hp = DEMON_GOD_STORY_HP;
       enemy.maxHp = DEMON_GOD_STORY_HP;
+    }
+  }
+  if (bossId === 'kitsune') {
+    enemy.bossPhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.speed = 68; // fastest boss in the roster — she lives on the glide
+    if (isKitsuneTuned(state)) {
+      enemy.hp = KITSUNE_STORY_HP;
+      enemy.maxHp = KITSUNE_STORY_HP;
     }
   }
   state.nextEnemyId += 1;
@@ -3488,6 +3892,10 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if (isDemonGodBoss(enemy)) {
       updateDemonGodBoss(state, enemy, dt);
+      return;
+    }
+    if (isKitsuneBoss(enemy)) {
+      updateKitsuneBoss(state, enemy, dt);
       return;
     }
 
