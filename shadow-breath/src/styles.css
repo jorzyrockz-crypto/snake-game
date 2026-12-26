@@ -1276,3 +1276,50 @@ body:has(.menu-screen){min-height:0}
 @media(max-width:1050px){.menu-grid{grid-template-columns:minmax(0,1fr) 280px}.roster{grid-template-columns:repeat(2,minmax(0,1fr))}.hunter-card{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center}.portrait{width:112px;height:112px}.card-copy{padding:0}.card-desc{min-height:0}}
 @media(max-width:760px){#app.app-screen-menu{padding:10px 12px 20px}.menu-grid{grid-template-columns:1fr}.roster{grid-template-columns:repeat(2,minmax(0,1fr))}.hunter-card{display:flex;align-items:stretch}.portrait{width:100%;height:auto}.mission-panel{min-height:400px}.selection-topbar{font-size:8px;letter-spacing:1px}.hunter-select-heading h1{font-size:42px}.hunter-select-count{display:none}.control-strip{grid-column:auto}}
 @media(max-height:760px) and (min-width:761px){#menuScreen{padding-top:4px}.hunter-select-heading{margin-bottom:10px}.hunter-select-heading h1{font-size:46px}.section-head{margin-bottom:9px}.roster-panel{padding:12px}.hunter-card{padding:7px}.portrait{aspect-ratio:1.25/1}.card-desc{display:none}.mission-panel{padding:18px}.mission-kicker{margin-top:15px}.mission-facts{margin:12px 0;padding:10px 0}.control-strip{padding:8px 12px}}
+
+
+/* TITLE + LOADING TYPOGRAPHY — restore the deliberate cinematic spacing. */
+.title-screen{padding-inline:clamp(26px,5.8vw,92px)}
+.title-content{width:min(620px,100%);margin:clamp(28px,6vh,72px) 0 auto}
+.title-mark{margin-bottom:clamp(16px,2.4vh,25px)}
+.title-eyebrow{font-size:10px;letter-spacing:3.6px;line-height:1.6;margin-bottom:4px}
+.title-content h1{font-size:clamp(68px,8.4vw,112px);line-height:.94;letter-spacing:-3.8px;margin:12px 0 0}
+.title-subtitle{margin-top:22px;font-size:12px;letter-spacing:8px;line-height:1.8}
+.title-description{max-width:500px;margin:22px 0 30px;font-size:17px;line-height:1.95;letter-spacing:.12px}
+.title-actions{width:min(460px,100%);gap:12px}
+.title-primary,.title-secondary{min-height:58px;padding:0 20px;gap:18px;font-size:12px;letter-spacing:2px}
+.title-primary span,.title-secondary span{font-size:10px;letter-spacing:1.5px}
+.title-secondary small{font-size:9px;letter-spacing:1.4px}
+.title-loading-panel{width:min(460px,100%);margin-top:30px}
+.title-loading-message{display:flex;align-items:center;gap:14px;min-height:34px;font-family:Georgia,serif;font-size:17px;line-height:1.55;letter-spacing:.15px}
+.title-loading-track{height:4px;margin-top:22px;border-radius:99px}
+.title-loading-meta{display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-size:9px;line-height:1.5;letter-spacing:2px}
+.title-loading-meta strong{font-size:11px;letter-spacing:1px}
+.title-bottomline{margin-top:clamp(30px,6vh,66px);line-height:1.7}
+.title-bottomline>span{font-size:9px;letter-spacing:1.8px;line-height:1.8}
+.title-bottomline button{font-size:9px;letter-spacing:1.6px;padding:7px 0}
+@media(max-width:650px){
+ .title-screen{padding:20px 22px}
+ .title-content{width:min(500px,100%);margin-block:auto}
+ .title-mark{width:42px;height:42px;margin-bottom:18px}
+ .title-eyebrow{font-size:9px;letter-spacing:2.8px}
+ .title-content h1{font-size:clamp(58px,13vw,82px);line-height:.96;letter-spacing:-2.8px}
+ .title-subtitle{margin-top:15px;font-size:10px;letter-spacing:6px}
+ .title-description{margin:17px 0 23px;font-size:15px;line-height:1.8}
+ .title-actions{gap:10px}
+ .title-primary,.title-secondary{min-height:52px;font-size:11px;letter-spacing:1.5px}
+ .title-loading-panel{margin-top:22px}
+ .title-loading-message{font-size:15px;line-height:1.6}
+ .title-loading-track{margin-top:17px}
+ .title-bottomline{margin-top:22px}
+ .title-bottomline>span{font-size:7px;letter-spacing:1px}
+}
+@media(max-width:650px) and (max-height:720px){
+ .title-content h1{font-size:clamp(52px,11vw,70px);line-height:.94}
+ .title-description{margin:12px 0 16px;font-size:13px;line-height:1.65}
+ .title-mark{margin-bottom:12px}
+ .title-subtitle{margin-top:10px}
+ .title-primary,.title-secondary{min-height:46px}
+ .title-loading-panel{margin-top:14px}
+ .title-loading-track{margin-top:12px}
+}
