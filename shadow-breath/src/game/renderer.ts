@@ -38,6 +38,7 @@ import {
   KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
+  KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
   SAMURAI_BOSS_SIZE,
@@ -925,7 +926,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
@@ -2606,6 +2608,95 @@ function drawAsuraFlames(ctx: CanvasRenderingContext2D, size: number, elapsed: n
   ctx.restore();
 }
 
+/**
+ * Kitsune's six supplied skill sheets, played over her procedural telegraphs.
+ * Every sheet is 16 sequential frames authored as 1-3 telegraph / 4-12 active /
+ * 13-16 dissipation, so the telegraph maps onto the wind-up and the rest onto the
+ * active window — that way the art lands on the frames the SB_B05 damage beats use.
+ * Anchors come from each sheet's measured alpha bottom/centre (see HANDOVER §3C2).
+ */
+function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'kitsune' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind: attack.kind });
+    const frame = active < 0
+      ? Math.floor(clamp(attack.time / Math.max(attack.windup, 0.001), 0, 0.999) * 3)
+      : 3 + Math.floor(clamp(active / Math.max(attack.duration - attack.windup, 0.001), 0, 0.999) * 13);
+    const telegraph = active < 0;
+
+    if (attack.kind === 'spiritMistDash') {
+      // Horizontal mist wake + ghost fox: rides the glide, mirrored by the dash.
+      place({
+        x: enemy.x - attack.facing * 46,
+        y: ground,
+        size: 520,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        facing: attack.facing,
+        anchor: 0.82,
+      });
+    } else if (attack.kind === 'phantomThrust') {
+      // Five-pronged naginata fan in front of her, centre on the thrust line.
+      place({
+        x: clamp(enemy.x + attack.facing * 96, 40, GAME_WIDTH - 40),
+        y: ground,
+        size: 540,
+        frame,
+        opacity: telegraph ? 0.45 : 0.92,
+        facing: attack.facing,
+        anchor: 0.8,
+      });
+    } else if (attack.kind === 'foxFireSpire') {
+      // Ground-anchored pillar: sheet alpha bottom is 0.962 of the cell.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 560,
+        frame,
+        opacity: telegraph ? 0.6 : 0.95,
+        anchor: 0.962,
+      });
+    } else if (attack.kind === 'mirageAmbush') {
+      // Twin clone cross-slash at the ambush point, at hunter chest height.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 560,
+        frame,
+        opacity: telegraph ? 0.45 : 0.92,
+        facing: attack.facing,
+        anchor: 0.66,
+      });
+    } else if (attack.kind === 'wispBarrage') {
+      // Orb + curved ribbon around her while the six homing wisps launch.
+      place({
+        x: enemy.x,
+        y: ground,
+        size: 480,
+        frame,
+        opacity: telegraph ? 0.55 : 0.9,
+        facing: attack.facing,
+        anchor: 0.8,
+      });
+    } else if (attack.kind === 'kitsuneRequiem') {
+      // Screen-centre cataclysm: ring sits on the lane, vortex fills the stage.
+      place({
+        x: GAME_WIDTH / 2,
+        y: groundY(attack.targetLane),
+        size: 980,
+        frame,
+        opacity: telegraph ? 0.6 : 0.96,
+        anchor: 0.984,
+      });
+    }
+  });
+}
+
 /** Asura's supplied VFX sheets, played over the procedural telegraphs/damage hazards. */
 function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.enemies.forEach((enemy) => {
@@ -3068,12 +3159,11 @@ function drawKitsuneFallback(
   ctx.restore();
 }
 
-/** Kitsune attack-only flourishes drawn over the boss: ambush clones, mist wake, orbiting wisps. */
+/** Kitsune's proc-only flourish: the two ambush clone silhouettes (her sprite, not a VFX sheet). */
 function drawKitsuneAttackFx(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
   const attack = enemy.bossAttack;
   if (!attack) return;
   const active = attack.time - attack.windup;
-  const ground = groundY(enemy.lane);
   ctx.save();
   if (attack.kind === 'mirageAmbush' && active < 0.9) {
     const progress = clamp(active / 0.85, 0, 1);
@@ -3085,27 +3175,10 @@ function drawKitsuneAttackFx(ctx: CanvasRenderingContext2D, state: GameState, en
       drawKitsuneFallback(ctx, size, side < 0 ? 1 : -1, state.elapsed, true);
       ctx.restore();
     }
-  } else if (attack.kind === 'spiritMistDash' && active >= 0 && active < 0.55) {
-    for (let i = 1; i <= 3; i += 1) {
-      ctx.globalAlpha = 0.2 / i;
-      ctx.fillStyle = '#bae6fd';
-      ctx.beginPath();
-      ctx.ellipse(enemy.x - attack.facing * i * 52, ground - 30 - i * 6, 30 + i * 10, 12 + i * 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (attack.kind === 'wispBarrage' && attack.time < attack.windup) {
-    for (let i = 0; i < 6; i += 1) {
-      const angle = state.elapsed * 3.2 + (i * Math.PI) / 3;
-      const ox = enemy.x + Math.cos(angle) * size * 0.42;
-      const oy = ground - size * 0.5 + Math.sin(angle) * size * 0.16;
-      const grad = ctx.createRadialGradient(ox, oy, 1, ox, oy, 13);
-      grad.addColorStop(0, 'rgba(255,255,255,.95)');
-      grad.addColorStop(0.45, 'rgba(103,232,249,.85)');
-      grad.addColorStop(1, 'rgba(103,232,249,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(ox, oy, 13, 0, Math.PI * 2); ctx.fill();
-    }
   }
+  // The mist wake and the wisp orbit now come from the supplied sheets (see
+  // drawKitsuneAttackAtlasEffects); only the clone silhouettes stay procedural,
+  // because they are her own sprite rather than a VFX sheet.
   ctx.restore();
 }
 
@@ -3228,6 +3301,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.filter = enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
+    // bottom 0.93-0.95 of the cell vs 0.963-0.975 for bosses 1-4), so the
+    // generic -size seat leaves her hovering ~17px above the lane line.
+    // 0.955 drops her art back onto it; re-measure if the sheet is replaced.
+    const seat = boss && enemy.bossId === 'kitsune' ? -size * 0.955 : -size;
     ctx.drawImage(
       image,
       frame * atlas.cellSize,
@@ -3235,7 +3313,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       atlas.cellSize,
       atlas.cellSize,
       -size / 2,
-      -size,
+      seat,
       size,
       size,
     );
@@ -3345,6 +3423,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawAsuraAttackAtlasEffects(ctx, state, assets);
   drawDragonOniAttackAtlasEffects(ctx, state, assets);
   drawDemonGodAttackAtlasEffects(ctx, state, assets);
+  drawKitsuneAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
   drawDecoys(ctx, state, assets);

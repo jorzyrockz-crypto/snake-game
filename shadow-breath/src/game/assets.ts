@@ -6,6 +6,7 @@ import {
   VEXA_BOLT_ATLAS,
   DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
+  KITSUNE_BOSS_ATLASES,
   ATLASES,
   BACKGROUNDS,
   BOSS_ATLASES,
@@ -51,6 +52,7 @@ export class AssetLibrary {
       + Object.values(ASURA_BOSS_ATLASES).length
       + Object.values(DRAGON_ONI_BOSS_ATLASES).length
       + Object.values(DEMON_GOD_BOSS_ATLASES).length
+      + Object.values(KITSUNE_BOSS_ATLASES).length
       + Object.values(SKILL_ATLASES).length
       + 4 // shared VFX sheets (Grimm's pet sheet, Pebble's pet sheet, Vexa's bolt, Lumi's arrow)
       + 2; // companion pet sheets (Pebble + Grimm)
@@ -87,6 +89,7 @@ export class AssetLibrary {
       ...Object.values(ASURA_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(DRAGON_ONI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(DEMON_GOD_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
+      ...Object.values(KITSUNE_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(PET_CONFIGS).map((cfg) => this.loadAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048)),
       this.loadAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
