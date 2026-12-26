@@ -164,7 +164,7 @@ describe('verified sprite metadata', () => {
   it('maps six stages to backdrops and stage-specific boss atlases', () => {
     expect(STORY_CHAPTERS).toBe(6);
     expect(STAGE_DEFINITIONS).toHaveLength(6);
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(5);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(6);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
@@ -175,11 +175,12 @@ describe('verified sprite metadata', () => {
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
     expect(backdropForStage(4).file).toBe('boss-4-blood-citadel-backdrop.webp');
     expect(backdropForStage(5).file).toBe('boss-5-kitsune-shrine-backdrop.webp');
+    expect(backdropForStage(6).file).toBe('boss-6-webbed-cavern-backdrop.webp');
     expect(bossForStage(4)).toBe('demongod');
     expect(bossForStage(5)).toBe('kitsune');
     expect(bossForStage(1)).toBe('samurai');
     expect(bossForStage(2)).toBe('inferno');
-    expect(bossForStage(6)).toBe('overlord');
+    expect(bossForStage(6)).toBe('arachnid');
     Object.values(BOSS_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ columns: 4, rows: 4, cellSize: 512 });
       expect(atlas.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });

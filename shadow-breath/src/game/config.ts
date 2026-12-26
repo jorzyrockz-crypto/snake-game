@@ -18,6 +18,7 @@ import type {
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
   KitsuneBossAttackKind,
+  ArachnidBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
@@ -233,6 +234,7 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   // NOTE: the supplied backdrop jpeg failed to load into the workspace (attachment
   // storage limit) — drop the converted webp at this path to swap it in.
   kitsuneShrine: { asset: 'kitsuneShrineBackground', file: 'boss-5-kitsune-shrine-backdrop.webp', width: 1920, height: 1080 },
+  webbedCavern: { asset: 'webbedCavernBackground', file: 'boss-6-webbed-cavern-backdrop.webp', width: 2688, height: 1512 },
 };
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -1341,6 +1343,41 @@ export const KITSUNE_CLONE_OFFSET = 135;
 /** Homing soul-wisp cruise speed (px/s) for the Spiral Barrage. */
 export const KITSUNE_WISP_SPEED = 265;
 
+/** Boss 6 — Arachnid, Queen of the Webbed Abyss (Stage 6 / bossId 'arachnid'). Relentless skittering rushdown, crimson-violet cross-cleaves, venom-crystal eruptions, web snares, and subterranean ambushes. */
+export const ARACHNID_BOSS_SKILLS: Record<ArachnidBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  // SB_B06_Arachnid calibration: final-boss timings & damage bands.
+  skitteringRush: { name: 'Skittering Scythe Rush', phase: 1, windup: 0.55, duration: 1.6, damage: 22 },
+  crossCleave: { name: 'Crimson-Violet Cross Cleave', phase: 1, windup: 0.65, duration: 1.9, damage: 14 },
+  venomCrystalStomp: { name: 'Venom-Crystal Stomp', phase: 1, windup: 0.8, duration: 2.2, damage: 30 },
+  shadowSilkSnare: { name: 'Shadow-Silk Snare', phase: 2, windup: 0.6, duration: 2.4, damage: 16 },
+  subterraneanAmbush: { name: 'Subterranean Ambush', phase: 2, windup: 0.7, duration: 2.6, damage: 16 },
+  abyssalBroodCataclysm: { name: 'Abyssal Brood Cataclysm', phase: 2, windup: 1.9, duration: 3.4, damage: 18 },
+};
+
+/** Her eight razor-tipped legs and sweeping dual scythes fill a wide boss frame. */
+export const ARACHNID_BOSS_SIZE = 340;
+
+/** Story Stage 6 boss HP anchor — SB_B06_Arachnid calibrated final-boss plateau (800–950 band). Survival keeps generic scaling. */
+export const ARACHNID_STORY_HP = 900;
+
+/** Bite damage when stepping onto an active Shadow-Silk web (3 webs × 8 + 16 lunge). */
+export const ARACHNID_WEB_DAMAGE = 8;
+
+/** Movement multiplier applied while snared by Arachnid's Shadow-Silk webs. */
+export const ARACHNID_WEB_SLOW = 0.52;
+
+/** Duration (s) of the slow applied when stepping onto a Shadow-Silk web. */
+export const ARACHNID_WEB_SLOW_DURATION = 1.9;
+
+/** Cruise speed (px/s) of Arachnid's intersecting Crimson-Violet crescent waves. */
+export const ARACHNID_WAVE_SPEED = 430;
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -1505,6 +1542,40 @@ export const DEMON_GOD_BOSS_ATLASES: Record<DemonGodBossAttackKind, EffectAtlasD
   },
 };
 
+/** Boss 6 — Arachnid 4×4 skill VFX sheets (solid #000000 background for additive screen blending). */
+export const ARACHNID_BOSS_ATLASES: Record<ArachnidBossAttackKind, EffectAtlasDefinition> = {
+  skitteringRush: {
+    asset: 'boss6ArachnidRush',
+    file: 'boss-6-arachnid-rush-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crossCleave: {
+    asset: 'boss6ArachnidCleave',
+    file: 'boss-6-arachnid-cleave-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  venomCrystalStomp: {
+    asset: 'boss6ArachnidStomp',
+    file: 'boss-6-arachnid-stomp-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  shadowSilkSnare: {
+    asset: 'boss6ArachnidSnare',
+    file: 'boss-6-arachnid-snare-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  subterraneanAmbush: {
+    asset: 'boss6ArachnidAmbush',
+    file: 'boss-6-arachnid-ambush-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  abyssalBroodCataclysm: {
+    asset: 'boss6ArachnidCataclysm',
+    file: 'boss-6-arachnid-cataclysm-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
@@ -1552,6 +1623,17 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
     // Supplied 2048² 4×4 sheet (real alpha, ~50% transparent, no black matte;
     // hidden RGB zeroed, 3px seams cleaned). Rows: idle / glide-dash / thrust / cast.
     file: 'boss-5-kitsune-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  arachnid: {
+    asset: 'boss6Arachnid',
+    // Rows: idle stance (0) / skittering scythe rush (1) / cross cleave (2) / venom-crystal stomp (3).
+    file: 'boss-6-arachnid-atlas.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1633,15 +1715,16 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 6, name: 'Demon Overlord Lair', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'The first shadow. The last door.',
-    bossTitle: 'Demon Overlord',
-    bossThreat: 'Everything you learned. Faster.',
-    accent: '#fb7185',
+    stage: 6, name: 'Subterranean Webbed Cavern', backdrop: 'webbedCavern', boss: 'arachnid',
+    subtitle: 'Silk shrouds the ruins. The queen awaits.',
+    bossTitle: 'Arachnid, Queen of the Webbed Abyss',
+    bossThreat: 'Break the webs. Leap the crystals.',
+    accent: '#d946ef',
     tips: [
-      'Final chapter: every elite archetype is unlocked. Rotate your skills.',
-      'Stun and freeze windows are damage windows — commit everything.',
-      'Pace your ultimate for the phase break, not the entrance.',
+      'Heavy-strike (L) Arachnid’s Skittering Scythe Rush to parry her final uppercut, or jump clean over the charge.',
+      'Attack glowing Shadow-Silk webs to cut them apart before they snare you — or jump right over them.',
+      'In Phase 2, keep sprinting when purple ambush rings lock beneath you and dash as the ring tightens.',
+      'During Abyssal Brood Cataclysm, move INTO the glowing center safe zone, then dash/i-frame the X-cleave.',
     ],
   },
 ];

@@ -2,8 +2,8 @@ export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
-export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'overlord';
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine';
+export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'overlord';
+export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
@@ -40,7 +40,20 @@ export type KitsuneBossAttackKind =
   | 'mirageAmbush'
   | 'wispBarrage'
   | 'kitsuneRequiem';
-export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind | DemonGodBossAttackKind | KitsuneBossAttackKind;
+export type ArachnidBossAttackKind =
+  | 'skitteringRush'
+  | 'crossCleave'
+  | 'venomCrystalStomp'
+  | 'shadowSilkSnare'
+  | 'subterraneanAmbush'
+  | 'abyssalBroodCataclysm';
+export type BossAttackKind =
+  | SamuraiBossAttackKind
+  | AsuraBossAttackKind
+  | DragonOniBossAttackKind
+  | DemonGodBossAttackKind
+  | KitsuneBossAttackKind
+  | ArachnidBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
   | 'foxFirePillar'
@@ -68,6 +81,11 @@ export type BossHazardKind =
   | 'bloodCrystal'
   | 'bloodBolt'
   | 'abyssRift'
+  | 'venomCrystal'
+  | 'shadowWeb'
+  | 'ambushRing'
+  | 'crimsonCrossWave'
+  | 'cataclysmX'
   | 'safeZone';
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
@@ -231,11 +249,13 @@ export interface BossHazard {
   /** Optional direction/source for directional ground shocks. */
   facing?: number;
   sourceX?: number;
-  /** Homing projectiles (Kitsune's soul wisps): current velocity + cruise speed + steering rate. */
+  /** Homing/travelling projectile velocity (Kitsune's soul wisps, Arachnid's cross waves). */
   vx?: number;
   vlane?: number;
   speed?: number;
   turn?: number;
+  /** True once a persistent shadowWeb has already sprung Arachnid's ambush lunge. */
+  snareTriggered?: boolean;
 }
 
 export interface AttackState {
@@ -299,6 +319,8 @@ export interface PlayerState {
   critBonusTimer: number;
   /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
   hexSpeedTimer: number;
+  /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */
+  webSnareTimer?: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
