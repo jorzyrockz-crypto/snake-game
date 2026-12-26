@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { BattleScreen } from './components/BattleScreen';
-import { LoadingScreen } from './components/LoadingScreen';
 import { MainMenu } from './components/MainMenu';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary } from './game/assets';
@@ -61,9 +60,7 @@ export default function App() {
       </header>}
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
-        {screen === 'title' && !allArtReady ? <LoadingScreen progress={loadProgress} char={save.char} assets={assets} /> :
-          screen === 'title' ? <TitleScreen save={save} onNewGame={() => openMenu('story')} onContinue={() => openMenu(save.mode)} onSurvival={() => openMenu('survival')} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} /> :
-          screen === 'menu' && !allArtReady ? <LoadingScreen progress={loadProgress} char={save.char} assets={assets} /> :
+        {screen === 'title' ? <TitleScreen save={save} loading={!allArtReady} progress={loadProgress} onNewGame={() => openMenu('story')} onContinue={() => openMenu(save.mode)} onSurvival={() => openMenu('survival')} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} /> :
           screen === 'menu' ? <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onBack={() => setScreen('title')} onResetSave={reset} /> :
           screen === 'credits' ? <section className="credits-screen"><div className="title-eyebrow">THE MAKING OF THE FRONTIER</div><h1>Credits</h1><p>Shadow Breath: Demon Hunter</p><p>Created as an original indie game project.</p><button className="title-primary" onClick={() => setScreen('title')}>BACK TO TITLE</button></section> :
           <BattleScreen char={save.char} mode={save.mode} assets={assets} audio={audio} muted={save.muted} onToggleMute={toggleMute} onExit={exit} onRunEnd={runEnded} />}
