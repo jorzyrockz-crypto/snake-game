@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import type { AssetLibrary } from '../game/assets';
+import type { AudioSettings } from '../game/audioSettings';
+import type { Keybindings } from '../game/keybindings';
 import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, backdropForStage, goalFor } from '../game/config';
 import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
+import { AudioSettingsPanel } from './AudioSettingsPanel';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
+import { KeybindingsPanel } from './KeybindingsPanel';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { ResultsScreen } from './ResultsScreen';
@@ -18,6 +22,10 @@ interface BattleScreenProps {
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
+  audioSettings: AudioSettings;
+  onChangeAudio: (next: AudioSettings) => void;
+  keybindings: Keybindings;
+  onChangeKeybindings: (next: Keybindings) => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
   onToggleMute: () => void;
@@ -43,6 +51,10 @@ export function BattleScreen({
   assets,
   audio,
   muted,
+  audioSettings,
+  onChangeAudio,
+  keybindings,
+  onChangeKeybindings,
   survivalBestScore = 0,
   survivalBestWave = 0,
   onToggleMute,
@@ -57,6 +69,7 @@ export function BattleScreen({
   const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode));
   const [paused, setPaused] = useState(false);
+  const [pausePanel, setPausePanel] = useState<'none' | 'audio' | 'controls'>('none');
   const [result, setResult] = useState<RunResult | null>(null);
   const [toast, setToast] = useState('');
   const [touchMode, setTouchMode] = useState(hasTouchInput);
@@ -136,6 +149,7 @@ export function BattleScreen({
       onToast: showToast,
     });
     runtimeRef.current = runtime;
+    runtime.setKeybindings(keybindings);
     runtime.start();
     canvas.focus();
     return () => {
@@ -171,6 +185,14 @@ export function BattleScreen({
       void assets.ensureDecoded(entries);
     }
   }, [assets, mode, pendingStage, result, snapshot]);
+
+  useEffect(() => {
+    runtimeRef.current?.setKeybindings(keybindings);
+  }, [keybindings]);
+
+  useEffect(() => {
+    if (!paused) setPausePanel('none');
+  }, [paused]);
 
   const lastBossMusicRef = useRef<string>('off');
 
@@ -262,6 +284,7 @@ export function BattleScreen({
             paused={paused}
             disabled={!!result || snapshot.stageCleared}
             muted={muted}
+            keybindings={keybindings}
             onToggleMute={onToggleMute}
             isFullscreen={isFullscreen}
             canFullscreen={canFullscreen}
@@ -291,10 +314,39 @@ export function BattleScreen({
         />
         <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
         <div id="pauseOverlay" className="overlay" hidden={!paused || !!result}>
-          <div className="overlay-card">
+          <div className={`overlay-card${pausePanel !== 'none' ? ' has-keybinds' : ''}`}>
             <div className="overlay-kicker">Take a breath</div><div className="overlay-title">Paused</div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
-            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}>Main menu</button></div>
+            {pausePanel === 'audio' && (
+              <div className="pause-keybinds-wrap">
+                <AudioSettingsPanel
+                  settings={audioSettings}
+                  onChange={onChangeAudio}
+                  onPreviewSfx={(kind) => audio.previewSfx(kind)}
+                  compact
+                />
+              </div>
+            )}
+            {pausePanel === 'controls' && (
+              <div className="pause-keybinds-wrap">
+                <KeybindingsPanel
+                  keybindings={keybindings}
+                  onChange={onChangeKeybindings}
+                  onListeningChange={(listening) => runtimeRef.current?.setListeningForKeybind(listening)}
+                  compact
+                />
+              </div>
+            )}
+            <div className="overlay-actions" style={{ marginTop: 20 }}>
+              <button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button>
+              <button id="pauseAudioBtn" className="secondary-btn" type="button" data-sfx="toggle" onClick={() => setPausePanel((p) => (p === 'audio' ? 'none' : 'audio'))}>
+                {pausePanel === 'audio' ? 'Hide Audio' : 'Audio'}
+              </button>
+              <button id="pauseControlsBtn" className="secondary-btn" type="button" data-sfx="toggle" onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}>
+                {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
+              </button>
+              <button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}>Main menu</button>
+            </div>
           </div>
         </div>
         {/* Victory / defeat report and stage transitions live inside .canvas-shell so they stay visible in fullscreen. */}

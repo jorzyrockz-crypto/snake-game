@@ -4,9 +4,12 @@ import type { AssetLibrary } from '../game/assets';
 import { assetUrl } from '../game/assets';
 import {
   BOSS_ATLASES,
+  BOSS_MINION_ROSTER,
   CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
+  MINION_ATLASES,
+  MINION_VFX_ATLASES,
   backdropForStage,
   demonPoolForStage,
   stageContentFor,
@@ -27,12 +30,17 @@ export interface StageDecodeEntry {
 export function stageDecodeEntries(stage: number): StageDecodeEntry[] {
   const definition = stageContentFor(stage);
   const entries: StageDecodeEntry[] = [
-    { key: backdropForStage(stage).asset, weight: 40 },
-    { key: BOSS_ATLASES[definition.boss].asset, weight: 35 },
+    { key: backdropForStage(stage).asset, weight: 36 },
+    { key: BOSS_ATLASES[definition.boss].asset, weight: 32 },
   ];
   const poolAssets = [...new Set(demonPoolForStage(stage).map((kind) => DEMON_ATLASES[ENEMIES[kind].atlas].asset))];
-  const poolWeight = 25 / Math.max(1, poolAssets.length);
-  poolAssets.forEach((key) => entries.push({ key, weight: poolWeight }));
+  const clan = definition.boss === 'overlord' ? undefined : BOSS_MINION_ROSTER[definition.boss];
+  const minionAssets = clan
+    ? Object.values(clan).flatMap((id) => [MINION_ATLASES[id].asset, MINION_VFX_ATLASES[id].asset])
+    : [];
+  const extraAssets = [...new Set([...poolAssets, ...minionAssets])];
+  const extraWeight = 32 / Math.max(1, extraAssets.length);
+  extraAssets.forEach((key) => entries.push({ key, weight: extraWeight }));
   return entries;
 }
 

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
-import { DungeonMusicEngine, sceneForMode } from './dungeonMusic';
+import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
+import type { AudioSettings } from './game/audioSettings';
 import { BattleScreen } from './components/BattleScreen';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary } from './game/assets';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
+import type { Keybindings } from './game/keybindings';
 import { loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
@@ -16,12 +18,13 @@ export default function App() {
   const [allArtReady, setAllArtReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [bossMusic, setBossMusic] = useState<{ active: boolean; phase: 1 | 2 }>({ active: false, phase: 1 });
+  const [previewMusicScene, setPreviewMusicScene] = useState<MusicScene | null>(null);
   const assetsRef = useRef<AssetLibrary | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const musicRef = useRef<DungeonMusicEngine | null>(null);
   if (!assetsRef.current) assetsRef.current = new AssetLibrary();
-  if (!audioRef.current) audioRef.current = new AudioManager(save.muted);
-  if (!musicRef.current) musicRef.current = new DungeonMusicEngine(save.muted);
+  if (!audioRef.current) audioRef.current = new AudioManager(save.audio);
+  if (!musicRef.current) musicRef.current = new DungeonMusicEngine(save.audio);
   const assets = assetsRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;
@@ -32,20 +35,25 @@ export default function App() {
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
-    void assets.loadAll().then(() => {
+    void assets.loadBootAssets().then(() => {
       if (!active) return;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
-      // Let the loading screen land for a beat even on a fast/cached connection.
-      const wait = Math.max(0, 1100 - (performance.now() - startedAt));
-      window.setTimeout(() => { if (active) setAllArtReady(true); }, wait);
+      // Let the loading bar land for a crisp beat, then unlock Home immediately
+      // while skill VFX, Stage 1, and Stages 2–6 stream silently in the background.
+      const wait = Math.max(0, 650 - (performance.now() - startedAt));
+      window.setTimeout(() => {
+        if (!active) return;
+        setAllArtReady(true);
+        void assets.startBackgroundPreload();
+      }, wait);
     });
     return () => { active = false; };
   }, [assets]);
 
   useEffect(() => {
-    audio.setMuted(save.muted);
-    music.setMuted(save.muted);
-  }, [audio, music, save.muted]);
+    audio.applySettings(save.audio);
+    music.applySettings(save.audio);
+  }, [audio, music, save.audio]);
 
   const handleBossMusicChange = useCallback((active: boolean, phase: 1 | 2) => {
     setBossMusic((current) => (current.active === active && current.phase === phase ? current : { active, phase }));
@@ -58,6 +66,10 @@ export default function App() {
   //   - 'boss'       → thundering Demon Lord showdown (Phase 1)
   //   - 'bossPhase2' → cataclysmic enraged Phase 2 fury
   useEffect(() => {
+    if (previewMusicScene && screen === 'title') {
+      music.setScene(previewMusicScene, save.char);
+      return;
+    }
     if ((screen === 'title' || screen === 'credits' || screen === 'menu') && allArtReady) {
       music.setScene('menu', save.char);
     } else if (screen === 'battle') {
@@ -69,7 +81,11 @@ export default function App() {
     } else {
       music.stop();
     }
-  }, [music, screen, allArtReady, save.char, save.mode, bossMusic.active, bossMusic.phase]);
+  }, [music, screen, allArtReady, save.char, save.mode, bossMusic.active, bossMusic.phase, previewMusicScene]);
+
+  useEffect(() => {
+    if (screen !== 'title' && previewMusicScene) setPreviewMusicScene(null);
+  }, [screen, previewMusicScene]);
 
   useEffect(() => {
     return () => music.dispose();
@@ -113,13 +129,24 @@ export default function App() {
     audio.click('toggle');
   }, [audio, updateSave]);
 
+  const updateKeybindings = useCallback((keybindings: Keybindings) => {
+    updateSave({ keybindings });
+  }, [updateSave]);
+
+  const updateAudioSettings = useCallback((nextAudio: AudioSettings) => {
+    audio.applySettings(nextAudio);
+    music.applySettings(nextAudio);
+    updateSave({ audio: nextAudio, muted: nextAudio.muted });
+  }, [audio, music, updateSave]);
+
   const toggleMute = useCallback(() => {
     setSave((current) => {
-      const next = { ...current, muted: !current.muted };
+      const nextAudio: AudioSettings = { ...current.audio, muted: !current.audio.muted };
+      const next = { ...current, muted: nextAudio.muted, audio: nextAudio };
       persistSave(next);
-      audio.setMuted(next.muted);
-      music.setMuted(next.muted);
-      if (!next.muted) audio.click('toggle', 0.85);
+      audio.applySettings(nextAudio);
+      music.applySettings(nextAudio);
+      if (!nextAudio.muted) audio.click('toggle', 0.85);
       return next;
     });
   }, [audio, music]);
@@ -150,8 +177,8 @@ export default function App() {
   const reset = useCallback(() => {
     const next = resetSave();
     setSave(next);
-    audio.setMuted(next.muted);
-    music.setMuted(next.muted);
+    audio.applySettings(next.audio);
+    music.applySettings(next.audio);
     audio.click('danger', 0.9);
   }, [audio, music]);
 
@@ -161,6 +188,11 @@ export default function App() {
     audio.click('toggle', 0.5);
     setScreen('menu');
   }, [audio, music, save.char, updateSave]);
+
+  const goHome = useCallback(() => {
+    audio.click('toggle', 0.12);
+    setScreen('title');
+  }, [audio]);
 
   const start = useCallback(() => {
     audio.startHunt();
@@ -200,6 +232,11 @@ export default function App() {
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}
             onToggleMute={toggleMute}
+            onChangeAudio={updateAudioSettings}
+            onPreviewSfx={(kind) => audio.previewSfx(kind)}
+            activePreviewScene={previewMusicScene}
+            onPreviewScene={setPreviewMusicScene}
+            onChangeKeybindings={updateKeybindings}
             onCredits={() => setScreen('credits')}
           />
         ) : screen === 'menu' ? (
@@ -209,6 +246,8 @@ export default function App() {
             audio={audio}
             muted={save.muted}
             onToggleMute={toggleMute}
+            onChangeKeybindings={updateKeybindings}
+            onBackHome={goHome}
             onSelectChar={selectChar}
             onSelectMode={selectMode}
             onStart={start}
@@ -229,6 +268,10 @@ export default function App() {
             assets={assets}
             audio={audio}
             muted={save.muted}
+            audioSettings={save.audio}
+            onChangeAudio={updateAudioSettings}
+            keybindings={save.keybindings}
+            onChangeKeybindings={updateKeybindings}
             survivalBestScore={save.survivalBestScore}
             survivalBestWave={save.survivalBestWave}
             onToggleMute={toggleMute}

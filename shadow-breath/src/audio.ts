@@ -1,4 +1,6 @@
-import type { CharacterId } from './game/types';
+import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, type AudioSettings } from './game/audioSettings';
+import { HERO_SKILL_IDS } from './game/config';
+import type { CharacterId, SkillId } from './game/types';
 
 export type ClickVariant = 'soft' | 'toggle' | 'cta' | 'danger' | 'canvas';
 export type SkillSfxSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -24,20 +26,30 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
 export class AudioManager {
   private context: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private muted: boolean;
+  private settings: AudioSettings;
   private lastClickAt = 0;
   private lastHoverAt = 0;
 
-  constructor(muted: boolean) {
-    this.muted = muted;
+  constructor(mutedOrSettings: boolean | AudioSettings) {
+    this.settings = typeof mutedOrSettings === 'boolean'
+      ? { ...DEFAULT_AUDIO_SETTINGS, muted: mutedOrSettings }
+      : { ...mutedOrSettings };
   }
 
   setMuted(muted: boolean): void {
-    this.muted = muted;
+    this.settings = { ...this.settings, muted };
   }
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
+  applySettings(settings: AudioSettings): void {
+    this.settings = { ...settings };
+  }
+
+  private gainFor(isUiClick: boolean): number {
+    return effectiveSfxMultiplier(this.settings, isUiClick);
+  }
+
+  private ensureContext(isUiClick = false): AudioContext | null {
+    if (this.gainFor(isUiClick) <= 0.0005) return null;
     try {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextConstructor) return null;
@@ -76,20 +88,24 @@ export class AudioManager {
     volume = 0.035,
     endFrequency?: number,
     delay = 0,
+    isUiClick = false,
   ): void {
-    const ctx = this.ensureContext();
+    const scale = this.gainFor(isUiClick);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(isUiClick);
     if (!ctx) return;
     try {
       const now = ctx.currentTime + delay;
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
+      const scaledVol = Math.max(0.0002, volume * scale);
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(Math.max(24, frequency), now);
       if (endFrequency !== undefined) {
         oscillator.frequency.exponentialRampToValueAtTime(Math.max(24, endFrequency), now + duration);
       }
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.006, duration * 0.25));
+      gain.gain.linearRampToValueAtTime(scaledVol, now + Math.min(0.006, duration * 0.25));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       oscillator.connect(gain);
       gain.connect(ctx.destination);
@@ -107,8 +123,11 @@ export class AudioManager {
     volume = 0.02,
     delay = 0,
     endFreq?: number,
+    isUiClick = false,
   ): void {
-    const ctx = this.ensureContext();
+    const scale = this.gainFor(isUiClick);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(isUiClick);
     if (!ctx) return;
     try {
       const now = ctx.currentTime + delay;
@@ -122,7 +141,7 @@ export class AudioManager {
       }
       filter.Q.setValueAtTime(q, now);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(Math.max(0.0002, volume * scale), now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       source.connect(filter);
       filter.connect(gain);
@@ -134,11 +153,21 @@ export class AudioManager {
     }
   }
 
+  previewSfx(kind: 'click' | 'slash' = 'slash'): void {
+    if (kind === 'click') {
+      this.tone(520, 0.05, 'triangle', 0.032, 740, 0, false);
+      this.noiseBurst(0.022, 3000, 2.2, 0.014, 0, undefined, false);
+      return;
+    }
+    this.slash();
+  }
+
   /**
    * Dynamic tactile click with organic pitch jitter, optional horizontal pan-pitch
    * shift (`panHint` in 0..1), and crisp filtered micro-transient.
    */
   click(variant: ClickVariant = 'soft', panHint = 0.5): void {
+    if (this.gainFor(true) <= 0.0005) return;
     const nowMs = performance.now();
     if (nowMs - this.lastClickAt < 28) return;
     this.lastClickAt = nowMs;
@@ -147,8 +176,8 @@ export class AudioManager {
     const j = this.jitter(0.045) * pitchBias;
 
     if (variant === 'toggle') {
-      this.tone(520 * j, 0.048, 'triangle', 0.032, 760 * j);
-      this.noiseBurst(0.024, 2900 * j, 2.2, 0.014);
+      this.tone(520 * j, 0.048, 'triangle', 0.032, 760 * j, 0, true);
+      this.noiseBurst(0.024, 2900 * j, 2.2, 0.014, 0, undefined, true);
       return;
     }
     if (variant === 'cta') {
@@ -156,30 +185,31 @@ export class AudioManager {
       return;
     }
     if (variant === 'danger') {
-      this.tone(240 * j, 0.075, 'triangle', 0.034, 150 * j);
-      this.tone(180 * j, 0.085, 'sine', 0.026, 110 * j, 0.055);
-      this.noiseBurst(0.03, 950, 1.4, 0.012);
+      this.tone(240 * j, 0.075, 'triangle', 0.034, 150 * j, 0, true);
+      this.tone(180 * j, 0.085, 'sine', 0.026, 110 * j, 0.055, true);
+      this.noiseBurst(0.03, 950, 1.4, 0.012, 0, undefined, true);
       return;
     }
     if (variant === 'canvas') {
-      this.tone(360 * j, 0.032, 'sine', 0.014, 260 * j);
-      this.noiseBurst(0.018, 2200 * j, 3.0, 0.008);
+      this.tone(360 * j, 0.032, 'sine', 0.014, 260 * j, 0, true);
+      this.noiseBurst(0.018, 2200 * j, 3.0, 0.008, 0, undefined, true);
       return;
     }
 
     // Default crisp UI button click: mechanical transient + warm tonal tick
-    this.tone(440 * j, 0.055, 'triangle', 0.028, 610 * j);
-    this.tone(880 * j, 0.032, 'sine', 0.014, 1080 * j);
-    this.noiseBurst(0.022, 3200 * j, 2.4, 0.013);
+    this.tone(440 * j, 0.055, 'triangle', 0.028, 610 * j, 0, true);
+    this.tone(880 * j, 0.032, 'sine', 0.014, 1080 * j, 0, true);
+    this.noiseBurst(0.022, 3200 * j, 2.4, 0.013, 0, undefined, true);
   }
 
   hover(panHint = 0.5): void {
+    if (this.gainFor(true) <= 0.0005) return;
     const nowMs = performance.now();
     if (nowMs - this.lastHoverAt < 58) return;
     this.lastHoverAt = nowMs;
     const j = this.jitter(0.04) * (0.94 + Math.max(0, Math.min(1, panHint)) * 0.14);
-    this.noiseBurst(0.018, 3800 * j, 3.5, 0.006);
-    this.tone(760 * j, 0.024, 'sine', 0.006, 940 * j);
+    this.noiseBurst(0.018, 3800 * j, 3.5, 0.006, 0, undefined, true);
+    this.tone(760 * j, 0.024, 'sine', 0.006, 940 * j, 0, true);
   }
 
   selectHunter(characterId: CharacterId): void {
@@ -191,28 +221,244 @@ export class AudioManager {
   }
 
   skillPreview(slot: SkillSfxSlot, characterId: CharacterId): void {
-    const v = HUNTER_VOICES[characterId];
-    const j = this.jitter(0.04);
-
     if (slot === 'basic') {
-      this.noiseBurst(0.09, v.noiseFreq * j, 1.4, 0.026, 0, v.noiseFreq * 0.55 * j);
-      this.tone(v.baseFreq * 1.1 * j, 0.1, v.type, v.volume * 0.9, v.endFreq * 0.85 * j);
+      this.playBasic(characterId);
       return;
     }
-
     if (slot === 'ult') {
-      this.noiseBurst(0.28, v.noiseFreq * 0.85 * j, 1.1, 0.032, 0, v.noiseFreq * 1.8 * j);
-      this.tone(110 * j, 0.34, 'sine', 0.052, 58 * j);
-      this.tone(v.baseFreq * 0.78 * j, 0.36, v.type, v.volume * 1.05, v.endFreq * 1.25 * j);
-      this.tone(v.harmonicFreq * j, 0.32, 'triangle', 0.028, v.harmonicFreq * 1.5 * j, 0.09);
-      this.tone(1320 * j, 0.28, 'sine', 0.022, 1760 * j, 0.14);
+      this.playUltimate(characterId);
       return;
     }
+    const idx = slot === 'skill1' ? 0 : slot === 'skill2' ? 1 : 2;
+    const skillId = HERO_SKILL_IDS[characterId][idx];
+    if (skillId) this.playSkill(skillId);
+  }
 
-    const slotBoost = slot === 'skill1' ? 1 : slot === 'skill2' ? 1.14 : 1.28;
-    this.noiseBurst(0.16, v.noiseFreq * slotBoost * j, 1.3, 0.028, 0, v.noiseFreq * 1.4 * slotBoost * j);
-    this.tone(v.baseFreq * slotBoost * j, 0.19, v.type, v.volume, v.endFreq * slotBoost * j);
-    this.tone(v.harmonicFreq * 0.92 * slotBoost * j, 0.16, 'sine', v.volume * 0.42, v.harmonicFreq * slotBoost * j, 0.045);
+  /** Signature basic attack sound per hunter. */
+  playBasic(characterId: CharacterId): void {
+    const j = this.jitter(0.06);
+    switch (characterId) {
+      case 'yuki':
+        this.noiseBurst(0.08, 3600 * j, 1.8, 0.022, 0, 1400 * j);
+        this.tone(1180 * j, 0.09, 'sine', 0.018, 1760 * j);
+        this.tone(320 * j, 0.08, 'triangle', 0.024, 580 * j);
+        break;
+      case 'ren':
+        this.noiseBurst(0.1, 1650 * j, 1.2, 0.028, 0, 620 * j);
+        this.tone(240 * j, 0.1, 'sawtooth', 0.028, 490 * j);
+        this.tone(140 * j, 0.07, 'square', 0.015, 78 * j);
+        break;
+      case 'zeko':
+        this.noiseBurst(0.065, 4100 * j, 2.0, 0.024, 0, 2200 * j);
+        this.tone(720 * j, 0.06, 'square', 0.016, 1520 * j);
+        this.tone(380 * j, 0.05, 'triangle', 0.02, 820 * j, 0.02);
+        break;
+      case 'lumi':
+        // Bowstring twang + whistling feathered spirit arrow
+        this.tone(420 * j, 0.1, 'triangle', 0.028, 220 * j);
+        this.noiseBurst(0.11, 3200 * j, 2.4, 0.016, 0.015, 5200 * j);
+        this.tone(1046 * j, 0.12, 'sine', 0.016, 1396 * j, 0.02);
+        break;
+      case 'theo':
+        // Heavy martial palm punch thud
+        this.tone(175 * j, 0.1, 'triangle', 0.044, 62 * j);
+        this.noiseBurst(0.06, 980 * j, 1.2, 0.028, 0, 420 * j);
+        break;
+      case 'vexa':
+        // Dark-glass hex dart launch
+        this.tone(480 * j, 0.11, 'sawtooth', 0.022, 240 * j);
+        this.tone(960 * j, 0.09, 'sine', 0.016, 620 * j, 0.015);
+        this.noiseBurst(0.09, 2500 * j, 2.1, 0.018, 0, 1100 * j);
+        break;
+    }
+  }
+
+  /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
+  playSkill(skill: SkillId): void {
+    const j = this.jitter(0.045);
+    switch (skill) {
+      // ── Yuki (Frostblade) ──
+      case 'frostCrescent':
+        this.noiseBurst(0.2, 3400 * j, 1.6, 0.03, 0, 1200 * j);
+        this.tone(980 * j, 0.22, 'sine', 0.03, 1820 * j);
+        this.tone(1480 * j, 0.26, 'triangle', 0.022, 2220 * j, 0.04);
+        break;
+      case 'glacialSpire':
+        this.tone(110 * j, 0.18, 'triangle', 0.046, 56 * j);
+        this.noiseBurst(0.22, 4200 * j, 2.6, 0.03, 0.03, 6200 * j);
+        this.tone(660 * j, 0.2, 'sine', 0.026, 1320 * j, 0.05);
+        this.tone(1760 * j, 0.24, 'sine', 0.022, 2349 * j, 0.09);
+        break;
+      case 'blizzardTempest':
+        this.noiseBurst(0.45, 1900 * j, 1.1, 0.034, 0, 3800 * j);
+        this.noiseBurst(0.42, 4600 * j, 2.2, 0.02, 0.08, 2600 * j);
+        [1046, 1318, 1568, 2093].forEach((f, idx) => {
+          this.tone(f * j, 0.22, 'sine', 0.018, f * 1.06 * j, idx * 0.065);
+        });
+        break;
+
+      // ── Ren (Flame Striker) ──
+      case 'blazingLunge':
+        this.noiseBurst(0.2, 1100 * j, 1.1, 0.036, 0, 2900 * j);
+        this.tone(180 * j, 0.18, 'sawtooth', 0.036, 560 * j);
+        this.tone(92 * j, 0.18, 'sine', 0.044, 52 * j, 0.06);
+        break;
+      case 'flameWheel':
+        [0, 0.1, 0.2].forEach((delay, idx) => {
+          this.noiseBurst(0.16, (1200 + idx * 320) * j, 1.3, 0.028, delay, 680 * j);
+          this.tone((240 + idx * 60) * j, 0.14, 'sawtooth', 0.024, (420 + idx * 70) * j, delay);
+        });
+        break;
+      case 'dragonsBreath':
+        this.noiseBurst(0.52, 820 * j, 0.85, 0.044, 0, 1750 * j);
+        this.tone(125 * j, 0.44, 'sawtooth', 0.036, 260 * j);
+        this.tone(86 * j, 0.42, 'square', 0.022, 62 * j, 0.05);
+        break;
+
+      // ── Zeko (Thunder-Spark) ──
+      case 'voltDash':
+        this.noiseBurst(0.13, 3900 * j, 2.2, 0.03, 0, 1500 * j);
+        this.tone(540 * j, 0.1, 'square', 0.024, 1880 * j);
+        this.tone(1120 * j, 0.11, 'triangle', 0.022, 460 * j, 0.05);
+        break;
+      case 'stormbellSpin':
+        // Resonant bronze storm bell + circling electric ticks
+        this.tone(587 * j, 0.42, 'sine', 0.034, 582 * j);
+        this.tone(1175 * j, 0.34, 'triangle', 0.022, 1165 * j);
+        this.tone(1760 * j, 0.22, 'sine', 0.014, 1740 * j);
+        [0.05, 0.13, 0.21].forEach((d) => {
+          this.noiseBurst(0.055, 4200 * j, 2.6, 0.018, d, 2400 * j);
+        });
+        break;
+      case 'cracklingBarrage':
+        // Rapid 5-bolt thunder staccato
+        [0, 0.06, 0.12, 0.18, 0.24].forEach((d, idx) => {
+          this.tone((780 + idx * 140) * j, 0.065, 'square', 0.018, (260 + idx * 60) * j, d);
+          this.noiseBurst(0.05, (3200 + idx * 380) * j, 2.4, 0.022, d, 1400 * j);
+        });
+        break;
+
+      // ── Lumi (Spirit Weaver) ──
+      case 'spiritBloomBarrage':
+        // Luminous harp / petal chime cascade
+        [659, 784, 988, 1318].forEach((f, idx) => {
+          this.tone(f * j, 0.28, 'triangle', 0.026, f * 1.03 * j, idx * 0.055);
+          this.noiseBurst(0.07, 3600 * j, 3.0, 0.012, idx * 0.055, 5400 * j);
+        });
+        break;
+      case 'spiritLattice':
+        // Geometric crystalline shield chord
+        this.tone(523 * j, 0.38, 'sine', 0.028, 523 * j);
+        this.tone(784 * j, 0.36, 'triangle', 0.024, 784 * j, 0.02);
+        this.tone(1175 * j, 0.34, 'sine', 0.02, 1318 * j, 0.05);
+        this.noiseBurst(0.22, 4800 * j, 3.2, 0.016, 0, 2800 * j);
+        break;
+      case 'faerieWard':
+        // Gentle ascending celestial healing shimmer
+        [587, 880, 1175, 1760].forEach((f, idx) => {
+          this.tone(f * j, 0.32, 'sine', 0.022, f * 1.05 * j, idx * 0.07);
+        });
+        break;
+
+      // ── Theo (Spirit Fist) ──
+      case 'spiritFistBarrage':
+        // 4-hit martial arts combo: pow-pow-pow-BOOM
+        [0, 0.08, 0.16].forEach((d, idx) => {
+          this.tone((190 + idx * 24) * j, 0.09, 'triangle', 0.04, 68 * j, d);
+          this.noiseBurst(0.05, (1100 + idx * 180) * j, 1.3, 0.024, d);
+        });
+        this.tone(140 * j, 0.22, 'triangle', 0.058, 46 * j, 0.25);
+        this.noiseBurst(0.14, 760 * j, 1.0, 0.036, 0.25, 280 * j);
+        break;
+      case 'seismicCounter':
+        // Crisp parry ping -> tectonic earth-slam shockwave
+        this.tone(1320 * j, 0.14, 'sine', 0.03, 1980 * j);
+        this.tone(110 * j, 0.36, 'triangle', 0.064, 38 * j, 0.07);
+        this.noiseBurst(0.28, 620 * j, 0.9, 0.042, 0.07, 190 * j);
+        break;
+      case 'earthAegis':
+        // Resonant jade-stone barrier lock
+        this.tone(165 * j, 0.34, 'triangle', 0.048, 128 * j);
+        this.tone(330 * j, 0.28, 'sine', 0.028, 392 * j, 0.04);
+        this.noiseBurst(0.12, 920 * j, 1.8, 0.024, 0, 520 * j);
+        break;
+
+      // ── Vexa (Mirage Trickster) ──
+      case 'shadowBlink':
+        // Vacuum phase warp + glassy snap
+        this.tone(680 * j, 0.16, 'sine', 0.028, 160 * j);
+        this.noiseBurst(0.14, 1400 * j, 2.0, 0.024, 0, 4200 * j);
+        this.tone(1240 * j, 0.1, 'triangle', 0.02, 420 * j, 0.09);
+        break;
+      case 'crescentSweep':
+        // Wide cursed scythe-crescent whine
+        this.noiseBurst(0.26, 2200 * j, 1.4, 0.032, 0, 820 * j);
+        this.tone(420 * j, 0.24, 'sawtooth', 0.028, 185 * j);
+        this.tone(840 * j, 0.2, 'sine', 0.02, 520 * j, 0.04);
+        break;
+      case 'hallOfMirrors':
+        // Shimmering disorienting glass-mirror echo triad
+        [0, 0.07, 0.15].forEach((d, idx) => {
+          const f = [1108, 1396, 1661][idx];
+          this.tone(f * j, 0.3, 'sine', 0.022, (f * 0.94) * j, d);
+          this.noiseBurst(0.08, (3600 + idx * 700) * j, 3.2, 0.014, d);
+        });
+        this.tone(220 * j, 0.32, 'triangle', 0.024, 146 * j);
+        break;
+    }
+  }
+
+  /** Signature dramatic Ultimate sound per hunter. */
+  playUltimate(characterId: CharacterId): void {
+    const j = this.jitter(0.03);
+    switch (characterId) {
+      case 'yuki':
+        // Glacial Nova: deep freeze drop -> crystal nova explosion
+        this.tone(92 * j, 0.55, 'sine', 0.068, 36 * j);
+        this.noiseBurst(0.55, 3200 * j, 1.5, 0.04, 0.04, 6400 * j);
+        [1046, 1318, 1568, 2093, 2637].forEach((f, idx) => {
+          this.tone(f * j, 0.42, 'sine', 0.024, f * 1.04 * j, 0.08 + idx * 0.045);
+        });
+        break;
+      case 'ren':
+        // Solar Inferno: colossal sunfire detonation + roaring sweep
+        this.tone(110 * j, 0.58, 'sine', 0.072, 34 * j);
+        this.noiseBurst(0.68, 920 * j, 0.75, 0.052, 0, 2600 * j);
+        this.tone(220 * j, 0.48, 'sawtooth', 0.042, 660 * j, 0.04);
+        this.tone(330 * j, 0.46, 'sawtooth', 0.028, 990 * j, 0.1);
+        break;
+      case 'zeko':
+        // Tempest Fang Overdrive: sky-splitting thunderclap + overclock cascade
+        this.tone(120 * j, 0.5, 'sine', 0.072, 38 * j);
+        this.noiseBurst(0.52, 2400 * j, 0.9, 0.05, 0, 680 * j);
+        [0, 0.06, 0.12, 0.18, 0.24, 0.3].forEach((d, idx) => {
+          this.tone((640 + idx * 170) * j, 0.11, 'square', 0.022, (1240 + idx * 190) * j, d);
+        });
+        break;
+      case 'lumi':
+        // Celestial Soul Weaver: angelic spirit harp glissando + radiant chord
+        [523, 659, 784, 988, 1175, 1568, 2093].forEach((f, idx) => {
+          this.tone(f * j, 0.48, 'triangle', 0.026, f * 1.02 * j, idx * 0.055);
+        });
+        this.noiseBurst(0.55, 4200 * j, 2.2, 0.022, 0.08, 6200 * j);
+        break;
+      case 'theo':
+        // Golem Awakening: titanic earth rumble + monolith chord
+        this.tone(78 * j, 0.65, 'triangle', 0.08, 30 * j);
+        this.noiseBurst(0.6, 520 * j, 0.8, 0.052, 0, 180 * j);
+        this.tone(196 * j, 0.52, 'sawtooth', 0.032, 294 * j, 0.1);
+        this.tone(392 * j, 0.48, 'triangle', 0.03, 587 * j, 0.18);
+        break;
+      case 'vexa':
+        // Phantom Eclipse: ominous eclipse gong + dissonant glass shatter
+        this.tone(86 * j, 0.72, 'sine', 0.068, 42 * j);
+        this.tone(246 * j, 0.56, 'sawtooth', 0.032, 174 * j, 0.04);
+        this.tone(349 * j, 0.54, 'triangle', 0.026, 233 * j, 0.08);
+        [0.12, 0.19, 0.27].forEach((d, idx) => {
+          this.noiseBurst(0.18, (3200 + idx * 800) * j, 2.8, 0.024, d, 1400 * j);
+        });
+        break;
+    }
   }
 
   startHunt(): void {

@@ -16,6 +16,7 @@ import {
   stageContentFor,
 } from '../game/config';
 import { drawCharacterPreview } from '../game/renderer';
+import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
 import type { GameAction, GameRuntime } from '../game/runtime';
 import { goalForState, skillCooldown } from '../game/simulation';
 import type { CharacterId, HudSnapshot, SkillId } from '../game/types';
@@ -27,6 +28,7 @@ interface DesktopCanvasHUDProps {
   paused: boolean;
   disabled: boolean;
   muted: boolean;
+  keybindings?: Keybindings;
   onToggleMute: () => void;
   isFullscreen: boolean;
   canFullscreen: boolean;
@@ -152,6 +154,7 @@ export function DesktopCanvasHUD({
   paused,
   disabled,
   muted,
+  keybindings = DEFAULT_KEYBINDINGS,
   onToggleMute,
   isFullscreen,
   canFullscreen,
@@ -460,7 +463,7 @@ export function DesktopCanvasHUD({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('slash'))}
         >
-          {renderSlotVisual('basic', '⚔', 'J')}
+          {renderSlotVisual('basic', '⚔', formatKeyLabel(keybindings.slash))}
           <span className="desktop-skill-meta">
             <span className="desktop-skill-name">{basicName}</span>
             <small className="desktop-skill-status" ref={basicHintRef}>{basicHintFor(snapshot.char, snapshot.momentum)}</small>
@@ -472,6 +475,7 @@ export function DesktopCanvasHUD({
           const cd = Math.max(0, snapshot.skillCooldowns[id]);
           const cdPct = def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
           const slotKey: SkillSlotKey = index === 0 ? 'skill1' : index === 1 ? 'skill2' : 'skill3';
+          const boundKey = formatKeyLabel(index === 0 ? keybindings.skill1 : index === 1 ? keybindings.skill2 : keybindings.skill3);
           const glyph = index === 0 ? '◈' : index === 1 ? '◆' : '✦';
           return (
             <button
@@ -484,7 +488,7 @@ export function DesktopCanvasHUD({
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => preserveCanvasFocus(e, () => dispatchAction(id))}
             >
-              {renderSlotVisual(slotKey, glyph, def.key)}
+              {renderSlotVisual(slotKey, glyph, boundKey)}
               <span className="desktop-skill-meta">
                 <span className="desktop-skill-name">{def.name}</span>
                 <small
@@ -507,7 +511,7 @@ export function DesktopCanvasHUD({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('ultimate'))}
         >
-          {renderSlotVisual('ult', '★', ultimate.key)}
+          {renderSlotVisual('ult', '★', formatKeyLabel(keybindings.ultimate))}
           <span className="desktop-skill-meta">
             <span className="desktop-skill-name">{ultimateName}</span>
             <small className="desktop-skill-status" ref={ultStatusRef}>
