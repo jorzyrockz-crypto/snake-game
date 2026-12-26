@@ -6,16 +6,15 @@ on:
       - design/shadow-breath-aesthetic-refresh
     paths:
       - 'shadow-breath/**'
+      - '!shadow-breath/dist/**'
       - '.github/workflows/shadow-breath-pages-preview.yml'
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: shadow-breath-pages-preview
+  group: shadow-breath-preview-build
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +23,9 @@ jobs:
     steps:
       - name: Checkout preview branch
         uses: actions/checkout@v4
+        with:
+          ref: design/shadow-breath-aesthetic-refresh
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -40,26 +42,14 @@ jobs:
         working-directory: shadow-breath
         run: npm run build
 
-      - name: Stage build at the requested preview path
+      - name: Commit compiled preview files
         run: |
-          mkdir -p site/shadow-breath
-          cp -R shadow-breath/dist site/shadow-breath/dist
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy preview build
-        id: deployment
-        uses: actions/deploy-pages@v4
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shadow-breath/dist
+          if git diff --cached --quiet; then
+            echo "No compiled output changes."
+          else
+            git commit -m "Build Shadow Breath preview assets [skip ci]"
+            git push origin HEAD:design/shadow-breath-aesthetic-refresh
+          fi
