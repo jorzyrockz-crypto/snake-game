@@ -9,6 +9,21 @@ function getSpiritLanternImage(): HTMLImageElement | null {
   }
   return spiritLanternImg.complete && spiritLanternImg.naturalWidth > 0 ? spiritLanternImg : null;
 }
+
+function drawAtlasFrame4x4(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  frame: number,
+  drawW: number,
+  drawH: number,
+): void {
+  const clamped = Math.max(0, Math.min(15, Math.floor(frame)));
+  const col = clamped % 4;
+  const row = Math.floor(clamped / 4);
+  const cellW = img.naturalWidth / 4;
+  const cellH = img.naturalHeight / 4;
+  ctx.drawImage(img, col * cellW, row * cellH, cellW, cellH, -drawW / 2, -drawH / 2, drawW, drawH);
+}
 import {
   DEFAULT_GRAPHICS_SETTINGS,
   ambientParticleDensity,
@@ -28,6 +43,7 @@ import {
   PEBBLE_VFX_ATLAS,
   VEXA_BOLT_ATLAS,
   LUMI_ARROW_VFX_ATLAS,
+  HANA_BOLT_VFX_ATLAS,
   FAERIE_WARD,
   isGrimmVfxKind,
   pebbleVfxFor,
@@ -738,6 +754,16 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // only the tossed pebble and the Spirit Echo arc stay procedural.
     if (effect.kind === 'spiritEcho') {
       drawTheoSkillEffect(ctx, state, effect, local);
+      return;
+    }
+    if (
+      effect.kind === 'petalBolt' ||
+      effect.kind === 'blossomSnare' ||
+      effect.kind === 'starfallRibbon' ||
+      effect.kind === 'dreamstepBloom' ||
+      effect.kind === 'thousandPetalEclipse'
+    ) {
+      drawHanaSkillEffect(ctx, assets, effect, local);
       return;
     }
     // Grimm's pet-VFX sheet carries four four-frame sequences in one image, so
@@ -5092,6 +5118,154 @@ export function drawGame(
   }
 }
 
+function drawHanaSkillEffect(
+  ctx: CanvasRenderingContext2D,
+  assets: AssetLibrary,
+  effect: GameState['effects'][number],
+  local: number,
+): void {
+  const t = Math.max(0, Math.min(1, local / Math.max(0.01, effect.duration)));
+  const alpha = t < 0.7 ? 1 : (1 - t) / 0.3;
+  const x = effect.x;
+  const y = groundY(effect.lane);
+  const atlasFor = (kind: typeof effect.kind) => (
+    kind === 'petalBolt' ? HANA_BOLT_VFX_ATLAS : SKILL_ATLASES[kind as AtlasSkillEffectKind]
+  );
+  const getImg = (kind: typeof effect.kind) => {
+    const atlas = atlasFor(kind);
+    return atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
+  };
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (effect.kind === 'petalBolt') {
+    const reach = 420;
+    const bx = x + effect.facing * reach * t;
+    const by = y - 62;
+    const img = getImg('petalBolt');
+    if (img) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      // Row 0 (cast 0-3) -> Row 1 (flight loop 4-7) -> Row 2 (impact burst 8-11)
+      const frame = t < 0.18
+        ? Math.floor((t / 0.18) * 4)
+        : t < 0.78
+          ? 4 + (Math.floor(((t - 0.18) / 0.6) * 8) % 4)
+          : 8 + Math.min(3, Math.floor(((t - 0.78) / 0.22) * 4));
+      ctx.translate(bx, by);
+      // Orient glowing tip toward travel direction (sheet flight orb head faces left)
+      ctx.scale(-effect.facing, 1);
+      drawAtlasFrame4x4(ctx, img, frame, 128, 128);
+      ctx.restore();
+    } else {
+      const grad = ctx.createRadialGradient(bx, by, 2, bx, by, 32);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.35, '#fbcfe8');
+      grad.addColorStop(0.7, 'rgba(244,114,182,0.55)');
+      grad.addColorStop(1, 'rgba(244,114,182,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by, 32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (effect.kind === 'blossomSnare') {
+    const img = getImg('blossomSnare');
+    if (img) {
+      const frame = Math.min(15, Math.floor(t * 16));
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.translate(x, y - 48);
+      drawAtlasFrame4x4(ctx, img, frame, 290, 290);
+      ctx.restore();
+    } else {
+      const r = 135 * (0.55 + Math.sin(Math.min(1, t * 2) * Math.PI * 0.5) * 0.45);
+      const pulse = ctx.createRadialGradient(x, y - 4, 8, x, y - 4, r);
+      pulse.addColorStop(0, 'rgba(244,114,182,0.42)');
+      pulse.addColorStop(0.7, 'rgba(253,230,138,0.22)');
+      pulse.addColorStop(1, 'rgba(244,114,182,0)');
+      ctx.fillStyle = pulse;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 4, r, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (effect.kind === 'starfallRibbon') {
+    const reach = 480;
+    const img = getImg('starfallRibbon');
+    if (img) {
+      const frame = Math.min(15, Math.floor(t * 16));
+      const travelX = x + effect.facing * (reach * t + 75);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.translate(travelX, y - 66);
+      ctx.scale(effect.facing, 1);
+      drawAtlasFrame4x4(ctx, img, frame, 300, 300);
+      ctx.restore();
+    } else {
+      const headX = x + effect.facing * reach * t;
+      [-52, 0, 52].forEach((dy, idx) => {
+        const ry = y - 62 + dy;
+        const grad = ctx.createLinearGradient(headX - effect.facing * 200, ry, headX, ry);
+        grad.addColorStop(0, 'rgba(244,114,182,0)');
+        grad.addColorStop(0.55, idx === 1 ? 'rgba(253,230,138,0.85)' : 'rgba(244,114,182,0.78)');
+        grad.addColorStop(1, '#ffffff');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = idx === 1 ? 12 : 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(headX - effect.facing * 200, ry + Math.sin(t * 14 + idx) * 14);
+        ctx.quadraticCurveTo(headX - effect.facing * 100, ry - Math.sin(t * 12 + idx) * 18, headX, ry);
+        ctx.stroke();
+      });
+    }
+  } else if (effect.kind === 'dreamstepBloom') {
+    const img = getImg('dreamstepBloom');
+    if (img) {
+      const frame = Math.min(15, Math.floor(t * 16));
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.translate(x, y - 60);
+      drawAtlasFrame4x4(ctx, img, frame, 250, 250);
+      ctx.restore();
+    } else {
+      const r = 40 + t * 120;
+      ctx.strokeStyle = '#f9a8d4';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, y - 56, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (effect.kind === 'thousandPetalEclipse') {
+    // Deep rose-violet twilight wash + full 16-frame mandala/beam-rain/supernova/healing dome sequence
+    ctx.fillStyle = `rgba(88,20,96,${0.4 * alpha})`;
+    ctx.fillRect(x - 1000, -100, 2000, 900);
+    const img = getImg('thousandPetalEclipse');
+    if (img) {
+      const frame = Math.min(15, Math.floor(t * 16));
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.translate(x, y - 135);
+      drawAtlasFrame4x4(ctx, img, frame, 470, 470);
+      ctx.restore();
+    } else {
+      const mr = 140 + Math.sin(t * Math.PI) * 70;
+      ctx.strokeStyle = 'rgba(253,230,138,0.85)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(x, y - 120, mr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 20; i++) {
+      const seed = ((i * 97) % 100) / 100;
+      const px = x - 720 + seed * 1440;
+      const py = ((t * 620 + i * 70) % 580) - 60;
+      ctx.fillStyle = i % 3 === 0 ? '#fde68a' : '#fbcfe8';
+      ctx.beginPath();
+      ctx.ellipse(px, py, 10, 4.5, t * 5 + i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: number }> = {
   yuki: { x: 145, y: 28, size: 205 },
   ren: { x: 183, y: 30, size: 205 },
@@ -5099,6 +5273,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   lumi: { x: 145, y: 60, size: 220 },
   theo: { x: 132, y: 18, size: 225 },
   vexa: { x: 162, y: 58, size: 205 },
+  hana: { x: 145, y: 12, size: 220 },
 };
 
 export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -5146,6 +5321,12 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
     skill3: 'hallOfMirrors',
     ult: 'phantomEclipse',
   },
+  hana: {
+    skill1: 'blossomSnare',
+    skill2: 'starfallRibbon',
+    skill3: 'dreamstepBloom',
+    ult: 'thousandPetalEclipse',
+  },
 };
 
 function drawPreviewSkillVfx(
@@ -5177,8 +5358,8 @@ function drawPreviewSkillVfx(
   }
 
   // Ranged signature basics use their real shipped projectile VFX sheets
-  if (action.slot === 'basic' && (characterId === 'lumi' || characterId === 'vexa')) {
-    const atlas = characterId === 'lumi' ? LUMI_ARROW_VFX_ATLAS : VEXA_BOLT_ATLAS;
+  if (action.slot === 'basic' && (characterId === 'lumi' || characterId === 'vexa' || characterId === 'hana')) {
+    const atlas = characterId === 'lumi' ? LUMI_ARROW_VFX_ATLAS : characterId === 'hana' ? HANA_BOLT_VFX_ATLAS : VEXA_BOLT_ATLAS;
     const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
     if (image) {
       const idx = 4 + (Math.floor(progress * 8) % 4);
@@ -5189,9 +5370,11 @@ function drawPreviewSkillVfx(
       const py = height - 102 * scale;
       const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';
       ctx.globalAlpha = alpha;
-      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, px - size * 0.5, py - size * 0.5, size, size);
+      ctx.translate(px, py);
+      if (characterId === 'hana') ctx.scale(-1, 1);
+      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, -size * 0.5, -size * 0.5, size, size);
       ctx.restore();
       return;
     }
@@ -5238,7 +5421,7 @@ function drawPreviewSkillVfx(
   const offsetY = isUlt ? -18 * scale : -10 * scale;
 
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';
   ctx.globalAlpha = clamp(fade * (isUlt ? 1 : 0.95), 0, 1);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -5272,7 +5455,7 @@ export function drawCharacterPreview(
   ctx.clearRect(0, 0, width, height);
   const pulse = mode === 'bust' ? 0.16 + Math.sin(timestamp / 620) * 0.05 : 0.18;
   const gradient = ctx.createRadialGradient(width / 2, height * (mode === 'bust' ? 0.42 : 0.35), 4, width / 2, height * 0.5, width * 0.68);
-  gradient.addColorStop(0, characterId === 'yuki' ? `rgba(141,231,255,${pulse + 0.04})` : characterId === 'zeko' ? `rgba(103,232,249,${pulse + 0.04})` : characterId === 'lumi' ? `rgba(139,233,226,${pulse + 0.04})` : characterId === 'vexa' ? `rgba(192,132,252,${pulse + 0.06})` : characterId === 'theo' ? `rgba(52,211,153,${pulse + 0.04})` : `rgba(255,173,102,${pulse + 0.04})`);
+  gradient.addColorStop(0, characterId === 'yuki' ? `rgba(141,231,255,${pulse + 0.04})` : characterId === 'zeko' ? `rgba(103,232,249,${pulse + 0.04})` : characterId === 'lumi' ? `rgba(139,233,226,${pulse + 0.04})` : characterId === 'vexa' ? `rgba(192,132,252,${pulse + 0.06})` : characterId === 'hana' ? `rgba(244,114,182,${pulse + 0.06})` : characterId === 'theo' ? `rgba(52,211,153,${pulse + 0.04})` : `rgba(255,173,102,${pulse + 0.04})`);
   gradient.addColorStop(1, 'rgba(5,10,20,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);

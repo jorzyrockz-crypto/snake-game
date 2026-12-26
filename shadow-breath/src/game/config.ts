@@ -10,6 +10,9 @@ import type {
   EffectAtlasDefinition,
   EnemyKind,
   GameMode,
+  HanaAtlasEffectKind,
+  HanaBoltVfxKind,
+  HanaSkill,
   MinionId,
   MinionTier,
   RenEffectKind,
@@ -160,6 +163,23 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     skillDescription: 'Blink · Sweep · Mirrors · Eclipse',
     petId: 'grimm',
   },
+  hana: {
+    id: 'hana',
+    name: 'Hana',
+    className: 'Sakura Arcanist',
+    asset: 'hana',
+    cellSize: 512,
+    atlasSize: 2048,
+    hp: 102,
+    speed: 236,
+    damage: 16,
+    range: 340,
+    color: '#f472b6',
+    secondary: '#fde68a',
+    ultimate: 'Thousand-Petal Eclipse (Shadow Burst)',
+    description: 'A radiant sakura mage whose crystal staff weaves pulling petal snares, sweeping starlight ribbons, and an origami crane.',
+    skillDescription: 'Snare · Ribbon · Bloom · Eclipse',
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -220,6 +240,16 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     // crystals, afterimages and mirror doubles 12-15. drawVexaFallback stays as
     // the load-failure path.
     file: 'vexa-mirage-trickster-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  hana: {
+    asset: 'hana',
+    file: 'hana-sakura-arcanist-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -588,6 +618,43 @@ export const GRIMM_PET = {
   cellSize: 512,
 };
 
+export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
+  blossomSnare: {
+    name: 'Blossom Snare',
+    key: 'U / 1',
+    cooldown: 5.5,
+    castDuration: 0.42,
+    hitAt: 0.14,
+    damage: 24,
+  },
+  starfallRibbon: {
+    name: 'Starfall Ribbon',
+    key: 'I / 2',
+    cooldown: 6,
+    castDuration: 0.45,
+    hitAt: 0.12,
+    damage: 28,
+  },
+  dreamstepBloom: {
+    name: 'Dreamstep Bloom',
+    key: 'O / 3',
+    cooldown: 7.5,
+    castDuration: 0.36,
+    hitAt: 0.08,
+    damage: 20,
+  },
+};
+
+export const THOUSAND_PETAL_ECLIPSE = {
+  name: 'Thousand-Petal Eclipse (Shadow Burst)',
+  key: 'E / K',
+  damage: 94,
+  radius: 1600,
+  healHp: 18,
+  lanternHeal: 10,
+  duration: 1.05,
+} as const;
+
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,
   ...REN_SKILLS,
@@ -595,6 +662,7 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...LUMI_SKILLS,
   ...THEO_SKILLS,
   ...VEXA_SKILLS,
+  ...HANA_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -604,6 +672,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   lumi: ['spiritBloomBarrage', 'spiritLattice', 'faerieWard'],
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
   vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
+  hana: ['blossomSnare', 'starfallRibbon', 'dreamstepBloom'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -613,6 +682,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   lumi: 'Spirit Arrow',
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
+  hana: 'Petal Bolt',
 };
 
 export const SOLAR_INFERNO = {
@@ -646,6 +716,10 @@ export function isTheoSkill(skill: SkillId): skill is TheoSkill {
 
 export function isVexaSkill(skill: SkillId): skill is VexaSkill {
   return skill === 'shadowBlink' || skill === 'crescentSweep' || skill === 'hallOfMirrors';
+}
+
+export function isHanaSkill(skill: SkillId): skill is HanaSkill {
+  return skill === 'blossomSnare' || skill === 'starfallRibbon' || skill === 'dreamstepBloom';
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
@@ -1159,6 +1233,49 @@ export function vexaBoltVfxFor(kind: string): VfxWindow | undefined {
   return undefined;
 }
 
+export const HANA_SKILL_ATLASES: Record<HanaAtlasEffectKind, EffectAtlasDefinition> = {
+  blossomSnare: {
+    asset: 'hanaBlossomSnare',
+    file: 'hana-skill1-blossom-snare.webp',
+    width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  },
+  starfallRibbon: {
+    asset: 'hanaStarfallRibbon',
+    file: 'hana-skill2-starfall-ribbon.webp',
+    width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  },
+  dreamstepBloom: {
+    asset: 'hanaDreamstepBloom',
+    file: 'hana-skill3-dreamstep-bloom.webp',
+    width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  },
+  thousandPetalEclipse: {
+    asset: 'hanaThousandPetalEclipse',
+    file: 'hana-skill4-thousand-petal-eclipse.webp',
+    width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  },
+};
+
+export const HANA_BOLT_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'hanaPetalBolt',
+  file: 'hana-basic-petal-bolt.webp',
+  width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+};
+
+export const HANA_BOLT_VFX_FRAMES: Record<HanaBoltVfxKind, VfxWindow> = {
+  petalBoltCast: { first: 0, last: 3, fps: 16, duration: 0.25 },
+  petalBolt: { first: 4, last: 7, fps: 14, duration: 0.55, loop: true },
+  petalBoltHit: { first: 8, last: 11, fps: 16, duration: 0.25 },
+  petalBoltFade: { first: 12, last: 15, fps: 14, duration: 0.29 },
+};
+
+export function hanaBoltVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'petalBoltCast' || kind === 'petalBolt' || kind === 'petalBoltHit' || kind === 'petalBoltFade') {
+    return HANA_BOLT_VFX_FRAMES[kind as HanaBoltVfxKind];
+  }
+  return undefined;
+}
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
@@ -1166,6 +1283,7 @@ export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> 
   ...LUMI_SKILL_ATLASES,
   ...THEO_SKILL_ATLASES,
   ...VEXA_SKILL_ATLASES,
+  ...HANA_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

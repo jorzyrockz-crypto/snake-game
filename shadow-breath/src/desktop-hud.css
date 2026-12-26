@@ -226,6 +226,10 @@
   --hero: #c084fc;
 }
 
+.loading-hero[data-char="hana"] {
+  --hero: #f472b6;
+}
+
 /* 5. Safe-area polish for touch score readout */
 .battle-screen.touch-mode .mobile-score-hud {
   right: calc(78px + env(safe-area-inset-right, 0px));
