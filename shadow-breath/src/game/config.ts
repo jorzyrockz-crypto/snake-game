@@ -330,8 +330,17 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
 /** Theo's S3 shield pool and lifetime (damage absorbed before HP). */
 export const EARTH_AEGIS = { shield: 45, duration: 6 } as const;
 
-/** Theo's S2 brace window: block a hit inside it to trigger the counter-slam. */
-export const SEISMIC_COUNTER = { guardWindow: 1.15, radius: 185, bossStun: 0.35, stun: 0.9 } as const;
+/** Theo's S2 brace window: block a hit inside it to trigger the counter-slam.
+ * Two-part move matching the sheet: the crossed-fist brace loops (frames 0-3)
+ * for guardWindow, a blocked hit jumps to the parry flash (frame 4), the fists
+ * dive for slamDelay, then stone spikes erupt (frame 8) forward of Theo.
+ * Reach is measured from the slam origin (player.x + facing*slamOriginOffset):
+ * enemies from backReach behind it to forwardReach ahead of it, inside
+ * laneTolerance of Theo's lane, take the hit. */
+export const SEISMIC_COUNTER = {
+  guardWindow: 1.15, slamDelay: 0.3, slamDuration: 0.95, slamOriginOffset: 120,
+  backReach: 190, forwardReach: 160, laneTolerance: 0.72, bossStun: 0.35, stun: 0.9,
+} as const;
 
 /** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
 export const GOLEM_AWAKENING = { name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K', radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
@@ -637,7 +646,7 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
   seismicCounter: {
     asset: 'theoCounter',
-    file: 'theo-seismic-counter-atlas.webp',
+    file: 'theo-seismic-counter-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   earthAegis: {

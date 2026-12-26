@@ -1069,9 +1069,10 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'seismicCounter') {
-    // Brace: blocking a hit inside the window negates it and slams back (hurtPlayer).
+    // Brace: crossed Spirit-Fists loop (atlas frames 0-3) for the whole guard
+    // window; blocking a hit inside it negates it and jumps to the counter-slam (hurtPlayer).
     player.guardTimer = SEISMIC_COUNTER.guardWindow;
-    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.4, 0, true, [], 0);
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, SEISMIC_COUNTER.guardWindow, 0, false, [], 0);
     floatText(state, player.x, groundY(player.lane) - 155, 'Seismic Counter · brace!', '#6ee7b7');
     return;
   }
@@ -1164,6 +1165,30 @@ function updateSkills(state: GameState, dt: number): void {
         burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 22, 220);
         state.shake = Math.max(state.shake, 6);
         effect.duration = effect.time + 0.12;
+      }
+    } else if (effect.kind === 'seismicCounter') {
+      if ((effect.damage ?? 0) === 0) {
+        // Guard brace: the crossed fists ride with Theo for the whole window
+        // (renderer loops atlas frames 0-3); expiring unblocked just fizzles.
+        effect.x = player.x;
+        effect.lane = player.lane;
+        effect.facing = player.facing;
+      } else if (!effect.hit && effect.time >= SEISMIC_COUNTER.slamDelay) {
+        // Counter-slam impact (atlas frame 8): stone spikes erupt forward of
+        // Theo in his lane and launch everything they catch.
+        effect.hit = true;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          if (dx < -SEISMIC_COUNTER.backReach || dx > SEISMIC_COUNTER.forwardReach) return;
+          if (Math.abs(enemy.lane - effect.lane) >= SEISMIC_COUNTER.laneTolerance) return;
+          damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, effect.facing, false, 30);
+          if (!enemy.dead) {
+            enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
+          }
+        });
+        burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 26, 220);
+        state.shake = Math.max(state.shake, 14);
       }
     } else if (effect.kind === 'pebbleStone') {
       // Pebble's tossed spirit-stone: spawns on assist frame 2, travels, then
@@ -1438,19 +1463,16 @@ function triggerResonance(state: GameState): void {
 function triggerSeismicCounter(state: GameState): void {
   const player = state.player;
   player.guardTimer = 0;
-  state.enemies.forEach((enemy) => {
-    if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
-    if (distance > SEISMIC_COUNTER.radius) return;
-    const direction = Math.sign(enemy.x - player.x) || player.facing;
-    damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, direction, false, 30);
-    if (!enemy.dead) {
-      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
-    }
-  });
-  addSkillEffect(state, 'seismicCounter', player.x, player.lane, player.facing, 0.7, 0, true, [], THEO_SKILLS.seismicCounter.damage);
-  burst(state, player.x, groundY(player.lane) - 40, '#34d399', 26, 220);
-  state.shake = 14;
+  // Block landed: drop the looping brace and jump to the parry flash — the slam
+  // effect plays atlas frames 4-15, with damage at the frame-8 impact (updateSkills).
+  state.effects = state.effects.filter(
+    (effect) => !(effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0),
+  );
+  addSkillEffect(
+    state, 'seismicCounter',
+    player.x + player.facing * SEISMIC_COUNTER.slamOriginOffset, player.lane, player.facing,
+    SEISMIC_COUNTER.slamDuration, 0, false, [], THEO_SKILLS.seismicCounter.damage,
+  );
   floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
 }
 

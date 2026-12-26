@@ -502,42 +502,6 @@ function drawTheoSkillEffect(
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(30, -65, 118, -1.1, 1.1); ctx.stroke();
     ctx.restore();
-  } else if (effect.kind === 'seismicCounter') {
-    if ((effect.damage ?? 0) > 0) {
-      const radius = SEISMIC_COUNTER.radius * (0.35 + progress * 0.65);
-      ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.strokeStyle = '#34d399';
-      ctx.shadowColor = '#34d399';
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = '#a7f3d0';
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < 7; i += 1) {
-        const angle = (i / 7) * Math.PI * 2 + 0.4;
-        const len = radius * (0.55 + ((i * 37) % 10) / 22);
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * radius * 0.3, Math.sin(angle) * radius * 0.1);
-        ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len * 0.3);
-        ctx.lineTo(Math.cos(angle) * len * 1.12, Math.sin(angle) * len * 0.34 + 6);
-        ctx.stroke();
-      }
-      ctx.restore();
-      const hop = Math.sin(progress * Math.PI);
-      stoneFist(-70, -10 - hop * 42, 20, 0.95);
-      stoneFist(80, -8 - hop * 30, 17, 0.9);
-    } else {
-      ctx.save();
-      ctx.globalAlpha = fade * 0.9;
-      ctx.strokeStyle = '#6ee7b7';
-      ctx.shadowColor = '#34d399';
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(12, -60, 46, -1.2, 1.2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(0, 0, 44, 13, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
   } else if (effect.kind === 'earthAegis') {
     ctx.save();
     ctx.globalAlpha = fade;
@@ -621,10 +585,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
     if (local < 0 || local >= effect.duration) return;
-    // Theo's barrage/counter-slam/aegis/awakening use generated atlases (below);
-    // only the tossed pebble, the Spirit Echo arc, and the counter's brace pose stay procedural.
-    if (effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho'
-      || (effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0)) {
+    // Theo's barrage/counter/aegis/awakening use generated atlases (below);
+    // only the tossed pebble and the Spirit Echo arc stay procedural.
+    if (effect.kind === 'pebbleStone' || effect.kind === 'spiritEcho') {
       drawTheoSkillEffect(ctx, state, effect, local);
       return;
     }
@@ -633,11 +596,21 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
     // over the full 2.5s zone instead of fading to near-empty in the last quarter.
-    const frame = atlas
-      ? effect.kind === 'spiritBloomBarrage' || effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest'
-        ? Math.min(11, Math.floor((local / effect.duration) * 12))
-        : Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount))
-      : 0;
+    // Seismic Counter's sheet is two-part: the brace (damage 0) loops frames 0-3
+    // while the guard waits, and the slam jumps straight to the frame-4 parry
+    // flash and plays frames 4-15 (wind-up dive -> spike eruption -> aftershock).
+    let frame = 0;
+    if (atlas) {
+      if (effect.kind === 'seismicCounter') {
+        frame = (effect.damage ?? 0) === 0
+          ? Math.floor(local * 8) % 4
+          : 4 + Math.min(11, Math.floor((local / effect.duration) * 12));
+      } else if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
+        frame = Math.min(11, Math.floor((local / effect.duration) * 12));
+      } else {
+        frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
+      }
+    }
     const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
     const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
@@ -663,7 +636,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                       : effect.kind === 'glacialNova' ? 300
                                         : effect.kind === 'spiritBloom' ? 210
                                         : effect.kind === 'spiritFistBarrage' ? 380
-                                          : effect.kind === 'seismicCounter' ? 400
+                                          : effect.kind === 'seismicCounter' ? 360
                                             : effect.kind === 'earthAegis' ? 270
                                               : effect.kind === 'golemAwakening' ? 600 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
@@ -680,7 +653,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
     // shield (cell centre) sits at her torso height where she cast it.
     const atlasY = effect.kind === 'golemAwakening' ? -size * 0.76
-      : effect.kind === 'seismicCounter' ? -size * 0.3
+      : effect.kind === 'seismicCounter' ? -size * 0.65
         : effect.kind === 'earthAegis' ? -size * 0.44
         : effect.kind === 'spiritBloomBarrage' ? -size * 0.32
       : effect.kind === 'faerieWard' ? -size * 0.52

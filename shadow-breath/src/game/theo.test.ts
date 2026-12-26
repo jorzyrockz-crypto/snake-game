@@ -5,6 +5,7 @@ import {
   CHARACTERS,
   EARTH_AEGIS,
   GOLEM_AWAKENING,
+  SEISMIC_COUNTER,
   SPIRIT_FIST_BARRAGE,
   HERO_SKILL_IDS,
   PEBBLE_PET,
@@ -110,6 +111,7 @@ describe('Theo roster and Pebble companion', () => {
       expect(atlas.cellSize).toBe(512);
     });
     expect(SKILL_ATLASES.spiritFistBarrage.file).toContain('theo-');
+    expect(SKILL_ATLASES.seismicCounter.file).toBe('theo-seismic-counter-atlas-v2.webp');
     expect(SKILL_ATLASES.golemAwakening.file).toContain('awakening');
   });
 
@@ -162,18 +164,43 @@ describe('Theo roster and Pebble companion', () => {
     expect(behind.hp).toBe(1000); // never in the stream's path
   });
 
-  it('negates a hit inside the Seismic Counter window and slams back', () => {
-    const state = setup();
-    const enemy = addEnemy(state, 1000, 380);
+  it('negates a hit inside the Seismic Counter window and slams forward on impact', () => {
+    const state = setup(); // Theo at x=300, lane 1, facing right; slam origin lands at 420
+    const front = addEnemy(state, 1000, 430); // in the spike path ahead of Theo
+    const behindFar = addEnemy(state, 1000, 80); // far behind the slam origin: out of reach
+    const otherLane = addEnemy(state, 1000, 380, 2); // adjacent lane: spikes stay in Theo's lane
     expect(startSkill(state, 'seismicCounter')).toBe(true);
     step(state, 0.35); // cast window spent, brace is up
     expect(state.player.guardTimer).toBeGreaterThan(0);
     hurtPlayer(state, 25);
     expect(state.player.hp).toBe(state.player.maxHp); // fully negated
-    expect(enemy.hp).toBeLessThan(1000);
-    expect(enemy.stun).toBeGreaterThan(0.5); // knocked down
-    expect(state.texts.some((text) => text.text.includes('SEISMIC COUNTER'))).toBe(true);
     expect(state.player.guardTimer).toBe(0); // brace spent on the block
+    expect(state.texts.some((text) => text.text.includes('SEISMIC COUNTER'))).toBe(true);
+    expect(front.hp).toBe(1000); // wind-up: fists are still diving (atlas frames 4-7)
+    step(state, 0.35); // past slamDelay: the fists smash down and spikes erupt (frame 8)
+    expect(front.hp).toBe(1000 - THEO_SKILLS.seismicCounter.damage);
+    expect(front.stun).toBeGreaterThan(0.5); // knocked down
+    expect(front.x).toBeGreaterThan(430); // launched forward by the eruption
+    expect(behindFar.hp).toBe(1000); // never inside the slam's reach
+    expect(otherLane.hp).toBe(1000); // wrong lane
+  });
+
+  it('loops the brace for the full guard window and fizzles when unblocked', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 1000, 380);
+    expect(startSkill(state, 'seismicCounter')).toBe(true);
+    step(state, 0.35); // brace effect is up (renderer loops atlas frames 0-3)
+    const brace = state.effects.find((effect) => effect.kind === 'seismicCounter');
+    expect(brace).toBeTruthy();
+    expect(brace!.damage ?? 0).toBe(0); // brace marker, not the slam
+    expect(brace!.duration).toBeCloseTo(SEISMIC_COUNTER.guardWindow);
+    const right: InputState = { left: false, right: true, up: false, down: false };
+    for (let i = 0; i < 12; i += 1) updateGame(state, 1 / 60, right);
+    expect(brace!.x).toBeCloseTo(state.player.x, 0); // the crossed fists ride with Theo
+    step(state, 1.2); // window expires with no block
+    expect(state.player.guardTimer).toBe(0);
+    expect(state.effects.some((effect) => effect.kind === 'seismicCounter')).toBe(false); // no slam fired
+    expect(enemy.hp).toBe(1000);
   });
 
   it('drinks damage into the Earth-Spirit Aegis before HP', () => {
