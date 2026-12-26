@@ -1,4 +1,14 @@
-import { AssetLibrary } from './assets';
+import { AssetLibrary, assetUrl } from './assets';
+
+let spiritLanternImg: HTMLImageElement | null = null;
+function getSpiritLanternImage(): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!spiritLanternImg) {
+    spiritLanternImg = new Image();
+    spiritLanternImg.src = assetUrl('ui/spirit-lantern.webp');
+  }
+  return spiritLanternImg.complete && spiritLanternImg.naturalWidth > 0 ? spiritLanternImg : null;
+}
 import {
   DEFAULT_GRAPHICS_SETTINGS,
   ambientParticleDensity,
@@ -62,6 +72,8 @@ import {
   backdropForStage,
   groundY,
   stageFor,
+  SIDE_SCROLL_PAD,
+  RANGED_MINION_SPECS,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -89,14 +101,60 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
   return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, stage: number, enraged: boolean, elapsed: number, mode: GameState['mode'] = 'story'): void {
+/**
+ * Paints the active stage backdrop covering an arbitrary canvas viewport
+ * (used for edge-to-edge full-screen fill on non-16:9 tablets & wide phones).
+ */
+export function drawBackdropCover(
+  ctx: CanvasRenderingContext2D,
+  assets: AssetLibrary,
+  stage: number,
+  mode: GameState['mode'],
+  viewW: number,
+  viewH: number,
+): void {
   const background = backdropForStage(stage, mode);
   const image = usableImage(assets.get(background.asset), background.width, background.height);
   if (image) {
-    const scale = Math.max(GAME_WIDTH / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
+    const scale = Math.max(viewW / image.naturalWidth, viewH / image.naturalHeight);
     const width = image.naturalWidth * scale;
     const height = image.naturalHeight * scale;
-    ctx.drawImage(image, (GAME_WIDTH - width) / 2, (GAME_HEIGHT - height) / 2, width, height);
+    ctx.drawImage(image, (viewW - width) / 2, (viewH - height) / 2, width, height);
+  } else {
+    const gradient = ctx.createLinearGradient(0, 0, 0, viewH);
+    gradient.addColorStop(0, '#263b55');
+    gradient.addColorStop(0.55, '#142a35');
+    gradient.addColorStop(1, '#07111b');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, viewH);
+  shade.addColorStop(0, 'rgba(4,9,18,.34)');
+  shade.addColorStop(0.55, 'rgba(4,9,18,.42)');
+  shade.addColorStop(1, 'rgba(4,9,18,.74)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, viewW, viewH);
+}
+
+function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, stage: number, enraged: boolean, elapsed: number, mode: GameState['mode'] = 'story', cameraX = 0): void {
+  const background = backdropForStage(stage, mode);
+  const image = usableImage(assets.get(background.asset), background.width, background.height);
+  // Subtle horizontal parallax scrolling (0.35x camera offset) with gentle overscale so edges never tear
+  const parallaxFactor = 0.35;
+  const maxParallaxShift = SIDE_SCROLL_PAD * parallaxFactor;
+  if (image) {
+    const baseScale = Math.max(GAME_WIDTH / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
+    const minWidthForParallax = GAME_WIDTH + maxParallaxShift * 2 + 24;
+    const widthScale = Math.max(baseScale, minWidthForParallax / image.naturalWidth);
+    const width = image.naturalWidth * widthScale;
+    const height = image.naturalHeight * widthScale;
+    const shiftX = Math.max(-maxParallaxShift, Math.min(maxParallaxShift, cameraX * parallaxFactor));
+    // Anchor vertical crop toward the courtyard floor (not dead center) so parallax overscale
+    // never pushes the stone ground line below lanes 0–1 (keeps characters solidly grounded).
+    // Leaves ~17px of bottom bleed for screen shake while keeping sky/moon framed cleanly.
+    const anchorY = mode === 'lanternDefense' ? 0.94 : 0.86;
+    const drawY = (GAME_HEIGHT - height) * anchorY;
+    ctx.drawImage(image, (GAME_WIDTH - width) / 2 - shiftX, drawY, width, height);
   } else {
     const gradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
     gradient.addColorStop(0, '#263b55');
@@ -105,15 +163,17 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.fillStyle = '#1b3540';
+    const shiftX = cameraX * 0.25;
     ctx.beginPath();
-    ctx.moveTo(0, 310);
-    ctx.lineTo(180, 150);
-    ctx.lineTo(330, 310);
-    ctx.lineTo(520, 110);
-    ctx.lineTo(760, 310);
-    ctx.lineTo(960, 170);
-    ctx.lineTo(960, 540);
-    ctx.lineTo(0, 540);
+    ctx.moveTo(-200 - shiftX, 310);
+    ctx.lineTo(180 - shiftX, 150);
+    ctx.lineTo(330 - shiftX, 310);
+    ctx.lineTo(520 - shiftX, 110);
+    ctx.lineTo(760 - shiftX, 310);
+    ctx.lineTo(960 - shiftX, 170);
+    ctx.lineTo(1260 - shiftX, 310);
+    ctx.lineTo(1260 - shiftX, 540);
+    ctx.lineTo(-200 - shiftX, 540);
     ctx.fill();
   }
 
@@ -128,8 +188,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
   [0, 1, 2].forEach((lane) => {
     const y = groundY(lane);
     ctx.beginPath();
-    ctx.moveTo(35, y + 10);
-    ctx.lineTo(925, y + 10);
+    ctx.moveTo(35 - SIDE_SCROLL_PAD - cameraX, y + 10);
+    ctx.lineTo(GAME_WIDTH - 35 + SIDE_SCROLL_PAD - cameraX, y + 10);
     ctx.stroke();
   });
 
@@ -3885,7 +3945,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const barWidth = boss ? 144 : enemy.kind === 'armored' ? 100 : 72;
   const barHeight = boss ? 8 : 7;
   const barMargin = 8;
-  const barX = clamp(x - barWidth / 2, barMargin, GAME_WIDTH - barWidth - barMargin);
+  const camX = state.cameraX ?? 0;
+  const barX = clamp(x - barWidth / 2, camX + barMargin, camX + GAME_WIDTH - barWidth - barMargin);
   const barY = clamp(y - size * 0.82 - 14, 16, GAME_HEIGHT - barHeight - barMargin);
   const barCenterX = barX + barWidth / 2;
   const hpRatio = clamp(enemy.hp / enemy.maxHp, 0, 1);
@@ -3939,7 +4000,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.font = 'bold 9px system-ui';
     ctx.textAlign = 'center';
     const tagHalf = ctx.measureText(tag).width * 0.5 + 6;
-    const tagX = clamp(barCenterX, tagHalf, GAME_WIDTH - tagHalf);
+    const tagX = clamp(barCenterX, camX + tagHalf, camX + GAME_WIDTH - tagHalf);
     const tagY = Math.max(11, barY - 5);
     ctx.strokeStyle = 'rgba(5,9,18,.92)';
     ctx.lineWidth = 3;
@@ -3974,6 +4035,7 @@ function drawEffects(
   ctx.lineJoin = 'round';
   ctx.miterLimit = 2;
 
+  const camX = state.cameraX ?? 0;
   for (let i = 0; i < state.texts.length; i += 1) {
     const popup = state.texts[i];
     const maxLife = popup.maxLife ?? 0.72;
@@ -3988,7 +4050,7 @@ function drawEffects(
       const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
       ctx.font = '800 18px Georgia, serif';
       const halfW = ctx.measureText(popup.text).width * 0.55 + 14;
-      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const px = clamp(popup.x, camX + halfW, camX + GAME_WIDTH - halfW);
       const py = clamp(popup.y, 26, GAME_HEIGHT - 22);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4022,7 +4084,7 @@ function drawEffects(
       ctx.font = '900 19px system-ui, sans-serif';
       const label = popup.text.toUpperCase().includes('CRIT') ? popup.text.replace(/\s*CRIT!?$/i, '') : popup.text;
       const halfW = Math.max(ctx.measureText(label).width, 34) * 0.58 + 10;
-      const px = clamp(popup.x + jitterX, halfW, GAME_WIDTH - halfW);
+      const px = clamp(popup.x + jitterX, camX + halfW, camX + GAME_WIDTH - halfW);
       const py = clamp(popup.y, 26, GAME_HEIGHT - 18);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4049,7 +4111,7 @@ function drawEffects(
       const textW = ctx.measureText(popup.text).width;
       const pillW = textW + 14;
       const pillH = 18;
-      const px = clamp(popup.x, pillW / 2 + 8, GAME_WIDTH - pillW / 2 - 8);
+      const px = clamp(popup.x, camX + pillW / 2 + 8, camX + GAME_WIDTH - pillW / 2 - 8);
       const py = clamp(popup.y, pillH / 2 + 8, GAME_HEIGHT - pillH / 2 - 8);
       ctx.translate(px, py);
 
@@ -4070,7 +4132,7 @@ function drawEffects(
       const pop = progress < 0.14 ? 1.12 - (progress / 0.14) * 0.12 : 1;
       ctx.font = '800 15px system-ui, sans-serif';
       const halfW = ctx.measureText(popup.text).width * 0.54 + 8;
-      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const px = clamp(popup.x, camX + halfW, camX + GAME_WIDTH - halfW);
       const py = clamp(popup.y, 18, GAME_HEIGHT - 14);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4652,6 +4714,259 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   ctx.restore();
 }
 
+/**
+ * Subtle warm-gold edge chevrons when live enemies sit outside the scrolled
+ * horizontal camera window so the player always spots the next demon.
+ */
+/**
+ * Draws travelling dodgeable projectiles fired by ranged caster minions
+ * plus a subtle glowing cast aura around winding-up casters.
+ */
+function drawSpiritLantern(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.mode !== 'lanternDefense' || state.lanternHp === undefined || !state.lanternMaxHp) return;
+  const x = GAME_WIDTH / 2;
+  const y = groundY(1);
+  const ratio = Math.max(0, Math.min(1, state.lanternHp / state.lanternMaxHp));
+  const pulse = 0.92 + Math.sin(state.elapsed * 4.2) * 0.08;
+  const hitFlash = (state.lanternFlash ?? 0) > 0;
+  ctx.save();
+
+  // Warm sacred aura pool on ground
+  const spriteH = 148;
+  const spriteW = 72;
+  const flameY = y - 101;
+  const pool = ctx.createRadialGradient(x, flameY, 10, x, flameY, 132 * pulse);
+  pool.addColorStop(0, hitFlash ? 'rgba(248,113,113,0.48)' : 'rgba(251,191,36,0.36)');
+  pool.addColorStop(0.5, 'rgba(245,158,11,0.13)');
+  pool.addColorStop(1, 'rgba(245,158,11,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.arc(x, flameY, 132 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.48)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 3, 36, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const img = getSpiritLanternImage();
+  if (img) {
+    ctx.drawImage(img, x - spriteW / 2, y - spriteH + 10, spriteW, spriteH);
+    // Warm additive pulse over the lantern's glowing chamber
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const glow = ctx.createRadialGradient(x, flameY, 3, x, flameY, 30 * pulse);
+    glow.addColorStop(0, hitFlash ? 'rgba(254,202,202,0.68)' : ratio < 0.35 ? 'rgba(252,165,165,0.52)' : 'rgba(253,224,71,0.52)');
+    glow.addColorStop(1, 'rgba(245,158,11,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, flameY, 30 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (hitFlash) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const dmg = ctx.createRadialGradient(x, flameY, 8, x, flameY, 54);
+      dmg.addColorStop(0, 'rgba(248,113,113,0.58)');
+      dmg.addColorStop(1, 'rgba(239,68,68,0)');
+      ctx.fillStyle = dmg;
+      ctx.beginPath();
+      ctx.arc(x, flameY, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // Procedural fallback while sprite loads
+    ctx.fillStyle = '#3b3346';
+    ctx.fillRect(x - 16, y - 12, 32, 12);
+    ctx.fillStyle = '#5c3c2e';
+    ctx.fillRect(x - 5, y - 58, 10, 46);
+    ctx.fillStyle = hitFlash ? '#fecaca' : ratio < 0.35 ? '#fca5a5' : '#fef3c7';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 18, y - 92, 36, 38, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#292232';
+    ctx.beginPath();
+    ctx.moveTo(x - 28, y - 89);
+    ctx.quadraticCurveTo(x, y - 110, x + 28, y - 89);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = hitFlash ? '#ef4444' : '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(x, y - 73, 8 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating world-space HP bar above roof
+  const barW = 84;
+  const barH = 8;
+  const barX = x - barW / 2;
+  const barY = y - spriteH - 4;
+  ctx.fillStyle = 'rgba(15,12,24,0.88)';
+  ctx.strokeStyle = 'rgba(251,191,36,0.75)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(barX - 1, barY - 1, barW + 2, barH + 2, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = ratio > 0.5 ? '#fbbf24' : ratio > 0.25 ? '#f97316' : '#ef4444';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW * ratio, barH, 3);
+  ctx.fill();
+
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillText(`LANTERN ${Math.ceil(state.lanternHp)}/${state.lanternMaxHp}`, x, barY - 4);
+  ctx.restore();
+}
+
+function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState): void {
+  // Subtle cast telegraph ring on winding-up ranged minions
+  for (const enemy of state.enemies) {
+    if (enemy.dead || enemy.state !== 'windup' || !enemy.minionId) continue;
+    const spec = RANGED_MINION_SPECS[enemy.minionId];
+    if (!spec) continue;
+    const dir = state.player.x >= enemy.x ? 1 : -1;
+    const x = enemy.x + dir * 24;
+    const y = groundY(enemy.lane) - 44;
+    const charge = 1 - Math.max(0, Math.min(1, enemy.timer / spec.windup));
+    const r = 7 + charge * 9;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r * 1.9);
+    g.addColorStop(0, spec.coreColor);
+    g.addColorStop(0.5, spec.color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.globalAlpha = 0.45 + charge * 0.45;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = spec.coreColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const list = state.enemyProjectiles;
+  if (!list || list.length === 0) return;
+
+  for (const p of list) {
+    const dir = p.vx >= 0 ? 1 : -1;
+    const y = groundY(p.lane) - 44 + Math.sin(state.elapsed * 14 + p.id) * 3.5;
+
+    ctx.save();
+    // Ground lane contact shadow for crisp depth & jump readability
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, groundY(p.lane) + 6, p.radius * 1.1, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing trail tail
+    ctx.globalCompositeOperation = 'lighter';
+    const tailLen = p.style === 'bolt' ? 42 : 30;
+    const trail = ctx.createLinearGradient(p.x, y, p.x - dir * tailLen, y);
+    trail.addColorStop(0, p.color);
+    trail.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = trail;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.ellipse(p.x - dir * (tailLen * 0.42), y, tailLen * 0.6, p.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer radiant halo
+    const halo = ctx.createRadialGradient(p.x, y, 2, p.x, y, p.radius * 1.85);
+    halo.addColorStop(0, p.coreColor);
+    halo.addColorStop(0.45, p.color);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.globalAlpha = 0.95;
+    ctx.beginPath();
+    ctx.arc(p.x, y, p.radius * 1.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp projectile core shape by style
+    ctx.translate(p.x, y);
+    if (p.style === 'talisman') {
+      ctx.rotate(dir * 0.2);
+      ctx.fillStyle = p.coreColor;
+      ctx.fillRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
+    } else if (p.style === 'bolt') {
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.moveTo(dir * p.radius * 1.35, 0);
+      ctx.lineTo(-dir * p.radius * 0.85, -p.radius * 0.58);
+      ctx.lineTo(-dir * p.radius * 0.4, 0);
+      ctx.lineTo(-dir * p.radius * 0.85, p.radius * 0.58);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawOffscreenEnemyIndicators(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  cameraX: number,
+): void {
+  let offLeft = 0;
+  let offRight = 0;
+  for (const enemy of state.enemies) {
+    if (enemy.dead) continue;
+    if (enemy.x < cameraX - 24) offLeft += 1;
+    else if (enemy.x > cameraX + GAME_WIDTH + 24) offRight += 1;
+  }
+  if (!offLeft && !offRight) return;
+
+  const pulse = 0.72 + Math.sin(state.elapsed * 6.5) * 0.28;
+  const drawPill = (side: 'left' | 'right', count: number) => {
+    const x = side === 'left' ? 30 : GAME_WIDTH - 30;
+    const y = 316;
+    ctx.save();
+    ctx.globalAlpha = 0.88 * pulse;
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.78)';
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 18, y - 16, 36, 32, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(side === 'left' ? `‹${count}` : `${count}›`, x, y + 0.5);
+    ctx.restore();
+  };
+  if (offLeft > 0) drawPill('left', offLeft);
+  if (offRight > 0) drawPill('right', offRight);
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -4683,9 +4998,12 @@ export function drawGame(
     if (shakeAmp > 0.05) {
       ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
     }
+    const camX = state.cameraX ?? 0;
     const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
-    drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode);
+    drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode, camX);
     if (ambientDensity > 0) backdropParticles?.renderBack(ctx, ambientDensity);
+    ctx.save();
+    ctx.translate(-camX, 0);
     drawBossHazards(ctx, state);
     drawBossGroundTelegraphs(ctx, state);
     drawBossAttackAtlasEffects(ctx, state, assets);
@@ -4700,6 +5018,8 @@ export function drawGame(
       drawEnemy(ctx, state, enemy, assets);
     });
     drawMinionVfxBursts(ctx, state, assets);
+    drawSpiritLantern(ctx, state);
+    drawEnemyProjectiles(ctx, state);
     drawSkillEffects(ctx, state, assets);
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets);
@@ -4708,8 +5028,10 @@ export function drawGame(
     drawEarthMarks(ctx, state);
     drawHexMarks(ctx, state);
     drawBossAttackLabel(ctx, state);
-    if (ambientDensity > 0) backdropParticles?.renderFront(ctx, ambientDensity);
     drawEffects(ctx, state, graphics);
+    ctx.restore();
+    if (ambientDensity > 0) backdropParticles?.renderFront(ctx, ambientDensity);
+    drawOffscreenEnemyIndicators(ctx, state, camX);
     drawBossIntroScene(ctx, state, assets);
     drawBossDeathScene(ctx, state, assets);
 

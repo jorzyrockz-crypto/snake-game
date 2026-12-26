@@ -68,6 +68,12 @@ function directionFromDelta(x: number, y: number): DirectionAction {
   return y < 0 ? 'up' : 'down';
 }
 
+const CUSTOM_ACTION_ICONS: Partial<Record<GameAction, string>> = {
+  jump: 'ui/icon-jump.webp',
+  heavy: 'ui/icon-heavy.webp',
+  dash: 'ui/icon-dash.webp',
+};
+
 function stateCooldown(state: GameState, action: GameAction): number {
   if (action === 'dash') return state.player.dashCd;
   if (action === 'heavy') return state.player.heavyCd;
@@ -464,15 +470,22 @@ export function TouchControls({
     '--cs': String(layout[id].scale),
   } as CSSProperties);
 
-  const renderIcon = (iconSlot: TouchSkillIconSlot | undefined, glyph: string, label: string, isPrimary = false) => {
-    const key = iconSlot ? `${char}-${iconSlot}` : '';
-    const showImg = Boolean(iconSlot) && !failedIcons[key];
+  const renderIcon = (
+    iconSlot: TouchSkillIconSlot | undefined,
+    glyph: string,
+    label: string,
+    isPrimary = false,
+    action?: GameAction,
+  ) => {
+    const customFile = action ? CUSTOM_ACTION_ICONS[action] : undefined;
+    const key = customFile ?? (iconSlot ? `skills/${char}-${iconSlot}.webp` : '');
+    const showImg = Boolean(key) && !failedIcons[key];
     return (
       <>
         {showImg ? (
           <img
             className="touch-medallion-img"
-            src={assetUrl(`skills/${key}.webp`)}
+            src={assetUrl(key)}
             alt=""
             draggable={false}
             onError={() => setFailedIcons((prev) => ({ ...prev, [key]: true }))}
@@ -587,11 +600,13 @@ export function TouchControls({
         <div className="utility-actions" aria-label="Utility actions">
           {utilityActions.map((item) => {
             const isBtnSelected = editing && selectedButton === item.slotId;
+            const customIcon = CUSTOM_ACTION_ICONS[item.action];
+            const showCustom = Boolean(customIcon) && !failedIcons[customIcon!];
             return (
               <button
                 key={item.action}
                 type="button"
-                className={`utility-btn touch-medallion is-utility${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
+                className={`utility-btn touch-medallion is-utility${showCustom ? ' has-custom-icon' : ''}${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
                 data-action={item.action}
                 data-slot={item.slotId}
                 style={buttonOffsetStyle(item.slotId)}
@@ -605,9 +620,25 @@ export function TouchControls({
                 onLostPointerCapture={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
                 onContextMenu={(event) => event.preventDefault()}
               >
-                <span className="utility-glyph" aria-hidden="true">{item.glyph}</span>
-                <span className="utility-text">{item.shortLabel}</span>
-                {showKeyHints && <kbd className="touch-key-hint">{item.keyLabel}</kbd>}
+                {showCustom ? (
+                  <>
+                    <img
+                      className="touch-medallion-img"
+                      src={assetUrl(customIcon!)}
+                      alt=""
+                      draggable={false}
+                      onError={() => setFailedIcons((prev) => ({ ...prev, [customIcon!]: true }))}
+                    />
+                    <span className="touch-medallion-scrim" aria-hidden="true" />
+                    <span className="touch-medallion-label">{item.shortLabel}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="utility-glyph" aria-hidden="true">{item.glyph}</span>
+                    <span className="utility-text">{item.shortLabel}</span>
+                  </>
+                )}
+                {showKeyHints && <kbd className={`touch-key-hint${showCustom ? ' is-medallion' : ''}`}>{item.keyLabel}</kbd>}
                 {item.cooldownDuration > 0 && (
                   <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />
                 )}
@@ -664,7 +695,7 @@ export function TouchControls({
                 onLostPointerCapture={(event) => (editing ? endClusterDrag(event) : release(event, item.action))}
                 onContextMenu={(event) => event.preventDefault()}
               >
-                {renderIcon(item.iconSlot, item.glyph, item.shortLabel)}
+                {renderIcon(item.iconSlot, item.glyph, item.shortLabel, false, item.action)}
                 {showKeyHints && <kbd className="touch-key-hint is-medallion">{item.keyLabel}</kbd>}
                 <span className="cd-text" ref={(node) => setCooldownTextRef(item.action, node)} />
               </button>

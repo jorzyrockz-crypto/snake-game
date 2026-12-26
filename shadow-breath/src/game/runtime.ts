@@ -3,11 +3,15 @@ import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITION
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings } from './graphicsSettings';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
-import { drawGame } from './renderer';
+import { drawBackdropCover, drawGame } from './renderer';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   advanceStage as advanceStageState,
   createGameState,
+  dojoClearArena,
+  dojoSpawnBoss,
+  dojoSpawnCaster,
+  dojoSpawnDummy,
   finishRun,
   hudForState,
   resultForState,
@@ -113,6 +117,8 @@ export class GameRuntime {
   togglePause(): void {
     if (this.state.over || this.state.stageCleared) return;
     this.state.paused = !this.state.paused;
+    this.lastTime = 0;
+    this.pausedDrawnKey = '';
     this.clearInput();
     this.callbacks.onPause(this.state.paused);
     if (!this.state.paused) this.canvas.focus();
@@ -123,9 +129,24 @@ export class GameRuntime {
   setPaused(paused: boolean): void {
     if (this.state.over || this.state.paused === paused) return;
     this.state.paused = paused;
+    this.lastTime = 0;
+    this.pausedDrawnKey = '';
     this.clearInput();
     this.callbacks.onPause(paused);
     if (!paused) this.canvas.focus();
+  }
+
+  /** Training Dojo sandbox controls (no-op outside training mode). */
+  dojoAction(action: 'dummy' | 'caster' | 'boss' | 'clear' | 'energy' | 'cooldowns'): void {
+    if (this.state.mode !== 'training') return;
+    if (action === 'dummy') dojoSpawnDummy(this.state);
+    else if (action === 'caster') dojoSpawnCaster(this.state);
+    else if (action === 'boss') dojoSpawnBoss(this.state);
+    else if (action === 'clear') dojoClearArena(this.state);
+    else if (action === 'energy') this.state.dojoInfiniteEnergy = !this.state.dojoInfiniteEnergy;
+    else if (action === 'cooldowns') this.state.dojoFastCooldowns = !this.state.dojoFastCooldowns;
+    this.audio.click('toggle', 0.8);
+    this.callbacks.onHud(hudForState(this.state));
   }
 
   /** Move to the next stage after the results screen's Next Stage button. */
@@ -212,9 +233,31 @@ export class GameRuntime {
     }
   }
 
+  private lastDirTap: { dir: 'left' | 'right' | null; at: number } = { dir: null, at: 0 };
+  private pausedDrawnKey = '';
+
+  private registerHorizontalTap(dir: 'left' | 'right'): void {
+    if (this.state.paused || this.state.over || this.state.stageCleared) return;
+    const now = performance.now();
+    if (this.lastDirTap.dir === dir && now - this.lastDirTap.at <= 280) {
+      this.lastDirTap = { dir: null, at: 0 };
+      this.state.player.facing = dir === 'right' ? 1 : -1;
+      this.dispatch('dash');
+      return;
+    }
+    this.lastDirTap = { dir, at: now };
+  }
+
   setTouch(action: DirectionAction, pointerId: number, active: boolean): void {
-    if (active) this.touch.set(pointerId, action);
-    else this.touch.delete(pointerId);
+    if (active) {
+      const wasActive = this.touch.get(pointerId) === action;
+      this.touch.set(pointerId, action);
+      if (!wasActive && (action === 'left' || action === 'right')) {
+        this.registerHorizontalTap(action);
+      }
+    } else {
+      this.touch.delete(pointerId);
+    }
     this.syncInput();
   }
 
@@ -288,6 +331,11 @@ export class GameRuntime {
       this.syncInput();
     }
     if (event.repeat) return;
+    // Double-tap Left / Right arrow (or bound moveLeft / moveRight) triggers Dash (Evade)
+    const isLeftMove = key === kb.moveLeft || (!isKeyBound(kb, 'arrowleft') && key === 'arrowleft');
+    const isRightMove = key === kb.moveRight || (!isKeyBound(kb, 'arrowright') && key === 'arrowright');
+    if (isLeftMove) this.registerHorizontalTap('left');
+    else if (isRightMove) this.registerHorizontalTap('right');
     if (key === kb.slash) {
       event.preventDefault();
       this.dispatch('slash');
@@ -376,18 +424,45 @@ export class GameRuntime {
     this.syncCanvasResolution();
   }
 
+  private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0 };
+
   private syncCanvasResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, this.graphics.dprCap);
-    // Match backing bitmap to rendered CSS size * DPR * renderScale (clamped 640x360 .. 2560x1440)
-    const rawW = (rect.width || GAME_WIDTH) * dpr * this.graphics.renderScale;
-    const targetW = Math.round(Math.min(2560, Math.max(640, rawW)));
-    const targetH = Math.round(targetW * (GAME_HEIGHT / GAME_WIDTH));
+    const cssW = Math.max(1, rect.width || GAME_WIDTH);
+    const cssH = Math.max(1, rect.height || GAME_HEIGHT);
+    const aspect = cssW / cssH;
+
+    // Match backing bitmap to true viewport aspect ratio (fills 100vw × 100dvh on
+    // tablets & wide phones without black bars, clamped cleanly for GPU headroom).
+    let targetW = Math.round(cssW * dpr * this.graphics.renderScale);
+    let targetH = Math.round(cssH * dpr * this.graphics.renderScale);
+    const maxW = 2560;
+    const maxH = 1600;
+    if (targetW > maxW) {
+      targetW = maxW;
+      targetH = Math.round(maxW / aspect);
+    }
+    if (targetH > maxH) {
+      targetH = maxH;
+      targetW = Math.round(maxH * aspect);
+    }
+    if (targetW < 640) {
+      targetW = 640;
+      targetH = Math.round(640 / aspect);
+    }
+    targetH = Math.max(360, targetH);
+
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
-    this.context.setTransform(targetW / GAME_WIDTH, 0, 0, targetH / GAME_HEIGHT, 0, 0);
+
+    // Uniformly fit the entire 16:9 logical arena inside the viewport — zero crop, zero stretch
+    const scale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
+    const offsetX = (targetW - GAME_WIDTH * scale) / 2;
+    const offsetY = (targetH - GAME_HEIGHT * scale) / 2;
+    this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY };
   }
 
   private syncBackdropParticles(forceReset: boolean): void {
@@ -407,17 +482,63 @@ export class GameRuntime {
 
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
+
+    if (this.state.paused) {
+      // Strictly freeze simulation, audio, particles, shake & redraws while paused.
+      // Only repaint once on entering pause or when the canvas viewport resizes.
+      this.lastTime = 0;
+      this.syncCanvasResolution();
+      const vt = this.viewportTransform;
+      const drawKey = `${vt.width}x${vt.height}:${this.state.elapsed.toFixed(3)}`;
+      if (this.pausedDrawnKey !== drawKey) {
+        this.pausedDrawnKey = drawKey;
+        this.context.setTransform(1, 0, 0, 1, 0, 0);
+        if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
+          drawBackdropCover(
+            this.context,
+            this.assets,
+            stageFor(this.state.mode, this.state.chapter, this.state.wave),
+            this.state.mode,
+            vt.width,
+            vt.height,
+          );
+        }
+        this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
+        const savedShake = this.state.shake;
+        this.state.shake = 0;
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+        this.state.shake = savedShake;
+      }
+      this.animationFrame = requestAnimationFrame(this.frame);
+      return;
+    }
+
+    this.pausedDrawnKey = '';
     const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
     this.lastTime = timestamp;
-    if (!this.state.paused && !this.state.over) {
+    if (!this.state.over) {
       updateGame(this.state, dt, this.input);
       if (this.graphics.ambientParticles !== 'off') {
         this.syncBackdropParticles(false);
         this.backdropParticles.update(dt);
       }
+      this.syncBossAudio();
     }
-    this.syncBossAudio();
     this.syncCanvasResolution();
+    const vt = this.viewportTransform;
+    // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
+    this.context.setTransform(1, 0, 0, 1, 0, 0);
+    if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
+      drawBackdropCover(
+        this.context,
+        this.assets,
+        stageFor(this.state.mode, this.state.chapter, this.state.wave),
+        this.state.mode,
+        vt.width,
+        vt.height,
+      );
+    }
+    this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
     drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
 
     if (this.graphics.showFps && this.callbacks.onFps) {

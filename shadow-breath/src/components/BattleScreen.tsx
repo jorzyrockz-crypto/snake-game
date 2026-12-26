@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
+import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import type { AudioSettings } from '../game/audioSettings';
 import { buildHeroControls, resolveTouchOverlay, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
@@ -190,6 +191,17 @@ export function BattleScreen({
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, [assets, audio, char, difficulty, initialChapter, mode, onRunEnd, showToast]);
+
+  // Edge swipe-right / Android Back toggles Pause safely instead of closing the run
+  useEffect(() => {
+    const onInAppBack = (event: Event) => {
+      event.preventDefault();
+      if (result || pendingStage !== null) return;
+      runtimeRef.current?.togglePause();
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
+    return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
+  }, [pendingStage, result]);
 
   // Stage loading screen: Story pauses between chapters with the loading
   // card; Endless Survival transitions seamlessly inside the live arena.
@@ -393,6 +405,108 @@ export function BattleScreen({
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
         />
         <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
+        {mode === 'bossRush' && !paused && !result && (
+          <div
+            aria-label="Boss Rush progress"
+            style={{
+              position: 'absolute',
+              top: 'max(10px, env(safe-area-inset-top))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 28,
+              pointerEvents: 'none',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'rgba(18, 13, 28, 0.82)',
+              border: '1px solid rgba(251, 191, 36, 0.55)',
+              color: '#fde68a',
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            ⚔ Boss Rush · {snapshot.stage} / {STORY_CHAPTERS}
+          </div>
+        )}
+        {mode === 'lanternDefense' && !paused && !result && runtimeRef.current?.state.lanternHp !== undefined && (
+          <div
+            aria-label="Spirit Lantern health"
+            style={{
+              position: 'absolute',
+              top: 'max(10px, env(safe-area-inset-top))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 28,
+              pointerEvents: 'none',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'rgba(18, 13, 28, 0.84)',
+              border: '1px solid rgba(251, 191, 36, 0.65)',
+              color: '#fef3c7',
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.05em',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            Lantern {Math.ceil(runtimeRef.current.state.lanternHp)} / {runtimeRef.current.state.lanternMaxHp ?? 220} · W{snapshot.stage}
+          </div>
+        )}
+        {mode === 'training' && !paused && !result && (
+          <div
+            aria-label="Training Dojo controls"
+            style={{
+              position: 'absolute',
+              top: 'max(54px, calc(env(safe-area-inset-top) + 46px))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 32,
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: '6px',
+              padding: '6px 8px',
+              borderRadius: '14px',
+              background: 'rgba(16, 12, 26, 0.82)',
+              border: '1px solid rgba(212, 175, 55, 0.42)',
+              backdropFilter: 'blur(8px)',
+              maxWidth: 'calc(100vw - 24px)',
+            }}
+          >
+            {([
+              ['dummy', '+ Dummy', false],
+              ['caster', '+ Caster', false],
+              ['boss', 'Boss 1–6', false],
+              ['energy', '∞ Energy', Boolean(runtimeRef.current?.state.dojoInfiniteEnergy)],
+              ['cooldowns', 'Fast CD', Boolean(runtimeRef.current?.state.dojoFastCooldowns)],
+              ['clear', 'Clear', false],
+            ] as const).map(([action, label, active]) => (
+              <button
+                key={action}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  runtimeRef.current?.dojoAction(action);
+                }}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '8px',
+                  border: active ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                  background: active ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                  color: active ? '#fde68a' : '#f3f4f6',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {graphicsSettings.showFps && fps !== null && (
           <div className="battle-fps-badge" aria-live="off">
             <span>{fps}</span>
@@ -419,7 +533,13 @@ export function BattleScreen({
               <span>
                 {mode === 'survival'
                   ? `Endless Survival · Wave ${snapshot.stage}`
-                  : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
+                  : mode === 'bossRush'
+                    ? `Boss Rush · ${snapshot.stage} / ${STORY_CHAPTERS}`
+                    : mode === 'lanternDefense'
+                      ? `Lantern Defense · Wave ${snapshot.stage}`
+                      : mode === 'training'
+                        ? 'Training Dojo · Sandbox'
+                        : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
               </span>
             </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
@@ -451,7 +571,11 @@ export function BattleScreen({
                   onChangeTouchOverlay={onChangeTouchOverlay}
                   showTouchKeyHints={showTouchKeyHints}
                   onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-                  onEditTouchLayout={onEditTouchLayout}
+            onEditTouchLayout={() => {
+              // Ensure gameplay is strictly paused before exposing the layout editor
+              runtimeRef.current?.setPaused(true);
+              onEditTouchLayout();
+            }}
                   onListeningChange={(listening) => runtimeRef.current?.setListeningForKeybind(listening)}
                   compact
                 />
@@ -509,7 +633,10 @@ export function BattleScreen({
             difficulty={difficulty}
             stage={snapshot.stage}
             victory={result.victory}
-            finalVictory={result.victory && mode === 'story' && snapshot.stage >= STORY_CHAPTERS}
+            finalVictory={
+              result.victory &&
+              ((mode === 'story' && snapshot.stage >= STORY_CHAPTERS) || mode === 'bossRush')
+            }
             stats={result.stats}
             level={result.level}
             maxHp={snapshot.maxHp}

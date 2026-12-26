@@ -187,11 +187,17 @@ export class DungeonMusicEngine {
     }
     el.volume = Math.max(el.volume, 0);
     const playPromise = el.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
+    if (playPromise && typeof playPromise.then === 'function') {
       playPromise
-        .then(() => this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750))
-        .catch(() => this.attachUnlock());
+        .then(() => {
+          this.detachUnlock();
+          this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750);
+        })
+        .catch(() => {
+          this.attachUnlock();
+        });
     } else {
+      this.detachUnlock();
       this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750);
     }
   }
@@ -223,8 +229,10 @@ export class DungeonMusicEngine {
     const url = this.customTrackUrl(scene);
     void fetch(url, { method: 'HEAD' })
       .then((res) => {
-        const type = res.headers.get('content-type') ?? '';
-        if (!res.ok || !type.toLowerCase().includes('audio')) {
+        const type = (res.headers.get('content-type') ?? '').toLowerCase();
+        // Accept audio/* and generic binary headers (e.g. application/octet-stream);
+        // only reject missing responses and SPA HTML fallback pages.
+        if (!res.ok || type.includes('text/html')) {
           this.customTracks[scene] = 'missing';
           return;
         }
@@ -252,32 +260,48 @@ export class DungeonMusicEngine {
 
   private onFirstGesture = (): void => {
     if (!this.running || !this.isAudible()) return;
+    let customPending = false;
     if (this.activeCustomScene) {
       const customEl = this.customTracks[this.activeCustomScene];
       if (customEl instanceof HTMLAudioElement) {
+        customPending = customEl.paused;
+        const scene = this.activeCustomScene;
         void customEl
           .play()
-          .then(() => this.fadeCustomElement(this.activeCustomScene!, customEl, this.targetCustomVolume(this.activeCustomScene!), 550))
+          .then(() => {
+            this.fadeCustomElement(scene, customEl, this.targetCustomVolume(scene), 550);
+            if (!this.ctx || this.ctx.state === 'running') this.detachUnlock();
+          })
           .catch(() => undefined);
       }
+    } else if (this.customTracks[this.currentScene] === 'probing') {
+      // Keep gesture listeners attached until the HEAD probe finishes and audio actually starts
+      customPending = true;
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx
         .resume()
         .then(() => {
           if (!this.activeCustomScene) this.fadeTo(this.targetGain(), 1.1);
+          if (!customPending) this.detachUnlock();
         })
         .catch(() => undefined);
     } else if (!this.ctx) {
       this.bootGraph();
+      if (!customPending && this.ctx && (this.ctx as AudioContext).state === 'running') {
+        this.detachUnlock();
+      }
+    } else if (!customPending) {
+      this.detachUnlock();
     }
-    this.detachUnlock();
   };
 
   private attachUnlock(): void {
     if (this.unlockBound) return;
     this.unlockBound = true;
     window.addEventListener('pointerdown', this.onFirstGesture, { passive: true });
+    window.addEventListener('touchend', this.onFirstGesture, { passive: true });
+    window.addEventListener('click', this.onFirstGesture, { passive: true });
     window.addEventListener('keydown', this.onFirstGesture, { passive: true });
   }
 
@@ -285,6 +309,8 @@ export class DungeonMusicEngine {
     if (!this.unlockBound) return;
     this.unlockBound = false;
     window.removeEventListener('pointerdown', this.onFirstGesture);
+    window.removeEventListener('touchend', this.onFirstGesture);
+    window.removeEventListener('click', this.onFirstGesture);
     window.removeEventListener('keydown', this.onFirstGesture);
   }
 
@@ -917,5 +943,7 @@ export class DungeonMusicEngine {
 }
 
 export function sceneForMode(mode: GameMode): MusicScene {
-  return mode === 'survival' ? 'survival' : 'story';
+  if (mode === 'bossRush') return 'boss';
+  if (mode === 'survival' || mode === 'lanternDefense') return 'survival';
+  return 'story';
 }

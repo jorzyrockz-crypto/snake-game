@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#7c01686",
+    "version": "#1c359a3",
     "date": "Dec 26, 2026",
     "tag": "AUDIO",
-    "title": "Fix Android tablet loading: low-memory prelo…",
+    "title": "Fix crash on mobile/Android: TitleBackdropPa…",
     "highlights": [
+      "Fix crash on mobile/Android: TitleBackdropParticles pool mismatch in low mode",
       "Fix Android tablet loading: low-memory preload, timeouts, stage eviction & error boundary",
       "Editorial Stage Loading screen, Stage 1 boss preload & custom MP3 music support",
-      "Editorial UI overhaul, Stage Selector, flying Victory stars, Pause & Graphics settings",
-      "Add Back to Home link, fluid Home/Loading scaling, 2-tier loader, custom keybinds, audio mixer, louder BGM, auto-generated Updates card & 30 unique skill SFX"
+      "Editorial UI overhaul, Stage Selector, flying Victory stars, Pause & Graphics settings"
     ]
   },
   {

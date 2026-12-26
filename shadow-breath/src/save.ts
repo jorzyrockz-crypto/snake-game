@@ -19,6 +19,8 @@ export const DEFAULT_SAVE: SaveData = {
   best: 0,
   survivalBestScore: 0,
   survivalBestWave: 0,
+  bossRushBestTime: 0,
+  lanternBestWave: 0,
   char: 'yuki',
   mode: 'story',
   muted: false,
@@ -61,13 +63,19 @@ export function loadSave(): SaveData {
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';
+    const mode =
+      raw.mode === 'survival' || raw.mode === 'bossRush' || raw.mode === 'training' || raw.mode === 'lanternDefense'
+        ? raw.mode
+        : 'story';
     return {
       version: 1,
       best: nonNegativeNumber(raw.best),
       survivalBestScore: nonNegativeNumber(raw.survivalBestScore),
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
+      bossRushBestTime: nonNegativeNumber(raw.bossRushBestTime),
+      lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
       char,
-      mode: raw.mode === 'survival' ? 'survival' : 'story',
+      mode,
       muted: audio.muted,
       audio,
       graphics,

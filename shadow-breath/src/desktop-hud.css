@@ -660,13 +660,11 @@
 
 .canvas-shell:fullscreen > #game,
 .canvas-shell:-webkit-full-screen > #game {
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 16 / 9;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
 }
 
 /* Keep HUD, vignette & overlays pinned to the 16:9 canvas in fullscreen and pseudo-fullscreen */
@@ -956,13 +954,11 @@ body.pseudo-fullscreen-active {
 }
 
 .canvas-shell.is-pseudo-fullscreen > #game {
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 16 / 9;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
 }
 
 .canvas-shell.is-pseudo-fullscreen .desktop-canvas-hud {
@@ -1065,39 +1061,37 @@ body.pseudo-fullscreen-active {
 #app.is-battle-full .battle-screen .canvas-shell > #game,
 #app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > #game {
   display: block;
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 16 / 9;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
 }
 
-/* Pin HUD, vignette & mobile touch controls cleanly to the active 16:9 battlefield */
+/* Pin HUD, vignette & mobile touch controls cleanly across the full viewport */
 #app.is-battle-full .battle-screen .canvas-shell > .canvas-vignette,
 #app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > .canvas-vignette,
 #app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen) > .desktop-canvas-hud,
 #app.is-battle-full .battle-screen.touch-mode .canvas-shell > .mobile-hud,
 #app.is-battle-full .battle-screen.show-touch-overlay .canvas-shell > .touch-controls {
   position: absolute;
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
+  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
 }
 
-/* Keep touch pad docked inside the bottom of the active 16:9 frame */
+/* Keep touch pad docked cleanly along the true outer screen edges */
 #app.is-battle-full .battle-screen.show-touch-overlay .canvas-shell > .touch-controls {
   top: auto;
-  bottom: max(0px, calc((100dvh - min(100dvh, 56.25vw)) / 2));
+  bottom: 0;
   height: auto;
-  transform: translateX(-50%);
-  padding: 0 12px 10px;
+  transform: none;
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 
 /* Hide duplicate desktop bottom skill dock when Touch Controls overlay is shown */

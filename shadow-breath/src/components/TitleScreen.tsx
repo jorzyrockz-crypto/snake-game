@@ -11,6 +11,8 @@ import { AudioSettingsPanel } from './AudioSettingsPanel';
 import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
 import { KeybindingsPanel } from './KeybindingsPanel';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
+import { clearGameCaches, formatCacheBytes, getGameCacheSizeBytes, supportsGameCache } from '../swRegister';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -63,6 +65,8 @@ export function TitleScreen({
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updatesHidden, setUpdatesHidden] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
+  const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
   const latestUpdate = GAME_UPDATES[0];
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
   const style = {
@@ -74,6 +78,37 @@ export function TitleScreen({
     const timer = window.setInterval(() => setMessageIndex(current => (current + 1) % LOADING_MESSAGES.length), 2600);
     return () => window.clearInterval(timer);
   }, [loading]);
+
+  // Close Settings / Updates modal cleanly on in-app edge swipe or Android Back
+  useEffect(() => {
+    const onInAppBack = (event: Event) => {
+      if (settingsOpen) {
+        event.preventDefault();
+        setSettingsOpen(false);
+      } else if (updatesOpen) {
+        event.preventDefault();
+        setUpdatesOpen(false);
+      }
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
+    return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
+  }, [settingsOpen, updatesOpen]);
+
+  useEffect(() => {
+    if (!settingsOpen || !supportsGameCache()) return;
+    let active = true;
+    void getGameCacheSizeBytes().then((bytes) => {
+      if (active) setCacheBytes(bytes);
+    });
+    return () => { active = false; };
+  }, [settingsOpen]);
+
+  const handleClearCache = async () => {
+    setClearingCache(true);
+    await clearGameCaches();
+    setCacheBytes(0);
+    setClearingCache(false);
+  };
 
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
@@ -289,13 +324,42 @@ export function TitleScreen({
                   onChangeTouchOverlay={onChangeTouchOverlay}
                   showTouchKeyHints={save.showTouchKeyHints}
                   onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-                  onEditTouchLayout={onEditTouchLayout}
+                  onEditTouchLayout={() => {
+                    setSettingsOpen(false);
+                    onEditTouchLayout();
+                  }}
                 />
               )}
             </div>
 
             <p className="settings-foot-note">
               Audio, graphics, touch layout, and keybindings save automatically on this device.
+              {supportsGameCache() && (
+                <>
+                  {' · '}
+                  <span>
+                    {cacheBytes !== null ? `Offline cache: ${formatCacheBytes(cacheBytes)}` : 'Offline cache active'}
+                  </span>
+                  {' · '}
+                  <button
+                    type="button"
+                    disabled={clearingCache}
+                    onClick={() => { void handleClearCache(); }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      color: '#fde68a',
+                      font: 'inherit',
+                      textDecoration: 'underline',
+                      cursor: clearingCache ? 'default' : 'pointer',
+                      opacity: clearingCache ? 0.6 : 0.9,
+                    }}
+                  >
+                    {clearingCache ? 'Clearing…' : 'Clear cache'}
+                  </button>
+                </>
+              )}
             </p>
           </section>
         </div>

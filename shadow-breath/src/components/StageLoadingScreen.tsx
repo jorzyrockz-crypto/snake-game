@@ -30,10 +30,10 @@ export interface StageDecodeEntry {
  * Weighted decode readiness for a stage entry: backdrop 34%, boss atlas 28%,
  * boss death sprite 8%, demon-pool & clan minion atlases share the remaining 30%.
  */
-export function stageDecodeEntries(stage: number): StageDecodeEntry[] {
+export function stageDecodeEntries(stage: number, mode: GameMode = 'story'): StageDecodeEntry[] {
   const definition = stageContentFor(stage);
   const entries: StageDecodeEntry[] = [
-    { key: backdropForStage(stage).asset, weight: 34 },
+    { key: backdropForStage(stage, mode).asset, weight: 34 },
     { key: BOSS_ATLASES[definition.boss].asset, weight: 28 },
     { key: BOSS_DEATH_SPRITES[definition.boss].asset, weight: 8 },
   ];
@@ -220,7 +220,7 @@ export function StageLoadingScreen({
     [definition.tips, keybindings, touchMode],
   );
 
-  const entries = useMemo(() => stageDecodeEntries(stage), [stage]);
+  const entries = useMemo(() => stageDecodeEntries(stage, mode), [stage, mode]);
   const startRef = useRef(Date.now());
   const readyAtRef = useRef<number | null>(null);
   const enteredRef = useRef(false);

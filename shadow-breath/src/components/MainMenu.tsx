@@ -13,6 +13,7 @@ import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '
 import { KeybindingsPanel } from './KeybindingsPanel';
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { toggleDocumentFullscreen } from './LandscapeGate';
+import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
 interface MainMenuProps {
   save: SaveData;
@@ -224,6 +225,7 @@ export function MainMenu({
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
+  const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
@@ -347,7 +349,20 @@ export function MainMenu({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const onInAppBack = (event: Event) => {
+      if (showControls) {
+        event.preventDefault();
+        setShowControls(false);
+      } else if (selectingStage) {
+        event.preventDefault();
+        setSelectingStage(false);
+      }
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
+    };
   }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
@@ -419,7 +434,41 @@ export function MainMenu({
     ? (save.survivalBestWave > 0 || save.survivalBestScore > 0
       ? `W${save.survivalBestWave} · ${save.survivalBestScore.toLocaleString()}`
       : 'No runs yet')
-    : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
+    : save.mode === 'bossRush'
+      ? (save.bossRushBestTime && save.bossRushBestTime > 0
+        ? `Best · ${save.bossRushBestTime}s`
+        : '6 Demon Lords')
+      : save.mode === 'lanternDefense'
+        ? (save.lanternBestWave && save.lanternBestWave > 0
+          ? `Best · Wave ${save.lanternBestWave}`
+          : 'Guard the Shrine')
+        : save.mode === 'training'
+          ? 'Sandbox · ∞ HP'
+          : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
+
+  const handleHeroTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    if (showControls || selectingStage || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    // Reserve the left 84px strictly for in-app swipe-back navigation
+    if (t.clientX <= 84) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.spotlight-rail-scroll, .stage-selector-map, input, button')) return;
+    heroSwipeRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleHeroTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const start = heroSwipeRef.current;
+    heroSwipeRef.current = null;
+    if (!start || event.changedTouches.length !== 1) return;
+    const t = event.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const idx = HUNTER_ORDER.indexOf(selectedChar.id);
+    const dir = dx < 0 ? 1 : -1; // swipe left = next hunter, swipe right = previous hunter
+    const nextIdx = (idx + dir + HUNTER_ORDER.length) % HUNTER_ORDER.length;
+    handleSelectHunter(HUNTER_ORDER[nextIdx]);
+  };
 
   return (
     <section
@@ -429,6 +478,8 @@ export function MainMenu({
       style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      onTouchStart={handleHeroTouchStart}
+      onTouchEnd={handleHeroTouchEnd}
     >
       {/* Crossfading parallax atmospheric stage backdrops */}
       <div className="spotlight-backdrop-layer" aria-hidden="true">
@@ -471,27 +522,26 @@ export function MainMenu({
           </button>
         </div>
 
-        <div className="spotlight-mode-pill" aria-label="Game mode">
-          <button
-            className={`spotlight-mode-btn${save.mode === 'story' ? ' active' : ''}`}
-            type="button"
-            data-mode="story"
-            data-sfx="custom"
-            aria-pressed={save.mode === 'story'}
-            onClick={() => onSelectMode('story')}
-          >
-            Story Campaign
-          </button>
-          <button
-            className={`spotlight-mode-btn${save.mode === 'survival' ? ' active' : ''}`}
-            type="button"
-            data-mode="survival"
-            data-sfx="custom"
-            aria-pressed={save.mode === 'survival'}
-            onClick={() => onSelectMode('survival')}
-          >
-            Endless Survival
-          </button>
+        <div className="spotlight-mode-pill" aria-label="Game mode" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+          {([
+            ['story', 'Story'],
+            ['survival', 'Survival'],
+            ['bossRush', 'Boss Rush'],
+            ['lanternDefense', 'Lantern'],
+            ['training', 'Dojo'],
+          ] as Array<[GameMode, string]>).map(([modeId, label]) => (
+            <button
+              key={modeId}
+              className={`spotlight-mode-btn${save.mode === modeId ? ' active' : ''}`}
+              type="button"
+              data-mode={modeId}
+              data-sfx="custom"
+              aria-pressed={save.mode === modeId}
+              onClick={() => onSelectMode(modeId)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className="spotlight-top-meta">
@@ -547,7 +597,10 @@ export function MainMenu({
             onChangeTouchOverlay={onChangeTouchOverlay}
             showTouchKeyHints={save.showTouchKeyHints}
             onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-            onEditTouchLayout={onEditTouchLayout}
+            onEditTouchLayout={() => {
+              setShowControls(false);
+              onEditTouchLayout();
+            }}
             onListeningChange={setListeningKey}
             compact
           />
@@ -659,14 +712,26 @@ export function MainMenu({
               ? selectingStage
                 ? `Start Chapter ${selectedChapter} →`
                 : 'Select Chapter →'
-              : 'Enter the hunt →'}
+              : save.mode === 'bossRush'
+                ? 'Enter Boss Rush →'
+                : save.mode === 'lanternDefense'
+                  ? 'Defend the Lantern →'
+                  : save.mode === 'training'
+                    ? 'Enter Dojo →'
+                    : 'Enter the hunt →'}
           </button>
           <span className="spotlight-cta-sub">
             {save.mode === 'story'
               ? selectingStage
                 ? 'Click portrait to view hunter · Esc back · Enter start'
                 : 'Six chapters · six hunters · ← → cycle · Enter next'
-              : 'Endless waves · six hunters · ← → cycle · Enter start'}
+              : save.mode === 'bossRush'
+                ? '6 Demon Lords back-to-back · +45% HP between bosses'
+                : save.mode === 'lanternDefense'
+                  ? 'Guard the center Spirit Lantern from both wings'
+                  : save.mode === 'training'
+                    ? 'Infinite HP · Spawn enemies & bosses · Test combos'
+                    : 'Endless waves · six hunters · ← → cycle · Enter start'}
           </span>
         </div>
       </div>

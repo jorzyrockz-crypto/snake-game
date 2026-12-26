@@ -41,6 +41,8 @@ import type {
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
+/** Extra horizontal side-scrolling wing added on each side during mob waves & Survival (total 1600 px). */
+export const SIDE_SCROLL_PAD = 320;
 export const GROUND_BASE = 365;
 export const LANE_GAP = 52;
 export const STORY_CHAPTERS = 6;
@@ -243,6 +245,13 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
  * Dedicated Endless Survival arenas (1920x1080 WebP) cycling every 6 waves,
  * ordered for high figure-ground color contrast against each wave's boss.
  */
+export const LANTERN_SHRINE_BACKGROUND: BackgroundDefinition = {
+  asset: 'lanternShrineBackground',
+  file: 'lantern-shrine-bg.webp',
+  width: 1600,
+  height: 900,
+};
+
 export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
   { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 }, // W1 Samurai (crimson on cyan-blue ice)
   { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 }, // W2 Asura (orange flame on teal storm)
@@ -683,8 +692,10 @@ export const SPIRIT_ARROW = {
 export const SPIRIT_BLOOM_BARRAGE = {
   fps: 14,
   duration: 16 / 14,
-  /** The volley lands this far ahead of Lumi (clamped to the board). */
-  castDistance: 280,
+  /** The volley lands this far ahead of Lumi (long archer range, clamped to active world bounds). */
+  castDistance: 400,
+  /** Maximum auto-lock distance when firing Spirit Bloom Barrage at distant enemies. */
+  lockRange: 560,
   radius: 150,
   tickFrames: [2, 4, 5] as const,
   tickDamage: 9,
@@ -709,8 +720,10 @@ export const SPIRIT_BLOOM_BARRAGE = {
 export const SPIRIT_LATTICE = {
   fps: 12,
   duration: 16 / 12,
-  /** Traps the cluster this far ahead of Lumi (clamped to the board). */
-  castDistance: 260,
+  /** Traps the cluster this far ahead of Lumi (long archer range, clamped to active world bounds). */
+  castDistance: 380,
+  /** Maximum auto-lock distance when snapping Spirit Lattice onto an enemy ahead. */
+  lockRange: 540,
   radius: 135,
   bindFrame: 3,
   bindDamage: 12,
@@ -1873,6 +1886,9 @@ export function bossForStage(stage: number): BossId {
 }
 
 export function backdropForStage(stage: number, mode: GameMode = 'story'): BackgroundDefinition {
+  if (mode === 'lanternDefense') {
+    return LANTERN_SHRINE_BACKGROUND;
+  }
   if (mode === 'survival') {
     const normalized = Math.max(1, Math.floor(stage));
     return SURVIVAL_BACKGROUNDS[(normalized - 1) % SURVIVAL_BACKGROUNDS.length];
@@ -2051,6 +2067,47 @@ export const BOSS_MINION_ROSTER: Record<
   demongod: { scout: 'eclipseHerald', striker: 'bloodRiftReaver', elite: 'abyssalEclipseKnight' },
   kitsune: { scout: 'foxFirePhantom', striker: 'lanternKitsune', elite: 'warFanDancer' },
   arachnid: { scout: 'silkBroodling', striker: 'webSpinnerWeaver', elite: 'widowMatron' },
+};
+
+export interface RangedMinionSpec {
+  range: number;
+  preferredMin: number;
+  speed: number;
+  cooldown: number;
+  windup: number;
+  radius: number;
+  damageMul: number;
+  color: string;
+  coreColor: string;
+  style: 'talisman' | 'orb' | 'bolt' | 'wisp' | 'venom';
+}
+
+/** One caster / projectile-type minion per boss clan (dodgeable via Jump or Dash). */
+export const RANGED_MINION_SPECS: Partial<Record<MinionId, RangedMinionSpec>> = {
+  shrineAcolyte: {
+    range: 340, preferredMin: 120, speed: 280, cooldown: 2.3, windup: 0.52,
+    radius: 11, damageMul: 0.85, color: '#38bdf8', coreColor: '#fef3c7', style: 'talisman',
+  },
+  cinderBellCaster: {
+    range: 360, preferredMin: 125, speed: 265, cooldown: 2.4, windup: 0.55,
+    radius: 12, damageMul: 0.9, color: '#f97316', coreColor: '#fef08a', style: 'orb',
+  },
+  stormWyrmling: {
+    range: 375, preferredMin: 125, speed: 315, cooldown: 2.2, windup: 0.5,
+    radius: 11, damageMul: 0.9, color: '#7dd3fc', coreColor: '#ffffff', style: 'bolt',
+  },
+  eclipseHerald: {
+    range: 390, preferredMin: 130, speed: 310, cooldown: 2.15, windup: 0.52,
+    radius: 12, damageMul: 0.95, color: '#e11d48', coreColor: '#e9d5ff', style: 'bolt',
+  },
+  lanternKitsune: {
+    range: 380, preferredMin: 125, speed: 270, cooldown: 2.25, windup: 0.54,
+    radius: 12, damageMul: 0.9, color: '#2dd4bf', coreColor: '#fef9c3', style: 'wisp',
+  },
+  webSpinnerWeaver: {
+    range: 385, preferredMin: 125, speed: 295, cooldown: 2.1, windup: 0.5,
+    radius: 11, damageMul: 0.9, color: '#a855f7', coreColor: '#86efac', style: 'venom',
+  },
 };
 
 /** Choose a clan-matched minion for the given stage and enemy stat archetype. */

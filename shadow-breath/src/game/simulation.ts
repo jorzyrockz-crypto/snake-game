@@ -10,9 +10,11 @@ import {
   bossForStage,
   demonPoolForStage,
   MINION_CONFIGS,
+  RANGED_MINION_SPECS,
   pickMinionForStage,
   ENEMIES,
   GAME_WIDTH,
+  SIDE_SCROLL_PAD,
   ASURA_BOSS_SIZE,
   DRAGON_ONI_BOSS_SIZE,
   DEMON_GOD_BOSS_SIZE,
@@ -169,10 +171,34 @@ export function createGameState(
     hardWaveMode,
     shake: 0,
     hitStop: 0,
-    banner: mode === 'story' ? `Chapter ${startChapter}` : 'Wave 1',
-    bannerSub: mode === 'story'
-      ? `${stageContentFor(startChapter).name} · Survive the hunt.`
-      : `${survivalArenaNameFor(1)} · How long can you hold the line?`,
+    cameraX: 0,
+    enemyProjectiles: [],
+    lanternHp: mode === 'lanternDefense' ? 220 : undefined,
+    lanternMaxHp: mode === 'lanternDefense' ? 220 : undefined,
+    lanternFlash: 0,
+    dojoInfiniteEnergy: mode === 'training',
+    dojoFastCooldowns: false,
+    dojoBossIndex: 0,
+    banner:
+      mode === 'bossRush'
+        ? 'Boss Rush · 1 / 6'
+        : mode === 'lanternDefense'
+          ? 'Lantern Defense · Wave 1'
+          : mode === 'training'
+            ? 'Training Dojo'
+            : mode === 'story'
+              ? `Chapter ${startChapter}`
+              : 'Wave 1',
+    bannerSub:
+      mode === 'bossRush'
+        ? `${stageContentFor(1).name} · Defeat all 6 Demon Lords back-to-back.`
+        : mode === 'lanternDefense'
+          ? 'Protect the Spirit Lantern from both flanks!'
+          : mode === 'training'
+            ? 'Infinite HP · Test skills, combos & touch layout.'
+            : mode === 'story'
+              ? `${stageContentFor(startChapter).name} · Survive the hunt.`
+              : `${survivalArenaNameFor(1)} · How long can you hold the line?`,
     bannerTime: 2.2,
     over: false,
     paused: false,
@@ -720,6 +746,9 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   }
   if (state.hardWaveMode && !state.bossSpawned && enemy.kind !== 'boss') {
     state.stageWaveKilled = (state.stageWaveKilled ?? 0) + 1;
+  }
+  if (state.mode === 'lanternDefense' && state.lanternHp !== undefined && state.lanternMaxHp) {
+    state.lanternHp = Math.min(state.lanternMaxHp, state.lanternHp + 5);
   }
   state.kills += 1;
   if (enemy.kind === 'boss') state.stats.bossesSlain += 1;
@@ -1398,9 +1427,14 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritBloomBarrage') {
-    // Ground-targeted volley: the lotus fan lands ahead of Lumi and runs on the
-    // sheet's own 14fps beat (see SPIRIT_BLOOM_BARRAGE).
-    const zoneX = clamp(player.x + player.facing * SPIRIT_BLOOM_BARRAGE.castDistance, 60, GAME_WIDTH - 60);
+    // True long-range archer volley: auto-locks the farthest enemy ahead up to 560px
+    // (or lands 400px ahead on open ground), clamped to active side-scrolling bounds.
+    const bounds = worldBoundsX(state);
+    const farTarget = state.enemies
+      .filter((e) => !e.dead && (e.x - player.x) * player.facing >= 120 && Math.abs(e.x - player.x) <= SPIRIT_BLOOM_BARRAGE.lockRange)
+      .sort((a, b) => Math.abs(b.x - player.x) - Math.abs(a.x - player.x))[0];
+    const desiredX = farTarget ? farTarget.x : player.x + player.facing * SPIRIT_BLOOM_BARRAGE.castDistance;
+    const zoneX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, zoneX, player.lane, player.facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0);
     state.player.energy = clamp(state.player.energy + SPIRIT_BLOOM_BARRAGE.energy, 0, 100);
     state.stats.shadowArtCharge += SPIRIT_BLOOM_BARRAGE.energy;
@@ -1409,9 +1443,19 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritLattice') {
-    // The trap runs on its own once cast (cancel point is the frame-2 ribbon),
-    // so Lumi keeps full control while it binds and shatters.
-    const trapX = clamp(player.x + player.facing * SPIRIT_LATTICE.castDistance, 60, GAME_WIDTH - 60);
+    // Long-range spirit snare: auto-locks an enemy ahead up to 540px
+    // (or lands 380px ahead on open ground), clamped to active side-scrolling bounds.
+    const bounds = worldBoundsX(state);
+    const target = state.enemies
+      .filter((e) => !e.dead && (e.x - player.x) * player.facing >= 100 && Math.abs(e.x - player.x) <= SPIRIT_LATTICE.lockRange)
+      .sort((a, b) => {
+        const laneDiffA = Math.abs(a.lane - player.lane);
+        const laneDiffB = Math.abs(b.lane - player.lane);
+        if (Math.abs(laneDiffA - laneDiffB) > 0.4) return laneDiffA - laneDiffB;
+        return Math.abs(a.x - player.x) - Math.abs(b.x - player.x);
+      })[0];
+    const desiredX = target ? target.x : player.x + player.facing * SPIRIT_LATTICE.castDistance;
+    const trapX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, trapX, player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
     state.player.energy = clamp(state.player.energy + SPIRIT_LATTICE.energy, 0, 100);
     state.stats.shadowArtCharge += SPIRIT_LATTICE.energy;
@@ -2206,7 +2250,7 @@ function triggerSeismicCounter(state: GameState): void {
 
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
   const player = state.player;
-  if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over) return;
+  if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
   // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
   if (state.char === 'theo' && player.guardTimer > 0) {
     triggerSeismicCounter(state);
@@ -2259,7 +2303,14 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
   floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
-  if (player.hp <= 0) finishRun(state, false);
+  if (player.hp <= 0) {
+    if (state.mode === 'training') {
+      player.hp = player.maxHp;
+      floatText(state, player.x, groundY(player.lane) - 145, 'Dojo Respawn!', '#8de7ff');
+      return;
+    }
+    finishRun(state, false);
+  }
 }
 
 export function finishRun(state: GameState, victory: boolean): void {
@@ -4436,6 +4487,59 @@ function bossHazardHitsPlayer(state: GameState, hazard: BossHazard): boolean {
   return Math.abs(player.x - hazard.x) <= hazard.radius;
 }
 
+function updateEnemyProjectiles(state: GameState, dt: number): void {
+  const list = state.enemyProjectiles;
+  if (!list || list.length === 0) return;
+  const bounds = worldBoundsX(state);
+  const player = state.player;
+  let write = 0;
+
+  for (let i = 0; i < list.length; i += 1) {
+    const p = list[i];
+    p.x += p.vx * dt;
+    p.life -= dt;
+    if (p.life <= 0 || p.x < bounds.min - 180 || p.x > bounds.max + 180) {
+      continue;
+    }
+
+    // Decoy intercept: ranged minion shots detonate Vexa's mirage clones
+    const hitDecoy = state.decoys.find(
+      (d) => Math.abs(d.lane - p.lane) < 0.5 && Math.abs(d.x - p.x) < p.radius + 20,
+    );
+    if (hitDecoy) {
+      burst(state, p.x, groundY(p.lane) - 44, p.color, 10, 120);
+      detonateDecoy(state, hitDecoy);
+      continue;
+    }
+
+    // Lantern Defense: enemy projectiles passing through the center Spirit Lantern chip it
+    if (
+      state.mode === 'lanternDefense'
+      && Math.abs(p.lane - 1) < 0.72
+      && Math.abs(p.x - GAME_WIDTH / 2) < p.radius + 26
+    ) {
+      hurtLantern(state, Math.max(4, Math.round(p.damage * 0.7)));
+      continue;
+    }
+
+    // Player collision: cleanly dodgeable by Jumping (>45px) or Dash i-frames (player.inv > 0)
+    const sameLane = Math.abs(player.lane - p.lane) < 0.45;
+    const hitX = Math.abs(player.x - p.x) < p.radius + 18;
+    if (sameLane && hitX && player.jump <= 45) {
+      if (player.inv <= 0) {
+        hurtPlayer(state, p.damage);
+        burst(state, p.x, groundY(p.lane) - 46, p.color, 12, 130);
+        continue;
+      }
+      // Dashed cleanly through — leave the bolt travelling behind you for cool feedback!
+    }
+
+    list[write] = p;
+    write += 1;
+  }
+  list.length = write;
+}
+
 function updateBossHazards(state: GameState, dt: number): void {
   state.bossHazards.forEach((hazard) => {
     hazard.time += dt;
@@ -4525,18 +4629,140 @@ export function skipBossIntro(state: GameState): boolean {
   return true;
 }
 
+/**
+ * Active horizontal world bounds.
+ *  - During mob waves & Endless Survival: expands to [-SIDE_SCROLL_PAD, GAME_WIDTH + SIDE_SCROLL_PAD] (1600 px).
+ *  - During Boss Intro / Boss Fights / Boss Death: smoothly tightens back to [0, GAME_WIDTH] (960 px)
+ *    so all 6 bosses keep 100% of their calibrated patterns, safe zones, and teleports intact.
+ */
+export function worldBoundsX(state: GameState): { min: number; max: number } {
+  const bossPhaseActive = Boolean(
+    state.bossIntro ||
+    state.bossDeath ||
+    state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead),
+  );
+  if (bossPhaseActive) {
+    return { min: 0, max: GAME_WIDTH };
+  }
+  return { min: -SIDE_SCROLL_PAD, max: GAME_WIDTH + SIDE_SCROLL_PAD };
+}
+
+function updateCamera(state: GameState, dt: number): void {
+  const bounds = worldBoundsX(state);
+  const minCam = bounds.min;
+  const maxCam = Math.max(bounds.min, bounds.max - GAME_WIDTH);
+  const current = state.cameraX ?? 0;
+  // Look slightly ahead in facing direction during waves; center cleanly at 0 for bosses
+  const lookAhead = maxCam > minCam ? state.player.facing * 52 : 0;
+  const target = maxCam > minCam
+    ? clamp(state.player.x + lookAhead - GAME_WIDTH / 2, minCam, maxCam)
+    : 0;
+  const alpha = Math.min(1, dt * (maxCam > minCam ? 6.5 : 5.2));
+  const next = current + (target - current) * alpha;
+  state.cameraX = Math.abs(next - target) < 0.2 ? target : next;
+}
+
+function reducePlayerCooldowns(player: GameState['player'], delta: number): void {
+  player.dashCd = Math.max(0, player.dashCd - delta);
+  player.heavyCd = Math.max(0, player.heavyCd - delta);
+  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - delta);
+  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - delta);
+  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - delta);
+  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - delta);
+  player.flameWheelCd = Math.max(0, player.flameWheelCd - delta);
+  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - delta);
+  player.voltDashCd = Math.max(0, player.voltDashCd - delta);
+  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - delta);
+  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - delta);
+  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - delta);
+  player.spiritLatticeCd = Math.max(0, player.spiritLatticeCd - delta);
+  player.faerieWardCd = Math.max(0, player.faerieWardCd - delta);
+  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - delta);
+  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - delta);
+  player.earthAegisCd = Math.max(0, player.earthAegisCd - delta);
+  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - delta);
+  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - delta);
+  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - delta);
+}
+
+export function hurtLantern(state: GameState, amount: number): void {
+  if (state.mode !== 'lanternDefense' || state.over || state.paused || state.lanternHp === undefined) return;
+  state.lanternHp = Math.max(0, state.lanternHp - amount);
+  state.lanternFlash = 0.28;
+  state.shake = Math.max(state.shake, 7);
+  burst(state, GAME_WIDTH / 2, groundY(1) - 62, '#fbbf24', 12, 130);
+  floatText(state, GAME_WIDTH / 2, groundY(1) - 122, `Lantern -${amount}`, '#fde68a');
+  if (state.lanternHp <= 0) finishRun(state, false);
+}
+
+export function dojoSpawnDummy(state: GameState): void {
+  if (state.mode !== 'training') return;
+  const dummy = spawnEnemy(state, { forceKind: 'armored' });
+  dummy.x = clamp(state.player.x + state.player.facing * 240, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  dummy.lane = state.player.lane;
+  dummy.hp = 600;
+  dummy.maxHp = 600;
+  dummy.speed = 65;
+  floatText(state, dummy.x, groundY(dummy.lane) - 110, 'Dummy Ready', '#8de7ff');
+}
+
+export function dojoSpawnCaster(state: GameState): void {
+  if (state.mode !== 'training') return;
+  const caster = spawnEnemy(state, { forceKind: 'demon' });
+  caster.minionId = 'shrineAcolyte';
+  caster.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  caster.lane = state.player.lane;
+  caster.hp = 240;
+  caster.maxHp = 240;
+  caster.attackCd = 0.35;
+  floatText(state, caster.x, groundY(caster.lane) - 110, 'Caster Ready', '#38bdf8');
+}
+
+export function dojoSpawnBoss(state: GameState): void {
+  if (state.mode !== 'training') return;
+  state.enemies = state.enemies.filter((e) => e.kind !== 'boss');
+  state.bossHazards = [];
+  state.bossSpawned = false;
+  state.bossDefeated = false;
+  const idx = ((state.dojoBossIndex ?? 0) % STORY_CHAPTERS) + 1;
+  state.dojoBossIndex = idx;
+  state.chapter = idx;
+  const boss = spawnEnemy(state, { forceBoss: true });
+  floatText(state, boss.x, groundY(boss.lane) - 140, `Boss ${idx} / 6`, '#fde68a');
+}
+
+export function dojoClearArena(state: GameState): void {
+  if (state.mode !== 'training') return;
+  state.enemies = [];
+  state.bossHazards = [];
+  state.enemyProjectiles = [];
+  state.bossSpawned = false;
+  state.bossDefeated = false;
+  state.bossIntro = null;
+  state.bossDeath = null;
+  state.player.hp = state.player.maxHp;
+}
+
 export function spawnEnemy(
   state: GameState,
-  options?: { cinematicIntro?: boolean; forceBoss?: boolean },
+  options?: { cinematicIntro?: boolean; forceBoss?: boolean; forceKind?: EnemyKind },
 ): EnemyStateData {
   const stage = stageForState(state);
   let kind: EnemyKind = 'demon';
-  const bossDue = options?.forceBoss
-    ? !state.bossSpawned
-    : state.hardWaveMode
-      ? false
-      : !state.bossSpawned && state.kills >= bossTriggerForState(state);
-  if (bossDue) {
+  const bossDue = options?.forceKind
+    ? false
+    : options?.forceBoss
+      ? !state.bossSpawned
+      : state.mode === 'training'
+        ? false
+        : state.mode === 'lanternDefense' && state.wave % 3 !== 0
+          ? false
+          : state.hardWaveMode
+            ? false
+            : !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  if (options?.forceKind) {
+    kind = options.forceKind;
+  } else if (bossDue) {
     kind = 'boss';
     state.bossSpawned = true;
   } else {
@@ -4555,8 +4781,13 @@ export function spawnEnemy(
   const scale = 1 + (stage - 1) * 0.17;
   // Enemies enter from both left and right in Story and Endless Survival.
   // Bosses always enter from the opposite side of the player for fair readability.
+  const bounds = worldBoundsX(state);
   const spawnFromLeft = kind === 'boss' ? state.player.x > GAME_WIDTH / 2 : Math.random() < 0.5;
-  const spawnX = spawnFromLeft ? randomBetween(-120, -25) : randomBetween(GAME_WIDTH + 25, GAME_WIDTH + 120);
+  const spawnX = kind === 'boss'
+    ? (spawnFromLeft ? randomBetween(-120, -25) : randomBetween(GAME_WIDTH + 25, GAME_WIDTH + 120))
+    : (spawnFromLeft
+      ? randomBetween(bounds.min - 110, bounds.min - 25)
+      : randomBetween(bounds.max + 25, bounds.max + 110));
   const enemy: EnemyStateData = {
     id: state.nextEnemyId,
     kind,
@@ -4814,7 +5045,16 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
       player.laneCd = 0.14;
     }
   }
-  player.x = clamp(player.x, 60, GAME_WIDTH - 60);
+  const bounds = worldBoundsX(state);
+  const minX = bounds.min + 60;
+  const maxX = bounds.max - 60;
+  if (player.x < minX) {
+    player.x = Math.min(minX, player.x + Math.max(420 * dt, (minX - player.x) * Math.min(1, dt * 8)));
+  } else if (player.x > maxX) {
+    player.x = Math.max(maxX, player.x - Math.max(420 * dt, (player.x - maxX) * Math.min(1, dt * 8)));
+  } else {
+    player.x = clamp(player.x, minX, maxX);
+  }
 
   if (player.attack) {
     const attack = player.attack;
@@ -4914,20 +5154,54 @@ function updateEnemies(state: GameState, dt: number): void {
     const decoy = enemy.kind === 'boss' ? undefined : state.decoys
       .filter((candidate) => Math.hypot(candidate.x - enemy.x, (candidate.lane - enemy.lane) * 85) < VEXA_DECOYS.tauntRange)
       .sort((a, b) => Math.hypot(a.x - enemy.x, (a.lane - enemy.lane) * 85) - Math.hypot(b.x - enemy.x, (b.lane - enemy.lane) * 85))[0];
-    const targetX = decoy ? decoy.x : player.x;
-    const targetLane = decoy ? decoy.lane : player.lane;
+    // Lantern Defense: non-boss mobs press toward the center Spirit Lantern if it's closer than the hero
+    const distLantern = state.mode === 'lanternDefense' && enemy.kind !== 'boss' && !decoy
+      ? Math.hypot(GAME_WIDTH / 2 - enemy.x, (1 - enemy.lane) * 85)
+      : Infinity;
+    const distPlayer = Math.hypot(player.x - enemy.x, (player.lane - enemy.lane) * 85);
+    const targetingLantern = state.mode === 'lanternDefense' && enemy.kind !== 'boss' && !decoy && distLantern < distPlayer + 60;
+    const targetX = decoy ? decoy.x : targetingLantern ? GAME_WIDTH / 2 : player.x;
+    const targetLane = decoy ? decoy.lane : targetingLantern ? 1 : player.lane;
     const dx = targetX - enemy.x;
     const distanceX = Math.abs(dx);
     const laneDifference = targetLane - enemy.lane;
+    const rangedSpec = enemy.minionId ? RANGED_MINION_SPECS[enemy.minionId] : undefined;
     if (enemy.state === 'windup') {
       enemy.timer -= dt;
       if (enemy.timer <= 0) {
         if (enemy.minionId) {
           pushMinionVfx(state, enemy, MINION_CONFIGS[enemy.minionId].attackVfxRow, 0.36);
         }
+        if (rangedSpec && enemy.minionId) {
+          if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
+            floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
+          } else {
+            const dir = dx >= 0 ? 1 : -1;
+            const list = state.enemyProjectiles ?? (state.enemyProjectiles = []);
+            list.push({
+              id: state.nextEnemyId++,
+              x: enemy.x + dir * 24,
+              lane: enemy.lane,
+              vx: dir * rangedSpec.speed,
+              damage: Math.max(1, Math.round(enemy.damage * rangedSpec.damageMul)),
+              radius: rangedSpec.radius,
+              color: rangedSpec.color,
+              coreColor: rangedSpec.coreColor,
+              style: rangedSpec.style,
+              life: 2.2,
+              maxLife: 2.2,
+              minionId: enemy.minionId,
+            });
+          }
+          enemy.state = 'recover';
+          enemy.timer = 0.38;
+          enemy.attackCd = rangedSpec.cooldown;
+          return;
+        }
         const reach = enemy.kind === 'boss' ? 96 : 64;
         if (distanceX < reach && Math.abs(laneDifference) < 0.58) {
           if (decoy) detonateDecoy(state, decoy); // struck: the mirage bursts in the attacker's face
+          else if (targetingLantern) hurtLantern(state, enemy.damage);
           else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
           } else hurtPlayer(state, enemy.damage);
@@ -4946,6 +5220,24 @@ function updateEnemies(state: GameState, dt: number): void {
     enemy.attackCd -= dt;
     const threadMultiplier = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
     const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMultiplier;
+
+    // Ranged caster minions hold respectful spacing, align to the lane, and fire projectiles
+    if (rangedSpec) {
+      enemy.lane += clamp(laneDifference, -dt * 1.6, dt * 1.6);
+      if (distanceX > rangedSpec.range) {
+        enemy.x += Math.sign(dx) * speed * dt;
+      } else if (distanceX < rangedSpec.preferredMin) {
+        const bounds = worldBoundsX(state);
+        enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * 0.72 * dt, bounds.min + 40, bounds.max - 40);
+      }
+      if (distanceX <= rangedSpec.range && Math.abs(laneDifference) < 0.55 && enemy.attackCd <= 0) {
+        enemy.state = 'windup';
+        enemy.timer = rangedSpec.windup;
+        enemy.attackCd = rangedSpec.cooldown;
+      }
+      return;
+    }
+
     const reach = enemy.kind === 'boss' ? 76 : 54;
     if (distanceX > reach) {
       enemy.x += Math.sign(dx) * speed * dt;
@@ -4960,13 +5252,24 @@ function updateEnemies(state: GameState, dt: number): void {
 }
 
 function checkProgress(state: GameState): void {
-  if (state.over) return;
+  if (state.over || state.mode === 'training') return;
   // Hold Stage Clear / Victory / next Survival wave until the cinematic boss death finishes.
   if (state.bossDeath && state.bossDeath.timer < state.bossDeath.duration) return;
   if (state.bossDefeated) {
     // Once a stage's boss falls (and its 3.95s death scene completes), clear the
     // stage immediately in every chapter/wave — never softlock waiting on quota kills
     // after killEnemy() already swept the remaining minions.
+  } else if (state.mode === 'bossRush') {
+    // Boss Rush advances strictly on boss defeat
+    return;
+  } else if (state.mode === 'lanternDefense') {
+    if (state.kills < goalForState(state)) return;
+    const livingBoss = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
+    if (livingBoss) return;
+    if (state.wave % 3 === 0 && !state.bossSpawned) {
+      state.spawnIn = 0;
+      return;
+    }
   } else if (isStage1Tuned(state)) {
     if (!state.bossSpawned && state.kills >= bossTriggerForState(state)) {
       state.spawnIn = 0;
@@ -4988,6 +5291,52 @@ function checkProgress(state: GameState): void {
     }
   }
   state.bossDeath = null;
+  if (state.mode === 'bossRush') {
+    if (state.chapter >= STORY_CHAPTERS) {
+      state.bossHazards = [];
+      finishRun(state, true);
+      return;
+    }
+    state.chapter += 1;
+    state.score += 500 * (state.chapter - 1);
+    state.enemies = [];
+    state.bossHazards = [];
+    state.enemyProjectiles = [];
+    state.minionVfxBursts = [];
+    state.bossIntro = null;
+    state.bossSpawned = false;
+    state.bossDefeated = false;
+    state.spawnIn = 0.85;
+    const healAmt = Math.round(state.player.maxHp * 0.45);
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
+    reducePlayerCooldowns(state.player, 999);
+    state.banner = `Boss Rush · ${state.chapter} / ${STORY_CHAPTERS}`;
+    state.bannerSub = `${stageContentFor(state.chapter).name} · +${healAmt} HP restored`;
+    state.bannerTime = 2.4;
+    return;
+  }
+  if (state.mode === 'lanternDefense') {
+    const waveBonus = 300 * state.wave;
+    state.score += waveBonus;
+    state.wave += 1;
+    state.kills = 0;
+    state.enemies = [];
+    state.bossHazards = [];
+    state.enemyProjectiles = [];
+    state.minionVfxBursts = [];
+    state.bossIntro = null;
+    state.bossSpawned = false;
+    state.bossDefeated = false;
+    state.spawnIn = 1.4;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
+    if (state.lanternMaxHp && state.lanternHp !== undefined) {
+      state.lanternHp = Math.min(state.lanternMaxHp, state.lanternHp + Math.round(state.lanternMaxHp * 0.25));
+    }
+    state.banner = `Lantern Defense · Wave ${state.wave}`;
+    state.bannerSub = `Lantern restored · +${waveBonus.toLocaleString()} bonus`;
+    state.bannerTime = 2.4;
+    return;
+  }
   if (state.mode === 'story' && state.chapter >= STORY_CHAPTERS) {
     state.bossHazards = [];
     finishRun(state, true);
@@ -5083,6 +5432,7 @@ export function restartStage(state: GameState): void {
   state.particles = [];
   state.texts = [];
   state.minionVfxBursts = [];
+  state.enemyProjectiles = [];
   state.bossSpawned = false;
   state.bossDefeated = false;
   state.bossIntro = null;
@@ -5358,6 +5708,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
       });
     }
     updateEffects(state, step * 0.7);
+    updateCamera(state, step);
     if (bi.timer >= bi.duration) {
       state.bossIntro = null;
       state.player.inv = Math.max(state.player.inv, 0.55);
@@ -5370,7 +5721,9 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   updateDecoys(state, step);
   updatePet(state, step);
   updateEnemies(state, step);
+  updateEnemyProjectiles(state, step);
   updateBossHazards(state, step);
+  updateCamera(state, step);
   checkProgress(state);
   if (state.over || state.stageCleared) return;
 
@@ -5380,7 +5733,8 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   // 2.0s interval) so the fight stays in the calibrated difficulty band.
   const bossAlive = state.enemies.some((enemy) => enemy.kind === 'boss' && !enemy.dead);
   const throttledAdds = isStage1Tuned(state) && bossAlive;
-  const isSurvival = state.mode === 'survival';
+  const isSurvival = state.mode === 'survival' || state.mode === 'lanternDefense';
+  const isBossSiege = state.mode !== 'lanternDefense' || state.wave % 3 === 0;
   const cap = throttledAdds
     ? STAGE_1_TUNING.bossAliveSpawnCap
     : isSurvival
@@ -5391,7 +5745,31 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     : isSurvival
       ? Math.max(0.45, 1.28 - stage * 0.08)
       : Math.max(0.48, 1.45 - stage * 0.07);
-  const bossDue = !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  const bossDue = isBossSiege && !state.bossSpawned && state.kills >= bossTriggerForState(state);
+  if (state.lanternFlash && state.lanternFlash > 0) {
+    state.lanternFlash = Math.max(0, state.lanternFlash - step);
+  }
+  if (state.mode === 'training') {
+    if (state.dojoInfiniteEnergy) state.player.energy = 100;
+    if (state.dojoFastCooldowns) {
+      reducePlayerCooldowns(state.player, step * 2.5);
+    }
+    // Spawn 1 melee dummy + 1 ranged caster on initial entry so sandbox feels alive immediately
+    if (state.kills === 0 && state.enemies.length === 0 && state.elapsed < 0.2) {
+      dojoSpawnDummy(state);
+      dojoSpawnCaster(state);
+    }
+    updateEffects(state, step);
+    return;
+  }
+  if (state.mode === 'bossRush') {
+    // Pure Demon Lord gauntlet — zero mob adds!
+    if (!state.bossSpawned && state.spawnIn <= 0) {
+      spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+    }
+    updateEffects(state, step);
+    return;
+  }
   if (state.hardWaveMode && !state.bossSpawned) {
     const plan = wavePlanFor(state.mode, stage, state.difficulty ?? 'normal');
     const waveIdx = Math.min(plan.length - 1, state.stageWaveIndex ?? 0);
