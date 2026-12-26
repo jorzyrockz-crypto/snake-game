@@ -93,6 +93,13 @@ export default function App() {
     audio.setMuted(next.muted);
   }, [audio]);
 
+  const openMenu = useCallback((mode?: GameMode) => {
+    if (mode) updateSave({ mode });
+    audio.startMusic();
+    audio.click();
+    setScreen('menu');
+  }, [audio, updateSave]);
+
   const start = useCallback(() => {
     audio.startMusic();
     audio.click();
@@ -113,7 +120,7 @@ export default function App() {
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
         {screen === 'title' ? (
-          <TitleScreen save={save} loading={!allArtReady} progress={loadProgress} onNewGame={() => setScreen('menu')} onContinue={() => setScreen('menu')} onSurvival={() => { selectMode('survival'); setScreen('menu'); }} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} />
+          <TitleScreen save={save} loading={!allArtReady} progress={loadProgress} onNewGame={() => openMenu('story')} onContinue={() => openMenu(save.mode)} onSurvival={() => openMenu('survival')} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} />
         ) : screen === 'menu' ? (
           <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
         ) : screen === 'credits' ? (
