@@ -35,7 +35,16 @@ export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, on
       <div className="menu-grid">
         <div>
           <div className="section-head">
-            <div><h2>Choose your path</h2><p>{save.best ? `Local best score · ${save.best.toLocaleString()}` : 'No runs yet'}</p></div>
+            <div>
+              <h2>Choose your path</h2>
+              <p>
+                {save.mode === 'survival'
+                  ? (save.survivalBestWave > 0 || save.survivalBestScore > 0
+                    ? `Best wave · W${save.survivalBestWave} · Best score · ${save.survivalBestScore.toLocaleString()}`
+                    : 'No Survival runs yet')
+                  : (save.best ? `Local best score · ${save.best.toLocaleString()}` : 'No Story runs yet')}
+              </p>
+            </div>
             <div className="mode-switch" aria-label="Game mode">
               <button className={`mode-btn${save.mode === 'story' ? ' active' : ''}`} type="button" data-mode="story" aria-pressed={save.mode === 'story'} onClick={() => onSelectMode('story')}>Story Campaign</button>
               <button className={`mode-btn${save.mode === 'survival' ? ' active' : ''}`} type="button" data-mode="survival" aria-pressed={save.mode === 'survival'} onClick={() => onSelectMode('survival')}>Endless Survival</button>
@@ -55,7 +64,7 @@ export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, on
         </div>
         <div className="menu-actions">
           <div className="menu-note">
-            <strong>{save.mode === 'story' ? 'Six chapters · escalating demons and bosses' : 'Escalating waves · chase your best score'}</strong><br />
+            <strong>{save.mode === 'story' ? 'Six chapters · escalating demons and bosses' : 'Non-stop waves · mixed hordes · scaled bosses'}</strong><br />
             Progress and best scores are saved locally on this device.
           </div>
           <button className="primary-btn" type="button" id="startBtn" onClick={onStart}>Enter the hunt →</button>

@@ -534,12 +534,14 @@ export interface HudSnapshot {
   kills: number;
   goal: number;
   score: number;
+  elapsed: number;
 }
 
 export interface RunResult {
   score: number;
   kills: number;
   level: number;
+  stage: number;
   victory: boolean;
   mode: GameMode;
   /** Per-stage combat statistics for the results report. */
@@ -549,6 +551,8 @@ export interface RunResult {
 export interface SaveData {
   version: 1;
   best: number;
+  survivalBestScore: number;
+  survivalBestWave: number;
   char: CharacterId;
   mode: GameMode;
   muted: boolean;

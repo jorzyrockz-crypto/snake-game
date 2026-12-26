@@ -6,6 +6,7 @@ import {
   ASURA_STORY_HP,
   DRAGON_ONI_BOSS_ATLASES,
   DRAGON_ONI_BOSS_SKILLS,
+  KITSUNE_BOSS_SKILLS,
   DEMON_GOD_BOSS_ATLASES,
   GAME_WIDTH,
   DEMON_GOD_BOSS_SKILLS,
@@ -788,18 +789,121 @@ describe('mode progression and results', () => {
     expect(state.chapter).toBe(2);
   });
 
-  it('advances Survival at the wave kill threshold after its boss encounter', () => {
+  it('advances Survival seamlessly into the next wave without pausing into a results screen', () => {
     const state = setup('ren', 'survival');
+    state.player.hp = 40;
     addEnemy(state, 1);
     state.bossSpawned = true;
     state.kills = goalFor('survival', 1) - 1;
+    const scoreBefore = state.score;
     startAttack(state);
     step(state, 0.14);
     expect(state.kills).toBe(goalFor('survival', 1));
-    expect(state.stageCleared).toBe(true);
-    expect(state.wave).toBe(1);
-    advanceStage(state);
+    expect(state.stageCleared).toBe(false);
+    expect(state.paused).toBe(false);
     expect(state.wave).toBe(2);
+    expect(state.bossSpawned).toBe(false);
+    expect(state.player.hp).toBeGreaterThan(40);
+    expect(state.score).toBeGreaterThan(scoreBefore + 200);
+  });
+
+  it('gives Survival bosses calibrated HP with cycle scaling and an earlier mixed demon pool', () => {
+    const wave1 = setup('yuki', 'survival');
+    wave1.kills = goalFor('survival', 1);
+    const wave1Boss = spawnEnemy(wave1);
+    expect(wave1Boss.kind).toBe('boss');
+    expect(wave1Boss.maxHp).toBe(600);
+
+    const wave7 = setup('yuki', 'survival');
+    wave7.wave = 7;
+    wave7.kills = goalFor('survival', 7);
+    const wave7Boss = spawnEnemy(wave7);
+    expect(wave7Boss.kind).toBe('boss');
+    expect(wave7Boss.maxHp).toBe(750); // 600 * 1.25 cycle scaling
+
+    expect(demonPoolForStage(1, 'survival')).toContain('armored');
+    expect(demonPoolForStage(2, 'survival')).toContain('winged');
+    expect(demonPoolForStage(3, 'survival')).toContain('reaper');
+    expect(demonPoolForStage(4, 'survival')).toContain('inferno');
+    expect(demonPoolForStage(1, 'story')).not.toContain('armored');
+  });
+
+  it('cycles dedicated Endless Survival backdrops distinct from Story arenas', () => {
+    for (let wave = 1; wave <= 6; wave += 1) {
+      const survivalBg = backdropForStage(wave, 'survival');
+      const storyBg = backdropForStage(wave, 'story');
+      expect(survivalBg.width).toBe(1920);
+      expect(survivalBg.height).toBe(1080);
+      expect(survivalBg.file).toMatch(/^survival-/);
+      expect(survivalBg.file).not.toBe(storyBg.file);
+    }
+    expect(backdropForStage(7, 'survival').file).toBe(backdropForStage(1, 'survival').file);
+  });
+
+  it('spawns regular demons from both left and right edges in Story and Survival', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      for (const mode of ['story', 'survival'] as const) {
+        const state = setup('yuki', mode);
+        state.bossSpawned = true;
+        spy.mockReturnValue(0.1);
+        const leftEnemy = spawnEnemy(state);
+        expect(leftEnemy.x).toBeLessThan(0);
+
+        spy.mockReturnValue(0.9);
+        const rightEnemy = spawnEnemy(state);
+        expect(rightEnemy.x).toBeGreaterThan(GAME_WIDTH);
+      }
+
+      // Boss enters from the far edge opposite the player.
+      const rightSidePlayer = setup('yuki', 'story');
+      rightSidePlayer.player.x = GAME_WIDTH - 120;
+      rightSidePlayer.kills = bossTriggerForState(rightSidePlayer);
+      expect(spawnEnemy(rightSidePlayer).x).toBeLessThan(0);
+
+      const leftSidePlayer = setup('yuki', 'survival');
+      leftSidePlayer.player.x = 120;
+      leftSidePlayer.kills = goalFor('survival', 1);
+      expect(spawnEnemy(leftSidePlayer).x).toBeGreaterThan(GAME_WIDTH);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('starts every Story chapter fresh with zero lingering monsters on stage clear and advance', () => {
+    const state = setup('yuki', 'story');
+    state.chapter = 2;
+    state.bossSpawned = true;
+    state.kills = goalFor('story', 2) - 1;
+    const dyingTarget = addEnemy(state, 1, 340, 1);
+    addEnemy(state, 200, 720, 0); // leftover mob still alive on screen
+    state.player.x = 640;
+    state.player.lane = 2;
+    state.kills = goalFor('story', 2);
+    dyingTarget.dead = true;
+    step(state, 0.016);
+
+    // Stage clear freezes the sim and wipes lingering enemies/hazards.
+    expect(state.stageCleared).toBe(true);
+    expect(state.paused).toBe(true);
+    expect(state.enemies).toHaveLength(0);
+
+    // Stepping while results screen is displayed never spawns or attacks.
+    const hpAtClear = state.player.hp;
+    step(state, 1.0);
+    expect(state.enemies).toHaveLength(0);
+    expect(state.player.hp).toBe(hpAtClear);
+
+    // Advancing to Chapter 3 starts fresh at the baseline position & kills.
+    advanceStage(state);
+    expect(state.chapter).toBe(3);
+    expect(state.enemies).toHaveLength(0);
+    expect(state.bossHazards).toHaveLength(0);
+    expect(state.effects).toHaveLength(0);
+    expect(state.kills).toBe(goalFor('story', 2));
+    expect(state.player.x).toBe(220);
+    expect(state.player.lane).toBe(1);
+    expect(state.spawnIn).toBeGreaterThan(0);
   });
 
   it('clears the campaign after chapter six', () => {
@@ -1713,5 +1817,61 @@ describe('SB_B04 verification (HP anchor + flight tax)', () => {
     expect(startDemonGodBossAttack(state, boss, 'abyssalGlide')).toBe(true);
     step(state, 0.35); // halfway through the 0.65s windup
     expect(boss.bossAttack?.airHeight).toBeGreaterThan(0);
+  });
+});
+
+describe('SB_B08b_Corrections hero attack timing', () => {
+  it('sets Yuki light attack duration to 0.30s while keeping Theo at 0.34s', () => {
+    const yuki = createGameState('yuki', 'story');
+    expect(startAttack(yuki, 'light')).toBe(true);
+    expect(yuki.player.attack?.duration).toBeCloseTo(0.3, 5);
+
+    const theo = createGameState('theo', 'story');
+    expect(startAttack(theo, 'light')).toBe(true);
+    expect(theo.player.attack?.duration).toBeCloseTo(0.34, 5);
+  });
+});
+
+describe('Boss skill timing & hitbox audit fixes', () => {
+  it('gives Kitsune Requiem, Dragon-Oni Twin Vortex, and Asura Cataclysm enough active time for every step', () => {
+    expect(KITSUNE_BOSS_SKILLS.kitsuneRequiem.duration - KITSUNE_BOSS_SKILLS.kitsuneRequiem.windup).toBeGreaterThanOrEqual(2.8);
+    expect(DRAGON_ONI_BOSS_SKILLS.twinVortex.duration - DRAGON_ONI_BOSS_SKILLS.twinVortex.windup).toBeGreaterThanOrEqual(2.1);
+    expect(ASURA_BOSS_SKILLS.thousandArmCataclysm.duration - ASURA_BOSS_SKILLS.thousandArmCataclysm.windup).toBeGreaterThanOrEqual(4.3);
+  });
+
+  it('prevents Samurai corruptedCharge from double-hitting after a mid-charge hit', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    boss.x = 400;
+    boss.lane = 1;
+    state.player.x = 450;
+    state.player.lane = 1;
+    const hpStart = state.player.hp;
+    expect(startSamuraiBossAttack(state, boss, 'corruptedCharge')).toBe(true);
+    step(state, 0.72); // triggers mid-charge collision
+    const hpAfterFirstHit = state.player.hp;
+    expect(hpAfterFirstHit).toBeLessThan(hpStart);
+    state.player.inv = 0; // simulate i-frames expiring before the end slam
+    step(state, 0.85);
+    expect(state.player.hp).toBe(hpAfterFirstHit);
+  });
+
+  it('retires Arachnid crimsonCrossWave once it reaches the arena wall', () => {
+    const state = setup();
+    state.bossHazards.push({
+      kind: 'crimsonCrossWave',
+      x: GAME_WIDTH - 30,
+      lane: 1,
+      time: 0.05,
+      delay: 0.02,
+      duration: 1.0,
+      radius: 56,
+      damage: 12,
+      facing: 1,
+      vx: 400,
+      hit: false,
+    });
+    step(state, 0.03);
+    expect(state.bossHazards.some((h) => h.kind === 'crimsonCrossWave')).toBe(false);
   });
 });

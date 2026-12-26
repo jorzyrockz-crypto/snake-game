@@ -237,6 +237,33 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   webbedCavern: { asset: 'webbedCavernBackground', file: 'boss-6-webbed-cavern-backdrop.webp', width: 2688, height: 1512 },
 };
 
+/**
+ * Dedicated Endless Survival arenas (1920x1080 WebP) cycling every 6 waves,
+ * ordered for high figure-ground color contrast against each wave's boss.
+ */
+export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
+  { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 }, // W1 Samurai (crimson on cyan-blue ice)
+  { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 }, // W2 Asura (orange flame on teal storm)
+  { asset: 'survivalAshColosseum', file: 'survival-1-ash-colosseum.webp', width: 1920, height: 1080 }, // W3 Dragon Oni (purple/magenta on warm copper)
+  { asset: 'survivalBoneGraveyard', file: 'survival-3-bone-graveyard.webp', width: 1920, height: 1080 }, // W4 Demon God (crimson eclipse on cool silver moon)
+  { asset: 'survivalVoidRift', file: 'survival-4-void-rift.webp', width: 1920, height: 1080 }, // W5 Kitsune (bright white/coral glow on dark void)
+  { asset: 'survivalEclipseCrucible', file: 'survival-6-eclipse-crucible.webp', width: 1920, height: 1080 }, // W6 Arachnid (violet runes on warm gold corona)
+];
+
+export const SURVIVAL_ARENA_NAMES: readonly string[] = [
+  'Frozen Abyss',
+  'Tempest Bridge',
+  'Ashen Colosseum',
+  'Obsidian Bonefield',
+  'Shattered Void Rift',
+  'Eclipse Crucible',
+];
+
+export function survivalArenaNameFor(wave: number): string {
+  const normalized = Math.max(1, Math.floor(wave));
+  return SURVIVAL_ARENA_NAMES[(normalized - 1) % SURVIVAL_ARENA_NAMES.length];
+}
+
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   frostCrescent: {
     name: 'Frost Crescent',
@@ -1215,7 +1242,7 @@ export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
   brazierVolley: { name: 'Brazier Leap & Magma Spear Volley', phase: 1, windup: 0.7, duration: 2.5, damage: 16 },
   ashTempest: { name: 'Volcanic Wheel: Ash Tempest', phase: 2, windup: 0.8, duration: 2.6, damage: 12 },
   titansShatter: { name: 'Titan\u2019s Shatter & Magma Surge', phase: 2, windup: 0.6, duration: 2.8, damage: 18 },
-  thousandArmCataclysm: { name: 'Asura\u2019s Thousand-Arm Cataclysm', phase: 2, windup: 1.6, duration: 5.2, damage: 14 },
+  thousandArmCataclysm: { name: 'Asura\u2019s Thousand-Arm Cataclysm', phase: 2, windup: 1.6, duration: 6.1, damage: 14 },
 };
 
 /** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
@@ -1235,7 +1262,7 @@ export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
   shadowGlaiveCrescent: { name: 'Shadow-Glaive Crescent', phase: 1, windup: 0.7, duration: 1.6, damage: 14 },
   draconicMaw: { name: 'Draconic Maw Projection', phase: 1, windup: 0.85, duration: 2.0, damage: 16 },
   stormGlaiveDive: { name: 'Storm-Glaive Dive', phase: 1, windup: 0.75, duration: 1.9, damage: 18 },
-  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 2.8, damage: 12 },
+  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 3.4, damage: 12 },
   obsidianFangs: { name: 'Obsidian Fang Eruption', phase: 2, windup: 0.8, duration: 2.2, damage: 16 },
   crescentEclipse: { name: 'Crescent Eclipse: Dragon-Storm Cataclysm', phase: 2, windup: 1.6, duration: 6.2, damage: 16 },
 };
@@ -1283,7 +1310,7 @@ export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
   foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.75, duration: 2.2, damage: 14 },
   mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.4, damage: 14 },
   wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 0.8, duration: 2.6, damage: 10 },
-  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 3.4, damage: 20 },
+  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 5.4, damage: 20 },
 };
 
 /** Her nine tails blaze wider than any other boss frame. */
@@ -1739,7 +1766,11 @@ export function bossForStage(stage: number): BossId {
   return stageContentFor(stage).boss;
 }
 
-export function backdropForStage(stage: number): BackgroundDefinition {
+export function backdropForStage(stage: number, mode: GameMode = 'story'): BackgroundDefinition {
+  if (mode === 'survival') {
+    const normalized = Math.max(1, Math.floor(stage));
+    return SURVIVAL_BACKGROUNDS[(normalized - 1) % SURVIVAL_BACKGROUNDS.length];
+  }
   return BACKGROUNDS[stageContentFor(stage).backdrop];
 }
 
@@ -1763,8 +1794,15 @@ export const ENEMIES: Record<EnemyKind, {
 };
 
 /** Earlier demon archetypes remain available as later sheets unlock. */
-export function demonPoolForStage(stage: number): EnemyKind[] {
+export function demonPoolForStage(stage: number, mode: GameMode = 'story'): EnemyKind[] {
   const pool: EnemyKind[] = ['demon', 'fast'];
+  if (mode === 'survival') {
+    pool.push('armored');
+    if (stage >= 2) pool.push('winged');
+    if (stage >= 3) pool.push('reaper');
+    if (stage >= 4) pool.push('inferno');
+    return pool;
+  }
   if (stage >= 2) pool.push('armored');
   if (stage >= 4) pool.push('winged');
   if (stage >= 5) pool.push('reaper');

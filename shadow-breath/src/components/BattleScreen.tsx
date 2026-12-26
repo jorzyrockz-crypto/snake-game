@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import type { AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, goalFor } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, backdropForStage, goalFor } from '../game/config';
 import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
@@ -18,6 +18,8 @@ interface BattleScreenProps {
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
+  survivalBestScore?: number;
+  survivalBestWave?: number;
   onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
@@ -34,7 +36,18 @@ function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
   return hudForState(createGameState(char, mode));
 }
 
-export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, onExit, onRunEnd }: BattleScreenProps) {
+export function BattleScreen({
+  char,
+  mode,
+  assets,
+  audio,
+  muted,
+  survivalBestScore = 0,
+  survivalBestWave = 0,
+  onToggleMute,
+  onExit,
+  onRunEnd,
+}: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
@@ -130,17 +143,17 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
     };
   }, [assets, audio, char, mode, onRunEnd, showToast]);
 
-  // Stage loading screen: when the simulation advances chapter/wave, pause
-  // and show the next stage's loading screen (see StageLoadingScreen).
+  // Stage loading screen: Story pauses between chapters with the loading
+  // card; Endless Survival transitions seamlessly inside the live arena.
   useEffect(() => {
     const previous = prevStageRef.current;
     prevStageRef.current = snapshot.stage;
-    if (snapshot.stage > previous && !result && !pendingRef.current) {
+    if (mode === 'story' && snapshot.stage > previous && !result && !pendingRef.current) {
       pendingRef.current = true;
       setPendingStage(snapshot.stage);
       runtimeRef.current?.setPaused(true);
     }
-  }, [snapshot.stage, result]);
+  }, [mode, snapshot.stage, result]);
 
   // Prefetch (decode) the next stage's art while this stage's boss is alive,
   // so the transition screen is usually ready the moment the boss falls.
@@ -149,9 +162,13 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
     if (!runtime || result || pendingStage !== null) return;
     if (runtime.state.bossSpawned && !runtime.state.bossDefeated && prefetchedStageRef.current !== snapshot.stage) {
       prefetchedStageRef.current = snapshot.stage;
-      void assets.ensureDecoded(stageDecodeEntries(snapshot.stage + 1));
+      const entries = stageDecodeEntries(snapshot.stage + 1);
+      if (mode === 'survival') {
+        entries.push({ key: backdropForStage(snapshot.stage + 1, 'survival').asset, weight: 40 });
+      }
+      void assets.ensureDecoded(entries);
     }
-  }, [assets, pendingStage, result, snapshot]);
+  }, [assets, mode, pendingStage, result, snapshot]);
 
   useEffect(() => {
     prevStageRef.current = 1;
@@ -187,7 +204,18 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
   };
 
   const nextStage = () => {
-    runtimeRef.current?.advanceStage();
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    if (mode === 'story') {
+      // Keep the sim paused across the chapter-loading screen until enterStage() runs.
+      const next = snapshot.stage + 1;
+      pendingRef.current = true;
+      prevStageRef.current = next;
+      setPendingStage(next);
+      runtime.advanceStage(true);
+      return;
+    }
+    runtime.advanceStage(false);
   };
 
   const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);
@@ -211,6 +239,7 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
             onToggleFullscreen={() => { void toggleFullscreen(); }}
             onPause={() => runtimeRef.current?.togglePause()}
             onRestoreFocus={restoreCanvasFocus}
+            survivalBestWave={survivalBestWave}
           />
         )}
         {touchMode && (
@@ -256,6 +285,8 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
             assets={assets}
             onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
             onReplay={replayStage}
+            survivalBestScore={survivalBestScore}
+            survivalBestWave={survivalBestWave}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
