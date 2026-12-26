@@ -83,6 +83,12 @@ The user delivered Lumi's calibrated kit table plus five 2048² 4×4 sheets (Spi
 - Sheet build note: these source sheets bake a 2–20% halo across whole cells, which would read as a translucent rectangle behind each effect. The pipeline now lifts that floor (`alpha = (alpha - 0.06) / 0.94`) before the usual hidden-RGB zeroing, 24px per-cell feather and 3px seams — reuse it for the next glowing sheet.
 - `lumi.test.ts` was rewritten for the new kit (13 checks) and `simulation.test.ts` pins `SKILL_ATLASES` at 24 entries. Suite **174/174**.
 
+### E. ✅ Vexa decoys render as witch clones — DONE (2026-12-26)
+The user reported skill 1 (Shadow Blink) and skill 3 (Hall of Mirrors) "issues" with screenshots of the purple procedural stand-in: `drawDecoys` was calling `drawVexaFallback`, so every decoy showed the placeholder wizard instead of Vexa.
+- `drawDecoys(ctx, state, assets)` now draws the **idle row of `ATLASES.vexa`** at `HERO_RENDER_SIZE`, mirrored by `decoy.facing`, with a per-decoy frame offset, a slow bob, a violet radial aura behind the body and a `shadowBlur` glow (brighter when Grimm's Eclipse Howl empowers it). The ground pool + taunt ring stayed. `drawVexaFallback` is now the load-failure path only.
+- Pass `assets` through if you add more call sites — the clone needs the sheet.
+- Lumi needed **no change**: the build already ships the updated kit sheets (`lumi-spirit-arrow-atlas-v2`, `-bloom-barrage-atlas-v3`, `lumi-spirit-lattice-atlas`, `-faerie-ward-atlas-v3`, `-celestial-soul-weaver-atlas-v3`); the older `4f1a0e…` set is not referenced anywhere in `dist`.
+
 ### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 

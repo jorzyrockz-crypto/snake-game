@@ -294,7 +294,8 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
     ctx.restore();
     return;
   }
-  // Vexa's kit is procedural (no supplied VFX atlas yet): violet shadow-hex shapes.
+  // Vexa's atlas-less leftovers (the decoy's hex mist, the Howl ring, Grimm's pounce):
+  // violet shadow-hex shapes, used only if a supplied sheet fails to load.
   if (kind === 'hexBolt' || kind === 'crescentSweep' || kind === 'shadowBlink' || kind === 'hallOfMirrors'
     || kind === 'phantomEclipse' || kind === 'hexMist' || kind === 'eclipseHowl' || kind === 'grimmPounce') {
     const y = grounded ? -size * 0.42 : 0;
@@ -1511,13 +1512,22 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   ctx.restore();
 }
 
-/** Vexa's mirage decoys: translucent mocking silhouettes that taunt demons. */
-function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState): void {
+/**
+ * Vexa's mirage decoys: mirror clones of her own witch sheet rather than the
+ * procedural stand-in, so Shadow Blink's decoy and Hall of Mirrors' panes read
+ * as *her*, ghost-lit and mocking, on the ground they taunt from.
+ */
+function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: AssetLibrary): void {
+  const atlas = ATLASES.vexa;
+  const image = assets ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
+  const size = HERO_RENDER_SIZE;
   state.decoys.forEach((decoy) => {
     const y = groundY(decoy.lane);
     const urgency = decoy.timer < 0.45 ? 0.35 + (decoy.timer / 0.45) * 0.35 : 0.72;
+    const alpha = decoy.empowered ? Math.min(1, urgency + 0.25) : urgency;
     ctx.save();
-    ctx.globalAlpha = decoy.empowered ? Math.min(1, urgency + 0.25) : urgency;
+    ctx.globalAlpha = alpha;
+    // Mirage pool + taunt ring on the ground.
     ctx.fillStyle = decoy.empowered ? 'rgba(192,132,252,.4)' : 'rgba(88,28,135,.35)';
     ctx.beginPath();
     ctx.ellipse(decoy.x, y + 4, 44, 10, 0, 0, Math.PI * 2);
@@ -1528,6 +1538,45 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState): void {
     ctx.ellipse(decoy.x, y + 4, decoy.radius * 0.6, decoy.radius * 0.16, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+
+    if (image) {
+      // Idle row of Vexa's sheet, faintly bobbing like a reflection that is not
+      // quite there. A violet aura behind the clone plus the glow on the sprite
+      // is what sells it as a mirage instead of a second Vexa.
+      const frame = Math.floor(state.elapsed * 3 + decoy.id * 0.7) % atlas.columns;
+      const bob = Math.sin(state.elapsed * 2.6 + decoy.id) * 2.5;
+      ctx.save();
+      ctx.translate(decoy.x, y - size * 0.42 + bob);
+      const aura = ctx.createRadialGradient(0, 0, size * 0.06, 0, 0, size * 0.46);
+      aura.addColorStop(0, decoy.empowered ? 'rgba(233,213,255,.42)' : 'rgba(168,85,247,.32)');
+      aura.addColorStop(1, 'rgba(88,28,135,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.4, size * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.92, alpha + 0.08);
+      ctx.translate(decoy.x, y + bob);
+      ctx.scale(decoy.facing, 1);
+      ctx.shadowColor = decoy.empowered ? '#e9d5ff' : '#a855f7';
+      ctx.shadowBlur = decoy.empowered ? 26 : 18;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        image,
+        frame * atlas.cellSize,
+        atlas.rowMap.idle * atlas.cellSize,
+        atlas.cellSize,
+        atlas.cellSize,
+        -size / 2,
+        -size,
+        size,
+        size,
+      );
+      ctx.restore();
+      return;
+    }
     drawVexaFallback(ctx, decoy.x, y, decoy.facing, HERO_RENDER_SIZE, state.elapsed, false);
   });
 }
@@ -3038,7 +3087,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawDemonGodAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
-  drawDecoys(ctx, state);
+  drawDecoys(ctx, state, assets);
   drawPlayer(ctx, state, assets);
   drawPet(ctx, state, assets);
   drawEarthMarks(ctx, state);
