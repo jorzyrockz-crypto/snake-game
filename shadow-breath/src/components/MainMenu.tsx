@@ -1,5 +1,3 @@
-import type { CSSProperties } from 'react';
-import { assetUrl } from '../game/assets';
 import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import type { CharacterId, GameMode, SaveData } from '../game/types';
 import { CharacterCard } from './CharacterCard';
@@ -16,10 +14,6 @@ interface MainMenuProps {
 }
 
 export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, onBack, onResetSave }: MainMenuProps) {
-  const heroStyle = {
-    backgroundImage: `linear-gradient(90deg,rgba(5,8,15,.97) 0%,rgba(5,8,15,.88) 34%,rgba(5,8,15,.34) 62%,rgba(5,8,15,.58) 100%),url("${assetUrl('splash-screen.webp')}")`,
-    backgroundSize: 'cover', backgroundPosition: '65% 24%',
-  } as CSSProperties;
   const hunterCount = Object.keys(CHARACTERS).length;
   const selectedHunter = CHARACTERS[save.char];
   return (
