@@ -177,7 +177,9 @@ export class GameRuntime {
               ? 'Celestial Soul Weaver charging · land hits to build energy'
               : this.state.char === 'theo'
                 ? 'Colossal Golem Awakening charging · land hits to build energy'
-                : 'Solar Inferno charging · land hits to build energy');
+                : this.state.char === 'vexa'
+                  ? 'Phantom Eclipse charging · hex demons with bolts to build energy'
+                  : 'Solar Inferno charging · land hits to build energy');
         return;
       }
       if (this.state.player.attack) {

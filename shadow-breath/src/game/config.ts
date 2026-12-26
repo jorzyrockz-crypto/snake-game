@@ -25,6 +25,7 @@ import type {
   LumiSkill,
   TheoSkill,
   TheoAtlasEffectKind,
+  VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
@@ -128,6 +129,26 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     skillDescription: 'Barrage · Counter · Aegis · Awakening',
     petId: 'pebble',
   },
+  vexa: {
+    id: 'vexa',
+    name: 'Vexa',
+    className: 'Mirage Trickster',
+    asset: 'vexa',
+    cellSize: 512,
+    atlasSize: 2048,
+    // High-mobility skirmisher: fragile-ish, fast (plus Grimm's +6% bonded
+    // speed), mid-range hex bolts. Ships with Grimm the shadow-cat pet.
+    hp: 98,
+    speed: 252,
+    damage: 15,
+    range: 205,
+    color: '#a855f7',
+    secondary: '#e9d5ff',
+    ultimate: 'Phantom Eclipse (Shadow Burst)',
+    description: 'A sly shadow-hex illusionist whose crescent staff, mirage decoys, and Grimm the shadow-cat misdirect the hunt.',
+    skillDescription: 'Blink · Sweep · Mirrors · Eclipse',
+    petId: 'grimm',
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -174,6 +195,19 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   lumi: {
     asset: 'lumi',
     file: 'lumi-spirit-weaver-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  vexa: {
+    asset: 'vexa',
+    // NOTE: the supplied sheet failed to load into the workspace (attachment
+    // storage limit) — drop the built atlas at this path to swap it in; the
+    // procedural fallback renders meanwhile. Rows: idle/run/attack/special.
+    file: 'vexa-mirage-trickster-spritesheet.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -328,6 +362,71 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
 };
 
+export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
+  shadowBlink: {
+    name: 'Shadow Blink',
+    key: 'U / 1',
+    cooldown: 5,
+    castDuration: 0.35,
+    hitAt: 0.05,
+    damage: 8, // pass-through damage; the decoy detonation carries the rest
+  },
+  crescentSweep: {
+    name: 'Crescent Sweep',
+    key: 'I / 2',
+    cooldown: 6,
+    castDuration: 0.4,
+    hitAt: 0.1,
+    damage: 16,
+  },
+  hallOfMirrors: {
+    name: 'Hall of Mirrors',
+    key: 'O / 3',
+    cooldown: 10,
+    castDuration: 0.5,
+    hitAt: 0.15,
+    damage: 0, // the three decoys carry the damage (see VEXA_DECOYS)
+  },
+};
+
+/** Vexa's Hex brand: hexed demons take +15% damage; Eclipse detonates the brand. */
+export const VEXA_HEX = {
+  duration: 4,
+  damageTakenMultiplier: 1.15,
+  /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
+  critChance: 0.08,
+  critMultiplier: 1.5,
+} as const;
+
+/** Crescent Hex Bolt travelling basics (piercing; first landed hit feeds energy). */
+export const HEX_BOLT = {
+  speed: 760,
+  duration: 0.42,
+  spawnOffset: 34,
+  contactAhead: 64,
+  contactBehind: 52,
+  firstHitEnergy: 6,
+} as const;
+
+/** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
+export const VEXA_DECOYS = {
+  tauntRange: 320,
+  dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
+  blink: { duration: 1.4, damage: 16, radius: 118, slowDuration: 1.5 },
+  mirrors: { duration: 2.4, step: 0.45, damage: 17, radius: 132, slowDuration: 2.5 },
+  /** Grimm's Eclipse Howl empowers live decoys (detonation damage ×1.3). */
+  empoweredMultiplier: 1.3,
+} as const;
+
+/** Twin curving phantom crescents (S2): they launch lane-offset and curve home. */
+export const CRESCENT_SWEEP = { speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4 } as const;
+
+/** Phantom Eclipse (ultimate): screen-wide ambush that detonates every active Hex. */
+export const PHANTOM_ECLIPSE = {
+  name: 'Phantom Eclipse (Shadow Burst)', key: 'E / K',
+  radius: 1600, damage: 26, hexDetonationDamage: 18, bossStun: 0.6, stun: 1.2, slowDuration: 2,
+} as const;
+
 /**
  * Theo's S3 shield pool and lifetime (damage absorbed before HP), phased to
  * the 4x4 sheet: activation frames 0-3 at 15fps (shield goes live on frame 3,
@@ -386,12 +485,24 @@ export const PEBBLE_PET = {
   cellSize: 512,
 };
 
+/** Grimm the shadow-cat pet sheet (pending re-upload of the supplied art; procedural fallback meanwhile). */
+export const GRIMM_PET = {
+  asset: 'grimmPet',
+  file: 'vexa-grimm-pet-atlas.webp',
+  width: 2048,
+  height: 2048,
+  columns: 4,
+  rows: 4,
+  cellSize: 512,
+};
+
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,
   ...REN_SKILLS,
   ...ZEKO_SKILLS,
   ...LUMI_SKILLS,
   ...THEO_SKILLS,
+  ...VEXA_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -400,6 +511,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
   lumi: ['astralPierce', 'spiritBloomBarrage', 'faerieWard'],
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
+  vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -408,6 +520,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   zeko: 'Dagger Slash',
   lumi: 'Spirit Arrow',
   theo: 'Spirit-Fist Combo',
+  vexa: 'Crescent Hex Bolt',
 };
 
 export const SOLAR_INFERNO = {
@@ -437,6 +550,10 @@ export function isLumiSkill(skill: SkillId): skill is LumiSkill {
 
 export function isTheoSkill(skill: SkillId): skill is TheoSkill {
   return skill === 'spiritFistBarrage' || skill === 'seismicCounter' || skill === 'earthAegis';
+}
+
+export function isVexaSkill(skill: SkillId): skill is VexaSkill {
+  return skill === 'shadowBlink' || skill === 'crescentSweep' || skill === 'hallOfMirrors';
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */

@@ -91,6 +91,17 @@ const theoActions: ActionItem[] = [
   { action: 'dash', label: 'Dash' },
 ];
 
+const vexaActions: ActionItem[] = [
+  { action: 'jump', label: 'Jump' },
+  { action: 'slash', label: 'Bolts', title: 'Basic Crescent Hex Bolt (J)' },
+  { action: 'heavy', label: 'Heavy' },
+  { action: 'shadowBlink', label: 'Blink', title: 'Shadow Blink (U or 1)' },
+  { action: 'crescentSweep', label: 'Sweep', title: 'Crescent Sweep (I or 2)' },
+  { action: 'hallOfMirrors', label: 'Mirrors', title: 'Hall of Mirrors (O or 3)' },
+  { action: 'ultimate', label: 'Eclipse', title: 'Phantom Eclipse (E or K)' },
+  { action: 'dash', label: 'Dash' },
+];
+
 const radialLayout = [
   { angle: 180, radius: 170 },
   { angle: 205, radius: 115 },
@@ -135,7 +146,7 @@ export function TouchControls({ char, active, runtimeRef, onAction, onTouch, onR
   const actionRefs = useRef(new Map<GameAction, HTMLButtonElement>());
   const cooldownTextRefs = useRef(new Map<GameAction, HTMLSpanElement>());
   const dynamicActionsRef = useRef<GameAction[]>([]);
-  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : char === 'theo' ? theoActions : actions;
+  const visibleActions = char === 'yuki' ? yukiActions : char === 'ren' ? renActions : char === 'zeko' ? zekoActions : char === 'lumi' ? lumiActions : char === 'theo' ? theoActions : char === 'vexa' ? vexaActions : actions;
 
   const setKnob = (x = 0, y = 0) => {
     if (knobRef.current) knobRef.current.style.transform = `translate(${x}px, ${y}px)`;

@@ -257,6 +257,69 @@ function drawZekoFallback(
 }
 
 function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind, size: number, grounded: boolean): void {
+  // Vexa's kit is procedural (no supplied VFX atlas yet): violet shadow-hex shapes.
+  if (kind === 'hexBolt' || kind === 'crescentSweep' || kind === 'shadowBlink' || kind === 'hallOfMirrors'
+    || kind === 'phantomEclipse' || kind === 'hexMist' || kind === 'eclipseHowl' || kind === 'grimmPounce') {
+    const y = grounded ? -size * 0.42 : 0;
+    ctx.save();
+    ctx.strokeStyle = '#c084fc';
+    ctx.fillStyle = 'rgba(168,85,247,.35)';
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 16;
+    if (kind === 'hexBolt') {
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(size * 0.18, y, size * 0.22, -1.2, 1.2); ctx.stroke();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath(); ctx.arc(size * 0.3, y, size * 0.07, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'crescentSweep') {
+      ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(0, y, size * 0.42, -1.3, 1.3); ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(size * 0.08, y, size * 0.34, -1.2, 1.2); ctx.stroke();
+    } else if (kind === 'shadowBlink' || kind === 'hexMist') {
+      for (let i = 0; i < 5; i += 1) {
+        const px = -size * 0.3 + i * size * 0.15;
+        const py = y + Math.sin(i * 2.1) * size * 0.09;
+        ctx.beginPath(); ctx.arc(px, py, size * (0.11 + (i % 2) * 0.05), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(size * 0.2, y - size * 0.12, size * 0.16, -1.1, 1.1); ctx.stroke();
+    } else if (kind === 'hallOfMirrors') {
+      for (let i = -1; i <= 1; i += 1) {
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(i * size * 0.3, y, size * 0.17, -1.2, 1.2); ctx.stroke();
+      }
+    } else if (kind === 'phantomEclipse') {
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(0, y, size * 0.44, -1.35, 1.35); ctx.stroke();
+      ctx.fillStyle = '#2e1065';
+      ctx.beginPath(); ctx.arc(size * 0.1, y, size * 0.36, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i += 1) {
+        const angle = -0.9 + i * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * size * 0.3, y + Math.sin(angle) * size * 0.3);
+        ctx.lineTo(Math.cos(angle) * size * 0.52, y + Math.sin(angle) * size * 0.52);
+        ctx.stroke();
+      }
+    } else if (kind === 'eclipseHowl') {
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, y + size * 0.18, size * 0.42, size * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, y - size * 0.1, size * 0.2, -1.2, 1.2); ctx.stroke();
+    } else {
+      // grimmPounce: three violet claw rakes
+      ctx.lineWidth = 6;
+      for (let i = -1; i <= 1; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(i * size * 0.14 - size * 0.1, y - size * 0.3);
+        ctx.lineTo(i * size * 0.14 + size * 0.08, y + size * 0.28);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
   const y = grounded ? -size * 0.42 : 0;
   ctx.strokeStyle = '#b9f4ff';
   ctx.fillStyle = 'rgba(141,231,255,.28)';
@@ -663,7 +726,15 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                         : effect.kind === 'spiritFistBarrage' ? 380
                                           : effect.kind === 'seismicCounter' ? 360
                                             : effect.kind === 'earthAegis' ? 270
-                                              : effect.kind === 'golemAwakening' ? 600 : 320;
+                                              : effect.kind === 'golemAwakening' ? 600
+                                            : effect.kind === 'hexBolt' ? 90
+                                            : effect.kind === 'crescentSweep' ? 170
+                                            : effect.kind === 'phantomEclipse' ? 520
+                                            : effect.kind === 'hexMist' ? 240
+                                            : effect.kind === 'shadowBlink' ? 160
+                                            : effect.kind === 'hallOfMirrors' ? 420
+                                            : effect.kind === 'eclipseHowl' ? 260
+                                            : effect.kind === 'grimmPounce' ? 150 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
@@ -1160,7 +1231,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   } else if (state.char === 'zeko') {
     drawZekoFallback(ctx, player.x, y, player.facing, size, frame, row);
   } else {
-    fallbackFighter(ctx, player.x, y, character.color, player.facing, size);
+    if (state.char === 'vexa') {
+      drawVexaFallback(ctx, player.x, y, player.facing, size, state.elapsed, player.moving);
+    } else {
+      fallbackFighter(ctx, player.x, y, character.color, player.facing, size);
+    }
   }
 
   // Lumi is an archer: her basic attacks show travelling Spirit Arrows, not a melee swoosh.
@@ -1203,6 +1278,87 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 }
 
 
+/** Procedural Vexa portrait (used until the supplied sheet lands): violet robe, crescent staff. */
+function drawVexaFallback(
+  ctx: CanvasRenderingContext2D, x: number, y: number, facing: number, size: number,
+  _elapsed = 0, moving = false,
+): void {
+  void _elapsed; void moving;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing, 1);
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(0, 3, size * 0.28, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // flowing robe
+  ctx.fillStyle = '#7e22ce';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.17, -size * 0.66);
+  ctx.lineTo(size * 0.15, -size * 0.66);
+  ctx.lineTo(size * 0.3, -size * 0.08);
+  ctx.lineTo(-size * 0.3, -size * 0.08);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#581c87';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.08, -size * 0.66);
+  ctx.lineTo(size * 0.04, -size * 0.66);
+  ctx.lineTo(size * 0.1, -size * 0.08);
+  ctx.lineTo(-size * 0.16, -size * 0.08);
+  ctx.closePath(); ctx.fill();
+  // head + trickster hat brim
+  ctx.fillStyle = '#f3e8ff';
+  ctx.beginPath(); ctx.arc(0, -size * 0.78, size * 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3b0764';
+  ctx.beginPath(); ctx.ellipse(0, -size * 0.86, size * 0.24, size * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.1, -size * 0.87);
+  ctx.lineTo(size * 0.1, -size * 0.87);
+  ctx.lineTo(size * 0.05, -size * 1.04);
+  ctx.closePath(); ctx.fill();
+  // crescent shadow-staff held forward
+  ctx.strokeStyle = '#e9d5ff';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(size * 0.12, -size * 0.5); ctx.lineTo(size * 0.34, -size * 0.92); ctx.stroke();
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 6;
+  ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(size * 0.42, -size * 0.98, size * 0.11, -1.2, 1.2); ctx.stroke();
+  ctx.restore();
+}
+
+/** Procedural Grimm the shadow-cat (used until the supplied pet sheet lands). */
+function drawGrimmFallback(ctx: CanvasRenderingContext2D, size: number, state: 'idle' | 'follow' | 'assist' | 'sync'): void {
+  const crouch = state === 'assist' ? size * 0.06 : 0;
+  ctx.fillStyle = '#1e1b2e';
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 2.5;
+  // curled tail
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.26, -size * 0.3);
+  ctx.quadraticCurveTo(-size * 0.46, -size * 0.34, -size * 0.4, -size * 0.62);
+  ctx.stroke();
+  // body
+  ctx.beginPath(); ctx.ellipse(0, -size * 0.3 + crouch, size * 0.28, size * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  // head
+  ctx.beginPath(); ctx.arc(size * 0.24, -size * 0.44 + crouch, size * 0.16, 0, Math.PI * 2); ctx.fill();
+  // ears
+  ctx.beginPath();
+  ctx.moveTo(size * 0.12, -size * 0.54 + crouch);
+  ctx.lineTo(size * 0.16, -size * 0.7 + crouch);
+  ctx.lineTo(size * 0.22, -size * 0.56 + crouch);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(size * 0.26, -size * 0.56 + crouch);
+  ctx.lineTo(size * 0.32, -size * 0.7 + crouch);
+  ctx.lineTo(size * 0.36, -size * 0.54 + crouch);
+  ctx.closePath(); ctx.fill();
+  // glowing hex-green eyes
+  ctx.fillStyle = '#c084fc';
+  ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.arc(size * 0.29, -size * 0.45 + crouch, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(size * 0.36, -size * 0.45 + crouch, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
 function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const pet = state.pet;
   if (!pet) return;
@@ -1226,8 +1382,13 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   ctx.fill();
   if (pet.state === 'sync') {
     const glow = ctx.createRadialGradient(pet.x, bottomY - size * 0.5, 4, pet.x, bottomY - size * 0.5, size * 0.85);
-    glow.addColorStop(0, 'rgba(110,231,183,.5)');
-    glow.addColorStop(1, 'rgba(110,231,183,0)');
+    if (pet.id === 'grimm') {
+      glow.addColorStop(0, 'rgba(192,132,252,.5)');
+      glow.addColorStop(1, 'rgba(192,132,252,0)');
+    } else {
+      glow.addColorStop(0, 'rgba(110,231,183,.5)');
+      glow.addColorStop(1, 'rgba(110,231,183,0)');
+    }
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(pet.x, bottomY - size * 0.5, size * 0.85, 0, Math.PI * 2);
@@ -1235,12 +1396,14 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   }
   ctx.restore();
 
-  const image = usableImage(assets.get('pebblePet'), 2048, 2048);
+  const image = usableImage(assets.get(cfg.atlas.asset), 2048, 2048);
   ctx.save();
   ctx.translate(pet.x, bottomY);
   ctx.scale(state.player.facing, 1);
   if (image) {
     ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+  } else if (pet.id === 'grimm') {
+    drawGrimmFallback(ctx, size, pet.state);
   } else {
     ctx.fillStyle = '#9db3a4';
     ctx.strokeStyle = '#34d399';
@@ -1253,6 +1416,57 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
     ctx.beginPath(); ctx.arc(-size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(size * 0.1, -size * 0.48, 3, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
+}
+
+/** Vexa's mirage decoys: translucent mocking silhouettes that taunt demons. */
+function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState): void {
+  state.decoys.forEach((decoy) => {
+    const y = groundY(decoy.lane);
+    const urgency = decoy.timer < 0.45 ? 0.35 + (decoy.timer / 0.45) * 0.35 : 0.72;
+    ctx.save();
+    ctx.globalAlpha = decoy.empowered ? Math.min(1, urgency + 0.25) : urgency;
+    ctx.fillStyle = decoy.empowered ? 'rgba(192,132,252,.4)' : 'rgba(88,28,135,.35)';
+    ctx.beginPath();
+    ctx.ellipse(decoy.x, y + 4, 44, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(decoy.x, y + 4, decoy.radius * 0.6, decoy.radius * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    drawVexaFallback(ctx, decoy.x, y, decoy.facing, HERO_RENDER_SIZE, state.elapsed, false);
+  });
+}
+
+/** Vexa's Hex brand hovering over hexed demons (violet counter-rotating triangles). */
+function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
+  ctx.save();
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead || (enemy.hexTimer ?? 0) <= 0) return;
+    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 285 : 180);
+    ctx.save();
+    ctx.translate(enemy.x, y + Math.sin(state.elapsed * 5 + enemy.id) * 3);
+    ctx.strokeStyle = '#c084fc';
+    ctx.fillStyle = 'rgba(168,85,247,.4)';
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.5;
+    for (const flip of [0, Math.PI]) {
+      ctx.save();
+      ctx.rotate(state.elapsed * 3 + flip);
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(12, 9);
+      ctx.lineTo(-12, 9);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  });
   ctx.restore();
 }
 
@@ -2732,9 +2946,11 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawDemonGodAttackAtlasEffects(ctx, state, assets);
   state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => drawEnemy(ctx, state, enemy, assets));
   drawSkillEffects(ctx, state, assets);
+  drawDecoys(ctx, state);
   drawPlayer(ctx, state, assets);
   drawPet(ctx, state, assets);
   drawEarthMarks(ctx, state);
+  drawHexMarks(ctx, state);
   drawBossAttackLabel(ctx, state);
   drawEffects(ctx, state);
 
@@ -2770,13 +2986,13 @@ export function drawCharacterPreview(
   const atlas = ATLASES[characterId];
   ctx.clearRect(0, 0, width, height);
   const gradient = ctx.createRadialGradient(width / 2, height * 0.35, 5, width / 2, height * 0.5, width * 0.65);
-  gradient.addColorStop(0, characterId === 'yuki' ? 'rgba(141,231,255,.18)' : characterId === 'zeko' ? 'rgba(103,232,249,.2)' : characterId === 'lumi' ? 'rgba(139,233,226,.2)' : 'rgba(255,173,102,.18)');
+  gradient.addColorStop(0, characterId === 'yuki' ? 'rgba(141,231,255,.18)' : characterId === 'zeko' ? 'rgba(103,232,249,.2)' : characterId === 'lumi' ? 'rgba(139,233,226,.2)' : characterId === 'vexa' ? 'rgba(192,132,252,.22)' : 'rgba(255,173,102,.18)');
   gradient.addColorStop(1, 'rgba(5,10,20,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = 'rgba(255,255,255,.09)';
   ctx.beginPath();
-  ctx.ellipse(width / 2, height - 18, characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : 48, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(width / 2, height - 18, characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'vexa' ? 58 : 48, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
@@ -2798,6 +3014,8 @@ export function drawCharacterPreview(
     );
   } else if (characterId === 'zeko') {
     drawZekoFallback(ctx, width / 2, height - 12, 1, 180, frame, atlas.rowMap.run);
+  } else if (characterId === 'vexa') {
+    drawVexaFallback(ctx, width / 2, height - 12, 1, 180);
   } else {
     fallbackFighter(ctx, width / 2, height - 12, character.color, 1, 180);
   }

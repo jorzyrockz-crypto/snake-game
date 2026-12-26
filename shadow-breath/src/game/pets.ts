@@ -9,7 +9,7 @@
 // - assist damage is damageMultiplier × the bonded hero's basic damage
 //   (0.35 × Theo's 19 = 7), spawn timing is assistAnimSec/spawnDelaySec.
 
-export type PetId = 'pebble';
+export type PetId = 'pebble' | 'grimm';
 
 export type PetAnimState = 'idle' | 'follow' | 'assist' | 'sync';
 
@@ -17,7 +17,7 @@ export interface PetConfig {
   id: PetId;
   name: string;
   title: string;
-  element: 'earth' | 'fire' | 'ice' | 'lightning' | 'spirit';
+  element: 'earth' | 'fire' | 'ice' | 'lightning' | 'spirit' | 'shadow';
   mode: 'automatic';
   followOffset: { x: number; y: number };
   scale: number;
@@ -26,6 +26,10 @@ export interface PetConfig {
     name: string;
     bonusMaxHpPct: number;
     staggerResistPct: number;
+    /** Bonded-hero movement speed bonus (Grimm's Guile); absent = none. */
+    bonusSpeedPct?: number;
+    /** Bonded-hero crit chance 0-1 (Grimm's Guile); absent = none. */
+    critChance?: number;
   };
   assist: {
     id: string;
@@ -34,7 +38,9 @@ export interface PetConfig {
     rangePx: number;
     spawnFrameIndex: number;
     damageMultiplier: number;
-    debuffTag: 'earth_mark';
+    /** How the assist lands: Pebble lobs a stone, Grimm blinks in with a claw pounce. */
+    behavior?: 'toss' | 'pounce';
+    debuffTag: 'earth_mark' | 'hex';
     debuffBonusDamagePct: number;
     debuffDurationSec: number;
   };
@@ -48,6 +54,7 @@ export interface PetConfig {
     radiusPx: number;
   };
   atlas: {
+    asset: string;
     path: string;
     grid: { cols: number; rows: number };
     rows: Record<PetAnimState, number>;
@@ -90,7 +97,57 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       radiusPx: 120,
     },
     atlas: {
+      asset: 'pebblePet',
       path: 'theo-pebble-pet-atlas-v2.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: {
+        idle: 0,
+        follow: 1,
+        assist: 2,
+        sync: 3,
+      },
+    },
+  },
+  grimm: {
+    id: 'grimm',
+    name: 'Grimm',
+    title: 'Shadow-Cat Familiar',
+    element: 'shadow',
+    mode: 'automatic',
+    followOffset: { x: -54, y: -34 },
+    scale: 0.38,
+    passive: {
+      id: 'nightstalkers_guile',
+      name: "Nightstalker's Guile",
+      bonusMaxHpPct: 0,
+      staggerResistPct: 0,
+      bonusSpeedPct: 0.06,
+      critChance: 0.08,
+    },
+    assist: {
+      id: 'shadow_pounce',
+      name: 'Shadow Pounce',
+      cooldownSec: 4.0,
+      rangePx: 340,
+      spawnFrameIndex: 0,
+      damageMultiplier: 0.5,
+      behavior: 'pounce',
+      debuffTag: 'hex',
+      debuffBonusDamagePct: 0,
+      debuffDurationSec: 4.0,
+    },
+    sync: {
+      id: 'eclipse_howl',
+      name: 'Eclipse Howl',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 10.0,
+      shieldPctMaxHp: 0,
+      bonusEnergy: 8,
+      radiusPx: 150,
+    },
+    atlas: {
+      asset: 'grimmPet',
+      path: 'vexa-grimm-pet-atlas.webp',
       grid: { cols: 4, rows: 4 },
       rows: {
         idle: 0,
