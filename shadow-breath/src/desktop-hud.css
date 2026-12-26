@@ -463,6 +463,13 @@
   cursor: default;
 }
 
+.desktop-fullscreen-btn {
+  width: 28px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+}
+
 .desktop-pause-btn {
   width: 28px;
   padding: 0;
@@ -622,4 +629,56 @@
 .desktop-skill-slot.is-ult.is-ready .desktop-skill-status {
   color: var(--gold);
   font-weight: 800;
+}
+
+/* 7. Fullscreen container behavior (desktop & touch) */
+.canvas-shell:fullscreen,
+.battle-screen:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border-radius: 0;
+  background: #070a10;
+  display: grid;
+  place-items: center;
+}
+
+.canvas-shell:-webkit-full-screen,
+.battle-screen:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border-radius: 0;
+  background: #070a10;
+  display: grid;
+  place-items: center;
+}
+
+.canvas-shell:fullscreen > #game,
+.canvas-shell:-webkit-full-screen > #game {
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: min(100vh, 56.25vw);
+  height: min(100dvh, 56.25vw);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* Keep overlays visible above canvas in fullscreen */
+.canvas-shell:fullscreen .desktop-canvas-hud,
+.canvas-shell:-webkit-full-screen .desktop-canvas-hud {
+  z-index: var(--z-desktop-hud);
+}
+
+.canvas-shell:fullscreen #gameToast,
+.canvas-shell:-webkit-full-screen #gameToast {
+  z-index: var(--z-toast);
+}
+
+.canvas-shell:fullscreen #pauseOverlay,
+.canvas-shell:-webkit-full-screen #pauseOverlay {
+  z-index: var(--z-pause-desktop);
 }

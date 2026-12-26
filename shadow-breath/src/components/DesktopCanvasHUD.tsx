@@ -28,6 +28,9 @@ interface DesktopCanvasHUDProps {
   disabled: boolean;
   muted: boolean;
   onToggleMute: () => void;
+  isFullscreen: boolean;
+  canFullscreen: boolean;
+  onToggleFullscreen: () => void;
   onPause: () => void;
   onRestoreFocus: () => void;
 }
@@ -142,6 +145,9 @@ export function DesktopCanvasHUD({
   disabled,
   muted,
   onToggleMute,
+  isFullscreen,
+  canFullscreen,
+  onToggleFullscreen,
   onPause,
   onRestoreFocus,
 }: DesktopCanvasHUDProps) {
@@ -392,6 +398,19 @@ export function DesktopCanvasHUD({
           >
             {muted ? '🔇' : '🔊'}
           </button>
+          {canFullscreen && (
+            <button
+              className="desktop-hud-btn desktop-fullscreen-btn hud-interactive"
+              type="button"
+              data-role="fullscreen-btn"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => preserveCanvasFocus(e, onToggleFullscreen)}
+            >
+              {isFullscreen ? '✕' : '⛶'}
+            </button>
+          )}
           <button
             className="desktop-hud-btn desktop-pause-btn hud-interactive"
             type="button"
