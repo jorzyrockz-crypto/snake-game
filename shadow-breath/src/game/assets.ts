@@ -49,6 +49,7 @@ export type AssetProgressHandler = (loaded: number, total: number) => void;
 export class AssetLibrary {
   private readonly loaded = new Map<string, HTMLImageElement>();
   private characterLoad: Promise<void> | undefined;
+  private allLoad: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
   private loadedCount = 0;
   private readonly totalCount: number;
@@ -91,7 +92,13 @@ export class AssetLibrary {
     return this.characterLoad;
   }
 
-  async loadAll(): Promise<void> {
+  loadAll(): Promise<void> {
+    if (this.allLoad) return this.allLoad;
+    this.allLoad = this.loadAllOnce();
+    return this.allLoad;
+  }
+
+  private async loadAllOnce(): Promise<void> {
     const characterLoad = this.loadCharacters();
     const jobs: Promise<void>[] = [
       ...Object.values(BACKGROUNDS).map((background) => this.loadOne(background.asset, background.file, background)),
