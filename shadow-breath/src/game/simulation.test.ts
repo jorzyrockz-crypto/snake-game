@@ -164,7 +164,7 @@ describe('verified sprite metadata', () => {
   it('maps six stages to backdrops and stage-specific boss atlases', () => {
     expect(STORY_CHAPTERS).toBe(6);
     expect(STAGE_DEFINITIONS).toHaveLength(6);
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(4);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(5);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
@@ -174,7 +174,9 @@ describe('verified sprite metadata', () => {
     expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
     expect(backdropForStage(4).file).toBe('boss-4-blood-citadel-backdrop.webp');
+    expect(backdropForStage(5).file).toBe('boss-5-kitsune-shrine-backdrop.webp');
     expect(bossForStage(4)).toBe('demongod');
+    expect(bossForStage(5)).toBe('kitsune');
     expect(bossForStage(1)).toBe('samurai');
     expect(bossForStage(2)).toBe('inferno');
     expect(bossForStage(6)).toBe('overlord');
@@ -1300,7 +1302,7 @@ describe('Boss 3: Dragon-Oni, Warlord of the Cursed Storm', () => {
     const boss = spawnEnemy(state);
     expect(boss.kind).toBe('boss');
     expect(boss.bossId).toBe('dragononi');
-    expect(DRAGON_ONI_STORY_HP).toBe(520); // SB_B03 calibration anchor (450 → 480 → 520 ramp)
+    expect(DRAGON_ONI_STORY_HP).toBe(650); // SB_B05 recalibration (flat 600–650 band)
     expect(boss.maxHp).toBe(DRAGON_ONI_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(boss.speed).toBe(58);
@@ -1522,7 +1524,7 @@ describe('Demon God sovereign boss (Stage 4)', () => {
     const state = setup();
     const boss = addDemonGod(state);
     expect(boss.bossId).toBe('demongod');
-    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B04 calibration anchor (450 → 480 → 520 → 600 ramp)
+    expect(DEMON_GOD_STORY_HP).toBe(600); // SB_B05 recalibration keeps Demon God at 600
     expect(boss.maxHp).toBe(DEMON_GOD_STORY_HP);
     expect(boss.bossPhase).toBe(1);
     expect(Object.keys(DEMON_GOD_BOSS_ATLASES).sort())

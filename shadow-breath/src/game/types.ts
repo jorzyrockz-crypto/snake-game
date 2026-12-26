@@ -2,8 +2,8 @@ export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
-export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'overlord';
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel';
+export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'overlord';
+export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
@@ -33,9 +33,19 @@ export type DemonGodBossAttackKind =
   | 'crimsonBarrage'
   | 'abyssRiftSnare'
   | 'bloodEclipseCataclysm';
-export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind | DemonGodBossAttackKind;
+export type KitsuneBossAttackKind =
+  | 'spiritMistDash'
+  | 'phantomThrust'
+  | 'foxFireSpire'
+  | 'mirageAmbush'
+  | 'wispBarrage'
+  | 'kitsuneRequiem';
+export type BossAttackKind = SamuraiBossAttackKind | AsuraBossAttackKind | DragonOniBossAttackKind | DemonGodBossAttackKind | KitsuneBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
+  | 'foxFirePillar'
+  | 'soulWisp'
+  | 'phantomThrust'
   | 'firePillar'
   | 'roofDebris'
   | 'rock'
@@ -221,6 +231,11 @@ export interface BossHazard {
   /** Optional direction/source for directional ground shocks. */
   facing?: number;
   sourceX?: number;
+  /** Homing projectiles (Kitsune's soul wisps): current velocity + cruise speed + steering rate. */
+  vx?: number;
+  vlane?: number;
+  speed?: number;
+  turn?: number;
 }
 
 export interface AttackState {

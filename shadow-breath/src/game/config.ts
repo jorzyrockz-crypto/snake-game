@@ -17,6 +17,7 @@ import type {
   StageDefinition,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
+  KitsuneBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   YukiEffectKind,
@@ -229,6 +230,9 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
   bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
+  // NOTE: the supplied backdrop jpeg failed to load into the workspace (attachment
+  // storage limit) — drop the converted webp at this path to swap it in.
+  kitsuneShrine: { asset: 'kitsuneShrineBackground', file: 'boss-5-kitsune-shrine-backdrop.webp', width: 1920, height: 1080 },
 };
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -1215,8 +1219,8 @@ export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
 /** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
 export const ASURA_BOSS_SIZE = 310;
 
-/** Story Stage 2 boss HP — SB_B02 calibration anchor (450–520 band). Survival wave bosses keep generic stage scaling. */
-export const ASURA_STORY_HP = 480;
+/** Story Stage 2 boss HP — SB_B05 recalibration (verified multi-tick skill damage; flat 600–650 band). Survival wave bosses keep generic stage scaling. */
+export const ASURA_STORY_HP = 650;
 
 /** Boss 3 — Dragon-Oni, Warlord of the Cursed Storm (Stage 3 / bossId 'dragononi'). */
 export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
@@ -1237,8 +1241,8 @@ export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
 /** Broad wings and tail need a larger frame than the other bosses. */
 export const DRAGON_ONI_BOSS_SIZE = 330;
 
-/** Story Stage 3 boss HP — SB_B03 calibration anchor (clean 450 → 480 → 520 ramp across Bosses 1-3). Survival keeps generic stage scaling. */
-export const DRAGON_ONI_STORY_HP = 520;
+/** Story Stage 3 boss HP — SB_B05 recalibration (flat 600–650 band; kits, not health, separate the bosses). Survival keeps generic stage scaling. */
+export const DRAGON_ONI_STORY_HP = 650;
 
 /** Boss 4 — Demon God, Sovereign of the Eclipse (Stage 4 / bossId 'demongod'). */
 export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
@@ -1259,8 +1263,38 @@ export const DEMON_GOD_BOSS_SKILLS: Record<DemonGodBossAttackKind, {
 /** The Demon God's halo and wings need the largest frame of any boss so far. */
 export const DEMON_GOD_BOSS_SIZE = 335;
 
-/** Story Stage 4 boss HP anchor per the SB_B04 calibration (450 → 480 → 520 → 600; the model's cliff sits between 600 and 700). Survival keeps generic scaling. */
+/** Story Stage 4 boss HP anchor — SB_B05 recalibration keeps Demon God at 600 (600 measured best-fit). Survival keeps generic scaling. */
 export const DEMON_GOD_STORY_HP = 600;
+
+/** Boss 5 — Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune'). Fastest, most evasive boss: dash-throughs, phantom thrust fans, fox-fire pillars, clone ambushes, homing wisps. */
+export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
+  name: string;
+  phase: 1 | 2;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  // SB_B05 home-truth numbers: threat has to come from landed rate (homing wisps,
+  // converging clones, punish dash), not from health.
+  spiritMistDash: { name: 'Spirit-Mist Dash', phase: 1, windup: 0.5, duration: 1.5, damage: 20 },
+  phantomThrust: { name: 'Five-Fold Phantom Thrust', phase: 1, windup: 0.6, duration: 1.8, damage: 12 },
+  foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.75, duration: 2.2, damage: 14 },
+  mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.4, damage: 14 },
+  wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 0.8, duration: 2.6, damage: 10 },
+  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 3.4, damage: 20 },
+};
+
+/** Her nine tails blaze wider than any other boss frame. */
+export const KITSUNE_BOSS_SIZE = 345;
+
+/** Story Stage 5 boss HP anchor — SB_B05 measured at 700 HP. Survival keeps generic stage scaling. */
+export const KITSUNE_STORY_HP = 700; // SB_B05 measured at 700 HP; homing wisps carry the threat, health just rides along.
+
+/** Clone convergence offset (px from the locked spot) — mid-field, so the center is never free. */
+export const KITSUNE_CLONE_OFFSET = 135;
+
+/** Homing soul-wisp cruise speed (px/s) for the Spiral Barrage. */
+export const KITSUNE_WISP_SPEED = 265;
 
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
@@ -1468,6 +1502,19 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  kitsune: {
+    asset: 'boss5Kitsune',
+    // NOTE: the supplied sheet failed to load into the workspace (attachment
+    // storage limit) — drop the built atlas at this path to swap it in; the
+    // procedural nine-tailed fallback renders meanwhile. Rows: idle / glide-dash / thrust / cast.
+    file: 'boss-5-kitsune-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
   // The original overlord remains the final boss and the safe fallback for unfinished stages.
   overlord: DEMON_ATLASES.overlord,
 };
@@ -1529,15 +1576,16 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 5, name: 'Teal Reaper Fields', backdrop: 'forest', boss: 'overlord', artFallback: true,
-    subtitle: 'Harvest season never ends.',
-    bossTitle: 'Teal Reaper',
-    bossThreat: 'It reaps where you linger.',
-    accent: '#2dd4bf',
+    stage: 5, name: 'Moonlit Kitsune Shrine', backdrop: 'kitsuneShrine', boss: 'kitsune',
+    subtitle: 'Beneath the full moon, nine tails wake.',
+    bossTitle: 'Kitsune, the Nine-Tailed Mirage',
+    bossThreat: 'Mind the mist. Punish the plunge.',
+    accent: '#7dd3fc',
     tips: [
-      'Reapers sweep the lane they mark — camp a lane and you get harvested.',
-      'Chain your crowd control: freeze, stun, and detonate in one window.',
-      'XP levels heal your power curve. Greed a kill, but not a grave.',
+      'Dash opposite her Spirit-Mist glide, or heavy-strike (L) the pass-through to parry it.',
+      'Jump the Five-Fold Phantom Thrust fan and the Fox-Fire pillars — dash behind her during the thrust lock.',
+      'The real Kitsune strikes last in the Mirage Ambush — her tails keep their crimson tips.',
+      'In the Requiem, weave the horizontal fox spirits, then sprint to the far edges before the center detonation.',
     ],
   },
   {
@@ -1613,7 +1661,7 @@ export const STAGE_1_TUNING = {
   bossAtKills: 24,
   spawnCap: 3,
   spawnInterval: 1.38,
-  bossHp: 450,
+  bossHp: 600, // SB_B05 recalibration: verified multi-tick skill damage (was 450)
   bossAliveSpawnCap: 2,
   bossAliveSpawnInterval: 2.0,
 } as const;
