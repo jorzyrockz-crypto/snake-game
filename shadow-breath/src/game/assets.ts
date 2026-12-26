@@ -3,13 +3,13 @@ import {
   DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
   ATLASES,
-  PEBBLE_PET,
   BACKGROUNDS,
   BOSS_ATLASES,
   DEMON_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
 } from './config';
+import { PET_CONFIGS } from './pets';
 
 export function assetUrl(file: string): string {
   return `${import.meta.env.BASE_URL}resources/${file}`;
@@ -48,7 +48,7 @@ export class AssetLibrary {
       + Object.values(DRAGON_ONI_BOSS_ATLASES).length
       + Object.values(DEMON_GOD_BOSS_ATLASES).length
       + Object.values(SKILL_ATLASES).length
-      + 1; // Pebble the pet (Theo's companion sheet)
+      + 2; // companion pet sheets (Pebble + Grimm)
   }
 
   /** Report (loaded, total) as each asset settles; used by the loading screen. */
@@ -83,7 +83,7 @@ export class AssetLibrary {
       ...Object.values(DRAGON_ONI_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(DEMON_GOD_BOSS_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
       ...Object.values(SKILL_ATLASES).map((atlas) => this.loadAtlas(atlas.asset, atlas.file, atlas.width, atlas.height)),
-      this.loadAtlas(PEBBLE_PET.asset, PEBBLE_PET.file, PEBBLE_PET.width, PEBBLE_PET.height),
+      ...Object.values(PET_CONFIGS).map((cfg) => this.loadAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048)),
     ];
     await Promise.all([characterLoad, ...jobs]);
   }

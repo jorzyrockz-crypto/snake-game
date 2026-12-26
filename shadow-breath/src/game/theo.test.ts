@@ -5,6 +5,8 @@ import {
   CHARACTERS,
   EARTH_AEGIS,
   GOLEM_AWAKENING,
+  SEISMIC_COUNTER,
+  SPIRIT_FIST_BARRAGE,
   HERO_SKILL_IDS,
   PEBBLE_PET,
   SKILL_ATLASES,
@@ -109,6 +111,8 @@ describe('Theo roster and Pebble companion', () => {
       expect(atlas.cellSize).toBe(512);
     });
     expect(SKILL_ATLASES.spiritFistBarrage.file).toContain('theo-');
+    expect(SKILL_ATLASES.seismicCounter.file).toBe('theo-seismic-counter-atlas-v2.webp');
+    expect(SKILL_ATLASES.earthAegis.file).toBe('theo-earth-aegis-atlas-v2.webp');
     expect(SKILL_ATLASES.golemAwakening.file).toContain('awakening');
   });
 
@@ -144,40 +148,118 @@ describe('Theo roster and Pebble companion', () => {
     expect(state.player.basicAttackCount).toBe(3);
   });
 
-  it('pummels a forward cone with Spirit Fist Barrage and pushes the wave back', () => {
-    const state = setup();
-    const enemy = addEnemy(state, 1000, 400);
+  it('pummels a front cone on the sheet beats: ticks on frames 3/5/7, finisher on frame 10', () => {
+    const state = setup(); // Theo at x=300, lane 1, facing right
+    const inCone = addEnemy(state, 1000, 430); // 130 ahead: inside the flurry cone
+    const farAhead = addEnemy(state, 1000, 650); // 350 ahead: beyond cone and finisher
+    const behind = addEnemy(state, 1000, 180); // behind Theo: outside the cone
+    const otherLane = addEnemy(state, 1000, 430, 2); // adjacent lane: fists stay in Theo's lane
+    expect(SPIRIT_FIST_BARRAGE.fps).toBe(17); // 16 frames over ~0.941s
+    expect(SPIRIT_FIST_BARRAGE.duration).toBeCloseTo(16 / 17, 2);
     expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
-    step(state, 1.3);
-    expect(enemy.hp).toBeLessThan(960);
-    expect(enemy.x).toBeGreaterThan(400); // driven back by the flurry
+    step(state, 0.2); // startup frames 0-2: the vortex/portals manifest, hitbox still off
+    expect(inCone.hp).toBe(1000);
+    step(state, 0.15); // frame 3 lead punch: first tick lands
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage);
+    expect(inCone.stun).toBeGreaterThan(0); // light stagger from the tick
+    step(state, 0.3); // frames 5 and 7 ticks land; finisher (frame 10) not yet
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage * 3);
+    step(state, 0.5); // frame 10: twin-fist finisher + knockback burst, then recovery tail
+    expect(inCone.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage * 3 - SPIRIT_FIST_BARRAGE.finisherDamage);
+    expect(inCone.x).toBeGreaterThan(430); // driven back by ticks + finisher
+    expect(farAhead.hp).toBe(1000); // never in reach
+    expect(behind.hp).toBe(1000);
+    expect(otherLane.hp).toBe(1000);
   });
 
-  it('negates a hit inside the Seismic Counter window and slams back', () => {
+  it('anchors the barrage just ahead of Theo and keeps cast facing while he moves', () => {
     const state = setup();
-    const enemy = addEnemy(state, 1000, 380);
+    expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
+    step(state, 0.2); // effect manifested in front of Theo
+    const barrage = state.effects.find((effect) => effect.kind === 'spiritFistBarrage');
+    expect(barrage).toBeTruthy();
+    expect(barrage!.facing).toBe(1);
+    expect(barrage!.x).toBe(state.player.x + SPIRIT_FIST_BARRAGE.anchorOffset);
+    const left: InputState = { left: true, right: false, up: false, down: false };
+    for (let i = 0; i < 12; i += 1) updateGame(state, 1 / 60, left);
+    expect(state.player.facing).toBe(-1); // Theo turned around...
+    expect(barrage!.facing).toBe(1); // ...but the cast cone keeps its locked facing
+    expect(barrage!.x).toBe(state.player.x + SPIRIT_FIST_BARRAGE.anchorOffset); // and rides with him
+  });
+
+  it('negates a hit inside the Seismic Counter window and slams forward on impact', () => {
+    const state = setup(); // Theo at x=300, lane 1, facing right; slam origin lands at 420
+    const front = addEnemy(state, 1000, 430); // in the spike path ahead of Theo
+    const behindFar = addEnemy(state, 1000, 80); // far behind the slam origin: out of reach
+    const otherLane = addEnemy(state, 1000, 380, 2); // adjacent lane: spikes stay in Theo's lane
     expect(startSkill(state, 'seismicCounter')).toBe(true);
     step(state, 0.35); // cast window spent, brace is up
     expect(state.player.guardTimer).toBeGreaterThan(0);
     hurtPlayer(state, 25);
     expect(state.player.hp).toBe(state.player.maxHp); // fully negated
-    expect(enemy.hp).toBeLessThan(1000);
-    expect(enemy.stun).toBeGreaterThan(0.5); // knocked down
-    expect(state.texts.some((text) => text.text.includes('SEISMIC COUNTER'))).toBe(true);
     expect(state.player.guardTimer).toBe(0); // brace spent on the block
+    expect(state.texts.some((text) => text.text.includes('SEISMIC COUNTER'))).toBe(true);
+    expect(front.hp).toBe(1000); // wind-up: fists are still diving (atlas frames 4-7)
+    step(state, 0.35); // past slamDelay: the fists smash down and spikes erupt (frame 8)
+    expect(front.hp).toBe(1000 - THEO_SKILLS.seismicCounter.damage);
+    expect(front.stun).toBeGreaterThan(0.5); // knocked down
+    expect(front.x).toBeGreaterThan(430); // launched forward by the eruption
+    expect(behindFar.hp).toBe(1000); // never inside the slam's reach
+    expect(otherLane.hp).toBe(1000); // wrong lane
   });
 
-  it('drinks damage into the Earth-Spirit Aegis before HP', () => {
+  it('loops the brace for the full guard window and fizzles when unblocked', () => {
     const state = setup();
+    const enemy = addEnemy(state, 1000, 380);
+    expect(startSkill(state, 'seismicCounter')).toBe(true);
+    step(state, 0.35); // brace effect is up (renderer loops atlas frames 0-3)
+    const brace = state.effects.find((effect) => effect.kind === 'seismicCounter');
+    expect(brace).toBeTruthy();
+    expect(brace!.damage ?? 0).toBe(0); // brace marker, not the slam
+    expect(brace!.duration).toBeCloseTo(SEISMIC_COUNTER.guardWindow);
+    const right: InputState = { left: false, right: true, up: false, down: false };
+    for (let i = 0; i < 12; i += 1) updateGame(state, 1 / 60, right);
+    expect(brace!.x).toBeCloseTo(state.player.x, 0); // the crossed fists ride with Theo
+    step(state, 1.2); // window expires with no block
+    expect(state.player.guardTimer).toBe(0);
+    expect(state.effects.some((effect) => effect.kind === 'seismicCounter')).toBe(false); // no slam fired
+    expect(enemy.hp).toBe(1000);
+  });
+
+  it('forms on frame 3, deflects into the Aegis, then breaks with the expiry frames', () => {
+    const state = setup();
+    addEnemy(state, 1000, 200); // striking from Theo's left
     expect(startSkill(state, 'earthAegis')).toBe(true);
-    step(state, 0.25);
+    step(state, 0.25); // activation frames 0-2: plates still gathering, shield not live yet
+    expect(state.player.aegisShield).toBe(0);
+    step(state, 0.1); // frame 3: the runic plates lock shut
     expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield);
-    hurtPlayer(state, 20);
+    const aegis = state.effects.find((effect) => effect.kind === 'earthAegis');
+    expect(aegis).toBeTruthy();
+    hurtPlayer(state, 20); // absorbed: deflect flash (phase 1), mirrored to the attacker's side
     expect(state.player.hp).toBe(state.player.maxHp);
     expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield - 20);
+    expect(aegis!.damage).toBe(1); // deflect phase
+    expect(aegis!.facing).toBe(-1); // frame-9 flash mirrored toward the left-side attacker
     hurtPlayer(state, 60); // drains the rest, overflow lands on HP
     expect(state.player.aegisShield).toBe(0);
     expect(state.player.hp).toBe(state.player.maxHp - 35);
+    expect(aegis!.damage).toBe(2); // break/expiry phase (frames 12-15)
+    expect(aegis!.duration).toBeCloseTo(aegis!.time + EARTH_AEGIS.expiryDuration, 5);
+  });
+
+  it('plays the break frames once when the Aegis expires unbroken', () => {
+    const state = setup();
+    expect(startSkill(state, 'earthAegis')).toBe(true);
+    step(state, 0.4); // shield live (frame 3)
+    expect(state.player.aegisShield).toBe(EARTH_AEGIS.shield);
+    step(state, 6.0); // past the 6s lifetime: expiry frames 12-15 are playing out
+    expect(state.player.aegisShield).toBe(0);
+    const aegis = state.effects.find((effect) => effect.kind === 'earthAegis');
+    expect(aegis).toBeTruthy();
+    expect(aegis!.damage).toBe(2); // expiry phase, not the orbit loop
+    step(state, 0.4); // break tail finishes and the effect is gone
+    expect(state.effects.some((effect) => effect.kind === 'earthAegis')).toBe(false);
   });
 
   it('pelts the nearest demon with spirit-stones and marks it for Theo', () => {
@@ -208,7 +290,7 @@ describe('Theo roster and Pebble companion', () => {
   it('resonates on S3 with a micro-shield and energy, then respects the 10s ICD', () => {
     const state = setup(true);
     expect(startSkill(state, 'earthAegis')).toBe(true);
-    step(state, 0.25);
+    step(state, 0.35); // frame-3 lock-in: shield grants, then Pebble syncs (frame-8 flash)
     // 45 skill shield + 10% of 135 max HP (13.5 → 14) micro-shield from the resonance.
     expect(state.player.aegisShield).toBe(
       EARTH_AEGIS.shield + Math.round(state.player.maxHp * PET_CONFIGS.pebble.sync.shieldPctMaxHp),
@@ -235,16 +317,26 @@ describe('Theo roster and Pebble companion', () => {
     expect(state.pet!.syncCd).toBe(0);
   });
 
-  it('crushes a wide radius with the Colossal Golem Awakening', () => {
-    const state = setup();
+  it('manifests invulnerable, lands the frame-7 hit, then ticks the quake on frame 11', () => {
+    const state = setup(); // Theo at x=300 facing right; the golem anchors 60px ahead (x=360)
     const near = addEnemy(state, 1000, 380);
-    const far = addEnemy(state, 1000, 850);
+    const far = addEnemy(state, 1000, 850); // beyond the 430px radius from the anchor
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
-    step(state, 1.4);
-    expect(near.hp).toBeLessThanOrEqual(1000 - GOLEM_AWAKENING.damage);
+    const awakening = state.effects.find((effect) => effect.kind === 'golemAwakening');
+    expect(awakening).toBeTruthy(); // manifestation starts on the press (frames 0-3)
+    expect(awakening!.x).toBe(state.player.x + GOLEM_AWAKENING.anchorOffset);
+    expect(state.player.inv).toBeGreaterThan(0); // invulnerable while the golem forms
+    hurtPlayer(state, 10);
+    expect(state.player.hp).toBe(state.player.maxHp); // manifest window negates the hit
+    step(state, 0.35); // descent (frames 4-6): no contact yet
+    expect(near.hp).toBe(1000);
+    step(state, 0.25); // frame 7: colossal fists land; frame 8 cataclysm shake follows
+    expect(near.hp).toBe(1000 - GOLEM_AWAKENING.damage);
     expect(near.stun).toBeGreaterThan(0.5);
+    step(state, 0.35); // frame 11: lingering quake tick vents through the fissured earth
+    expect(near.hp).toBe(1000 - GOLEM_AWAKENING.damage - GOLEM_AWAKENING.quakeTickDamage);
     expect(far.hp).toBe(1000);
-    expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true);
+    expect(state.effects.some((effect) => effect.kind === 'golemAwakening')).toBe(true); // recovery tail still playing
   });
 });

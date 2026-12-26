@@ -75,7 +75,7 @@ function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateDat
 
 describe('Lumi roster and Spirit Thread', () => {
   it('adds a fragile long-range fourth hunter with the supplied atlas', () => {
-    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo']);
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa']);
     expect(CHARACTERS.lumi.hp).toBeLessThan(CHARACTERS.zeko.hp);
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
     expect(HERO_SKILL_IDS.lumi).toEqual(['astralPierce', 'spiritBloomBarrage', 'faerieWard']);

@@ -1,4 +1,4 @@
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
 export type GameMode = 'story' | 'survival';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -64,7 +64,8 @@ export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
 export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
 export type LumiSkill = 'astralPierce' | 'spiritBloomBarrage' | 'faerieWard';
 export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill;
+export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -75,7 +76,9 @@ export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArr
 export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind;
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind;
+/** Vexa's kit is fully procedural (no supplied VFX atlas yet): bolts, crescents, hex mist, eclipse. */
+export type VexaEffectKind = VexaSkill | 'phantomEclipse' | 'hexBolt' | 'hexMist' | 'eclipseHowl' | 'grimmPounce';
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export interface CharacterConfig {
@@ -244,6 +247,9 @@ export interface PlayerState {
   spiritFistBarrageCd: number;
   seismicCounterCd: number;
   earthAegisCd: number;
+  shadowBlinkCd: number;
+  crescentSweepCd: number;
+  hallOfMirrorsCd: number;
   /** Theo's Seismic Counter brace window (seconds remaining). */
   guardTimer: number;
   /** Theo's Earth-Spirit Aegis shield pool (absorbs damage before HP). */
@@ -300,6 +306,8 @@ export interface EnemyStateData {
   threadTimer?: number;
   /** Pebble's Earth Mark: Theo's next hit on this enemy deals bonus damage, then consumes it. */
   earthMark?: number;
+  /** Vexa's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */
+  hexTimer?: number;
   stun?: number;
   dead: boolean;
 }
@@ -365,6 +373,9 @@ export interface GameState {
   wave: number;
   enemies: EnemyStateData[];
   effects: SkillEffect[];
+  /** Vexa's mirage decoys (dash/blink/mirror clones that taunt and detonate). */
+  decoys: DecoyState[];
+  nextDecoyId: number;
   bossHazards: BossHazard[];
   particles: Particle[];
   texts: FloatText[];
@@ -385,6 +396,21 @@ export interface GameState {
   player: PlayerState;
   /** Theo's companion pet entity (Pebble); null for every other hero. */
   pet: PetState | null;
+}
+
+export interface DecoyState {
+  id: number;
+  x: number;
+  lane: number;
+  facing: number;
+  /** Seconds until the decoy detonates on its own. */
+  timer: number;
+  maxTimer: number;
+  /** Detonation damage (already empowered-scaled when Grimm's sync empowered it). */
+  damage: number;
+  radius: number;
+  slowDuration: number;
+  empowered: boolean;
 }
 
 export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';

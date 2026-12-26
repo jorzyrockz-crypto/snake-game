@@ -27,7 +27,15 @@ import {
   EARTH_AEGIS,
   SEISMIC_COUNTER,
   GOLEM_AWAKENING,
+  SPIRIT_FIST_BARRAGE,
+  VEXA_SKILLS,
+  VEXA_HEX,
+  HEX_BOLT,
+  VEXA_DECOYS,
+  CRESCENT_SWEEP,
+  PHANTOM_ECLIPSE,
   isTheoSkill,
+  isVexaSkill,
   isLumiSkill,
   isRenSkill,
   isYukiSkill,
@@ -43,6 +51,7 @@ import type {
   BossAttackState,
   BossHazard,
   CharacterId,
+  DecoyState,
   EnemyKind,
   EnemyStateData,
   GameMode,
@@ -82,9 +91,12 @@ function freshRunStats(): RunStats {
 
 export function createGameState(char: CharacterId, mode: GameMode): GameState {
   const character = CHARACTERS[char];
-  // Mossy Bulwark (Pebble passive): the bonded hero carries +8% Max HP.
-  const passiveCfg = char === 'theo' ? PET_CONFIGS.pebble.passive : undefined;
+  // Bonded-pet passives: Pebble's Mossy Bulwark (+8% Max HP for Theo),
+  // Grimm's Nightstalker's Guile (+6% speed for Vexa; crit lands in damageEnemy).
+  const petCfg = char === 'theo' ? PET_CONFIGS.pebble : char === 'vexa' ? PET_CONFIGS.grimm : undefined;
+  const passiveCfg = petCfg?.passive;
   const bondedHp = passiveCfg ? Math.round(character.hp * (1 + passiveCfg.bonusMaxHpPct)) : character.hp;
+  const bondedSpeed = Math.round(character.speed * (1 + (passiveCfg?.bonusSpeedPct ?? 0)));
   return {
     char,
     mode,
@@ -96,6 +108,8 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
     wave: 1,
     enemies: [],
     effects: [],
+    decoys: [],
+    nextDecoyId: 1,
     bossHazards: [],
     particles: [],
     texts: [],
@@ -119,7 +133,7 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       lane: 1,
       hp: bondedHp,
       maxHp: bondedHp,
-      speed: character.speed,
+      speed: bondedSpeed,
       facing: 1,
       jump: 0,
       jumpVy: 0,
@@ -150,6 +164,9 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       spiritFistBarrageCd: 0,
       seismicCounterCd: 0,
       earthAegisCd: 0,
+      shadowBlinkCd: 0,
+      crescentSweepCd: 0,
+      hallOfMirrorsCd: 0,
       guardTimer: 0,
       aegisShield: 0,
       aegisTimer: 0,
@@ -167,6 +184,15 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       lane: 1,
       state: 'idle' as const,
       assistCd: 1.2,
+      assistTimer: 0,
+      syncTimer: 0,
+      syncCd: 0,
+    } : char === 'vexa' ? {
+      id: 'grimm',
+      x: 166,
+      lane: 1,
+      state: 'idle' as const,
+      assistCd: 1.6,
       assistTimer: 0,
       syncTimer: 0,
       syncCd: 0,
@@ -227,6 +253,9 @@ export function hudForState(state: GameState): HudSnapshot {
       spiritFistBarrage: state.player.spiritFistBarrageCd,
       seismicCounter: state.player.seismicCounterCd,
       earthAegis: state.player.earthAegisCd,
+      shadowBlink: state.player.shadowBlinkCd,
+      crescentSweep: state.player.crescentSweepCd,
+      hallOfMirrors: state.player.hallOfMirrorsCd,
     },
     kills: state.kills,
     goal: goalForState(state),
@@ -266,6 +295,11 @@ export function startDash(state: GameState, input: InputState): boolean {
   if (player.dashCd > 0 || player.dash > 0) return false;
   const direction = inputDirection(input);
   if (direction.x) player.facing = direction.x;
+  // Mirage Step (Vexa passive): the dash leaves a mocking decoy at the start spot.
+  if (state.char === 'vexa') {
+    spawnDecoy(state, player.x, player.lane, player.facing,
+      VEXA_DECOYS.dash.duration, VEXA_DECOYS.dash.damage, VEXA_DECOYS.dash.radius, VEXA_DECOYS.dash.slowDuration);
+  }
   player.dash = 0.18;
   player.dashCd = 1.1;
   player.inv = 0.28;
@@ -293,8 +327,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
     player.lastAttack = state.elapsed;
     player.queued = false;
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'lumi' ? 0.5 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -326,6 +360,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'spiritFistBarrage') return player.spiritFistBarrageCd;
   if (skill === 'seismicCounter') return player.seismicCounterCd;
   if (skill === 'earthAegis') return player.earthAegisCd;
+  if (skill === 'shadowBlink') return player.shadowBlinkCd;
+  if (skill === 'crescentSweep') return player.crescentSweepCd;
+  if (skill === 'hallOfMirrors') return player.hallOfMirrorsCd;
   return player.cracklingBarrageCd;
 }
 
@@ -345,6 +382,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'spiritFistBarrage') player.spiritFistBarrageCd = value;
   else if (skill === 'seismicCounter') player.seismicCounterCd = value;
   else if (skill === 'earthAegis') player.earthAegisCd = value;
+  else if (skill === 'shadowBlink') player.shadowBlinkCd = value;
+  else if (skill === 'crescentSweep') player.crescentSweepCd = value;
+  else if (skill === 'hallOfMirrors') player.hallOfMirrorsCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -357,7 +397,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
       : isZekoSkill(skill)
         ? state.char === 'zeko'
         : (isLumiSkill(skill) && state.char === 'lumi')
-          || (isTheoSkill(skill) && state.char === 'theo');
+          || (isTheoSkill(skill) && state.char === 'theo')
+          || (isVexaSkill(skill) && state.char === 'vexa');
   if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
   if (skillCooldown(state, skill) > 0) return false;
   const definition = SKILL_DEFINITIONS[skill];
@@ -387,9 +428,21 @@ export function startUltimate(state: GameState): boolean {
         // The profile channels the Soul Weaver for about a second before releasing it.
         ? { time: 0, duration: 1.25, hitAt: 1.0, combo: 3, hit: false, kind: 'ultimate' }
         : state.char === 'theo'
-          // Theo leaps high, then slams both Spirit-Fists down at the hit beat.
-          ? { time: 0, duration: 1.3, hitAt: 0.95, combo: 3, hit: false, kind: 'ultimate' }
+          // Manifest frames 0-3, descent 4-6, first heavy hit on frame 7 (see GOLEM_AWAKENING).
+          ? { time: 0, duration: GOLEM_AWAKENING.duration, hitAt: GOLEM_AWAKENING.firstHitFrame / GOLEM_AWAKENING.fps, combo: 3, hit: false, kind: 'ultimate' }
+        : state.char === 'vexa'
+          ? { time: 0, duration: 1.1, hitAt: 0.55, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  if (state.char === 'theo') {
+    // The golem manifests ahead of Theo from the press (frames 0-3): invulnerable
+    // while it forms; the frame-7 hit and frame-8/11 quake beats run in updateSkills.
+    player.inv = Math.max(player.inv, GOLEM_AWAKENING.invulnDuration);
+    addSkillEffect(
+      state, 'golemAwakening',
+      clamp(player.x + player.facing * GOLEM_AWAKENING.anchorOffset, 60, GAME_WIDTH - 60),
+      player.lane, player.facing, GOLEM_AWAKENING.duration, 0, false, [], 0,
+    );
+  }
   return true;
 }
 
@@ -465,6 +518,16 @@ export function damageEnemy(
   let finalAmount = state.char === 'lumi' && (enemy.threadTimer ?? 0) > 0
     ? amount * SPIRIT_THREAD.damageTakenMultiplier
     : amount;
+  // Vexa's Hex brand: hexed demons take amplified damage while it burns.
+  if ((enemy.hexTimer ?? 0) > 0 && amount > 0) {
+    finalAmount *= VEXA_HEX.damageTakenMultiplier;
+  }
+  // Nightstalker's Guile (Grimm passive): Vexa's landed damage can crit.
+  let crit = false;
+  if (state.char === 'vexa' && amount > 0 && Math.random() < VEXA_HEX.critChance) {
+    finalAmount *= VEXA_HEX.critMultiplier;
+    crit = true;
+  }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
   const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
   if (markCfg && (enemy.earthMark ?? 0) > 0 && amount > 0) {
@@ -487,7 +550,7 @@ export function damageEnemy(
     state.stats.shadowArtCharge += 9;
   }
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
-  floatText(state, enemy.x, groundY(enemy.lane) - 65, `-${Math.round(finalAmount)}`, '#ffffff');
+  floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
   else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); }
@@ -507,6 +570,15 @@ export function hasSpiritThread(enemy: EnemyStateData): boolean {
 }
 
 /** Plant or refresh Lumi's Spirit Thread on a demon. */
+export function hasHex(enemy: EnemyStateData): boolean {
+  return (enemy.hexTimer ?? 0) > 0;
+}
+
+export function applyHex(state: GameState, enemy: EnemyStateData, duration: number = VEXA_HEX.duration): void {
+  void state;
+  if (!enemy.dead) enemy.hexTimer = duration;
+}
+
 export function applySpiritThread(state: GameState, enemy: EnemyStateData): void {
   if (state.char !== 'lumi' || enemy.dead) return;
   enemy.threadTimer = SPIRIT_THREAD.duration;
@@ -725,7 +797,30 @@ function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   }
 }
 
+function vexaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  // Crescent Hex Bolt: true travelling violet bolts (pierce on contact in
+  // updateSkills). Lights flick fast; the heavy looses a twin pair.
+  if (kind === 'heavy') {
+    [-0.4, 0.4].forEach((laneOffset) => {
+      addSkillEffect(
+        state, 'hexBolt', player.x + player.facing * HEX_BOLT.spawnOffset,
+        clamp(player.lane + laneOffset, 0, 2), player.facing, HEX_BOLT.duration, 0, true, [], 23, 12,
+      );
+    });
+    return;
+  }
+  addSkillEffect(
+    state, 'hexBolt', player.x + player.facing * HEX_BOLT.spawnOffset, player.lane,
+    player.facing, HEX_BOLT.duration, 0, true, [], 10 + combo * 2, 9,
+  );
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
+  if (state.char === 'vexa') {
+    vexaBasicHit(state, combo, kind);
+    return;
+  }
   if (state.char === 'theo') {
     theoBasicHit(state, combo, kind);
     return;
@@ -842,29 +937,60 @@ function lumiUltimateHit(state: GameState): void {
 }
 
 
-function theoUltimateHit(state: GameState): void {
+function vexaUltimateHit(state: GameState): void {
   const player = state.player;
   const pet = state.pet;
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
+  // Eclipse Howl first: live decoys empower, then the eclipse detonates them.
   triggerResonance(state);
+  [...state.decoys].forEach((decoy) => detonateDecoy(state, decoy));
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
-    if (distance > GOLEM_AWAKENING.radius) return;
+    // Screen-wide ambush: every active Hex detonates, then the eclipse cleaves.
+    const wasHexed = hasHex(enemy);
+    if (wasHexed) enemy.hexTimer = 0;
     const direction = Math.sign(enemy.x - player.x) || player.facing;
+    const amount = PHANTOM_ECLIPSE.damage + (wasHexed ? PHANTOM_ECLIPSE.hexDetonationDamage : 0);
+    damageEnemy(state, enemy, amount, direction, false, 18);
+    if (!enemy.dead) {
+      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? PHANTOM_ECLIPSE.bossStun : PHANTOM_ECLIPSE.stun);
+      enemy.slow = Math.max(enemy.slow, PHANTOM_ECLIPSE.slowDuration);
+    }
+  });
+  addSkillEffect(state, 'phantomEclipse', player.x, player.lane, player.facing, 1.2, 0, true);
+  state.shake = 22;
+  floatText(state, player.x, groundY(player.lane) - 190, 'PHANTOM ECLIPSE!', '#e9d5ff');
+}
+
+function theoUltimateHit(state: GameState): void {
+  // Frame 7: the colossal fists land — initial heavy hit centered on the
+  // manifestation point. The frame-8 cataclysm shake/resonance and the
+  // frame-11 quake tick run from the effect in updateSkills.
+  const player = state.player;
+  const effect = state.effects.find((candidate) => candidate.kind === 'golemAwakening');
+  const originX = effect?.x ?? player.x;
+  const originLane = effect?.lane ?? player.lane;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85);
+    if (distance > GOLEM_AWAKENING.radius) return;
+    const direction = Math.sign(enemy.x - originX) || player.facing;
     damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
     if (!enemy.dead) {
       enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? GOLEM_AWAKENING.bossStun : GOLEM_AWAKENING.stun);
     }
   });
-  addSkillEffect(state, 'golemAwakening', player.x, player.lane, player.facing, 1.2, 0, true);
-  burst(state, player.x, groundY(player.lane) - 30, '#34d399', 36, 260);
-  burst(state, player.x, groundY(player.lane) - 30, '#a7f3d0', 22, 190);
-  state.shake = 22;
-  floatText(state, player.x, groundY(player.lane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
+  if (effect) effect.pulse = Math.max(effect.pulse, GOLEM_AWAKENING.firstHitFrame);
+  burst(state, originX, groundY(originLane) - 40, '#34d399', 24, 230);
+  state.shake = Math.max(state.shake, 8);
+  floatText(state, originX, groundY(originLane) - 190, 'COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
 }
 
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'vexa') {
+    vexaUltimateHit(state);
+    return;
+  }
   if (state.char === 'theo') {
     theoUltimateHit(state);
     return;
@@ -1062,24 +1188,91 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritFistBarrage') {
-    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.05, 0, true);
+    addSkillEffect(state, skill, player.x + player.facing * SPIRIT_FIST_BARRAGE.anchorOffset, player.lane, player.facing, SPIRIT_FIST_BARRAGE.duration);
     burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#34d399', 16, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Fist Barrage!', '#6ee7b7');
     return;
   }
+  if (skill === 'shadowBlink') {
+    // Vanish and blink forward through enemies; the start spot keeps a mocking
+    // decoy that taunts briefly, then detonates into hex mist.
+    const startX = player.x;
+    const startLane = player.lane;
+    const startFacing = player.facing;
+    spawnDecoy(state, startX, startLane, startFacing,
+      VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius, VEXA_DECOYS.blink.slowDuration);
+    player.x = clamp(player.x + player.facing * 230, 46, GAME_WIDTH - 46);
+    player.inv = Math.max(player.inv, 0.35);
+    const nearX = Math.min(startX, player.x);
+    const farX = Math.max(startX, player.x);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (enemy.x < nearX - 12 || enemy.x > farX + 12 || Math.abs(enemy.lane - startLane) >= 0.62) return;
+      damageEnemy(state, enemy, VEXA_SKILLS.shadowBlink.damage, startFacing, false, 6);
+      if (!enemy.dead) applyHex(state, enemy);
+    });
+    addSkillEffect(state, 'shadowBlink', startX, startLane, startFacing, 0.35, 0, true);
+    addSkillEffect(state, 'shadowBlink', player.x, player.lane, startFacing, 0.35, 0, true);
+    burst(state, player.x, groundY(player.lane) - 65, '#c084fc', 18, 180);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Shadow Blink!', '#e9d5ff');
+    return;
+  }
+  if (skill === 'crescentSweep') {
+    // Twin phantom crescents launch lane-offset and curve home across the lane.
+    [-CRESCENT_SWEEP.laneOffset, CRESCENT_SWEEP.laneOffset].forEach((laneOffset) => {
+      addSkillEffect(
+        state, 'crescentSweep', player.x + player.facing * 40,
+        clamp(player.lane + laneOffset, 0, 2), player.facing,
+        CRESCENT_SWEEP.duration, 0, false, [], VEXA_SKILLS.crescentSweep.damage, 12,
+      );
+    });
+    burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#c084fc', 16, 180);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Crescent Sweep!', '#e9d5ff');
+    return;
+  }
+  if (skill === 'hallOfMirrors') {
+    // Three mirage clones fan out around Vexa and detonate in sequence.
+    const offsets = [
+      { dx: -150, laneOffset: -1 },
+      { dx: 30, laneOffset: 0 },
+      { dx: 170, laneOffset: 1 },
+    ];
+    offsets.forEach((offset, index) => {
+      spawnDecoy(
+        state,
+        player.x + offset.dx * player.facing,
+        clamp(player.lane + offset.laneOffset, 0, 2),
+        player.facing,
+        VEXA_DECOYS.mirrors.duration + index * VEXA_DECOYS.mirrors.step,
+        VEXA_DECOYS.mirrors.damage,
+        VEXA_DECOYS.mirrors.radius,
+        VEXA_DECOYS.mirrors.slowDuration,
+      );
+    });
+    addSkillEffect(state, 'hallOfMirrors', player.x, player.lane, player.facing, 0.5, 0, true);
+    if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
+    // Grimm's Eclipse Howl empowers the freshly conjured decoys when off ICD.
+    triggerResonance(state);
+    burst(state, player.x, groundY(player.lane) - 70, '#c084fc', 24, 200);
+    floatText(state, player.x, groundY(player.lane) - 155, 'Hall of Mirrors!', '#e9d5ff');
+    return;
+  }
   if (skill === 'seismicCounter') {
-    // Brace: blocking a hit inside the window negates it and slams back (hurtPlayer).
+    // Brace: crossed Spirit-Fists loop (atlas frames 0-3) for the whole guard
+    // window; blocking a hit inside it negates it and jumps to the counter-slam (hurtPlayer).
     player.guardTimer = SEISMIC_COUNTER.guardWindow;
-    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.4, 0, true, [], 0);
+    addSkillEffect(state, skill, player.x, player.lane, player.facing, SEISMIC_COUNTER.guardWindow, 0, false, [], 0);
     floatText(state, player.x, groundY(player.lane) - 155, 'Seismic Counter · brace!', '#6ee7b7');
     return;
   }
   if (skill === 'earthAegis') {
-    player.aegisShield = EARTH_AEGIS.shield;
-    player.aegisTimer = EARTH_AEGIS.duration;
-    addSkillEffect(state, skill, player.x, player.lane, player.facing, 0.6, 0, true);
+    // Activation frames 0-3 play first; the shield itself goes live on frame 3
+    // (updateSkills), and Pebble's resonance follows on the frame-8 sync flash.
+    addSkillEffect(
+      state, skill, player.x, player.lane, player.facing,
+      EARTH_AEGIS.activationDelay + EARTH_AEGIS.duration + EARTH_AEGIS.expiryDuration, 0, false, [], 0,
+    );
     if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
-    triggerResonance(state);
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 20, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Earth-Spirit Aegis!', '#6ee7b7');
     return;
@@ -1137,22 +1330,145 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
+    } else if (effect.kind === 'hexBolt') {
+      effect.x += effect.facing * HEX_BOLT.speed * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx <= -HEX_BOLT.contactBehind || dx >= HEX_BOLT.contactAhead
+          || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
+        const firstHit = effect.hits.length === 0;
+        effect.hits.push(enemy.id);
+        damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
+        if (firstHit) {
+          state.player.energy = clamp(state.player.energy + HEX_BOLT.firstHitEnergy, 0, 100);
+          state.stats.shadowArtCharge += HEX_BOLT.firstHitEnergy;
+        }
+        if (!enemy.dead) applyHex(state, enemy);
+        burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 6, 110);
+      });
+    } else if (effect.kind === 'crescentSweep') {
+      effect.x += effect.facing * CRESCENT_SWEEP.speed * dt;
+      effect.lane += clamp(player.lane - effect.lane, -CRESCENT_SWEEP.curveSpeed * dt, CRESCENT_SWEEP.curveSpeed * dt);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx <= -56 || dx >= 76 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
+        effect.hits.push(enemy.id);
+        damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
+        if (!enemy.dead) {
+          applyHex(state, enemy);
+          // The sweep disrupts telegraphed attacks and staggers the cleave.
+          if (enemy.state === 'windup') {
+            enemy.state = 'recover';
+            enemy.timer = Math.max(enemy.timer, 0.45);
+          }
+          enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? 0.12 : 0.28);
+        }
+        burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 8, 140);
+      });
     } else if (effect.kind === 'spiritFistBarrage') {
-      // Theo plants his stance: the floating fists pummel a forward cone in
-      // rapid ticks and drive the wave back with every impact.
-      effect.x = player.x + effect.facing * 40;
+      // Phase-timed front cone (see SPIRIT_FIST_BARRAGE): the spectral fists
+      // anchor just ahead of Theo — facing locked at cast, riding with him as
+      // he moves — and only bite on their sheet beats. Frames 0-2 are pure
+      // startup, 3/5/7 are stagger ticks, frame 10 is the heavy finisher,
+      // and frames 12-15 are recovery with the hitbox off.
+      effect.x = player.x + effect.facing * SPIRIT_FIST_BARRAGE.anchorOffset;
       effect.lane = player.lane;
-      effect.facing = player.facing;
-      effect.pulse -= dt;
-      if (effect.pulse <= 0) {
-        effect.pulse = 0.15;
+      const frame = Math.min(15, Math.floor(effect.time * SPIRIT_FIST_BARRAGE.fps));
+      const inCone = (enemy: EnemyStateData, range: number): boolean => {
+        const dx = (enemy.x - player.x) * effect.facing;
+        return dx >= -SPIRIT_FIST_BARRAGE.backReach && dx <= range
+          && Math.abs(enemy.lane - effect.lane) < SPIRIT_FIST_BARRAGE.laneTolerance;
+      };
+      for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
+        if (SPIRIT_FIST_BARRAGE.tickFrames.some((tickFrame) => tickFrame === beat)) {
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead || !inCone(enemy, SPIRIT_FIST_BARRAGE.range)) return;
+            damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, SPIRIT_FIST_BARRAGE.tickKnockback);
+            if (!enemy.dead) {
+              enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SPIRIT_FIST_BARRAGE.bossStagger : SPIRIT_FIST_BARRAGE.stagger);
+            }
+          });
+        }
+        if (beat === SPIRIT_FIST_BARRAGE.finisherFrame && !effect.hit) {
+          effect.hit = true;
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead || !inCone(enemy, SPIRIT_FIST_BARRAGE.finisherRange)) return;
+            damageEnemy(state, enemy, SPIRIT_FIST_BARRAGE.finisherDamage, effect.facing, false, SPIRIT_FIST_BARRAGE.finisherKnockback);
+            if (!enemy.dead) {
+              enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SPIRIT_FIST_BARRAGE.bossFinisherStagger : SPIRIT_FIST_BARRAGE.finisherStagger);
+            }
+          });
+          burst(state, player.x + effect.facing * 150, groundY(effect.lane) - 60, '#34d399', 20, 230);
+          state.shake = Math.max(state.shake, 5);
+        }
+      }
+      effect.pulse = frame;
+    } else if (effect.kind === 'golemAwakening') {
+      const frame = Math.min(15, Math.floor(effect.time * GOLEM_AWAKENING.fps));
+      for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
+        if (beat === GOLEM_AWAKENING.quakeFrame) {
+          // Frame 8: emerald beam + gold burst — Pebble syncs, resonance fires, heavy shake.
+          if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 1.5);
+          triggerResonance(state);
+          burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 36, 260);
+          burst(state, effect.x, groundY(effect.lane) - 40, '#a7f3d0', 22, 190);
+          state.shake = 22;
+        }
+        if (beat === GOLEM_AWAKENING.quakeTickFrame) {
+          // Frame 11: the fissured earth vents one last jade-lightning tick.
+          state.enemies.forEach((enemy) => {
+            if (enemy.dead) return;
+            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+            if (distance > GOLEM_AWAKENING.radius) return;
+            const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+            damageEnemy(state, enemy, GOLEM_AWAKENING.quakeTickDamage, direction, false, 4);
+          });
+          burst(state, effect.x, groundY(effect.lane) - 35, '#34d399', 16, 200);
+          state.shake = Math.max(state.shake, 8);
+        }
+      }
+      effect.pulse = frame;
+    } else if (effect.kind === 'earthAegis') {
+      // The orb rides centered on Theo. Facing follows him so the frame-9
+      // deflect flash mirrors to his guard side — frozen during the flash at
+      // the absorbing attack's side, and once the break frames take over.
+      effect.x = player.x;
+      effect.lane = player.lane;
+      const phase = effect.damage ?? 0;
+      const deflecting = phase === 1 && effect.time - effect.pulse < EARTH_AEGIS.deflectDuration;
+      if (phase !== 2 && !deflecting) effect.facing = player.facing;
+      if (!effect.hit && effect.time >= EARTH_AEGIS.activationDelay) {
+        // Frame 3: the runic plates lock shut — shield (and Pebble resonance) goes live.
+        effect.hit = true;
+        player.aegisShield = EARTH_AEGIS.shield;
+        player.aegisTimer = EARTH_AEGIS.duration;
+        triggerResonance(state);
+      }
+    } else if (effect.kind === 'seismicCounter') {
+      if ((effect.damage ?? 0) === 0) {
+        // Guard brace: the crossed fists ride with Theo for the whole window
+        // (renderer loops atlas frames 0-3); expiring unblocked just fizzles.
+        effect.x = player.x;
+        effect.lane = player.lane;
+        effect.facing = player.facing;
+      } else if (!effect.hit && effect.time >= SEISMIC_COUNTER.slamDelay) {
+        // Counter-slam impact (atlas frame 8): stone spikes erupt forward of
+        // Theo in his lane and launch everything they catch.
+        effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx <= -30 || dx >= 235 || Math.abs(enemy.lane - effect.lane) >= 0.9) return;
-          damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 18);
-          burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 6, 130);
+          if (dx < -SEISMIC_COUNTER.backReach || dx > SEISMIC_COUNTER.forwardReach) return;
+          if (Math.abs(enemy.lane - effect.lane) >= SEISMIC_COUNTER.laneTolerance) return;
+          damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, effect.facing, false, 30);
+          if (!enemy.dead) {
+            enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
+          }
         });
+        burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 26, 220);
+        state.shake = Math.max(state.shake, 14);
       }
     } else if (effect.kind === 'pebbleStone') {
       // Pebble's tossed spirit-stone: spawns on assist frame 2, travels, then
@@ -1409,10 +1725,49 @@ function updateSkills(state: GameState, dt: number): void {
 
 
 
-/** Earth-Spirit Resonance: Pebble's S3/Ultimate sync (10s ICD) — micro-shield + energy. */
-function triggerResonance(state: GameState): void {
+/** Leave a taunting mirage decoy that detonates into hex mist when struck or expired. */
+function spawnDecoy(
+  state: GameState, x: number, lane: number, facing: number,
+  duration: number, damage: number, radius: number, slowDuration: number,
+): void {
+  state.decoys.push({
+    id: state.nextDecoyId++, x: clamp(x, 46, GAME_WIDTH - 46), lane: clamp(lane, 0, 2), facing,
+    timer: duration, maxTimer: duration, damage, radius, slowDuration, empowered: false,
+  });
+}
+
+function detonateDecoy(state: GameState, decoy: DecoyState): void {
+  state.decoys = state.decoys.filter((candidate) => candidate.id !== decoy.id);
+  addSkillEffect(state, 'hexMist', decoy.x, decoy.lane, decoy.facing, 0.45, 0, true);
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const distance = Math.hypot(enemy.x - decoy.x, (enemy.lane - decoy.lane) * 85);
+    if (distance > decoy.radius) return;
+    const direction = Math.sign(enemy.x - decoy.x) || decoy.facing;
+    damageEnemy(state, enemy, decoy.damage, direction, false, 14);
+    if (!enemy.dead) {
+      applyHex(state, enemy);
+      enemy.slow = Math.max(enemy.slow, decoy.slowDuration);
+    }
+  });
+  burst(state, decoy.x, groundY(decoy.lane) - 55, '#c084fc', 18, 190);
+  if (decoy.empowered) floatText(state, decoy.x, groundY(decoy.lane) - 150, 'Empowered mirage!', '#e9d5ff');
+}
+
+function updateDecoys(state: GameState, dt: number): void {
+  [...state.decoys].forEach((decoy) => {
+    decoy.timer -= dt;
+    if (decoy.timer <= 0) detonateDecoy(state, decoy);
+  });
+}
+
+/**
+ * Companion sync (10s ICD): Pebble's Earth-Spirit Resonance (micro-shield +
+ * energy, Theo) or Grimm's Eclipse Howl (empowers live decoys + energy, Vexa).
+ */
+function triggerResonance(state: GameState): boolean {
   const pet = state.pet;
-  if (!pet || pet.syncCd > 0) return;
+  if (!pet || pet.syncCd > 0) return false;
   const cfg = PET_CONFIGS[pet.id as PetId].sync;
   pet.syncCd = cfg.internalCooldownSec;
   const player = state.player;
@@ -1420,26 +1775,54 @@ function triggerResonance(state: GameState): void {
   player.aegisTimer = Math.max(player.aegisTimer, 3);
   player.energy = clamp(player.energy + cfg.bonusEnergy, 0, 100);
   state.stats.shadowArtCharge += cfg.bonusEnergy;
+  if (pet.id === 'grimm') {
+    // Eclipse Howl: lunar ring around Vexa; every live decoy empowers (+30% burst).
+    state.decoys.forEach((decoy) => {
+      if (!decoy.empowered) {
+        decoy.empowered = true;
+        decoy.damage = Math.round(decoy.damage * VEXA_DECOYS.empoweredMultiplier);
+      }
+    });
+    pet.syncTimer = Math.max(pet.syncTimer, 0.9);
+    addSkillEffect(state, 'eclipseHowl', player.x, player.lane, player.facing, 0.5, 0, true);
+    burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 18, 170);
+    floatText(state, player.x, groundY(player.lane) - 165, 'Eclipse Howl!', '#e9d5ff');
+    return true;
+  }
   burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
   floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+  // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
+  // active Aegis — scheduled right after the activation frames if still forming.
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  if (effect) {
+    effect.damage = 3;
+    effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+  }
+  return true;
+}
+
+/** Jump an active Aegis effect into its break/expiry frames (12-15) once. */
+function beginAegisBreak(state: GameState): void {
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  if (!effect) return;
+  effect.damage = 2;
+  effect.pulse = effect.time;
+  effect.duration = effect.time + EARTH_AEGIS.expiryDuration;
 }
 
 function triggerSeismicCounter(state: GameState): void {
   const player = state.player;
   player.guardTimer = 0;
-  state.enemies.forEach((enemy) => {
-    if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
-    if (distance > SEISMIC_COUNTER.radius) return;
-    const direction = Math.sign(enemy.x - player.x) || player.facing;
-    damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, direction, false, 30);
-    if (!enemy.dead) {
-      enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? SEISMIC_COUNTER.bossStun : SEISMIC_COUNTER.stun);
-    }
-  });
-  addSkillEffect(state, 'seismicCounter', player.x, player.lane, player.facing, 0.7, 0, true, [], THEO_SKILLS.seismicCounter.damage);
-  burst(state, player.x, groundY(player.lane) - 40, '#34d399', 26, 220);
-  state.shake = 14;
+  // Block landed: drop the looping brace and jump to the parry flash — the slam
+  // effect plays atlas frames 4-15, with damage at the frame-8 impact (updateSkills).
+  state.effects = state.effects.filter(
+    (effect) => !(effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0),
+  );
+  addSkillEffect(
+    state, 'seismicCounter',
+    player.x + player.facing * SEISMIC_COUNTER.slamOriginOffset, player.lane, player.facing,
+    SEISMIC_COUNTER.slamDuration, 0, false, [], THEO_SKILLS.seismicCounter.damage,
+  );
   floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
 }
 
@@ -1452,12 +1835,32 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     player.inv = Math.max(player.inv, 0.5);
     return;
   }
-  // Earth-Spirit Aegis: the stone-spirit armor drinks the hit before HP does.
-  if (state.char === 'theo' && player.aegisShield > 0) {
+  // Resonant shield pool (Theo's Aegis; Pebble's micro-shield on any bonded hero):
+  // the stone-spirit armor drinks the hit before HP does.
+  if (player.aegisShield > 0) {
     const absorbed = Math.min(player.aegisShield, amount);
     player.aegisShield -= absorbed;
     amount -= absorbed;
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 10, 140);
+    const aegisEffect = state.effects.find((effect) => effect.kind === 'earthAegis' && (effect.damage ?? 0) !== 2);
+    if (player.aegisShield <= 0) {
+      // Shield breaks: plates unlock and vent (frames 12-15), even on an exact absorb.
+      player.aegisShield = 0;
+      player.aegisTimer = 0;
+      if (aegisEffect) {
+        aegisEffect.damage = 2;
+        aegisEffect.pulse = aegisEffect.time;
+        aegisEffect.duration = aegisEffect.time + EARTH_AEGIS.expiryDuration;
+      }
+    } else if (aegisEffect) {
+      // Deflect flash (frames 9-11), mirrored toward the striking demon's side.
+      const attacker = state.enemies
+        .filter((enemy) => !enemy.dead)
+        .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85) - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
+      if (attacker) aegisEffect.facing = Math.sign(attacker.x - player.x) || player.facing;
+      aegisEffect.damage = 1;
+      aegisEffect.pulse = aegisEffect.time;
+    }
     if (amount <= 0) {
       floatText(state, player.x, groundY(player.lane) - 130, 'Aegis absorbs!', '#6ee7b7');
       return;
@@ -2876,6 +3279,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     staticStacks: 0,
     staticTimer: 0,
     threadTimer: 0,
+    hexTimer: 0,
     stun: 0,
     dead: false,
   };
@@ -2917,6 +3321,7 @@ export function spawnEnemy(state: GameState): EnemyStateData {
     enemy.bossTransition = 0;
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
+    enemy.bossStance = 'vanguard';
     enemy.speed = 52;
     if (isDemonGodTuned(state)) {
       enemy.hp = DEMON_GOD_STORY_HP;
@@ -2940,6 +3345,9 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.flameWheelCd = Math.max(0, player.flameWheelCd - dt);
   player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - dt);
   player.voltDashCd = Math.max(0, player.voltDashCd - dt);
+  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - dt);
+  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - dt);
+  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
   player.astralPierceCd = Math.max(0, player.astralPierceCd - dt);
@@ -2951,7 +3359,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.guardTimer = Math.max(0, player.guardTimer - dt);
   if (player.aegisTimer > 0) {
     player.aegisTimer = Math.max(0, player.aegisTimer - dt);
-    if (player.aegisTimer <= 0) player.aegisShield = 0;
+    if (player.aegisTimer <= 0 && player.aegisShield > 0) {
+      player.aegisShield = 0;
+      beginAegisBreak(state); // expiry frames 12-15 play once as the orb fades
+    }
   }
   player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);
@@ -3045,6 +3456,9 @@ function updateEnemies(state: GameState, dt: number): void {
     if ((enemy.earthMark ?? 0) > 0) {
       enemy.earthMark = Math.max(0, (enemy.earthMark ?? 0) - dt);
     }
+    if ((enemy.hexTimer ?? 0) > 0) {
+      enemy.hexTimer = Math.max(0, (enemy.hexTimer ?? 0) - dt);
+    }
 
     if (enemy.burn > 0) {
       enemy.burn -= dt;
@@ -3077,14 +3491,23 @@ function updateEnemies(state: GameState, dt: number): void {
       return;
     }
 
-    const dx = player.x - enemy.x;
+    // Mirage taunt: regular demons chase the nearest decoy in range instead of Vexa.
+    const decoy = enemy.kind === 'boss' ? undefined : state.decoys
+      .filter((candidate) => Math.hypot(candidate.x - enemy.x, (candidate.lane - enemy.lane) * 85) < VEXA_DECOYS.tauntRange)
+      .sort((a, b) => Math.hypot(a.x - enemy.x, (a.lane - enemy.lane) * 85) - Math.hypot(b.x - enemy.x, (b.lane - enemy.lane) * 85))[0];
+    const targetX = decoy ? decoy.x : player.x;
+    const targetLane = decoy ? decoy.lane : player.lane;
+    const dx = targetX - enemy.x;
     const distanceX = Math.abs(dx);
-    const laneDifference = player.lane - enemy.lane;
+    const laneDifference = targetLane - enemy.lane;
     if (enemy.state === 'windup') {
       enemy.timer -= dt;
       if (enemy.timer <= 0) {
         const reach = enemy.kind === 'boss' ? 96 : 64;
-        if (distanceX < reach && Math.abs(laneDifference) < 0.58) hurtPlayer(state, enemy.damage);
+        if (distanceX < reach && Math.abs(laneDifference) < 0.58) {
+          if (decoy) detonateDecoy(state, decoy); // struck: the mirage bursts in the attacker's face
+          else hurtPlayer(state, enemy.damage);
+        }
         enemy.state = 'recover';
         enemy.timer = 0.42;
       }
@@ -3251,11 +3674,31 @@ function updatePet(state: GameState, dt: number): void {
   pet.lane += clamp(player.lane - pet.lane, -3.2 * dt, 3.2 * dt);
 
   if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
-    const target = state.enemies
-      .filter((enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < cfg.assist.rangePx)
-      .sort((a, b) => Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85)
-        - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85))[0];
+    // Grimm prefers the nearest *hexed* demon; otherwise nearest overall.
+    const inRange = state.enemies.filter(
+      (enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < cfg.assist.rangePx,
+    );
+    const byDistance = (a: EnemyStateData, b: EnemyStateData) =>
+      Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85) - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85);
+    const hexed = cfg.assist.behavior === 'pounce' ? inRange.filter((enemy) => hasHex(enemy)).sort(byDistance)[0] : undefined;
+    const target = hexed ?? inRange.sort(byDistance)[0];
     if (target) {
+      if (cfg.assist.behavior === 'pounce') {
+        // Shadow Pounce: Grimm blinks onto the victim and rakes it — Shadow
+        // damage, a brief slow, and the Hex brand refreshed.
+        addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, 0.4, 0, true);
+        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
+        if (!target.dead) {
+          target.slow = Math.max(target.slow, 1.2);
+          applyHex(state, target, cfg.assist.debuffDurationSec);
+        }
+        pet.x = clamp(target.x - 46, 30, GAME_WIDTH - 30);
+        pet.lane = target.lane;
+        pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
+        pet.assistCd = cfg.assist.cooldownSec;
+        burst(state, target.x, groundY(target.lane) - 55, '#c084fc', 8, 140);
+        floatText(state, target.x, groundY(target.lane) - 130, 'Shadow Pounce!', '#e9d5ff');
+      } else {
       const facing = Math.sign(target.x - pet.x) || player.facing;
       const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
       const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
@@ -3265,6 +3708,7 @@ function updatePet(state: GameState, dt: number): void {
       pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
       pet.assistCd = cfg.assist.cooldownSec;
       burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
+      }
     } else {
       pet.assistCd = 0.35; // re-check shortly when prey wanders into range
     }
@@ -3311,6 +3755,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
 
   updatePlayer(state, step, input);
   updateSkills(state, step);
+  updateDecoys(state, step);
   updatePet(state, step);
   updateEnemies(state, step);
   updateBossHazards(state, step);

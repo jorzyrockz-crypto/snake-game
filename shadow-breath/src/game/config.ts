@@ -25,6 +25,7 @@ import type {
   LumiSkill,
   TheoSkill,
   TheoAtlasEffectKind,
+  VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
@@ -128,6 +129,26 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     skillDescription: 'Barrage · Counter · Aegis · Awakening',
     petId: 'pebble',
   },
+  vexa: {
+    id: 'vexa',
+    name: 'Vexa',
+    className: 'Mirage Trickster',
+    asset: 'vexa',
+    cellSize: 512,
+    atlasSize: 2048,
+    // High-mobility skirmisher: fragile-ish, fast (plus Grimm's +6% bonded
+    // speed), mid-range hex bolts. Ships with Grimm the shadow-cat pet.
+    hp: 98,
+    speed: 252,
+    damage: 15,
+    range: 205,
+    color: '#a855f7',
+    secondary: '#e9d5ff',
+    ultimate: 'Phantom Eclipse (Shadow Burst)',
+    description: 'A sly shadow-hex illusionist whose crescent staff, mirage decoys, and Grimm the shadow-cat misdirect the hunt.',
+    skillDescription: 'Blink · Sweep · Mirrors · Eclipse',
+    petId: 'grimm',
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -174,6 +195,19 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   lumi: {
     asset: 'lumi',
     file: 'lumi-spirit-weaver-spritesheet.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
+  vexa: {
+    asset: 'vexa',
+    // NOTE: the supplied sheet failed to load into the workspace (attachment
+    // storage limit) — drop the built atlas at this path to swap it in; the
+    // procedural fallback renders meanwhile. Rows: idle/run/attack/special.
+    file: 'vexa-mirage-trickster-spritesheet.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -307,7 +341,8 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
     cooldown: 5,
     castDuration: 0.45,
     hitAt: 0.08,
-    damage: 9,
+    // Per-tick flurry damage; the frame-10 finisher uses SPIRIT_FIST_BARRAGE.finisherDamage.
+    damage: 6,
   },
   seismicCounter: {
     name: 'Seismic Counter',
@@ -327,19 +362,133 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
 };
 
-/** Theo's S3 shield pool and lifetime (damage absorbed before HP). */
-export const EARTH_AEGIS = { shield: 45, duration: 6 } as const;
+export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
+  shadowBlink: {
+    name: 'Shadow Blink',
+    key: 'U / 1',
+    cooldown: 5,
+    castDuration: 0.35,
+    hitAt: 0.05,
+    damage: 8, // pass-through damage; the decoy detonation carries the rest
+  },
+  crescentSweep: {
+    name: 'Crescent Sweep',
+    key: 'I / 2',
+    cooldown: 6,
+    castDuration: 0.4,
+    hitAt: 0.1,
+    damage: 16,
+  },
+  hallOfMirrors: {
+    name: 'Hall of Mirrors',
+    key: 'O / 3',
+    cooldown: 10,
+    castDuration: 0.5,
+    hitAt: 0.15,
+    damage: 0, // the three decoys carry the damage (see VEXA_DECOYS)
+  },
+};
 
-/** Theo's S2 brace window: block a hit inside it to trigger the counter-slam. */
-export const SEISMIC_COUNTER = { guardWindow: 1.15, radius: 185, bossStun: 0.35, stun: 0.9 } as const;
+/** Vexa's Hex brand: hexed demons take +15% damage; Eclipse detonates the brand. */
+export const VEXA_HEX = {
+  duration: 4,
+  damageTakenMultiplier: 1.15,
+  /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
+  critChance: 0.08,
+  critMultiplier: 1.5,
+} as const;
 
-/** Theo's ultimate: Colossal Golem Awakening screen-shaking slam. */
-export const GOLEM_AWAKENING = { name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K', radius: 430, damage: 48, bossStun: 0.6, stun: 1.4 } as const;
+/** Crescent Hex Bolt travelling basics (piercing; first landed hit feeds energy). */
+export const HEX_BOLT = {
+  speed: 760,
+  duration: 0.42,
+  spawnOffset: 34,
+  contactAhead: 64,
+  contactBehind: 52,
+  firstHitEnergy: 6,
+} as const;
+
+/** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
+export const VEXA_DECOYS = {
+  tauntRange: 320,
+  dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
+  blink: { duration: 1.4, damage: 16, radius: 118, slowDuration: 1.5 },
+  mirrors: { duration: 2.4, step: 0.45, damage: 17, radius: 132, slowDuration: 2.5 },
+  /** Grimm's Eclipse Howl empowers live decoys (detonation damage ×1.3). */
+  empoweredMultiplier: 1.3,
+} as const;
+
+/** Twin curving phantom crescents (S2): they launch lane-offset and curve home. */
+export const CRESCENT_SWEEP = { speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4 } as const;
+
+/** Phantom Eclipse (ultimate): screen-wide ambush that detonates every active Hex. */
+export const PHANTOM_ECLIPSE = {
+  name: 'Phantom Eclipse (Shadow Burst)', key: 'E / K',
+  radius: 1600, damage: 26, hexDetonationDamage: 18, bossStun: 0.6, stun: 1.2, slowDuration: 2,
+} as const;
+
+/**
+ * Theo's S3 shield pool and lifetime (damage absorbed before HP), phased to
+ * the 4x4 sheet: activation frames 0-3 at 15fps (shield goes live on frame 3,
+ * activationDelay), the frames 4-7 orbit loop at 11fps while it holds, the
+ * frame-8 Pebble-resonance / frames 9-10 deflect flashes on sync or absorb,
+ * and frames 12-15 once when it breaks or expires. On the effect, `damage`
+ * is the phase code (0 active, 1 deflect, 2 expiry/break, 3 resonance) and
+ * `pulse` is the effect-local time that phase started.
+ */
+export const EARTH_AEGIS = {
+  shield: 45,
+  duration: 6,
+  activationFps: 15,
+  activationDelay: 0.2,
+  activationDuration: 0.267,
+  loopFps: 11,
+  resonanceDuration: 0.267,
+  deflectDuration: 0.2,
+  expiryDuration: 0.267,
+} as const;
+
+/** Theo's S2 brace window: block a hit inside it to trigger the counter-slam.
+ * Two-part move matching the sheet: the crossed-fist brace loops (frames 0-3)
+ * for guardWindow, a blocked hit jumps to the parry flash (frame 4), the fists
+ * dive for slamDelay, then stone spikes erupt (frame 8) forward of Theo.
+ * Reach is measured from the slam origin (player.x + facing*slamOriginOffset):
+ * enemies from backReach behind it to forwardReach ahead of it, inside
+ * laneTolerance of Theo's lane, take the hit. */
+export const SEISMIC_COUNTER = {
+  guardWindow: 1.15, slamDelay: 0.3, slamDuration: 0.95, slamOriginOffset: 120,
+  backReach: 190, forwardReach: 160, laneTolerance: 0.72, bossStun: 0.35, stun: 0.9,
+} as const;
+
+/**
+ * Theo's ultimate, phased to the 4x4 sheet at 15fps (16 frames, ~1.067s):
+ * frames 0-3 manifest (invulnerable), 4-6 meteor descent, frame 7 initial
+ * heavy hit, frames 8-10 cataclysm (shake + stun window), frame 11 lingering
+ * quake tick, frames 12-15 recovery with the hitbox off. The effect anchors
+ * anchorOffset ahead of Theo at cast, facing locked (art flips with facing).
+ */
+export const GOLEM_AWAKENING = {
+  name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K',
+  radius: 430, damage: 48, bossStun: 0.6, stun: 1.4,
+  fps: 15, duration: 1.067, invulnDuration: 0.267, anchorOffset: 60,
+  firstHitFrame: 7, quakeFrame: 8, quakeTickFrame: 11, quakeTickDamage: 8,
+} as const;
 
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
 export const PEBBLE_PET = {
   asset: 'pebblePet',
   file: 'theo-pebble-pet-atlas-v2.webp',
+  width: 2048,
+  height: 2048,
+  columns: 4,
+  rows: 4,
+  cellSize: 512,
+};
+
+/** Grimm the shadow-cat pet sheet (pending re-upload of the supplied art; procedural fallback meanwhile). */
+export const GRIMM_PET = {
+  asset: 'grimmPet',
+  file: 'vexa-grimm-pet-atlas.webp',
   width: 2048,
   height: 2048,
   columns: 4,
@@ -353,6 +502,7 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...ZEKO_SKILLS,
   ...LUMI_SKILLS,
   ...THEO_SKILLS,
+  ...VEXA_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -361,6 +511,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
   lumi: ['astralPierce', 'spiritBloomBarrage', 'faerieWard'],
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
+  vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -369,6 +520,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   zeko: 'Dagger Slash',
   lumi: 'Spirit Arrow',
   theo: 'Spirit-Fist Combo',
+  vexa: 'Crescent Hex Bolt',
 };
 
 export const SOLAR_INFERNO = {
@@ -398,6 +550,10 @@ export function isLumiSkill(skill: SkillId): skill is LumiSkill {
 
 export function isTheoSkill(skill: SkillId): skill is TheoSkill {
   return skill === 'spiritFistBarrage' || skill === 'seismicCounter' || skill === 'earthAegis';
+}
+
+export function isVexaSkill(skill: SkillId): skill is VexaSkill {
+  return skill === 'shadowBlink' || skill === 'crescentSweep' || skill === 'hallOfMirrors';
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
@@ -627,20 +783,47 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+/**
+ * Theo's S1 phase timing, tied to the 4x4 sheet at 17fps (16 frames, 0.941s):
+ * frames 0-2 startup (no hitbox), first tick on frame 3, flurry ticks on
+ * frames 3/5/7, heavy finisher on frame 10, frames 12-15 recovery (no hitbox).
+ * The cone anchors 40px in front of Theo (locked facing) and rides with him.
+ * Range/backReach are measured from Theo; laneTolerance is in lane units.
+ */
+export const SPIRIT_FIST_BARRAGE = {
+  duration: 0.941,
+  fps: 17,
+  anchorOffset: 40,
+  tickFrames: [3, 5, 7] as const,
+  tickDamage: 6,
+  finisherFrame: 10,
+  finisherDamage: 18,
+  range: 255,
+  finisherRange: 275,
+  backReach: 20,
+  laneTolerance: 0.9,
+  tickKnockback: 8,
+  finisherKnockback: 34,
+  stagger: 0.22,
+  bossStagger: 0.06,
+  finisherStagger: 0.35,
+  bossFinisherStagger: 0.12,
+} as const;
+
 export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefinition> = {
   spiritFistBarrage: {
     asset: 'theoBarrage',
-    file: 'theo-spirit-fist-barrage-atlas.webp',
+    file: 'theo-spirit-fist-barrage-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   seismicCounter: {
     asset: 'theoCounter',
-    file: 'theo-seismic-counter-atlas.webp',
+    file: 'theo-seismic-counter-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   earthAegis: {
     asset: 'theoAegis',
-    file: 'theo-earth-aegis-atlas.webp',
+    file: 'theo-earth-aegis-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   golemAwakening: {
