@@ -61,9 +61,9 @@ export function TitleScreen({ save, loading, progress, onNewGame, onContinue, on
           </div>
         ) : (
           <div className="title-actions">
-            <button className="title-primary" onClick={onNewGame}><span>01</span> NEW GAME <b>↗</b></button>
-            <button className="title-secondary" onClick={onContinue}><span>02</span> CONTINUE <small>LAST LOADOUT</small></button>
-            <button className="title-secondary" onClick={onSurvival}><span>03</span> ENDLESS SURVIVAL <b>∞</b></button>
+            <button className="title-primary" onClick={onNewGame}>NEW GAME</button>
+            <button className="title-secondary" onClick={onContinue}>CONTINUE</button>
+            <button className="title-secondary" onClick={onSurvival}>ENDLESS SURVIVAL</button>
           </div>
         )}
       </div>
