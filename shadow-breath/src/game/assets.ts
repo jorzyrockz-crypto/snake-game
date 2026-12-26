@@ -17,8 +17,18 @@ import {
 } from './config';
 import { PET_CONFIGS } from './pets';
 
+/** Cache-busting query tokens for art replaced in place at an existing filename. */
+const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
+  'boss-2-asura-atlas.webp': 'remodel1',
+  'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
+  'boss-4-demon-god-atlas.webp': 'remodel1',
+  'boss-6-arachnid-atlas.webp': 'remodel1',
+};
+
 export function assetUrl(file: string): string {
-  return `${import.meta.env.BASE_URL}resources/${file}`;
+  const version = ASSET_CACHE_BUST[file];
+  const suffix = version ? `?v=${version}` : '';
+  return `${import.meta.env.BASE_URL}resources/${file}${suffix}`;
 }
 
 export interface ImageDimensions {

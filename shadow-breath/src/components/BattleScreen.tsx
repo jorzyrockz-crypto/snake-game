@@ -236,51 +236,51 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
           <div className="overlay-card">
             <div className="overlay-kicker">Take a breath</div><div className="overlay-title">Paused</div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
-            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
+            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}>Main menu</button></div>
           </div>
         </div>
-        {/* Victory / defeat report lives in ResultsScreen (full-screen overlay below). */}
+        {/* Victory / defeat report and stage transitions live inside .canvas-shell so they stay visible in fullscreen. */}
+        {result && (
+          <ResultsScreen
+            char={char}
+            mode={mode}
+            stage={snapshot.stage}
+            victory={result.victory}
+            finalVictory={result.victory && mode === 'story' && snapshot.stage >= STORY_CHAPTERS}
+            stats={result.stats}
+            level={result.level}
+            maxHp={snapshot.maxHp}
+            xp={snapshot.xp}
+            nextXp={snapshot.nextXp}
+            stageGoal={stageGoal}
+            assets={assets}
+            onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+            onReplay={replayStage}
+          />
+        )}
+        {!result && snapshot.stageCleared && runtimeRef.current && (
+          <ResultsScreen
+            char={char}
+            mode={mode}
+            stage={snapshot.stage}
+            victory
+            finalVictory={false}
+            stats={runtimeRef.current.state.stats}
+            level={snapshot.level}
+            maxHp={snapshot.maxHp}
+            xp={snapshot.xp}
+            nextXp={snapshot.nextXp}
+            stageGoal={stageGoal}
+            assets={assets}
+            onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+            onReplay={replayStage}
+            onNextStage={nextStage}
+          />
+        )}
+        {pendingStage !== null && (
+          <StageLoadingScreen stage={pendingStage} mode={mode} char={char} assets={assets} onEnter={enterStage} />
+        )}
       </div>
-      {result && (
-        <ResultsScreen
-          char={char}
-          mode={mode}
-          stage={snapshot.stage}
-          victory={result.victory}
-          finalVictory={result.victory && mode === 'story' && snapshot.stage >= STORY_CHAPTERS}
-          stats={result.stats}
-          level={result.level}
-          maxHp={snapshot.maxHp}
-          xp={snapshot.xp}
-          nextXp={snapshot.nextXp}
-          stageGoal={stageGoal}
-          assets={assets}
-          onReturnCamp={onExit}
-          onReplay={replayStage}
-        />
-      )}
-      {!result && snapshot.stageCleared && runtimeRef.current && (
-        <ResultsScreen
-          char={char}
-          mode={mode}
-          stage={snapshot.stage}
-          victory
-          finalVictory={false}
-          stats={runtimeRef.current.state.stats}
-          level={snapshot.level}
-          maxHp={snapshot.maxHp}
-          xp={snapshot.xp}
-          nextXp={snapshot.nextXp}
-          stageGoal={stageGoal}
-          assets={assets}
-          onReturnCamp={onExit}
-          onReplay={replayStage}
-          onNextStage={nextStage}
-        />
-      )}
-      {pendingStage !== null && (
-        <StageLoadingScreen stage={pendingStage} mode={mode} char={char} assets={assets} onEnter={enterStage} />
-      )}
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
         <div className="status-text"><strong>J</strong> {basicName}{HERO_SKILL_IDS[char].map((skill) => <span key={skill}> · <strong>{SKILL_DEFINITIONS[skill].key}</strong> {SKILL_DEFINITIONS[skill].name}</span>)} · <strong>E / K</strong> {ultimateName}</div>
         <div className="keyboard-help"><span><b>A D</b> move</span><span><b>W S</b> lane</span><span><b>Space</b> jump</span><span><b>J</b> {basicName}</span><span><b>L</b> heavy</span>{HERO_SKILL_IDS[char].map((skill) => <span key={skill}><b>{SKILL_DEFINITIONS[skill].key}</b> {SKILL_DEFINITIONS[skill].name}</span>)}<span><b>E / K</b> {ultimateName}</span><span><b>Shift</b> dash</span></div>
