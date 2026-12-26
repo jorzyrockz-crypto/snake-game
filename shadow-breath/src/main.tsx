@@ -7,6 +7,7 @@ import './touch-controls.css';
 import './styles/hero-spotlight.css';
 import './styles/editorial-settings.css';
 import './styles/editorial-results.css';
+import './styles/editorial-stage-loading.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');

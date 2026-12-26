@@ -1,0 +1,468 @@
+/* ── Frameless Editorial Stage Loading Screen ──────────────────────────────
+ * Matches DESIGN.md: deep atmospheric backdrop veil, hairline-flanked kicker,
+ * Georgia serif titles, monochrome SVG threat glyph, live monospace keycaps,
+ * and 3px silhouette progress track with travelling spark tip.
+ */
+
+.stage-loading.sload-editorial {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: #03060c;
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.sload-bg {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.58) saturate(0.88);
+  animation: sloadKenBurns 14s ease-out both;
+}
+
+.sload-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 10%, color-mix(in srgb, var(--stage-accent, #fde68a) 16%, transparent), transparent 64%),
+    radial-gradient(ellipse 52% 46% at 18% 70%, rgba(141, 231, 255, 0.08), transparent 62%),
+    linear-gradient(180deg, rgba(3, 6, 12, 0.8) 0%, rgba(3, 6, 12, 0.44) 44%, rgba(3, 6, 12, 0.84) 78%, rgba(2, 4, 9, 0.96) 100%);
+}
+
+.sload-inner {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  width: min(1140px, 100%);
+  margin: 0 auto;
+  padding: clamp(14px, 2.8vh, 30px) clamp(16px, 3.4vw, 40px) clamp(14px, 2.6vh, 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, 1.4vh, 16px);
+}
+
+/* Header */
+.sload-head {
+  text-align: center;
+  animation: sloadRise 0.42s ease-out both;
+}
+
+.sload-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--stage-accent, #fde68a);
+}
+
+.sload-kicker::before,
+.sload-kicker::after {
+  content: "";
+  width: clamp(24px, 5vw, 56px);
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--stage-accent, #fde68a));
+}
+
+.sload-kicker::after {
+  background: linear-gradient(90deg, var(--stage-accent, #fde68a), transparent);
+}
+
+.sload-title {
+  margin: 6px 0 3px;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(30px, 5.2vh, 56px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  text-shadow: 0 10px 34px rgba(0, 0, 0, 0.78);
+}
+
+.sload-subtitle {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(12.5px, 1.7vh, 15.5px);
+  color: rgba(226, 232, 240, 0.84);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+/* Hunter vs. Boss Duel */
+.sload-versus {
+  width: min(980px, 100%);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: clamp(8px, 2vw, 24px);
+}
+
+.sload-figure {
+  position: relative;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: sloadRise 0.5s ease-out both;
+}
+
+.sload-role-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.sload-role-hunter {
+  color: #8de7ff;
+}
+
+.sload-role-hunter::before {
+  content: "";
+  width: 22px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, #8de7ff);
+}
+
+.sload-role-boss {
+  color: var(--stage-accent, #fda4af);
+}
+
+.sload-role-boss::after {
+  content: "";
+  width: 22px;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--stage-accent, #fda4af), transparent);
+}
+
+.sload-hunter-canvas {
+  display: block;
+  width: clamp(132px, 26vh, 250px);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+
+.sload-boss-canvas {
+  display: block;
+  width: clamp(148px, 30vh, 286px);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.72));
+}
+
+.sload-name {
+  margin-top: 2px;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(18px, 2.8vh, 27px);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85);
+}
+
+.sload-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(141, 231, 255, 0.86);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.sload-threat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--stage-accent, #fde68a);
+}
+
+.sload-threat-icon {
+  flex-shrink: 0;
+}
+
+/* Editorial VS slash */
+.sload-vs {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 clamp(8px, 1.8vw, 22px) clamp(26px, 5vh, 52px);
+}
+
+.sload-slash {
+  position: absolute;
+  width: 1.5px;
+  height: clamp(110px, 22vh, 190px);
+  transform: rotate(22deg);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(253, 230, 138, 0.75) 38%,
+    rgba(141, 231, 255, 0.88) 54%,
+    transparent
+  );
+  box-shadow: 0 0 12px rgba(141, 231, 255, 0.45);
+  pointer-events: none;
+}
+
+.sload-vs-word {
+  position: relative;
+  z-index: 1;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(28px, 4.6vh, 48px);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fde68a;
+  text-shadow: 0 0 22px rgba(246, 213, 138, 0.5), 0 4px 14px rgba(0, 0, 0, 0.85);
+}
+
+/* Frameless Demons Ahead Strip */
+.sload-ahead {
+  width: min(820px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 8px 0 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  animation: sloadRise 0.45s 0.2s ease-out both;
+}
+
+.sload-ahead-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.72);
+}
+
+.sload-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+}
+
+.sload-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.86);
+}
+
+.sload-chip canvas {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+}
+
+/* Bottom Live Tip + 3px Silhouette Track */
+.sload-bottom {
+  width: min(680px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.sload-tip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(12px, 1.55vh, 14px);
+  color: rgba(226, 232, 240, 0.86);
+  animation: sloadRise 0.3s ease-out both;
+}
+
+.sload-tip-label {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #8de7ff;
+}
+
+.sload-tip-text strong {
+  color: #fde68a;
+  font-weight: 600;
+}
+
+.sload-keycap {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.sload-bar-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+}
+
+.sload-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: visible;
+}
+
+.sload-track-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(141, 231, 255, 0.6), #8de7ff 55%, var(--stage-accent, #fde68a));
+  box-shadow: 0 0 10px rgba(141, 231, 255, 0.45);
+  transition: width 140ms ease-out;
+}
+
+.sload-track-spark {
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fffbeb;
+  box-shadow: 0 0 10px var(--stage-accent, #fde68a), 0 0 16px #8de7ff;
+  transform: translateY(-50%);
+}
+
+.sload-percent {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(241, 245, 249, 0.9);
+}
+
+.sload-status {
+  min-height: 18px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.78);
+}
+
+.sload-ready-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fde68a;
+  padding-bottom: 2px;
+  border-bottom: 1.5px solid rgba(253, 230, 138, 0.65);
+  text-shadow: 0 0 14px rgba(246, 213, 138, 0.45);
+}
+
+@keyframes sloadKenBurns {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+@keyframes sloadRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .sload-versus {
+    gap: 4px;
+  }
+
+  .sload-hunter-canvas {
+    width: clamp(104px, 28vw, 150px);
+  }
+
+  .sload-boss-canvas {
+    width: clamp(118px, 32vw, 170px);
+  }
+
+  .sload-ahead {
+    gap: 6px 12px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .sload-inner {
+    padding: 8px 20px 10px;
+    gap: 4px;
+  }
+
+  .sload-title {
+    font-size: clamp(22px, 5.5vh, 32px);
+    margin: 2px 0;
+  }
+
+  .sload-hunter-canvas {
+    width: clamp(96px, 24vh, 130px);
+  }
+
+  .sload-boss-canvas {
+    width: clamp(108px, 28vh, 146px);
+  }
+
+  .sload-ahead {
+    padding: 4px 0;
+  }
+
+  .sload-chip canvas {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sload-bg,
+  .sload-head,
+  .sload-figure,
+  .sload-ahead,
+  .sload-tip {
+    animation: none !important;
+  }
+}

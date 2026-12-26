@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#184cc0a",
+    "version": "#f1c8347",
     "date": "Dec 26, 2026",
     "tag": "AUDIO",
-    "title": "Add Back to Home link, fluid Home/Loading sc…",
+    "title": "Editorial UI overhaul, Stage Selector, flyin…",
     "highlights": [
+      "Editorial UI overhaul, Stage Selector, flying Victory stars, Pause & Graphics settings",
       "Add Back to Home link, fluid Home/Loading scaling, 2-tier loader, custom keybinds, audio mixer, louder BGM, auto-generated Updates card & 30 unique skill SFX",
       "Full-screen spotlight hero select, interactive skill preview, minions & dynamic 5-scene BGM",
-      "Add title screen and ambient music",
-      "Add 36 boss-clan minion & skill VFX sprite atlases (Sets 1-3)"
+      "Add title screen and ambient music"
     ]
   },
   {
