@@ -34,6 +34,7 @@ import {
   VEXA_DECOYS,
   CRESCENT_SWEEP,
   PHANTOM_ECLIPSE,
+  ECLIPSE_HOWL,
   isTheoSkill,
   isVexaSkill,
   isLumiSkill,
@@ -172,6 +173,8 @@ export function createGameState(char: CharacterId, mode: GameMode): GameState {
       aegisTimer: 0,
       arrowCd: 0,
       starlightTimer: 0,
+      critBonusTimer: 0,
+      hexSpeedTimer: 0,
       momentum: 0,
       momentumTimer: 0,
       basicAttackCount: 0,
@@ -522,10 +525,13 @@ export function damageEnemy(
   if ((enemy.hexTimer ?? 0) > 0 && amount > 0) {
     finalAmount *= VEXA_HEX.damageTakenMultiplier;
   }
-  // Nightstalker's Guile (Grimm passive): Vexa's landed damage can crit.
+  // Nightstalker's Guile (Grimm passive): Vexa's landed damage can crit, and
+  // Eclipse Howl fattens those crits by +20% while its surge is up.
   let crit = false;
   if (state.char === 'vexa' && amount > 0 && Math.random() < VEXA_HEX.critChance) {
-    finalAmount *= VEXA_HEX.critMultiplier;
+    const critMultiplier = VEXA_HEX.critMultiplier
+      + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0);
+    finalAmount *= critMultiplier;
     crit = true;
   }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
@@ -574,9 +580,28 @@ export function hasHex(enemy: EnemyStateData): boolean {
   return (enemy.hexTimer ?? 0) > 0;
 }
 
-export function applyHex(state: GameState, enemy: EnemyStateData, duration: number = VEXA_HEX.duration): void {
+/**
+ * Brand or refresh Hex. Every application adds a stack (capped at maxStacks)
+ * and restarts the 4s brand; Phantom Eclipse spends those stacks as bonus
+ * damage. Returns the stack count after the application.
+ */
+export function applyHex(state: GameState, enemy: EnemyStateData, duration: number = VEXA_HEX.duration): number {
   void state;
-  if (!enemy.dead) enemy.hexTimer = duration;
+  if (enemy.dead) return enemy.hexStacks ?? 0;
+  // A fresh brand (or one whose stacks were just spent) starts at 1; refresh
+  // adds a stack up to the cap.
+  const current = (enemy.hexTimer ?? 0) > 0 ? (enemy.hexStacks ?? 0) : 0;
+  enemy.hexTimer = duration;
+  enemy.hexStacks = Math.min(VEXA_HEX.maxStacks, current + 1);
+  return enemy.hexStacks;
+}
+
+/** Spend Hex stacks (Phantom Eclipse / Eclipse Howl detonations). Returns the stacks consumed. */
+export function consumeHexStacks(state: GameState, enemy: EnemyStateData): number {
+  void state;
+  const stacks = enemy.hexStacks ?? (hasHex(enemy) ? 1 : 0);
+  enemy.hexStacks = 0;
+  return stacks;
 }
 
 export function applySpiritThread(state: GameState, enemy: EnemyStateData): void {
@@ -942,16 +967,20 @@ function vexaUltimateHit(state: GameState): void {
   const pet = state.pet;
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
   // Eclipse Howl first: live decoys empower, then the eclipse detonates them.
-  triggerResonance(state);
+  triggerResonance(state, 'ultimate');
   [...state.decoys].forEach((decoy) => detonateDecoy(state, decoy));
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    // Screen-wide ambush: every active Hex detonates, then the eclipse cleaves.
-    const wasHexed = hasHex(enemy);
-    if (wasHexed) enemy.hexTimer = 0;
+    // Screen-wide ambush: every Hex mark detonates for +30% per stack consumed,
+    // then the eclipse cleaves whatever survives.
+    const stacks = hasHex(enemy) ? consumeHexStacks(state, enemy) : 0;
+    enemy.hexTimer = 0;
     const direction = Math.sign(enemy.x - player.x) || player.facing;
-    const amount = PHANTOM_ECLIPSE.damage + (wasHexed ? PHANTOM_ECLIPSE.hexDetonationDamage : 0);
-    damageEnemy(state, enemy, amount, direction, false, 18);
+    const amount = PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * stacks);
+    damageEnemy(state, enemy, Math.round(amount), direction, false, 18);
+    if (stacks > 0) {
+      floatText(state, enemy.x, groundY(enemy.lane) - 105, `HEX ×${stacks}!`, '#e9d5ff');
+    }
     if (!enemy.dead) {
       enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? PHANTOM_ECLIPSE.bossStun : PHANTOM_ECLIPSE.stun);
       enemy.slow = Math.max(enemy.slow, PHANTOM_ECLIPSE.slowDuration);
@@ -1200,7 +1229,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const startLane = player.lane;
     const startFacing = player.facing;
     spawnDecoy(state, startX, startLane, startFacing,
-      VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius, VEXA_DECOYS.blink.slowDuration);
+      VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
+      VEXA_DECOYS.blink.slowDuration, true);
     player.x = clamp(player.x + player.facing * 230, 46, GAME_WIDTH - 46);
     player.inv = Math.max(player.inv, 0.35);
     const nearX = Math.min(startX, player.x);
@@ -1211,8 +1241,9 @@ function triggerSkill(state: GameState, skill: SkillId): void {
       damageEnemy(state, enemy, VEXA_SKILLS.shadowBlink.damage, startFacing, false, 6);
       if (!enemy.dead) applyHex(state, enemy);
     });
-    addSkillEffect(state, 'shadowBlink', startX, startLane, startFacing, 0.35, 0, true);
-    addSkillEffect(state, 'shadowBlink', player.x, player.lane, startFacing, 0.35, 0, true);
+    // The supplied sheet runs swirl -> streak -> dash blur -> mirage -> fade.
+    addSkillEffect(state, 'shadowBlink', startX, startLane, startFacing, 0.8, 0, true);
+    addSkillEffect(state, 'shadowBlink', player.x, player.lane, startFacing, 0.8, 0, true);
     burst(state, player.x, groundY(player.lane) - 65, '#c084fc', 18, 180);
     floatText(state, player.x, groundY(player.lane) - 155, 'Shadow Blink!', '#e9d5ff');
     return;
@@ -1249,7 +1280,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
         VEXA_DECOYS.mirrors.slowDuration,
       );
     });
-    addSkillEffect(state, 'hallOfMirrors', player.x, player.lane, player.facing, 0.5, 0, true);
+    addSkillEffect(state, 'hallOfMirrors', player.x, player.lane, player.facing, 1.0, 0, true);
     if (state.pet) state.pet.syncTimer = Math.max(state.pet.syncTimer, 0.9);
     // Grimm's Eclipse Howl empowers the freshly conjured decoys when off ICD.
     triggerResonance(state);
@@ -1356,6 +1387,9 @@ function updateSkills(state: GameState, dt: number): void {
         if (dx <= -56 || dx >= 76 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
+        // Each blade that bites feeds Grimm's Auto-Sync gauge.
+        state.player.energy = clamp(state.player.energy + CRESCENT_SWEEP.energyPerBlade, 0, 100);
+        state.stats.shadowArtCharge += CRESCENT_SWEEP.energyPerBlade;
         if (!enemy.dead) {
           applyHex(state, enemy);
           // The sweep disrupts telegraphed attacks and staggers the cleave.
@@ -1729,10 +1763,11 @@ function updateSkills(state: GameState, dt: number): void {
 function spawnDecoy(
   state: GameState, x: number, lane: number, facing: number,
   duration: number, damage: number, radius: number, slowDuration: number,
+  blinds = false,
 ): void {
   state.decoys.push({
     id: state.nextDecoyId++, x: clamp(x, 46, GAME_WIDTH - 46), lane: clamp(lane, 0, 2), facing,
-    timer: duration, maxTimer: duration, damage, radius, slowDuration, empowered: false,
+    timer: duration, maxTimer: duration, damage, radius, slowDuration, empowered: false, blinds,
   });
 }
 
@@ -1748,6 +1783,10 @@ function detonateDecoy(state: GameState, decoy: DecoyState): void {
     if (!enemy.dead) {
       applyHex(state, enemy);
       enemy.slow = Math.max(enemy.slow, decoy.slowDuration);
+      // Shadow Blink's mirage shatters into blinding hex mist (regular demons).
+      if (decoy.blinds && enemy.kind !== 'boss') {
+        enemy.blindTimer = Math.max(enemy.blindTimer ?? 0, VEXA_HEX.blindDuration);
+      }
     }
   });
   burst(state, decoy.x, groundY(decoy.lane) - 55, '#c084fc', 18, 190);
@@ -1764,8 +1803,10 @@ function updateDecoys(state: GameState, dt: number): void {
 /**
  * Companion sync (10s ICD): Pebble's Earth-Spirit Resonance (micro-shield +
  * energy, Theo) or Grimm's Eclipse Howl (empowers live decoys + energy, Vexa).
+ * `trigger` decides which half of the Howl fires: the S3 cast detonates nearby
+ * Hex and surges Vexa's crits, the ultimate adds the post-eclipse speed surge.
  */
-function triggerResonance(state: GameState): boolean {
+function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): boolean {
   const pet = state.pet;
   if (!pet || pet.syncCd > 0) return false;
   const cfg = PET_CONFIGS[pet.id as PetId].sync;
@@ -1787,6 +1828,25 @@ function triggerResonance(state: GameState): boolean {
     addSkillEffect(state, 'eclipseHowl', player.x, player.lane, player.facing, 0.5, 0, true);
     burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 18, 170);
     floatText(state, player.x, groundY(player.lane) - 165, 'Eclipse Howl!', '#e9d5ff');
+    if (trigger === 's3') {
+      // Howl detonates the marks it catches (a slice per stack) and Vexa's
+      // crits hit +20% harder for the surge.
+      player.critBonusTimer = Math.max(player.critBonusTimer, ECLIPSE_HOWL.critBuffDuration);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || !hasHex(enemy)) return;
+        if (Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) > ECLIPSE_HOWL.radius) return;
+        const stacks = consumeHexStacks(state, enemy);
+        damageEnemy(state, enemy, Math.round(CHARACTERS[state.char].damage * ECLIPSE_HOWL.hexDetonationPct * stacks),
+          Math.sign(enemy.x - player.x) || player.facing, false, 6);
+        if (!enemy.dead) {
+          applyHex(state, enemy); // the brand survives the howl
+          enemy.slow = Math.max(enemy.slow, 1.5);
+        }
+      });
+    } else {
+      // The eclipse's aftermath leaves Vexa surging with Grimm's energy.
+      player.hexSpeedTimer = Math.max(player.hexSpeedTimer, PHANTOM_ECLIPSE.speedBuffDuration);
+    }
     return true;
   }
   burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
@@ -3366,6 +3426,9 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   }
   player.arrowCd = Math.max(0, player.arrowCd - dt);
   player.starlightTimer = Math.max(0, player.starlightTimer - dt);
+  // Grimm's Eclipse Howl crit surge and Phantom Eclipse's movement surge.
+  player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
+  player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -3388,7 +3451,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const stormActive = state.effects.some((effect) => effect.kind === 'blizzardTempest');
   const momentumMultiplier = state.char === 'zeko' ? 1 + player.momentum * 0.04 : 1;
   const starlightMultiplier = player.starlightTimer > 0 ? 1.25 : 1;
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * starlightMultiplier;
+  const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * starlightMultiplier * hexSurgeMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -3458,6 +3522,10 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if ((enemy.hexTimer ?? 0) > 0) {
       enemy.hexTimer = Math.max(0, (enemy.hexTimer ?? 0) - dt);
+      if (enemy.hexTimer <= 0) enemy.hexStacks = 0;
+    }
+    if ((enemy.blindTimer ?? 0) > 0) {
+      enemy.blindTimer = Math.max(0, (enemy.blindTimer ?? 0) - dt);
     }
 
     if (enemy.burn > 0) {
@@ -3506,7 +3574,9 @@ function updateEnemies(state: GameState, dt: number): void {
         const reach = enemy.kind === 'boss' ? 96 : 64;
         if (distanceX < reach && Math.abs(laneDifference) < 0.58) {
           if (decoy) detonateDecoy(state, decoy); // struck: the mirage bursts in the attacker's face
-          else hurtPlayer(state, enemy.damage);
+          else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
+            floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
+          } else hurtPlayer(state, enemy.damage);
         }
         enemy.state = 'recover';
         enemy.timer = 0.42;

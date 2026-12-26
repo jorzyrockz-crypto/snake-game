@@ -1,11 +1,11 @@
 # Shadow Breath — Agent Handover
 
 Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **155/155 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Tests: **162/162 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
-- **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)**.
+- **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)** — Vexa now has her witch sheet, Grimm's familiar sheet and all four skill atlases in place.
 - **4 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04). Don't change this without the user asking.
 - PRs #4–#12 already merged to `main` (#12 = Theo S1–S4 redesigns, Vexa + Grimm, this handover). Vexa's witch sheet and Grimm's familiar sheet are now **built and shipped** — see §3A.
 - `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
@@ -35,13 +35,21 @@ Both sheets finally landed (`/tmp/arena-coding-uploads/`, 2048² 8-bit RGBA, rea
 - **Still procedural:** Vexa's skill/decoy VFX (no skill atlases supplied) and `drawVexaFallback`/`drawGrimmFallback` (load-failure paths, kept).
 - `vexa.test.ts` now pins the shipped filenames/dimensions/row maps and Grimm's `anim` block.
 
+### A2. ✅ Vexa skill atlases + spec pass — DONE (2026-12-26)
+The user supplied four 2048² 4×4 skill sheets plus a full S1–S4 design spec. Both are in:
+- Atlases built with the §6 pipeline → `vexa-shadow-blink-atlas.webp` (2.58 MB), `vexa-crescent-sweep-atlas.webp` (2.32 MB), `vexa-hall-of-mirrors-atlas.webp` (3.34 MB), `vexa-phantom-eclipse-atlas.webp` (3.76 MB). Registered as `VEXA_SKILL_ATLASES` (kinds: `shadowBlink`, `crescentSweep`, `hallOfMirrors`, `phantomEclipse`), spread into `SKILL_ATLASES` — the count is now **26**, and `AtlasSkillEffectKind` gained `VexaAtlasEffectKind`. Effects play the full 16-frame sheet in reading order over 0.8s / 0.85s / 1.0s / 1.2s respectively.
+- Spec mechanics implemented: cooldowns **6 / 4.5 / 11**; **Hex stacks** (1–3, `hexStacks`, refresh on every application, zeroed when the brand lapses); **blind** (`blindTimer`, S1 decoy burst only, 40% miss for 2.5s, bosses immune); **S2 per-blade energy** (+2 each, `CRESCENT_SWEEP.energyPerBlade`); **S3 mirrors** taunt 2.5s and cascade at 0.22s steps; **Eclipse Howl** split by trigger — S3 detonates Hex inside its 150px ring and grants +20% crit damage for 5s (`player.critBonusTimer`), the ultimate grants +15% movement for 5s (`player.hexSpeedTimer`); **Phantom Eclipse** = 26 × (1 + 0.3 × stacks consumed), 2.0s stun (0.8 boss), the brand is cleared before the hit so stacks are the only multiplier.
+- Balance note: the spec gave no numbers beyond cooldowns, so mirrors went 17→20 damage, blink decoy 1.4→1.5s, and the ult's flat +18 hex detonation was replaced by the per-stack formula. Tune freely if the user plays it.
+- **Still procedural:** Crescent Hex Bolt, decoy hex mist, Howl ring, Grimm's pounce.
+- `vexa.test.ts` grew to 23 tests (stacks cap/lapse, blind + boss immunity, per-blade energy, Howl detonation/crit surge, per-stack ult burst, speed surge).
+
 ### B. Theo S4 atlas v2 swap (also waiting on re-upload)
 S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:
 - Build `theo-golem-awakening-atlas-v2.webp`, point `SKILL_ATLASES.golemAwakening.file` at it (in `config.ts`).
 - Feather the baked floor strips on Row 3 (frames 8/9/11) and clip Row 2 top-left speed trails (frames 4–6) — same vertical-fade technique used for S2 frames 8–15 (`46d7c89`).
 - S4 timing spec (already implemented, don't regress): 15fps over 1.067s; effect spawns on press anchored 60px ahead of Theo (clamped 60..GAME_WIDTH−60, facing locked); frames 0–3 manifest = invulnerable; 4–6 descent no contact; frame 7 heavy hit (48 dmg, stun); frame 8 cataclysm (Pebble sync, resonance, shake 22); frame 11 quake tick (8 dmg); 12–15 hitbox-off tail.
 
-### C. Nothing else is half-done (Vexa art aside, §3A is closed).
+### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 
 ## 4. The game at a glance

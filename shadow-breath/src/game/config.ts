@@ -25,6 +25,7 @@ import type {
   LumiSkill,
   TheoSkill,
   TheoAtlasEffectKind,
+  VexaAtlasEffectKind,
   VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
@@ -367,7 +368,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   shadowBlink: {
     name: 'Shadow Blink',
     key: 'U / 1',
-    cooldown: 5,
+    cooldown: 6,
     castDuration: 0.35,
     hitAt: 0.05,
     damage: 8, // pass-through damage; the decoy detonation carries the rest
@@ -375,7 +376,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   crescentSweep: {
     name: 'Crescent Sweep',
     key: 'I / 2',
-    cooldown: 6,
+    cooldown: 4.5,
     castDuration: 0.4,
     hitAt: 0.1,
     damage: 16,
@@ -383,17 +384,27 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   hallOfMirrors: {
     name: 'Hall of Mirrors',
     key: 'O / 3',
-    cooldown: 10,
+    cooldown: 11,
     castDuration: 0.5,
     hitAt: 0.15,
     damage: 0, // the three decoys carry the damage (see VEXA_DECOYS)
   },
 };
 
-/** Vexa's Hex brand: hexed demons take +15% damage; Eclipse detonates the brand. */
+/**
+ * Vexa's Hex brand: hexed demons take +15% damage. Every application adds a
+ * stack (max 3) and refreshes the 4s brand; Phantom Eclipse spends the stacks
+ * for bonus damage. Shadow Blink's decoy detonation also blinds.
+ */
 export const VEXA_HEX = {
   duration: 4,
   damageTakenMultiplier: 1.15,
+  maxStacks: 3,
+  /** S1 decoy burst: blinded demons miss this often, for this long. */
+  blindDuration: 2.5,
+  blindMissChance: 0.4,
+  /** Phantom Eclipse: bonus damage per Hex stack consumed (fraction of its hit). */
+  stackDetonationBonusPct: 0.3,
   /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
   critChance: 0.08,
   critMultiplier: 1.5,
@@ -412,20 +423,44 @@ export const HEX_BOLT = {
 /** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
 export const VEXA_DECOYS = {
   tauntRange: 320,
+  /** Mirage Step decoy left by a plain dash (no blind). */
   dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
-  blink: { duration: 1.4, damage: 16, radius: 118, slowDuration: 1.5 },
-  mirrors: { duration: 2.4, step: 0.45, damage: 17, radius: 132, slowDuration: 2.5 },
+  /** Shadow Blink decoy: taunts for 1.5s, then bursts into blinding hex mist. */
+  blink: { duration: 1.5, damage: 16, radius: 118, slowDuration: 1.5 },
+  /**
+   * Hall of Mirrors: the three clones taunt for 2.5s, then shatter in a rapid
+   * left -> centre -> right cascade (`step` between detonations).
+   */
+  mirrors: { duration: 2.5, step: 0.22, damage: 20, radius: 132, slowDuration: 2.5 },
   /** Grimm's Eclipse Howl empowers live decoys (detonation damage ×1.3). */
   empoweredMultiplier: 1.3,
 } as const;
 
-/** Twin curving phantom crescents (S2): they launch lane-offset and curve home. */
-export const CRESCENT_SWEEP = { speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4 } as const;
+/**
+ * Twin curving phantom crescents (S2): they launch lane-offset and curve home,
+ * Hexing (+1 stack) and disrupting whatever they clip. Every blade that
+ * connects feeds Grimm's Auto-Sync gauge (+2 Energy), so a clean double-blade
+ * sweep is worth +4.
+ */
+export const CRESCENT_SWEEP = {
+  speed: 520, duration: 0.85, laneOffset: 0.5, curveSpeed: 1.4, energyPerBlade: 2,
+} as const;
 
 /** Phantom Eclipse (ultimate): screen-wide ambush that detonates every active Hex. */
 export const PHANTOM_ECLIPSE = {
   name: 'Phantom Eclipse (Shadow Burst)', key: 'E / K',
-  radius: 1600, damage: 26, hexDetonationDamage: 18, bossStun: 0.6, stun: 1.2, slowDuration: 2,
+  radius: 1600, damage: 26, bossStun: 0.8, stun: 2, slowDuration: 2,
+  /** Grimm's Eclipse energy surge: +15% movement for 5s after the ultimate. */
+  speedBuffPct: 0.15, speedBuffDuration: 5,
+} as const;
+
+/**
+ * Grimm's Eclipse Howl (auto-sync on Hall of Mirrors or the ultimate): the
+ * lunar ring detonates every live Hex within `radius` for a slice of Vexa's
+ * damage per stack, and its caster-side crit surge lasts `critBuffDuration`.
+ */
+export const ECLIPSE_HOWL = {
+  radius: 150, critDamageBonusPct: 0.2, critBuffDuration: 5, hexDetonationPct: 0.3,
 } as const;
 
 /**
@@ -834,12 +869,37 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+/** Vexa's four supplied skill sheets (2048², 4×4, cell 512, 16-frame sequences). */
+export const VEXA_SKILL_ATLASES: Record<VexaAtlasEffectKind, EffectAtlasDefinition> = {
+  shadowBlink: {
+    asset: 'vexaBlink',
+    file: 'vexa-shadow-blink-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  crescentSweep: {
+    asset: 'vexaSweep',
+    file: 'vexa-crescent-sweep-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  hallOfMirrors: {
+    asset: 'vexaMirrors',
+    file: 'vexa-hall-of-mirrors-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  phantomEclipse: {
+    asset: 'vexaEclipse',
+    file: 'vexa-phantom-eclipse-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,
   ...REN_SKILL_ATLASES,
   ...ZEKO_SKILL_ATLASES,
   ...LUMI_SKILL_ATLASES,
   ...THEO_SKILL_ATLASES,
+  ...VEXA_SKILL_ATLASES,
 };
 
 export const SAMURAI_BOSS_SKILLS: Record<SamuraiBossAttackKind, {

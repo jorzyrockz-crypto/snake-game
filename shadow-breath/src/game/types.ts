@@ -74,10 +74,12 @@ export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' |
 export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot';
 /** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's spiritBloom remains procedural. */
 export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind;
+/** Vexa's four supplied skill sheets; her bolts, hex mist, howl and pounce stay procedural. */
+export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind;
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
-/** Vexa's kit is fully procedural (no supplied VFX atlas yet): bolts, crescents, hex mist, eclipse. */
-export type VexaEffectKind = VexaSkill | 'phantomEclipse' | 'hexBolt' | 'hexMist' | 'eclipseHowl' | 'grimmPounce';
+/** Procedural Vexa effects: Crescent Hex Bolt, decoy hex mist, Eclipse Howl ring, Grimm's pounce. */
+export type VexaEffectKind = VexaAtlasEffectKind | 'hexBolt' | 'hexMist' | 'eclipseHowl' | 'grimmPounce';
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
@@ -259,6 +261,10 @@ export interface PlayerState {
   arrowCd: number;
   /** Lumi's Astral Pierce starlight trail: bonus movement while this timer runs. */
   starlightTimer: number;
+  /** Eclipse Howl (Grimm sync on S3): Vexa's crits bite harder while this runs. */
+  critBonusTimer: number;
+  /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
+  hexSpeedTimer: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
@@ -308,6 +314,10 @@ export interface EnemyStateData {
   earthMark?: number;
   /** Vexa's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */
   hexTimer?: number;
+  /** Hex stacks (1-3): every application adds one, Phantom Eclipse spends them for bonus damage. */
+  hexStacks?: number;
+  /** Hex blind (S1 decoy burst): remaining seconds in which this demon's strikes can miss. */
+  blindTimer?: number;
   stun?: number;
   dead: boolean;
 }
@@ -411,6 +421,8 @@ export interface DecoyState {
   radius: number;
   slowDuration: number;
   empowered: boolean;
+  /** Shadow Blink's decoy bursts into blinding hex mist; the others only Hex. */
+  blinds: boolean;
 }
 
 export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';
