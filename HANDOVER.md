@@ -1,23 +1,23 @@
 # Shadow Breath — Agent Handover
 
-Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **174/174 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Last updated: 2026-12-26 (Cebu). Branch: `arena/6cb02f10-snake-game` (`main` PR #14 `ceb4371` merged in; Boss 5/SB_B05 commits on top). Latest code commits: `1014c71` + `d064b6a`.
+Tests: **186/186 passing**. Build: clean (`index-By8r_WkO.js`). Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
 - **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)** — Vexa now has her witch sheet, Grimm's familiar sheet and all four skill atlases in place.
-- **4 bosses** across Story stages; Boss Story HP ramp is **450 → 480 → 520 → 600** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04). Don't change this without the user asking.
-- PRs #4–#12 already merged to `main` (#12 = Theo S1–S4 redesigns, Vexa + Grimm, this handover). Vexa's witch sheet and Grimm's familiar sheet are now **built and shipped** — see §3A.
+- **5 bosses** across Story stages; Boss Story HP is the SB_B05 recalibrated flat band **600 / 650 / 650 / 600 / 700** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04 / Kitsune B05). Don't change this without the user asking. Stage 6 remains the Overlord placeholder final.
+- PRs #4–#14 already merged to `main` (#14 = generated Vexa/Theo/Lumi art passes). Vexa's witch sheet, Grimm's familiar sheet, all skill atlases, Theo golem v2, and Lumi's rebuilt kit are **built and shipped** — see §3A–§3F. Boss 5 Kitsune mechanics are on this branch; its art files do not exist yet (§3C2).
 - `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
-- Recent commits (newest first): `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
+- Recent commits (newest first): `ceb4371` PR #14 merge (generated hero/pet VFX art + Lumi retune) · `1014c71` SB_B05 recalibration · `d064b6a` Boss 5 Kitsune mechanics · `1ead07b` Victory animations · `0b0201e` hero-card check marks (PR #13) · `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
 
 ## 2. How to run things
 
-All game code lives in `shadow-breath/`. `node_modules` is already installed.
+All game code lives in `shadow-breath/`. In this sandbox `node_modules` is present; in a fresh sandbox run `npm install` first (§1).
 
 ```bash
 cd shadow-breath
-npx vitest run          # full suite (155 tests, ~2s)
+npx vitest run          # full suite (186 tests, ~2s)
 npm run build           # tsc + vite → dist/
 npx tsc --noEmit --skipLibCheck   # typecheck only
 ```
@@ -96,8 +96,16 @@ The user asked whether Lumi's skills sit too high. They did: her four sheets bak
 - Method to reuse for the next sheet: per-frame alpha bottom (`alpha > 12`) ÷ 512, take the median, then solve `atlasY = 60 - frac*size` (= −15px target with the renderer's 75px lift). Never trust the cell bottom for generated VFX sheets.
 - Suite still **174/174**; `tsc` and `npm run build` clean.
 
-### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
-Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
+### C2. ⏳ Boss 5 Kitsune art swap — PENDING (no assets generated yet; procedural fallback live)
+Kitsune's sprite sheet (`boss 5.webp`, black-background sheet — needs flood-fill matte removal from the corners, NOT brightness keying; see §6) and shrine backdrop (`boss 5 backdrop.jpeg`) both failed to land (storage limit). Mechanics shipped fully procedural, and **no replacement Boss 5 art has been generated yet**. The two expected files are currently ABSENT from `shadow-breath/public/resources/` (Bosses 1–4 assets are present): `boss-5-kitsune-atlas.webp` and `boss-5-kitsune-shrine-backdrop.webp`. When the user re-uploads smaller (≤2048px, <~3MB) OR asks for generated replacements:
+- **Atlas:** side-facing nine-tailed Kitsune, consistent character/costume/tails across a 4×4 sheet on a pure black background (no text/labels). Build → `public/resources/boss-5-kitsune-atlas.webp` (2048², cell 512; rows idle/glide-dash/thrust/cast — already wired in `BOSS_ATLASES.kitsune`). Remove the black matte with connected flood-fill from the corners/edges only (never brightness-keying), feather the silhouette edges, keep real alpha + premultiplied resize, and QC sample frames over magenta/green before shipping.
+- **Backdrop:** Moonlit Kitsune Shrine, 1920×1080 wide side view; dark blue/teal night palette, full moon, torii/shrine silhouettes, paper lanterns, drifting spirit wisps; keep the center play lane readable/empty — no characters, text, or UI. Save → `public/resources/boss-5-kitsune-shrine-backdrop.webp` (already wired in `BACKGROUNDS.kitsuneShrine`).
+- After either file lands: verify it exists with `ls`/`file` + exact dimensions (the preview returns 200/index.html for missing resources, so the loader's dimension check is the real guard), then run tests + build, restart the preview, curl-verify the new bundle, and commit (including tracked `dist/` churn if the build changes).
+- Kitsune kit summary (SB_B05 recalibrated): fastest boss (speed 88, evasive flank-blink when crowded, **punish dash** whenever the player is caught mid-attack, 700 HP). Soul wisps are REAL homing hazards (hover 0.5s, then steer with turn-rate limit — `speed`/`turn`/`vx`/`vlane` on BossHazard, updated in `updateBossHazards`); Requiem edge spirits stay static chains. Clones converge at `KITSUNE_CLONE_OFFSET`=135. P1: Spirit-Mist Dash (glide-through + far-flank reappear), Five-Fold Phantom Thrust (crescent + 5-blade fan, jumpable), Fox-Fire Spire (2 staggered jumpable pillars). P2 (<50%, banner 'Nine-Tailed Mirage'): Mirage Clone Ambush (2 clone slashes, real strikes last w/ crimson burst), Soul-Wisp Barrage (6 wisps, 3 staggered pairs, homing), Ult Moonlit Kitsune Requiem at ≤25% HP once (edge spirit surges + center pillar + ring). Constants: `KITSUNE_BOSS_SKILLS` in config.ts; logic mirrors DemonGod patterns in simulation.ts; tests in `kitsune.test.ts`.
+- Lumi merge note: PR #14's phased Spirit Bloom (14fps frames 2/4/5 ticks, frame 6 bloom, frame 8 detonation) is retained, with the SB_B05 lane-pressure widening applied to every phase (`hypot(dx, laneDiff*62) < 175`, renderer size 350).
+
+### C3. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
+Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. Boss 5 mechanics are shipped; only its art (§3C2) is pending. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 
 ## 4. The game at a glance
 
@@ -140,7 +148,7 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 - `src/components/HUD.tsx` — per-hero ternaries: `ultimateFor`, `energyLabel`, `ultimateEffect`, `basicHint`, energy tooltip. Skill icons/cooldowns map generically via `HERO_SKILL_IDS`.
 - `src/components/TouchControls.tsx` — per-hero action lists (`theoActions`, `vexaActions`, ...) + `visibleActions` ternary. **A missing branch here silently gives the new hero another hero's buttons.**
 - `src/components/CharacterCard.tsx` — kicker text ternary. `MainMenu.tsx` and `MobileHUD.tsx` are generic over `CHARACTERS` — nothing needed.
-- Tests: `src/game/{simulation,lumi,zeko,theo,vexa}.test.ts`. `simulation.test.ts` pins `Object.keys(SKILL_ATLASES)` length to **22** (18 hero + 4 Theo VFX) — update if you add atlas-backed effects. Roster-list assertions in `lumi.test.ts`/`zeko.test.ts` enumerate hero ids — update when adding a hero. Follow `vexa.test.ts`/`theo.test.ts` helper patterns (`setup()`, `addEnemy()`, `step()`); pin `Math.random` when crits/jitter could flake a test.
+- Tests: `src/game/{simulation,lumi,zeko,theo,vexa,kitsune}.test.ts` (`kitsune.test.ts` pins the Stage-5 filenames, 700 HP, homing wisps, punish dash, clone offset, and jumpable fan/spire hazards). `simulation.test.ts` pins `Object.keys(SKILL_ATLASES)` length to **24** — update if you add atlas-backed effects. Roster-list assertions in `lumi.test.ts`/`zeko.test.ts` enumerate hero ids — update when adding a hero. Follow `vexa.test.ts`/`theo.test.ts`/`kitsune.test.ts` helper patterns (`setup()`, `addEnemy()`, `step()`); pin `Math.random` when crits/jitter could flake a test.
 
 ## 6. Hard-won lessons (read before touching art or input)
 
@@ -153,12 +161,12 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 
 ## 7. Git / PR state
 
-- Current session branch `arena/824f7e09-snake-game` (fast-forwarded to `main` @ `06d56e6`); bed the Vexa/Grimm art build into it and push to `origin/arena/824f7e09-snake-game`. Open a PR when the user asks.
-- Session rule: work **only** on the current branch; never switch/create branches. Previous session branch `arena/6cb02f10-snake-game` is fully merged (PR #12) and can be ignored.
-- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP ramp 450→480→520→600; generated-art atlases from real alpha only.
+- Branch `arena/6cb02f10-snake-game`; `main` PR #14 (`ceb4371`) merged into this branch for the Boss 5 PR (conflicts resolved in `simulation.ts`/`renderer.ts`/`HANDOVER.md`/`dist/index.html`; merged suite 186/186).
+- Session rule: work **only** on this branch; commit + `git push origin arena/6cb02f10-snake-game`. Never switch/create branches.
+- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP = SB_B05 flat band **600/650/650/600/700** (don't change without asking); generated/supplied art atlases from real alpha only; Boss 5 art files do not exist yet (§3C2).
 
 ## 8. Suggested first moves for the next agent
 
-1. If the user re-uploads art → do §3B (verify files exist first with `ls`/`find`!), run tests+build, restart preview, commit.
-2. If the user just wants to playtest Vexa → preview is the deliverable; ask about balance feel (numbers in §4 are all first guesses).
-3. If a new hero/skill is requested → clone the Vexa pattern end-to-end (types → config → pets if bonded → simulation → renderer → HUD/TouchControls/runtime ternaries → `vexa.test.ts`-style tests incl. input mapping), then full suite + build + preview verify.
+1. If the user asks about Boss 5 art → §3C2: no `boss-5-*` files exist yet. Generate or receive the 4×4 Kitsune atlas + 1920×1080 shrine backdrop to the specs there, verify dimensions, then tests + build + preview verify + commit.
+2. If the user just wants to playtest Vexa → preview is the deliverable; ask about balance feel (spec numbers in §3A2 are tuned, not gospel).
+3. If a new hero/skill (or Boss 6 Arachnid) is requested → clone the relevant pattern end-to-end (types → config → pets if bonded → simulation → renderer → HUD/TouchControls/runtime ternaries → `vexa.test.ts`/`kitsune.test.ts`-style tests incl. input mapping), then full suite + build + preview verify.

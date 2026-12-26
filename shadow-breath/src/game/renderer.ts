@@ -34,6 +34,9 @@ import {
   DEMON_GOD_BOSS_ATLASES,
   DEMON_GOD_BOSS_SIZE,
   DEMON_GOD_BOSS_SKILLS,
+  KITSUNE_BOSS_SIZE,
+  KITSUNE_CLONE_OFFSET,
+  KITSUNE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
@@ -56,6 +59,7 @@ import type {
   GameState,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
+  KitsuneBossAttackKind,
   DragonOniBossAttackKind,
   BossAttackKind,
   SamuraiBossAttackKind,
@@ -778,7 +782,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                               : effect.kind === 'lumiArrowCast' ? 150
                                 : effect.kind === 'lumiArrowHit' ? 180
                                   : effect.kind === 'lumiArrowFade' ? 140
-                                    : effect.kind === 'spiritBloomBarrage' ? 330
+                                    : effect.kind === 'spiritBloomBarrage' ? 350
                                       : effect.kind === 'spiritLattice' ? 300
                                         : effect.kind === 'faerieWard' ? 340
                                           : effect.kind === 'celestialSoulWeaver' ? 620
@@ -921,7 +925,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? DEMON_GOD_BOSS_ATLASES[placement.kind as DemonGodBossAttackKind];
+    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+  if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
@@ -1664,10 +1669,23 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   const y = groundY(lane);
   const local = hazard.time - hazard.delay;
   if (local < 0) {
+    if (hazard.kind === 'soulWisp') {
+      // Homing wisps hang mid-air, swelling, before they curve after the hunter.
+      const wy = y - 52;
+      const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
+      const grad = ctx.createRadialGradient(hazard.x, wy, 1, hazard.x, wy, hazard.radius * swell);
+      grad.addColorStop(0, 'rgba(255,255,255,.95)');
+      grad.addColorStop(0.5, 'rgba(103,232,249,.8)');
+      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     const pulse = 0.5 + Math.sin(hazard.time * 18) * 0.5;
     ctx.save();
     ctx.globalAlpha = 0.35 + pulse * 0.35;
     ctx.strokeStyle = (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') ? '#fb923c'
+      : (hazard.kind === 'foxFirePillar' || hazard.kind === 'phantomThrust') ? '#7dd3fc'
       : (hazard.kind === 'eclipseBolt' || hazard.kind === 'abyssalVortex' || hazard.kind === 'obsidianSpike' || hazard.kind === 'dragonMaw' || hazard.kind === 'shadowWave') ? '#c084fc'
       : (hazard.kind === 'bloodBolt' || hazard.kind === 'bloodCrystal' || hazard.kind === 'abyssRift' || hazard.kind === 'bloodWave') ? '#f43f5e' : '#fb7185';
     ctx.lineWidth = 3;
@@ -1787,6 +1805,79 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       const sx = hazard.x - hazard.radius + (hazard.radius * 2 * (i + 0.5)) / steps;
       ctx.beginPath(); ctx.arc(sx, y - 10 - (i % 4) * 4 - progress * 10, 2.5, 0, Math.PI * 2); ctx.fill();
     }
+  } else if (hazard.kind === 'foxFirePillar') {
+    const height = 185 * (1 - progress * 0.2);
+    const flame = ctx.createLinearGradient(0, y, 0, y - height);
+    flame.addColorStop(0, 'rgba(240,249,255,.95)');
+    flame.addColorStop(0.35, 'rgba(103,232,249,.92)');
+    flame.addColorStop(0.75, 'rgba(139,92,246,.75)');
+    flame.addColorStop(1, 'rgba(139,92,246,0)');
+    ctx.globalAlpha = 1 - progress * 0.45;
+    ctx.fillStyle = flame;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(hazard.x - hazard.radius * 0.75, y);
+    ctx.lineTo(hazard.x - hazard.radius * 0.4, y - height * 0.5);
+    ctx.lineTo(hazard.x - hazard.radius * 0.12, y - height * 0.8);
+    ctx.lineTo(hazard.x + Math.sin(progress * 14 + hazard.x) * 12, y - height);
+    ctx.lineTo(hazard.x + hazard.radius * 0.38, y - height * 0.6);
+    ctx.lineTo(hazard.x + hazard.radius * 0.75, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(186,230,253,.8)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius * (0.5 + progress * 0.5), 10 + progress * 8, 0, 0, Math.PI * 2); ctx.stroke();
+  } else if (hazard.kind === 'phantomThrust') {
+    ctx.globalAlpha = 1 - progress * 0.4;
+    ctx.translate(hazard.x, y - 62);
+    ctx.scale(hazard.facing ?? 1, 1);
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 12;
+    const grad = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
+    grad.addColorStop(0, 'rgba(125,211,252,0)');
+    grad.addColorStop(0.45, 'rgba(125,211,252,.75)');
+    grad.addColorStop(1, 'rgba(240,249,255,.95)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-hazard.radius * 1.05, 0);
+    ctx.quadraticCurveTo(0, -hazard.radius * 0.34, hazard.radius * 1.35, 0);
+    ctx.quadraticCurveTo(0, hazard.radius * 0.34, -hazard.radius * 1.05, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-hazard.radius * 0.7, 0); ctx.lineTo(hazard.radius * 1.2, 0); ctx.stroke();
+  } else if (hazard.kind === 'soulWisp') {
+    ctx.globalAlpha = 1 - progress * 0.3;
+    if (hazard.vx) {
+      for (let g = 1; g <= 2; g += 1) {
+        ctx.globalAlpha = (1 - progress * 0.3) * (0.32 - g * 0.12);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath();
+        ctx.arc(-hazard.vx * 0.07 * g, -(hazard.vlane ?? 0) * 85 * 0.07 * g, hazard.radius * (0.82 - g * 0.22), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1 - progress * 0.3;
+    }
+    const flicker = 1 + Math.sin(hazard.time * 16 + hazard.x) * 0.12;
+    ctx.translate(hazard.x, y - 52);
+    ctx.scale(flicker, flicker);
+    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.15);
+    halo.addColorStop(0, 'rgba(255,255,255,.98)');
+    halo.addColorStop(0.35, 'rgba(186,230,253,.9)');
+    halo.addColorStop(0.7, 'rgba(56,189,248,.55)');
+    halo.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(125,211,252,.85)';
+    ctx.beginPath();
+    ctx.moveTo(0, -hazard.radius * 0.95);
+    ctx.quadraticCurveTo(hazard.radius * 0.42, -hazard.radius * 0.2, 0, hazard.radius * 0.55);
+    ctx.quadraticCurveTo(-hazard.radius * 0.42, -hazard.radius * 0.2, 0, -hazard.radius * 0.95);
+    ctx.fill();
   } else if (hazard.kind === 'bladeWave') {
     const height = 128 * (1 - progress * 0.3);
     ctx.globalAlpha = 1 - progress * 0.5;
@@ -2771,12 +2862,15 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
 }
 
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod') && enemy.bossAttack);
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
   const isAsura = boss.bossId === 'inferno';
   const isDragonOni = boss.bossId === 'dragononi';
   const isDemonGod = boss.bossId === 'demongod';
-  const name = isDemonGod
+  const isKitsune = boss.bossId === 'kitsune';
+  const name = isKitsune
+    ? KITSUNE_BOSS_SKILLS[boss.bossAttack.kind as KitsuneBossAttackKind].name
+    : isDemonGod
     ? DEMON_GOD_BOSS_SKILLS[boss.bossAttack.kind as DemonGodBossAttackKind].name
     : isDragonOni
     ? DRAGON_ONI_BOSS_SKILLS[boss.bossAttack.kind as DragonOniBossAttackKind].name
@@ -2789,6 +2883,7 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
   ctx.fillStyle = boss.bossPhase === 2 ? (isAsura ? '#ffd9a8' : '#d8b4fe') : '#fecdd3';
   if (isDragonOni) ctx.fillStyle = boss.bossPhase === 2 ? '#e9d5ff' : '#f5d0fe';
   if (isDemonGod) ctx.fillStyle = boss.bossPhase === 2 ? '#fecdd3' : '#ffe4e6';
+  if (isKitsune) ctx.fillStyle = boss.bossPhase === 2 ? '#bae6fd' : '#e0f2fe';
   ctx.fillText(name.toUpperCase(), GAME_WIDTH / 2, 126);
   const hints: Partial<Record<BossAttackKind, string>> = {
     corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
@@ -2811,11 +2906,17 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
     crimsonBarrage: 'WEAVE BETWEEN THE BOLTS · WATCH THE BLINK',
     abyssRiftSnare: 'DASH OUT OF THE RIFT · MIND THE CLEAVE',
     bloodEclipseCataclysm: 'SPRINT TO THE EDGES · JUMP THE SHOCKWAVE',
+    spiritMistDash: 'DASH OPPOSITE HER GLIDE · HEAVY: PARRY THE PASS',
+    phantomThrust: 'JUMP THE FAN · DASH BEHIND HER',
+    foxFireSpire: 'LEAP THE FLAME PILLARS · PUNISH THE PLUNGE',
+    mirageAmbush: 'THE REAL ONE STRIKES LAST · CRIMSON TIPS',
+    wispBarrage: 'SPRINT IN A WIDE ARC · WEAVE THE PAIRS',
+    kitsuneRequiem: 'WEAVE THE SPIRITS · FLEE THE CENTER BLAST',
   };
   const hint = hints[boss.bossAttack.kind];
   if (hint) {
     ctx.font = '11px system-ui';
-    ctx.fillStyle = isDemonGod ? '#ffe4e6' : isDragonOni ? '#f3e8ff' : isAsura ? '#ffedd5' : '#e9d5ff';
+    ctx.fillStyle = isKitsune ? '#e0f2fe' : isDemonGod ? '#ffe4e6' : isDragonOni ? '#f3e8ff' : isAsura ? '#ffedd5' : '#e9d5ff';
     ctx.fillText(hint, GAME_WIDTH / 2, 145);
   }
   ctx.restore();
@@ -2876,6 +2977,138 @@ function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: 
   ctx.restore();
 }
 
+/** Procedural nine-tailed Kitsune (used until the supplied sheet lands): flame tails, fox mask, naginata. */
+function drawKitsuneFallback(
+  ctx: CanvasRenderingContext2D, size: number, facing: number, elapsed: number, enraged: boolean, flash = false,
+): void {
+  ctx.save();
+  ctx.scale(facing, 1);
+  const hipY = -size * 0.42;
+  const tailColors = ['#38bdf8', '#60a5fa', '#818cf8', '#a78bfa', '#c084fc', '#a78bfa', '#818cf8', '#60a5fa', '#38bdf8'];
+  for (let i = 0; i < 9; i += 1) {
+    const spread = (i - 4) / 4;
+    const sway = Math.sin(elapsed * 2.2 + i * 0.7) * size * 0.03;
+    const len = size * (0.62 - Math.abs(spread) * 0.12) * (enraged ? 1.06 : 1);
+    const tipX = -size * 0.18 - len * 0.75 + sway;
+    const tipY = hipY - size * 0.34 + spread * size * 0.3 + Math.abs(spread) * size * 0.12;
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = flash ? '#ffffff' : tailColors[i];
+    ctx.shadowColor = '#7dd3fc';
+    ctx.shadowBlur = enraged ? 14 : 7;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.04, hipY + size * 0.05);
+    ctx.quadraticCurveTo(tipX * 0.55, hipY - size * 0.16 + spread * size * 0.1, tipX, tipY);
+    ctx.quadraticCurveTo(tipX * 0.5, hipY + size * 0.08 + spread * size * 0.06, -size * 0.04, hipY + size * 0.05);
+    ctx.closePath();
+    ctx.fill();
+    if (enraged && !flash) {
+      const cr = size * 0.09;
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#f43f5e';
+      ctx.beginPath();
+      ctx.ellipse(tipX, tipY, cr, cr * 0.55, spread * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Shrine robe: white outer robe, maroon front panel, gold sash.
+  ctx.fillStyle = flash ? '#ffffff' : '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.16, -size * 0.68);
+  ctx.lineTo(size * 0.15, -size * 0.68);
+  ctx.lineTo(size * 0.26, -size * 0.1);
+  ctx.lineTo(-size * 0.27, -size * 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = flash ? '#ffffff' : '#7f1d1d';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.06, -size * 0.68);
+  ctx.lineTo(size * 0.08, -size * 0.68);
+  ctx.lineTo(size * 0.14, -size * 0.1);
+  ctx.lineTo(-size * 0.12, -size * 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = flash ? '#ffffff' : '#f6d58a';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-size * 0.17, -size * 0.46); ctx.lineTo(size * 0.17, -size * 0.46); ctx.stroke();
+  // Head: white hair mass, fox mask with crimson markings, horn nubs.
+  ctx.fillStyle = flash ? '#ffffff' : '#e2e8f0';
+  ctx.beginPath(); ctx.arc(0, -size * 0.76, size * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-size * 0.13, -size * 0.66, size * 0.05, size * 0.16, 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(size * 0.13, -size * 0.66, size * 0.05, size * 0.16, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = flash ? '#ffffff' : '#fef3f2';
+  ctx.beginPath(); ctx.ellipse(size * 0.02, -size * 0.75, size * 0.1, size * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  if (!flash) {
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(size * 0.06, -size * 0.84); ctx.lineTo(size * 0.1, -size * 0.76); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-size * 0.02, -size * 0.7); ctx.lineTo(size * 0.04, -size * 0.66); ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.moveTo(-size * 0.09, -size * 0.78); ctx.lineTo(-size * 0.03, -size * 0.8); ctx.lineTo(-size * 0.06, -size * 0.71); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = flash ? '#ffffff' : '#f8fafc';
+  ctx.beginPath(); ctx.moveTo(-size * 0.08, -size * 0.88); ctx.lineTo(-size * 0.12, -size * 1.0); ctx.lineTo(-size * 0.02, -size * 0.92); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(size * 0.09, -size * 0.88); ctx.lineTo(size * 0.13, -size * 1.0); ctx.lineTo(size * 0.03, -size * 0.92); ctx.closePath(); ctx.fill();
+  // Naginata held forward, blade wreathed in blue spirit flame.
+  ctx.strokeStyle = flash ? '#ffffff' : '#92400e';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-size * 0.08, -size * 0.42); ctx.lineTo(size * 0.42, -size * 0.72); ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = enraged ? 16 : 10;
+  ctx.fillStyle = flash ? '#ffffff' : '#bae6fd';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.42, -size * 0.72);
+  ctx.quadraticCurveTo(size * 0.66, -size * 0.82, size * 0.74, -size * 0.7);
+  ctx.quadraticCurveTo(size * 0.6, -size * 0.6, size * 0.44, -size * 0.64);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+/** Kitsune attack-only flourishes drawn over the boss: ambush clones, mist wake, orbiting wisps. */
+function drawKitsuneAttackFx(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
+  const attack = enemy.bossAttack;
+  if (!attack) return;
+  const active = attack.time - attack.windup;
+  const ground = groundY(enemy.lane);
+  ctx.save();
+  if (attack.kind === 'mirageAmbush' && active < 0.9) {
+    const progress = clamp(active / 0.85, 0, 1);
+    const cloneLane = attack.startLane + (attack.targetLane - attack.startLane) * progress;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.globalAlpha = 0.4;
+      ctx.translate(attack.targetX + side * KITSUNE_CLONE_OFFSET, groundY(cloneLane));
+      drawKitsuneFallback(ctx, size, side < 0 ? 1 : -1, state.elapsed, true);
+      ctx.restore();
+    }
+  } else if (attack.kind === 'spiritMistDash' && active >= 0 && active < 0.55) {
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.globalAlpha = 0.2 / i;
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.ellipse(enemy.x - attack.facing * i * 52, ground - 30 - i * 6, 30 + i * 10, 12 + i * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (attack.kind === 'wispBarrage' && attack.time < attack.windup) {
+    for (let i = 0; i < 6; i += 1) {
+      const angle = state.elapsed * 3.2 + (i * Math.PI) / 3;
+      const ox = enemy.x + Math.cos(angle) * size * 0.42;
+      const oy = ground - size * 0.5 + Math.sin(angle) * size * 0.16;
+      const grad = ctx.createRadialGradient(ox, oy, 1, ox, oy, 13);
+      grad.addColorStop(0, 'rgba(255,255,255,.95)');
+      grad.addColorStop(0.45, 'rgba(103,232,249,.85)');
+      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(ox, oy, 13, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, assets: AssetLibrary): void {
   const x = enemy.x;
   let airHeight = enemy.bossAttack?.airHeight ?? 0;
@@ -2883,11 +3116,15 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (enemy.kind === 'boss' && enemy.bossId === 'demongod' && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 16 + Math.sin(state.elapsed * 2.2) * 7;
   }
+  // Kitsune glides on spirit mist whenever she is not mid-attack.
+  if (enemy.kind === 'boss' && enemy.bossId === 'kitsune' && !enemy.bossAttack && enemy.freeze <= 0) {
+    airHeight = 20 + Math.sin(state.elapsed * 2.6) * 6;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
   const atlas = boss ? BOSS_ATLASES[enemy.bossId ?? 'overlord'] : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : config.size;
+  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -2943,6 +3180,21 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 1; }
     else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2) % 4]; }
   }
+  // Kitsune's sheet rows are semantic: stance · mist-glide/clones · phantom thrust · spirit cast.
+  if (boss && enemy.bossId === 'kitsune' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    if (atk) {
+      const atkActive = atk.time - atk.windup;
+      if (atk.kind === 'spiritMistDash') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'mirageAmbush') { row = 1; frame = atkActive < 0 ? 0 : 2; }
+      else if (atk.kind === 'phantomThrust') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : atkActive < 1 ? 2 : 3; }
+      else if (atk.kind === 'foxFireSpire') { row = 3; frame = atkActive < 0 ? Math.floor(clamp(atk.time / atk.windup, 0, 1) * 3) : 2; }
+      else if (atk.kind === 'wispBarrage') { row = 3; frame = atkActive < 0 ? 1 : 3; }
+      else if (atk.kind === 'kitsuneRequiem') { row = 3; frame = atkActive < 0 ? 0 : Math.floor(state.elapsed * 5) % 4; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+    else if (enemy.state === 'windup') { row = 0; frame = 1; }
+    else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2.2) % 4]; }
+  }
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
 
   ctx.save();
@@ -2988,6 +3240,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       size,
     );
     ctx.restore();
+  } else if (boss && enemy.bossId === 'kitsune') {
+    drawKitsuneFallback(ctx, size, facing, state.elapsed, (enemy.bossPhase ?? 1) === 2, enemy.flash > 0);
   } else {
     ctx.fillStyle = enemy.flash > 0 ? '#ffffff' : enemy.color;
     ctx.globalAlpha = enemy.slow > 0 ? 0.72 : 0.9;
@@ -3038,6 +3292,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+  if (boss && enemy.bossId === 'kitsune' && enemy.freeze <= 0) {
+    drawKitsuneAttackFx(ctx, state, enemy, size);
+  }
   drawFreeze(ctx, state, enemy, size);
   drawZekoStatus(ctx, state, enemy, size);
   drawSpiritThreadStatus(ctx, state, enemy, size);
@@ -3206,6 +3463,11 @@ export function drawBossPreview(
       size,
       size,
     );
+  } else if (bossId === 'kitsune') {
+    ctx.save();
+    ctx.translate(width / 2, height - 14);
+    drawKitsuneFallback(ctx, Math.min(width, height) * 0.62, 1, timestamp / 1000, false);
+    ctx.restore();
   } else {
     fallbackFighter(ctx, width / 2, height - 10, '#fb7185', 1, Math.min(width, height) * 0.55);
   }
