@@ -1379,3 +1379,86 @@ body:has(.menu-screen){min-height:0}
 .update-available-panel .update-copy{margin:12px 0 18px;color:#c6d0df;font-size:13px;line-height:1.65;letter-spacing:.15px}
 .update-restart-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:54px;padding:0 18px;cursor:pointer}
 .update-restart-button b{font-size:19px}
+
+
+/* HUNTER SELECTION REPAIR — ensure the cinematic layout wins over legacy compact rules. */
+#app.app-screen-menu{height:100svh;min-height:100svh;overflow:hidden}
+#app.app-screen-menu main{height:calc(100svh - 58px);min-height:0}
+#app.app-screen-menu #menuScreen{
+  width:min(1600px,100%);height:100%;min-height:0;max-height:100%;
+  display:flex;flex-direction:column;overflow:hidden;
+  padding:clamp(8px,1.4vh,16px) 0 6px;
+}
+#app.app-screen-menu #menuScreen .selection-topbar{flex:0 0 auto;margin-bottom:clamp(8px,1.5vh,16px)}
+#app.app-screen-menu #menuScreen .hunter-select-heading{flex:0 0 auto;margin-bottom:clamp(10px,1.8vh,20px)}
+#app.app-screen-menu #menuScreen .menu-grid{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1.8fr) minmax(285px,.72fr);
+  grid-template-rows:minmax(0,1fr) auto;align-items:stretch;
+  gap:clamp(12px,1.8vw,26px);margin:0;
+}
+#app.app-screen-menu #menuScreen .roster-panel{
+  display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
+  padding:clamp(12px,1.5vw,22px);
+}
+#app.app-screen-menu #menuScreen .section-head{
+  flex:0 0 auto;display:flex;flex-direction:row;align-items:center;
+  justify-content:space-between;gap:14px;margin:0 0 12px;
+}
+#app.app-screen-menu #menuScreen .section-intro p{display:block;margin:4px 0 0}
+#app.app-screen-menu #menuScreen .roster{
+  flex:1 1 auto;min-height:0;display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;
+}
+#app.app-screen-menu #menuScreen .hunter-card{
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  min-width:0;min-height:0;height:100%;gap:0;padding:9px 10px 11px;
+  border-radius:7px;
+}
+#app.app-screen-menu #menuScreen .portrait{
+  display:block;width:100%;height:auto;flex:1 1 auto;min-height:0;
+  max-height:clamp(110px,20vh,210px);aspect-ratio:1.35/1;object-fit:contain;
+}
+#app.app-screen-menu #menuScreen .card-copy{display:block;flex:0 0 auto;padding:7px 3px 0}
+#app.app-screen-menu #menuScreen .card-kicker{font-size:8px;letter-spacing:1.2px}
+#app.app-screen-menu #menuScreen .card-name{font-size:clamp(19px,1.65vw,27px);margin:3px 0 0}
+#app.app-screen-menu #menuScreen .card-class{font-size:10px;margin:3px 0 5px}
+#app.app-screen-menu #menuScreen .card-desc{display:block;min-height:0;font-size:10px;line-height:1.35}
+#app.app-screen-menu #menuScreen .card-skill{display:block;margin-top:6px;padding-top:6px;font-size:9px;line-height:1.3}
+#app.app-screen-menu #menuScreen .card-skill strong{font-size:10px}
+#app.app-screen-menu #menuScreen .mission-panel{display:flex;min-height:0;height:100%;padding:clamp(16px,2vw,30px)}
+#app.app-screen-menu #menuScreen .mission-panel>p{display:block;font-size:clamp(12px,1vw,15px);line-height:1.55}
+#app.app-screen-menu #menuScreen .mission-facts{display:grid;gap:10px;margin:16px 0;padding:13px 0}
+#app.app-screen-menu #menuScreen .mission-facts>div{padding:0}
+#app.app-screen-menu #menuScreen .mission-facts span{font-size:8px}
+#app.app-screen-menu #menuScreen .mission-facts strong{font-size:16px}
+#app.app-screen-menu #menuScreen .mission-foot{display:block}
+#app.app-screen-menu #menuScreen .control-strip{display:none}
+#app.app-screen-menu #menuScreen .menu-footer{grid-column:1/-1;margin:0;padding-top:6px}
+@media(max-width:1050px) and (min-width:761px){
+ #app.app-screen-menu #menuScreen .menu-grid{grid-template-columns:minmax(0,1.55fr) minmax(245px,.8fr);gap:10px}
+ #app.app-screen-menu #menuScreen .roster{gap:7px}
+ #app.app-screen-menu #menuScreen .hunter-card{padding:6px}
+ #app.app-screen-menu #menuScreen .card-desc{display:none}
+ #app.app-screen-menu #menuScreen .card-skill{font-size:8px}
+ #app.app-screen-menu #menuScreen .mission-panel{padding:14px}
+}
+@media(max-width:760px){
+ #app.app-screen-menu{height:auto;min-height:100svh;overflow:visible}
+ #app.app-screen-menu main{height:auto}
+ #app.app-screen-menu #menuScreen{height:auto;min-height:calc(100svh - 80px);overflow:visible}
+ #app.app-screen-menu #menuScreen .menu-grid{grid-template-columns:1fr;grid-template-rows:auto auto;overflow:visible}
+ #app.app-screen-menu #menuScreen .roster{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(190px,auto)}
+ #app.app-screen-menu #menuScreen .hunter-card{min-height:190px}
+ #app.app-screen-menu #menuScreen .portrait{flex:1 1 auto;max-height:170px}
+ #app.app-screen-menu #menuScreen .mission-panel{height:auto;min-height:0}
+ #app.app-screen-menu #menuScreen .mission-panel>p{display:block}
+}
+@media(max-width:420px){
+ #app.app-screen-menu #menuScreen .hunter-select-heading{align-items:flex-start}
+ #app.app-screen-menu #menuScreen .section-head{align-items:stretch;flex-direction:column}
+ #app.app-screen-menu #menuScreen .roster{grid-auto-rows:minmax(165px,auto);gap:7px}
+ #app.app-screen-menu #menuScreen .hunter-card{min-height:165px;padding:6px}
+ #app.app-screen-menu #menuScreen .card-desc{display:none}
+}
