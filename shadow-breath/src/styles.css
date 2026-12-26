@@ -1117,3 +1117,107 @@ body:has(.title-screen) { overscroll-behavior:none; }
 @media(prefers-reduced-motion:reduce) {
   .title-primary,.title-secondary { transition:none; }
 }
+
+/* HUNTER SELECT — cinematic single-viewport layout */
+html:has(.menu-screen),body:has(.menu-screen){height:100%;overflow:hidden;overscroll-behavior:none}
+body:has(.menu-screen){min-height:0}
+#app:has(.menu-screen){width:100%;height:100vh;height:100svh;min-height:0;max-width:none;margin:0;padding:clamp(10px,1.8vh,20px) clamp(14px,2.5vw,36px);overflow:hidden}
+.menu-screen{height:100%;min-height:0;max-height:100%;display:flex;flex-direction:column;gap:clamp(8px,1.2vh,14px);overflow:hidden}
+.selection-topbar{flex:0 0 auto;margin:0;min-height:30px}
+.hunter-select-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:0 0 auto;min-height:92px;padding:4px 2px}
+.hunter-select-heading .eyebrow{font-size:8px;letter-spacing:2.4px}
+.hunter-select-heading h1{margin:7px 0 5px;font-size:clamp(34px,4.2vw,54px);line-height:.92;letter-spacing:-1.8px}
+.hunter-select-heading h1 span{display:inline;color:#9feaff}
+.hunter-select-heading p{margin:0;color:#a9b9cc;font-size:11px}
+.hunter-select-count{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid rgba(168,220,243,.16);border-radius:10px;background:rgba(8,15,27,.55)}
+.hunter-select-count strong{color:#a6ebff;font:700 25px ui-monospace,monospace}
+.hunter-select-count span{max-width:78px;color:#90a5bc;font-size:7px;font-weight:900;line-height:1.4;letter-spacing:1.2px}
+.menu-screen .menu-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,310px);grid-template-rows:minmax(0,1fr) auto;gap:10px 14px;flex:1 1 auto;min-height:0;margin:0;overflow:hidden}
+.menu-screen .roster-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.menu-screen .section-head{align-items:center;gap:10px;margin:0 0 8px;flex:0 0 auto}
+.menu-screen .section-head h2{font-size:18px}
+.menu-screen .section-intro p{display:none}
+.menu-screen .section-kicker{font-size:7px}
+.menu-screen .mode-switch{flex:0 0 auto}
+.menu-screen .mode-btn{min-height:30px;padding:6px 9px;font-size:9px}
+.menu-screen .roster{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;flex:1 1 auto;min-height:0}
+.menu-screen .hunter-card{grid-template-columns:clamp(66px,7vw,94px) minmax(0,1fr);min-height:0;height:100%;gap:9px;padding:7px;border-radius:11px}
+.menu-screen .portrait{width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:1/1;border-radius:8px}
+.menu-screen .card-kicker{font-size:7px;letter-spacing:.8px}
+.menu-screen .card-name{margin:3px 0 0;font-size:clamp(15px,1.5vw,20px);line-height:1.05}
+.menu-screen .card-class{margin:3px 0 0;font-size:8px}
+.menu-screen .card-desc{display:none}
+.menu-screen .card-skill{margin-top:5px;padding-top:5px;font-size:7px;line-height:1.2}
+.menu-screen .card-skill strong{margin:0 0 2px;font-size:8px;line-height:1.2}
+.menu-screen .card-check{top:6px;right:6px;width:16px;height:16px;font-size:9px}
+.menu-screen .mission-panel{position:relative;top:auto;display:flex;flex-direction:column;min-height:0;height:100%;padding:clamp(12px,1.5vw,18px);overflow:hidden}
+.menu-screen .mission-topline{font-size:7px}
+.menu-screen .mission-seal{width:25px;height:25px}
+.menu-screen .mission-kicker{margin-top:clamp(10px,1.5vh,18px);font-size:8px}
+.menu-screen .mission-panel h3{margin:6px 0;font-size:clamp(19px,2vw,25px);line-height:1.05}
+.menu-screen .mission-panel>p{margin:4px 0;font-size:9px;line-height:1.45}
+.menu-screen .mission-facts{margin:8px 0;display:grid;gap:0}
+.menu-screen .mission-facts>div{padding:7px 0}
+.menu-screen .mission-facts span{font-size:7px}
+.menu-screen .mission-facts strong{font-size:9px}
+.menu-screen .mission-panel .primary-btn{min-height:46px;margin-top:auto;padding:8px 12px}
+.menu-screen .mission-panel .primary-btn small{font-size:7px}
+.menu-screen .mission-foot{margin-top:8px;font-size:7px;line-height:1.3}
+.menu-screen .control-strip{display:none}
+.menu-screen .menu-footer{grid-column:1/-1;margin:0;padding:7px 2px 0;border-top:1px solid rgba(174,203,235,.1);font-size:8px}
+.menu-screen .menu-footer .reset-btn{font-size:8px}
+@media(max-width:900px){
+ #app:has(.menu-screen){padding:10px 12px}
+ .menu-screen .menu-grid{grid-template-columns:minmax(0,1fr) 245px;gap:9px}
+ .menu-screen .section-head h2{font-size:16px}
+ .menu-screen .mode-btn{font-size:8px;padding:6px}
+ .menu-screen .hunter-card{grid-template-columns:62px minmax(0,1fr);gap:6px;padding:6px}
+ .menu-screen .card-kicker{font-size:6px}
+ .menu-screen .card-name{font-size:15px}
+ .menu-screen .card-skill{font-size:6px}
+}
+@media(max-width:680px){
+ .menu-screen{gap:6px}
+ .selection-topbar{min-height:26px;font-size:7px}
+ .hunter-select-heading{min-height:68px}
+ .hunter-select-heading h1{font-size:clamp(28px,7vw,40px)}
+ .hunter-select-heading p{font-size:9px}
+ .hunter-select-count{padding:6px 8px;gap:6px}
+ .hunter-select-count strong{font-size:19px}
+ .hunter-select-count span{font-size:6px}
+ .menu-screen .menu-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:7px}
+ .menu-screen .roster-panel{min-height:0}
+ .menu-screen .section-head{margin-bottom:5px}
+ .menu-screen .section-head h2{font-size:14px}
+ .menu-screen .mode-btn{min-height:26px;font-size:7px}
+ .menu-screen .roster{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+ .menu-screen .hunter-card{grid-template-columns:clamp(48px,13vw,72px) minmax(0,1fr);gap:5px;padding:5px;border-radius:8px}
+ .menu-screen .card-name{font-size:clamp(12px,3.2vw,16px)}
+ .menu-screen .card-class{font-size:7px}
+ .menu-screen .card-skill{display:none}
+ .menu-screen .mission-panel{height:auto;display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:8px 10px;border-radius:9px}
+ .menu-screen .mission-topline,.menu-screen .mission-kicker,.menu-screen .mission-panel h3,.menu-screen .mission-panel>p,.menu-screen .mission-foot{grid-column:1}
+ .menu-screen .mission-topline{display:none}
+ .menu-screen .mission-kicker{margin:0;font-size:6px}
+ .menu-screen .mission-panel h3{margin:2px 0;font-size:14px}
+ .menu-screen .mission-panel>p{display:none}
+ .menu-screen .mission-facts{grid-column:1;margin:2px 0;display:flex;gap:12px}
+ .menu-screen .mission-facts>div{padding:2px 0}
+ .menu-screen .mission-facts span{font-size:5px}
+ .menu-screen .mission-facts strong{font-size:7px}
+ .menu-screen .mission-panel .primary-btn{grid-column:2;grid-row:1/5;align-self:center;min-width:112px;min-height:38px;margin:0;padding:6px;font-size:10px}
+ .menu-screen .mission-panel .primary-btn small{font-size:5px}
+ .menu-screen .mission-foot{display:none}
+ .menu-screen .menu-footer{font-size:6px;padding-top:4px}
+ .menu-screen .menu-footer .reset-btn{font-size:6px}
+}
+@media(max-height:650px){
+ #app:has(.menu-screen){padding-block:6px}
+ .menu-screen{gap:4px}
+ .hunter-select-heading{min-height:58px}
+ .hunter-select-heading h1{font-size:32px;margin:4px 0}
+ .menu-screen .hunter-card{padding:4px}
+ .menu-screen .mission-panel{padding:9px}
+ .menu-screen .mission-facts>div{padding:5px 0}
+}
+@media(prefers-reduced-motion:reduce){.menu-screen .hunter-card{transition:none}}
