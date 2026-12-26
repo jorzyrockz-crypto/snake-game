@@ -1323,3 +1323,54 @@ body:has(.menu-screen){min-height:0}
  .title-loading-panel{margin-top:14px}
  .title-loading-track{margin-top:12px}
 }
+
+
+/* Keep the three title actions together as one horizontal command row. */
+.title-actions{
+  width:min(760px,100%);
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+  align-items:stretch;
+}
+.title-actions .title-primary,
+.title-actions .title-secondary{
+  width:100%;
+  min-width:0;
+  min-height:62px;
+  padding:0 clamp(10px,1.35vw,20px);
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:clamp(7px,1vw,14px);
+  white-space:nowrap;
+  font-size:clamp(9px,.82vw,12px);
+  letter-spacing:clamp(.8px,.15vw,1.8px);
+}
+.title-actions .title-primary>span,
+.title-actions .title-secondary>span{font-size:9px;flex:0 0 auto}
+.title-actions .title-primary>b,
+.title-actions .title-secondary>b{margin-left:auto;font-size:17px}
+.title-actions .title-secondary>small{
+  margin-left:auto;
+  font-size:clamp(7px,.62vw,9px);
+  letter-spacing:.7px;
+  white-space:nowrap;
+}
+@media(max-width:650px){
+  .title-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%}
+  .title-actions .title-primary,
+  .title-actions .title-secondary{
+    min-height:54px;
+    padding:0 7px;
+    justify-content:center;
+    gap:5px;
+    font-size:clamp(8px,2.2vw,10px);
+    letter-spacing:.5px;
+  }
+  .title-actions .title-primary>span,
+  .title-actions .title-secondary>span{display:none}
+  .title-actions .title-primary>b,
+  .title-actions .title-secondary>b{margin-left:3px;font-size:14px}
+  .title-actions .title-secondary>small{display:none}
+}
