@@ -204,7 +204,18 @@ export function BattleScreen({
   };
 
   const nextStage = () => {
-    runtimeRef.current?.advanceStage();
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    if (mode === 'story') {
+      // Keep the sim paused across the chapter-loading screen until enterStage() runs.
+      const next = snapshot.stage + 1;
+      pendingRef.current = true;
+      prevStageRef.current = next;
+      setPendingStage(next);
+      runtime.advanceStage(true);
+      return;
+    }
+    runtime.advanceStage(false);
   };
 
   const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);

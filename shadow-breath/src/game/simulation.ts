@@ -4786,9 +4786,12 @@ function checkProgress(state: GameState): void {
     state.bannerTime = 2.6;
     return;
   }
-  // Story stage cleared: freeze the sim and let the results screen report this
-  // stage's stats before advanceStage() moves on to the next chapter.
+  // Story stage cleared: clear active monsters/hazards and freeze the sim so
+  // nothing spawns or attacks behind the results screen before advanceStage().
+  state.enemies = [];
+  state.effects = [];
   state.bossHazards = [];
+  state.decoys = [];
   state.stageCleared = true;
   state.paused = true;
 }
@@ -4798,14 +4801,32 @@ export function advanceStage(state: GameState): void {
   if (!state.stageCleared || state.over) return;
   if (state.mode === 'story') state.chapter += 1;
   else state.wave += 1;
+  const stage = stageForState(state);
+  // Start the new chapter on a completely fresh battlefield with no leftover
+  // monsters, hazards, effects, decoys, or overflow kills from the prior stage.
+  state.kills = stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
   state.stats = freshRunStats();
   state.stats.levelAtStart = state.player.level;
+  state.enemies = [];
+  state.effects = [];
+  state.bossHazards = [];
+  state.particles = [];
+  state.texts = [];
+  state.decoys = [];
   state.stageCleared = false;
   state.paused = false;
   state.bossSpawned = false;
   state.bossDefeated = false;
   state.spawnIn = 0.8;
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
+  state.player.x = 220;
+  state.player.lane = 1;
+  state.player.facing = 1;
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.inv = 0;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
   state.player.webSnareTimer = 0;
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(state.mode === 'story' ? state.chapter : state.wave).name} · vitality restored`;

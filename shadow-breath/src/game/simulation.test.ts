@@ -869,6 +869,42 @@ describe('mode progression and results', () => {
     }
   });
 
+  it('starts every Story chapter fresh with zero lingering monsters on stage clear and advance', () => {
+    const state = setup('yuki', 'story');
+    state.chapter = 2;
+    state.bossSpawned = true;
+    state.kills = goalFor('story', 2) - 1;
+    const dyingTarget = addEnemy(state, 1, 340, 1);
+    addEnemy(state, 200, 720, 0); // leftover mob still alive on screen
+    state.player.x = 640;
+    state.player.lane = 2;
+    state.kills = goalFor('story', 2);
+    dyingTarget.dead = true;
+    step(state, 0.016);
+
+    // Stage clear freezes the sim and wipes lingering enemies/hazards.
+    expect(state.stageCleared).toBe(true);
+    expect(state.paused).toBe(true);
+    expect(state.enemies).toHaveLength(0);
+
+    // Stepping while results screen is displayed never spawns or attacks.
+    const hpAtClear = state.player.hp;
+    step(state, 1.0);
+    expect(state.enemies).toHaveLength(0);
+    expect(state.player.hp).toBe(hpAtClear);
+
+    // Advancing to Chapter 3 starts fresh at the baseline position & kills.
+    advanceStage(state);
+    expect(state.chapter).toBe(3);
+    expect(state.enemies).toHaveLength(0);
+    expect(state.bossHazards).toHaveLength(0);
+    expect(state.effects).toHaveLength(0);
+    expect(state.kills).toBe(goalFor('story', 2));
+    expect(state.player.x).toBe(220);
+    expect(state.player.lane).toBe(1);
+    expect(state.spawnIn).toBeGreaterThan(0);
+  });
+
   it('clears the campaign after chapter six', () => {
     const state = setup('yuki', 'story');
     addEnemy(state, 1);

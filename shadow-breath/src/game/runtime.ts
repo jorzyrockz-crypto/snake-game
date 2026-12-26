@@ -108,10 +108,11 @@ export class GameRuntime {
   }
 
   /** Move to the next stage after the results screen's Next Stage button. */
-  advanceStage(): void {
+  advanceStage(pauseAfter = false): void {
     advanceStageState(this.state);
+    this.state.paused = pauseAfter;
     this.clearInput();
-    this.callbacks.onPause(false);
+    this.callbacks.onPause(pauseAfter);
     this.callbacks.onHud(hudForState(this.state));
     this.audio.click();
   }
