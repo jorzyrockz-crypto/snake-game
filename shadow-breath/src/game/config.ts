@@ -1242,7 +1242,7 @@ export const ASURA_BOSS_SKILLS: Record<AsuraBossAttackKind, {
   brazierVolley: { name: 'Brazier Leap & Magma Spear Volley', phase: 1, windup: 0.7, duration: 2.5, damage: 16 },
   ashTempest: { name: 'Volcanic Wheel: Ash Tempest', phase: 2, windup: 0.8, duration: 2.6, damage: 12 },
   titansShatter: { name: 'Titan\u2019s Shatter & Magma Surge', phase: 2, windup: 0.6, duration: 2.8, damage: 18 },
-  thousandArmCataclysm: { name: 'Asura\u2019s Thousand-Arm Cataclysm', phase: 2, windup: 1.6, duration: 5.2, damage: 14 },
+  thousandArmCataclysm: { name: 'Asura\u2019s Thousand-Arm Cataclysm', phase: 2, windup: 1.6, duration: 6.1, damage: 14 },
 };
 
 /** Asura towers over the other bosses; heroes, regular demons, and other bosses keep their sizes. */
@@ -1262,7 +1262,7 @@ export const DRAGON_ONI_BOSS_SKILLS: Record<DragonOniBossAttackKind, {
   shadowGlaiveCrescent: { name: 'Shadow-Glaive Crescent', phase: 1, windup: 0.7, duration: 1.6, damage: 14 },
   draconicMaw: { name: 'Draconic Maw Projection', phase: 1, windup: 0.85, duration: 2.0, damage: 16 },
   stormGlaiveDive: { name: 'Storm-Glaive Dive', phase: 1, windup: 0.75, duration: 1.9, damage: 18 },
-  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 2.8, damage: 12 },
+  twinVortex: { name: 'Twin Abyssal Vortex', phase: 2, windup: 0.9, duration: 3.4, damage: 12 },
   obsidianFangs: { name: 'Obsidian Fang Eruption', phase: 2, windup: 0.8, duration: 2.2, damage: 16 },
   crescentEclipse: { name: 'Crescent Eclipse: Dragon-Storm Cataclysm', phase: 2, windup: 1.6, duration: 6.2, damage: 16 },
 };
@@ -1310,7 +1310,7 @@ export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
   foxFireSpire: { name: 'Fox-Fire Spire', phase: 1, windup: 0.75, duration: 2.2, damage: 14 },
   mirageAmbush: { name: 'Mirage Clone Ambush', phase: 2, windup: 0.7, duration: 2.4, damage: 14 },
   wispBarrage: { name: 'Soul-Wisp Spiral Barrage', phase: 2, windup: 0.8, duration: 2.6, damage: 10 },
-  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 3.4, damage: 20 },
+  kitsuneRequiem: { name: 'Moonlit Kitsune Requiem', phase: 2, windup: 1.8, duration: 5.4, damage: 20 },
 };
 
 /** Her nine tails blaze wider than any other boss frame. */

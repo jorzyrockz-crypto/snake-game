@@ -2312,7 +2312,8 @@ function updateSamuraiAttack(state: GameState, enemy: EnemyStateData, attack: Bo
     }
     if (active > chargeDuration && attack.step < 2) {
       attack.step = 2;
-      if (Math.abs(state.player.x - enemy.x) < 120 && Math.abs(state.player.lane - enemy.lane) < 0.8) {
+      if (!attack.hit && Math.abs(state.player.x - enemy.x) < 120 && Math.abs(state.player.lane - enemy.lane) < 0.8) {
+        attack.hit = true;
         if (tryParryBossCharge(state, enemy)) return;
         damagePlayerFromBoss(state, definition.damage, true);
       }
@@ -4337,7 +4338,13 @@ function updateBossHazards(state: GameState, dt: number): void {
     }
     // Arachnid's Crimson-Violet Cross Cleave crescent wave rushes forward across the cavern floor.
     if (hazard.kind === 'crimsonCrossWave' && hazard.time >= hazard.delay) {
-      hazard.x = clamp(hazard.x + (hazard.vx ?? 0) * dt, 24, GAME_WIDTH - 24);
+      const nextX = hazard.x + (hazard.vx ?? 0) * dt;
+      if (nextX <= 24 || nextX >= GAME_WIDTH - 24) {
+        hazard.x = clamp(nextX, 24, GAME_WIDTH - 24);
+        hazard.time = hazard.delay + hazard.duration; // retire at the arena wall
+        return;
+      }
+      hazard.x = nextX;
       const player = state.player;
       if (!hazard.hit && player.jump <= ASURA_JUMP_CLEAR && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.68) {
         hazard.hit = true;

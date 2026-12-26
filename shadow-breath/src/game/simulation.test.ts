@@ -6,6 +6,7 @@ import {
   ASURA_STORY_HP,
   DRAGON_ONI_BOSS_ATLASES,
   DRAGON_ONI_BOSS_SKILLS,
+  KITSUNE_BOSS_SKILLS,
   DEMON_GOD_BOSS_ATLASES,
   GAME_WIDTH,
   DEMON_GOD_BOSS_SKILLS,
@@ -1828,5 +1829,49 @@ describe('SB_B08b_Corrections hero attack timing', () => {
     const theo = createGameState('theo', 'story');
     expect(startAttack(theo, 'light')).toBe(true);
     expect(theo.player.attack?.duration).toBeCloseTo(0.34, 5);
+  });
+});
+
+describe('Boss skill timing & hitbox audit fixes', () => {
+  it('gives Kitsune Requiem, Dragon-Oni Twin Vortex, and Asura Cataclysm enough active time for every step', () => {
+    expect(KITSUNE_BOSS_SKILLS.kitsuneRequiem.duration - KITSUNE_BOSS_SKILLS.kitsuneRequiem.windup).toBeGreaterThanOrEqual(2.8);
+    expect(DRAGON_ONI_BOSS_SKILLS.twinVortex.duration - DRAGON_ONI_BOSS_SKILLS.twinVortex.windup).toBeGreaterThanOrEqual(2.1);
+    expect(ASURA_BOSS_SKILLS.thousandArmCataclysm.duration - ASURA_BOSS_SKILLS.thousandArmCataclysm.windup).toBeGreaterThanOrEqual(4.3);
+  });
+
+  it('prevents Samurai corruptedCharge from double-hitting after a mid-charge hit', () => {
+    const state = setup();
+    const boss = addSamurai(state);
+    boss.x = 400;
+    boss.lane = 1;
+    state.player.x = 450;
+    state.player.lane = 1;
+    const hpStart = state.player.hp;
+    expect(startSamuraiBossAttack(state, boss, 'corruptedCharge')).toBe(true);
+    step(state, 0.72); // triggers mid-charge collision
+    const hpAfterFirstHit = state.player.hp;
+    expect(hpAfterFirstHit).toBeLessThan(hpStart);
+    state.player.inv = 0; // simulate i-frames expiring before the end slam
+    step(state, 0.85);
+    expect(state.player.hp).toBe(hpAfterFirstHit);
+  });
+
+  it('retires Arachnid crimsonCrossWave once it reaches the arena wall', () => {
+    const state = setup();
+    state.bossHazards.push({
+      kind: 'crimsonCrossWave',
+      x: GAME_WIDTH - 30,
+      lane: 1,
+      time: 0.05,
+      delay: 0.02,
+      duration: 1.0,
+      radius: 56,
+      damage: 12,
+      facing: 1,
+      vx: 400,
+      hit: false,
+    });
+    step(state, 0.03);
+    expect(state.bossHazards.some((h) => h.kind === 'crimsonCrossWave')).toBe(false);
   });
 });
