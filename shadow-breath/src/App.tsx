@@ -102,7 +102,16 @@ export default function App() {
         ) : screen === 'menu' ? (
           <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
         ) : (
-          <BattleScreen char={save.char} mode={save.mode} assets={assets} audio={audio} onExit={exit} onRunEnd={runEnded} />
+          <BattleScreen
+            char={save.char}
+            mode={save.mode}
+            assets={assets}
+            audio={audio}
+            muted={save.muted}
+            onToggleMute={toggleMute}
+            onExit={exit}
+            onRunEnd={runEnded}
+          />
         )}
       </main>
     </div>

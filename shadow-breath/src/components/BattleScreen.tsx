@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import type { AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, goalFor, stageContentFor } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS, goalFor } from '../game/config';
 import { createGameState, hudForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
-import { HUD } from './HUD';
+import { DesktopCanvasHUD } from './DesktopCanvasHUD';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { ResultsScreen } from './ResultsScreen';
@@ -16,6 +16,8 @@ interface BattleScreenProps {
   mode: GameMode;
   assets: AssetLibrary;
   audio: AudioManager;
+  muted: boolean;
+  onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
 }
@@ -31,7 +33,7 @@ function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
   return hudForState(createGameState(char, mode));
 }
 
-export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: BattleScreenProps) {
+export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, onExit, onRunEnd }: BattleScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,9 +48,12 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const prevStageRef = useRef(1);
   const pendingRef = useRef(false);
   const prefetchedStageRef = useRef(0);
-  const stageName = stageContentFor(snapshot.stage).name;
   const basicName = BASIC_ATTACK_NAMES[char];
   const ultimateName = CHARACTERS[char].ultimate.replace(' (Shadow Burst)', '');
+
+  const restoreCanvasFocus = useCallback(() => {
+    canvasRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -87,13 +92,8 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
     if (!canvas) return;
     const runtime = new GameRuntime(canvas, char, mode, assets, audio, {
       onHud: (nextSnapshot) => {
-        if (!touchModeRef.current) {
-          snapshotRef.current = nextSnapshot;
-          setSnapshot(nextSnapshot);
-          return;
-        }
-        // Touch mode keeps fast values out of React. Stage and clear state
-        // still drive the loading and results screens.
+        // Both DesktopCanvasHUD and MobileHUD update fast-changing values via
+        // rAF refs/CSS vars. Only trigger React state updates on stage or clear transitions.
         const current = snapshotRef.current;
         if (current.char === nextSnapshot.char
           && current.mode === nextSnapshot.mode
@@ -190,17 +190,23 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
   const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);
 
   return (
-    <section className={`screen battle-screen${touchMode ? ' touch-mode' : ''}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
-      {!touchMode && (
-        <div className="battle-top">
-          <div className="battle-title">Shadow Breath<small>{mode === 'story' ? `STORY · CHAPTER ${snapshot.stage} · ${stageName}` : `SURVIVAL · WAVE ${snapshot.stage} · ${stageName}`}</small></div>
-          <button className="icon-btn" type="button" id="pauseBtn" onClick={() => runtimeRef.current?.togglePause()} disabled={!!result || snapshot.stageCleared}>{paused ? 'Resume' : 'Pause'}</button>
-        </div>
-      )}
-      <HUD snapshot={snapshot} />
+    <section className={`screen battle-screen${touchMode ? ' touch-mode' : ' has-canvas-hud'}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
       <div className="canvas-shell">
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
+        {!touchMode && (
+          <DesktopCanvasHUD
+            snapshot={snapshot}
+            assets={assets}
+            runtimeRef={runtimeRef}
+            paused={paused}
+            disabled={!!result || snapshot.stageCleared}
+            muted={muted}
+            onToggleMute={onToggleMute}
+            onPause={() => runtimeRef.current?.togglePause()}
+            onRestoreFocus={restoreCanvasFocus}
+          />
+        )}
         {touchMode && (
           <MobileHUD
             snapshot={snapshot}
@@ -224,7 +230,7 @@ export function BattleScreen({ char, mode, assets, audio, onExit, onRunEnd }: Ba
           <div className="overlay-card">
             <div className="overlay-kicker">Take a breath</div><div className="overlay-title">Paused</div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
-            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => runtimeRef.current?.togglePause()}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
+            <div className="overlay-actions" style={{ marginTop: 20 }}><button id="resumeBtn" className="primary-btn" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>Resume</button><button id="pauseMenuBtn" className="secondary-btn" type="button" onClick={onExit}>Main menu</button></div>
           </div>
         </div>
         {/* Victory / defeat report lives in ResultsScreen (full-screen overlay below). */}

@@ -1,0 +1,508 @@
+/* ==========================================================================
+   Shadow Breath: Desktop In-Canvas HUD Patch
+   Import AFTER styles.css and hybrid.css in src/main.tsx
+   ========================================================================== */
+
+:root {
+  /* Layer tokens aligned with existing styles.css & hybrid.css */
+  --z-canvas: 1;
+  --z-vignette: 2;
+  --z-desktop-hud: 4;
+  --z-toast: 6;
+  --z-pause-desktop: 12;
+  --z-touch-hud: 4;
+  --z-touch-controls: 10;
+  --z-pause-touch: 30;
+  --z-toast-touch: 31;
+}
+
+/* 1. Fix desktop pause/toast stacking above any in-canvas HUD & touch-controls */
+.battle-screen:not(.touch-mode) .canvas-shell > #game {
+  position: relative;
+  z-index: var(--z-canvas);
+}
+
+.battle-screen:not(.touch-mode) .canvas-vignette {
+  z-index: var(--z-vignette);
+  pointer-events: none;
+}
+
+/* Keep hybrid.css's equal specificity (0,2,0) intact so narrow desktop doesn't pop grid */
+.battle-screen:not(.touch-mode) .touch-controls {
+  z-index: var(--z-touch-controls);
+}
+
+.battle-screen:not(.touch-mode) .toast,
+.battle-screen:not(.touch-mode) #gameToast {
+  z-index: var(--z-toast);
+}
+
+.battle-screen:not(.touch-mode).has-canvas-hud #gameToast {
+  bottom: 92px;
+}
+
+.battle-screen:not(.touch-mode) .overlay,
+.battle-screen:not(.touch-mode) #pauseOverlay {
+  z-index: var(--z-pause-desktop);
+}
+
+/* 2. Touch-mode stacking parity */
+.battle-screen.touch-mode .mobile-hud {
+  z-index: var(--z-touch-hud);
+}
+
+.battle-screen.touch-mode .overlay,
+.battle-screen.touch-mode #pauseOverlay {
+  z-index: var(--z-pause-touch);
+}
+
+.battle-screen.touch-mode .toast,
+.battle-screen.touch-mode #gameToast {
+  z-index: var(--z-toast-touch);
+}
+
+/* 3. Desktop in-canvas HUD shell (mounted inside .canvas-shell when !touchMode) */
+.battle-screen:not(.touch-mode) .canvas-shell {
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.battle-screen:not(.touch-mode) .desktop-canvas-hud {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-desktop-hud);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 16px 10px;
+  color: var(--text);
+}
+
+.battle-screen:not(.touch-mode) .desktop-canvas-hud .hud-interactive,
+.battle-screen:not(.touch-mode) .desktop-canvas-hud button {
+  pointer-events: auto;
+}
+
+/* Hide legacy outside-canvas bars when desktop-canvas-hud is active */
+.battle-screen:not(.touch-mode).has-canvas-hud > .hud,
+.battle-screen:not(.touch-mode).has-canvas-hud > .battle-top,
+.battle-screen:not(.touch-mode).has-canvas-hud > .battle-footer {
+  display: none;
+}
+
+/* Top row: 3-column obsidian/gold layout */
+.desktop-hud-top {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) auto minmax(150px, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.desktop-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow);
+}
+
+.desktop-hero-bars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.desktop-objective-pill {
+  padding: 6px 16px;
+  text-align: center;
+  background: rgba(8, 20, 34, 0.82);
+  border: 1px solid rgba(246, 213, 138, 0.45);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+
+.desktop-score-box {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+
+/* Bottom row: compact 5-slot skill dock anchored inside canvas */
+.desktop-skill-dock {
+  align-self: center;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(92px, 1fr));
+  gap: 8px;
+  max-width: min(760px, 96%);
+  padding: 8px 12px;
+  background: rgba(5, 12, 22, 0.82);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.desktop-skill-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 5px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+}
+
+.desktop-skill-slot.is-ult.is-ready {
+  border-color: var(--gold);
+  box-shadow: 0 0 14px rgba(246, 213, 138, 0.45);
+}
+
+/* 4. Loading screen --hero tokens for Theo & Vexa (matches styles.css [data-char]) */
+.loading-hero[data-char="theo"] {
+  --hero: #34d399;
+}
+
+.loading-hero[data-char="vexa"] {
+  --hero: #c084fc;
+}
+
+/* 5. Safe-area polish for touch score readout */
+.battle-screen.touch-mode .mobile-score-hud {
+  right: calc(78px + env(safe-area-inset-right, 0px));
+}
+
+/* 6. DesktopCanvasHUD inner elements */
+.desktop-hud-top {
+  grid-template-columns: minmax(250px, 310px) minmax(190px, auto) minmax(170px, 1fr);
+}
+
+.desktop-hero-card {
+  gap: 8px;
+  padding: 5px 9px;
+}
+
+.desktop-portrait-wrap {
+  position: relative;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--hero, var(--ice)) 55%, var(--line));
+  background: radial-gradient(circle at 50% 72%, rgba(255, 255, 255, 0.14), rgba(6, 11, 20, 0.92));
+}
+
+.desktop-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.desktop-level-badge {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(5, 10, 18, 0.88);
+  border: 1px solid rgba(246, 213, 138, 0.48);
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.desktop-hero-bars {
+  gap: 3px;
+}
+
+.desktop-hero-row,
+.desktop-energy-meta,
+.desktop-objective-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+
+.desktop-hero-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.desktop-hero-name span {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.desktop-hp-text,
+.desktop-energy-pct {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.desktop-energy-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.desktop-energy-meta {
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.desktop-energy-group.is-ready .desktop-energy-meta,
+.desktop-energy-group.is-ready .desktop-energy-pct {
+  color: var(--gold);
+}
+
+.desktop-energy-group.is-ready .desktop-bar.energy-bar {
+  box-shadow: 0 0 10px rgba(246, 213, 138, 0.55);
+  border-color: rgba(246, 213, 138, 0.72);
+}
+
+.desktop-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(180, 205, 235, 0.16);
+}
+
+.desktop-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 90ms linear;
+}
+
+.desktop-bar.hp-bar > i {
+  width: var(--hp-pct, 100%);
+  background: linear-gradient(90deg, #f43f5e, #fb923c);
+}
+
+.desktop-bar.energy-bar > i {
+  width: var(--energy-pct, 0%);
+  background: linear-gradient(90deg, var(--hero, var(--ice)), var(--gold));
+}
+
+.desktop-bar.xp-bar {
+  height: 4px;
+}
+
+.desktop-bar.xp-bar > i {
+  width: var(--xp-pct, 0%);
+  background: linear-gradient(90deg, #60a5fa, #34d399);
+}
+
+.desktop-bar.objective-bar {
+  height: 5px;
+  margin-top: 3px;
+}
+
+.desktop-bar.objective-bar > i {
+  width: var(--objective-pct, 0%);
+  background: linear-gradient(90deg, var(--gold), #ffad66);
+}
+
+.desktop-objective-pill {
+  padding: 5px 12px 6px;
+  min-width: 196px;
+}
+
+.desktop-stage-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.desktop-objective-meta {
+  justify-content: center;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+.desktop-objective-meta strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-score-box {
+  gap: 7px;
+  padding: 5px 8px 5px 10px;
+}
+
+.desktop-score-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+  padding-right: 4px;
+}
+
+.desktop-score-readout span {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.desktop-score-readout strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.desktop-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(18, 28, 46, 0.88);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.desktop-hud-btn:hover:not(:disabled) {
+  border-color: rgba(246, 213, 138, 0.55);
+  background: rgba(28, 41, 66, 0.94);
+}
+
+.desktop-hud-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.desktop-hud-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.desktop-skill-dock {
+  gap: 6px;
+  padding: 6px 8px;
+  grid-template-columns: repeat(5, minmax(104px, 1fr));
+}
+
+.desktop-skill-slot {
+  overflow: hidden;
+  min-height: 46px;
+  justify-content: center;
+  border-color: rgba(180, 205, 235, 0.2);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.desktop-skill-slot:hover {
+  border-color: color-mix(in srgb, var(--hero, var(--ice)) 65%, var(--line));
+}
+
+.desktop-skill-slot:active {
+  transform: scale(0.97);
+}
+
+.desktop-skill-slot.is-ready {
+  border-color: color-mix(in srgb, var(--hero, var(--ice)) 42%, var(--line));
+}
+
+.desktop-skill-slot.is-cooling {
+  opacity: 0.86;
+}
+
+.desktop-skill-sweep {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  background: conic-gradient(
+    rgba(3, 8, 16, 0.72) var(--cd-pct, 0%),
+    transparent 0
+  );
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+.desktop-skill-slot.is-cooling .desktop-skill-sweep {
+  opacity: 1;
+}
+
+.desktop-skill-key,
+.desktop-skill-name,
+.desktop-skill-status {
+  position: relative;
+  z-index: 1;
+}
+
+.desktop-skill-key {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--hero, var(--ice));
+  line-height: 1;
+}
+
+.desktop-skill-slot.is-ult .desktop-skill-key {
+  color: var(--gold);
+}
+
+.desktop-skill-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.desktop-skill-status {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-skill-slot.is-ready .desktop-skill-status {
+  color: #cfe9ff;
+}
+
+.desktop-skill-slot.is-ult.is-ready .desktop-skill-status {
+  color: var(--gold);
+  font-weight: 800;
+}
