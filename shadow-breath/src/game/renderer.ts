@@ -3655,45 +3655,45 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     row = atlas.rowMap.special;
     frame = Math.floor(state.elapsed * 6) % atlas.columns;
   }
-  // Asura's sheet rows are semantic (idle/march · vanguard · siege · phase-2), selected per attack.
+  // Asura's remodeled 4x4 sheet: idle/vanguard (0) · rush (1) · sword/chain-flail combos (2) · leap/slam/recover (3).
   if (boss && enemy.bossId === 'inferno' && enemy.freeze <= 0) {
     const atk = enemy.bossAttack;
     if (atk) {
       const atkActive = atk.time - atk.windup;
       if (atk.kind === 'twinFlurry') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.15 ? 1 : atkActive < 0.45 ? 2 : 3; }
-      else if (atk.kind === 'chainSnare') { row = 2; frame = atkActive < 0 ? 0 : 1; }
-      else if (atk.kind === 'brazierVolley') { row = 2; frame = atkActive < 0.35 ? 2 : 3; }
+      else if (atk.kind === 'chainSnare') { row = 2; frame = atkActive < 0 ? 0 : 2; }
+      else if (atk.kind === 'brazierVolley') { row = 2; frame = atkActive < 0.35 ? 1 : 3; }
       else if (atk.kind === 'ashTempest') { row = 3; frame = 1; }
-      else { row = 3; frame = 0; }
-    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+      else { row = 3; frame = atkActive < 0 ? 0 : 2; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 3; }
     else if (enemy.state === 'windup') { row = 1; frame = 0; }
-    else { row = 0; frame = [2, 0, 2, 1][Math.floor(state.elapsed * 2.5) % 4]; }
+    else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2.5) % 4]; }
   }
-  // Dragon-Oni's sheet rows are semantic: stance · lunge · draconic air · storm (phase 2).
+  // Dragon-Oni's remodeled 4x4 sheet: idle (0) · glide lunge (1) · crescent/dragon-maw/thrust (2) · storm/plunge/shatter/recover (3).
   if (boss && enemy.bossId === 'dragononi' && enemy.freeze <= 0) {
     const atk = enemy.bossAttack;
     if (atk) {
       const atkActive = atk.time - atk.windup;
       if (atk.kind === 'shadowGlaiveCrescent') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
-      else if (atk.kind === 'draconicMaw') { row = 2; frame = atkActive < 0 ? 0 : 1; }
-      else if (atk.kind === 'stormGlaiveDive') { row = 2; frame = atkActive < 0 ? 2 : 3; }
-      else if (atk.kind === 'twinVortex') { row = 3; frame = 1; }
-      else if (atk.kind === 'obsidianFangs') { if (atkActive < 0) { row = 0; frame = 1; } else { row = 3; frame = 0; } }
+      else if (atk.kind === 'draconicMaw') { row = 2; frame = atkActive < 0 ? 1 : 2; }
+      else if (atk.kind === 'stormGlaiveDive') { if (atkActive < 0) { row = 3; frame = 1; } else { row = 2; frame = 3; } }
+      else if (atk.kind === 'twinVortex') { row = 3; frame = 0; }
+      else if (atk.kind === 'obsidianFangs') { if (atkActive < 0) { row = 0; frame = 1; } else { row = 3; frame = 2; } }
       else if (atk.kind === 'crescentEclipse') { row = 3; frame = atkActive < 4.1 ? 2 : 0; }
-    } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+    } else if (enemy.state === 'recover') { row = 3; frame = 3; }
     else if (enemy.state === 'windup') { row = 0; frame = 1; }
     else { row = 0; frame = [0, 2, 1, 3][Math.floor(state.elapsed * 2.2) % 4]; }
   }
-  // Demon God's sheet rows are semantic: stance · glide · crescent/plunge · storm (phase 2).
+  // Demon God's remodeled 4x4 sheet: idle (0) · shadow glide (1) · crimson crescent sweeps (2) · overhead/plunge/pillar/recover (3).
   if (boss && enemy.bossId === 'demongod' && enemy.freeze <= 0) {
     const atk = enemy.bossAttack;
     if (atk) {
       const atkActive = atk.time - atk.windup;
       if (atk.kind === 'abyssalGlide') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.28 ? 1 : atkActive < 0.5 ? 2 : 3; }
       else if (atk.kind === 'bloodMoonCrescent') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
-      else if (atk.kind === 'judgmentPlunge') { if (atkActive < 0) { row = 2; frame = 3; } else { row = 3; frame = 3; } }
-      else if (atk.kind === 'crimsonBarrage') { row = 3; frame = 0; }
-      else if (atk.kind === 'abyssRiftSnare') { if (atkActive < 1.3) { row = 3; frame = 1; } else { row = 1; frame = 3; } }
+      else if (atk.kind === 'judgmentPlunge') { if (atkActive < 0) { row = 3; frame = 0; } else { row = 3; frame = 1; } }
+      else if (atk.kind === 'crimsonBarrage') { row = 3; frame = 2; }
+      else if (atk.kind === 'abyssRiftSnare') { if (atkActive < 1.3) { row = 3; frame = 2; } else { row = 1; frame = 3; } }
       else if (atk.kind === 'bloodEclipseCataclysm') { row = 3; frame = 2; }
     } else if (enemy.state === 'recover') { row = 3; frame = 3; }
     else if (enemy.state === 'windup') { row = 0; frame = 1; }

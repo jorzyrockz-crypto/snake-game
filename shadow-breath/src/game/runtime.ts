@@ -1,5 +1,5 @@
 import { AudioManager } from '../audio';
-import { HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
+import { GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
 import { AssetLibrary } from './assets';
 import { drawGame } from './renderer';
 import {
@@ -285,12 +285,27 @@ export class GameRuntime {
     this.previousSamuraiAttack = attack;
   }
 
+  private syncCanvasResolution(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Match backing bitmap to rendered CSS size * DPR (clamped 960x540 .. 2560x1440)
+    // so sprites, bosses, and text stay crisp on large and HiDPI displays.
+    const targetW = Math.round(Math.min(2560, Math.max(GAME_WIDTH, (rect.width || GAME_WIDTH) * dpr)));
+    const targetH = Math.round(targetW * (GAME_HEIGHT / GAME_WIDTH));
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+    this.context.setTransform(targetW / GAME_WIDTH, 0, 0, targetH / GAME_HEIGHT, 0, 0);
+  }
+
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
     const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
     this.lastTime = timestamp;
     if (!this.state.paused && !this.state.over) updateGame(this.state, dt, this.input);
     this.syncBossAudio();
+    this.syncCanvasResolution();
     drawGame(this.context, this.state, this.assets);
 
     if (this.state.player.hp < this.previousHp) this.audio.hurt();
