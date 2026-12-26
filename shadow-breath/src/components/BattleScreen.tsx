@@ -10,6 +10,7 @@ import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
+import { useFullscreen } from '../useFullscreen';
 
 interface BattleScreenProps {
   char: CharacterId;
@@ -34,9 +35,11 @@ function initialSnapshot(char: CharacterId, mode: GameMode): HudSnapshot {
 }
 
 export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, onExit, onRunEnd }: BattleScreenProps) {
+  const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode));
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
@@ -81,9 +84,11 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
     const app = document.getElementById('app');
     app?.classList.toggle('battle-touch-mode', touchMode);
     document.body.classList.toggle('battle-touch-active', touchMode);
+    document.body.classList.toggle('desktop-battle-active', !touchMode);
     return () => {
       app?.classList.remove('battle-touch-mode');
       document.body.classList.remove('battle-touch-active');
+      document.body.classList.remove('desktop-battle-active');
     };
   }, [touchMode]);
 
@@ -191,7 +196,7 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
 
   return (
     <section className={`screen battle-screen${touchMode ? ' touch-mode' : ' has-canvas-hud'}`} id="battleScreen" data-touch-mode={touchMode ? 'true' : 'false'}>
-      <div className="canvas-shell">
+      <div className="canvas-shell" ref={shellRef}>
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
         {!touchMode && (
@@ -203,6 +208,9 @@ export function BattleScreen({ char, mode, assets, audio, muted, onToggleMute, o
             disabled={!!result || snapshot.stageCleared}
             muted={muted}
             onToggleMute={onToggleMute}
+            isFullscreen={isFullscreen}
+            canFullscreen={canFullscreen}
+            onToggleFullscreen={() => { void toggleFullscreen(); }}
             onPause={() => runtimeRef.current?.togglePause()}
             onRestoreFocus={restoreCanvasFocus}
           />

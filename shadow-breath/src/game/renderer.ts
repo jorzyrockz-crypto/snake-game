@@ -1255,16 +1255,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // shadow shrinks and fades as they jump, like the generic one below.
     const ground = groundY(player.lane);
     const shadowScale = Math.max(0.45, 1 - player.jump / 240);
-    const radiusX = 62 * shadowScale;
-    const radiusY = 11 * shadowScale;
+    const radiusX = 64 * shadowScale;
+    const radiusY = 12 * shadowScale;
     const bounceRgb = state.char === 'ren' ? '255,154,61' : '89,215,232';
     const bounceAlpha = (state.char === 'ren' ? 0.16 : 0.1) * shadowScale;
     ctx.save();
     ctx.translate(player.x, ground + 2);
     ctx.scale(1, radiusY / radiusX);
     const shadow = ctx.createRadialGradient(0, 0, 4, 0, 0, radiusX);
-    shadow.addColorStop(0, `rgba(0,0,0,${0.52 * shadowScale})`);
-    shadow.addColorStop(0.55, `rgba(0,0,0,${0.3 * shadowScale})`);
+    shadow.addColorStop(0, `rgba(0,0,0,${0.64 * shadowScale})`);
+    shadow.addColorStop(0.55, `rgba(0,0,0,${0.38 * shadowScale})`);
     shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = shadow;
     ctx.beginPath();
@@ -1279,10 +1279,22 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.fill();
     ctx.restore();
   } else {
-    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    const ground = groundY(player.lane);
+    const shadowScale = Math.max(0.42, 1 - player.jump / 240);
+    const radiusX = Math.max(22, 54 * shadowScale);
+    const radiusY = 11 * shadowScale;
+    ctx.save();
+    ctx.translate(player.x, ground + 3);
+    ctx.scale(1, radiusY / radiusX);
+    const shadow = ctx.createRadialGradient(0, 0, 3, 0, 0, radiusX);
+    shadow.addColorStop(0, `rgba(0,0,0,${0.58 * shadowScale})`);
+    shadow.addColorStop(0.55, `rgba(0,0,0,${0.34 * shadowScale})`);
+    shadow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadow;
     ctx.beginPath();
-    ctx.ellipse(player.x, groundY(player.lane) + 4, Math.max(20, 48 - player.jump * 0.08), 10, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, radiusX, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
 
@@ -3724,10 +3736,23 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(0,0,0,.32)';
-  ctx.beginPath();
-  ctx.ellipse(0, airHeight + 3, Math.max(12, size * 0.3 - airHeight * 0.05), 9, 0, 0, Math.PI * 2);
-  ctx.fill();
+  {
+    const shadowScale = clamp(1 - airHeight / 180, 0.48, 1);
+    const radiusX = Math.max(16, size * 0.34 - airHeight * 0.05);
+    const radiusY = Math.max(6, (boss ? 12 : 10) * shadowScale);
+    ctx.save();
+    ctx.translate(0, airHeight + 3);
+    ctx.scale(1, radiusY / radiusX);
+    const shadow = ctx.createRadialGradient(0, 0, 2, 0, 0, radiusX);
+    shadow.addColorStop(0, `rgba(0,0,0,${0.6 * shadowScale})`);
+    shadow.addColorStop(0.56, `rgba(0,0,0,${0.34 * shadowScale})`);
+    shadow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   if (enemy.state === 'windup' && enemy.freeze <= 0) {
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 3;
@@ -3832,19 +3857,72 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   drawZekoStatus(ctx, state, enemy, size);
   drawSpiritThreadStatus(ctx, state, enemy, size);
 
-  const barWidth = boss ? 140 : enemy.kind === 'armored' ? 100 : 70;
-  const barY = y - size * 0.82 - 12;
-  ctx.fillStyle = 'rgba(4,8,16,.75)';
-  ctx.fillRect(x - barWidth / 2, barY, barWidth, 6);
+  const barWidth = boss ? 144 : enemy.kind === 'armored' ? 100 : 72;
+  const barHeight = boss ? 8 : 7;
+  const barMargin = 8;
+  const barX = clamp(x - barWidth / 2, barMargin, GAME_WIDTH - barWidth - barMargin);
+  const barY = clamp(y - size * 0.82 - 14, 16, GAME_HEIGHT - barHeight - barMargin);
+  const barCenterX = barX + barWidth / 2;
+  const hpRatio = clamp(enemy.hp / enemy.maxHp, 0, 1);
+  const fillWidth = barWidth * hpRatio;
   const enragedSamurai = boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2;
-  ctx.fillStyle = enragedSamurai ? '#c084fc' : boss ? '#fb7185' : '#c4b5fd';
-  ctx.fillRect(x - barWidth / 2, barY, barWidth * clamp(enemy.hp / enemy.maxHp, 0, 1), 6);
+
+  ctx.save();
+  // Subtle outer dark halo backing so bars stay crisp over bright VFX
+  ctx.fillStyle = 'rgba(0,0,0,.72)';
+  ctx.fillRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2);
+  // Dark obsidian backing
+  ctx.fillStyle = 'rgba(7,10,18,.94)';
+  ctx.fillRect(barX, barY, barWidth, barHeight);
+  // Crimson gradient fill (Phase 2 samurai keeps its purple-rose accent)
+  if (fillWidth > 0) {
+    const hpGrad = ctx.createLinearGradient(barX, barY, barX + barWidth, barY);
+    if (enragedSamurai) {
+      hpGrad.addColorStop(0, '#9333ea');
+      hpGrad.addColorStop(1, '#e879f9');
+    } else if (boss) {
+      hpGrad.addColorStop(0, '#991b1b');
+      hpGrad.addColorStop(0.55, '#dc2626');
+      hpGrad.addColorStop(1, '#fb7185');
+    } else {
+      hpGrad.addColorStop(0, '#7f1d1d');
+      hpGrad.addColorStop(0.55, '#dc2626');
+      hpGrad.addColorStop(1, '#f43f5e');
+    }
+    ctx.fillStyle = hpGrad;
+    ctx.fillRect(barX + 1, barY + 1, Math.max(0, fillWidth - 2), barHeight - 2);
+    // Subtle top sheen
+    ctx.fillStyle = 'rgba(255,255,255,.24)';
+    ctx.fillRect(barX + 1, barY + 1, Math.max(0, fillWidth - 2), 1.5);
+  }
+  // Thin border
+  ctx.strokeStyle = boss ? 'rgba(246,213,138,.58)' : 'rgba(226,232,240,.32)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX + 0.5, barY + 0.5, barWidth - 1, barHeight - 1);
   if (enragedSamurai) {
-    ctx.fillStyle = '#d8b4fe';
+    ctx.fillStyle = '#e9d5ff';
     ctx.font = 'bold 10px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText('PHASE 2', x, barY - 6);
+    ctx.strokeStyle = 'rgba(5,9,18,.9)';
+    ctx.lineWidth = 3;
+    ctx.strokeText('PHASE 2', barCenterX, Math.max(12, barY - 6));
+    ctx.fillText('PHASE 2', barCenterX, Math.max(12, barY - 6));
+  } else if (boss || enemy.kind === 'armored') {
+    const tag = boss
+      ? `${enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS'} · Lv. ${state.player.level}`
+      : `ARMORED · Lv. ${state.player.level}`;
+    ctx.font = 'bold 9px system-ui';
+    ctx.textAlign = 'center';
+    const tagHalf = ctx.measureText(tag).width * 0.5 + 6;
+    const tagX = clamp(barCenterX, tagHalf, GAME_WIDTH - tagHalf);
+    const tagY = Math.max(11, barY - 5);
+    ctx.strokeStyle = 'rgba(5,9,18,.92)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(tag, tagX, tagY);
+    ctx.fillStyle = boss ? '#f6d58a' : '#dbeafe';
+    ctx.fillText(tag, tagX, tagY);
   }
+  ctx.restore();
 }
 
 function drawEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
@@ -3856,13 +3934,125 @@ function drawEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
     ctx.fill();
   });
   ctx.globalAlpha = 1;
-  state.texts.forEach((text) => {
-    ctx.globalAlpha = clamp(text.life / 0.7, 0, 1);
-    ctx.fillStyle = text.color;
-    ctx.font = 'bold 15px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(text.text, text.x, text.y);
-  });
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+
+  for (let i = 0; i < state.texts.length; i += 1) {
+    const popup = state.texts[i];
+    const maxLife = popup.maxLife ?? 0.72;
+    const progress = clamp(1 - popup.life / maxLife, 0, 1);
+    const alpha = progress < 0.72 ? 1 : clamp((1 - progress) / 0.28, 0, 1);
+    const tier = popup.tier ?? 'normal';
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (tier === 'ultimate') {
+      const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
+      ctx.font = '800 18px Georgia, serif';
+      const halfW = ctx.measureText(popup.text).width * 0.55 + 14;
+      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 26, GAME_HEIGHT - 22);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      const grad = ctx.createLinearGradient(-halfW * 0.8, -10, halfW * 0.8, 10);
+      grad.addColorStop(0, '#fff7d6');
+      grad.addColorStop(0.5, '#f6d58a');
+      grad.addColorStop(1, '#8de7ff');
+
+      // Subtle glowing halo + dark outline
+      ctx.shadowColor = 'rgba(246, 213, 138, 0.72)';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(5, 9, 18, 0.96)';
+      ctx.lineWidth = 5;
+      ctx.strokeText(popup.text, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fillText(popup.text, 0, 0);
+
+      // Tapered underline glint
+      ctx.shadowBlur = 0;
+      const lineW = Math.min(180, ctx.measureText(popup.text).width * 0.82);
+      const rule = ctx.createLinearGradient(-lineW / 2, 0, lineW / 2, 0);
+      rule.addColorStop(0, 'rgba(246,213,138,0)');
+      rule.addColorStop(0.5, 'rgba(141,231,255,0.9)');
+      rule.addColorStop(1, 'rgba(246,213,138,0)');
+      ctx.fillStyle = rule;
+      ctx.fillRect(-lineW / 2, 11, lineW, 1.5);
+    } else if (tier === 'crit') {
+      const pop = progress < 0.2 ? 1.25 - (progress / 0.2) * 0.25 : 1;
+      const jitterX = progress < 0.24 ? Math.sin(progress * 52) * (popup.jitter ?? 2.8) * (1 - progress / 0.24) : 0;
+      ctx.font = '900 19px system-ui, sans-serif';
+      const label = popup.text.toUpperCase().includes('CRIT') ? popup.text.replace(/\s*CRIT!?$/i, '') : popup.text;
+      const halfW = Math.max(ctx.measureText(label).width, 34) * 0.58 + 10;
+      const px = clamp(popup.x + jitterX, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 26, GAME_HEIGHT - 18);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      const grad = ctx.createLinearGradient(0, -11, 0, 11);
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.52, '#fb923c');
+      grad.addColorStop(1, '#f43f5e');
+
+      ctx.strokeStyle = 'rgba(5, 8, 16, 0.96)';
+      ctx.lineWidth = 4.5;
+      ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fillText(label, 0, 0);
+
+      // Compact CRIT! tag tucked right above
+      ctx.font = '800 9px system-ui, sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeText('CRIT!', 0, -13);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('CRIT!', 0, -13);
+    } else if (tier === 'elemental') {
+      ctx.font = '700 11px system-ui, sans-serif';
+      const textW = ctx.measureText(popup.text).width;
+      const pillW = textW + 14;
+      const pillH = 18;
+      const px = clamp(popup.x, pillW / 2 + 8, GAME_WIDTH - pillW / 2 - 8);
+      const py = clamp(popup.y, pillH / 2 + 8, GAME_HEIGHT - pillH / 2 - 8);
+      ctx.translate(px, py);
+
+      // Tinted dark-obsidian pill matching the hero/element accent
+      ctx.fillStyle = 'rgba(6, 11, 20, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 9);
+      ctx.fill();
+      ctx.strokeStyle = popup.color;
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = popup.color;
+      ctx.fillText(popup.text, 0, 0.5);
+    } else {
+      const pop = progress < 0.14 ? 1.12 - (progress / 0.14) * 0.12 : 1;
+      ctx.font = '800 15px system-ui, sans-serif';
+      const halfW = ctx.measureText(popup.text).width * 0.54 + 8;
+      const px = clamp(popup.x, halfW, GAME_WIDTH - halfW);
+      const py = clamp(popup.y, 18, GAME_HEIGHT - 14);
+      ctx.translate(px, py);
+      ctx.scale(pop, pop);
+
+      ctx.strokeStyle = 'rgba(6, 9, 16, 0.94)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(popup.text, 0, 0);
+      ctx.fillStyle = popup.color === '#ffffff' ? '#fff7e2' : popup.color;
+      ctx.fillText(popup.text, 0, 0);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 
@@ -3892,29 +4082,68 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, assets
   drawEffects(ctx, state);
 
   if (state.bannerTime > 0) {
-    const alpha = Math.min(1, state.bannerTime * 2);
+    const alpha = Math.min(1, state.bannerTime * 2.2);
+    const lift = (1 - alpha) * 8;
+    const centerY = 98 + lift;
+    ctx.save();
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(5,10,20,.72)';
-    ctx.fillRect(GAME_WIDTH / 2 - 190, 34, 380, 70);
-    ctx.strokeStyle = 'rgba(246,213,138,.35)';
-    ctx.strokeRect(GAME_WIDTH / 2 - 190, 34, 380, 70);
+
+    // Soft feathered horizontal glow (no heavy box rectangle)
+    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 220, centerY, GAME_WIDTH / 2 + 220, centerY);
+    scrim.addColorStop(0, 'rgba(6,12,24,0)');
+    scrim.addColorStop(0.28, 'rgba(6,12,24,.34)');
+    scrim.addColorStop(0.5, 'rgba(6,12,24,.46)');
+    scrim.addColorStop(0.72, 'rgba(6,12,24,.34)');
+    scrim.addColorStop(1, 'rgba(6,12,24,0)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(GAME_WIDTH / 2 - 220, centerY - 26, 440, 52);
+
+    // Tapered gold/cyan accent rules above and below
+    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 170, 0, GAME_WIDTH / 2 + 170, 0);
+    rule.addColorStop(0, 'rgba(246,213,138,0)');
+    rule.addColorStop(0.32, 'rgba(246,213,138,.78)');
+    rule.addColorStop(0.5, 'rgba(141,231,255,.92)');
+    rule.addColorStop(0.68, 'rgba(246,213,138,.78)');
+    rule.addColorStop(1, 'rgba(246,213,138,0)');
+    ctx.fillStyle = rule;
+    ctx.fillRect(GAME_WIDTH / 2 - 170, centerY - 24, 340, 1.5);
+    ctx.fillRect(GAME_WIDTH / 2 - 140, centerY + 23, 280, 1);
+
+    // Frameless gold title & cyan subtitle with crisp shadow
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#f6d58a';
-    ctx.font = 'bold 25px Georgia';
-    ctx.fillText(state.banner, GAME_WIDTH / 2, 65);
-    ctx.fillStyle = '#d5e1ef';
-    ctx.font = '12px system-ui';
-    ctx.fillText(state.bannerSub, GAME_WIDTH / 2, 88);
-    ctx.globalAlpha = 1;
+    ctx.font = 'bold 23px Georgia';
+    ctx.fillText(state.banner, GAME_WIDTH / 2, centerY - 1);
+
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#9ceeff';
+    ctx.font = '600 11px system-ui';
+    ctx.fillText(state.bannerSub, GAME_WIDTH / 2, centerY + 16);
+
+    ctx.restore();
   }
   ctx.restore();
 }
+
+const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: number }> = {
+  yuki: { x: 145, y: 28, size: 205 },
+  ren: { x: 183, y: 30, size: 205 },
+  zeko: { x: 155, y: 25, size: 225 },
+  lumi: { x: 145, y: 60, size: 220 },
+  theo: { x: 132, y: 18, size: 225 },
+  vexa: { x: 162, y: 58, size: 205 },
+};
 
 export function drawCharacterPreview(
   ctx: CanvasRenderingContext2D,
   characterId: CharacterId,
   assets: AssetLibrary,
   timestamp: number,
+  mode: 'full' | 'bust' = 'full',
 ): void {
   const canvas = ctx.canvas;
   const width = canvas.width;
@@ -3922,20 +4151,49 @@ export function drawCharacterPreview(
   const character = CHARACTERS[characterId];
   const atlas = ATLASES[characterId];
   ctx.clearRect(0, 0, width, height);
-  const gradient = ctx.createRadialGradient(width / 2, height * 0.35, 5, width / 2, height * 0.5, width * 0.65);
-  gradient.addColorStop(0, characterId === 'yuki' ? 'rgba(141,231,255,.18)' : characterId === 'zeko' ? 'rgba(103,232,249,.2)' : characterId === 'lumi' ? 'rgba(139,233,226,.2)' : characterId === 'vexa' ? 'rgba(192,132,252,.22)' : 'rgba(255,173,102,.18)');
+  const pulse = mode === 'bust' ? 0.16 + Math.sin(timestamp / 620) * 0.05 : 0.18;
+  const gradient = ctx.createRadialGradient(width / 2, height * (mode === 'bust' ? 0.42 : 0.35), 4, width / 2, height * 0.5, width * 0.68);
+  gradient.addColorStop(0, characterId === 'yuki' ? `rgba(141,231,255,${pulse + 0.04})` : characterId === 'zeko' ? `rgba(103,232,249,${pulse + 0.04})` : characterId === 'lumi' ? `rgba(139,233,226,${pulse + 0.04})` : characterId === 'vexa' ? `rgba(192,132,252,${pulse + 0.06})` : characterId === 'theo' ? `rgba(52,211,153,${pulse + 0.04})` : `rgba(255,173,102,${pulse + 0.04})`);
   gradient.addColorStop(1, 'rgba(5,10,20,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(255,255,255,.09)';
-  ctx.beginPath();
-  ctx.ellipse(width / 2, height - 18, characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'vexa' ? 58 : 48, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  if (mode === 'bust') {
+    if (image) {
+      const crop = PORTRAIT_BUST_CROPS[characterId];
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        image,
+        crop.x,
+        atlas.rowMap.idle * atlas.cellSize + crop.y,
+        crop.size,
+        crop.size,
+        0,
+        0,
+        width,
+        height,
+      );
+    } else if (characterId === 'zeko') {
+      drawZekoFallback(ctx, width / 2, height * 1.15, 1, width * 1.2, 0, atlas.rowMap.idle);
+    } else if (characterId === 'vexa') {
+      drawVexaFallback(ctx, width / 2, height * 1.15, 1, width * 1.2);
+    } else {
+      fallbackFighter(ctx, width / 2, height * 1.15, character.color, 1, width * 1.2);
+    }
+    return;
+  }
+
+  const scale = Math.min(width, height) / 256;
+  ctx.fillStyle = 'rgba(255,255,255,.09)';
+  ctx.beginPath();
+  ctx.ellipse(width / 2, height - 18 * scale, (characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'vexa' ? 58 : 48) * scale, Math.max(3, 7 * scale), 0, 0, Math.PI * 2);
+  ctx.fill();
+
   const frame = Math.floor(timestamp / 130) % atlas.columns;
   if (image) {
-    const size = 225;
+    const size = 225 * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
@@ -3945,16 +4203,16 @@ export function drawCharacterPreview(
       atlas.cellSize,
       atlas.cellSize,
       width / 2 - size / 2,
-      height - size - 5,
+      height - size - 5 * scale,
       size,
       size,
     );
   } else if (characterId === 'zeko') {
-    drawZekoFallback(ctx, width / 2, height - 12, 1, 180, frame, atlas.rowMap.run);
+    drawZekoFallback(ctx, width / 2, height - 12 * scale, 1, 180 * scale, frame, atlas.rowMap.run);
   } else if (characterId === 'vexa') {
-    drawVexaFallback(ctx, width / 2, height - 12, 1, 180);
+    drawVexaFallback(ctx, width / 2, height - 12 * scale, 1, 180 * scale);
   } else {
-    fallbackFighter(ctx, width / 2, height - 12, character.color, 1, 180);
+    fallbackFighter(ctx, width / 2, height - 12 * scale, character.color, 1, 180 * scale);
   }
 }
 

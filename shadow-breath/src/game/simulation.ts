@@ -72,6 +72,7 @@ import type {
   EnemyKind,
   EnemyStateData,
   GameMode,
+  FloatTextTier,
   GameState,
   HudSnapshot,
   InputState,
@@ -502,8 +503,70 @@ export function burst(state: GameState, x: number, y: number, color: string, cou
   }
 }
 
+const MAX_POPUPS = 40;
+
+function classifyFloatTextTier(text: string): FloatTextTier {
+  if (/crit/i.test(text)) return 'crit';
+  if (/glacial nova|solar inferno|tempest fang overdrive|celestial soul weaver|phantom eclipse|colossal golem awakening|demon awakening|seismic counter!/i.test(text)) {
+    return 'ultimate';
+  }
+  if (/ignite|chill|static|overload|chain spark|hex|thread|spirit echo|shatter|ward|eclipse howl|resonance|rooted/i.test(text)) {
+    return 'elemental';
+  }
+  return 'normal';
+}
+
 function floatText(state: GameState, x: number, y: number, text: string, color: string): void {
-  state.texts.push({ x, y, text, color, life: 0.7 });
+  const tier = classifyFloatTextTier(text);
+  const maxLife = tier === 'ultimate' ? 1.15 : tier === 'crit' ? 0.9 : tier === 'elemental' ? 0.85 : 0.72;
+  const vy = tier === 'ultimate' ? 18 : tier === 'crit' ? 38 : tier === 'elemental' ? 24 : 30;
+
+  // Stagger overlapping spawns created near the same spot on the same frame
+  let sx = x;
+  let sy = y;
+  let overlapCount = 0;
+  for (let i = 0; i < state.texts.length; i += 1) {
+    const existing = state.texts[i];
+    const existingMax = existing.maxLife ?? 0.7;
+    if (existing.life > existingMax - 0.16 && Math.abs(existing.x - sx) < 42 && Math.abs(existing.y - sy) < 22) {
+      overlapCount += 1;
+    }
+  }
+  if (overlapCount > 0) {
+    const dir = overlapCount % 2 === 1 ? 1 : -1;
+    const step = Math.ceil(overlapCount / 2);
+    sx += dir * Math.min(48, 16 * step);
+    sy -= Math.min(42, 12 * overlapCount);
+  }
+
+  const vx = tier === 'crit' ? (overlapCount % 2 === 0 ? 10 : -10) : 0;
+  const jitter = tier === 'crit' ? (overlapCount % 2 === 0 ? 3.5 : -3.5) : 0;
+
+  // Reuse oldest slot when pool cap is reached instead of unbounded growth
+  if (state.texts.length >= MAX_POPUPS) {
+    let oldestIdx = 0;
+    let oldestLife = state.texts[0].life;
+    for (let i = 1; i < state.texts.length; i += 1) {
+      if (state.texts[i].life < oldestLife) {
+        oldestLife = state.texts[i].life;
+        oldestIdx = i;
+      }
+    }
+    const slot = state.texts[oldestIdx];
+    slot.x = sx;
+    slot.y = sy;
+    slot.text = text;
+    slot.color = color;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.tier = tier;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.jitter = jitter;
+    return;
+  }
+
+  state.texts.push({ x: sx, y: sy, text, color, life: maxLife, maxLife, tier, vx, vy, jitter });
 }
 
 function gainXp(state: GameState, amount: number): void {
@@ -4867,11 +4930,19 @@ function updateEffects(state: GameState, dt: number): void {
     particle.vy += 100 * dt;
   });
   state.particles = state.particles.filter((particle) => particle.life > 0);
-  state.texts.forEach((text) => {
+  let writeIdx = 0;
+  for (let i = 0; i < state.texts.length; i += 1) {
+    const text = state.texts[i];
     text.life -= dt;
-    text.y -= 28 * dt;
-  });
-  state.texts = state.texts.filter((text) => text.life > 0);
+    if (text.life > 0) {
+      text.x += (text.vx ?? 0) * dt;
+      text.y -= (text.vy ?? 28) * dt;
+      if (text.vx) text.vx *= Math.max(0, 1 - dt * 5);
+      state.texts[writeIdx] = text;
+      writeIdx += 1;
+    }
+  }
+  state.texts.length = writeIdx;
 }
 
 export function updateGame(state: GameState, dt: number, input: InputState): void {
