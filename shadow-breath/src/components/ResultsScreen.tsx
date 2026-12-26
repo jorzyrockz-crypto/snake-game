@@ -38,6 +38,35 @@ function formatNumber(value: number): string {
   return Math.round(value).toLocaleString('en-US');
 }
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Subtly counts 0 → target with an ease-out curve (numbers on the results screen). */
+function useCountUp(target: number, delayMs = 0, durationMs = 900): number {
+  const [value, setValue] = useState(() => (prefersReducedMotion() ? target : 0));
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setValue(target);
+      return undefined;
+    }
+    let raf = 0;
+    let start: number | null = null;
+    const tick = (now: number) => {
+      if (start === null) start = now;
+      const progress = Math.min(1, Math.max(0, (now - start - delayMs) / durationMs));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(target * eased));
+      if (progress < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, delayMs, durationMs]);
+  return value;
+}
+
 type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
 
 /** Deterministic stage rank from clear pace, damage taken and combo peak. */
@@ -100,15 +129,22 @@ interface StatRowProps {
   subtext?: string;
   badge?: string;
   tone?: 'gold' | 'red' | 'violet' | 'teal' | 'amber';
+  /** When set, the value counts up from 0 to this number (formatted with `format`). */
+  countTo?: number;
+  format?: (value: number) => string;
+  /** Stagger delay in seconds — shared by the row entrance, bar grow, and count-up. */
+  delay?: number;
 }
 
-function StatRow({ icon, label, value, fill, subtext, badge, tone = 'gold' }: StatRowProps) {
+function StatRow({ icon, label, value, fill, subtext, badge, tone = 'gold', countTo, format = formatNumber, delay = 0 }: StatRowProps) {
+  const animated = useCountUp(countTo ?? 0, delay * 1000);
+  const shown = countTo === undefined ? value : format(animated);
   return (
-    <div className={`results-stat-row tone-${tone}`}>
+    <div className={`results-stat-row tone-${tone}`} style={{ '--results-delay': `${delay}s` } as CSSProperties}>
       <div className="results-stat-top">
         <span className="results-stat-label">{icon}{label}</span>
         <span className="results-stat-value">
-          {value}
+          {shown}
           {badge && <span className="results-record-chip">{badge}</span>}
         </span>
       </div>
@@ -120,13 +156,31 @@ function StatRow({ icon, label, value, fill, subtext, badge, tone = 'gold' }: St
   );
 }
 
-const REWARD_PLACEHOLDERS = [
-  { name: 'Demon Essence', amount: '+4,200', tone: 'cyan' },
-  { name: 'Cursed Shards', amount: '+350', tone: 'violet' },
+interface RewardPlaceholder {
+  name: string;
+  amount: string;
+  countTo?: number;
+  prefix?: string;
+  tone: string;
+  tag?: string;
+}
+
+const REWARD_PLACEHOLDERS: RewardPlaceholder[] = [
+  { name: 'Demon Essence', amount: '+4,200', countTo: 4200, prefix: '+', tone: 'cyan' },
+  { name: 'Cursed Shards', amount: '+350', countTo: 350, prefix: '+', tone: 'violet' },
   { name: 'Inferno Core', amount: 'EPIC', tone: 'orange', tag: 'RARE' },
   { name: "Warden's Fragment", amount: '×1', tone: 'red' },
-  { name: 'Soul Thread', amount: '+120', tone: 'teal' },
-] as const;
+  { name: 'Soul Thread', amount: '+120', countTo: 120, prefix: '+', tone: 'teal' },
+];
+
+function RewardAmount({ amount, countTo, prefix, delay }: { amount: string; countTo?: number; prefix?: string; delay: number }) {
+  const animated = useCountUp(countTo ?? 0, delay * 1000, 800);
+  return (
+    <span className="results-reward-amount">
+      {countTo === undefined ? amount : `${prefix ?? ''}${formatNumber(animated)}`}
+    </span>
+  );
+}
 
 export function ResultsScreen({
   char, mode, stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
@@ -171,6 +225,8 @@ export function ResultsScreen({
   const parTime = 30 + stageGoal * 1.6;
   const damagePool = Math.max(1, maxHp * 6);
   const xpPct = nextXp > 0 ? clamp01(xp / nextXp) : 0;
+  const animatedExpGained = useCountUp(stats.expGained, 900);
+  const animatedXp = useCountUp(xp, 850);
 
   return (
     <div className={`results-overlay${victory ? '' : ' defeat'}`} role="dialog" aria-label={victory ? 'Stage clear results' : 'Run results'}>
@@ -206,7 +262,7 @@ export function ResultsScreen({
               <div className="results-mvp-class">{character.className}</div>
               <div className="results-mvp-level">
                 Lv. {level}
-                {stats.expGained > 0 && <span> (+{formatNumber(stats.expGained)} EXP)</span>}
+                {stats.expGained > 0 && <span> (+{formatNumber(animatedExpGained)} EXP)</span>}
               </div>
               {victory && <div className="results-rank-word">{rank}-RANK CLEAR</div>}
             </section>
@@ -214,35 +270,42 @@ export function ResultsScreen({
             <section className="results-stats" aria-label="Run statistics">
               <StatRow
                 icon={ICONS.time} label="Clear Time" value={formatTime(stats.clearTime)}
+                countTo={stats.clearTime} format={formatTime} delay={0.2}
                 fill={stats.clearTime > 0 ? parTime / stats.clearTime : 0}
                 badge={isRecord ? 'NEW RECORD!' : undefined} tone="amber"
               />
               <StatRow
                 icon={ICONS.damage} label="Damage Dealt" value={formatNumber(stats.damageDealt)}
+                countTo={stats.damageDealt} delay={0.3}
                 fill={stats.damageDealt / Math.max(1000, stageGoal * 3000)} tone="gold"
               />
               <StatRow
                 icon={ICONS.combo} label="Max Combo" value={formatNumber(stats.maxCombo)}
+                countTo={stats.maxCombo} delay={0.4}
                 fill={stats.maxCombo / 60} tone="red"
               />
               <StatRow
                 icon={ICONS.taken} label="Damage Taken" value={formatNumber(stats.damageTaken)}
+                countTo={stats.damageTaken} delay={0.5}
                 fill={stats.damageTaken / damagePool} tone="violet"
               />
               <StatRow
                 icon={ICONS.demons} label="Demons Slain" value={formatNumber(stats.demonsSlain + stats.bossesSlain)}
+                countTo={stats.demonsSlain + stats.bossesSlain} delay={0.6}
                 fill={(stats.demonsSlain + stats.bossesSlain) / Math.max(1, stageGoal)}
                 subtext={`${formatNumber(stats.demonsSlain)} minions · ${formatNumber(stats.bossesSlain)} boss${stats.bossesSlain === 1 ? '' : 'es'} defeated`}
                 tone="violet"
               />
               <StatRow
                 icon={ICONS.skills} label="Skills Cast" value={formatNumber(stats.skillsCast)}
+                countTo={stats.skillsCast} delay={0.7}
                 fill={stats.skillsCast / 50}
                 subtext={`Ultimate cast ×${formatNumber(stats.ultimatesCast)}`}
                 tone="teal"
               />
               <StatRow
                 icon={ICONS.shadowArt} label="Shadow Art Charge" value={formatNumber(stats.shadowArtCharge)}
+                countTo={stats.shadowArtCharge} delay={0.8}
                 fill={stats.shadowArtCharge / 1600} tone="violet"
               />
             </section>
@@ -254,12 +317,17 @@ export function ResultsScreen({
                   <span className="results-coming-soon">COMING SOON</span>
                 </div>
                 <ul className="results-reward-list">
-                  {REWARD_PLACEHOLDERS.map((reward) => (
-                    <li key={reward.name} className="results-reward" aria-hidden="true">
+                  {REWARD_PLACEHOLDERS.map((reward, index) => (
+                    <li
+                      key={reward.name}
+                      className="results-reward"
+                      aria-hidden="true"
+                      style={{ '--results-delay': `${0.55 + index * 0.12}s` } as CSSProperties}
+                    >
                       <span className={`results-reward-gem tone-${reward.tone}`} />
                       <span className="results-reward-name">{reward.name}</span>
-                      {'tag' in reward && reward.tag && <span className="results-reward-tag">{reward.tag}</span>}
-                      <span className="results-reward-amount">{reward.amount}</span>
+                      {reward.tag && <span className="results-reward-tag">{reward.tag}</span>}
+                      <RewardAmount amount={reward.amount} countTo={reward.countTo} prefix={reward.prefix} delay={0.55 + index * 0.12} />
                     </li>
                   ))}
                 </ul>
@@ -271,9 +339,9 @@ export function ResultsScreen({
                     <span>Lv. {level}</span>
                   </div>
                   <div className="results-bar tone-gold results-xp-bar" aria-hidden="true">
-                    <span className="results-bar-fill" style={{ '--results-fill': xpPct.toFixed(3) } as CSSProperties} />
+                    <span className="results-bar-fill" style={{ '--results-fill': xpPct.toFixed(3), '--results-delay': '0.85s' } as CSSProperties} />
                   </div>
-                  <div className="results-xp-words">{formatNumber(xp)} / {formatNumber(nextXp)} EXP</div>
+                  <div className="results-xp-words">{formatNumber(animatedXp)} / {formatNumber(nextXp)} EXP</div>
                 </div>
               </aside>
             )}
