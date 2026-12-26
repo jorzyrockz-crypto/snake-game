@@ -26,7 +26,7 @@ export default function App() {
     let active = true;
     const startedAt = performance.now();
     assets.setProgressHandler((loaded, total) => { if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100)); });
-    void assets.loadAll().then(() => {
+    void assets.loadCharacters().then(() => {
       if (!active) return;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
       const wait = Math.max(0, 1100 - (performance.now() - startedAt));
@@ -49,7 +49,7 @@ export default function App() {
   }, []);
   const reset = useCallback(() => { const next = resetSave(); setSave(next); audio.setMuted(next.muted); }, [audio]);
   const start = useCallback(() => { audio.click(); setScreen('battle'); }, [audio]);
-  const openMenu = useCallback((mode?: GameMode) => { if (mode) updateSave({ mode }); audio.click(); setScreen('menu'); }, [audio, updateSave]);
+  const openMenu = useCallback((mode?: GameMode) => { if (mode) updateSave({ mode }); audio.click(); setScreen('menu'); void assets.loadAll(); }, [assets, audio, updateSave]);
   const exit = useCallback(() => { audio.click(); setScreen('title'); }, [audio]);
 
   return (
