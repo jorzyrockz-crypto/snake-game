@@ -1032,3 +1032,22 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 .back-home-btn{padding:9px 12px;border:1px solid rgba(174,203,235,.18);border-radius:8px;background:rgba(9,17,29,.7);color:#c9d8e7;font-size:9px;font-weight:800;letter-spacing:1px;cursor:pointer}
 .back-home-btn:hover{border-color:#8de7ff;color:#8de7ff}
 @media(max-width:650px){.title-screen{min-height:100svh;padding:20px}.title-topline{font-size:7px;letter-spacing:1px}.title-content{margin-top:55px}.title-content h1{font-size:clamp(58px,16vw,86px);letter-spacing:-3px}.title-bottomline{align-items:flex-start;flex-direction:column;gap:18px}.title-bottomline>div{gap:18px}.selection-topbar{align-items:flex-start;flex-direction:column}}
+
+/* Shared cinematic title/loading state */
+.title-screen.is-loading .title-content { animation: title-load-in .65s ease both; }
+.title-screen.is-loading .title-actions { display:none; }
+.title-loading-panel { width:min(370px,100%); margin-top:28px; animation:title-load-in .45s ease both; }
+.title-loading-message { display:flex; align-items:center; gap:11px; min-height:22px; color:#d5e8f3; font-family:Georgia,serif; font-size:14px; letter-spacing:.2px; }
+.title-loading-orb { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:#9eeaff; box-shadow:0 0 15px #75dcf5; animation:loading-pulse 1.25s ease-in-out infinite; }
+.title-loading-track { height:3px; margin-top:17px; overflow:hidden; border-radius:99px; background:rgba(205,228,246,.18); box-shadow:0 0 16px rgba(89,200,231,.08); }
+.title-loading-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#79d9f0,#e1fbff); box-shadow:0 0 12px rgba(141,231,255,.6); transition:width .24s ease; }
+.title-loading-meta { display:flex; justify-content:space-between; gap:12px; margin-top:9px; color:#829bb2; font-size:8px; font-weight:900; letter-spacing:1.8px; }
+.title-loading-meta strong { color:#b9efff; font-family:ui-monospace,monospace; font-size:10px; letter-spacing:1px; }
+.title-loading-footer { color:#8196ad; font-size:8px; font-weight:800; letter-spacing:1.5px; }
+.title-screen.is-ready .title-actions { animation:title-menu-in .55s .08s ease both; }
+.title-screen.is-ready .title-bottomline>div { animation:title-menu-in .5s .18s ease both; }
+@keyframes loading-pulse { 0%,100%{opacity:.55;transform:scale(.8)} 50%{opacity:1;transform:scale(1.25)} }
+@keyframes title-load-in { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes title-menu-in { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+@media(max-width:650px){.title-loading-panel{margin-top:24px}.title-loading-message{font-size:12px}.title-loading-footer{font-size:7px;letter-spacing:1px}}
+@media(prefers-reduced-motion:reduce){.title-loading-orb{animation:none}.title-screen.is-loading .title-content,.title-screen.is-ready .title-actions,.title-screen.is-ready .title-bottomline>div{animation:none}}
