@@ -113,7 +113,8 @@ describe('Theo roster and Pebble companion', () => {
     expect(SKILL_ATLASES.spiritFistBarrage.file).toContain('theo-');
     expect(SKILL_ATLASES.seismicCounter.file).toBe('theo-seismic-counter-atlas-v2.webp');
     expect(SKILL_ATLASES.earthAegis.file).toBe('theo-earth-aegis-atlas-v2.webp');
-    expect(SKILL_ATLASES.golemAwakening.file).toContain('awakening');
+    expect(SKILL_ATLASES.golemAwakening.file).toBe('theo-golem-awakening-atlas-v2.webp');
+    expect(SKILL_ATLASES.golemAwakening).toMatchObject({ asset: 'theoAwakening', columns: 4, rows: 4, cellSize: 512 });
   });
 
   it('spawns Pebble only for Theo and zeroes his kit state', () => {

@@ -774,7 +774,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Align Lumi's ground ring and torso shield with their gameplay anchors:
     // the barrage ring (58.8% down its cell) sits on the lane line, and the ward
     // shield (cell centre) sits at her torso height where she cast it.
-    const atlasY = effect.kind === 'golemAwakening' ? -size * 0.76
+    // The v2 golem sheet's rock bases sit at ~96% of the cell, and this effect
+    // is drawn 75px above the lane, so anchor 0.835 drops the caldera onto the
+    // ground instead of sinking it ~45px under the floor (the old sheet's 0.76).
+    const atlasY = effect.kind === 'golemAwakening' ? -size * 0.835
       : effect.kind === 'seismicCounter' ? -size * 0.65
         : effect.kind === 'earthAegis' ? -size * 0.44
         : effect.kind === 'spiritBloomBarrage' ? -size * 0.32

@@ -60,11 +60,12 @@ Supplied basic-attack sheet (2048², 4×4, real alpha) with a row table, built w
 - Mirrors stay at **20 per pane (60 total)** — the user's fallback if elites start deleting themselves is 18 (54); decoy taunt stays 1.5s. Both are one-line edits in `VEXA_DECOYS`.
 - Note: the two `.md` files the user's helper script looks for (`shadow-breath-demon-hunter-technical-handoff.md`, `shadow_breath_heroes_roster.md`) are **not in this repo** — balance numbers live in `config.ts` + this file instead.
 
-### B. Theo S4 atlas v2 swap (also waiting on re-upload)
-S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:
-- Build `theo-golem-awakening-atlas-v2.webp`, point `SKILL_ATLASES.golemAwakening.file` at it (in `config.ts`).
-- Feather the baked floor strips on Row 3 (frames 8/9/11) and clip Row 2 top-left speed trails (frames 4–6) — same vertical-fade technique used for S2 frames 8–15 (`46d7c89`).
-- S4 timing spec (already implemented, don't regress): 15fps over 1.067s; effect spawns on press anchored 60px ahead of Theo (clamped 60..GAME_WIDTH−60, facing locked); frames 0–3 manifest = invulnerable; 4–6 descent no contact; frame 7 heavy hit (48 dmg, stun); frame 8 cataclysm (Pebble sync, resonance, shake 22); frame 11 quake tick (8 dmg); 12–15 hitbox-off tail.
+### B. ✅ Theo S4 atlas v2 swap — DONE (2026-12-26)
+The real v2 golem sheet finally landed (`Gemini_Generated_Image_0b7506370e44513a skill 4.webp`, 2048² RGBA). Built → `public/resources/theo-golem-awakening-atlas-v2.webp` (3.51 MB) and `SKILL_ATLASES.golemAwakening.file` now points at it; v1 stays on disk unreferenced, matching the other Theo v1/v2 pairs.
+- Pipeline difference from the other sheets: this art deliberately overruns its cells (beams, dust and lightning all cross cell borders), so beyond the usual hidden-RGB zeroing and 3px seams, every cell got a **36px smoothstep edge feather**. That is the §6 "feather baked floor strips" technique applied per cell — it kills the hard rectangles in frames 8/9/11/12 without cropping the impact art.
+- Measured baseline: rock bases sit at ~96% of the cell, and the effect draws 75px above the lane, so the atlas anchor went **0.76 → 0.835** (`renderer.ts`, golemAwakening) to drop the caldera onto the ground instead of ~45px under it. Re-measure if the art is ever replaced.
+- Timing untouched (15fps, 16 frames, invuln 0–3, frame-7 hit, frame-8 cataclysm, frame-11 quake tick, 12–15 tail) — the new sheet's rows line up with it exactly.
+- `theo.test.ts` now pins the v2 filename + atlas shape.
 
 ### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.

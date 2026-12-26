@@ -872,7 +872,12 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
   golemAwakening: {
     asset: 'theoAwakening',
-    file: 'theo-golem-awakening-atlas.webp',
+    // Supplied v2 golem sheet (2048², 4×4, cell 512, 16 frames): sigil + beam
+    // manifest, spirit golem, gauntleted fists, streaming punches, the slam
+    // (frame 7), the gold-burst cataclysm and rock-spike eruptions (8-11), then
+    // the quake rings and smoke tail (12-15). Cell edges are feathered so the
+    // art's clipped beams/dust fade instead of ending in hard rectangles.
+    file: 'theo-golem-awakening-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 };
