@@ -3,13 +3,16 @@ import { AudioManager } from './audio';
 import { BattleScreen } from './components/BattleScreen';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MainMenu } from './components/MainMenu';
+import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary } from './game/assets';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
 import { loadSave, persistSave, resetSave } from './save';
 
+type Screen = 'title' | 'menu' | 'battle' | 'credits';
+
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
-  const [screen, setScreen] = useState<'menu' | 'battle'>('menu');
+  const [screen, setScreen] = useState<Screen>('title');
   const [assetNotice, setAssetNotice] = useState('');
   const [allArtReady, setAllArtReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -23,13 +26,10 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const startedAt = performance.now();
-    assets.setProgressHandler((loaded, total) => {
-      if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
-    });
+    assets.setProgressHandler((loaded, total) => { if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100)); });
     void assets.loadAll().then(() => {
       if (!active) return;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
-      // Let the loading screen land for a beat even on a fast/cached connection.
       const wait = Math.max(0, 1100 - (performance.now() - startedAt));
       window.setTimeout(() => { if (active) setAllArtReady(true); }, wait);
     });
@@ -37,82 +37,36 @@ export default function App() {
   }, [assets]);
 
   useEffect(() => audio.setMuted(save.muted), [audio, save.muted]);
-
   const updateSave = useCallback((patch: Partial<SaveData>) => {
-    setSave((current) => {
-      const next = { ...current, ...patch, version: 1 as const };
-      persistSave(next);
-      return next;
-    });
+    setSave(current => { const next = { ...current, ...patch, version: 1 as const }; persistSave(next); return next; });
   }, []);
-
-  const selectChar = useCallback((char: CharacterId) => {
-    updateSave({ char });
-    audio.click();
-  }, [audio, updateSave]);
-
-  const selectMode = useCallback((mode: GameMode) => {
-    updateSave({ mode });
-    audio.click();
-  }, [audio, updateSave]);
-
+  const selectChar = useCallback((char: CharacterId) => { updateSave({ char }); audio.click(); }, [audio, updateSave]);
+  const selectMode = useCallback((mode: GameMode) => { updateSave({ mode }); audio.click(); }, [audio, updateSave]);
   const toggleMute = useCallback(() => {
-    setSave((current) => {
-      const next = { ...current, muted: !current.muted };
-      persistSave(next);
-      return next;
-    });
+    setSave(current => { const next = { ...current, muted: !current.muted }; persistSave(next); return next; });
   }, []);
-
   const runEnded = useCallback((result: RunResult) => {
-    setSave((current) => {
-      if (result.score <= current.best) return current;
-      const next = { ...current, best: result.score };
-      persistSave(next);
-      return next;
-    });
+    setSave(current => { if (result.score <= current.best) return current; const next = { ...current, best: result.score }; persistSave(next); return next; });
   }, []);
-
-  const reset = useCallback(() => {
-    const next = resetSave();
-    setSave(next);
-    audio.setMuted(next.muted);
-  }, [audio]);
-
-  const start = useCallback(() => {
-    audio.click();
-    setScreen('battle');
-  }, [audio]);
-
-  const exit = useCallback(() => {
-    audio.click();
-    setScreen('menu');
-  }, [audio]);
+  const reset = useCallback(() => { const next = resetSave(); setSave(next); audio.setMuted(next.muted); }, [audio]);
+  const start = useCallback(() => { audio.click(); setScreen('battle'); }, [audio]);
+  const openMenu = useCallback((mode?: GameMode) => { if (mode) updateSave({ mode }); audio.click(); setScreen('menu'); }, [audio, updateSave]);
+  const exit = useCallback(() => { audio.click(); setScreen('title'); }, [audio]);
 
   return (
-    <div id="app">
-      <header className="topbar">
+    <div id="app" className={`app-screen-${screen}`}>
+      {screen !== 'battle' && screen !== 'credits' && <header className="topbar title-appbar">
         <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>
-        <button id="muteBtn" className="icon-btn" type="button" aria-label="Toggle sound" onClick={toggleMute}>{save.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
-      </header>
+        <button id="muteBtn" className="icon-btn" type="button" aria-label="Toggle sound" onClick={toggleMute}>{save.muted ? 'Sound off' : 'Sound on'}</button>
+      </header>}
       {assetNotice && <div className="asset-warning" role="status">{assetNotice}</div>}
       <main>
-        {screen === 'menu' && !allArtReady ? (
-          <LoadingScreen progress={loadProgress} char={save.char} assets={assets} />
-        ) : screen === 'menu' ? (
-          <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onResetSave={reset} />
-        ) : (
-          <BattleScreen
-            char={save.char}
-            mode={save.mode}
-            assets={assets}
-            audio={audio}
-            muted={save.muted}
-            onToggleMute={toggleMute}
-            onExit={exit}
-            onRunEnd={runEnded}
-          />
-        )}
+        {screen === 'title' && !allArtReady ? <LoadingScreen progress={loadProgress} char={save.char} assets={assets} /> :
+          screen === 'title' ? <TitleScreen save={save} onNewGame={() => openMenu('story')} onContinue={() => openMenu(save.mode)} onSurvival={() => openMenu('survival')} onToggleMute={toggleMute} onCredits={() => setScreen('credits')} /> :
+          screen === 'menu' && !allArtReady ? <LoadingScreen progress={loadProgress} char={save.char} assets={assets} /> :
+          screen === 'menu' ? <MainMenu save={save} assets={assets} onSelectChar={selectChar} onSelectMode={selectMode} onStart={start} onBack={() => setScreen('title')} onResetSave={reset} /> :
+          screen === 'credits' ? <section className="credits-screen"><div className="title-eyebrow">THE MAKING OF THE FRONTIER</div><h1>Credits</h1><p>Shadow Breath: Demon Hunter</p><p>Created as an original indie game project.</p><button className="title-primary" onClick={() => setScreen('title')}>BACK TO TITLE</button></section> :
+          <BattleScreen char={save.char} mode={save.mode} assets={assets} audio={audio} muted={save.muted} onToggleMute={toggleMute} onExit={exit} onRunEnd={runEnded} />}
       </main>
     </div>
   );
