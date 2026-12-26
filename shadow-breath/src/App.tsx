@@ -45,11 +45,19 @@ export default function App() {
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
+    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
+    const safetyUnlock = window.setTimeout(() => {
+      if (!active) return;
+      setLoadProgress(100);
+      setAllArtReady(true);
+      void assets.startBackgroundPreload();
+    }, 15_000);
     void assets.loadBootAssets().then(() => {
+      window.clearTimeout(safetyUnlock);
       if (!active) return;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
       // Let the loading bar land for a crisp beat, then unlock Home immediately
-      // while skill VFX, Stage 1, and Stages 2–6 stream silently in the background.
+      // while Stage 1 streams silently in the background.
       const wait = Math.max(0, 650 - (performance.now() - startedAt));
       window.setTimeout(() => {
         if (!active) return;
@@ -57,7 +65,10 @@ export default function App() {
         void assets.startBackgroundPreload();
       }, wait);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.clearTimeout(safetyUnlock);
+    };
   }, [assets]);
 
   useEffect(() => {
@@ -250,9 +261,10 @@ export default function App() {
     if (typeof chapter === 'number' && Number.isFinite(chapter)) {
       setSelectedChapter(Math.max(1, Math.min(6, Math.floor(chapter))));
     }
+    assets.prioritizeHeroVfx(save.char);
     audio.startHunt();
     setScreen('battle');
-  }, [audio]);
+  }, [assets, audio, save.char]);
 
   const exit = useCallback(() => {
     audio.click('toggle', 0.2);
@@ -269,7 +281,7 @@ export default function App() {
       : `app-screen-${screen}`;
 
   return (
-    <div id="app" className={appClassName}>
+    <div id="app" className={appClassName} data-gfx-preset={save.graphics.preset}>
       {!hideOuterChrome && (
         <header className="topbar">
           <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>

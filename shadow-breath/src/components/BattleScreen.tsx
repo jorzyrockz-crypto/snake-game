@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
-import { assetUrl, type AssetLibrary } from '../game/assets';
+import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
 import type { AudioSettings } from '../game/audioSettings';
 import { buildHeroControls, resolveTouchOverlay, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
@@ -210,6 +210,11 @@ export function BattleScreen({
     if (!runtime || result || pendingStage !== null) return;
     if (runtime.state.bossSpawned && !runtime.state.bossDefeated && prefetchedStageRef.current !== snapshot.stage) {
       prefetchedStageRef.current = snapshot.stage;
+      // On constrained Android/mobile devices, skip eager next-stage prefetch and evict old chapters
+      if (isLowMemoryDevice()) {
+        if (mode === 'story') assets.releaseOtherStages(snapshot.stage);
+        return;
+      }
       const entries = stageDecodeEntries(snapshot.stage + 1);
       if (mode === 'survival') {
         entries.push({ key: backdropForStage(snapshot.stage + 1, 'survival').asset, weight: 40 });
