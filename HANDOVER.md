@@ -74,6 +74,15 @@ The supplied Pebble sheet (`Gemini_Generated_Image_2072e9f37ab0c8e2 pebble pet s
 - Values, cooldowns and the Earth Mark / micro-shield numbers are **unchanged** — this was an art pass only.
 - `theo.test.ts` gained 3 checks (atlas filename/shape + windows, cast→mark on the toss, resonance + shield on sync); suite is **174/174**.
 
+### D. ✅ Lumi's complete kit + five supplied VFX sheets — DONE (2026-12-26)
+The user delivered Lumi's calibrated kit table plus five 2048² 4×4 sheets (Spirit Arrow, Spirit Bloom Barrage, Spirit Lattice, Faerie Ward, Celestial Soul Weaver). All five are built and wired; the whole kit was retuned to the spec's numbers.
+- **Astral Pierce is gone.** Lumi's three actives are now **Spirit Bloom Barrage** (`U`/1, 5.5s), **Spirit Lattice** (`I`/2, 8.5s) and **Faerie Ward** (`O`/3, 11s); `spiritLatticeCd`/`wardTimer` replaced `astralPierceCd`/`starlightTimer`, and the old `astral-pierce`, `trident-shot`, `spirit-arrow`(v1) and `-v2` Bloom/Ward/Weaver sheets were deleted from `public/resources` **and** `dist/resources`.
+- **Spirit Thread is now a 4-stack debuff**: 5s (refreshed per stack), each stack -5% movement (max 20%), and no damage amplification at all (`SPIRIT_THREAD.damageTakenMultiplier` was removed — do not re-add it without re-tuning). Damage now lives in the detonations: Lattice shatter +6/stack, Weaver sunburst +25%/stack capped at four (2.0×).
+- **Frame beats (all driven from `config.ts`):** Bloom ticks on frames 2/4/5 for 9, blooms (25% slow 2s, +2 threads) on 6, detonates on 8 for 18 → 45 single-target; Lattice binds on 3 (12 + 1.6s root + 1 thread), shatters on 9 (22 + 6/stack) → 58 at four; Ward shields/heals on 2, bursts on 9 (16 + 140px knockback) and tracks Lumi while it holds; Weaver rains 12 × 4 on frames 4–7, sunbursts on 8 (42 × multiplier) and stuns 2.0s (0.8 bosses) with i-frames through frame 9.
+- **Renderer:** the Spirit Arrow sheet is a shared atlas with four windows (`LUMI_ARROW_VFX_FRAMES`: cast 0–3 @16, flight 4–7 @14 looped, impact 8–11, fade 12–15; `LUMI_ARROW_VFX_ATLAS`, loader total +4). The four skill sheets ride `LUMI_SKILL_ATLASES` and play 16 frames at their own fps (14/12/12/12), except Faerie Ward which is phase-driven so the dome can hold for 3.5s (rune → form → loop 4–7 @10 → crack/burst 8–10 → fade 11–15). Sizes 190/150/180/140/330/300/340/620; anchors 0.88–0.90 so runes and the dome sit on the lane.
+- Sheet build note: these source sheets bake a 2–20% halo across whole cells, which would read as a translucent rectangle behind each effect. The pipeline now lifts that floor (`alpha = (alpha - 0.06) / 0.94`) before the usual hidden-RGB zeroing, 24px per-cell feather and 3px seams — reuse it for the next glowing sheet.
+- `lumi.test.ts` was rewritten for the new kit (13 checks) and `simulation.test.ts` pins `SKILL_ATLASES` at 24 entries. Suite **174/174**.
+
 ### C. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
 Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 

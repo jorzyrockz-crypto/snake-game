@@ -7,9 +7,12 @@ import {
   GRIMM_VFX_FRAMES,
   PEBBLE_VFX_ATLAS,
   VEXA_BOLT_ATLAS,
+  LUMI_ARROW_VFX_ATLAS,
+  FAERIE_WARD,
   isGrimmVfxKind,
   pebbleVfxFor,
   vexaBoltVfxFor,
+  lumiArrowVfxFor,
   CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
@@ -20,6 +23,9 @@ import {
   SPIRIT_FIST_BARRAGE,
   EARTH_AEGIS,
   GOLEM_AWAKENING,
+  SPIRIT_BLOOM_BARRAGE,
+  SPIRIT_LATTICE,
+  CELESTIAL_SOUL_WEAVER,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
@@ -394,116 +400,80 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
     }
     return;
   }
-  if (kind === 'astralPierce' || kind === 'spiritBloomBarrage' || kind === 'faerieWard'
-    || kind === 'celestialSoulWeaver' || kind === 'spiritArrow' || kind === 'tridentShot' || kind === 'spiritBloom') {
+  if (kind === 'spiritBloomBarrage' || kind === 'spiritLattice' || kind === 'faerieWard'
+    || kind === 'celestialSoulWeaver' || kind === 'spiritArrow' || kind === 'lumiArrowCast'
+    || kind === 'lumiArrowHit' || kind === 'lumiArrowFade') {
+    // Procedural stand-ins for Lumi's five sheets, used until the atlas decodes.
     ctx.strokeStyle = '#c9fbf5';
     ctx.fillStyle = 'rgba(139,233,226,.3)';
     ctx.shadowColor = '#8be9e2';
-    if (kind === 'astralPierce') {
-      ctx.lineWidth = 6;
+    if (kind === 'spiritArrow' || kind === 'lumiArrowCast' || kind === 'lumiArrowFade') {
+      const dim = kind === 'lumiArrowFade' ? 0.45 : 1;
+      ctx.globalAlpha *= dim;
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(-size * 0.45, y);
-      ctx.lineTo(size * 0.3, y);
-      ctx.stroke();
-      ctx.fillStyle = '#f9c5d5';
-      ctx.beginPath();
-      ctx.moveTo(size * 0.3, y - size * 0.07);
-      ctx.lineTo(size * 0.46, y);
-      ctx.lineTo(size * 0.3, y + size * 0.07);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#8be9e2';
-      for (let i = 0; i < 5; i += 1) {
-        const sx = -size * (0.42 - i * 0.09);
-        const sy = y - size * 0.08 + (i % 2) * size * 0.13;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 3, sy); ctx.closePath();
-        ctx.fill();
-      }
-    } else if (kind === 'spiritArrow') {
-      // Lumi's basic Spirit Arrow: one bright shaft with a blossom-pink head.
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.44, y);
+      ctx.moveTo(-size * 0.42, y);
       ctx.lineTo(size * 0.34, y);
       ctx.stroke();
       ctx.fillStyle = '#f9c5d5';
       ctx.beginPath();
-      ctx.moveTo(size * 0.34, y - size * 0.07);
+      ctx.moveTo(size * 0.34, y - size * 0.06);
       ctx.lineTo(size * 0.48, y);
-      ctx.lineTo(size * 0.34, y + size * 0.07);
+      ctx.lineTo(size * 0.34, y + size * 0.06);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#8be9e2';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.44, y);
-      ctx.lineTo(-size * 0.36, y - size * 0.1);
-      ctx.moveTo(-size * 0.44, y);
-      ctx.lineTo(-size * 0.36, y + size * 0.1);
-      ctx.stroke();
-      ctx.fillStyle = '#c9fbf5';
-      ctx.beginPath();
-      ctx.moveTo(size * 0.05, y - 7); ctx.lineTo(size * 0.05 + 3, y); ctx.lineTo(size * 0.05, y + 7); ctx.lineTo(size * 0.05 - 3, y); ctx.closePath();
-      ctx.fill();
-    } else if (kind === 'tridentShot') {
-      ctx.lineWidth = 5;
-      [-0.24, 0, 0.24].forEach((angle, index) => {
-        ctx.save();
-        ctx.rotate(angle);
+    } else if (kind === 'lumiArrowHit') {
+      for (let i = 0; i < 10; i += 1) {
+        const angle = (i / 10) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(-size * 0.32, y);
-        ctx.lineTo(size * 0.34, y);
+        ctx.moveTo(Math.cos(angle) * size * 0.1, y + Math.sin(angle) * size * 0.1);
+        ctx.lineTo(Math.cos(angle) * size * 0.4, y + Math.sin(angle) * size * 0.4);
         ctx.stroke();
-        ctx.fillStyle = index === 1 ? '#f9c5d5' : '#8be9e2';
-        ctx.beginPath();
-        ctx.moveTo(size * 0.34, y - 7); ctx.lineTo(size * 0.46, y); ctx.lineTo(size * 0.34, y + 7); ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      });
+      }
+      ctx.fillStyle = '#f9c5d5';
+      ctx.beginPath(); ctx.arc(0, y, size * 0.12, 0, Math.PI * 2); ctx.fill();
     } else if (kind === 'spiritBloomBarrage') {
       ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(0, y, size * 0.4, size * 0.18, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(249,197,213,.5)';
+      ctx.beginPath(); ctx.ellipse(0, y, size * 0.4, size * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(167,243,208,.5)';
       for (let i = -2; i <= 2; i += 1) {
         ctx.beginPath();
-        ctx.arc(i * size * 0.16, y - size * 0.22 - Math.abs(i) * size * 0.03, size * 0.055, 0, Math.PI * 2);
+        ctx.arc(i * size * 0.16, y - size * 0.2 - Math.abs(i) * size * 0.03, size * 0.055, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
       }
-    } else if (kind === 'faerieWard') {
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(0, y, size * 0.3, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, y - size * 0.2); ctx.lineTo(size * 0.18, y + size * 0.12); ctx.lineTo(-size * 0.18, y + size * 0.12); ctx.closePath(); ctx.stroke();
-      ctx.fillStyle = '#f9c5d5';
-      ctx.beginPath(); ctx.arc(0, y, size * 0.06, 0, Math.PI * 2); ctx.fill();
-    } else if (kind === 'celestialSoulWeaver') {
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = '#f6d58a';
-      ctx.beginPath(); ctx.ellipse(0, y - size * 0.18, size * 0.3, size * 0.09, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = '#c9fbf5';
-      for (let i = 0; i < 7; i += 1) {
-        const angle = -Math.PI * 0.85 + i * (Math.PI * 0.7 / 6);
+    } else if (kind === 'spiritLattice') {
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(0, y, size * 0.34, size * 0.13, 0, 0, Math.PI * 2); ctx.stroke();
+      for (let i = -2; i <= 2; i += 1) {
         ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * size * 0.16, y + Math.sin(angle) * size * 0.16);
-        ctx.lineTo(Math.cos(angle) * size * 0.42, y + Math.sin(angle) * size * 0.42);
+        ctx.moveTo(i * size * 0.12, y);
+        ctx.lineTo(i * size * 0.2, y - size * 0.36);
         ctx.stroke();
       }
+      ctx.beginPath();
+      ctx.ellipse(0, y - size * 0.3, size * 0.26, size * 0.06, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (kind === 'faerieWard') {
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(0, y, size * 0.32, size * 0.32, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, y, size * 0.34, size * 0.1, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(201,251,245,.24)';
+      ctx.beginPath(); ctx.ellipse(0, y, size * 0.31, size * 0.31, 0, Math.PI, Math.PI * 2); ctx.fill();
     } else {
-      // spiritBloom: a five-petal blossom burst.
-      ctx.lineWidth = 4;
-      for (let i = 0; i < 5; i += 1) {
-        const angle = (i / 5) * Math.PI * 2;
-        ctx.save();
-        ctx.translate(Math.cos(angle) * size * 0.2, y + Math.sin(angle) * size * 0.2);
-        ctx.rotate(angle);
-        ctx.fillStyle = 'rgba(249,197,213,.55)';
-        ctx.strokeStyle = '#8be9e2';
-        ctx.beginPath(); ctx.ellipse(0, 0, size * 0.13, size * 0.07, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
+      // Celestial Soul Weaver: a sunburst with lance streaks above the lane.
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#f6d58a';
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * size * 0.14, y + Math.sin(angle) * size * 0.14);
+        ctx.lineTo(Math.cos(angle) * size * 0.44, y + Math.sin(angle) * size * 0.44);
+        ctx.stroke();
       }
-      ctx.fillStyle = '#c9fbf5';
-      ctx.beginPath(); ctx.arc(0, y, size * 0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c9fbf5';
+      ctx.beginPath(); ctx.arc(0, y, size * 0.16, 0, Math.PI * 2); ctx.stroke();
     }
     return;
   }
@@ -692,11 +662,14 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const grimmVfx = isGrimmVfxKind(effect.kind) ? GRIMM_VFX_FRAMES[effect.kind] : undefined;
     const boltVfx = vexaBoltVfxFor(effect.kind);
     const pebbleVfx = pebbleVfxFor(effect.kind);
+    // Lumi's Spirit Arrow sheet carries cast/flight/impact/fade windows.
+    const lumiArrowVfx = lumiArrowVfxFor(effect.kind);
     const atlas = grimmVfx
       ? GRIMM_VFX_ATLAS
       : boltVfx ? VEXA_BOLT_ATLAS
         : pebbleVfx ? PEBBLE_VFX_ATLAS
-          : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+          : lumiArrowVfx ? LUMI_ARROW_VFX_ATLAS
+            : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
@@ -721,6 +694,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         frame = pebbleVfx.loop
           ? pebbleVfx.first + (Math.floor(local * pebbleVfx.fps) % span)
           : Math.min(pebbleVfx.last, pebbleVfx.first + Math.floor(local * pebbleVfx.fps));
+      } else if (lumiArrowVfx) {
+        // The flight window loops its four frames; the others play once at 14fps.
+        const span = lumiArrowVfx.last - lumiArrowVfx.first + 1;
+        frame = lumiArrowVfx.loop
+          ? lumiArrowVfx.first + (Math.floor(local * lumiArrowVfx.fps) % span)
+          : Math.min(lumiArrowVfx.last, lumiArrowVfx.first + Math.floor(local * lumiArrowVfx.fps));
       } else if (boltVfx) {
         // Travelling bolts spread their window over the flight; the rest run on a clock.
         const window = boltVfx.last - boltVfx.first + 1;
@@ -748,7 +727,31 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         frame = (effect.damage ?? 0) === 0
           ? Math.floor(local * 8) % 4
           : 4 + Math.min(11, Math.floor((local / effect.duration) * 12));
-      } else if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
+      } else if (effect.kind === 'faerieWard') {
+        // Held dome: rune 0-1, form 2-3, loop 4-7 while the shield burns, crack
+        // and burst 8-10, then the ripple fade 11-15.
+        const formEnd = FAERIE_WARD.startupDuration + FAERIE_WARD.formDuration;
+        const burstStart = effect.duration - FAERIE_WARD.burstDuration - FAERIE_WARD.fadeDuration;
+        if (local < FAERIE_WARD.startupDuration) {
+          frame = Math.min(1, Math.floor(local * FAERIE_WARD.fps));
+        } else if (local < formEnd) {
+          frame = 2 + Math.min(1, Math.floor((local - FAERIE_WARD.startupDuration) * FAERIE_WARD.fps));
+        } else if (local < burstStart) {
+          frame = 4 + (Math.floor((local - formEnd) * FAERIE_WARD.loopFps) % 4);
+        } else if (local < burstStart + FAERIE_WARD.burstDuration) {
+          frame = 8 + Math.min(2, Math.floor((local - burstStart) * FAERIE_WARD.fps));
+        } else {
+          const fadeLocal = local - burstStart - FAERIE_WARD.burstDuration;
+          frame = 11 + Math.min(4, Math.floor(fadeLocal * (5 / FAERIE_WARD.fadeDuration)));
+        }
+      } else if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'
+        || effect.kind === 'celestialSoulWeaver') {
+        // These three play their full 16 frames at the sheet's own frame rate, so
+        // the simulation's damage beats land on the matching art.
+        const fps = effect.kind === 'spiritBloomBarrage' ? SPIRIT_BLOOM_BARRAGE.fps
+          : effect.kind === 'spiritLattice' ? SPIRIT_LATTICE.fps : CELESTIAL_SOUL_WEAVER.fps;
+        frame = Math.min(15, Math.floor(local * fps));
+      } else if (effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
         frame = Math.min(11, Math.floor((local / effect.duration) * 12));
       } else {
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
@@ -757,7 +760,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
     const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
-      || effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard';
+      || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice' || effect.kind === 'faerieWard';
     const size = effect.kind === 'frostCrescent' ? 200
       : effect.kind === 'glacialSpire' ? 210
         : effect.kind === 'blizzardTempest' ? 260
@@ -770,14 +773,15 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                       : effect.kind === 'cracklingBarrage' ? 260
                         : effect.kind === 'tempestFangOverdrive' ? 390
                           : effect.kind === 'chainSpark' ? 130 : effect.kind === 'overload' ? 210
-                            : effect.kind === 'astralPierce' ? 310
-                              : effect.kind === 'spiritArrow' ? 165
-                                : effect.kind === 'tridentShot' ? 300
-                                : effect.kind === 'spiritBloomBarrage' ? 320
-                                  : effect.kind === 'faerieWard' ? 205
-                                    : effect.kind === 'celestialSoulWeaver' ? 440
+                            : effect.kind === 'spiritArrow' ? 190
+                              : effect.kind === 'lumiArrowCast' ? 150
+                                : effect.kind === 'lumiArrowHit' ? 180
+                                  : effect.kind === 'lumiArrowFade' ? 140
+                                    : effect.kind === 'spiritBloomBarrage' ? 330
+                                      : effect.kind === 'spiritLattice' ? 300
+                                        : effect.kind === 'faerieWard' ? 340
+                                          : effect.kind === 'celestialSoulWeaver' ? 620
                                       : effect.kind === 'glacialNova' ? 300
-                                        : effect.kind === 'spiritBloom' ? 210
                                         : effect.kind === 'spiritFistBarrage' ? 380
                                           : effect.kind === 'seismicCounter' ? 360
                                             : effect.kind === 'earthAegis' ? 270
@@ -800,12 +804,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'grimmPounce' ? 165
                                             : effect.kind === 'grimmHexBurst' ? 150
                                             : effect.kind === 'grimmEmpower' ? 130 : 320;
-    // Lumi's arrows fly from her bow line (~115px above the lane, following her
-    // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
-    // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).
-    const lumiArrowLift = effect.kind === 'spiritArrow' ? 33
-      : effect.kind === 'astralPierce' ? 27
-        : effect.kind === 'tridentShot' || effect.kind === 'celestialSoulWeaver' ? 40 : 0;
+    // Lumi's supplied arrow sheet centres its shaft in the cell, so the arrow
+    // flies from her bow line with no extra lift (it follows her hover/jump).
+    const lumiArrowLift = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowCast'
+      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 55 : 0;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
@@ -819,16 +821,20 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const atlasY = effect.kind === 'golemAwakening' ? -size * 0.835
       : effect.kind === 'seismicCounter' ? -size * 0.65
         : effect.kind === 'earthAegis' ? -size * 0.44
-        : effect.kind === 'spiritBloomBarrage' ? -size * 0.32
-      : effect.kind === 'faerieWard' ? -size * 0.52
+        : effect.kind === 'spiritBloomBarrage' ? -size * 0.88
+      : effect.kind === 'spiritLattice' ? -size * 0.9
+      : effect.kind === 'faerieWard' ? -size * 0.88
+      : effect.kind === 'celestialSoulWeaver' ? -size * 0.9
         : effect.kind === 'glacialSpire' ? -size * 0.61
           : effect.kind === 'frostCrescent' ? -size * 0.55
             : grounded ? -size * 0.12 : -size / 2;
-    const fade = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
+    const fade = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowHit'
+      || effect.kind === 'lumiArrowFade'
       ? clamp(Math.min(local * 16, (effect.duration - local) * 10), 0, 1)
       : clamp(Math.min(local * 8, (effect.duration - local) * 4), 0, 1);
-    const lumiFullOpacity = effect.kind === 'spiritArrow' || effect.kind === 'tridentShot'
-      || effect.kind === 'astralPierce' || effect.kind === 'spiritBloomBarrage'
+    const lumiFullOpacity = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowCast'
+      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade'
+      || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'
       || effect.kind === 'faerieWard' || effect.kind === 'celestialSoulWeaver';
     const yukiFullOpacity = effect.kind === 'frostCrescent' || effect.kind === 'glacialSpire'
       || effect.kind === 'glacialNova';
@@ -859,10 +865,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.restore();
 
     if (effect.kind === 'blizzardTempest' || effect.kind === 'glacialNova' || effect.kind === 'flameWheel' || effect.kind === 'solarInferno'
-      || effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard') {
+      || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'
+      || effect.kind === 'faerieWard') {
       const solar = effect.kind === 'solarInferno';
       const wheel = effect.kind === 'flameWheel';
-      const lumiZone = effect.kind === 'spiritBloomBarrage' || effect.kind === 'faerieWard';
+      const lumiZone = effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'
+        || effect.kind === 'faerieWard';
       ctx.save();
       ctx.translate(effect.x, groundY(effect.lane));
       ctx.globalAlpha = fade * (solar ? 0.65 : 0.45);

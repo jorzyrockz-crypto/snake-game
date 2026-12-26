@@ -62,7 +62,7 @@ export type BossHazardKind =
 export type YukiSkill = 'frostCrescent' | 'glacialSpire' | 'blizzardTempest';
 export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
 export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
-export type LumiSkill = 'astralPierce' | 'spiritBloomBarrage' | 'faerieWard';
+export type LumiSkill = 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard';
 export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
 export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
 export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill;
@@ -70,9 +70,16 @@ export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
 export type ZekoAtlasEffectKind = ZekoSkill | 'tempestFangOverdrive';
-export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot' | 'spiritBloom';
-export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver' | 'spiritArrow' | 'tridentShot';
-/** Effects with a supplied atlas; Zeko's chainSpark/overload and Lumi's spiritBloom remains procedural. */
+export type LumiEffectKind = LumiSkill | 'celestialSoulWeaver' | LumiArrowVfxKind;
+/** Lumi's four skill sheets; each owns one 16-frame atlas. */
+export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver';
+/**
+ * Lumi's supplied Spirit Arrow sheet carries four windowed sequences (see
+ * LUMI_ARROW_VFX_FRAMES): the muzzle cast, the looping shaft in flight, the
+ * impact burst and the max-range dissolve.
+ */
+export type LumiArrowVfxKind = 'lumiArrowCast' | 'spiritArrow' | 'lumiArrowHit' | 'lumiArrowFade';
+/** Effects with a supplied atlas; Zeko's chainSpark/overload stays procedural. */
 export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 /** Vexa's four supplied skill sheets; her bolts, hex mist, howl and pounce stay procedural. */
 export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
@@ -255,7 +262,7 @@ export interface PlayerState {
   voltDashCd: number;
   stormbellSpinCd: number;
   cracklingBarrageCd: number;
-  astralPierceCd: number;
+  spiritLatticeCd: number;
   spiritBloomBarrageCd: number;
   faerieWardCd: number;
   spiritFistBarrageCd: number;
@@ -271,8 +278,8 @@ export interface PlayerState {
   aegisTimer: number;
   /** Lumi's between-shots Spirit Arrow cooldown. */
   arrowCd: number;
-  /** Lumi's Astral Pierce starlight trail: bonus movement while this timer runs. */
-  starlightTimer: number;
+  /** Lumi's Faerie Ward speed blessing (+15% movement while the dome holds). */
+  wardTimer: number;
   /** Eclipse Howl (Grimm sync on S3): Vexa's crits bite harder while this runs. */
   critBonusTimer: number;
   /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
@@ -313,6 +320,8 @@ export interface EnemyStateData {
   attackCd: number;
   flash: number;
   slow: number;
+  /** Multiplier applied while `slow` burns (default 0.42; Lumi's lotus fan uses 0.75). */
+  slowFactor?: number;
   freeze: number;
   burn: number;
   burnTick: number;
@@ -322,6 +331,8 @@ export interface EnemyStateData {
   staticTimer?: number;
   /** Lumi's Spirit Thread: remaining seconds while the enemy is threaded (0/absent = none). */
   threadTimer?: number;
+  /** Spirit Thread stacks (1-4); each one slows 5% and primes S2/S4 detonations. */
+  threadStacks?: number;
   /** Pebble's Earth Mark: Theo's next hit on this enemy deals bonus damage, then consumes it. */
   earthMark?: number;
   /** Vexa's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */

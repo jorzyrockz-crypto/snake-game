@@ -40,7 +40,7 @@ export function HUD({ snapshot }: HUDProps) {
     : snapshot.char === 'ren'
       ? 'Refresh Ignite · +6 energy on burning targets'
       : snapshot.char === 'lumi'
-        ? 'Every 4th arrow · Trident Shot'
+        ? 'Threads 1-4 · +4 energy per hit'
         : snapshot.char === 'theo'
           ? 'Every 3rd hit · Spirit Echo'
           : snapshot.char === 'vexa'
@@ -55,7 +55,7 @@ export function HUD({ snapshot }: HUDProps) {
         <div className="bar hp-bar"><i style={{ width: `${hpPercent}%` }} /></div>
       </div>
       <div className="hud-card">
-        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads bloom into damage' : snapshot.char === 'theo' ? 'Pebble marks demons · your next hit bites +12%' : snapshot.char === 'vexa' ? 'Hexed demons take +15% damage · Eclipse detonates every Hex' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
+        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads slow · Lattice and Weaver detonate them' : snapshot.char === 'theo' ? 'Pebble marks demons · your next hit bites +12%' : snapshot.char === 'vexa' ? 'Hexed demons take +15% damage · Eclipse detonates every Hex' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
         <div className="hud-value hud-ultimate-name" title={snapshot.ultimateName}>{snapshot.ultimateName}</div>
         <div className="bar energy-bar"><i style={{ width: `${snapshot.energy}%` }} /></div>
       </div>

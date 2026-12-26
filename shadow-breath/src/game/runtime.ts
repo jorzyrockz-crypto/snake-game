@@ -161,8 +161,8 @@ export class GameRuntime {
         return;
       }
       if (startSkill(this.state, skill)) {
-        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash' || skill === 'astralPierce' || skill === 'faerieWard') this.audio.slash();
-        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin' || skill === 'spiritBloomBarrage' || skill === 'spiritFistBarrage') this.audio.heavy();
+        if (skill === 'frostCrescent' || skill === 'blazingLunge' || skill === 'voltDash' || skill === 'faerieWard') this.audio.slash();
+        else if (skill === 'glacialSpire' || skill === 'flameWheel' || skill === 'stormbellSpin' || skill === 'spiritBloomBarrage' || skill === 'spiritLattice' || skill === 'spiritFistBarrage') this.audio.heavy();
         else this.audio.ultimate();
       }
       return;
