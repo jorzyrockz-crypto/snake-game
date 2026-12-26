@@ -1556,3 +1556,103 @@ body:has(.menu-screen){min-height:0}
  .dossier-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
  .dossier-roster-heading small{font-size:6px}
 }
+
+
+/* Hunter selection v2: one live profile card, icon selector, separate mission card. */
+#app.app-screen-menu #menuScreen.dossier-screen{gap:clamp(9px,1.3vh,16px)}
+.selection-stage{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:clamp(12px,1.5vw,22px)}
+.hunter-profile-card{display:grid;grid-template-columns:minmax(220px,.82fr) minmax(0,1.18fr);min-width:0;min-height:0;overflow:hidden;border:1px solid rgba(190,211,237,.24);border-radius:10px;background:linear-gradient(145deg,rgba(16,27,44,.94),rgba(4,9,18,.96));box-shadow:0 20px 55px rgba(0,0,0,.35)}
+.profile-art{position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(141,231,255,.13),transparent 58%),linear-gradient(180deg,rgba(8,15,26,.12),rgba(3,7,14,.8))}
+.profile-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,rgba(4,9,18,.55));pointer-events:none}
+.profile-art .dossier-portrait-glow{position:absolute;width:70%;aspect-ratio:1;border-radius:50%;filter:blur(55px);opacity:.2;top:18%;left:15%}
+.profile-art .dossier-portrait{position:relative;z-index:1;width:100%;height:100%;max-height:100%;object-fit:contain}
+.profile-art-caption{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:22px 20px 17px;display:flex;flex-direction:column;gap:3px;background:linear-gradient(0deg,rgba(3,7,14,.98),rgba(3,7,14,.68),transparent)}
+.profile-art-caption span{font-size:8px;font-weight:900;letter-spacing:2.5px;color:var(--gold)}
+.profile-art-caption strong{font:clamp(28px,3vw,44px)/1 Georgia,serif;color:#fff}
+.profile-art-caption small{font-size:10px;letter-spacing:1.7px;text-transform:uppercase;color:var(--ice)}
+.profile-details{min-width:0;min-height:0;padding:clamp(16px,2vw,28px);display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.profile-details .dossier-kicker{font-size:8px;letter-spacing:2px;color:var(--ice)}
+.profile-details .dossier-role{margin-top:clamp(12px,2vh,22px);font-size:8px;font-weight:900;letter-spacing:2px;color:var(--card-color,var(--gold))}
+.profile-details h2{font:clamp(34px,3.5vw,52px)/.98 Georgia,serif;margin:7px 0 3px;color:#fff}
+.profile-details h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ice);margin:0}
+.profile-details .dossier-description{font:clamp(12px,1vw,14px)/1.55 Georgia,serif;color:#c7d2df;margin:clamp(10px,1.5vh,17px) 0}
+.profile-details .dossier-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 15px;margin:4px 0 13px}
+.profile-details .dossier-stat>div:first-child{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.profile-details .dossier-stat span{font-size:8px;text-transform:uppercase;letter-spacing:1.4px;color:#aebbd0}
+.profile-details .dossier-stat strong{font-size:11px;color:#fff}
+.profile-details .dossier-stat-track{height:5px;border-radius:9px;background:rgba(255,255,255,.09);overflow:hidden}
+.profile-details .dossier-stat-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--card-color,var(--ice)),rgba(255,255,255,.85))}
+.profile-details .dossier-skill{margin-top:5px;padding:11px 12px;border-left:2px solid var(--card-color,var(--ice));background:rgba(255,255,255,.045)}
+.profile-details .dossier-skill>span{display:block;font-size:7px;letter-spacing:1.6px;color:var(--gold);font-weight:900}
+.profile-details .dossier-skill>strong{display:block;margin-top:5px;font:17px Georgia,serif;color:#fff}
+.profile-details .dossier-skill p{font-size:10px;line-height:1.45;color:#b9c5d5;margin:5px 0 0}
+.profile-details .dossier-controls{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:11px;color:#9eafc4;font-size:8px}
+.profile-details .dossier-controls b{color:var(--ice)}
+.dossier-mission-panel{min-width:0;min-height:0;padding:clamp(15px,1.8vw,24px);display:flex;flex-direction:column;overflow:auto;border:1px solid rgba(190,211,237,.24);border-radius:10px;background:linear-gradient(155deg,rgba(19,20,27,.96),rgba(5,9,17,.97))}
+.dossier-mission-panel .mission-topline{display:flex;align-items:center;gap:9px;font-size:8px;letter-spacing:2px;color:var(--gold);font-weight:900}
+.dossier-mission-panel .mission-seal{font-size:20px;color:var(--ice)}
+.dossier-mission-panel .mode-switch{margin-top:15px;display:flex;flex-wrap:wrap}
+.dossier-mission-panel .mode-btn{flex:1;padding:10px 7px;font-size:10px}
+.dossier-mission-panel .mission-kicker{margin-top:clamp(13px,2vh,22px);font-size:8px;letter-spacing:2px;color:var(--gold);font-weight:900}
+.dossier-mission-panel>h3{font:clamp(23px,2.2vw,31px)/1.08 Georgia,serif;margin:7px 0 9px;color:#fff}
+.dossier-mission-panel>p{font:12px/1.55 Georgia,serif;color:#c5cfdd;margin:0}
+.mission-list{margin-top:14px;min-height:0}
+.mission-list-heading{display:flex;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:8px;font-weight:900;letter-spacing:1.5px;color:#dbe7f4}
+.mission-list-heading span{color:var(--muted)}
+.mission-row{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:7px;padding:9px 2px;border-bottom:1px solid rgba(180,205,235,.1);font-size:10px;color:#cbd7e5}
+.mission-number{font-size:9px;letter-spacing:1px;color:var(--gold)}
+.mission-row small{font-size:7px;font-weight:900;letter-spacing:1px;color:#718198}
+.mission-available{color:#fff}
+.mission-available .mission-number,.mission-available small{color:var(--ice)}
+.mission-locked{opacity:.58}
+.survival-brief{margin-top:18px;padding:16px;border:1px solid rgba(246,213,138,.2);background:rgba(246,213,138,.045)}
+.survival-brief span{display:block;font-size:8px;letter-spacing:1.8px;color:var(--gold);font-weight:900}
+.survival-brief strong{display:block;margin-top:8px;font:20px Georgia,serif;color:#fff}
+.survival-brief p{font-size:11px;line-height:1.5;color:#b9c5d5}
+.dossier-mission-panel .mission-facts{display:grid;grid-template-columns:1fr 1fr;margin:auto 0 12px;padding:12px 0 0;border-top:1px solid var(--line);gap:12px}
+.dossier-mission-panel .mission-facts>div{display:flex;flex-direction:column;gap:5px}
+.dossier-mission-panel .mission-facts span{font-size:7px;letter-spacing:1.5px;color:var(--muted)}
+.dossier-mission-panel .mission-facts strong{font:17px Georgia,serif;color:#fff}
+.dossier-mission-panel .primary-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:55px;margin-top:0;padding:11px 15px;text-align:left}
+.dossier-mission-panel .primary-btn span{display:flex;flex-direction:column;gap:4px}
+.dossier-mission-panel .primary-btn small{font-size:7px;letter-spacing:1.6px}
+.dossier-mission-panel .primary-btn b{font-size:21px}
+.dossier-roster-panel{flex:0 0 auto;padding:8px 10px 10px;border:1px solid rgba(190,211,237,.2);border-radius:9px;background:rgba(4,8,16,.84)}
+.dossier-roster-heading{display:flex;align-items:center;justify-content:space-between;margin:0 3px 7px}
+.dossier-roster-heading span{font-size:8px;font-weight:900;letter-spacing:2px;color:var(--gold)}
+.dossier-roster-heading small{font-size:7px;letter-spacing:1.2px;color:#9eafc4}
+.dossier-roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.hunter-icon-card{--card-color:var(--ice);position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;column-gap:9px;min-width:0;min-height:66px;padding:5px 10px 5px 5px;text-align:left;color:var(--text);border:1px solid rgba(180,205,235,.18);border-radius:7px;background:linear-gradient(135deg,rgba(22,34,52,.92),rgba(7,12,21,.94));cursor:pointer;overflow:hidden;transition:border-color .2s,background .2s,transform .2s,box-shadow .2s}
+.hunter-icon-card:hover{transform:translateY(-2px);border-color:var(--card-color)}
+.hunter-icon-card.selected{border-color:var(--card-color);background:linear-gradient(135deg,color-mix(in srgb,var(--card-color) 18%,#101a2a),rgba(7,12,21,.96));box-shadow:0 0 0 1px var(--card-color),0 0 22px color-mix(in srgb,var(--card-color) 20%,transparent)}
+.hunter-icon-card[data-char=yuki]{--card-color:#8de7ff}.hunter-icon-card[data-char=ren]{--card-color:#ffad66}.hunter-icon-card[data-char=zeko]{--card-color:#67e8f9}.hunter-icon-card[data-char=lumi]{--card-color:#8be9e2}.hunter-icon-card[data-char=theo]{--card-color:#34d399}.hunter-icon-card[data-char=vexa]{--card-color:#c084fc}
+.hunter-icon-art{grid-column:1;grid-row:1/3;display:block;width:54px;height:54px;object-fit:contain;background:radial-gradient(circle, color-mix(in srgb,var(--card-color) 18%,transparent),transparent 72%)}
+.hunter-icon-name{grid-column:2;grid-row:1;align-self:end;display:block;font:17px/1.1 Georgia,serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hunter-icon-class{grid-column:2;grid-row:2;align-self:start;display:block;margin-top:3px;font-size:7px;letter-spacing:.8px;text-transform:uppercase;color:var(--card-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hunter-icon-check{position:absolute;right:5px;top:5px;display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:var(--card-color);color:#07121d;font-size:8px;font-weight:900;opacity:0;transform:scale(.7);transition:.18s}
+.hunter-icon-card.selected .hunter-icon-check{opacity:1;transform:scale(1)}
+@media(max-width:1050px){
+ .selection-stage{grid-template-columns:minmax(0,1.3fr) minmax(280px,.9fr);gap:10px}
+ .hunter-profile-card{grid-template-columns:minmax(175px,.7fr) minmax(0,1.3fr)}
+ .dossier-roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ #app.app-screen-menu{height:auto;min-height:100svh;overflow:visible;padding:10px 12px 20px}
+ #app.app-screen-menu main{height:auto}
+ #app.app-screen-menu #menuScreen.dossier-screen{height:auto;min-height:calc(100svh - 70px);overflow:visible}
+ .selection-stage{flex:0 0 auto;grid-template-columns:1fr}
+ .hunter-profile-card{grid-template-columns:minmax(160px,.72fr) minmax(0,1.28fr);min-height:390px}
+ .dossier-mission-panel{min-height:420px}
+ .dossier-roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hunter-icon-card{min-height:66px}
+}
+@media(max-width:480px){
+ .hunter-profile-card{grid-template-columns:1fr;min-height:0}
+ .profile-art{min-height:290px;max-height:330px}
+ .profile-details{padding:17px}
+ .dossier-mission-panel{min-height:0}
+ .dossier-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dossier-roster-heading small{font-size:6px}
+ .hunter-icon-card{grid-template-columns:48px minmax(0,1fr);min-height:60px}
+ .hunter-icon-art{width:48px;height:48px}
+}
