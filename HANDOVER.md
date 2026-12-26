@@ -1,22 +1,23 @@
 # Shadow Breath — Agent Handover
 
-Last updated: 2026-12-25 (Cebu). Branch: `arena/6cb02f10-snake-game` (PR open, base `36e4d37` on `main`).
-Latest code commit: `1014c71`. Tests: **167/167 passing**. Build: clean (`index-Dd8KGHfk.js`). Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Last updated: 2026-12-26 (Cebu). Branch: `arena/6cb02f10-snake-game` (`main` PR #14 `ceb4371` merged in; Boss 5/SB_B05 commits on top). Latest code commits: `1014c71` + `d064b6a`.
+Tests: **186/186 passing**. Build: clean (`index-By8r_WkO.js`). Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
-- **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)**.
-- **5 bosses** across Story stages; Boss Story HP is the SB_B05 recalibrated flat band **600 / 650 / 650 / 600 / 700** (verified multi-tick skill damage made the old 450→600 ramp too soft; kits, not health, separate bosses). Don't change this without the user asking. Stage 6 remains the Overlord placeholder final.
-- PRs #4–#11 already merged to `main`. All recent work sits on this branch, pushed to origin.
-- Recent commits (newest first): `1014c71` SB_B05 recalibration (HP band, homing wisps, punish dash, Lumi widen) · `d064b6a` Kitsune B05 mechanics · `1ead07b` Victory animations · `0b0201e` hero-card check marks (PR #13 merged) · `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
+- **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)** — Vexa now has her witch sheet, Grimm's familiar sheet and all four skill atlases in place.
+- **5 bosses** across Story stages; Boss Story HP is the SB_B05 recalibrated flat band **600 / 650 / 650 / 600 / 700** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04 / Kitsune B05). Don't change this without the user asking. Stage 6 remains the Overlord placeholder final.
+- PRs #4–#14 already merged to `main` (#14 = generated Vexa/Theo/Lumi art passes). Vexa's witch sheet, Grimm's familiar sheet, all skill atlases, Theo golem v2, and Lumi's rebuilt kit are **built and shipped** — see §3A–§3F. Boss 5 Kitsune mechanics are on this branch; its art files do not exist yet (§3C2).
+- `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
+- Recent commits (newest first): `ceb4371` PR #14 merge (generated hero/pet VFX art + Lumi retune) · `1014c71` SB_B05 recalibration · `d064b6a` Boss 5 Kitsune mechanics · `1ead07b` Victory animations · `0b0201e` hero-card check marks (PR #13) · `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
 
 ## 2. How to run things
 
-All game code lives in `shadow-breath/`. `node_modules` is already installed.
+All game code lives in `shadow-breath/`. In this sandbox `node_modules` is present; in a fresh sandbox run `npm install` first (§1).
 
 ```bash
 cd shadow-breath
-npx vitest run          # full suite (167 tests, ~2s)
+npx vitest run          # full suite (186 tests, ~2s)
 npm run build           # tsc + vite → dist/
 npx tsc --noEmit --skipLibCheck   # typecheck only
 ```
@@ -26,27 +27,85 @@ npx tsc --noEmit --skipLibCheck   # typecheck only
 
 ## 3. ⏳ Pending work (in priority order)
 
-### A. Vexa + Grimm art swap (waiting on user re-upload)
-The user's Vexa sheet and Grimm sheet **never landed in the workspace** (attachment storage-limit failure — verified absent from `/tmp/arena-coding-uploads/` and the whole filesystem). Mechanics shipped fully procedural. When the user re-uploads smaller (ask for **≤2048px, <~3MB WebP/PNG**):
-- Build hero atlas → `shadow-breath/public/resources/vexa-mirage-trickster-spritesheet.webp` (2048², 4×4 grid, cell 512; rows: idle/run/attack/special). Code already expects this path (`ATLASES.vexa` in `config.ts`) — just drop the file in.
-- Build pet atlas → `shadow-breath/public/resources/vexa-grimm-pet-atlas.webp` (2048², 4×4; rows: idle/follow/assist/sync). Already wired via `PET_CONFIGS.grimm.atlas`.
-- Atlas-building rules (§6) are mandatory: real alpha + premultiplied resize, never RGB-flatten/brightness-key.
+### A. ✅ Vexa + Grimm art swap — DONE (2026-12-26)
+Both sheets finally landed (`/tmp/arena-coding-uploads/`, 2048² 8-bit RGBA, real alpha 0–255). Built with the §6 rules (no resize needed — the sources are already 2048²/cell 512; hidden RGB zeroed under alpha < 8, 3px cell seams cleaned, lossless WebP with `exact=True`, QC'd over magenta/green):
+- `shadow-breath/public/resources/vexa-mirage-trickster-spritesheet.webp` — 2.30 MB, 2048², 4×4, rows idle/run/attack/special. Idle content height 448–450px vs the roster's 454–480 and baseline gap 18px vs 13–20, so she lands on the ground line with the others and needs no offset.
+- `shadow-breath/public/resources/vexa-grimm-pet-atlas.webp` — 2.08 MB, 2048², 4×4, rows idle/follow/assist/sync.
+- Per-row playback moved into `PET_CONFIGS[id].anim` (`pets.ts`, all optional, Pebble untouched): `idleFps/followFps/syncFps/syncFrames/syncAnimSec/assistStartFrame`. Grimm = idle 9fps, follow 11fps, Eclipse Howl plays gather→flare→ring once over the 0.9s sync window and holds the ring, pounce starts on the lunge frame so the slash reads as the impact. `drawPet` honours it.
+- **Still procedural:** Vexa's skill/decoy VFX (no skill atlases supplied) and `drawVexaFallback`/`drawGrimmFallback` (load-failure paths, kept).
+- `vexa.test.ts` now pins the shipped filenames/dimensions/row maps and Grimm's `anim` block.
 
-### B. Theo S4 atlas v2 swap (also waiting on re-upload)
-S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:
-- Build `theo-golem-awakening-atlas-v2.webp`, point `SKILL_ATLASES.golemAwakening.file` at it (in `config.ts`).
-- Feather the baked floor strips on Row 3 (frames 8/9/11) and clip Row 2 top-left speed trails (frames 4–6) — same vertical-fade technique used for S2 frames 8–15 (`46d7c89`).
-- S4 timing spec (already implemented, don't regress): 15fps over 1.067s; effect spawns on press anchored 60px ahead of Theo (clamped 60..GAME_WIDTH−60, facing locked); frames 0–3 manifest = invulnerable; 4–6 descent no contact; frame 7 heavy hit (48 dmg, stun); frame 8 cataclysm (Pebble sync, resonance, shake 22); frame 11 quake tick (8 dmg); 12–15 hitbox-off tail.
+### A2. ✅ Vexa skill atlases + spec pass — DONE (2026-12-26)
+The user supplied four 2048² 4×4 skill sheets plus a full S1–S4 design spec. Both are in:
+- Atlases built with the §6 pipeline → `vexa-shadow-blink-atlas.webp` (2.58 MB), `vexa-crescent-sweep-atlas.webp` (2.32 MB), `vexa-hall-of-mirrors-atlas.webp` (3.34 MB), `vexa-phantom-eclipse-atlas.webp` (3.76 MB). Registered as `VEXA_SKILL_ATLASES` (kinds: `shadowBlink`, `crescentSweep`, `hallOfMirrors`, `phantomEclipse`), spread into `SKILL_ATLASES` — the count is now **26**, and `AtlasSkillEffectKind` gained `VexaAtlasEffectKind`. Effects play the full 16-frame sheet in reading order over 0.8s / 0.85s / 1.0s / 1.2s respectively.
+- Spec mechanics implemented: cooldowns **6 / 4.5 / 11**; **Hex stacks** (1–3, `hexStacks`, refresh on every application, zeroed when the brand lapses); **blind** (`blindTimer`, S1 decoy burst only, 40% miss for 2.5s, bosses immune); **S2 per-blade energy** (+2 each, `CRESCENT_SWEEP.energyPerBlade`); **S3 mirrors** taunt 2.5s and cascade at 0.22s steps; **Eclipse Howl** split by trigger — S3 detonates Hex inside its 150px ring and grants +20% crit damage for 5s (`player.critBonusTimer`), the ultimate grants +15% movement for 5s (`player.hexSpeedTimer`); **Phantom Eclipse** = 26 × (1 + 0.3 × stacks consumed), 2.0s stun (0.8 boss), the brand is cleared before the hit so stacks are the only multiplier.
+- Balance note: the spec gave no numbers beyond cooldowns, so mirrors went 17→20 damage, blink decoy 1.4→1.5s, and the ult's flat +18 hex detonation was replaced by the per-stack formula. Tune freely if the user plays it.
+- **Still procedural:** Crescent Hex Bolt, decoy hex mist, Howl ring, Grimm's pounce.
+- `vexa.test.ts` grew to 23 tests (stacks cap/lapse, blind + boss immunity, per-blade energy, Howl detonation/crit surge, per-stack ult burst, speed surge).
 
-### C. Boss 5 Kitsune art swap (no assets generated yet — procedural fallback live)
+### A3. ✅ Grimm pet-VFX sheet — DONE (2026-12-26)
+The user supplied `grimm-skill-vfx-atlas` (2048², 4×4, real alpha) carrying four **four-frame sequences**, not a linear 16-frame animation, plus a row table. Built with the §6 pipeline (2.41 MB lossless) and wired as a **single shared asset** so it is downloaded once:
+- `GRIMM_VFX_ATLAS` (`asset: 'grimmVfx'`, `pets`-style registration in `assets.ts`, loader total +1) + `GRIMM_VFX_FRAMES` windows: pounce `0–3` @15fps (claw hits frame 2), hex burst `4–7` @14fps, Eclipse Howl `8–11` @14fps, empowerment `12–15` @11fps.
+- Renderer: `drawSkillEffects` resolves these kinds to the shared atlas via `isGrimmVfxKind` and plays `first + floor(local × fps)` clamped to `last` (holding the final frame) — the generic 16-frame linear path would have been wrong for this sheet.
+- Simulation: Shadow Pounce spawns the pounce row on the victim plus a delayed `grimmHexBurst` (0.12s) for the starburst/runic mark; Eclipse Howl rings on Vexa and overlays `grimmEmpower` on every buffed decoy (or on Vexa when no decoys are up).
+- Timing note: the spec's "+8 Energy/crit buff on howl frame 9" still resolves instantly at the sync trigger rather than 0.14s later — delaying it would desync the buff from the S3 cast window.
+- `vexa.test.ts` is now 26 tests (window registration, pounce+mark anchoring, howl ring + overlay count).
+
+### A4. ✅ Crescent Hex Bolt sheet + projectile retune — DONE (2026-12-26)
+Supplied basic-attack sheet (2048², 4×4, real alpha) with a row table, built with the §6 pipeline → `vexa-crescent-hex-bolt-atlas.webp` (1.67 MB, the smallest sheet so far because most cells are thin VFX). Wired like Grimm's sheet: one shared asset (`VEXA_BOLT_ATLAS`, loader count +1), windowed per effect through `VEXA_BOLT_FRAMES`:
+- `hexBoltCast` 0-3 @17fps at the staff tip on release; `hexBolt` 4-7 **progress-driven** (the crescent opens as the bolt travels, holding frame 7 as the tail); `hexBoltHit` 8-11 @14fps anchored on the struck demon; `hexBoltFade` 12-15 @14fps when the bolt expires untouched.
+- `VfxWindow` gained an optional `progress` flag, shared by both sheet windows.
+- Projectile retuned to the supplied numbers: **speed 760 → 560**, **range 350px** (`duration = range/speed = 0.625`), **pierce 2** (was unbounded — `effect.hits.length >= HEX_BOLT.pierce` stops collecting), **+4 Energy per landed hit** (was a flat +6 on the first hit only).
+- Balance guard requested by the user is now a test: `VEXA_HEX.maxStacks === 3` → S4 ceiling **1.9×**, and a second eclipse immediately after the first finds no stacks (base 26 only), so a burst can never be double-dipped.
+- Mirrors stay at **20 per pane (60 total)** — the user's fallback if elites start deleting themselves is 18 (54); decoy taunt stays 1.5s. Both are one-line edits in `VEXA_DECOYS`.
+- Note: the two `.md` files the user's helper script looks for (`shadow-breath-demon-hunter-technical-handoff.md`, `shadow_breath_heroes_roster.md`) are **not in this repo** — balance numbers live in `config.ts` + this file instead.
+
+### B. ✅ Theo S4 atlas v2 swap — DONE (2026-12-26)
+The real v2 golem sheet finally landed (`Gemini_Generated_Image_0b7506370e44513a skill 4.webp`, 2048² RGBA). Built → `public/resources/theo-golem-awakening-atlas-v2.webp` (3.51 MB) and `SKILL_ATLASES.golemAwakening.file` now points at it; v1 stays on disk unreferenced, matching the other Theo v1/v2 pairs.
+- Pipeline difference from the other sheets: this art deliberately overruns its cells (beams, dust and lightning all cross cell borders), so beyond the usual hidden-RGB zeroing and 3px seams, every cell got a **36px smoothstep edge feather**. That is the §6 "feather baked floor strips" technique applied per cell — it kills the hard rectangles in frames 8/9/11/12 without cropping the impact art.
+- Measured baseline: rock bases sit at ~96% of the cell, and the effect draws 75px above the lane, so the atlas anchor went **0.76 → 0.835** (`renderer.ts`, golemAwakening) to drop the caldera onto the ground instead of ~45px under it. Re-measure if the art is ever replaced.
+- Timing untouched (15fps, 16 frames, invuln 0–3, frame-7 hit, frame-8 cataclysm, frame-11 quake tick, 12–15 tail) — the new sheet's rows line up with it exactly.
+- `theo.test.ts` now pins the v2 filename + atlas shape.
+
+### B2. ✅ Pebble pet-VFX sheet — DONE (2026-12-26)
+The supplied Pebble sheet (`Gemini_Generated_Image_2072e9f37ab0c8e2 pebble pet skill.webp`, 2048² RGBA, 67% transparent) is built to `public/resources/pebble-skill-vfx-atlas.webp` (**2.84 MB**, hiddenRGB 0, 16px per-cell feather, 3px seams) and wired as one shared asset `PEBBLE_VFX_ATLAS` (`asset: 'pebbleVfx'`, loader total +3).
+- Like Grimm's and the crescent bolt's, it is a **windowed multi-sequence** sheet, so `VFX_FRAMES`-style windows drive it: cast `0–1` @15fps, stone `2–3` @16fps **looped** (new optional `VfxWindow.loop`), earthMark `4–7` @14fps, resonance `8–11` @14fps, shield `12–15` @11fps.
+- Simulation emits `pebbleStoneCast` at Pebble on the toss, `pebbleStone` (now atlas-drawn, no longer the Theo path) in flight, `pebbleEarthMark` over the struck demon on connect, and `pebbleResonance` + `pebbleShield` on Theo when the S3/ultimate sync fires. Sizes 130/110/150/260/175; jade `drawSkillFallback` covers a failed atlas load.
+- Values, cooldowns and the Earth Mark / micro-shield numbers are **unchanged** — this was an art pass only.
+- `theo.test.ts` gained 3 checks (atlas filename/shape + windows, cast→mark on the toss, resonance + shield on sync); suite is **174/174**.
+
+### D. ✅ Lumi's complete kit + five supplied VFX sheets — DONE (2026-12-26)
+The user delivered Lumi's calibrated kit table plus five 2048² 4×4 sheets (Spirit Arrow, Spirit Bloom Barrage, Spirit Lattice, Faerie Ward, Celestial Soul Weaver). All five are built and wired; the whole kit was retuned to the spec's numbers.
+- **Astral Pierce is gone.** Lumi's three actives are now **Spirit Bloom Barrage** (`U`/1, 5.5s), **Spirit Lattice** (`I`/2, 8.5s) and **Faerie Ward** (`O`/3, 11s); `spiritLatticeCd`/`wardTimer` replaced `astralPierceCd`/`starlightTimer`, and the old `astral-pierce`, `trident-shot`, `spirit-arrow`(v1) and `-v2` Bloom/Ward/Weaver sheets were deleted from `public/resources` **and** `dist/resources`.
+- **Spirit Thread is now a 4-stack debuff**: 5s (refreshed per stack), each stack -5% movement (max 20%), and no damage amplification at all (`SPIRIT_THREAD.damageTakenMultiplier` was removed — do not re-add it without re-tuning). Damage now lives in the detonations: Lattice shatter +6/stack, Weaver sunburst +25%/stack capped at four (2.0×).
+- **Frame beats (all driven from `config.ts`):** Bloom ticks on frames 2/4/5 for 9, blooms (25% slow 2s, +2 threads) on 6, detonates on 8 for 18 → 45 single-target; Lattice binds on 3 (12 + 1.6s root + 1 thread), shatters on 9 (22 + 6/stack) → 58 at four; Ward shields/heals on 2, bursts on 9 (16 + 140px knockback) and tracks Lumi while it holds; Weaver rains 12 × 4 on frames 4–7, sunbursts on 8 (42 × multiplier) and stuns 2.0s (0.8 bosses) with i-frames through frame 9.
+- **Renderer:** the Spirit Arrow sheet is a shared atlas with four windows (`LUMI_ARROW_VFX_FRAMES`: cast 0–3 @16, flight 4–7 @14 looped, impact 8–11, fade 12–15; `LUMI_ARROW_VFX_ATLAS`, loader total +4). The four skill sheets ride `LUMI_SKILL_ATLASES` and play 16 frames at their own fps (14/12/12/12), except Faerie Ward which is phase-driven so the dome can hold for 3.5s (rune → form → loop 4–7 @10 → crack/burst 8–10 → fade 11–15). Sizes 190/150/180/140/330/300/340/620; anchors 0.705/0.705/0.72/0.857 (see §3F — the original 0.88–0.90 left the art floating).
+- Sheet build note: these source sheets bake a 2–20% halo across whole cells, which would read as a translucent rectangle behind each effect. The pipeline now lifts that floor (`alpha = (alpha - 0.06) / 0.94`) before the usual hidden-RGB zeroing, 24px per-cell feather and 3px seams — reuse it for the next glowing sheet.
+- `lumi.test.ts` was rewritten for the new kit (13 checks) and `simulation.test.ts` pins `SKILL_ATLASES` at 24 entries. Suite **174/174**.
+
+### E. ✅ Vexa decoys render as witch clones — DONE (2026-12-26)
+The user reported skill 1 (Shadow Blink) and skill 3 (Hall of Mirrors) "issues" with screenshots of the purple procedural stand-in: `drawDecoys` was calling `drawVexaFallback`, so every decoy showed the placeholder wizard instead of Vexa.
+- `drawDecoys(ctx, state, assets)` now draws the **idle row of `ATLASES.vexa`** at `HERO_RENDER_SIZE`, mirrored by `decoy.facing`, with a per-decoy frame offset, a slow bob, a violet radial aura behind the body and a `shadowBlur` glow (brighter when Grimm's Eclipse Howl empowers it). The ground pool + taunt ring stayed. `drawVexaFallback` is now the load-failure path only.
+- Pass `assets` through if you add more call sites — the clone needs the sheet.
+- Lumi needed **no change**: the build already ships the updated kit sheets (`lumi-spirit-arrow-atlas-v2`, `-bloom-barrage-atlas-v3`, `lumi-spirit-lattice-atlas`, `-faerie-ward-atlas-v3`, `-celestial-soul-weaver-atlas-v3`); the older `4f1a0e…` set is not referenced anywhere in `dist`.
+
+### F. ✅ Lumi's skill art sits on the ground — DONE (2026-12-26)
+The user asked whether Lumi's skills sit too high. They did: her four sheets bake 6–10% empty padding under their ground rune/dome/ring, and the renderer anchored them by the *cell* bottom (`-size*0.88`/`0.9`, with the shared 75px lift), so the visible art landed **55–75px above the lane line** — the ward's floor rune sat at her chest and the lattice hung in the air. The roster's grounded skills sit at about −15px (frost crescent −13, crescent sweep −13, golem caldera −16), measured as *alpha bottom vs `groundY`*.
+- Re-anchored to `spiritBloomBarrage -0.705`, `spiritLattice -0.705`, `faerieWard -0.72`, `celestialSoulWeaver -0.857`, which puts each sheet's median alpha bottom at −15px (ranges −50..+1 across the 16 frames, i.e. the same per-frame wobble the other heroes have).
+- QC board (PIL composite of the real cells at their true draw rects, lane line + hero sprite): `shadow-breath/docs/lumi-skill-anchor-check.png`.
+- Method to reuse for the next sheet: per-frame alpha bottom (`alpha > 12`) ÷ 512, take the median, then solve `atlasY = 60 - frac*size` (= −15px target with the renderer's 75px lift). Never trust the cell bottom for generated VFX sheets.
+- Suite still **174/174**; `tsc` and `npm run build` clean.
+
+### C2. ⏳ Boss 5 Kitsune art swap — PENDING (no assets generated yet; procedural fallback live)
 Kitsune's sprite sheet (`boss 5.webp`, black-background sheet — needs flood-fill matte removal from the corners, NOT brightness keying; see §6) and shrine backdrop (`boss 5 backdrop.jpeg`) both failed to land (storage limit). Mechanics shipped fully procedural, and **no replacement Boss 5 art has been generated yet**. The two expected files are currently ABSENT from `shadow-breath/public/resources/` (Bosses 1–4 assets are present): `boss-5-kitsune-atlas.webp` and `boss-5-kitsune-shrine-backdrop.webp`. When the user re-uploads smaller (≤2048px, <~3MB) OR asks for generated replacements:
 - **Atlas:** side-facing nine-tailed Kitsune, consistent character/costume/tails across a 4×4 sheet on a pure black background (no text/labels). Build → `public/resources/boss-5-kitsune-atlas.webp` (2048², cell 512; rows idle/glide-dash/thrust/cast — already wired in `BOSS_ATLASES.kitsune`). Remove the black matte with connected flood-fill from the corners/edges only (never brightness-keying), feather the silhouette edges, keep real alpha + premultiplied resize, and QC sample frames over magenta/green before shipping.
 - **Backdrop:** Moonlit Kitsune Shrine, 1920×1080 wide side view; dark blue/teal night palette, full moon, torii/shrine silhouettes, paper lanterns, drifting spirit wisps; keep the center play lane readable/empty — no characters, text, or UI. Save → `public/resources/boss-5-kitsune-shrine-backdrop.webp` (already wired in `BACKGROUNDS.kitsuneShrine`).
 - After either file lands: verify it exists with `ls`/`file` + exact dimensions (the preview returns 200/index.html for missing resources, so the loader's dimension check is the real guard), then run tests + build, restart the preview, curl-verify the new bundle, and commit (including tracked `dist/` churn if the build changes).
-- Kitsune kit summary (SB_B05 recalibrated): fastest boss (speed 88, evasive flank-blink when crowded, **punish dash** whenever the player is caught mid-attack, 700 HP). Soul wisps are REAL homing hazards (hover 0.5s, then steer with turn-rate limit — `speed`/`turn`/`vx`/`vlane` on BossHazard, updated in `updateBossHazards`); Requiem edge spirits stay static chains. Clones converge at `KITSUNE_CLONE_OFFSET`=135. P1: Spirit-Mist Dash (glide-through + far-flank reappear), Five-Fold Phantom Thrust (crescent + 5-blade fan, jumpable), Fox-Fire Spire (2 staggered jumpable pillars). P2 (<50%, banner 'Nine-Tailed Mirage'): Mirage Clone Ambush (2 clone slashes, real strikes last w/ crimson burst), Soul-Wisp Barrage (6 wisps, 3 staggered pairs, curving chains), Ult Moonlit Kitsune Requiem at ≤25% HP once (edge spirit surges + center pillar + ring). Constants: `KITSUNE_BOSS_SKILLS` in config.ts; logic mirrors DemonGod patterns in simulation.ts; tests in `kitsune.test.ts`.
+- Kitsune kit summary (SB_B05 recalibrated): fastest boss (speed 88, evasive flank-blink when crowded, **punish dash** whenever the player is caught mid-attack, 700 HP). Soul wisps are REAL homing hazards (hover 0.5s, then steer with turn-rate limit — `speed`/`turn`/`vx`/`vlane` on BossHazard, updated in `updateBossHazards`); Requiem edge spirits stay static chains. Clones converge at `KITSUNE_CLONE_OFFSET`=135. P1: Spirit-Mist Dash (glide-through + far-flank reappear), Five-Fold Phantom Thrust (crescent + 5-blade fan, jumpable), Fox-Fire Spire (2 staggered jumpable pillars). P2 (<50%, banner 'Nine-Tailed Mirage'): Mirage Clone Ambush (2 clone slashes, real strikes last w/ crimson burst), Soul-Wisp Barrage (6 wisps, 3 staggered pairs, homing), Ult Moonlit Kitsune Requiem at ≤25% HP once (edge spirit surges + center pillar + ring). Constants: `KITSUNE_BOSS_SKILLS` in config.ts; logic mirrors DemonGod patterns in simulation.ts; tests in `kitsune.test.ts`.
+- Lumi merge note: PR #14's phased Spirit Bloom (14fps frames 2/4/5 ticks, frame 6 bloom, frame 8 detonation) is retained, with the SB_B05 lane-pressure widening applied to every phase (`hypot(dx, laneDiff*62) < 175`, renderer size 350).
 
-### D. Nothing else is half-done.
-Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
+### C3. Nothing else is half-done (Vexa hero, pet and skill art are all in; §3A/§3A2 closed).
+Theo S1/S2/S3 are fully redesigned and shipped with `-v2` atlases. Boss 5 mechanics are shipped; only its art (§3C2) is pending. If the user asks for the next hero/skill, follow the Vexa pattern in §5–6.
 
 ## 4. The game at a glance
 
@@ -89,7 +148,7 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 - `src/components/HUD.tsx` — per-hero ternaries: `ultimateFor`, `energyLabel`, `ultimateEffect`, `basicHint`, energy tooltip. Skill icons/cooldowns map generically via `HERO_SKILL_IDS`.
 - `src/components/TouchControls.tsx` — per-hero action lists (`theoActions`, `vexaActions`, ...) + `visibleActions` ternary. **A missing branch here silently gives the new hero another hero's buttons.**
 - `src/components/CharacterCard.tsx` — kicker text ternary. `MainMenu.tsx` and `MobileHUD.tsx` are generic over `CHARACTERS` — nothing needed.
-- Tests: `src/game/{simulation,lumi,zeko,theo,vexa,kitsune}.test.ts` (`kitsune.test.ts` pins the Stage-5 filenames, 700 HP, homing wisps, punish dash, clone offset, and jumpable fan/spire hazards). `simulation.test.ts` pins `Object.keys(SKILL_ATLASES)` length to **22** (18 hero + 4 Theo VFX) — update if you add atlas-backed effects. Roster-list assertions in `lumi.test.ts`/`zeko.test.ts` enumerate hero ids — update when adding a hero. Follow `vexa.test.ts`/`theo.test.ts` helper patterns (`setup()`, `addEnemy()`, `step()`); pin `Math.random` when crits/jitter could flake a test.
+- Tests: `src/game/{simulation,lumi,zeko,theo,vexa,kitsune}.test.ts` (`kitsune.test.ts` pins the Stage-5 filenames, 700 HP, homing wisps, punish dash, clone offset, and jumpable fan/spire hazards). `simulation.test.ts` pins `Object.keys(SKILL_ATLASES)` length to **24** — update if you add atlas-backed effects. Roster-list assertions in `lumi.test.ts`/`zeko.test.ts` enumerate hero ids — update when adding a hero. Follow `vexa.test.ts`/`theo.test.ts`/`kitsune.test.ts` helper patterns (`setup()`, `addEnemy()`, `step()`); pin `Math.random` when crits/jitter could flake a test.
 
 ## 6. Hard-won lessons (read before touching art or input)
 
@@ -102,13 +161,12 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 
 ## 7. Git / PR state
 
-- Branch `arena/6cb02f10-snake-game`, PR open against `main`, latest code commit `1014c71`, pushed.
+- Branch `arena/6cb02f10-snake-game`; `main` PR #14 (`ceb4371`) merged into this branch for the Boss 5 PR (conflicts resolved in `simulation.ts`/`renderer.ts`/`HANDOVER.md`/`dist/index.html`; merged suite 186/186).
 - Session rule: work **only** on this branch; commit + `git push origin arena/6cb02f10-snake-game`. Never switch/create branches.
-- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP = SB_B05 flat band **600/650/650/600/700** (don't change without asking); generated/supplied art atlases from real alpha only; Boss 5 art files do not exist yet (§3C).
+- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP = SB_B05 flat band **600/650/650/600/700** (don't change without asking); generated/supplied art atlases from real alpha only; Boss 5 art files do not exist yet (§3C2).
 
 ## 8. Suggested first moves for the next agent
 
-1. If the user asks about Boss 5 art → §3C: no `boss-5-*` files exist yet. Generate or receive the 4×4 Kitsune atlas + 1920×1080 shrine backdrop to the specs there, verify dimensions, then tests + build + preview verify + commit.
-2. If the user re-uploaded Vexa/Theo art → do §3A/§3B (verify files exist first!), run tests + build, restart preview, commit.
-3. If the user just wants to playtest Vexa → preview is the deliverable; ask about balance feel (numbers in §4 are all first guesses).
-4. If a new hero/skill (or Boss 6 Arachnid) is requested → clone the relevant pattern end-to-end (types → config → pets if bonded → simulation → renderer → HUD/TouchControls/runtime ternaries → `vexa.test.ts`/`kitsune.test.ts`-style tests incl. input mapping), then full suite + build + preview verify.
+1. If the user asks about Boss 5 art → §3C2: no `boss-5-*` files exist yet. Generate or receive the 4×4 Kitsune atlas + 1920×1080 shrine backdrop to the specs there, verify dimensions, then tests + build + preview verify + commit.
+2. If the user just wants to playtest Vexa → preview is the deliverable; ask about balance feel (spec numbers in §3A2 are tuned, not gospel).
+3. If a new hero/skill (or Boss 6 Arachnid) is requested → clone the relevant pattern end-to-end (types → config → pets if bonded → simulation → renderer → HUD/TouchControls/runtime ternaries → `vexa.test.ts`/`kitsune.test.ts`-style tests incl. input mapping), then full suite + build + preview verify.
