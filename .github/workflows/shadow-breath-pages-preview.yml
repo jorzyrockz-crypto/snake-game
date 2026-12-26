@@ -1,0 +1,55 @@
+name: Build Shadow Breath Preview
+
+on:
+  push:
+    branches:
+      - design/shadow-breath-aesthetic-refresh
+    paths:
+      - 'shadow-breath/**'
+      - '!shadow-breath/dist/**'
+      - '.github/workflows/shadow-breath-pages-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shadow-breath-preview-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: design/shadow-breath-aesthetic-refresh
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: shadow-breath/package-lock.json
+
+      - name: Install dependencies
+        working-directory: shadow-breath
+        run: npm ci
+
+      - name: Build game
+        working-directory: shadow-breath
+        run: npm run build
+
+      - name: Commit compiled preview files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shadow-breath/dist
+          if git diff --cached --quiet; then
+            echo "No compiled output changes."
+          else
+            git commit -m "Build Shadow Breath preview assets [skip ci]"
+            git push origin HEAD:design/shadow-breath-aesthetic-refresh
+          fi

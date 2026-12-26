@@ -49,6 +49,7 @@ export type AssetProgressHandler = (loaded: number, total: number) => void;
 export class AssetLibrary {
   private readonly loaded = new Map<string, HTMLImageElement>();
   private characterLoad: Promise<void> | undefined;
+  private allLoad: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
   private loadedCount = 0;
   private readonly totalCount: number;
@@ -73,12 +74,12 @@ export class AssetLibrary {
   /** Report (loaded, total) as each asset settles; used by the loading screen. */
   setProgressHandler(handler: AssetProgressHandler): void {
     this.progressHandler = handler;
-    handler(this.loadedCount, this.totalCount);
+    handler(this.loadedCount, Object.values(ATLASES).length);
   }
 
   private settleOne(): void {
     this.loadedCount += 1;
-    this.progressHandler?.(this.loadedCount, this.totalCount);
+    this.progressHandler?.(this.loadedCount, Object.values(ATLASES).length);
   }
 
   /** Load available hunter sheets first so menu portraits never wait behind effect art. */
@@ -91,7 +92,13 @@ export class AssetLibrary {
     return this.characterLoad;
   }
 
-  async loadAll(): Promise<void> {
+  loadAll(): Promise<void> {
+    if (this.allLoad) return this.allLoad;
+    this.allLoad = this.loadAllOnce();
+    return this.allLoad;
+  }
+
+  private async loadAllOnce(): Promise<void> {
     const characterLoad = this.loadCharacters();
     const jobs: Promise<void>[] = [
       ...Object.values(BACKGROUNDS).map((background) => this.loadOne(background.asset, background.file, background)),
