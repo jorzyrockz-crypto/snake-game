@@ -11,6 +11,8 @@ interface TitleScreenProps {
   onSurvival: () => void;
   onToggleMute: () => void;
   onCredits: () => void;
+  updateAvailable: boolean;
+  onApplyUpdate: () => void;
 }
 
 const LOADING_MESSAGES = [
@@ -20,7 +22,7 @@ const LOADING_MESSAGES = [
   'Gathering the last embers…',
 ];
 
-export function TitleScreen({ save, loading, progress, onNewGame, onContinue, onSurvival, onToggleMute, onCredits }: TitleScreenProps) {
+export function TitleScreen({ save, loading, progress, onNewGame, onContinue, onSurvival, onToggleMute, onCredits, updateAvailable, onApplyUpdate }: TitleScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
@@ -43,7 +45,13 @@ export function TitleScreen({ save, loading, progress, onNewGame, onContinue, on
         <h1>SHADOW<br/><em>BREATH</em></h1>
         <div className="title-subtitle">DEMON HUNTER</div>
         <p className="title-description">When darkness rises, the blade remembers.<br/>Choose your path. Defy the night.</p>
-        {loading ? (
+        {updateAvailable ? (
+          <div className="title-loading-panel update-available-panel" role="status">
+            <div className="title-loading-message"><span className="title-loading-orb" />A new frontier update is ready.</div>
+            <p className="update-copy">Download the latest game files and restart to continue.</p>
+            <button className="title-primary update-restart-button" onClick={onApplyUpdate}>DOWNLOAD &amp; RESTART <b>↻</b></button>
+          </div>
+        ) : loading ? (
           <div className="title-loading-panel" role="status" aria-live="polite">
             <div className="title-loading-message"><span className="title-loading-orb" />{LOADING_MESSAGES[messageIndex]}</div>
             <div className="title-loading-track" role="progressbar" aria-valuenow={clampedProgress} aria-valuemin={0} aria-valuemax={100} aria-label="Loading game resources">
