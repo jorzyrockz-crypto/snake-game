@@ -42,6 +42,7 @@ jobs:
         working-directory: shadow-breath
         run: |
           mkdir -p public
+          sed -i "s/BUILD_REVISION/$GITHUB_SHA/" vite.config.ts
           printf '{\"version\":\"%s\"}\n' \"$GITHUB_SHA\" > public/version.json
           npm run build
 
