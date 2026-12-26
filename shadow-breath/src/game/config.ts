@@ -27,6 +27,7 @@ import type {
   GrimmVfxKind,
   TheoAtlasEffectKind,
   VexaAtlasEffectKind,
+  VexaBoltVfxKind,
   VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
@@ -411,14 +412,20 @@ export const VEXA_HEX = {
   critMultiplier: 1.5,
 } as const;
 
-/** Crescent Hex Bolt travelling basics (piercing; first landed hit feeds energy). */
+/**
+ * Crescent Hex Bolt travelling basics, tuned to the supplied spec: 560 px/s
+ * over a 350px lane reach (~0.625s of flight), piercing up to two demons and
+ * feeding +4 Energy on every landed hit while refreshing the Hex brand.
+ */
 export const HEX_BOLT = {
-  speed: 760,
-  duration: 0.42,
+  speed: 560,
+  range: 350,
+  duration: 350 / 560,
+  pierce: 2,
+  energyPerHit: 4,
   spawnOffset: 34,
   contactAhead: 64,
   contactBehind: 52,
-  firstHitEnergy: 6,
 } as const;
 
 /** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
@@ -906,9 +913,17 @@ export const GRIMM_VFX_ATLAS: EffectAtlasDefinition = {
   width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
-export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, {
-  first: number; last: number; fps: number; duration: number;
-}> = {
+/** One windowed sequence inside a shared 4×4 VFX sheet. */
+export interface VfxWindow {
+  first: number;
+  last: number;
+  fps: number;
+  duration: number;
+  /** Drive the frames from the effect's progress instead of its clock (travelling effects). */
+  progress?: boolean;
+}
+
+export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, VfxWindow> = {
   grimmPounce: { first: 0, last: 3, fps: 15, duration: 0.28 },
   grimmHexBurst: { first: 4, last: 7, fps: 14, duration: 0.3 },
   eclipseHowl: { first: 8, last: 11, fps: 14, duration: 0.32 },
@@ -917,6 +932,36 @@ export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, {
 
 export function isGrimmVfxKind(kind: string): kind is GrimmVfxKind {
   return kind === 'grimmPounce' || kind === 'grimmHexBurst' || kind === 'eclipseHowl' || kind === 'grimmEmpower';
+}
+
+/**
+ * Vexa's supplied Crescent Hex Bolt sheet (2048², 4×4, cell 512), again one
+ * image with four windowed rows: cast/muzzle flash, the bolt in flight, the
+ * impact + Hex tag, and the max-range fade.
+ */
+export const VEXA_BOLT_ATLAS: EffectAtlasDefinition = {
+  asset: 'vexaBolt',
+  file: 'vexa-crescent-hex-bolt-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const VEXA_BOLT_FRAMES: Record<VexaBoltVfxKind, VfxWindow> = {
+  // 0-3 cast: crescent spark -> runic ring -> bolt surge -> fading ring, at the staff tip.
+  hexBoltCast: { first: 0, last: 3, fps: 17, duration: 0.24 },
+  // 4-7 flight: hex dart -> shadow-flame crescent -> crescent -> glowing tail,
+  // expanded across the bolt's travel instead of a fixed clock.
+  hexBolt: { first: 4, last: 7, fps: 14, duration: HEX_BOLT.duration, progress: true },
+  // 8-11 impact: starburst -> cleave splash -> crescent Hex brand -> shard scatter.
+  hexBoltHit: { first: 8, last: 11, fps: 14, duration: 0.3 },
+  // 12-15 max range: breaking wisps -> ribbons -> haze -> fading glints.
+  hexBoltFade: { first: 12, last: 15, fps: 14, duration: 0.3 },
+};
+
+export function vexaBoltVfxFor(kind: string): VfxWindow | undefined {
+  if (kind === 'hexBoltCast' || kind === 'hexBolt' || kind === 'hexBoltHit' || kind === 'hexBoltFade') {
+    return VEXA_BOLT_FRAMES[kind];
+  }
+  return undefined;
 }
 
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {

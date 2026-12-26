@@ -7,6 +7,9 @@ import {
   ECLIPSE_HOWL,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
+  HEX_BOLT,
+  VEXA_BOLT_ATLAS,
+  VEXA_BOLT_FRAMES,
   HERO_SKILL_IDS,
   PHANTOM_ECLIPSE,
   VEXA_DECOYS,
@@ -397,6 +400,68 @@ describe('Grimm pet-VFX sheet (windowed rows)', () => {
   });
 });
 
+describe('Crescent Hex Bolt sheet + projectile tuning', () => {
+  it('registers the supplied bolt sheet with its four windowed rows', () => {
+    expect(VEXA_BOLT_ATLAS).toMatchObject({
+      asset: 'vexaBolt',
+      file: 'vexa-crescent-hex-bolt-atlas.webp',
+      width: 2048,
+      height: 2048,
+      columns: 4,
+      rows: 4,
+      cellSize: 512,
+    });
+    expect(VEXA_BOLT_FRAMES.hexBoltCast).toMatchObject({ first: 0, last: 3 });
+    expect(VEXA_BOLT_FRAMES.hexBolt).toMatchObject({ first: 4, last: 7, progress: true });
+    expect(VEXA_BOLT_FRAMES.hexBoltHit).toMatchObject({ first: 8, last: 11 });
+    expect(VEXA_BOLT_FRAMES.hexBoltFade).toMatchObject({ first: 12, last: 15 });
+  });
+
+  it('matches the supplied projectile tuning (560 px/s, 350px reach, pierce 2, +4 energy)', () => {
+    expect(HEX_BOLT.speed).toBe(560);
+    expect(HEX_BOLT.range).toBe(350);
+    expect(HEX_BOLT.duration).toBeCloseTo(350 / 560, 5);
+    expect(HEX_BOLT.pierce).toBe(2);
+    expect(HEX_BOLT.energyPerHit).toBe(4);
+  });
+
+  it('flashes the cast row at the staff tip and anchors the impact row on the demon', () => {
+    const state = setup(false);
+    const victim = addEnemy(state, 1000, 480, 1);
+    basicHit(state, 0, 'light');
+    const cast = state.effects.find((effect) => effect.kind === 'hexBoltCast');
+    expect(cast).toBeDefined();
+    expect(cast!.x).toBeCloseTo(state.player.x + HEX_BOLT.spawnOffset, 0);
+
+    step(state, 0.3);
+    const impact = state.effects.find((effect) => effect.kind === 'hexBoltHit');
+    expect(impact).toBeDefined();
+    expect(Math.abs(impact!.x - victim.x)).toBeLessThan(8);
+    expect(state.effects.some((effect) => effect.kind === 'hexBoltFade')).toBe(false);
+  });
+
+  it('pierces at most two demons and pays +4 Energy for each hit', () => {
+    const state = setup(false);
+    addEnemy(state, 1000, 430, 1);
+    addEnemy(state, 1000, 470, 1);
+    const third = addEnemy(state, 1000, 505, 1);
+    basicHit(state, 0, 'light');
+    step(state, 0.4);
+    expect(state.player.energy).toBe(HEX_BOLT.energyPerHit * HEX_BOLT.pierce);
+    expect(third.hp).toBe(1000); // beyond the pierce cap
+  });
+
+  it('breaks apart with the fade row when the bolt reaches max range untouched', () => {
+    const state = setup(false);
+    basicHit(state, 0, 'light');
+    step(state, HEX_BOLT.duration + 0.1);
+    const fade = state.effects.find((effect) => effect.kind === 'hexBoltFade');
+    expect(fade).toBeDefined();
+    expect(fade!.x).toBeGreaterThan(state.player.x + HEX_BOLT.range - 40);
+    expect(state.effects.some((effect) => effect.kind === 'hexBoltHit')).toBe(false);
+  });
+});
+
 describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', () => {
   it('registers the four supplied skill atlases on the Vexa sheet paths', () => {
     expect(VEXA_SKILL_ATLASES.shadowBlink.file).toBe('vexa-shadow-blink-atlas.webp');
@@ -482,6 +547,31 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     expect(single.hp).toBeCloseTo(1000 - Math.round(base * (1 + VEXA_HEX.stackDetonationBonusPct)), 5);
     expect(triple.hexStacks).toBe(0);
     expect(state.player.hexSpeedTimer).toBeGreaterThan(PHANTOM_ECLIPSE.speedBuffDuration - 0.5);
+  });
+
+  it('caps the S4 stack multiplier at 1.9x and never lets a burst be double-dipped', () => {
+    // 3 stacks x +30% = 1.9x ceiling: an unbounded formula would snowball bosses.
+    expect(VEXA_HEX.maxStacks).toBe(3);
+    expect(1 + VEXA_HEX.stackDetonationBonusPct * VEXA_HEX.maxStacks).toBeCloseTo(1.9, 5);
+
+    // Pet off: Grimm's auto-pounce would muddy the damage delta.
+    const state = setup(false);
+    const victim = addEnemy(state, 5000, 900, 1);
+    victim.hexTimer = VEXA_HEX.duration;
+    victim.hexStacks = VEXA_HEX.maxStacks;
+    state.player.energy = 100;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 1.3); // past the 0.55s hit and the 1.1s cast
+    const firstBurst = 5000 - victim.hp;
+    expect(firstBurst).toBeCloseTo(Math.round(PHANTOM_ECLIPSE.damage * 1.9), 5);
+    expect(victim.hexStacks).toBe(0); // spent, so nothing lingers to re-detonate
+
+    // A second eclipse immediately after finds no stacks: plain base damage only.
+    state.player.energy = 100;
+    victim.hp = 5000;
+    expect(startUltimate(state)).toBe(true);
+    step(state, 1.3);
+    expect(5000 - victim.hp).toBeCloseTo(PHANTOM_ECLIPSE.damage, 5);
   });
 
   it("applies Grimm's +15% movement surge while the eclipse buff runs", () => {

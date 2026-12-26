@@ -1,7 +1,7 @@
 # Shadow Breath — Agent Handover
 
 Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **165/165 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Tests: **171/171 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
@@ -50,6 +50,15 @@ The user supplied `grimm-skill-vfx-atlas` (2048², 4×4, real alpha) carrying fo
 - Simulation: Shadow Pounce spawns the pounce row on the victim plus a delayed `grimmHexBurst` (0.12s) for the starburst/runic mark; Eclipse Howl rings on Vexa and overlays `grimmEmpower` on every buffed decoy (or on Vexa when no decoys are up).
 - Timing note: the spec's "+8 Energy/crit buff on howl frame 9" still resolves instantly at the sync trigger rather than 0.14s later — delaying it would desync the buff from the S3 cast window.
 - `vexa.test.ts` is now 26 tests (window registration, pounce+mark anchoring, howl ring + overlay count).
+
+### A4. ✅ Crescent Hex Bolt sheet + projectile retune — DONE (2026-12-26)
+Supplied basic-attack sheet (2048², 4×4, real alpha) with a row table, built with the §6 pipeline → `vexa-crescent-hex-bolt-atlas.webp` (1.67 MB, the smallest sheet so far because most cells are thin VFX). Wired like Grimm's sheet: one shared asset (`VEXA_BOLT_ATLAS`, loader count +1), windowed per effect through `VEXA_BOLT_FRAMES`:
+- `hexBoltCast` 0-3 @17fps at the staff tip on release; `hexBolt` 4-7 **progress-driven** (the crescent opens as the bolt travels, holding frame 7 as the tail); `hexBoltHit` 8-11 @14fps anchored on the struck demon; `hexBoltFade` 12-15 @14fps when the bolt expires untouched.
+- `VfxWindow` gained an optional `progress` flag, shared by both sheet windows.
+- Projectile retuned to the supplied numbers: **speed 760 → 560**, **range 350px** (`duration = range/speed = 0.625`), **pierce 2** (was unbounded — `effect.hits.length >= HEX_BOLT.pierce` stops collecting), **+4 Energy per landed hit** (was a flat +6 on the first hit only).
+- Balance guard requested by the user is now a test: `VEXA_HEX.maxStacks === 3` → S4 ceiling **1.9×**, and a second eclipse immediately after the first finds no stacks (base 26 only), so a burst can never be double-dipped.
+- Mirrors stay at **20 per pane (60 total)** — the user's fallback if elites start deleting themselves is 18 (54); decoy taunt stays 1.5s. Both are one-line edits in `VEXA_DECOYS`.
+- Note: the two `.md` files the user's helper script looks for (`shadow-breath-demon-hunter-technical-handoff.md`, `shadow_breath_heroes_roster.md`) are **not in this repo** — balance numbers live in `config.ts` + this file instead.
 
 ### B. Theo S4 atlas v2 swap (also waiting on re-upload)
 S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:

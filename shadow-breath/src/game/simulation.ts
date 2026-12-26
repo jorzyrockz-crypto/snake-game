@@ -36,6 +36,7 @@ import {
   PHANTOM_ECLIPSE,
   ECLIPSE_HOWL,
   GRIMM_VFX_FRAMES,
+  VEXA_BOLT_FRAMES,
   isTheoSkill,
   isVexaSkill,
   isLumiSkill,
@@ -826,7 +827,10 @@ function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
 function vexaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
   const player = state.player;
   // Crescent Hex Bolt: true travelling violet bolts (pierce on contact in
-  // updateSkills). Lights flick fast; the heavy looses a twin pair.
+  // updateSkills). Lights flick fast; the heavy looses a twin pair. The cast
+  // flash (row 0) fires at the staff tip on release, then the bolt spawns.
+  addSkillEffect(state, 'hexBoltCast', player.x + player.facing * HEX_BOLT.spawnOffset, player.lane,
+    player.facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
   if (kind === 'heavy') {
     [-0.4, 0.4].forEach((laneOffset) => {
       addSkillEffect(
@@ -1364,21 +1368,30 @@ function updateSkills(state: GameState, dt: number): void {
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
     } else if (effect.kind === 'hexBolt') {
       effect.x += effect.facing * HEX_BOLT.speed * dt;
+      const spent = effect.hits.length >= HEX_BOLT.pierce;
       state.enemies.forEach((enemy) => {
-        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        if (enemy.dead || spent || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
         if (dx <= -HEX_BOLT.contactBehind || dx >= HEX_BOLT.contactAhead
           || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
-        const firstHit = effect.hits.length === 0;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
-        if (firstHit) {
-          state.player.energy = clamp(state.player.energy + HEX_BOLT.firstHitEnergy, 0, 100);
-          state.stats.shadowArtCharge += HEX_BOLT.firstHitEnergy;
+        // Every landed bolt feeds +4 Energy and refreshes the Hex brand.
+        state.player.energy = clamp(state.player.energy + HEX_BOLT.energyPerHit, 0, 100);
+        state.stats.shadowArtCharge += HEX_BOLT.energyPerHit;
+        if (!enemy.dead) {
+          applyHex(state, enemy);
+          // Row 2 of the bolt sheet anchors the impact + Hex tag over the demon.
+          addSkillEffect(state, 'hexBoltHit', enemy.x, enemy.lane, effect.facing,
+            VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
         }
-        if (!enemy.dead) applyHex(state, enemy);
         burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 6, 110);
       });
+      // Nothing in its path: the bolt breaks apart at max range (row 3).
+      if (effect.hits.length === 0 && effect.time + dt >= effect.delay + effect.duration) {
+        addSkillEffect(state, 'hexBoltFade', effect.x, effect.lane, effect.facing,
+          VEXA_BOLT_FRAMES.hexBoltFade.duration, 0, true);
+      }
     } else if (effect.kind === 'crescentSweep') {
       effect.x += effect.facing * CRESCENT_SWEEP.speed * dt;
       effect.lane += clamp(player.lane - effect.lane, -CRESCENT_SWEEP.curveSpeed * dt, CRESCENT_SWEEP.curveSpeed * dt);

@@ -5,7 +5,9 @@ import {
   BOSS_ATLASES,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
+  VEXA_BOLT_ATLAS,
   isGrimmVfxKind,
+  vexaBoltVfxFor,
   CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
@@ -662,9 +664,11 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Grimm's pet-VFX sheet carries four four-frame sequences in one image, so
     // these kinds resolve to the shared atlas and window their own row.
     const grimmVfx = isGrimmVfxKind(effect.kind) ? GRIMM_VFX_FRAMES[effect.kind] : undefined;
+    const boltVfx = vexaBoltVfxFor(effect.kind);
     const atlas = grimmVfx
       ? GRIMM_VFX_ATLAS
-      : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+      : boltVfx ? VEXA_BOLT_ATLAS
+        : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
@@ -683,6 +687,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       if (grimmVfx) {
         // Play the four-frame window once, holding its last frame.
         frame = Math.min(grimmVfx.last, grimmVfx.first + Math.floor(local * grimmVfx.fps));
+      } else if (boltVfx) {
+        // Travelling bolts spread their window over the flight; the rest run on a clock.
+        const window = boltVfx.last - boltVfx.first + 1;
+        frame = boltVfx.progress
+          ? boltVfx.first + Math.min(window - 1, Math.floor(clamp(local / effect.duration, 0, 0.999999) * window))
+          : Math.min(boltVfx.last, boltVfx.first + Math.floor(local * boltVfx.fps));
       } else if (effect.kind === 'golemAwakening') {
         frame = Math.min(15, Math.floor(local * GOLEM_AWAKENING.fps));
       } else if (effect.kind === 'spiritFistBarrage') {
@@ -738,7 +748,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                           : effect.kind === 'seismicCounter' ? 360
                                             : effect.kind === 'earthAegis' ? 270
                                               : effect.kind === 'golemAwakening' ? 600
-                                            : effect.kind === 'hexBolt' ? 90
+                                            : effect.kind === 'hexBoltCast' ? 150
+                                            : effect.kind === 'hexBoltHit' ? 170
+                                            : effect.kind === 'hexBoltFade' ? 120
+                                            : effect.kind === 'hexBolt' ? 130
                                             : effect.kind === 'crescentSweep' ? 170
                                             : effect.kind === 'phantomEclipse' ? 520
                                             : effect.kind === 'hexMist' ? 240

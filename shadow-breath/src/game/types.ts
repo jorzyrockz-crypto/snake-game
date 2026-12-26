@@ -80,8 +80,13 @@ export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEff
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
-/** Procedural Vexa effects: Crescent Hex Bolt and decoy hex mist. */
-export type VexaEffectKind = VexaAtlasEffectKind | 'hexBolt' | 'hexMist' | GrimmVfxKind;
+/**
+ * Vexa's supplied Crescent Hex Bolt sheet: cast flash, the travelling bolt
+ * itself (`hexBolt`), its impact and its max-range fade.
+ */
+export type VexaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBoltFade';
+/** Procedural Vexa effect: the decoy's hex mist. */
+export type VexaEffectKind = VexaAtlasEffectKind | 'hexMist' | GrimmVfxKind | VexaBoltVfxKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
