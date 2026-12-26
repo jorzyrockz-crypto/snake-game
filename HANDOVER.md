@@ -1,29 +1,29 @@
 # Shadow Breath — Agent Handover
 
-Last updated: 2026-12-26 (Cebu). Branch: `arena/6cb02f10-snake-game` (`main` PR #14 `ceb4371` merged in; Boss 5/SB_B05 commits on top). Latest code commits: `1014c71` + `d064b6a`.
-Tests: **186/186 passing**. Build: clean (`index-By8r_WkO.js`). Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game`, with `main` merged in (`ceb4371` = PR #14, `bf22802` = PR #15 Boss 5). Latest code commits: `1014c71`/`d064b6a` (Boss 5 + SB_B05) and `028c630` (Lumi skill anchors).
+Tests: **186/186 passing** (simulation 101, vexa 32, theo 18, lumi 13, kitsune 12, zeko 10). Build: clean (`dist/assets/index-By8r_WkO.js`). Live preview: `npm run dev` (Vite, port 5173) or `npm run preview -- --port 4173` (see §2, §7).
 
 ## 1. Where things stand
 
 - **6 playable heroes:** Yuki, Ren, Zeko, Lumi, Theo (+Pebble pet), **Vexa (+Grimm pet, newest)** — Vexa now has her witch sheet, Grimm's familiar sheet and all four skill atlases in place.
 - **5 bosses** across Story stages; Boss Story HP is the SB_B05 recalibrated flat band **600 / 650 / 650 / 600 / 700** (Stage-1 boss / Asura B02 / Dragon-Oni B03 / Demon God B04 / Kitsune B05). Don't change this without the user asking. Stage 6 remains the Overlord placeholder final.
-- PRs #4–#14 already merged to `main` (#14 = generated Vexa/Theo/Lumi art passes). Vexa's witch sheet, Grimm's familiar sheet, all skill atlases, Theo golem v2, and Lumi's rebuilt kit are **built and shipped** — see §3A–§3F. Boss 5 Kitsune mechanics are on this branch; its art files do not exist yet (§3C2).
-- `node_modules` is *not* installed in a fresh sandbox (the handover's old note was wrong) — run `npm install` in `shadow-breath/` first.
-- Recent commits (newest first): `ceb4371` PR #14 merge (generated hero/pet VFX art + Lumi retune) · `1014c71` SB_B05 recalibration · `d064b6a` Boss 5 Kitsune mechanics · `1ead07b` Victory animations · `0b0201e` hero-card check marks (PR #13) · `3ee419b` Vexa+Grimm · `2f38f77` Theo S4 phase mechanics · `69858d5` Theo S3 Aegis · `96c35e5` Theo S1 chart timing · `46d7c89` Theo S2 Block→Counter-Slam · `4f48746` Theo S1 stream.
+- PRs #4–#15 are merged to `main`. **#14** (`ceb4371`, 11 commits / 62 files) = generated hero/pet VFX art, Lumi's kit rebuild, witch-clone decoys and the Lumi skill-anchor fix; **#15** (`bf22802`) = Boss 5 Kitsune mechanics + SB_B05 recalibration. Boss 5's art files still do not exist — see §3C2.
+- `node_modules` is *not* installed in a fresh sandbox — run `npm install` in `shadow-breath/` first.
+- Recent commits (newest first): `1014c71` SB_B05 recalibration · `d064b6a` Boss 5 Kitsune mechanics · `ceb4371` PR #14 merge · `028c630` Lumi skill anchors · `b6e996f` merge of `main` + dist rebuild · `3447d25` witch-clone decoys · `de97f6b` Lumi kit rebuild · `e94b72e` Theo golem v2 · `6e7982c` Crescent Hex Bolt · `39a9be1` Grimm pet VFX · `2fa13c9` Vexa S1–S4 spec · `ab3e57e` Vexa + Grimm atlases · `1ead07b` Victory animations · `0b0201e` hero-card check marks (PR #13).
 
 ## 2. How to run things
 
-All game code lives in `shadow-breath/`. In this sandbox `node_modules` is present; in a fresh sandbox run `npm install` first (§1).
+All game code lives in `shadow-breath/`. A fresh sandbox has no `node_modules` — run `npm install` in `shadow-breath/` first.
 
 ```bash
 cd shadow-breath
-npx vitest run          # full suite (186 tests, ~2s)
+npx vitest run          # full suite (186 tests, ~2s: simulation 101, vexa 32, theo 18, lumi 13, kitsune 12, zeko 10)
 npm run build           # tsc + vite → dist/
 npx tsc --noEmit --skipLibCheck   # typecheck only
 ```
 
 - `dist/` is **tracked in git** — build churn (new hashed bundle, deleted old one) gets committed with feature commits. That's expected, don't fight it.
-- Preview: use the `start_process` tool: `npm run preview -- --host 0.0.0.0 --port 4173 --strictPort`. If the port is taken by an orphaned Vite, find the pid with `ss -ltnp | grep 4173`, kill it, restart. The preview URL is shown to the user automatically.
+- Preview: use the `start_process` tool with `npm run dev` (port 5173, hot reload) — or `npm run preview -- --host 0.0.0.0 --port 4173 --strictPort` to serve the built `dist/`. Both bind `0.0.0.0` and set `allowedHosts: true` in `vite.config.ts`, so the sandbox preview host works. If a port is taken by an orphaned Vite, find the pid with `ss -ltnp | grep 5173`, kill it, restart — **never** `pkill -f vite` (it kills the wrapping shell and you lose the command's output). The preview URL is shown to the user automatically.
 
 ## 3. ⏳ Pending work (in priority order)
 
@@ -161,9 +161,10 @@ Side-scrolling lane brawler (canvas, 960×540). Heroes: `J` basic, `U/1` S1, `I/
 
 ## 7. Git / PR state
 
-- Branch `arena/6cb02f10-snake-game`; `main` PR #14 (`ceb4371`) merged into this branch for the Boss 5 PR (conflicts resolved in `simulation.ts`/`renderer.ts`/`HANDOVER.md`/`dist/index.html`; merged suite 186/186).
-- Session rule: work **only** on this branch; commit + `git push origin arena/6cb02f10-snake-game`. Never switch/create branches.
-- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP = SB_B05 flat band **600/650/650/600/700** (don't change without asking); generated/supplied art atlases from real alpha only; Boss 5 art files do not exist yet (§3C2).
+- **PRs #14 and #15 are merged.** This branch's 11 commits went into `main` as `ceb4371` (PR #14); `main` then took PR #15 (`bf22802`, Boss 5 Kitsune + SB_B05) while this branch only carried a handover refresh. Merge `main` into the branch before pushing anything new (done here, in the merge that resolved this section).
+- Committed `dist/` guarantees a conflict whenever `main` moves: resolve by taking `main`'s `dist/index.html`, `git add`, then re-run `npm run build` so the bundle carries both sides, and commit the merge with `git add -A` (see `b6e996f`, `f883478`).
+- Session rule: work **only** on the current branch; never switch/create branches. PRs #4–#15 are merged and can be ignored.
+- Standing user decisions: pets 100% automatic (no pet buttons ever); Boss HP = SB_B05 flat band **600/650/650/600/700** (don't change without asking); generated/supplied art atlases from real alpha only; Boss 5 art files do not exist yet (§3C2); **never retune balance numbers unless the user supplies a new table** (Lumi's kit was checked against her sheet and is mid/low-pack — see §3D/§3F).
 
 ## 8. Suggested first moves for the next agent
 
