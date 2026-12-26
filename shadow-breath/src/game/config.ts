@@ -1286,6 +1286,46 @@ export const KITSUNE_BOSS_SKILLS: Record<KitsuneBossAttackKind, {
 
 /** Her nine tails blaze wider than any other boss frame. */
 /**
+ * Kitsune's six generated skill-VFX sheets (2048², 4×4, 16 sequential frames each:
+ * frames 1-3 telegraph, 4-12 active hit, 13-16 dissipation). The generator bled the
+ * art onto pure black, so the build converts luminance to alpha (floor 6, gamma 0.85,
+ * colours straightened) and resizes premultiplied — the sheets read as additive glow
+ * without needing `globalCompositeOperation = 'lighter'`.
+ */
+export const KITSUNE_BOSS_ATLASES: Record<KitsuneBossAttackKind, EffectAtlasDefinition> = {
+  spiritMistDash: {
+    asset: 'boss5KitsuneMist',
+    file: 'boss-5-kitsune-spirit-mist-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  phantomThrust: {
+    asset: 'boss5KitsuneThrust',
+    file: 'boss-5-kitsune-phantom-thrust-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  foxFireSpire: {
+    asset: 'boss5KitsuneSpire',
+    file: 'boss-5-kitsune-fox-fire-spire-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  mirageAmbush: {
+    asset: 'boss5KitsuneMirage',
+    file: 'boss-5-kitsune-mirage-clone-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  wispBarrage: {
+    asset: 'boss5KitsuneWisp',
+    file: 'boss-5-kitsune-soul-wisp-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  kitsuneRequiem: {
+    asset: 'boss5KitsuneRequiem',
+    file: 'boss-5-kitsune-requiem-atlas.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
+/**
  * Render size only. The supplied sheet keeps ~6% empty padding under her feet and
  * its art fills 430/512 of a cell, so 380 puts her ~319px tall on screen (the
  * samurai's 320) — see the kitsune seat offset in `drawEnemy`.

@@ -60,6 +60,13 @@ npm run preview   # Serve the production build on port 4173
 - **Defense:** jump or dash through ground hazards as appropriate. A timed heavy strike (`L`) close to the guardian parries **Corrupted Charge** and breaks the attack; a successful charge hit launches the player.
 - **Supplied effect artwork:** the six Boss 1 skill sheets drive the cleave, charge, shrine-slam, fire-pound, cyclone, and shrine-shatter visuals. Their animation timelines follow the existing attack state; damage, parry, launch, suction, awakening, and safe-zone rules are unchanged.
 
+### Boss 5 — Kitsune, the Nine-Tailed Mirage
+
+- **Phase 1 (100–50% HP):** **Spirit-Mist Dash** glides 640 px/s through the hunter and reappears on the far flank, with a punish dash whenever she catches a swing mid-attack; the mist wake and ghost-fox silhouette come from her S1 sheet, splitting into a cyan blade streak mid-glide. **Five-Fold Phantom Thrust** sweeps a crescent into a five-pronged spectral naginata fan (jumpable) on her S2 sheet. **Fox-Fire Spire** plants a runic floor seal, then erupts two staggered jumpable blue-violet pillars anchored on the marked ground (S3 sheet).
+- **Phase 2 (below 50% HP):** banner **Nine-Tailed Mirage**. **Mirage Clone Ambush** sends two clone slashes that converge at 135 px either side of the target and end with the real Kitsune striking last — the twin X cross-slash plays on the S4 sheet. **Soul-Wisp Barrage** launches six homing fox-fire orbs (three staggered pairs) that hover for half a second and then steer after the hunter; the orb-plus-ribbon trail is the S5 sheet.
+- **Ultimate:** at ≤25% HP once, **Moonlit Kitsune Requiem** surges spirit chains along the arena edges and erupts a screen-centre pillar; the S6 sheet runs the runic ring → spectral nine-tailed fox → vortex cataclysm → soul-wisp fade.
+- **Supplied effect artwork:** all six skill sheets are 16-frame 4×4 sequences authored as 1–3 telegraph / 4–12 active / 13–16 dissipation, generated on pure black and matted to real alpha (luminance → alpha, floor 6, gamma 0.85). The renderer maps the telegraph onto the wind-up and the remaining frames onto the active window, so the art lands on the same beats as the SB_B05 damage. Damage, homing, dash-through and i-frame rules are untouched.
+
 ## Controls
 
 | Action | Keyboard | Touch |
@@ -134,6 +141,12 @@ Verified source assets in `public/resources/`:
 | `boss-4-blood-citadel-backdrop.webp` | 1920×1080, WebP | Blood Eclipse Citadel stage backdrop; giant red eclipse over shattered gothic ruins |
 | `boss-5-kitsune-atlas.webp` | 2048×2048, transparent lossless WebP | Boss 5 Kitsune, the Nine-Tailed Mirage; 4×4 grid (idle · glide-dash · phantom thrust · fox-fire/cast); 512px cells; real alpha (≈50% transparent), hidden RGB zeroed, 3px seams cleaned |
 | `boss-5-kitsune-shrine-backdrop.webp` | 1920×1080, WebP | Moonlit Kitsune Shrine stage backdrop; full moon, torii, fox statues and waterfalls, Lanczos-downscaled from the supplied 2688×1512 |
+| `boss-5-kitsune-spirit-mist-atlas.webp` | 2048×2048, transparent WebP | Kitsune S1 Spirit-Mist Dash (mist wake → ghost fox → cyan blade streak → wisps); 16 frames; 512px cells |
+| `boss-5-kitsune-phantom-thrust-atlas.webp` | 2048×2048, transparent WebP | Kitsune S2 Five-Fold Phantom Thrust (glint → crescent → five-pronged fan → shards); 16 frames; 512px cells |
+| `boss-5-kitsune-fox-fire-spire-atlas.webp` | 2048×2048, transparent WebP | Kitsune S3 Fox-Fire Spire (runic crack → erupting pillar → ember fade); 16 frames; 512px cells |
+| `boss-5-kitsune-mirage-clone-atlas.webp` | 2048×2048, transparent WebP | Kitsune S4 Mirage Clone Ambush (petal burst → twin converging streaks → X cross-slash → petals); 16 frames; 512px cells |
+| `boss-5-kitsune-soul-wisp-atlas.webp` | 2048×2048, transparent WebP | Kitsune S5 Soul-Wisp Barrage (igniting orb → curved ribbon flight → impact burst); 16 frames; 512px cells |
+| `boss-5-kitsune-requiem-atlas.webp` | 2048×2048, transparent WebP | Kitsune S6 Moonlit Kitsune Requiem (rune ring → spectral fox → vortex cataclysm → wisps); 16 frames; 512px cells |
 | `boss-1-shrine-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 1 Cherry Blossom Shrine backdrop |
 | `boss-2-inferno-backdrop.webp` | 2688×1512, opaque lossless WebP | Chapter 2 Inferno Fortress backdrop |
 | `demon-4-purple-winged-atlas.webp` | 2048×2048, transparent lossless WebP | Demon 4 / winged; 4×4 grid; 512px cells |
