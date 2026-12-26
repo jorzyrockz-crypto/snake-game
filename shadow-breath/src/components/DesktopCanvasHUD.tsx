@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent, RefObject } from 'react';
+import { assetUrl } from '../game/assets';
 import type { AssetLibrary } from '../game/assets';
 import {
   BASIC_ATTACK_NAMES,
@@ -72,6 +73,52 @@ function basicHintFor(char: CharacterId, momentum: number): string {
   return 'Hex Bolts';
 }
 
+type SkillSlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
+
+/**
+ * Shipped 128x128 skill icons under public/resources/skills/.
+ * Slots not listed here (e.g. heroes whose icons haven't been generated yet)
+ * skip image requests and fall back cleanly to glyph + keycap badges.
+ */
+const AVAILABLE_SKILL_ICONS = new Set<string>([
+  'lumi-basic',
+  'lumi-skill1',
+  'lumi-skill2',
+  'lumi-skill3',
+  'lumi-ult',
+  'vexa-basic',
+  'vexa-skill1',
+  'vexa-skill2',
+  'vexa-skill3',
+  'vexa-ult',
+  'yuki-basic',
+  'yuki-skill1',
+  'yuki-skill2',
+  'yuki-skill3',
+  'yuki-ult',
+  'ren-basic',
+  'ren-skill1',
+  'ren-skill2',
+  'ren-skill3',
+  'ren-ult',
+  'zeko-basic',
+  'zeko-skill1',
+  'zeko-skill2',
+  'zeko-skill3',
+  'zeko-ult',
+  'theo-basic',
+  'theo-skill1',
+  'theo-skill2',
+  'theo-skill3',
+  'theo-ult',
+]);
+
+function skillIconUrl(char: CharacterId, slot: SkillSlotKey): string | null {
+  const key = `${char}-${slot}`;
+  if (!AVAILABLE_SKILL_ICONS.has(key)) return null;
+  return assetUrl(`skills/${key}.webp`);
+}
+
 function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'ren') return 'Ignite stacks detonate with Dragon’s Breath';
   if (char === 'zeko') return 'Static detonates with Tempest Fang Overdrive';
@@ -115,6 +162,33 @@ export function DesktopCanvasHUD({
   const skillStatusRefs = useRef<Partial<Record<SkillId, HTMLElement | null>>>({});
   const ultSlotRef = useRef<HTMLButtonElement>(null);
   const ultStatusRef = useRef<HTMLElement>(null);
+  const [failedIcons, setFailedIcons] = useState<Record<string, true>>({});
+
+  const markIconFailed = (key: string) => {
+    setFailedIcons((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
+
+  const renderSlotVisual = (slot: SkillSlotKey, glyph: string, keyLabel: string) => {
+    const key = `${snapshot.char}-${slot}`;
+    const src = !failedIcons[key] ? skillIconUrl(snapshot.char, slot) : null;
+    return (
+      <span className={`desktop-skill-frame${src ? ' has-icon' : ''}`}>
+        {src ? (
+          <img
+            className="desktop-skill-icon"
+            src={src}
+            alt=""
+            draggable={false}
+            onError={() => markIconFailed(key)}
+          />
+        ) : (
+          <span className="desktop-skill-glyph" aria-hidden="true">{glyph}</span>
+        )}
+        <span className="desktop-skill-sweep" aria-hidden="true" />
+        <kbd className="desktop-skill-key">{keyLabel}</kbd>
+      </span>
+    );
+  };
 
   const character = CHARACTERS[snapshot.char];
   const stage = stageContentFor(snapshot.stage);
@@ -194,7 +268,7 @@ export function DesktopCanvasHUD({
 
         const portrait = portraitRef.current;
         const ctx = portrait?.getContext('2d');
-        if (ctx) drawCharacterPreview(ctx, state.char, assets, timestamp);
+        if (ctx) drawCharacterPreview(ctx, state.char, assets, timestamp, 'bust');
       }
       frame = requestAnimationFrame(update);
     };
@@ -322,11 +396,13 @@ export function DesktopCanvasHUD({
             className="desktop-hud-btn desktop-pause-btn hud-interactive"
             type="button"
             data-role="pause-btn"
+            aria-label={paused ? 'Resume game' : 'Pause game'}
+            title={paused ? 'Resume' : 'Pause'}
             disabled={disabled}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => preserveCanvasFocus(e, onPause)}
           >
-            {paused ? 'Resume' : 'Pause'}
+            {paused ? '▶' : '❚❚'}
           </button>
         </div>
       </div>
@@ -339,15 +415,19 @@ export function DesktopCanvasHUD({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('slash'))}
         >
-          <span className="desktop-skill-key">J</span>
-          <span className="desktop-skill-name">{basicName}</span>
-          <small className="desktop-skill-status" ref={basicHintRef}>{basicHintFor(snapshot.char, snapshot.momentum)}</small>
+          {renderSlotVisual('basic', '⚔', 'J')}
+          <span className="desktop-skill-meta">
+            <span className="desktop-skill-name">{basicName}</span>
+            <small className="desktop-skill-status" ref={basicHintRef}>{basicHintFor(snapshot.char, snapshot.momentum)}</small>
+          </span>
         </button>
 
-        {skillIds.map((id) => {
+        {skillIds.map((id, index) => {
           const def = SKILL_DEFINITIONS[id];
           const cd = Math.max(0, snapshot.skillCooldowns[id]);
           const cdPct = def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
+          const slotKey: SkillSlotKey = index === 0 ? 'skill1' : index === 1 ? 'skill2' : 'skill3';
+          const glyph = index === 0 ? '◈' : index === 1 ? '◆' : '✦';
           return (
             <button
               key={id}
@@ -359,15 +439,16 @@ export function DesktopCanvasHUD({
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => preserveCanvasFocus(e, () => dispatchAction(id))}
             >
-              <span className="desktop-skill-sweep" aria-hidden="true" />
-              <span className="desktop-skill-key">{def.key}</span>
-              <span className="desktop-skill-name">{def.name}</span>
-              <small
-                className="desktop-skill-status"
-                ref={(node) => { skillStatusRefs.current[id] = node; }}
-              >
-                {cd > 0 ? `${cd.toFixed(1)}s` : 'Ready'}
-              </small>
+              {renderSlotVisual(slotKey, glyph, def.key)}
+              <span className="desktop-skill-meta">
+                <span className="desktop-skill-name">{def.name}</span>
+                <small
+                  className="desktop-skill-status"
+                  ref={(node) => { skillStatusRefs.current[id] = node; }}
+                >
+                  {cd > 0 ? `${cd.toFixed(1)}s` : 'Ready'}
+                </small>
+              </span>
             </button>
           );
         })}
@@ -381,12 +462,13 @@ export function DesktopCanvasHUD({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('ultimate'))}
         >
-          <span className="desktop-skill-sweep" aria-hidden="true" />
-          <span className="desktop-skill-key">{ultimate.key}</span>
-          <span className="desktop-skill-name">{ultimateName}</span>
-          <small className="desktop-skill-status" ref={ultStatusRef}>
-            {ultReady ? 'Ready' : `${Math.floor(snapshot.energy)}%`}
-          </small>
+          {renderSlotVisual('ult', '★', ultimate.key)}
+          <span className="desktop-skill-meta">
+            <span className="desktop-skill-name">{ultimateName}</span>
+            <small className="desktop-skill-status" ref={ultStatusRef}>
+              {ultReady ? 'Ready' : `${Math.floor(snapshot.energy)}%`}
+            </small>
+          </span>
         </button>
       </div>
     </div>

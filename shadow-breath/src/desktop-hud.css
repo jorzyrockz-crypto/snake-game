@@ -102,13 +102,17 @@
 .desktop-hero-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: radial-gradient(ellipse at 22% 18%, rgba(30, 42, 66, 0.92), rgba(7, 11, 20, 0.94));
+  border: 1px solid rgba(212, 168, 87, 0.58);
   border-radius: 10px;
-  backdrop-filter: blur(6px);
-  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 213, 138, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 8px 22px rgba(0, 0, 0, 0.48);
 }
 
 .desktop-hero-bars {
@@ -116,60 +120,78 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .desktop-objective-pill {
-  padding: 6px 16px;
+  padding: 5px 14px 6px;
   text-align: center;
-  background: rgba(8, 20, 34, 0.82);
-  border: 1px solid rgba(246, 213, 138, 0.45);
-  border-radius: 8px;
-  backdrop-filter: blur(6px);
+  background: radial-gradient(ellipse at 50% 0%, rgba(28, 39, 60, 0.9), rgba(6, 10, 19, 0.93));
+  border: 1px solid rgba(212, 168, 87, 0.68);
+  border-radius: 9px;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 213, 138, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.58),
+    0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 .desktop-score-box {
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  backdrop-filter: blur(6px);
+  gap: 7px;
+  padding: 5px 8px 5px 11px;
+  background: radial-gradient(ellipse at 80% 0%, rgba(28, 40, 62, 0.9), rgba(7, 11, 20, 0.93));
+  border: 1px solid rgba(212, 168, 87, 0.56);
+  border-radius: 9px;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 213, 138, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.58),
+    0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 /* Bottom row: compact 5-slot skill dock anchored inside canvas */
 .desktop-skill-dock {
   align-self: center;
   display: grid;
-  grid-template-columns: repeat(5, minmax(92px, 1fr));
-  gap: 8px;
-  max-width: min(760px, 96%);
-  padding: 8px 12px;
-  background: rgba(5, 12, 22, 0.82);
-  border: 1px solid var(--line);
+  grid-template-columns: repeat(5, minmax(108px, 1fr));
+  gap: 6px;
+  max-width: min(740px, 96%);
+  padding: 6px 8px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(22, 32, 52, 0.92), rgba(5, 9, 17, 0.95));
+  border: 1px solid rgba(212, 168, 87, 0.62);
   border-radius: 12px;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 213, 138, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(0, 0, 0, 0.65),
+    0 10px 26px rgba(0, 0, 0, 0.56);
 }
 
 .desktop-skill-slot {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 2px;
-  padding: 6px 6px 5px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  gap: 7px;
+  padding: 4px 7px 4px 5px;
+  background: linear-gradient(180deg, rgba(24, 34, 54, 0.88), rgba(10, 15, 26, 0.92));
+  border: 1px solid rgba(212, 168, 87, 0.34);
+  border-radius: 9px;
   color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(246, 213, 138, 0.14);
 }
 
 .desktop-skill-slot.is-ult.is-ready {
   border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(246, 213, 138, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 194, 0.45),
+    0 0 14px rgba(246, 213, 138, 0.52);
 }
 
 /* 4. Loading screen --hero tokens for Theo & Vexa (matches styles.css [data-char]) */
@@ -198,13 +220,17 @@
 
 .desktop-portrait-wrap {
   position: relative;
-  flex: 0 0 46px;
-  width: 46px;
-  height: 46px;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
   border-radius: 9px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--hero, var(--ice)) 55%, var(--line));
-  background: radial-gradient(circle at 50% 72%, rgba(255, 255, 255, 0.14), rgba(6, 11, 20, 0.92));
+  border: 1.5px solid rgba(212, 168, 87, 0.78);
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hero, var(--ice)) 24%, rgba(20, 28, 44, 0.96)), rgba(5, 9, 17, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 194, 0.35),
+    inset 0 0 10px rgba(0, 0, 0, 0.52),
+    0 0 8px color-mix(in srgb, var(--hero, var(--ice)) 28%, transparent);
 }
 
 .desktop-portrait {
@@ -414,24 +440,32 @@
   cursor: default;
 }
 
+.desktop-pause-btn {
+  width: 28px;
+  padding: 0;
+  font-size: 10px;
+  letter-spacing: -0.06em;
+}
+
 .desktop-skill-dock {
   gap: 6px;
-  padding: 6px 8px;
-  grid-template-columns: repeat(5, minmax(104px, 1fr));
+  padding: 5px 7px;
+  max-width: min(760px, 95%);
+  grid-template-columns: repeat(5, minmax(112px, 1fr));
 }
 
 .desktop-skill-slot {
   overflow: hidden;
-  min-height: 46px;
-  justify-content: center;
-  border-color: rgba(180, 205, 235, 0.2);
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: left;
   cursor: pointer;
   font: inherit;
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
 }
 
 .desktop-skill-slot:hover {
-  border-color: color-mix(in srgb, var(--hero, var(--ice)) 65%, var(--line));
+  border-color: rgba(246, 213, 138, 0.78);
 }
 
 .desktop-skill-slot:active {
@@ -439,19 +473,47 @@
 }
 
 .desktop-skill-slot.is-ready {
-  border-color: color-mix(in srgb, var(--hero, var(--ice)) 42%, var(--line));
+  border-color: color-mix(in srgb, #d4a857 62%, var(--hero, var(--ice)));
 }
 
 .desktop-skill-slot.is-cooling {
-  opacity: 0.86;
+  opacity: 0.88;
+}
+
+.desktop-skill-frame {
+  position: relative;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(28, 38, 58, 0.92), rgba(6, 10, 18, 0.98));
+  border: 1px solid rgba(212, 168, 87, 0.62);
+  box-shadow: inset 0 1px 0 rgba(246, 213, 138, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.52);
+}
+
+.desktop-skill-slot.is-ult .desktop-skill-frame {
+  border-color: rgba(246, 213, 138, 0.82);
+}
+
+.desktop-skill-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .desktop-skill-sweep {
   position: absolute;
   inset: -45%;
+  z-index: 2;
   pointer-events: none;
   background: conic-gradient(
-    rgba(3, 8, 16, 0.72) var(--cd-pct, 0%),
+    rgba(3, 8, 16, 0.76) var(--cd-pct, 0%),
     transparent 0
   );
   opacity: 0;
@@ -462,23 +524,55 @@
   opacity: 1;
 }
 
-.desktop-skill-key,
-.desktop-skill-name,
-.desktop-skill-status {
+.desktop-skill-meta {
   position: relative;
   z-index: 1;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.desktop-skill-glyph {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  color: var(--hero, var(--ice));
+  opacity: 0.95;
+  line-height: 1;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--hero, var(--ice)) 55%, transparent);
+}
+
+.desktop-skill-slot.is-ult .desktop-skill-glyph {
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(246, 213, 138, 0.6);
 }
 
 .desktop-skill-key {
-  font-size: 9px;
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(212, 168, 87, 0.55);
+  background: rgba(5, 9, 17, 0.9);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7px;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--hero, var(--ice));
-  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+  line-height: 1.25;
 }
 
 .desktop-skill-slot.is-ult .desktop-skill-key {
-  color: var(--gold);
+  border-color: rgba(246, 213, 138, 0.85);
+  color: #fff3c4;
 }
 
 .desktop-skill-name {
