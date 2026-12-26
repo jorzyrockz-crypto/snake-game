@@ -5,6 +5,8 @@ import {
   CHARACTERS,
   CRESCENT_SWEEP,
   ECLIPSE_HOWL,
+  GRIMM_VFX_ATLAS,
+  GRIMM_VFX_FRAMES,
   HERO_SKILL_IDS,
   PHANTOM_ECLIPSE,
   VEXA_DECOYS,
@@ -340,6 +342,58 @@ describe('Grimm + Phantom Eclipse', () => {
     expect(startUltimate(state)).toBe(true);
     step(state, 0.7);
     expect(state.decoys).toHaveLength(0);
+  });
+});
+
+describe('Grimm pet-VFX sheet (windowed rows)', () => {
+  it('registers the supplied sheet once and windows its four sequences', () => {
+    expect(GRIMM_VFX_ATLAS).toMatchObject({
+      asset: 'grimmVfx',
+      file: 'grimm-skill-vfx-atlas.webp',
+      width: 2048,
+      height: 2048,
+      columns: 4,
+      rows: 4,
+      cellSize: 512,
+    });
+    expect(GRIMM_VFX_FRAMES.grimmPounce).toMatchObject({ first: 0, last: 3 });
+    expect(GRIMM_VFX_FRAMES.grimmHexBurst).toMatchObject({ first: 4, last: 7 });
+    expect(GRIMM_VFX_FRAMES.eclipseHowl).toMatchObject({ first: 8, last: 11 });
+    expect(GRIMM_VFX_FRAMES.grimmEmpower).toMatchObject({ first: 12, last: 15 });
+  });
+
+  it('plays the pounce row on the victim and anchors the Hex mark row over it', () => {
+    const state = setup();
+    const victim = addEnemy(state, 1000, 330, 1);
+    state.pet!.x = 250;
+    state.pet!.lane = 1;
+    state.pet!.assistCd = 0;
+    step(state, 0.25);
+
+    const pounce = state.effects.find((effect) => effect.kind === 'grimmPounce');
+    const hexBurst = state.effects.find((effect) => effect.kind === 'grimmHexBurst');
+    expect(pounce).toBeDefined();
+    // Anchored on the victim (the 5px knockback lands after the effect spawns).
+    expect(Math.abs(pounce!.x - victim.x)).toBeLessThan(12);
+    expect(hexBurst).toBeDefined();
+    // The mark row is offset a beat later so the burst lands after the claw.
+    expect(hexBurst!.delay).toBeGreaterThan(0);
+    expect(hexBurst!.duration).toBe(GRIMM_VFX_FRAMES.grimmHexBurst.duration);
+  });
+
+  it('rings the Eclipse Howl on Vexa and overlays the empowerment flame on buffed decoys', () => {
+    const state = setup();
+    expect(startSkill(state, 'hallOfMirrors')).toBe(true);
+    step(state, 0.2);
+    const howl = state.effects.find((effect) => effect.kind === 'eclipseHowl');
+    expect(howl).toBeDefined();
+    expect(howl!.x).toBeCloseTo(state.player.x, 0);
+    expect(howl!.duration).toBe(GRIMM_VFX_FRAMES.eclipseHowl.duration);
+    const empowers = state.effects.filter((effect) => effect.kind === 'grimmEmpower');
+    expect(empowers).toHaveLength(state.decoys.length);
+    empowers.forEach((effect, index) => {
+      expect(effect.x).toBeCloseTo(state.decoys[index].x, 0);
+    });
   });
 });
 

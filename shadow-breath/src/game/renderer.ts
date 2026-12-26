@@ -3,6 +3,9 @@ import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import {
   ATLASES,
   BOSS_ATLASES,
+  GRIMM_VFX_ATLAS,
+  GRIMM_VFX_FRAMES,
+  isGrimmVfxKind,
   CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
@@ -656,7 +659,12 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       drawTheoSkillEffect(ctx, state, effect, local);
       return;
     }
-    const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+    // Grimm's pet-VFX sheet carries four four-frame sequences in one image, so
+    // these kinds resolve to the shared atlas and window their own row.
+    const grimmVfx = isGrimmVfxKind(effect.kind) ? GRIMM_VFX_FRAMES[effect.kind] : undefined;
+    const atlas = grimmVfx
+      ? GRIMM_VFX_ATLAS
+      : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
     const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
     const frameCount = atlas ? atlas.columns * atlas.rows : 16;
     // The remade barrage sheet finishes its bloom by frame 12; stretch those frames
@@ -672,7 +680,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // flash and plays frames 4-15 (wind-up dive -> spike eruption -> aftershock).
     let frame = 0;
     if (atlas) {
-      if (effect.kind === 'golemAwakening') {
+      if (grimmVfx) {
+        // Play the four-frame window once, holding its last frame.
+        frame = Math.min(grimmVfx.last, grimmVfx.first + Math.floor(local * grimmVfx.fps));
+      } else if (effect.kind === 'golemAwakening') {
         frame = Math.min(15, Math.floor(local * GOLEM_AWAKENING.fps));
       } else if (effect.kind === 'spiritFistBarrage') {
         frame = Math.min(15, Math.floor(local * SPIRIT_FIST_BARRAGE.fps));
@@ -734,7 +745,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'shadowBlink' ? 160
                                             : effect.kind === 'hallOfMirrors' ? 420
                                             : effect.kind === 'eclipseHowl' ? 260
-                                            : effect.kind === 'grimmPounce' ? 150 : 320;
+                                            : effect.kind === 'grimmPounce' ? 165
+                                            : effect.kind === 'grimmHexBurst' ? 150
+                                            : effect.kind === 'grimmEmpower' ? 130 : 320;
     // Lumi's arrows fly from her bow line (~115px above the lane, following her
     // hover/jump) rather than the generic effect height: Spirit Arrow's shaft sits
     // at 45.5% of its cell (33px adjustment at 165px), Trident/Astral at 50% (40px).

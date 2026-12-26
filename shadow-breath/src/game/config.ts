@@ -24,6 +24,7 @@ import type {
   LumiAtlasEffectKind,
   LumiSkill,
   TheoSkill,
+  GrimmVfxKind,
   TheoAtlasEffectKind,
   VexaAtlasEffectKind,
   VexaSkill,
@@ -892,6 +893,31 @@ export const VEXA_SKILL_ATLASES: Record<VexaAtlasEffectKind, EffectAtlasDefiniti
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 };
+
+/**
+ * Grimm's supplied pet-VFX sheet (2048², 4×4, cell 512). One image carries four
+ * four-frame sequences, so it is registered once and windowed per effect:
+ * row 0 pounce (claw hits on frame 2), row 1 the Hex mark it leaves, row 2 the
+ * Eclipse Howl ring, row 3 the empowerment/fade overlay.
+ */
+export const GRIMM_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'grimmVfx',
+  file: 'grimm-skill-vfx-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+export const GRIMM_VFX_FRAMES: Record<GrimmVfxKind, {
+  first: number; last: number; fps: number; duration: number;
+}> = {
+  grimmPounce: { first: 0, last: 3, fps: 15, duration: 0.28 },
+  grimmHexBurst: { first: 4, last: 7, fps: 14, duration: 0.3 },
+  eclipseHowl: { first: 8, last: 11, fps: 14, duration: 0.32 },
+  grimmEmpower: { first: 12, last: 15, fps: 11, duration: 0.4 },
+};
+
+export function isGrimmVfxKind(kind: string): kind is GrimmVfxKind {
+  return kind === 'grimmPounce' || kind === 'grimmHexBurst' || kind === 'eclipseHowl' || kind === 'grimmEmpower';
+}
 
 export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> = {
   ...YUKI_SKILL_ATLASES,

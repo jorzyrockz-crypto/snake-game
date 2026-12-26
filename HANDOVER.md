@@ -1,7 +1,7 @@
 # Shadow Breath — Agent Handover
 
 Last updated: 2026-12-26 (Cebu). Branch: `arena/824f7e09-snake-game` (cut from `main` `db86084`, fast-forwarded to the PR #12 merge `06d56e6`).
-Tests: **162/162 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
+Tests: **165/165 passing**. Build: clean. Live preview: `vite preview` on port 4173 (restart it if down — see §7).
 
 ## 1. Where things stand
 
@@ -42,6 +42,14 @@ The user supplied four 2048² 4×4 skill sheets plus a full S1–S4 design spec.
 - Balance note: the spec gave no numbers beyond cooldowns, so mirrors went 17→20 damage, blink decoy 1.4→1.5s, and the ult's flat +18 hex detonation was replaced by the per-stack formula. Tune freely if the user plays it.
 - **Still procedural:** Crescent Hex Bolt, decoy hex mist, Howl ring, Grimm's pounce.
 - `vexa.test.ts` grew to 23 tests (stacks cap/lapse, blind + boss immunity, per-blade energy, Howl detonation/crit surge, per-stack ult burst, speed surge).
+
+### A3. ✅ Grimm pet-VFX sheet — DONE (2026-12-26)
+The user supplied `grimm-skill-vfx-atlas` (2048², 4×4, real alpha) carrying four **four-frame sequences**, not a linear 16-frame animation, plus a row table. Built with the §6 pipeline (2.41 MB lossless) and wired as a **single shared asset** so it is downloaded once:
+- `GRIMM_VFX_ATLAS` (`asset: 'grimmVfx'`, `pets`-style registration in `assets.ts`, loader total +1) + `GRIMM_VFX_FRAMES` windows: pounce `0–3` @15fps (claw hits frame 2), hex burst `4–7` @14fps, Eclipse Howl `8–11` @14fps, empowerment `12–15` @11fps.
+- Renderer: `drawSkillEffects` resolves these kinds to the shared atlas via `isGrimmVfxKind` and plays `first + floor(local × fps)` clamped to `last` (holding the final frame) — the generic 16-frame linear path would have been wrong for this sheet.
+- Simulation: Shadow Pounce spawns the pounce row on the victim plus a delayed `grimmHexBurst` (0.12s) for the starburst/runic mark; Eclipse Howl rings on Vexa and overlays `grimmEmpower` on every buffed decoy (or on Vexa when no decoys are up).
+- Timing note: the spec's "+8 Energy/crit buff on howl frame 9" still resolves instantly at the sync trigger rather than 0.14s later — delaying it would desync the buff from the S3 cast window.
+- `vexa.test.ts` is now 26 tests (window registration, pounce+mark anchoring, howl ring + overlay count).
 
 ### B. Theo S4 atlas v2 swap (also waiting on re-upload)
 S4 **mechanics** are done (`2f38f77`) but still render on the old blue-lightning `theo-golem-awakening-atlas.webp`. The new golem sheet also failed to land. Two decoy files exist in `/tmp/arena-coding-uploads/` (`...87eed89742225b94 skill 4.png` 12MB RGBA and `...skill 4-2.png` 1.7MB RGB) — those are the **old different sheet, do not build from them**. When the real sheet arrives:

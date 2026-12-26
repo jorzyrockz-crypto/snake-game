@@ -35,6 +35,7 @@ import {
   CRESCENT_SWEEP,
   PHANTOM_ECLIPSE,
   ECLIPSE_HOWL,
+  GRIMM_VFX_FRAMES,
   isTheoSkill,
   isVexaSkill,
   isLumiSkill,
@@ -1822,10 +1823,17 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
       if (!decoy.empowered) {
         decoy.empowered = true;
         decoy.damage = Math.round(decoy.damage * VEXA_DECOYS.empoweredMultiplier);
+        // Row 3's rising spirit flame is the empowerment overlay on each buffed decoy.
+        addSkillEffect(state, 'grimmEmpower', decoy.x, decoy.lane, decoy.facing, GRIMM_VFX_FRAMES.grimmEmpower.duration, 0, true);
       }
     });
     pet.syncTimer = Math.max(pet.syncTimer, 0.9);
-    addSkillEffect(state, 'eclipseHowl', player.x, player.lane, player.facing, 0.5, 0, true);
+    // Row 2: vortex -> star-ray eclipse -> runic halo -> expanding shockwave ring.
+    addSkillEffect(state, 'eclipseHowl', player.x, player.lane, player.facing, GRIMM_VFX_FRAMES.eclipseHowl.duration, 0, true);
+    if (state.decoys.length === 0) {
+      // No mirrors up: the buff lands on Vexa herself.
+      addSkillEffect(state, 'grimmEmpower', player.x, player.lane, player.facing, GRIMM_VFX_FRAMES.grimmEmpower.duration, 0, true);
+    }
     burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 18, 170);
     floatText(state, player.x, groundY(player.lane) - 165, 'Eclipse Howl!', '#e9d5ff');
     if (trigger === 's3') {
@@ -3756,7 +3764,12 @@ function updatePet(state: GameState, dt: number): void {
       if (cfg.assist.behavior === 'pounce') {
         // Shadow Pounce: Grimm blinks onto the victim and rakes it — Shadow
         // damage, a brief slow, and the Hex brand refreshed.
-        addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, 0.4, 0, true);
+        // Row 0 of Grimm's sheet: blink puff -> windup arc -> claw rip -> fade,
+        // with the claw contact landing on frame 2. Row 1 then anchors the
+        // starburst + runic Hex mark over the struck demon.
+        addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, GRIMM_VFX_FRAMES.grimmPounce.duration, 0, true);
+        addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
+          GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
         damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
         if (!target.dead) {
           target.slow = Math.max(target.slow, 1.2);
