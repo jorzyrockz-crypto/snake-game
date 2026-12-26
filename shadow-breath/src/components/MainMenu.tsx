@@ -25,18 +25,10 @@ export function MainMenu({ save, assets, onSelectChar, onSelectMode, onStart, on
   return (
     <section className="screen menu-screen" id="menuScreen">
       <div className="selection-topbar"><button className="back-home-btn" onClick={onBack}>← MAIN MENU</button><span>HUNTER SELECTION / {save.mode === 'story' ? 'STORY CAMPAIGN' : 'ENDLESS SURVIVAL'}</span></div>
-      <div className="hero" style={heroStyle}>
-        <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-mark" /> CHOOSE YOUR FIGHTER</div>
-          <h1>Choose your <span>Hunter</span></h1>
-          <p>Each hunter carries a distinct combat style. Select your fighter and prepare for the Wisteria Frontier.</p>
-          <div className="hero-meta" aria-label="Game features">
-            <div><strong>{String(hunterCount).padStart(2, '0')}</strong><span>PLAYABLE HUNTERS</span></div>
-            <div><strong>{String(STORY_CHAPTERS).padStart(2, '0')}</strong><span>STORY CHAPTERS</span></div>
-            <div><strong>02</strong><span>GAME MODES</span></div>
-          </div>
-        </div>
-      </div>
+      <header className="hunter-select-heading">
+        <div><div className="eyebrow">THE WISTERIA FRONTIER · SIX WARRIORS</div><h1>Choose your <span>Hunter</span></h1><p>Select your fighter. Study their signature style. Enter the hunt.</p></div>
+        <div className="hunter-select-count"><strong>{String(hunterCount).padStart(2, '0')}</strong><span>HUNTERS AVAILABLE</span></div>
+      </header>
       <div className="menu-grid">
         <div className="roster-panel">
           <div className="section-head"><div className="section-intro"><div className="section-kicker">YOUR SQUAD</div><h2>Select a hunter</h2><p>Choose a fighter to reveal their strengths and signature abilities.</p></div>
