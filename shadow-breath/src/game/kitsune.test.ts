@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BACKGROUNDS,
   BOSS_ATLASES,
+  KITSUNE_BOSS_ATLASES,
   KITSUNE_BOSS_SIZE,
   KITSUNE_BOSS_SKILLS,
   KITSUNE_STORY_HP,
@@ -78,10 +79,30 @@ describe('Kitsune boss registration (Stage 5)', () => {
       rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
     });
     expect(KITSUNE_STORY_HP).toBe(700); // SB_B05 recalibration band (600/650/650/600/700)
-    expect(KITSUNE_BOSS_SIZE).toBeGreaterThan(335); // widest tails in the roster
+    expect(KITSUNE_BOSS_SIZE).toBe(380); // widest tails in the roster; 380 renders ~319px tall like the samurai
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 1)).toHaveLength(3);
     expect(Object.values(KITSUNE_BOSS_SKILLS).filter((s) => s.phase === 2)).toHaveLength(3);
     expect(KITSUNE_BOSS_SKILLS.kitsuneRequiem.phase).toBe(2);
+  });
+
+  it('registers the six supplied skill-VFX sheets as 4x4 atlas contracts', () => {
+    const expected: Array<[string, string]> = [
+      ['spiritMistDash', 'boss-5-kitsune-spirit-mist-atlas.webp'],
+      ['phantomThrust', 'boss-5-kitsune-phantom-thrust-atlas.webp'],
+      ['foxFireSpire', 'boss-5-kitsune-fox-fire-spire-atlas.webp'],
+      ['mirageAmbush', 'boss-5-kitsune-mirage-clone-atlas.webp'],
+      ['wispBarrage', 'boss-5-kitsune-soul-wisp-atlas.webp'],
+      ['kitsuneRequiem', 'boss-5-kitsune-requiem-atlas.webp'],
+    ];
+    expect(Object.keys(KITSUNE_BOSS_ATLASES).sort()).toEqual(expected.map(([kind]) => kind).sort());
+    expected.forEach(([kind, file]) => {
+      expect(KITSUNE_BOSS_ATLASES[kind as keyof typeof KITSUNE_BOSS_ATLASES]).toMatchObject({
+        file, width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+      });
+    });
+    // one asset key per sheet, so the loader downloads each exactly once
+    const assets = Object.values(KITSUNE_BOSS_ATLASES).map((a) => a.asset);
+    expect(new Set(assets).size).toBe(assets.length);
   });
 
   it('spawns tuned at 700 HP as the fastest boss body', () => {
