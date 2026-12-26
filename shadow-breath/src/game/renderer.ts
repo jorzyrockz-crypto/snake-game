@@ -662,7 +662,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                     : effect.kind === 'celestialSoulWeaver' ? 440
                                       : effect.kind === 'glacialNova' ? 300
                                         : effect.kind === 'spiritBloom' ? 210
-                                        : effect.kind === 'spiritFistBarrage' ? 350
+                                        : effect.kind === 'spiritFistBarrage' ? 380
                                           : effect.kind === 'seismicCounter' ? 400
                                             : effect.kind === 'earthAegis' ? 270
                                               : effect.kind === 'golemAwakening' ? 600 : 320;

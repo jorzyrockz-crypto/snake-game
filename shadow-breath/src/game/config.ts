@@ -307,7 +307,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
     cooldown: 5,
     castDuration: 0.45,
     hitAt: 0.08,
-    damage: 9,
+    damage: 13,
   },
   seismicCounter: {
     name: 'Seismic Counter',
@@ -627,10 +627,12 @@ export const LUMI_SKILL_ATLASES: Record<LumiAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
+export const SPIRIT_FIST_BARRAGE = { speed: 560, impactDamage: 12, impactRadius: 125 } as const;
+
 export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefinition> = {
   spiritFistBarrage: {
     asset: 'theoBarrage',
-    file: 'theo-spirit-fist-barrage-atlas.webp',
+    file: 'theo-spirit-fist-barrage-atlas-v2.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   seismicCounter: {

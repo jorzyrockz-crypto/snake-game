@@ -27,6 +27,7 @@ import {
   EARTH_AEGIS,
   SEISMIC_COUNTER,
   GOLEM_AWAKENING,
+  SPIRIT_FIST_BARRAGE,
   isTheoSkill,
   isLumiSkill,
   isRenSkill,
@@ -1062,7 +1063,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritFistBarrage') {
-    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.05, 0, true);
+    addSkillEffect(state, skill, player.x + player.facing * 40, player.lane, player.facing, 1.3);
     burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#34d399', 16, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Fist Barrage!', '#6ee7b7');
     return;
@@ -1138,21 +1139,31 @@ function updateSkills(state: GameState, dt: number): void {
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
     } else if (effect.kind === 'spiritFistBarrage') {
-      // Theo plants his stance: the floating fists pummel a forward cone in
-      // rapid ticks and drive the wave back with every impact.
-      effect.x = player.x + effect.facing * 40;
-      effect.lane = player.lane;
-      effect.facing = player.facing;
-      effect.pulse -= dt;
-      if (effect.pulse <= 0) {
-        effect.pulse = 0.15;
+      // Redesigned S1: Theo launches a stream of spectral fists down his lane.
+      // Each demon the stream pierces takes one contact hit; when the stream
+      // reaches the far wall (or burns out) it detonates in a jade impact burst.
+      effect.x += effect.facing * SPIRIT_FIST_BARRAGE.speed * dt;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        if (dx <= -52 || dx >= 74 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
+        effect.hits.push(enemy.id);
+        damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 16);
+        burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 8, 140);
+      });
+      const spent = effect.x <= 46 || effect.x >= GAME_WIDTH - 46 || effect.time >= effect.duration - 0.02;
+      if (!effect.hit && spent) {
+        effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx <= -30 || dx >= 235 || Math.abs(enemy.lane - effect.lane) >= 0.9) return;
-          damageEnemy(state, enemy, THEO_SKILLS.spiritFistBarrage.damage, effect.facing, false, 18);
-          burst(state, enemy.x, groundY(enemy.lane) - 55, '#34d399', 6, 130);
+          const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+          if (distance > SPIRIT_FIST_BARRAGE.impactRadius) return;
+          const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+          damageEnemy(state, enemy, SPIRIT_FIST_BARRAGE.impactDamage, direction, false, 20);
         });
+        burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 22, 220);
+        state.shake = Math.max(state.shake, 6);
+        effect.duration = effect.time + 0.12;
       }
     } else if (effect.kind === 'pebbleStone') {
       // Pebble's tossed spirit-stone: spawns on assist frame 2, travels, then

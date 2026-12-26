@@ -5,6 +5,7 @@ import {
   CHARACTERS,
   EARTH_AEGIS,
   GOLEM_AWAKENING,
+  SPIRIT_FIST_BARRAGE,
   HERO_SKILL_IDS,
   PEBBLE_PET,
   SKILL_ATLASES,
@@ -144,13 +145,21 @@ describe('Theo roster and Pebble companion', () => {
     expect(state.player.basicAttackCount).toBe(3);
   });
 
-  it('pummels a forward cone with Spirit Fist Barrage and pushes the wave back', () => {
+  it('launches a piercing fist-stream down the lane that detonates on impact', () => {
     const state = setup();
-    const enemy = addEnemy(state, 1000, 400);
+    const near = addEnemy(state, 1000, 420);
+    const far = addEnemy(state, 1000, 850);
+    const behind = addEnemy(state, 1000, 120);
     expect(startSkill(state, 'spiritFistBarrage')).toBe(true);
-    step(state, 1.3);
-    expect(enemy.hp).toBeLessThan(960);
-    expect(enemy.x).toBeGreaterThan(400); // driven back by the flurry
+    step(state, 0.6); // cast spent, fists mid-flight past the near demon
+    const flying = state.effects.find((effect) => effect.kind === 'spiritFistBarrage');
+    expect(flying).toBeTruthy();
+    expect(flying!.x).toBeGreaterThan(420);
+    step(state, 1.2); // stream reaches the far wall and detonates
+    expect(near.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage); // one piercing contact hit
+    expect(near.x).toBeGreaterThan(420); // knocked back by the stream
+    expect(far.hp).toBe(1000 - THEO_SKILLS.spiritFistBarrage.damage - SPIRIT_FIST_BARRAGE.impactDamage); // pierced on the way through + caught in the blast
+    expect(behind.hp).toBe(1000); // never in the stream's path
   });
 
   it('negates a hit inside the Seismic Counter window and slams back', () => {
