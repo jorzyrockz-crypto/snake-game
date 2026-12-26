@@ -40,13 +40,18 @@ jobs:
         working-directory: shadow-breath
         run: npm run build
 
+      - name: Stage build at the requested preview path
+        run: |
+          mkdir -p site/shadow-breath
+          cp -R shadow-breath/dist site/shadow-breath/dist
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: shadow-breath/dist
+          path: site
 
   deploy:
     environment:
