@@ -5270,7 +5270,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   yuki: { x: 145, y: 28, size: 205 },
   ren: { x: 183, y: 30, size: 205 },
   zeko: { x: 155, y: 25, size: 225 },
-  lumi: { x: 145, y: 60, size: 220 },
+  lumi: { x: 150, y: 98, size: 220 },
   theo: { x: 132, y: 18, size: 225 },
   vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },

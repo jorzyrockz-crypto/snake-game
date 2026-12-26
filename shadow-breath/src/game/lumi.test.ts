@@ -87,7 +87,7 @@ describe('Lumi roster, sheets and figures', () => {
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
     expect(HERO_SKILL_IDS.lumi).toEqual(['spiritBloomBarrage', 'spiritLattice', 'faerieWard']);
     expect(ATLASES.lumi).toMatchObject({
-      file: 'lumi-spirit-weaver-spritesheet.webp',
+      file: 'lumi-spirit-weaver-spritesheet-v2.webp',
       width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
     });
     expect(ATLASES.lumi.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });

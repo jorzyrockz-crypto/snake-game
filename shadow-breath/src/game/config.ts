@@ -225,7 +225,9 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   lumi: {
     asset: 'lumi',
-    file: 'lumi-spirit-weaver-spritesheet.webp',
+    // Supplied v2 fairy-archer sheet: genuine alpha, rows normalized to a
+    // common ~96% cell baseline (idle hover / flying run / bow aim / casting).
+    file: 'lumi-spirit-weaver-spritesheet-v2.webp',
     width: 2048,
     height: 2048,
     columns: 4,
