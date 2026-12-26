@@ -4,15 +4,24 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1c359a3",
+    "version": "#2df3092",
+    "date": "Dec 27, 2026",
+    "tag": "NEW",
+    "title": "Add files via upload",
+    "highlights": [
+      "Add files via upload"
+    ]
+  },
+  {
+    "version": "#0e27025",
     "date": "Dec 26, 2026",
     "tag": "AUDIO",
-    "title": "Fix crash on mobile/Android: TitleBackdropPa…",
+    "title": "Add Boss Rush, Training Dojo & Lantern Defen…",
     "highlights": [
+      "Add Boss Rush, Training Dojo & Lantern Defense modes, custom assets, side-scrolling & polish",
       "Fix crash on mobile/Android: TitleBackdropParticles pool mismatch in low mode",
       "Fix Android tablet loading: low-memory preload, timeouts, stage eviction & error boundary",
-      "Editorial Stage Loading screen, Stage 1 boss preload & custom MP3 music support",
-      "Editorial UI overhaul, Stage Selector, flying Victory stars, Pause & Graphics settings"
+      "Editorial Stage Loading screen, Stage 1 boss preload & custom MP3 music support"
     ]
   },
   {

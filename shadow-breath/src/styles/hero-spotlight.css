@@ -644,10 +644,21 @@
   align-items: flex-end;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  padding: 14px 10px 4px;
+  margin: -14px -10px -4px;
+}
+
+.spotlight-roster::-webkit-scrollbar {
+  display: none;
 }
 
 .spotlight-slot {
   position: relative;
+  flex: 0 0 auto;
   width: 82px;
   height: 94px;
   padding: 0;

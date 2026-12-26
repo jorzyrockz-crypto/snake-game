@@ -55,7 +55,8 @@ export function loadSave(): SaveData {
       raw.char === 'zeko' ||
       raw.char === 'lumi' ||
       raw.char === 'theo' ||
-      raw.char === 'vexa'
+      raw.char === 'vexa' ||
+      raw.char === 'hana'
         ? raw.char
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);

@@ -250,6 +250,9 @@ const SHORT_SKILL_LABELS: Partial<Record<SkillId, string>> = {
   shadowBlink: 'Blink',
   crescentSweep: 'Sweep',
   hallOfMirrors: 'Mirrors',
+  blossomSnare: 'Snare',
+  starfallRibbon: 'Ribbon',
+  dreamstepBloom: 'Bloom',
 };
 
 export function sanitizeTouchOverlay(raw: unknown): TouchOverlayMode {

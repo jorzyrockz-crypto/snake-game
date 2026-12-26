@@ -528,9 +528,12 @@ describe('Yuki frost skill kit', () => {
     expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
     expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
     expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
-    expect(Object.keys(SKILL_ATLASES)).toHaveLength(24); // hero kits (Lumi now ships four) + Theo/Vexa generated VFX
+    expect(Object.keys(SKILL_ATLASES)).toHaveLength(28); // 7 hero kits × 4 sheets (incl. Hana's 1024² VFX sheets)
     Object.values(SKILL_ATLASES).forEach((atlas) => {
-      expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
+      expect(atlas).toMatchObject({ columns: 4, rows: 4 });
+      expect([1024, 2048]).toContain(atlas.width);
+      expect(atlas.height).toBe(atlas.width);
+      expect(atlas.cellSize).toBe(atlas.width / 4);
     });
   });
 

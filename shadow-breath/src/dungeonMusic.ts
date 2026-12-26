@@ -22,6 +22,7 @@ const HUNTER_ROOTS: Record<CharacterId, number> = {
   lumi: 55.0, // A1 — misty spirit shrine
   theo: 61.74, // B1 — ancient stone sanctum
   vexa: 69.3, // C#2 — eclipse blood citadel
+  hana: 65.41, // C2 — sakura starlight sanctum
 };
 
 // Menu: traditional dark Japanese Hirajoshi intervals

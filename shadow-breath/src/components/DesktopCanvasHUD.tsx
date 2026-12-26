@@ -10,6 +10,7 @@ import {
   GOLEM_AWAKENING,
   HERO_SKILL_IDS,
   PHANTOM_ECLIPSE,
+  THOUSAND_PETAL_ECLIPSE,
   SKILL_DEFINITIONS,
   SOLAR_INFERNO,
   TEMPEST_FANG_OVERDRIVE,
@@ -57,6 +58,7 @@ function ultimateFor(char: CharacterId) {
   if (char === 'lumi') return CELESTIAL_SOUL_WEAVER;
   if (char === 'theo') return GOLEM_AWAKENING;
   if (char === 'vexa') return PHANTOM_ECLIPSE;
+  if (char === 'hana') return THOUSAND_PETAL_ECLIPSE;
   return TEMPEST_FANG_OVERDRIVE;
 }
 
@@ -75,6 +77,7 @@ function ultimateEffectFor(char: CharacterId): string {
   if (char === 'lumi') return 'celestialSoulWeaver';
   if (char === 'theo') return 'golemAwakening';
   if (char === 'vexa') return 'phantomEclipse';
+  if (char === 'hana') return 'thousandPetalEclipse';
   return 'tempestFangOverdrive';
 }
 
@@ -125,6 +128,11 @@ const AVAILABLE_SKILL_ICONS = new Set<string>([
   'theo-skill2',
   'theo-skill3',
   'theo-ult',
+  'hana-basic',
+  'hana-skill1',
+  'hana-skill2',
+  'hana-skill3',
+  'hana-ult',
 ]);
 
 function skillIconUrl(char: CharacterId, slot: SkillSlotKey): string | null {
@@ -139,6 +147,7 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'lumi') return 'Spirit Threads slow · Lattice and Weaver detonate them';
   if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
   if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
+  if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
   return undefined;
 }
 
