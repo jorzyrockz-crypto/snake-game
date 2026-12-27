@@ -102,7 +102,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     color: '#67e8f9',
     secondary: '#f6d58a',
     ultimate: 'Tempest Fang Overdrive (Shadow Burst)',
-    description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed.',
+    description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed — every hit he lands, blade or skill, feeds his Momentum and makes him faster.',
     skillDescription: 'Volt Dash · Stormbell · Barrage · Overdrive',
   },
   lumi: {
@@ -388,7 +388,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
 export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   voltDash: {
     name: 'Volt Dash',
-    description: 'Zeko dashes through enemies trailing live static, shocking the path he cuts.',
+    description: 'Zeko dashes through demons trailing live static, shocking the path he cuts, building Static, and feeding his Momentum speed.',
     key: 'U / 1',
     cooldown: 2.8,
     castDuration: 0.48,
@@ -397,7 +397,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   stormbellSpin: {
     name: 'Stormbell Spin',
-    description: 'A spinning storm around Zeko that strikes nearby demons and builds Static stacks.',
+    description: 'A spinning storm around Zeko that strikes nearby demons, builds Static stacks, and feeds his Momentum.',
     key: 'I / 2',
     cooldown: 5.5,
     castDuration: 0.9,
@@ -406,7 +406,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   cracklingBarrage: {
     name: 'Crackling Barrage',
-    description: 'Zeko unleashes a crackling storm of lightning strikes all around him, arcing in both directions.',
+    description: 'Zeko unleashes a crackling storm of lightning all around him — arcs lance forward and crack backward alike, each strike building Static and Momentum.',
     key: 'O / 3',
     cooldown: 7,
     castDuration: 0.62,
@@ -729,7 +729,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
 export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
-  zeko: 'Rapid dagger strikes — the fastest hands in the roster, feeding Static and momentum.',
+  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
   lumi: 'Spirit arrows loosed on a steady rhythm; presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
@@ -761,7 +761,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
     changes: [
       'Tempest Fang Overdrive: boss stun corrected to 0.6s',
       'Skills and ultimate now buffer mid-swing instead of being discarded',
-      'Crackling Barrage now arcs in both directions, striking demons behind Zeko too',
+      'Crackling Barrage arcs both ways at once — two strikes forward, two behind — and arcs no longer snap back across Zeko',
       'Skill hits now feed Momentum, keeping Zeko’s speed up between basic attacks',
     ],
   },
