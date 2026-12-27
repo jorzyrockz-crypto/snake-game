@@ -1091,71 +1091,16 @@
   .vres-gauge-wrap { width: 52px; height: 52px; }
 }
 
-/* Portrait phones: same no-scroll goal — compact header row, horizontal MVP
-   strip, tighter rows, pinned actions. (The max-width:980px stack above
-   still provides the single-column body; this only compacts it.) */
-@media (max-width: 700px) and (orientation: portrait) {
-  .vres-scroll { padding: 10px 16px 86px; }
-  .vres-stage { gap: 10px; }
-  .vres-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 12px;
-    align-items: center;
-    text-align: left;
-  }
-  .vres-emblem { grid-row: 1 / span 3; width: 64px; margin-bottom: 0; }
-  .vres-kicker { grid-column: 2; grid-row: 1; }
-  .vres-title { grid-column: 2; grid-row: 2; font-size: clamp(26px, 7vw, 34px); margin: 0; }
-  .vres-subtitle { grid-column: 2; grid-row: 3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .vres-stars-hero { grid-column: 3; grid-row: 1 / span 3; margin: 0; }
-  .vres-star-slot { width: 30px; height: 30px; }
-  .vres-star-slot.is-center { width: 38px; height: 38px; }
-  .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
-  .vres-body,
-  .vres-body.no-rewards { gap: 14px; padding-top: 8px; }
-  .vres-mvp {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    text-align: left;
-    padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .vres-portrait-stage { width: 62px; height: 62px; flex: 0 0 auto; }
-  .vres-rank-seal { width: 34px; height: 34px; }
-  .vres-rank-letter { font-size: 16px; }
-  .vres-mvp-name { font-size: 18px; }
-  .vres-mvp-class { font-size: 9.5px; }
-  .vres-mvp-level { font-size: 11.5px; }
-  .vres-rank-note { flex-basis: 100%; }
-  .vres-chart-strip { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding-bottom: 6px; }
-  .vres-gauge-wrap { width: 60px; height: 60px; }
-  .vres-mini-bar-row { padding: 1px 0; }
-  .vres-mini-label { font-size: 9px; }
-  .vres-stat-row { padding: 3px 0; }
-  .vres-stat-top { margin-bottom: 2px; }
-  .vres-reward-row { padding: 4px 0; }
-  .vres-xp-block { margin-top: 6px; }
-  .vres-actions {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
-    padding: 12px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(180deg, transparent, rgba(2, 4, 9, 0.94) 34%);
-    border-top: none;
-    gap: 10px 18px;
-  }
-  .vres-link { min-height: 40px; display: inline-flex; align-items: center; }
-  .vres-cta { width: auto; padding: 11px 20px; min-height: 44px; }
-}
-
-@media (max-width: 700px) and (orientation: portrait) and (max-height: 680px) {
-  .vres-chart-strip { display: none; }
+/* Shortest landscape phones (~360px tall): last tightening tier so the
+   result still fits one screen with no scroll. */
+@media (orientation: landscape) and (max-height: 380px) {
+  .vres-emblem { width: 64px; }
+  .vres-title { font-size: clamp(19px, 5vh, 24px); }
   .vres-rank-note { display: none; }
+  .vres-portrait-stage { width: 64px; height: 64px; }
+  .vres-mvp-name { font-size: 15px; }
+  .vres-stat-row { padding: 2px 0; }
+  .vres-reward-row { padding: 3px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
