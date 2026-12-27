@@ -752,7 +752,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
-      'Spirit Arrow reach extended — ~509px → ~742px (faster shaft, longer flight), the farthest reach in the roster',
+      'Spirit Arrow reach extended — ~509px → ~902px (faster shaft, longer flight), the farthest reach in the roster; arrow damage 14 → 11 to compensate',
       'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
       'Faerie Ward dome refined around the new rhythm',
     ],
@@ -820,21 +820,22 @@ export const SPIRIT_THREAD = {
 
 /**
  * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
- * pierce one extra demon down the lane and hit on contact out to ~742px — by far
+ * pierce one extra demon down the lane and hit on contact out to ~902px — by far
  * the farthest reach in the roster, as befits a spiritual archer — threading
- * every demon they touch.
+ * every demon they touch. The extreme range is paid for with lighter damage
+ * (14 -> 11): she snipes demons long before they can reach her, at a softer sting.
  */
 export const SPIRIT_ARROW = {
   /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
   cooldown: 0.42,
-  speed: 700,
-  /** Flight time; 30 + 700 x 0.90 + 82 puts the reach at ~742px (archer spec 700-780). */
-  duration: 0.90,
+  speed: 760,
+  /** Flight time; 30 + 760 x 1.04 + 82 puts the reach at ~902px (archer spec 850-950). */
+  duration: 1.04,
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
-  /** SB_B10: 11 -> 14, the shipped equivalent of Lumi damage 16 -> 20 (+25%). */
-  damage: 14,
+  /** Traded down 14 -> 11 to pay for the ~902px archer reach (heavy arrows: 21 -> 17). */
+  damage: 11,
   /** Energy restored on every demon the arrow touches. */
   energyPerHit: 4,
   /** Demons struck beyond the first before the shaft dissolves. */

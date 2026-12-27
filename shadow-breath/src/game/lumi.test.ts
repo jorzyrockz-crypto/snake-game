@@ -114,13 +114,13 @@ describe('Lumi roster, sheets and figures', () => {
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowHit).toMatchObject({ first: 8, last: 11, fps: 14 });
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowFade).toMatchObject({ first: 12, last: 15, fps: 14 });
     // Damage framing from the spec sheet.
-    expect(SPIRIT_ARROW.damage).toBe(14); // SB_B10: 11 -> 14 (damage 16 -> 20)
+    expect(SPIRIT_ARROW.damage).toBe(11); // traded 14 -> 11 to pay for the ~902px archer reach
     expect(SPIRIT_ARROW.cooldown).toBe(0.42);
-    // 30 + 700 x 0.90 + 82 puts the arrow's reach at ~742px — archer spec 700-780,
+    // 30 + 760 x 1.04 + 82 puts the arrow's reach at ~902px — archer spec 850-950,
     // far beyond the old ~509px band and every melee/ranged rival in the roster.
     const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;
-    expect(reach).toBeGreaterThan(700);
-    expect(reach).toBeLessThan(780);
+    expect(reach).toBeGreaterThan(850);
+    expect(reach).toBeLessThan(950);
     expect(SPIRIT_THREAD).toMatchObject({ maxStacks: 4, duration: 5, slowPerStack: 0.05, latticeShatterPerStack: 6, weaverBonusPerStack: 0.25 });
     expect(LUMI_SKILLS.spiritBloomBarrage.cooldown).toBe(5.5);
     expect(LUMI_SKILLS.spiritLattice.cooldown).toBe(8.5);
@@ -186,7 +186,7 @@ describe('Spirit Arrow basics', () => {
     expect(arrow!.x).toBeGreaterThan(arrowStartX + 90);
 
     const missState = setup();
-    addEnemy(missState, 1000, 1150);
+    addEnemy(missState, 1000, 1350);
     basicHit(missState, 1, 'light');
     expect(missState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
     expect(missState.player.basicAttackCount).toBe(0);
@@ -216,19 +216,19 @@ describe('Spirit Arrow basics', () => {
     expect(state.effects.some((effect) => effect.kind === 'lumiArrowHit')).toBe(true);
   });
 
-  it('reaches demons far beyond the old ~509px limit, but not past ~742px', () => {
-    // Player x=300: a demon at 960 (660px out) was untouchable at the old reach.
+  it('reaches demons far beyond the old ~509px limit, but not past ~902px', () => {
+    // Player x=300: a demon at 1150 (850px out) was untouchable at the old reach.
     const farState = setup();
-    const far = addEnemy(farState, 1000, 960);
+    const far = addEnemy(farState, 1000, 1150);
     basicHit(farState, 1, 'light');
     expect(farState.player.basicAttackCount).toBe(1);
-    step(farState, 1.0);
+    step(farState, 1.1);
     expect(far.hp).toBe(1000 - SPIRIT_ARROW.damage);
     expect(spiritThreadStacks(far)).toBe(1);
 
-    // 850px out: past the new reach even after approaching during the flight.
+    // 1050px out: past the new reach even after approaching during the flight.
     const beyondState = setup();
-    const beyond = addEnemy(beyondState, 1000, 1150);
+    const beyond = addEnemy(beyondState, 1000, 1350);
     basicHit(beyondState, 1, 'light');
     expect(beyondState.player.basicAttackCount).toBe(0);
     step(beyondState, SPIRIT_ARROW.duration + 0.1);
