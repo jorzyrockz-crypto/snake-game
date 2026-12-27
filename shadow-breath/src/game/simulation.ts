@@ -221,6 +221,8 @@ export function createGameState(
       queued: false,
       queuedSkill: null,
       queuedUlt: false,
+      queuedSkillExpiresAt: 0,
+      queuedUltExpiresAt: 0,
       combo: 0,
       lastAttack: -99,
       energy: 0,
@@ -530,6 +532,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
   // and never queue.
   if (player.attack) {
     player.queuedSkill = skill;
+    player.queuedSkillExpiresAt = bufferedActionDeadline(state, player.attack);
     return false;
   }
   const definition = SKILL_DEFINITIONS[skill];
@@ -555,6 +558,7 @@ export function startUltimate(state: GameState): boolean {
   // for the swing to end, so it is refused here and never queued.
   if (player.attack) {
     player.queuedUlt = true;
+    player.queuedUltExpiresAt = bufferedActionDeadline(state, player.attack);
     return false;
   }
   player.energy = 0;
@@ -5156,21 +5160,39 @@ export function spawnEnemy(
 }
 
 /**
+ * Staleness deadline for a buffered skill/ultimate: the end of the attack
+ * running when the action was pressed, plus a 0.4s grace (about one swing
+ * length). A press made during any swing/cast therefore survives until
+ * shortly after that swing's natural consume point, but a buffer stranded
+ * past it — the swing was interrupted and the player spent seconds
+ * repositioning — goes stale and is dropped in consumeBufferedAttack
+ * instead of firing haunted. Light attacks keep the legacy unbounded
+ * buffer (no cooldown to waste, and mash-chaining relies on it).
+ */
+const BUFFERED_ACTION_WINDOW_SECONDS = 0.4;
+
+function bufferedActionDeadline(state: GameState, attack: { time: number; duration: number }): number {
+  const attackEndAt = state.elapsed - attack.time + attack.duration;
+  return attackEndAt + BUFFERED_ACTION_WINDOW_SECONDS;
+}
+
+/**
  * Fire whatever the player buffered during the swing that just ended.
  * Priority: ultimate > skill > light attack; anything not taken stays
- * queued for the next gap. No-op while an attack is still running.
+ * queued for the next gap (subject to its staleness deadline). No-op while
+ * an attack is still running.
  */
 function consumeBufferedAttack(state: GameState): void {
   const player = state.player;
   if (player.attack) return;
   if (player.queuedUlt) {
     player.queuedUlt = false;
-    if (startUltimate(state)) return;
+    if (state.elapsed <= player.queuedUltExpiresAt && startUltimate(state)) return;
   }
   if (player.queuedSkill) {
     const queuedSkill = player.queuedSkill;
     player.queuedSkill = null;
-    if (startSkill(state, queuedSkill)) return;
+    if (state.elapsed <= player.queuedSkillExpiresAt && startSkill(state, queuedSkill)) return;
   }
   if (player.queued) {
     player.queued = false;

@@ -336,9 +336,45 @@ describe('skill input buffering (mid-swing presses)', () => {
     expect(state.player.attack?.kind).toBe('ultimate');
     expect(state.player.queuedSkill).toBe('voltDash'); // still waiting behind the ult
     expect(state.player.queued).toBe(true);
+    // The ult runs 1.05s; the skill's staleness deadline (swing end + 0.4s)
+    // passes during it, so it drops rather than firing haunted \u2014 the
+    // light attack (legacy unbounded buffer) survives the ult instead.
     step(state, 1.1); // past Zeko's 1.05s ultimate
-    expect(state.player.attack?.kind).toBe('voltDash');
-    step(state, 0.55); // past Volt Dash's 0.48s cast
+    expect(state.player.queuedSkill).toBeNull();
+    expect(state.stats.skillsCast).toBe(0);
     expect(state.player.attack?.kind).toBe('light');
+  });
+
+  it('keeps a skill pressed during a long cast, firing when the cast ends', () => {
+    const state = setup();
+    expect(startSkill(state, 'stormbellSpin')).toBe(true); // 0.9s cast
+    expect(startSkill(state, 'voltDash')).toBe(false); // queued during the cast
+    step(state, 0.95);
+    expect(state.player.attack?.kind).toBe('voltDash');
+    expect(state.stats.skillsCast).toBe(2);
+  });
+
+  it('drops a buffered skill whose swing was interrupted and consumed seconds later', () => {
+    const state = setup();
+    startAttack(state, 'light');
+    startSkill(state, 'voltDash'); // queued, deadline = swing end + 0.4s
+    state.player.attack = null; // swing cancelled (dash away / boss phase) before its consume point
+    state.elapsed += 5; // five seconds spent repositioning
+    step(state, 0.05);
+    expect(state.player.queuedSkill).toBeNull();
+    expect(state.stats.skillsCast).toBe(0);
+    expect(state.player.attack).toBeNull();
+  });
+
+  it('drops a stale buffered ultimate instead of firing it haunted', () => {
+    const state = setup();
+    state.player.energy = 100;
+    startAttack(state, 'light');
+    startUltimate(state); // queued
+    state.player.attack = null;
+    state.elapsed += 5;
+    step(state, 0.05);
+    expect(state.player.queuedUlt).toBe(false);
+    expect(state.stats.ultimatesCast).toBe(0);
   });
 });

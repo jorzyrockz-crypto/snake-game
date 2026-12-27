@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1e63434",
+    "version": "#95ae7f5",
     "date": "Dec 27, 2026",
     "tag": "UI",
-    "title": "Input & telemetry fixes: buffer skills…",
+    "title": "Buffer the ultimate mid-swing (queuedUlt,…",
     "highlights": [
+      "Buffer the ultimate mid-swing (queuedUlt, top priority) and drop its discard toast",
       "Input & telemetry fixes: buffer skills mid-swing, mount touch overlay on hybrid devices, fix negative stage quota corrupting results bars",
       "Share the CTA pulse across all mode-entry buttons via .cta-pulse (accent-aware)",
-      "Apply touch layout edits immediately: remount battle controls on every layout commit",
-      "Expose layout editor modal midgame: re-pin modal above battle-full layer + direct pause Move/Resize link"
+      "Apply touch layout edits immediately: remount battle controls on every layout commit"
     ]
   },
   {
