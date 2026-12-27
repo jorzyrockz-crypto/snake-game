@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "updates:gen": "node scripts/generate-updates.mjs",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "optimize:assets": "python3 scripts/optimize-assets.py"
   },
   "dependencies": {
     "react": "^19.0.0",
