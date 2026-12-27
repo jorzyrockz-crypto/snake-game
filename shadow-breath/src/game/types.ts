@@ -670,6 +670,9 @@ export interface GameState {
   dojoCountdown?: number;
   /** Brief FIGHT! flash (seconds left) after the count-in releases play. */
   dojoFightFlash?: number;
+  /** Dojo hero duel decided: 'win' when the clone falls, 'lose' when the
+   *  player falls to a live clone. While set, the fight is frozen. */
+  dojoDuelResult?: 'win' | 'lose';
 }
 
 export interface DecoyState {
@@ -743,6 +746,8 @@ export interface HudSnapshot {
   waveKills?: number;
   waveGoal?: number;
   bossSpawned?: boolean;
+  /** Dojo duel outcome for the YOU WIN / YOU LOSE overlay (BattleScreen). */
+  dojoDuelResult?: 'win' | 'lose';
 }
 
 export interface RunResult {

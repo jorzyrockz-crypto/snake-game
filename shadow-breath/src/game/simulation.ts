@@ -386,6 +386,7 @@ export function hudForState(state: GameState): HudSnapshot {
     waveKills,
     waveGoal,
     bossSpawned: state.bossSpawned,
+    dojoDuelResult: state.dojoDuelResult,
   };
 }
 
@@ -752,6 +753,12 @@ function pushMinionVfx(
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
+  // Dojo duel decided: dropping the summoned hero wins the bout (KO beat).
+  if (enemy.heroId && state.mode === 'training' && !state.dojoDuelResult) {
+    state.dojoDuelResult = 'win';
+    state.hitStop = Math.max(state.hitStop, 0.18);
+    state.shake = Math.max(state.shake, 12);
+  }
   if (enemy.kind === 'boss') {
     state.bossHazards = [];
     state.bossDefeated = true;
@@ -3027,6 +3034,20 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
   if (player.hp <= 0) {
     if (state.mode === 'training') {
+      // Duel lost: falling to a live hero clone ends the bout (fight stops,
+      // YOU LOSE overlay) instead of the usual training respawn.
+      const duelLive = !state.dojoDuelResult && state.enemies.some((e) => e.heroId && !e.dead);
+      if (duelLive) {
+        state.dojoDuelResult = 'lose';
+        player.hp = 0;
+        player.attack = null;
+        player.queued = false;
+        player.queuedSkill = null;
+        player.queuedUlt = false;
+        player.dash = 0;
+        state.shake = Math.max(state.shake, 14);
+        return;
+      }
       player.hp = player.maxHp;
       floatText(state, player.x, groundY(player.lane) - 145, 'Dojo Respawn!', '#8de7ff');
       return;
@@ -5525,6 +5546,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
   state.player.x = playerOnLeft ? leftSpotX : rightSpotX;
   state.player.facing = playerOnLeft ? 1 : -1;
+  state.player.hp = state.player.maxHp; // fresh duel: both fighters come in whole
   state.player.attack = null;
   state.player.queued = false;
   state.player.queuedSkill = null;
@@ -5541,6 +5563,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   // (enemy facing is derived from relative position — spots alone stage them)
   state.dojoCountdown = DOJO_COUNTDOWN_TIME;
   state.dojoFightFlash = 0;
+  state.dojoDuelResult = undefined; // new bout
   clone.hp = Math.round(hero.hp * diff.hpMult);
   clone.maxHp = clone.hp;
   clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
@@ -5579,6 +5602,7 @@ export function dojoChangeHero(state: GameState, charId: CharacterId): void {
     state.pet.lane = lane;
   }
   state.decoys = [];
+  state.dojoDuelResult = undefined; // fresh fighter, fresh bout
   state.effects = []; // old hero's lingering skill fields go with them
   burst(state, x, groundY(lane) - 60, hero.color, 18, 180);
   floatText(state, x, groundY(lane) - 165, `${hero.name} takes the stage!`, hero.color);
@@ -5588,6 +5612,7 @@ export function dojoClearArena(state: GameState): void {
   if (state.mode !== 'training') return;
   state.dojoCountdown = 0; // clearing cancels any duel count-in
   state.dojoFightFlash = 0;
+  state.dojoDuelResult = undefined;
   state.enemies = [];
   state.bossHazards = [];
   state.enemyProjectiles = [];
@@ -7248,6 +7273,15 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     } else {
       updateCamera(state, step);
     }
+    return;
+  }
+
+  // Duel decided (YOU WIN / YOU LOSE): the fight stops — lingering effects
+  // drift and the camera settles until the player rematches (summon a hero),
+  // clears the arena, or swaps hero.
+  if (state.dojoDuelResult) {
+    updateEffects(state, step * 0.35);
+    updateCamera(state, step);
     return;
   }
 

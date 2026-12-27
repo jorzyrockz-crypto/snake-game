@@ -288,7 +288,8 @@ export function BattleScreen({
         if (current.char === nextSnapshot.char
           && current.mode === nextSnapshot.mode
           && current.stage === nextSnapshot.stage
-          && current.stageCleared === nextSnapshot.stageCleared) return;
+          && current.stageCleared === nextSnapshot.stageCleared
+          && current.dojoDuelResult === nextSnapshot.dojoDuelResult) return;
         snapshotRef.current = nextSnapshot;
         setSnapshot(nextSnapshot);
       },
@@ -889,6 +890,37 @@ export function BattleScreen({
             </div>
             </div>
             )}
+          </div>
+        )}
+        {mode === 'training' && snapshot.dojoDuelResult && !paused && !result && (
+          <div
+            aria-live="polite"
+            style={{
+              position: 'absolute', inset: 0, zIndex: 30, pointerEvents: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+            }}
+          >
+            <div className="dojo-duel-result" style={{ textAlign: 'center', maxWidth: 'min(420px, 86vw)' }}>
+              <img
+                src={assetUrl(snapshot.dojoDuelResult === 'win' ? 'duel-win.webp' : 'duel-lose.webp')}
+                alt=""
+                draggable={false}
+                style={{ width: 'min(300px, 62vw)', height: 'auto', borderRadius: '18px', display: 'block', margin: '0 auto', boxShadow: '0 18px 60px rgba(0,0,0,.65)' }}
+              />
+              <div style={{
+                marginTop: '14px', fontFamily: 'Georgia, serif', fontWeight: 800,
+                fontSize: 'clamp(34px, 6vw, 54px)', letterSpacing: '0.08em', lineHeight: 1.05,
+                color: snapshot.dojoDuelResult === 'win' ? '#f6d58a' : '#f87171',
+                textShadow: '0 3px 0 rgba(0,0,0,.55), 0 0 26px rgba(0,0,0,.45)',
+              }}>
+                {snapshot.dojoDuelResult === 'win' ? 'YOU WIN' : 'YOU LOSE'}
+              </div>
+              <div style={{ marginTop: '6px', fontSize: '13px', fontWeight: 700, color: 'rgba(243,244,246,.88)', textShadow: '0 1px 6px rgba(0,0,0,.85)' }}>
+                {snapshot.dojoDuelResult === 'win'
+                  ? 'Opponent defeated — summon another hero to run it back'
+                  : 'Your hunter has fallen — summon a hero to run it back'}
+              </div>
+            </div>
           </div>
         )}
         {graphicsSettings.showFps && fps !== null && (

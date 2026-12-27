@@ -12,6 +12,7 @@ import {
   dojoSummonHero,
   dojoSetHeroDifficulty,
   hurtLantern,
+  hudForState,
   hurtPlayer,
   spawnEnemy,
   startAttack,
@@ -819,5 +820,59 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     dojoClearArena(st);
     expect(st.dojoCountdown).toBe(0);
     expect(st.dojoFightFlash).toBe(0);
+  });
+
+  it('Dojo duel ends on clone death: YOU WIN freezes the fight until reset', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    st.dojoCountdown = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(st, clone, clone.hp + 999, 1);
+    expect(clone.dead).toBe(true);
+    expect(st.dojoDuelResult).toBe('win');
+    expect(hudForState(st).dojoDuelResult).toBe('win');
+
+    // Frozen: movement input does nothing while the result stands.
+    const stagedX = st.player.x;
+    for (let i = 0; i < 30; i++) updateGame(st, 0.05, { left: false, right: true, up: false, down: false });
+    expect(st.player.x).toBe(stagedX);
+
+    // Clear resets the bout and play resumes.
+    dojoClearArena(st);
+    expect(st.dojoDuelResult).toBeUndefined();
+    for (let i = 0; i < 10; i++) updateGame(st, 0.05, { left: false, right: true, up: false, down: false });
+    expect(st.player.x).toBeGreaterThan(stagedX);
+  });
+
+  it('Dojo duel ends on player death to a live clone: YOU LOSE stops the fight (no respawn)', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'lumi');
+    st.dojoCountdown = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    const cloneX = clone.x;
+
+    hurtPlayer(st, 99999);
+    expect(st.dojoDuelResult).toBe('lose');
+    expect(st.player.hp).toBe(0); // no training respawn mid-duel
+    expect(hudForState(st).dojoDuelResult).toBe('lose');
+
+    // Fight stopped: the clone is frozen too.
+    for (let i = 0; i < 30; i++) updateGame(st, 0.05, IDLE);
+    expect(clone.x).toBe(cloneX);
+
+    // Rematch: summoning a new hero starts a fresh bout with a whole player.
+    dojoSummonHero(st, 'ren');
+    expect(st.dojoDuelResult).toBeUndefined();
+    expect(st.player.hp).toBe(st.player.maxHp);
+  });
+
+  it('Training death without a live clone still respawns (no duel to lose)', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    hurtPlayer(st, 99999);
+    expect(st.dojoDuelResult).toBeUndefined();
+    expect(st.player.hp).toBe(st.player.maxHp);
   });
 });

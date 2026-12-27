@@ -302,6 +302,9 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 .title-loading-art-row strong{color:#fde68a;font-family:ui-monospace,monospace;font-size:clamp(9px,0.85vw,15px)}
 .title-loading-art-track{height:clamp(2px,0.26vw,4px);margin-top:6px;overflow:hidden;border-radius:99px;background:rgba(205,228,246,.14)}
 .title-loading-art-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#fbbf24,#fde68a);box-shadow:0 0 10px rgba(251,191,36,.55);transition:width .24s ease}
+.dojo-duel-result{animation:duel-result-in .45s cubic-bezier(.2,1.35,.35,1) both}
+@keyframes duel-result-in{from{opacity:0;transform:scale(1.28)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.dojo-duel-result{animation:none}}
 .title-loading-footer{color:#8196ad;font-size:clamp(7.5px,0.7vw,13px);font-weight:800;letter-spacing:clamp(1.2px,0.14vw,2.4px)}
 .title-screen.is-loading .title-content{animation:title-load-in .65s ease both}
 .title-screen.is-ready .title-actions{animation:title-menu-in .55s .08s ease both}
