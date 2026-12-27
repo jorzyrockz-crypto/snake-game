@@ -13,13 +13,14 @@ import {
   flipTouchLayoutHorizontal,
   resolveTouchOverlay,
   sanitizeButtonOffsets,
+  sanitizeClusterLayout,
   sanitizeTouchLayout,
   sanitizeTouchOverlay,
 } from './controls';
 import { DEFAULT_KEYBINDINGS, rebindKey } from './keybindings';
 import { HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
 import type { CharacterId } from './types';
-import { DEFAULT_SAVE, loadSave, persistSave } from '../save';
+import { DEFAULT_SAVE, defaultShowTouchKeyHints, loadSave, persistSave } from '../save';
 
 const HEROES: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa'];
 
@@ -111,6 +112,41 @@ describe('unified desktop & touch controls', () => {
 
     for (const preset of Object.values(TOUCH_LAYOUT_PRESETS)) {
       expect(sanitizeTouchLayout(preset)).toEqual({ ...preset, buttonOffsets: {} });
+    }
+  });
+
+  it('keeps whole clusters inside the frame with radius-aware bounds', () => {
+    const small = { width: 568, height: 320 };
+    // Combat arc extends up to 190px above its centre: y must rise to 59.38%.
+    expect(sanitizeClusterLayout({ xPct: 94, yPct: 14, scale: 1 }, DEFAULT_TOUCH_LAYOUT.combat, { frame: small, clusterId: 'combat' }))
+      .toEqual({ xPct: 91.55, yPct: 59.38, scale: 1 });
+    // Move pad at max scale: 98px radius on a 568px frame pushes x in to 17.25%.
+    expect(sanitizeClusterLayout({ xPct: 6, yPct: 94, scale: 1.4 }, DEFAULT_TOUCH_LAYOUT.move, { frame: small, clusterId: 'move' }))
+      .toEqual({ xPct: 17.25, yPct: 69.38, scale: 1.4 });
+    // Utility row on a wide phone: bottom clamp follows its 28px half-height.
+    expect(sanitizeClusterLayout({ xPct: 50, yPct: 94, scale: 1 }, DEFAULT_TOUCH_LAYOUT.utility, { frame: { width: 915, height: 412 }, clusterId: 'utility' }))
+      .toEqual({ xPct: 50, yPct: 93.2, scale: 1 });
+    // Full-layout sanitize with a frame migrates only what would clip.
+    const migrated = sanitizeTouchLayout(DEFAULT_TOUCH_LAYOUT, small);
+    expect(migrated.move.xPct).toBe(12.32);
+    expect(migrated.combat).toEqual(DEFAULT_TOUCH_LAYOUT.combat);
+    expect(migrated.utility).toEqual(DEFAULT_TOUCH_LAYOUT.utility);
+    // Without a frame, the legacy percentage box still applies.
+    expect(sanitizeClusterLayout({ xPct: 94, yPct: 14, scale: 1 }, DEFAULT_TOUCH_LAYOUT.combat).xPct).toBe(94);
+  });
+
+  it('defaults touch key hints off only for coarse-primary devices', () => {
+    const g = globalThis as { window?: unknown };
+    const previous = g.window;
+    try {
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('coarse') }) };
+      expect(defaultShowTouchKeyHints()).toBe(false);
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('fine') }) };
+      expect(defaultShowTouchKeyHints()).toBe(true);
+      g.window = undefined;
+      expect(defaultShowTouchKeyHints()).toBe(true);
+    } finally {
+      g.window = previous;
     }
   });
 

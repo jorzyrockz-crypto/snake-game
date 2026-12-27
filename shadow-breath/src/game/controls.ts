@@ -121,6 +121,30 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
   },
 };
 
+export interface TouchFrameSize {
+  width: number;
+  height: number;
+}
+
+export interface TouchClusterBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * Content extents (CSS px at scale 1) of each cluster around its centre.
+ * Move is the 140px pad; combat is the radial skill arc (extents measured
+ * from radialLayout + medallion radii, hence asymmetric); utility is the
+ * two-button row. Used to keep whole clusters inside the touch frame.
+ */
+export const TOUCH_CLUSTER_BOUNDS: Record<TouchClusterId, TouchClusterBounds> = {
+  move: { minX: -70, maxX: 70, minY: -70, maxY: 70 },
+  combat: { minX: -160, maxX: 48, minY: -190, maxY: 48 },
+  utility: { minX: -72, maxX: 72, minY: -28, maxY: 28 },
+};
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -166,32 +190,57 @@ export function cloneTouchLayout(layout: TouchLayoutConfig): TouchLayoutConfig {
   };
 }
 
+export interface SanitizeClusterOptions {
+  frame?: TouchFrameSize;
+  clusterId?: TouchClusterId;
+}
+
 export function sanitizeClusterLayout(
   raw: unknown,
   fallback: TouchClusterLayout,
+  options?: SanitizeClusterOptions,
 ): TouchClusterLayout {
   if (!raw || typeof raw !== 'object') return { ...fallback };
   const rec = raw as Record<string, unknown>;
   const x = typeof rec.xPct === 'number' && Number.isFinite(rec.xPct) ? rec.xPct : fallback.xPct;
   const y = typeof rec.yPct === 'number' && Number.isFinite(rec.yPct) ? rec.yPct : fallback.yPct;
   const scale = typeof rec.scale === 'number' && Number.isFinite(rec.scale) ? rec.scale : fallback.scale;
+  const scaleClamped = clamp(scale, TOUCH_MIN_SCALE, TOUCH_MAX_SCALE);
+  let minX = 6;
+  let maxX = 94;
+  let minY = 14;
+  let maxY = 94;
+  const frame = options?.frame;
+  const bounds = options?.clusterId ? TOUCH_CLUSTER_BOUNDS[options.clusterId] : undefined;
+  if (frame && bounds && frame.width > 0 && frame.height > 0) {
+    const fMinX = (-bounds.minX * scaleClamped / frame.width) * 100;
+    const fMaxX = ((frame.width - bounds.maxX * scaleClamped) / frame.width) * 100;
+    const fMinY = (-bounds.minY * scaleClamped / frame.height) * 100;
+    const fMaxY = ((frame.height - bounds.maxY * scaleClamped) / frame.height) * 100;
+    minX = Math.max(minX, fMinX);
+    maxX = Math.min(maxX, fMaxX);
+    minY = Math.max(minY, fMinY);
+    maxY = Math.min(maxY, fMaxY);
+    if (minX > maxX) minX = maxX = clamp((fMinX + fMaxX) / 2, 6, 94);
+    if (minY > maxY) minY = maxY = clamp((fMinY + fMaxY) / 2, 14, 94);
+  }
   return {
-    xPct: round2(clamp(x, 6, 94)),
-    yPct: round2(clamp(y, 14, 94)),
-    scale: round2(clamp(scale, TOUCH_MIN_SCALE, TOUCH_MAX_SCALE)),
+    xPct: round2(clamp(x, minX, maxX)),
+    yPct: round2(clamp(y, minY, maxY)),
+    scale: round2(scaleClamped),
   };
 }
 
-export function sanitizeTouchLayout(raw: unknown): TouchLayoutConfig {
+export function sanitizeTouchLayout(raw: unknown, frame?: TouchFrameSize): TouchLayoutConfig {
   if (!raw || typeof raw !== 'object') return cloneTouchLayout(DEFAULT_TOUCH_LAYOUT);
   const rec = raw as Record<string, unknown>;
   const opacityRaw = typeof rec.opacity === 'number' && Number.isFinite(rec.opacity)
     ? rec.opacity
     : DEFAULT_TOUCH_LAYOUT.opacity;
   return {
-    move: sanitizeClusterLayout(rec.move, DEFAULT_TOUCH_LAYOUT.move),
-    combat: sanitizeClusterLayout(rec.combat, DEFAULT_TOUCH_LAYOUT.combat),
-    utility: sanitizeClusterLayout(rec.utility, DEFAULT_TOUCH_LAYOUT.utility),
+    move: sanitizeClusterLayout(rec.move, DEFAULT_TOUCH_LAYOUT.move, { frame, clusterId: 'move' }),
+    combat: sanitizeClusterLayout(rec.combat, DEFAULT_TOUCH_LAYOUT.combat, { frame, clusterId: 'combat' }),
+    utility: sanitizeClusterLayout(rec.utility, DEFAULT_TOUCH_LAYOUT.utility, { frame, clusterId: 'utility' }),
     opacity: round2(clamp(opacityRaw, TOUCH_MIN_OPACITY, TOUCH_MAX_OPACITY)),
     buttonOffsets: sanitizeButtonOffsets(rec.buttonOffsets),
   };

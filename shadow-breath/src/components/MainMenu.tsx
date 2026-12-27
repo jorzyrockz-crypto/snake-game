@@ -204,6 +204,14 @@ function AmbientParticles({ color }: { color: string }) {
   return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
 }
 
+const MODE_OPTIONS: Array<[GameMode, string]> = [
+  ['story', 'Story'],
+  ['survival', 'Survival'],
+  ['bossRush', 'Boss Rush'],
+  ['lanternDefense', 'Lantern'],
+  ['training', 'Dojo'],
+];
+
 export function MainMenu({
   save,
   selectedChapter,
@@ -224,6 +232,7 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
+  const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
@@ -231,9 +240,30 @@ export function MainMenu({
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
   const [listeningKey, setListeningKey] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Mobile mode dropdown: close on outside tap / Escape
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(event.target as Node)) {
+        setModeMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setModeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [modeMenuOpen]);
 
   // If user switches to Survival while stage selector is open, return to dossier
   useEffect(() => {
@@ -475,7 +505,7 @@ export function MainMenu({
   return (
     <section
       ref={rootRef}
-      className="screen spotlight-screen spotlight-fullscreen"
+      className={`screen spotlight-screen spotlight-fullscreen${selectingStage && save.mode === 'story' ? ' is-selecting-stage' : ''}`}
       id="menuScreen"
       style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
@@ -525,13 +555,7 @@ export function MainMenu({
         </div>
 
         <div className="spotlight-mode-pill" aria-label="Game mode">
-          {([
-            ['story', 'Story'],
-            ['survival', 'Survival'],
-            ['bossRush', 'Boss Rush'],
-            ['lanternDefense', 'Lantern'],
-            ['training', 'Dojo'],
-          ] as Array<[GameMode, string]>).map(([modeId, label]) => (
+          {MODE_OPTIONS.map(([modeId, label]) => (
             <button
               key={modeId}
               className={`spotlight-mode-btn${save.mode === modeId ? ' active' : ''}`}
@@ -544,6 +568,43 @@ export function MainMenu({
               {label}
             </button>
           ))}
+        </div>
+
+        {/* Mobile-only customized game-mode dropdown (pill above is desktop) */}
+        <div className="spotlight-mode-select" ref={modeMenuRef}>
+          <button
+            type="button"
+            className="spotlight-mode-select-btn"
+            data-sfx="custom"
+            aria-haspopup="listbox"
+            aria-expanded={modeMenuOpen}
+            aria-label={`Game mode: ${activeModeLabel}`}
+            onClick={() => setModeMenuOpen((v) => !v)}
+          >
+            <span>{activeModeLabel}</span>
+            <span className={`spotlight-mode-caret${modeMenuOpen ? ' open' : ''}`} aria-hidden="true">▾</span>
+          </button>
+          {modeMenuOpen && (
+            <div className="spotlight-mode-menu" role="listbox" aria-label="Game mode">
+              {MODE_OPTIONS.map(([modeId, label]) => (
+                <button
+                  key={modeId}
+                  type="button"
+                  role="option"
+                  aria-selected={save.mode === modeId}
+                  className={`spotlight-mode-option${save.mode === modeId ? ' active' : ''}`}
+                  data-sfx="custom"
+                  onClick={() => {
+                    onSelectMode(modeId);
+                    setModeMenuOpen(false);
+                  }}
+                >
+                  <span>{label}</span>
+                  {save.mode === modeId && <span aria-hidden="true">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="spotlight-top-meta">

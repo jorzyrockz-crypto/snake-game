@@ -54,9 +54,9 @@ interface BattleScreenProps {
 
 function hasTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  return navigator.maxTouchPoints > 0
-    || window.matchMedia('(any-pointer: coarse)').matches
-    || window.matchMedia('(pointer: coarse)').matches;
+  // Primary pointer only: touchscreen laptops (fine primary, maxTouchPoints > 0)
+  // must not flip to touch mode just because a touchscreen exists.
+  return window.matchMedia('(pointer: coarse)').matches;
 }
 
 function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: DifficultyId, initialChapter = 1): HudSnapshot {
@@ -105,6 +105,7 @@ export function BattleScreen({
   const [result, setResult] = useState<RunResult | null>(null);
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [toast, setToast] = useState('');
+  const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
@@ -123,19 +124,56 @@ export function BattleScreen({
     toastTimerRef.current = setTimeout(() => setToast(''), 1700);
   }, []);
 
+  // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
-    const coarsePointer = window.matchMedia('(any-pointer: coarse)');
-    const updateTouchMode = () => {
-      const next = hasTouchInput();
+    if (!paused || !touchMode) return;
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem('sb.touchLayoutHintSeen') === '1';
+    } catch {
+      seen = true;
+    }
+    if (seen) {
+      setShowLayoutHint(false);
+      return;
+    }
+    setShowLayoutHint(true);
+    try {
+      window.localStorage.setItem('sb.touchLayoutHintSeen', '1');
+    } catch {
+      // Storage unavailable — hint simply reappears next pause.
+    }
+  }, [paused, touchMode]);
+
+  useEffect(() => {
+    const primaryPointer = window.matchMedia('(pointer: coarse)');
+    const applyTouchMode = (next: boolean) => {
       touchModeRef.current = next;
       setTouchMode(next);
     };
-    updateTouchMode();
-    coarsePointer.addEventListener('change', updateTouchMode);
-    window.addEventListener('touchstart', updateTouchMode, { passive: true });
+    const onPrimaryChange = (event: MediaQueryListEvent) => applyTouchMode(event.matches);
+    primaryPointer.addEventListener('change', onPrimaryChange);
+    applyTouchMode(primaryPointer.matches);
+    // Hybrid devices: switch to touch only on sustained touch input (two taps
+    // within 1.5s), so one exploratory tap no longer flips the session;
+    // a mouse press switches back to the desktop HUD.
+    let touchStreak = 0;
+    let lastTouchAt = 0;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') {
+        const now = Date.now();
+        touchStreak = now - lastTouchAt < 1500 ? touchStreak + 1 : 1;
+        lastTouchAt = now;
+        if (touchStreak >= 2) applyTouchMode(true);
+      } else if (event.pointerType === 'mouse' && !primaryPointer.matches) {
+        touchStreak = 0;
+        if (touchModeRef.current) applyTouchMode(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
     return () => {
-      coarsePointer.removeEventListener('change', updateTouchMode);
-      window.removeEventListener('touchstart', updateTouchMode);
+      primaryPointer.removeEventListener('change', onPrimaryChange);
+      window.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
 
@@ -407,6 +445,7 @@ export function BattleScreen({
         <TouchControls
           char={char}
           active={showTouchOverlay}
+          paused={paused}
           keybindings={keybindings}
           showKeyHints={showTouchKeyHints}
           layout={touchLayout}
@@ -555,6 +594,15 @@ export function BattleScreen({
               </span>
             </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
+            {showLayoutHint && pausePanel === 'none' && (
+              <button
+                type="button"
+                className="pause-layout-hint"
+                onClick={() => setPausePanel('controls')}
+              >
+                Layout awkward? Tap Controls → ✦ Move / Resize to rearrange the buttons.
+              </button>
+            )}
             {pausePanel === 'audio' && (
               <div className="pause-keybinds-wrap">
                 <AudioSettingsPanel

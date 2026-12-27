@@ -21,6 +21,7 @@ import type { CharacterId, GameState } from '../game/types';
 interface TouchControlsProps {
   char: CharacterId;
   active: boolean;
+  paused?: boolean;
   keybindings?: Keybindings;
   showKeyHints?: boolean;
   layout?: TouchLayoutConfig;
@@ -46,12 +47,14 @@ const radialLayout = [
   { angle: 242, radius: 174 }, // Ultimate
 ];
 
-const directionOffsets: Record<DirectionAction, { x: number; y: number }> = {
-  up: { x: 0, y: -20 },
-  down: { x: 0, y: 20 },
-  left: { x: -20, y: 0 },
-  right: { x: 20, y: 0 },
-};
+/** Tiny guarded haptic tick (Android Chrome); no-op where unsupported (e.g. iOS). */
+function buzzHaptics(milliseconds: number): void {
+  try {
+    navigator.vibrate?.(milliseconds);
+  } catch {
+    // Vibration unsupported/blocked — visual press feedback still applies.
+  }
+}
 
 const CLUSTER_LABELS: Record<TouchClusterId, string> = {
   move: 'MOVE',
@@ -102,6 +105,7 @@ interface DragState {
 export function TouchControls({
   char,
   active,
+  paused = false,
   keybindings = DEFAULT_KEYBINDINGS,
   showKeyHints = true,
   layout = DEFAULT_TOUCH_LAYOUT,
@@ -213,7 +217,6 @@ export function TouchControls({
 
   const startJoystick = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (editing) return;
-    if ((event.target as HTMLElement).closest('button')) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const pad = movePadRef.current;
@@ -231,24 +234,12 @@ export function TouchControls({
     if (directionPointers.current.has(event.pointerId)) releaseDirection(event.pointerId);
   };
 
-  const pressDirection = (event: ReactPointerEvent<HTMLButtonElement>, action: DirectionAction) => {
-    if (editing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const previous = directionPointers.current.get(event.pointerId);
-    if (previous && previous !== action) onTouch?.(previous, event.pointerId, false);
-    directionPointers.current.set(event.pointerId, action);
-    onTouch?.(action, event.pointerId, true);
-    const offset = directionOffsets[action];
-    setKnob(offset.x, offset.y);
-  };
-
   const pressAction = (event: ReactPointerEvent<HTMLButtonElement>, action: GameAction) => {
     if (editing) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
+    buzzHaptics(action === 'ultimate' ? 22 : 12);
     onAction?.(action);
   };
 
@@ -375,6 +366,7 @@ export function TouchControls({
           scale: drag.startScale,
         },
         prev[drag.cluster],
+        { frame: { width: drag.rectWidth, height: drag.rectHeight }, clusterId: drag.cluster },
       );
       onChangeLayout({ ...prev, [drag.cluster]: nextCluster });
     } else {
@@ -387,6 +379,7 @@ export function TouchControls({
           scale: nextScale,
         },
         prev[drag.cluster],
+        { frame: { width: drag.rectWidth, height: drag.rectHeight }, clusterId: drag.cluster },
       );
       onChangeLayout({ ...prev, [drag.cluster]: nextCluster });
     }
@@ -399,8 +392,10 @@ export function TouchControls({
   };
 
   useEffect(() => {
-    if (!active || editing || !runtimeRef) return undefined;
+    if (!active || editing || paused || !runtimeRef) return undefined;
     let frame = 0;
+    let wasUltReady = false;
+    let ultPrimed = false;
     const update = () => {
       const state = runtimeRef.current?.state;
       if (state) {
@@ -411,6 +406,16 @@ export function TouchControls({
           const ultimate = item.action === 'ultimate';
           const energy = state.player.energy;
           const cooling = ultimate ? energy < 100 : cooldown > 0;
+          if (ultimate) {
+            const ultReady = energy >= 100;
+            if (!ultPrimed) {
+              ultPrimed = true;
+              wasUltReady = ultReady;
+            } else if (ultReady && !wasUltReady) {
+              buzzHaptics(20);
+            }
+            wasUltReady = ultReady;
+          }
           const cooldownPercent = !ultimate && cooldown > 0 && item.cooldownDuration > 0
             ? Math.min(100, (cooldown / item.cooldownDuration) * 100)
             : 0;
@@ -420,11 +425,12 @@ export function TouchControls({
           button.classList.toggle('ready', !cooling);
           const text = cooldownTextRefs.current.get(item.action);
           if (text) {
-            text.textContent = cooldown > 0
+            const nextText = cooldown > 0
               ? `${cooldown.toFixed(1)}s`
               : ultimate && energy < 100
                 ? `${Math.floor(energy)}%`
                 : '';
+            if (text.textContent !== nextText) text.textContent = nextText;
           }
         }
       }
@@ -432,7 +438,7 @@ export function TouchControls({
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, dynamicControls, editing, runtimeRef]);
+  }, [active, dynamicControls, editing, paused, runtimeRef]);
 
   const setActionRef = (action: GameAction, node: HTMLButtonElement | null) => {
     if (node) actionRefs.current.set(action, node);
@@ -579,10 +585,6 @@ export function TouchControls({
               data-action={action}
               aria-label={`${label} (${keyLabel})`}
               title={`${label} (${keyLabel})`}
-              onPointerDown={(event) => pressDirection(event, action)}
-              onPointerUp={(event) => release(event, action)}
-              onPointerCancel={(event) => release(event, action)}
-              onLostPointerCapture={(event) => release(event, action)}
               onContextMenu={(event) => event.preventDefault()}
             >
               <span>{arrow}</span>
