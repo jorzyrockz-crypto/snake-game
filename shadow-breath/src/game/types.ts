@@ -391,6 +391,16 @@ export interface PlayerState {
   /** Dojo PvP prep: Hex stacks a Vexa clone has banked on the player (shown above the hero). */
   cloneHexStacks?: number;
   cloneHexTimer?: number;
+  /** Dojo PvP prep v4: marks hero clones can leave on the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark, Zeko Overload stun). */
+  cloneIgniteStacks?: number;
+  cloneIgniteTimer?: number;
+  cloneIgniteTickAcc?: number;
+  cloneStaticStacks?: number;
+  cloneStaticTimer?: number;
+  cloneThreadStacks?: number;
+  cloneThreadTimer?: number;
+  cloneEarthMarkTimer?: number;
+  cloneStunTimer?: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;

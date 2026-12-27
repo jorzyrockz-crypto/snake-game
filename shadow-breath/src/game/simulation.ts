@@ -1848,6 +1848,62 @@ function addCloneHexStacks(state: GameState, ownerId?: number): void {
   state.player.cloneHexTimer = owner.cloneHexTimer;
 }
 
+// --- PvP v4: hero-clone marks on the PLAYER (mirrors the demon-side systems) ---
+
+function applyPlayerIgnite(state: GameState, duration: number, stacks = 1, addStack = false): void {
+  const player = state.player;
+  const wasBurning = (player.cloneIgniteTimer ?? 0) > 0;
+  const current = player.cloneIgniteStacks ?? 0;
+  player.cloneIgniteTimer = Math.max(player.cloneIgniteTimer ?? 0, duration);
+  player.cloneIgniteStacks = addStack && wasBurning
+    ? Math.min(3, current + 1)
+    : Math.max(current, stacks);
+}
+
+function applyPlayerStatic(state: GameState, stacks = 1): void {
+  const player = state.player;
+  player.cloneStaticStacks = Math.min(STATIC_CAP, (player.cloneStaticStacks ?? 0) + Math.max(1, stacks));
+  player.cloneStaticTimer = STATIC_DURATION;
+}
+
+function applyPlayerThread(state: GameState, stacks = 1): void {
+  const player = state.player;
+  player.cloneThreadStacks = Math.min(SPIRIT_THREAD.maxStacks, (player.cloneThreadStacks ?? 0) + stacks);
+  player.cloneThreadTimer = SPIRIT_THREAD.duration;
+}
+
+function playerThreadStacks(state: GameState): number {
+  const player = state.player;
+  return (player.cloneThreadTimer ?? 0) > 0
+    ? Math.min(SPIRIT_THREAD.maxStacks, player.cloneThreadStacks ?? 0)
+    : 0;
+}
+
+function consumePlayerThreads(state: GameState): number {
+  const stacks = playerThreadStacks(state);
+  state.player.cloneThreadStacks = 0;
+  state.player.cloneThreadTimer = 0;
+  return stacks;
+}
+
+/** Ward purification (PvP v4): clear every clone mark off the player; true if any were present. */
+function clearPlayerCloneMarks(state: GameState): boolean {
+  const player = state.player;
+  const had = (player.cloneIgniteStacks ?? 0) > 0 || (player.cloneStaticStacks ?? 0) > 0
+    || playerThreadStacks(state) > 0 || (player.cloneEarthMarkTimer ?? 0) > 0
+    || (player.cloneStunTimer ?? 0) > 0;
+  player.cloneIgniteStacks = 0;
+  player.cloneIgniteTimer = 0;
+  player.cloneIgniteTickAcc = 0;
+  player.cloneStaticStacks = 0;
+  player.cloneStaticTimer = 0;
+  player.cloneThreadStacks = 0;
+  player.cloneThreadTimer = 0;
+  player.cloneEarthMarkTimer = 0;
+  player.cloneStunTimer = 0;
+  return had;
+}
+
 function updateSkills(state: GameState, dt: number): void {
   const player = state.player;
   state.effects.forEach((effect) => {
@@ -1888,6 +1944,7 @@ function updateSkills(state: GameState, dt: number): void {
           const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
           if (distance < 165) {
             hurtPlayer(state, cloneScaledDamage(state, ZEKO_SKILLS.stormbellSpin.damage));
+            applyPlayerStatic(state, 1);
             burst(state, player.x, groundY(player.lane) - 50, '#f6d58a', 8, 120);
           }
         }
@@ -2187,6 +2244,7 @@ function updateSkills(state: GameState, dt: number): void {
         if (sameSide && distance < 190) {
           effect.hits.push(-1);
           hurtPlayer(state, cloneScaledDamage(state, ZEKO_SKILLS.cracklingBarrage.damage));
+          applyPlayerStatic(state, 1);
           burst(state, player.x, groundY(player.lane) - 55, '#67e8f9', 10, 140);
           effect.duration = Math.min(effect.duration, effect.time + 0.12);
         } else {
@@ -2330,6 +2388,7 @@ function updateSkills(state: GameState, dt: number): void {
         const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
         if (distance < 185) {
           hurtPlayer(state, cloneScaledDamage(state, SKILL_DEFINITIONS.flameWheel.damage));
+          applyPlayerIgnite(state, 4, 1, true);
           burst(state, player.x, groundY(player.lane) - 50, '#ff7a32', 12, 160);
         }
         state.shake = Math.max(state.shake, 8);
@@ -2340,6 +2399,7 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.3;
           if (Math.abs(player.x - effect.x) < 115 && Math.abs(player.lane - effect.lane) < 0.75) {
             hurtPlayer(state, cloneScaledDamage(state, 6));
+            applyPlayerIgnite(state, 2.5);
           }
           burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
         }
@@ -2382,6 +2442,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hits.push(-1);
         effect.hit = true;
         hurtPlayer(state, effect.damage ?? SPIRIT_ARROW.damage);
+        applyPlayerThread(state, 1); // clone arrows plant Threads on the player (Model B)
         addSkillEffect(state, 'lumiArrowHit', player.x, player.lane, effect.facing,
           LUMI_ARROW_VFX_FRAMES.lumiArrowHit.duration, 0, true, [], 0);
         burst(state, player.x, groundY(player.lane) - 70, '#8be9e2', 8, 130);
@@ -2445,7 +2506,9 @@ function updateSkills(state: GameState, dt: number): void {
         if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_BLOOM_BARRAGE.detonateFrame / fps) {
           effect.damage = 1;
           if (playerInZone) {
-            hurtPlayer(state, Math.max(1, Math.round(SPIRIT_BLOOM_BARRAGE.detonateDamage * dojoHeroDifficultyOf(state).dmgMult)));
+            const detonatePool = SPIRIT_BLOOM_BARRAGE.detonateDamage
+              + consumePlayerThreads(state) * SPIRIT_THREAD.skillBonusPerStack;
+            hurtPlayer(state, cloneScaledDamage(state, detonatePool));
             state.shake = Math.max(state.shake, 6);
           }
         }
@@ -2500,7 +2563,10 @@ function updateSkills(state: GameState, dt: number): void {
       }
       if ((effect.damage ?? 0) === 1 && local + dt >= SPIRIT_LATTICE.shatterFrame / fps) {
         effect.damage = 2;
-        hurtPlayer(state, cloneScaledDamage(state, SPIRIT_LATTICE.shatterDamage));
+        const shatterPool = SPIRIT_LATTICE.shatterDamage
+          + playerThreadStacks(state) * SPIRIT_THREAD.latticeShatterPerStack;
+        consumePlayerThreads(state);
+        hurtPlayer(state, cloneScaledDamage(state, shatterPool));
         const shoveDir = Math.sign(player.x - effect.x) || effect.facing;
         player.x = clamp(player.x + shoveDir * SPIRIT_LATTICE.shatterKnockback, latticeBounds.min + 60, latticeBounds.max - 60);
         burst(state, player.x, groundY(player.lane) - 55, '#a7f3d0', 12, 170);
@@ -2615,6 +2681,11 @@ function updateSkills(state: GameState, dt: number): void {
           floatText(state, effect.x, groundY(effect.lane) - 185, 'Snare cleansed!', '#a7f3d0');
           burst(state, effect.x, groundY(effect.lane) - 80, '#f5d0fe', 12, 160);
         }
+        // PvP v4: the rest of the mark zoo — Ignite, Static, Threads, Earth Mark, Overload stun.
+        if (clearPlayerCloneMarks(state)) {
+          floatText(state, effect.x, groundY(effect.lane) - 215, 'Purified!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 90, '#a7f3d0', 14, 170);
+        }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
@@ -2644,7 +2715,10 @@ function updateSkills(state: GameState, dt: number): void {
       if ((effect.damage ?? 0) === 0 && local + dt >= CELESTIAL_SOUL_WEAVER.burstFrame / fps) {
         effect.damage = 1;
         if (inRadius) {
-          hurtPlayer(state, cloneScaledDamage(state, CELESTIAL_SOUL_WEAVER.burstDamage));
+          const finisher = Math.round(
+            CELESTIAL_SOUL_WEAVER.burstDamage * (1 + SPIRIT_THREAD.weaverBonusPerStack * consumePlayerThreads(state)),
+          );
+          hurtPlayer(state, cloneScaledDamage(state, finisher));
           state.shake = Math.max(state.shake, 14);
         }
       }
@@ -2672,7 +2746,18 @@ function updateSkills(state: GameState, dt: number): void {
         effect.pulse = 0.22;
         const pdx = (player.x - effect.x) * effect.facing;
         if (pdx > -75 && pdx < 105 && Math.abs(player.lane - effect.lane) < 0.7) {
-          hurtPlayer(state, cloneScaledDamage(state, SKILL_DEFINITIONS.dragonsBreath.damage));
+          let amount = SKILL_DEFINITIONS.dragonsBreath.damage;
+          // First connect detonates the player's Ignite stacks for +10 each, like the real cone.
+          if (!effect.hits.includes(-1) && (player.cloneIgniteStacks ?? 0) > 0 && (player.cloneIgniteTimer ?? 0) > 0) {
+            const stacks = player.cloneIgniteStacks!;
+            effect.hits.push(-1);
+            amount += stacks * 10;
+            player.cloneIgniteStacks = 0;
+            player.cloneIgniteTimer = 0;
+            player.cloneIgniteTickAcc = 0;
+            floatText(state, player.x, groundY(player.lane) - 110, `Ignite detonated · ${stacks} stacks!`, '#ffd18a');
+          }
+          hurtPlayer(state, cloneScaledDamage(state, amount));
           burst(state, player.x, groundY(player.lane) - 55, '#ff7a32', 10, 140);
         }
         state.shake = Math.max(state.shake, 4);
@@ -5782,6 +5867,31 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     player.cloneHexTimer = Math.max(0, player.cloneHexTimer! - dt);
     if (player.cloneHexTimer <= 0) player.cloneHexStacks = 0;
   }
+  // PvP v4 mark timers: Ignite burns on the demon cadence, Static/Threads/Earth Mark lapse, Overload stun expires.
+  player.cloneStunTimer = Math.max(0, (player.cloneStunTimer ?? 0) - dt);
+  if ((player.cloneStaticTimer ?? 0) > 0) {
+    player.cloneStaticTimer = Math.max(0, player.cloneStaticTimer! - dt);
+    if (player.cloneStaticTimer <= 0) player.cloneStaticStacks = 0;
+  }
+  if ((player.cloneThreadTimer ?? 0) > 0) {
+    player.cloneThreadTimer = Math.max(0, player.cloneThreadTimer! - dt);
+    if (player.cloneThreadTimer <= 0) player.cloneThreadStacks = 0;
+  }
+  if ((player.cloneEarthMarkTimer ?? 0) > 0) {
+    player.cloneEarthMarkTimer = Math.max(0, player.cloneEarthMarkTimer! - dt);
+  }
+  if ((player.cloneIgniteTimer ?? 0) > 0) {
+    player.cloneIgniteTimer = Math.max(0, player.cloneIgniteTimer! - dt);
+    player.cloneIgniteTickAcc = (player.cloneIgniteTickAcc ?? 0) + dt;
+    if (player.cloneIgniteTickAcc >= 0.5) {
+      player.cloneIgniteTickAcc = 0;
+      hurtPlayer(state, cloneScaledDamage(state, 4));
+    }
+    if (player.cloneIgniteTimer <= 0) {
+      player.cloneIgniteStacks = 0;
+      player.cloneIgniteTickAcc = 0;
+    }
+  }
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -5806,7 +5916,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const wardMultiplier = player.wardTimer > 0 ? 1 + FAERIE_WARD.speedPct : 1;
   const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier;
+  const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -5816,6 +5927,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
         : player.speed * 2.5;
     player.x += player.facing * dashSpeed * movementMultiplier * dt;
     player.moving = true;
+  } else if ((player.cloneStunTimer ?? 0) > 0) {
+    player.moving = false; // Overloaded by a Zeko clone's Tempest Fang detonation
   } else {
     player.moving = direction.x !== 0;
     if (direction.x) {
@@ -5870,7 +5983,20 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
   const laneDiff = Math.abs(player.lane - enemy.lane);
   const dmgMult = dojoHeroDifficultyOf(state).dmgMult;
   const strike = (damage: number, color: string) => {
-    hurtPlayer(state, Math.max(1, Math.round(damage * dmgMult)));
+    let total = damage;
+    // Theo clone: his basics plant Earth Mark on the player; the next strike
+    // cashes it for the Pebble bonus (clone approximates Pebble's assist mark).
+    if (heroId === 'theo' && (player.cloneEarthMarkTimer ?? 0) > 0) {
+      total = Math.round(total * (1 + PET_CONFIGS.pebble.assist.debuffBonusDamagePct));
+      player.cloneEarthMarkTimer = 0;
+      floatText(state, player.x, groundY(player.lane) - 120, 'Earth Mark!', '#6ee7b7');
+    }
+    hurtPlayer(state, Math.max(1, Math.round(total * dmgMult)));
+    if (heroId === 'ren') applyPlayerIgnite(state, 3.2);
+    else if (heroId === 'zeko') applyPlayerStatic(state, 1);
+    else if (heroId === 'theo' && (player.cloneEarthMarkTimer ?? 0) <= 0) {
+      player.cloneEarthMarkTimer = PET_CONFIGS.pebble.assist.debuffDurationSec;
+    }
     burst(state, player.x, groundY(player.lane) - 60, color, 6, 120);
   };
   if (heroId === 'lumi') {
@@ -5965,6 +6091,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       if (ultReady && playerDist < 1000) {
         addSkillEffect(state, 'solarInferno', enemy.x, enemy.lane, facing, 1.1, 0, true, [], SOLAR_INFERNO.damage, undefined, undefined, true, enemy.id);
         hurt(SOLAR_INFERNO.damage);
+        applyPlayerIgnite(state, SOLAR_INFERNO.burn, 3);
         burst(state, enemy.x, groundY(enemy.lane) - 65, '#ff7a32', 34, 250);
         shout('Solar Inferno!', '#ffad66');
         state.shake = Math.max(state.shake, 18);
@@ -5991,7 +6118,14 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       const frontDx = (player.x - enemy.x) * facing;
       if (ultReady && frontDx > -60 && frontDx < TEMPEST_FANG_OVERDRIVE.range && laneDiff <= 1.1) {
         addSkillEffect(state, 'tempestFangOverdrive', enemy.x + facing * 110, enemy.lane, facing, 1.1, 0, true, [], TEMPEST_FANG_OVERDRIVE.damage, undefined, undefined, true, enemy.id);
-        hurt(TEMPEST_FANG_OVERDRIVE.damage);
+        const staticStacks = player.cloneStaticStacks ?? 0;
+        hurt(TEMPEST_FANG_OVERDRIVE.damage + staticStacks * TEMPEST_FANG_OVERDRIVE.staticBonus);
+        if (staticStacks > 0) {
+          player.cloneStaticStacks = 0;
+          player.cloneStaticTimer = 0;
+          player.cloneStunTimer = Math.max(player.cloneStunTimer ?? 0, TEMPEST_FANG_OVERDRIVE.stun);
+          floatText(state, player.x, groundY(player.lane) - 150, `Overload · ${staticStacks} Static!`, '#a5f3fc');
+        }
         burst(state, enemy.x, groundY(enemy.lane) - 65, '#a5f3fc', 34, 250);
         shout('Tempest Fang Overdrive!', '#a5f3fc');
         state.shake = Math.max(state.shake, 18);
@@ -6226,6 +6360,8 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
         (heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage)
         * dojoHeroDifficultyOf(state).dmgMult,
       )));
+      if (heroId === 'ren') applyPlayerIgnite(state, 4.5, 1, true);
+      else applyPlayerStatic(state, 2);
     }
     burst(state, enemy.x, groundY(enemy.lane) - 45, hero.color, 2, 90);
     return;

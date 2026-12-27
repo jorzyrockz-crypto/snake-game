@@ -375,17 +375,114 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       st.player.cloneHexStacks = 2;
       st.player.cloneHexTimer = 4;
       st.player.webSnareTimer = 2; // clone chill/root/snare debuffs share the Ward cleanse
+      st.player.cloneIgniteStacks = 2; st.player.cloneIgniteTimer = 4;
+      st.player.cloneStaticStacks = 3; st.player.cloneStaticTimer = 6;
+      st.player.cloneThreadStacks = 2; st.player.cloneThreadTimer = 5;
+      st.player.cloneEarthMarkTimer = 2;
+      st.player.cloneStunTimer = 1;
       expect(startSkill(st, 'faerieWard')).toBe(true);
       step(st, 1.2);
       expect(st.player.cloneHexStacks ?? 0).toBe(0);
       expect(clone.cloneHexStacks ?? 0).toBe(0);
       expect(st.player.webSnareTimer ?? 0).toBe(0);
+      expect(st.player.cloneIgniteStacks ?? 0).toBe(0); // PvP v4: every clone mark purifies too
+      expect(st.player.cloneStaticStacks ?? 0).toBe(0);
+      expect(st.player.cloneThreadStacks ?? 0).toBe(0);
+      expect(st.player.cloneEarthMarkTimer ?? 0).toBe(0);
+      expect(st.player.cloneStunTimer ?? 0).toBe(0);
     }
     // Hana Thousand-Petal Eclipse (94) + self-heal.
     {
       const { st, clone, hp } = ultCase('hana', (s) => s.player.x + 300, 0.2);
       expect(st.player.hp).toBe(hp - 94);
       expect(clone.hp).toBe(clone.maxHp);
+    }
+  });
+
+  it('clone marks land on the PLAYER (PvP v4): Ignite, Static, Threads, Earth Mark', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+    const makeClone = (playerChar: CharacterId, cloneHero: CharacterId) => {
+      const st = createGameState(playerChar, 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      dojoSummonHero(st, cloneHero);
+      const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
+      clone.cloneSkillCds = Object.fromEntries(HERO_SKILL_IDS[cloneHero].map((sk) => [sk, 99]));
+      clone.cloneUltCd = 99;
+      return { st, clone };
+    };
+
+    // Ren: basics ignite the player; the burn keeps ticking after he leaves.
+    {
+      const { st, clone } = makeClone('zeko', 'ren');
+      clone.x = st.player.x + 60; clone.lane = st.player.lane;
+      step(st, 1.5);
+      expect(st.player.cloneIgniteStacks ?? 0).toBeGreaterThanOrEqual(1);
+      expect(st.player.cloneIgniteTimer ?? 0).toBeGreaterThan(0);
+      st.enemies = []; // attacker gone — only the burn remains
+      const hp = st.player.hp;
+      step(st, 2);
+      expect(st.player.hp).toBeLessThan(hp);
+    }
+
+    // Ren: Dragon's Breath detonates Ignite for +10/stack and spends it.
+    {
+      const { st, clone } = makeClone('zeko', 'ren');
+      clone.x = st.player.x + 260; clone.lane = st.player.lane;
+      clone.cloneSkillCds = { blazingLunge: 99, flameWheel: 99, dragonsBreath: 0 };
+      st.player.cloneIgniteStacks = 2;
+      st.player.cloneIgniteTimer = 4;
+      st.player.cloneIgniteTickAcc = -1; // fresh application: burn tick hasn't fired yet
+      step(st, 2.4);
+      expect(st.player.cloneIgniteStacks ?? 0).toBe(0);
+      expect(st.player.hp).toBeLessThanOrEqual(105 - 32); // 12 base + 2x10 detonation
+    }
+
+    // Zeko: basics bank Static; Tempest Fang detonates it (+12/stack) into Overload stun.
+    {
+      const { st, clone } = makeClone('theo', 'zeko');
+      clone.x = st.player.x - 200; clone.lane = st.player.lane;
+      clone.cloneUltCd = 0;
+      st.player.cloneStaticStacks = 4;
+      st.player.cloneStaticTimer = 6;
+      step(st, 0.2);
+      expect(st.player.hp).toBe(135 - 112); // 64 cleave + 4x12 detonation
+      expect(st.player.cloneStaticStacks ?? 0).toBe(0);
+      expect(st.player.cloneStunTimer ?? 0).toBeGreaterThan(0);
+    }
+    {
+      const { st, clone } = makeClone('zeko', 'zeko');
+      clone.x = st.player.x + 60; clone.lane = st.player.lane;
+      step(st, 1.5);
+      expect(st.player.cloneStaticStacks ?? 0).toBeGreaterThanOrEqual(1);
+    }
+
+    // Lumi: arrows plant Threads on the player; her Barrage detonation harvests them (+5/stack).
+    {
+      const { st, clone } = makeClone('zeko', 'lumi');
+      clone.x = st.player.x + 600; clone.lane = st.player.lane;
+      step(st, 3.5);
+      expect(st.player.cloneThreadStacks ?? 0).toBeGreaterThanOrEqual(1);
+    }
+    {
+      const { st, clone } = makeClone('zeko', 'lumi');
+      clone.x = st.player.x + 400; clone.lane = st.player.lane;
+      clone.cloneSkillCds = { spiritBloomBarrage: 0, spiritLattice: 99, faerieWard: 99 };
+      st.player.cloneThreadStacks = 2;
+      st.player.cloneThreadTimer = 5;
+      // Poll until the detonation spends the preset threads (clone arrows may replant after).
+      for (let i = 0; i < 44 && (st.player.cloneThreadStacks ?? 0) > 0; i++) step(st, 0.05);
+      expect(st.player.cloneThreadStacks ?? 0).toBe(0);
+    }
+
+    // Theo: basics plant Earth Mark on the player (next strike cashes the Pebble bonus).
+    {
+      const { st, clone } = makeClone('zeko', 'theo');
+      clone.x = st.player.x + 60; clone.lane = st.player.lane;
+      step(st, 1.5);
+      expect(st.player.cloneEarthMarkTimer ?? 0).toBeGreaterThan(0);
+      expect(st.player.hp).toBeLessThan(105);
     }
   });
 

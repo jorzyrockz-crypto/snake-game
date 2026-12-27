@@ -3872,51 +3872,104 @@ function drawArachnidPhaseAura(ctx: CanvasRenderingContext2D, size: number, elap
 
 /** Faint sticky silk strands clinging to the hunter's boots while snared by Shadow-Silk. */
 /**
- * Dojo PvP prep: the Hex a Vexa clone has banked on the PLAYER, drawn as violet
- * diamond pips above the hero's head (mirroring Lumi's flower marker on demons)
- * so the Phantom Eclipse setup is readable — 3 lit pips means full detonation.
+ * Dojo PvP prep: marks hero clones have left on the PLAYER, stacked as glowing
+ * pip rows above the hero's head (mirroring the demon-side status markers) so
+ * every setup is readable before it detonates — top to bottom: Theo-clone
+ * Earth Mark, Ren-clone Ignite, Lumi-clone Threads, Zeko-clone Static, and
+ * Vexa-clone Hex (with its HEXED tag). Row slots are fixed so rows never collide.
  */
-function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const stacks = state.player.cloneHexStacks ?? 0;
-  if (stacks <= 0) return;
+function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState, dy: number, stacks: number, max: number, lit: string, dim: string, pulseFast = false): void {
   const player = state.player;
-  const x = player.x;
-  const y = groundY(player.lane) - player.jump - 132;
-  const maxed = stacks >= 3;
-  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 10 : 6)) * (maxed ? 0.22 : 0.12);
+  const y = groundY(player.lane) - player.jump + dy;
+  const pulse = 1 + Math.sin(state.elapsed * (pulseFast ? 10 : 6)) * 0.15;
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(player.x, y);
   ctx.scale(pulse, pulse);
-  ctx.strokeStyle = '#c084fc';
-  ctx.shadowColor = '#a855f7';
-  ctx.shadowBlur = maxed ? 14 : 9;
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i < 3; i += 1) {
-    const lit = i < stacks;
-    const px = (i - 1) * 15;
-    ctx.fillStyle = lit ? '#c084fc' : 'rgba(192,132,252,.16)';
+  ctx.strokeStyle = lit;
+  ctx.shadowColor = lit;
+  ctx.shadowBlur = 8;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < max; i += 1) {
+    const px = (i - (max - 1) / 2) * 13;
+    ctx.fillStyle = i < stacks ? lit : dim;
     ctx.beginPath();
-    ctx.moveTo(px, -6);
-    ctx.lineTo(px + 5, 0);
-    ctx.lineTo(px, 6);
+    ctx.moveTo(px, -5);
+    ctx.lineTo(px + 4.5, 0);
+    ctx.lineTo(px, 5);
     ctx.lineTo(px - 5, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
-  if (maxed) {
-    ctx.globalAlpha = 0.4 + 0.25 * Math.sin(state.elapsed * 10);
-    ctx.beginPath();
-    ctx.arc(0, 0, 17, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-  ctx.shadowBlur = 0;
-  ctx.font = 'bold 10px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#e9d5ff';
-  ctx.fillText('HEXED', 0, 20);
   ctx.restore();
+}
+
+function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const player = state.player;
+  if ((player.cloneEarthMarkTimer ?? 0) > 0) {
+    drawPlayerCloneHex(ctx, state, -204, 1, 1, '#6ee7b7', 'rgba(110,231,183,.16)');
+  }
+  const ignite = (player.cloneIgniteTimer ?? 0) > 0 ? (player.cloneIgniteStacks ?? 0) : 0;
+  if (ignite > 0) {
+    drawPlayerCloneHex(ctx, state, -186, ignite, 3, '#fb923c', 'rgba(251,146,60,.16)', ignite >= 3);
+  }
+  const threads = (player.cloneThreadTimer ?? 0) > 0 ? (player.cloneThreadStacks ?? 0) : 0;
+  if (threads > 0) {
+    drawPlayerCloneHex(ctx, state, -168, threads, 4, '#f9a8c9', 'rgba(249,168,201,.16)', threads >= 4);
+  }
+  const staticStacks = (player.cloneStaticTimer ?? 0) > 0 ? (player.cloneStaticStacks ?? 0) : 0;
+  if (staticStacks > 0) {
+    drawPlayerCloneHex(ctx, state, -150, staticStacks, 5, '#67e8f9', 'rgba(103,232,249,.16)', staticStacks >= 5);
+  }
+  const hexStacks = player.cloneHexStacks ?? 0;
+  if (hexStacks > 0) {
+    const maxed = hexStacks >= 3;
+    const y = groundY(player.lane) - player.jump - 132;
+    const pulse = 1 + Math.sin(state.elapsed * (maxed ? 10 : 6)) * (maxed ? 0.22 : 0.12);
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(pulse, pulse);
+    ctx.strokeStyle = '#c084fc';
+    ctx.shadowColor = '#a855f7';
+    ctx.shadowBlur = maxed ? 14 : 9;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i += 1) {
+      const px = (i - 1) * 15;
+      ctx.fillStyle = i < hexStacks ? '#c084fc' : 'rgba(192,132,252,.16)';
+      ctx.beginPath();
+      ctx.moveTo(px, -6);
+      ctx.lineTo(px + 5, 0);
+      ctx.lineTo(px, 6);
+      ctx.lineTo(px - 5, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (maxed) {
+      ctx.globalAlpha = 0.4 + 0.25 * Math.sin(state.elapsed * 10);
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 10px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e9d5ff';
+    ctx.fillText('HEXED', 0, 20);
+    ctx.restore();
+  }
+  if ((player.cloneStunTimer ?? 0) > 0) {
+    const y = groundY(player.lane) - player.jump - 96;
+    ctx.save();
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#67e8f9';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#cffafe';
+    ctx.fillText('OVERLOADED!', player.x, y);
+    ctx.restore();
+  }
 }
 
 function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): void {
@@ -5274,7 +5327,7 @@ export function drawGame(
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);
-    drawPlayerCloneHex(ctx, state);
+    drawPlayerCloneMarks(ctx, state);
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
     drawHexMarks(ctx, state);
