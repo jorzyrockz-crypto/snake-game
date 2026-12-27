@@ -9,11 +9,12 @@ idle/run/attack/special contract untouched. Shipped so far:
 | Hana | `hana-states.webp` (860 KB q90) | `Gemini_Generated_Image_8a4621e4a1396e1a hero 7 sheet 2.png` | 14px gap (base-sheet median 14) |
 | Vexa | `vexa-states.webp` (556 KB q90) | `Gemini_Generated_Image_e0b457f24c90e825 vexa sheet 2.png` | 27px gap (base-sheet median 27, its widest spread) |
 | Theo | `theo-states.webp` (601 KB q90) | `Gemini_Generated_Image_8605d80eb62e389b theo sheet 2.png` | 12px gap (base-sheet median 12, the roster's tightest) |
+| Zeko | `zeko-states.webp` (799 KB q90) | `Gemini_Generated_Image_5f0583111c4f1611 zeko.png` | 16px gap (base-sheet median 16) |
 
 Artifacts: `lumi-states-qc.png` (cells with baselines), `lumi-states-preview.gif` (rows
 animating at game scale), `lumi-states-ingame.png` and `hana-states-ingame.png` (shipped
 atlases on the lane line at game scale — `lumi-states-ingame.png`, `hana-states-ingame.png`,
-`vexa-states-ingame.png`, `theo-states-ingame.png`).
+`vexa-states-ingame.png`, `theo-states-ingame.png`, `zeko-states-ingame.png`).
 
 ## Rows, as authored
 
@@ -24,8 +25,8 @@ atlases on the lane line at game scale — `lumi-states-ingame.png`, `hana-state
 | 2 | **low HP / critical idle** | below 30% health and standing still | 1 ↔ 2 slow breathing loop |
 | 3 | **death** | run over and not a victory | one frame per 0.25s over a 1s hold, then the report |
 
-All four shipped sheets were authored in that row order — Lumi's is a hover/flail/critical/collapse
-row set and Hana's is standing/hit-and-thrown/kneeling/collapse. For Hana, Vexa and Theo row 0 is a standing
+All five shipped sheets were authored in that row order — Lumi's is a hover/flail/critical/collapse
+row set and Hana's is standing/hit-and-thrown/kneeling/collapse. For Hana, Vexa, Theo and Zeko row 0 is a standing
 pose rather than a real takeoff, so their jump reads as the standing pose lifted; a
 purpose-drawn jump row would fix that (the row map is per hero, so re-ordering costs nothing).
 Theo's Seismic Counter brace outranks every row through `heroPoseOverride`.

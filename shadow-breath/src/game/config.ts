@@ -254,6 +254,19 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // Counter brace still outranks all of it through heroPoseOverride.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  zeko: {
+    asset: 'zekoStates',
+    file: 'zeko-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: crackling stance, hit and thrown, winded critical idle
+    // (clutching the chest, then kneeling in his own smoke), then the fall —
+    // sword dropped, and the storm going out of him.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {

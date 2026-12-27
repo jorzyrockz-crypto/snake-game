@@ -1,7 +1,7 @@
 {
-  "version": "933795c6d215",
-  "totalFiles": 219,
-  "totalBytes": 152236849,
+  "version": "9d753e099e8a",
+  "totalFiles": 220,
+  "totalBytes": 153054547,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -218,6 +218,7 @@
     "./resources/yuki-glacial-nova-atlas-v2.webp": "11acb26661bc",
     "./resources/yuki-glacial-spire-atlas-v2.webp": "f73403b3f9e0",
     "./resources/zeko-crackling-barrage-atlas.webp": "e37bbb439f76",
+    "./resources/zeko-states.webp": "d6ed73368e48",
     "./resources/zeko-stormbell-spin-atlas.webp": "ff3439bda045",
     "./resources/zeko-tempest-fang-overdrive-atlas.webp": "2319aa5f77a8",
     "./resources/zeko-thunder-spark-spritesheet-v3.webp": "2aa0a7035cae",
