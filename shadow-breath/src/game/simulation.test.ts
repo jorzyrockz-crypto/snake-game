@@ -39,6 +39,7 @@ import { validateAtlas } from './assets';
 import {
   advanceStage,
   bossTriggerForState,
+  burst,
   createGameState,
   damageEnemy,
   hurtPlayer,
@@ -1923,5 +1924,19 @@ describe('Boss skill timing & hitbox audit fixes', () => {
     });
     step(state, 0.03);
     expect(state.bossHazards.some((h) => h.kind === 'crimsonCrossWave')).toBe(false);
+  });
+});
+
+describe('particle budget', () => {
+  it('caps particles so ult spam cannot spiral frame cost', () => {
+    const state = setup();
+    burst(state, 100, 100, '#ffffff', 1000);
+    expect(state.particles.length).toBeLessThanOrEqual(280); // MAX_PARTICLES
+    // Direct pushes that bypass burst() are trimmed each frame, oldest first.
+    for (let i = 0; i < 400; i += 1) {
+      state.particles.push({ x: 0, y: 0, vx: 0, vy: 0, life: 5, max: 5, color: '#ffffff', size: 3 });
+    }
+    step(state, 1 / 60);
+    expect(state.particles.length).toBeLessThanOrEqual(280);
   });
 });

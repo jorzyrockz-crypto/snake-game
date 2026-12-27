@@ -207,10 +207,13 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
     ctx.fill();
   }
 
-  const shade = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-  shade.addColorStop(0, 'rgba(4,9,18,.18)');
-  shade.addColorStop(0.55, 'rgba(4,9,18,.28)');
-  shade.addColorStop(1, 'rgba(4,9,18,.62)');
+  const shade = cachedGradient(ctx, 'bg-shade', () => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+    gradient.addColorStop(0, 'rgba(4,9,18,.18)');
+    gradient.addColorStop(0.55, 'rgba(4,9,18,.28)');
+    gradient.addColorStop(1, 'rgba(4,9,18,.62)');
+    return gradient;
+  });
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
   ctx.strokeStyle = 'rgba(210,230,255,.055)';
@@ -2669,8 +2672,16 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
 }
 
 function drawBossHazards(ctx: CanvasRenderingContext2D, state: GameState): void {
-  state.bossHazards.filter((hazard) => hazard.kind !== 'safeZone').forEach((hazard) => drawBossHazard(ctx, hazard));
-  state.bossHazards.filter((hazard) => hazard.kind === 'safeZone').forEach((hazard) => drawSafeZone(ctx, hazard));
+  // Two passes over the live array (no per-frame filter allocations);
+  // safe zones still render on top.
+  for (let i = 0; i < state.bossHazards.length; i += 1) {
+    const hazard = state.bossHazards[i];
+    if (hazard.kind !== 'safeZone') drawBossHazard(ctx, hazard);
+  }
+  for (let i = 0; i < state.bossHazards.length; i += 1) {
+    const hazard = state.bossHazards[i];
+    if (hazard.kind === 'safeZone') drawSafeZone(ctx, hazard);
+  }
 }
 
 function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState): void {
@@ -4423,6 +4434,58 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
+/** Soft-disc sprite per particle colour: one 32px radial disc drawn with
+ *  drawImage beats an arc+fill path per particle — path fills are
+ *  CPU-rasterized on many mobile browsers, small blits are not. */
+const particleSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function particleSprite(color: string): HTMLCanvasElement | null {
+  const cached = particleSpriteCache.get(color);
+  if (cached) return cached;
+  try {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const spriteCtx = canvas.getContext('2d');
+    if (!spriteCtx) return null;
+    const grad = spriteCtx.createRadialGradient(16, 16, 1, 16, 16, 16);
+    grad.addColorStop(0, color);
+    grad.addColorStop(0.55, color);
+    grad.addColorStop(1, 'transparent');
+    spriteCtx.fillStyle = grad;
+    spriteCtx.fillRect(0, 0, 32, 32);
+    if (particleSpriteCache.size >= 64) particleSpriteCache.clear();
+    particleSpriteCache.set(color, canvas);
+    return canvas;
+  } catch {
+    return null; // exotic canvas impls: caller falls back to arc paths
+  }
+}
+
+/** Per-context gradient cache: several gradients (backdrop shade, crit/ult
+ *  text) are recreated identically every frame. Keyed by ctx via WeakMap so
+ *  menu preview canvases never share another canvas's paint servers. */
+const gradientCaches = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function cachedGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  make: () => CanvasGradient,
+): CanvasGradient {
+  let cache = gradientCaches.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    gradientCaches.set(ctx, cache);
+  }
+  let gradient = cache.get(key);
+  if (!gradient) {
+    gradient = make();
+    cache.set(key, gradient);
+  }
+  return gradient;
+}
+
 function drawEffects(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -4432,10 +4495,17 @@ function drawEffects(
   for (let i = 0; i < state.particles.length; i += step) {
     const particle = state.particles[i];
     ctx.globalAlpha = clamp(particle.life / particle.max, 0, 1);
-    ctx.fillStyle = particle.color;
-    ctx.beginPath();
-    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-    ctx.fill();
+    const sprite = particleSprite(particle.color);
+    if (sprite) {
+      // Soft edge replaces the old hard disc, so draw slightly larger.
+      const r = particle.size * 1.35;
+      ctx.drawImage(sprite, particle.x - r, particle.y - r, r * 2, r * 2);
+    } else {
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 
@@ -4461,16 +4531,20 @@ function drawEffects(
     if (tier === 'ultimate') {
       const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
       ctx.font = '800 18px Georgia, serif';
-      const halfW = ctx.measureText(popup.text).width * 0.55 + 14;
+      const textW = ctx.measureText(popup.text).width;
+      const halfW = textW * 0.55 + 14;
       const px = clamp(popup.x, camX - viewExtraHalf() + halfW, camX - viewExtraHalf() + activeViewWidth - halfW);
       const py = clamp(popup.y, 26, GAME_HEIGHT - 22);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
 
-      const grad = ctx.createLinearGradient(-halfW * 0.8, -10, halfW * 0.8, 10);
-      grad.addColorStop(0, '#fff7d6');
-      grad.addColorStop(0.5, '#f6d58a');
-      grad.addColorStop(1, '#8de7ff');
+      const grad = cachedGradient(ctx, `ult:${Math.round(halfW / 16)}`, () => {
+        const g = ctx.createLinearGradient(-halfW * 0.8, -10, halfW * 0.8, 10);
+        g.addColorStop(0, '#fff7d6');
+        g.addColorStop(0.5, '#f6d58a');
+        g.addColorStop(1, '#8de7ff');
+        return g;
+      });
 
       // Subtle glowing halo + dark outline
       ctx.shadowColor = 'rgba(246, 213, 138, 0.72)';
@@ -4483,11 +4557,14 @@ function drawEffects(
 
       // Tapered underline glint
       ctx.shadowBlur = 0;
-      const lineW = Math.min(180, ctx.measureText(popup.text).width * 0.82);
-      const rule = ctx.createLinearGradient(-lineW / 2, 0, lineW / 2, 0);
-      rule.addColorStop(0, 'rgba(246,213,138,0)');
-      rule.addColorStop(0.5, 'rgba(141,231,255,0.9)');
-      rule.addColorStop(1, 'rgba(246,213,138,0)');
+      const lineW = Math.min(180, textW * 0.82);
+      const rule = cachedGradient(ctx, `rule:${Math.round(lineW / 16)}`, () => {
+        const g = ctx.createLinearGradient(-lineW / 2, 0, lineW / 2, 0);
+        g.addColorStop(0, 'rgba(246,213,138,0)');
+        g.addColorStop(0.5, 'rgba(141,231,255,0.9)');
+        g.addColorStop(1, 'rgba(246,213,138,0)');
+        return g;
+      });
       ctx.fillStyle = rule;
       ctx.fillRect(-lineW / 2, 11, lineW, 1.5);
     } else if (tier === 'crit') {
@@ -4501,10 +4578,13 @@ function drawEffects(
       ctx.translate(px, py);
       ctx.scale(pop, pop);
 
-      const grad = ctx.createLinearGradient(0, -11, 0, 11);
-      grad.addColorStop(0, '#fef08a');
-      grad.addColorStop(0.52, '#fb923c');
-      grad.addColorStop(1, '#f43f5e');
+      const grad = cachedGradient(ctx, 'crit', () => {
+        const g = ctx.createLinearGradient(0, -11, 0, 11);
+        g.addColorStop(0, '#fef08a');
+        g.addColorStop(0.52, '#fb923c');
+        g.addColorStop(1, '#f43f5e');
+        return g;
+      });
 
       ctx.strokeStyle = 'rgba(5, 8, 16, 0.96)';
       ctx.lineWidth = 4.5;

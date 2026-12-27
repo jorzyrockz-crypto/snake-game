@@ -640,6 +640,7 @@ export function startUltimate(state: GameState): boolean {
 
 export function burst(state: GameState, x: number, y: number, color: string, count = 8, power = 90): void {
   for (let i = 0; i < count; i += 1) {
+    if (state.particles.length >= MAX_PARTICLES) break;
     const angle = Math.random() * Math.PI * 2;
     const speed = randomBetween(power * 0.3, power);
     state.particles.push({
@@ -656,6 +657,10 @@ export function burst(state: GameState, x: number, y: number, color: string, cou
 }
 
 const MAX_POPUPS = 40;
+
+/** Hard particle ceiling: ult/AoE spam can spawn hundreds of particles in a
+ *  single frame; uncapped, draw cost spirals exactly when combat peaks. */
+const MAX_PARTICLES = 280;
 
 function classifyFloatTextTier(text: string): FloatTextTier {
   if (/crit/i.test(text)) return 'crit';
@@ -7175,13 +7180,24 @@ function updatePet(state: GameState, dt: number): void {
 }
 
 function updateEffects(state: GameState, dt: number): void {
-  state.particles.forEach((particle) => {
+  // In-place compaction (mirrors texts below) — no per-frame array allocation.
+  let particleWrite = 0;
+  for (let i = 0; i < state.particles.length; i += 1) {
+    const particle = state.particles[i];
     particle.life -= dt;
-    particle.x += particle.vx * dt;
-    particle.y += particle.vy * dt;
-    particle.vy += 100 * dt;
-  });
-  state.particles = state.particles.filter((particle) => particle.life > 0);
+    if (particle.life > 0) {
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 100 * dt;
+      state.particles[particleWrite] = particle;
+      particleWrite += 1;
+    }
+  }
+  state.particles.length = particleWrite;
+  // Hard cap for direct pushes that bypass burst(): drop the oldest first.
+  if (state.particles.length > MAX_PARTICLES) {
+    state.particles.splice(0, state.particles.length - MAX_PARTICLES);
+  }
   let writeIdx = 0;
   for (let i = 0; i < state.texts.length; i += 1) {
     const text = state.texts[i];
