@@ -308,4 +308,15 @@ describe('webP encoding budget', () => {
       .filter((entry) => String.fromCharCode(...readFileSync(join(dir, entry)).subarray(12, 16)) === 'VP8L');
     expect(lossless).toEqual([]);
   });
+
+  // >3MB catches monster encodes (the pre-optimization boss atlases were
+  // 3.7-4.4MB); dense FX atlases like Kitsune Requiem legitimately sit at
+  // ~2.7MB even when efficiently encoded.
+  it('ships no monster WebPs (>3MB) — run `npm run optimize:assets` after adding art', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../../public/resources');
+    const oversized = readdirSync(dir, { recursive: true })
+      .filter((entry) => entry.endsWith('.webp') && !entry.endsWith('-mobile.webp'))
+      .filter((entry) => readFileSync(join(dir, entry)).length > 3_000_000);
+    expect(oversized).toEqual([]);
+  });
 });
