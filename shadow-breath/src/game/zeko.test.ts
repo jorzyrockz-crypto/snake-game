@@ -179,6 +179,21 @@ describe('Zeko lightning skill kit', () => {
     expect(enemy.slow).toBeGreaterThan(0);
   });
 
+  it('keeps the backward barrage arc on the back side instead of returning across Zeko', () => {
+    const state = setup();
+    const front = addEnemy(state, 1000, 400);
+    const behind = addEnemy(state, 1000, 180);
+    expect(startSkill(state, 'cracklingBarrage')).toBe(true);
+    step(state, 0.8);
+    const backward = state.effects.find(
+      (effect) => effect.kind === 'cracklingBarrage' && effect.facing === -state.player.facing,
+    );
+    expect(backward).toBeDefined();
+    expect(backward!.hits).toContain(behind.id);
+    expect(backward!.hits).not.toContain(front.id);
+    expect(backward!.x).toBeLessThan(state.player.x);
+  });
+
   it('detonates Static with a heavy finisher, stuns, and arcs to only two nearby enemies', () => {
     const state = setup();
     const source = addEnemy(state, 1000, 400);

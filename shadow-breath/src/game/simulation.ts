@@ -1991,8 +1991,13 @@ function updateSkills(state: GameState, dt: number): void {
       effect.x += effect.facing * 360 * dt;
       effect.pulse -= dt;
       if (effect.pulse <= 0 && effect.hits.length < 4) {
+        // Each arc stays on its own side of Zeko: it only chains to demons
+        // on its hemisphere, and its facing never flips on a hit. Without
+        // this, the backward arc would latch onto a demon in front, snap
+        // back across Zeko, and keep traveling the wrong way.
         const target = state.enemies
           .filter((enemy) => !enemy.dead && !effect.hits.includes(enemy.id)
+            && (enemy.x - state.player.x) * effect.facing >= 0
             && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 190)
           .sort((a, b) => Math.hypot(a.x - effect.x, (a.lane - effect.lane) * 85)
             - Math.hypot(b.x - effect.x, (b.lane - effect.lane) * 85))[0];
@@ -2006,7 +2011,6 @@ function updateSkills(state: GameState, dt: number): void {
           }
           effect.x = target.x;
           effect.lane = target.lane;
-          effect.facing = direction;
           effect.pulse = 0.14;
           burst(state, target.x, groundY(target.lane) - 55, '#67e8f9', 10, 140);
           if (effect.hits.length >= 4) effect.duration = Math.min(effect.duration, effect.time + 0.12);

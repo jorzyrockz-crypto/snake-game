@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#cb795f7",
+    "version": "#328857a",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Desktop chevron buttons for the Hero…",
+    "title": "Crackling Barrage arcs both directions…",
     "highlights": [
+      "Crackling Barrage arcs both directions (all-around strikes, same total damage)",
       "Desktop chevron buttons for the Hero Updates horizontal stack",
       "Hero Updates: icon beside hero's head, borderless under-feet card with horizontal snap stack",
-      "Regenerate What's New entries for latest commits",
-      "Scope Hero Updates panel to the selected hero only"
+      "Regenerate What's New entries for latest commits"
     ]
   },
   {
