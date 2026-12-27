@@ -2595,6 +2595,20 @@ function updateSkills(state: GameState, dt: number): void {
         const heal = Math.round(state.player.maxHp * FAERIE_WARD.healPct);
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
+        // The fairy-elf's sanctuary purifies: casting Faerie Ward shakes off a
+        // Vexa clone's Hex brand (and drains the stacks she banked for Eclipse).
+        if ((state.player.cloneHexStacks ?? 0) > 0) {
+          state.player.cloneHexStacks = 0;
+          state.player.cloneHexTimer = 0;
+          state.enemies.forEach((enemy) => {
+            if (enemy.heroId === 'vexa') {
+              enemy.cloneHexStacks = 0;
+              enemy.cloneHexTimer = 0;
+            }
+          });
+          floatText(state, effect.x, groundY(effect.lane) - 185, 'Hex cleansed!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 80, '#c084fc', 14, 170);
+        }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;

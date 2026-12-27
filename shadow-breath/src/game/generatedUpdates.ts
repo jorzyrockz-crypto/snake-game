@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4394d11",
+    "version": "#f67dd05",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "PvP prep v3: Dojo clones cast their full…",
+    "title": "Dojo PvP: show Vexa clone Hex stacks on the…",
     "highlights": [
+      "Dojo PvP: show Vexa clone Hex stacks on the player (violet pips above hero)",
       "PvP prep v3: Dojo clones cast their full kits + Shadow Burst ultimates",
       "Dojo PvP tuning: pick which hero to summon + Easy/Normal/Hard clone difficulty",
-      "PvP prep v2: summoned heroes fight as actual heroes (real basics + signature skill)",
-      "Hero ages established from portraits (elves Lumi 140 / Hana 110) + shown in dossier"
+      "PvP prep v2: summoned heroes fight as actual heroes (real basics + signature skill)"
     ]
   },
   {

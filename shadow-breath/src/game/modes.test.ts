@@ -14,6 +14,7 @@ import {
   hurtLantern,
   hurtPlayer,
   spawnEnemy,
+  startSkill,
   updateGame,
 } from './simulation';
 import type { CharacterId, InputState } from './types';
@@ -363,6 +364,20 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       expect(st.player.hp).toBe(hp - 49);
       expect(clone.cloneHexStacks).toBe(0);
       expect(st.player.cloneHexStacks ?? 0).toBe(0); // brand spent with the detonation
+    }
+    // Lumi's Faerie Ward cleanses the brand — the elf shakes off the hex.
+    {
+      const st = createGameState('lumi', 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      dojoSummonHero(st, 'vexa');
+      const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
+      clone.cloneHexStacks = 2;
+      st.player.cloneHexStacks = 2;
+      st.player.cloneHexTimer = 4;
+      expect(startSkill(st, 'faerieWard')).toBe(true);
+      step(st, 1.2);
+      expect(st.player.cloneHexStacks ?? 0).toBe(0);
+      expect(clone.cloneHexStacks ?? 0).toBe(0);
     }
     // Hana Thousand-Petal Eclipse (94) + self-heal.
     {
