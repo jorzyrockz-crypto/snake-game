@@ -84,6 +84,7 @@ describe('Lumi roster, sheets and figures', () => {
   it('registers the new kit, the four skill atlases and the Spirit Arrow sheet', () => {
     expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana']);
     expect(CHARACTERS.lumi.hp).toBeLessThan(CHARACTERS.zeko.hp);
+    expect(CHARACTERS.lumi.damage).toBe(20); // SB_B10 balance pass
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
     expect(HERO_SKILL_IDS.lumi).toEqual(['spiritBloomBarrage', 'spiritLattice', 'faerieWard']);
     expect(ATLASES.lumi).toMatchObject({
@@ -113,7 +114,7 @@ describe('Lumi roster, sheets and figures', () => {
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowHit).toMatchObject({ first: 8, last: 11, fps: 14 });
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowFade).toMatchObject({ first: 12, last: 15, fps: 14 });
     // Damage framing from the spec sheet.
-    expect(SPIRIT_ARROW.damage).toBe(11);
+    expect(SPIRIT_ARROW.damage).toBe(14); // SB_B10: 11 -> 14 (damage 16 -> 20)
     expect(SPIRIT_ARROW.cooldown).toBe(0.42);
     // 30 + 640 x 0.62 + 82 puts the arrow's reach inside the 480-520px band.
     const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;

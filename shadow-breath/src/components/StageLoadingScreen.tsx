@@ -60,7 +60,12 @@ const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
 };
 
 const MIN_DISPLAY_MS = 1100;
-const MAX_DISPLAY_MS = 3800;
+/**
+ * Absolute safety ceiling ONLY — normal entry waits for art `ready`.
+ * The old 3.8s hard cap force-entered chapters before cold-cache atlases
+ * had downloaded, leaving enemies as fallback slabs for the whole fight.
+ */
+const MAX_DISPLAY_MS = 30_000;
 const AUTO_ENTER_MS = 720;
 
 interface StageLoadingScreenProps {

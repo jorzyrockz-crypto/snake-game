@@ -208,12 +208,18 @@ export function BattleScreen({
   useEffect(() => {
     const previous = prevStageRef.current;
     prevStageRef.current = snapshot.stage;
+    if (mode === 'story' && snapshot.stage !== previous) {
+      // Self-heal: if any of this stage's art failed/timed out during the
+      // loading screen (cold mobile cache), re-ensure it now so fallback
+      // slabs pop into real sprites instead of lasting all chapter.
+      void assets.ensureDecoded(stageDecodeEntries(snapshot.stage, mode));
+    }
     if (mode === 'story' && snapshot.stage > previous && !result && !pendingRef.current) {
       pendingRef.current = true;
       setPendingStage(snapshot.stage);
       runtimeRef.current?.setPaused(true);
     }
-  }, [mode, snapshot.stage, result]);
+  }, [assets, mode, snapshot.stage, result]);
 
   // Prefetch (decode) the next stage's art while this stage's boss is alive,
   // so the transition screen is usually ready the moment the boss falls.
@@ -224,7 +230,13 @@ export function BattleScreen({
       prefetchedStageRef.current = snapshot.stage;
       // On constrained Android/mobile devices, skip eager next-stage prefetch and evict old chapters
       if (isLowMemoryDevice()) {
-        if (mode === 'story') assets.releaseOtherStages(snapshot.stage);
+        if (mode === 'story') {
+          assets.releaseOtherStages(snapshot.stage);
+          // No decoded-RAM prefetch on mobile — but DO warm the next stage's
+          // bytes into the persistent SW cache during this boss fight so the
+          // chapter transition is instant (the "background download").
+          void assets.warmStageDisk(snapshot.stage + 1);
+        }
         return;
       }
       const entries = stageDecodeEntries(snapshot.stage + 1);
