@@ -113,12 +113,22 @@ export function StageSelectorPanel({
   const nextDiffId: DifficultyId | null = difficulty === 'easy' ? 'normal' : difficulty === 'normal' ? 'hell' : null;
   const nextUnlocked = nextDiffId ? isDifficultyUnlocked(chapterStars, nextDiffId) : true;
 
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // On open, bring the selected chapter into view (on the mobile rail it may
+  // start off-screen to the right; on desktop this is a no-op).
+  useEffect(() => {
+    panelRef.current
+      ?.querySelector('.stage-card.is-selected')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, []);
+
   const activeContent = stageContentFor(selectedChapter);
   const activePlan = wavePlanFor('story', selectedChapter, difficulty);
   const activeFoes = totalPreBossKills(activePlan);
 
   return (
-    <div className="stage-selector-panel spotlight-dossier-stage" role="region" aria-label="Story chapter selector">
+    <div ref={panelRef} className="stage-selector-panel spotlight-dossier-stage" role="region" aria-label="Story chapter selector">
       {/* Hairline kicker matching Hero Dossier */}
       <div className="stage-selector-kicker-row">
         <div className="spotlight-kicker stage-kicker">
