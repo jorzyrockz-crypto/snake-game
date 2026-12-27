@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
+import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
 import {
   createGameState,
   damageEnemy,
@@ -741,17 +741,17 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(state.victory).toBe(false);
   });
 
-  it('Dojo hero duel staging: fighters reset to opposite GAME CANVAS ends at any aspect', () => {
-    // Canvas extremes: inset and GAME_WIDTH - inset = 80 / 880.
+  it('Dojo hero duel staging: fighters reset to opposite WORLD BOUNDS ends at any aspect', () => {
+    // World-bounds extremes: bounds.min + inset and bounds.max - inset.
     const left = createGameState('zeko', 'training', 'normal', false, 1);
     dojoClearArena(left);
     left.player.x = 300; left.player.lane = 2; left.player.facing = -1;
     // note: no countdown cancel here — staging is part of the summon itself
     dojoSummonHero(left, 'lumi');
     const lumiClone = left.enemies.find((e) => e.heroId === 'lumi')!;
-    expect(left.player.x).toBe(DOJO_DUEL_EDGE_INSET);
+    expect(left.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
     expect(left.player.facing).toBe(1);
-    expect(lumiClone.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
+    expect(lumiClone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
     expect(lumiClone.lane).toBe(2);
     expect(left.dojoIntro).toBe(DOJO_INTRO_PAN_TIME * 2);
     expect(left.dojoCountdown).toBe(0); // count-in proper starts after the intro pan
@@ -761,22 +761,22 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     right.player.x = 700; right.player.lane = 0;
     dojoSummonHero(right, 'ren');
     const renClone = right.enemies.find((e) => e.heroId === 'ren')!;
-    expect(right.player.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
+    expect(right.player.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
     expect(right.player.facing).toBe(-1);
-    expect(renClone.x).toBe(DOJO_DUEL_EDGE_INSET);
+    expect(renClone.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
     expect(renClone.lane).toBe(0);
 
-    // Ultrawide 1440 view: staging follows the GAME CANVAS, not the screen —
-    // the same canvas extremes whatever the aspect.
+    // Ultrawide 1440 view: staging follows the WORLD BOUNDS, not the screen
+    // or the canvas — the same arena extremes whatever the aspect.
     const wide = createGameState('zeko', 'training', 'normal', false, 1);
     dojoClearArena(wide);
     wide.player.x = 300; wide.player.lane = 1;
     wide.viewWidth = 1440;
     dojoSummonHero(wide, 'yuki');
     const yukiClone = wide.enemies.find((e) => e.heroId === 'yuki')!;
-    expect(wide.player.x).toBe(DOJO_DUEL_EDGE_INSET);
-    expect(yukiClone.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
-    expect(yukiClone.x - wide.player.x).toBe(GAME_WIDTH - 2 * DOJO_DUEL_EDGE_INSET);
+    expect(wide.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+    expect(yukiClone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+    expect(yukiClone.x - wide.player.x).toBe(GAME_WIDTH + 2 * SIDE_SCROLL_PAD - 2 * DOJO_DUEL_EDGE_INSET);
   });
 
   it('Dojo count-in freezes both fighters, then FIGHT! releases play', () => {
@@ -946,7 +946,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(st.cameraX).toBeCloseTo(-320, 0); // player anchor at the 960 view
   });
 
-  it('Dojo count-in camera frames both fighters at the canvas ends at any aspect', () => {
+  it('Dojo count-in camera frames the world-bounds staging at any aspect', () => {
     for (const viewW of [960, 1440]) {
       const st = createGameState('zeko', 'training', 'normal', false, 1);
       dojoClearArena(st);
@@ -959,13 +959,14 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       st.dojoCountdown = DOJO_COUNTDOWN_TIME;
       for (let i = 0; i < 60; i++) updateGame(st, 0.05, IDLE);
       const camX = st.cameraX ?? 0;
-      // Canvas ends stay pinned whatever the view; the camera centers the
-      // canvas in the view, so the screen inset grows by half the surplus.
-      const screenInset = (viewW - GAME_WIDTH) / 2 + DOJO_DUEL_EDGE_INSET;
-      expect(st.player.x).toBe(DOJO_DUEL_EDGE_INSET);
-      expect(clone.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
-      expect(st.player.x - camX).toBeCloseTo(screenInset, 0);
-      expect(clone.x - camX).toBeCloseTo(viewW - screenInset, 0);
+      // World-bounds extremes stay pinned whatever the view; the count-in
+      // camera centers their midpoint in the actual view (at 1440 both sit
+      // exactly on the visible edges; at 960 they stand off-frame).
+      expect(st.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+      expect(clone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+      const expectedScreen: Record<number, [number, number]> = { 960: [-240, 1200], 1440: [0, 1440] };
+      expect(st.player.x - camX).toBeCloseTo(expectedScreen[viewW][0], 0);
+      expect(clone.x - camX).toBeCloseTo(expectedScreen[viewW][1], 0);
     }
   });
 

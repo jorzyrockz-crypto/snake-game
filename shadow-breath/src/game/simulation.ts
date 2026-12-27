@@ -5559,17 +5559,17 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
   // Duel staging (Street Fighter style): both fighters reset to opposite
-  // GAME CANVAS ends — the 960 logical playfield extremes (80 and 880,
-  // inset so sprites/plates stay on canvas, clamped to the active world
-  // bounds; the count-in camera frames their midpoint) —
+  // WORLD BOUNDS ends — the full roamable arena extremes (bounds.min/max
+  // inset so sprites/plates stay inside the world; the count-in camera
+  // frames their midpoint) —
   // facing each other in the player lane, frozen while the camera pans
   // across them and through the ROUND 1 → 3 → 2 → 1 count-in (see updateGame).
   const bounds = worldBoundsX(state);
   const centerX = (bounds.min + bounds.max) / 2;
-  // Max ends of the game canvas — pinned identically at every aspect
-  // ratio, never pushed out into the wider device screen.
-  const leftSpotX = clamp(DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
-  const rightSpotX = clamp(GAME_WIDTH - DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
+  // Full roamable world-bounds extremes — pinned identically at every
+  // aspect ratio, as far apart as the arena allows.
+  const leftSpotX = clamp(bounds.min + DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
+  const rightSpotX = clamp(bounds.max - DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
   const playerOnLeft = state.player.x < centerX;
   const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
   state.player.x = playerOnLeft ? leftSpotX : rightSpotX;
