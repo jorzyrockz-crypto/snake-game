@@ -1004,6 +1004,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(fxMidLife - floatFx.life).toBeGreaterThan(0.3);
     for (let i = 0; i < 24; i++) updateGame(win, 0.05, IDLE);
     expect(win.player.attack).toBeNull();
+    // The decision is final: no post-bout damage lands on the winner.
+    hurtPlayer(win, 50);
+    expect(win.player.hp).toBe(win.player.maxHp);
 
     // Player falls with the clone mid-windup: the windup plays into recover.
     const lose = createGameState('zeko', 'training', 'normal', false, 1);
@@ -1017,6 +1020,27 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(lose.dojoDuelResult).toBe('lose');
     for (let i = 0; i < 40; i++) updateGame(lose, 0.05, IDLE);
     expect(lumiClone.state).not.toBe('windup');
+    // Nor can the fallen player drag the winner down behind the overlay.
+    const cloneHpAfter = lumiClone.hp;
+    damageEnemy(lose, lumiClone, 50, 1);
+    expect(lumiClone.hp).toBe(cloneHpAfter);
+  });
+
+  it('Duel decided: in-flight skill projectiles finish their flight behind the overlay', () => {
+    const fly = createGameState('lumi', 'training', 'normal', false, 1);
+    dojoClearArena(fly);
+    dojoSummonHero(fly, 'ren');
+    fly.dojoCountdown = 0; fly.dojoIntro = 0;
+    expect(startAttack(fly, 'light')).toBe(true); // Lumi basics loose travelling spirit arrows
+    for (let i = 0; i < 40 && !fly.effects.some((e) => e.kind === 'spiritArrow' && !e.hostile); i++) updateGame(fly, 0.05, IDLE);
+    const arrow = fly.effects.find((e) => e.kind === 'spiritArrow' && !e.hostile)!;
+    const arrowX = arrow.x;
+    const ren2 = fly.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(fly, ren2, ren2.hp + 999, 1); // duel decided mid-barrage
+    expect(fly.dojoDuelResult).toBe('win');
+    for (let i = 0; i < 16; i++) updateGame(fly, 0.05, IDLE);
+    const arrowAfter = fly.effects.find((e) => e.kind === 'spiritArrow' && !e.hostile);
+    expect(arrowAfter === undefined || Math.abs(arrowAfter.x - arrowX) > 120).toBe(true);
   });
 
   it('Duel performance stats track time, damage dealt and taken to the overlay snapshot', () => {

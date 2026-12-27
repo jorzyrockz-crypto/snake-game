@@ -852,6 +852,7 @@ export function damageEnemy(
   knockback = 9,
 ): void {
   if (enemy.dead || isArachnidSubmerged(enemy)) return;
+  if (state.dojoDuelResult) return; // duel decided: skills play out visually only
   // PvP v3 clone defenses: Theo's Seismic Counter brace negates the next hit
   // and answers with a slam; his Earth-Spirit Aegis drinks damage like the
   // player's own shield pool.
@@ -2990,6 +2991,7 @@ function triggerSeismicCounter(state: GameState): void {
 }
 
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
+  if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
   if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
   // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
@@ -7384,11 +7386,13 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
 
-  // Duel decided (YOU WIN / YOU LOSE): the fight stops — but the winner's
-  // skills and lingering effects keep playing at full speed, their final
-  // swing settles into idle, and the camera settles until the player
-  // rematches (summon a hero), clears the arena, or swaps hero.
+  // Duel decided (YOU WIN / YOU LOSE): the fight stops, but its animation
+  // finishes — in-flight skills keep flying and spawning at full speed
+  // (the damage funnels above refuse post-decision hits), the winner's
+  // final swing settles into idle, and the camera settles until the
+  // player rematches (summon a hero), clears the arena, or swaps hero.
   if (state.dojoDuelResult) {
+    updateSkills(state, step);
     updateEffects(state, step);
     updateCamera(state, step);
     // The winner keeps moving: their last swing/windup plays out (visual
