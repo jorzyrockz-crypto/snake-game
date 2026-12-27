@@ -109,9 +109,9 @@ export function BattleScreen({
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
-  const [pendingStage, setPendingStage] = useState<number | null>(null);
+  const [pendingStage, setPendingStage] = useState<number | null>(initialChapter);
   const prevStageRef = useRef(initialChapter);
-  const pendingRef = useRef(false);
+  const pendingRef = useRef(true);
   const prefetchedStageRef = useRef(0);
 
   const restoreCanvasFocus = useCallback(() => {
@@ -234,25 +234,30 @@ export function BattleScreen({
   useEffect(() => {
     const onInAppBack = (event: Event) => {
       event.preventDefault();
-      if (result || pendingStage !== null) return;
+      if (result) return;
+      if (pendingStage !== null) {
+        onExit();
+        return;
+      }
       runtimeRef.current?.togglePause();
     };
     window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
-  }, [pendingStage, result]);
+  }, [onExit, pendingStage, result]);
 
-  // Stage loading screen: Story pauses between chapters with the loading
-  // card; Endless Survival transitions seamlessly inside the live arena.
+  // Stage loading screen: Story pauses between chapters and Boss Rush pauses
+  // between bosses with the loading card (which decodes the next stage's
+  // art); Endless Survival/Lantern waves transition seamlessly in-arena.
   useEffect(() => {
     const previous = prevStageRef.current;
     prevStageRef.current = snapshot.stage;
-    if (mode === 'story' && snapshot.stage !== previous) {
+    if (snapshot.stage !== previous) {
       // Self-heal: if any of this stage's art failed/timed out during the
       // loading screen (cold mobile cache), re-ensure it now so fallback
       // slabs pop into real sprites instead of lasting all chapter.
       void assets.ensureDecoded(stageDecodeEntries(snapshot.stage, mode));
     }
-    if (mode === 'story' && snapshot.stage > previous && !result && !pendingRef.current) {
+    if ((mode === 'story' || mode === 'bossRush') && snapshot.stage > previous && !result && !pendingRef.current) {
       pendingRef.current = true;
       setPendingStage(snapshot.stage);
       runtimeRef.current?.setPaused(true);
@@ -277,7 +282,7 @@ export function BattleScreen({
         }
         return;
       }
-      const entries = stageDecodeEntries(snapshot.stage + 1);
+      const entries = stageDecodeEntries(snapshot.stage + 1, mode);
       if (mode === 'survival') {
         entries.push({ key: backdropForStage(snapshot.stage + 1, 'survival').asset, weight: 40 });
       }
@@ -329,8 +334,9 @@ export function BattleScreen({
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
     recordedChapterRef.current = 0;
-    pendingRef.current = false;
-    setPendingStage(null);
+    pendingRef.current = true;
+    setPendingStage(initialChapter);
+    runtimeRef.current?.setPaused(true);
     setUnlockedDifficulty(null);
   }, [char, mode, difficulty, initialChapter]);
 
@@ -748,6 +754,7 @@ export function BattleScreen({
             touchMode={touchMode}
             ambientParticles={graphicsSettings.ambientParticles}
             onEnter={enterStage}
+            onCancel={() => onExit()}
           />
         )}
       </div>

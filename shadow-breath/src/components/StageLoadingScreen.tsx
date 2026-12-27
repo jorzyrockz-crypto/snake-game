@@ -79,6 +79,8 @@ interface StageLoadingScreenProps {
   touchMode?: boolean;
   ambientParticles?: AmbientParticlesMode;
   onEnter: () => void;
+  /** Escape / Back-to-menu affordance while loading (no dead-end waits). */
+  onCancel?: () => void;
 }
 
 function WarningGlyph() {
@@ -213,6 +215,7 @@ export function StageLoadingScreen({
   touchMode = false,
   ambientParticles = 'full',
   onEnter,
+  onCancel,
 }: StageLoadingScreenProps) {
   const definition = stageContentFor(stage);
   const backdrop = backdropForStage(stage, mode);
@@ -285,6 +288,7 @@ export function StageLoadingScreen({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
+        onCancel?.();
         return;
       }
       if (event.key === 'Enter' && canEnterRef.current) {
@@ -295,15 +299,23 @@ export function StageLoadingScreen({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [enter]);
+  }, [enter, onCancel]);
 
-  const progress = ready
+  const rawProgress = ready
     ? Math.min(100, 90 + (Math.max(0, elapsed - (readyAtRef.current ?? elapsed)) / 260) * 10)
     : decodeProgress * 0.9;
+  // Never display 100% before entry is actually allowed (min-display hold).
+  const progress = canEnter ? 100 : Math.min(90, rawProgress);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const chapterLabel = mode === 'story'
     ? `Chapter ${ROMAN[stage - 1] ?? stage}`
-    : `Wave ${stage} · Survival`;
+    : mode === 'survival'
+      ? `Wave ${stage} · Survival`
+      : mode === 'bossRush'
+        ? `Boss Rush · ${stage}`
+        : mode === 'lanternDefense'
+          ? `Wave ${stage} · Lantern Defense`
+          : 'Training Dojo';
 
   return (
     <div
@@ -392,6 +404,19 @@ export function StageLoadingScreen({
             </div>
             <div className="sload-percent">{clamped}%</div>
           </div>
+
+          {onCancel && (
+            <button
+              type="button"
+              className="sload-cancel"
+              onClick={(event) => {
+                event.stopPropagation();
+                onCancel();
+              }}
+            >
+              ← Back to menu
+            </button>
+          )}
 
           <div className="sload-status" aria-live="polite">
             {canEnter ? (
