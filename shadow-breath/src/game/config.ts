@@ -217,6 +217,18 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     cellSize: 512,
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  hana: {
+    asset: 'hanaStates',
+    file: 'hana-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Same authored order as Lumi: standing/air, hit and thrown back, kneeling
+    // critical idle, then the collapse and the petals leaving.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {

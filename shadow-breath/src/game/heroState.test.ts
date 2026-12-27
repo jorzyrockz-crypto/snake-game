@@ -101,22 +101,29 @@ describe('hero pose overrides', () => {
 });
 
 describe('state sheet wiring', () => {
-  it('registers Lumi only, with rows as the artist authored them', () => {
-    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi']);
-    const meta = STATE_ATLASES.lumi!;
-    expect(meta.rowMap).toEqual({ air: 0, knock: 1, lowHp: 2, death: 3 });
-    // The base sheet is untouched: still a 4×4 idle/run/attack/special atlas.
-    expect(ATLASES.lumi.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
-    expect(ATLASES.lumi.file).toBe('lumi-spirit-weaver-spritesheet-v2.webp');
+  it('registers a sheet for the drawn heroes and none for the rest', () => {
+    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana']);
+    // Heroes without art must stay absent so the renderer keeps the base sheet.
+    expect(STATE_ATLASES.yuki).toBeUndefined();
+    expect(STATE_ATLASES.zeko).toBeUndefined();
   });
 
-  it('ships the atlas file at the declared size', () => {
-    const meta = STATE_ATLASES.lumi!;
-    expect(meta.width).toBe(2048);
-    expect(meta.height).toBe(2048);
-    expect(meta.cellSize * meta.columns).toBe(meta.width);
-    expect(meta.cellSize * meta.rows).toBe(meta.height);
-    expect(existsSync(`public/resources/${meta.file}`)).toBe(true);
+  it('keeps every state sheet well-formed and its base contract untouched', () => {
+    for (const [hero, meta] of Object.entries(STATE_ATLASES)) {
+      expect(meta).toBeDefined();
+      const sheet = meta!;
+      expect(sheet.rowMap).toEqual({ air: 0, knock: 1, lowHp: 2, death: 3 });
+      expect(sheet.width).toBe(2048);
+      expect(sheet.height).toBe(2048);
+      expect(sheet.cellSize * sheet.columns).toBe(sheet.width);
+      expect(sheet.cellSize * sheet.rows).toBe(sheet.height);
+      expect(existsSync(`public/resources/${sheet.file}`)).toBe(true);
+      // The base atlas each state sheet augments is still idle/run/attack/special.
+      const base = ATLASES[hero as keyof typeof ATLASES];
+      expect(base.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+      expect(base.file).not.toBe(sheet.file);
+    }
+    expect(ATLASES.lumi.file).toBe('lumi-spirit-weaver-spritesheet-v2.webp');
   });
 
   it('gives the results overlay time to wait for the death row', () => {

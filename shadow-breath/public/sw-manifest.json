@@ -1,7 +1,7 @@
 {
-  "version": "e87f894f1c4c",
-  "totalFiles": 216,
-  "totalBytes": 150192289,
+  "version": "d9d1555ebe66",
+  "totalFiles": 217,
+  "totalBytes": 151052077,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -79,6 +79,7 @@
     "./resources/hana-skill2-starfall-ribbon.webp": "ef50d295336c",
     "./resources/hana-skill3-dreamstep-bloom.webp": "e9e924faeb4f",
     "./resources/hana-skill4-thousand-petal-eclipse.webp": "436fcafa56c9",
+    "./resources/hana-states.webp": "98f2b3643147",
     "./resources/lantern-shrine-bg-mobile.webp": "643e95289918",
     "./resources/lantern-shrine-bg.webp": "f49156fc0034",
     "./resources/lumi-celestial-soul-weaver-atlas-v3.webp": "edcb48c5fc97",

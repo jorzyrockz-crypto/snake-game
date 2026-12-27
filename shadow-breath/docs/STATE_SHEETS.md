@@ -1,11 +1,16 @@
-# Lumi state sheet — shipped
+# Hero state sheets
 
-Source: `Gemini_Generated_Image_d44878a09692ea85.png` (2048×2048, RGBA, 4×4 grid of 512px
-cells). Shipped as `public/resources/lumi-states.webp` (810 KB, q90), a **second atlas** —
-the base hero sheet keeps its idle/run/attack/special contract untouched.
+Optional **second atlases** carrying reaction states, so the base hero sheet keeps its
+idle/run/attack/special contract untouched. Shipped so far:
+
+| Hero | Atlas | Source | Baseline used |
+| --- | --- | --- | --- |
+| Lumi | `lumi-states.webp` (810 KB q90) | `Gemini_Generated_Image_d44878a09692ea85.png` | 18–21px gap (base-sheet median 20) |
+| Hana | `hana-states.webp` (860 KB q90) | `Gemini_Generated_Image_8a4621e4a1396e1a hero 7 sheet 2.png` | 14px gap (base-sheet median 14) |
 
 Artifacts: `lumi-states-qc.png` (cells with baselines), `lumi-states-preview.gif` (rows
-animating at game scale), `lumi-states-ingame.png` (shipped atlas on the lane line).
+animating at game scale), `lumi-states-ingame.png` and `hana-states-ingame.png` (shipped
+atlases on the lane line at game scale).
 
 ## Rows, as authored
 
@@ -15,6 +20,11 @@ animating at game scale), `lumi-states-ingame.png` (shipped atlas on the lane li
 | 1 | **knockback** (knocked down) | `hurtT`, a 0.45s clock only real damage sets | 0 → 3 across the clock |
 | 2 | **low HP / critical idle** | below 30% health and standing still | 1 ↔ 2 slow breathing loop |
 | 3 | **death** | run over and not a victory | one frame per 0.25s over a 1s hold, then the report |
+
+Both shipped sheets were authored in that row order — Lumi's is a hover/flail/critical/collapse
+row set and Hana's is standing/hit-and-thrown/kneeling/collapse. Hana's row 0 is a standing
+idle rather than a real takeoff, so her jump reads as her standing pose lifted; a purpose-drawn
+jump row would fix that (the row map is per hero, so re-ordering costs nothing).
 
 `pickHeroState` (`renderer.ts`, pure and unit-tested) resolves them in this priority:
 **death → attack → knockback → jump → critical idle**.
