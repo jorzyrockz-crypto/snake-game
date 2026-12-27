@@ -33,6 +33,7 @@ import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
+  STATE_ATLASES,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
   BOSS_INTRO_ARRIVE_AT,
@@ -1414,7 +1415,51 @@ function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enem
   ctx.restore();
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+export type HeroStateSlot = 'hurt' | 'lowHp' | 'death' | 'air';
+
+/** Death hold: how long the death row plays before the results screen covers
+ *  the canvas. Kept in sync with `DEATH_ANIM_MS` in config. */
+const DEATH_FRAME_SECONDS = 0.25;
+
+/**
+ * Picks a frame from the optional state sheet (reaction poses) instead of the
+ * base atlas. Pure so the state machine can be tested without a canvas.
+ *
+ * Priority: death → attack (never interrupt a swing: its telegraph is gameplay
+ * information) → hurt flinch → low-HP idle → airborne.
+ */
+export function pickHeroState(
+  player: {
+    hp: number;
+    maxHp: number;
+    inv: number;
+    jump: number;
+    attacking: boolean;
+    over: boolean;
+    victory?: boolean;
+    elapsed: number;
+  },
+  overT = 0,
+): { slot: HeroStateSlot; frame: number } | null {
+  if (player.over) {
+    // A cleared stage ends on the victory beat, not a corpse.
+    if (player.victory) return null;
+    return { slot: 'death', frame: Math.max(0, Math.min(3, Math.floor(overT / DEATH_FRAME_SECONDS))) };
+  }
+  if (player.attacking) return null;
+  // `inv` is the 0.72s i-frame window set by every hit; its first ~0.4s reads
+  // as the flinch, the tail reads as a normal hero again.
+  if (player.inv > 0.32) return { slot: 'hurt', frame: player.inv > 0.55 ? 0 : 1 };
+  if (player.maxHp > 0 && player.hp / player.maxHp < 0.3) {
+    // Frames 1–2 (hugging the bow, teary). Frame 3 is the stunned/KO pose and
+    // would read as a stun the sim is not actually applying.
+    return { slot: 'lowHp', frame: 1 + (Math.floor(player.elapsed * 1.2) % 2) };
+  }
+  if (player.jump > 18) return { slot: 'air', frame: 2 };
+  return null;
+}
+
+function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
   const atlas = ATLASES[state.char];
@@ -1560,8 +1605,50 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     frame = 1;
   }
 
+  const stateMeta = STATE_ATLASES[state.char];
+  const statePick = stateMeta
+    ? pickHeroState(
+        {
+          hp: player.hp,
+          maxHp: player.maxHp,
+          inv: player.inv,
+          jump: player.jump,
+          attacking: Boolean(player.attack),
+          over: state.over,
+          victory: state.victory,
+          elapsed: state.elapsed,
+        },
+        overT,
+      )
+    : null;
+  const stateImage = statePick && stateMeta
+    ? usableImage(assets.get(stateMeta.asset), stateMeta.width, stateMeta.height)
+    : undefined;
+
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
-  if (image) {
+  if (statePick && stateImage && stateMeta) {
+    // Reaction pose from the second sheet: same transform, scale and anchor as
+    // the base atlas (both are 512px cells normalized to one ground baseline).
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(player.facing, 1);
+    // Hurt flashes; a corpse must not.
+    if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      stateImage,
+      statePick.frame * stateMeta.cellSize,
+      stateMeta.rowMap[statePick.slot] * stateMeta.cellSize,
+      stateMeta.cellSize,
+      stateMeta.cellSize,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (image) {
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
@@ -5624,6 +5711,8 @@ export function drawGame(
   backdropParticles?: BossBackdropParticles,
   graphics: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
   viewWidth: number = GAME_WIDTH,
+  /** Seconds since the run ended, for the death row. 0 during play. */
+  overT = 0,
 ): void {
   activeViewWidth = Math.max(GAME_WIDTH, viewWidth);
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
@@ -5663,7 +5752,7 @@ export function drawGame(
     drawSkillEffects(ctx, state, assets);
     drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
-    drawPlayer(ctx, state, assets);
+    drawPlayer(ctx, state, assets, overT);
     drawPlayerWebSnare(ctx, state);
     drawPlayerCloneMarks(ctx, state);
     drawPet(ctx, state, assets);

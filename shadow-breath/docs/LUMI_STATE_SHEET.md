@@ -52,7 +52,24 @@ Row 1's and row 3's frames need per-row re-anchoring before they go in; rows 0 a
 usable as supplied. Art height at 512 is 364–489px against the current sheet's 377–473, so
 `size` does not need changing.
 
-## Code changes required (not made yet)
+## Status: shipped
+
+Implemented as an optional **second atlas** (`lumi-states.webp`, 810 KB q90) so the base sheet
+and its idle/run/attack/special contract are untouched:
+
+| Piece | Where |
+| --- | --- |
+| Atlas + row map (`hurt`/`lowHp`/`death`/`air`) | `config.ts › STATE_ATLASES`, `types.ts › StateAtlasDefinition` |
+| Loading (wave A, never blocks boot) | `assets.ts` |
+| State selection | `renderer.ts › pickHeroState` (pure, unit-tested) |
+| Death playback clock + idle after | `runtime.ts` over branch, `DEATH_ANIM_MS` |
+| Results hand-off delay (defeat only) | `BattleScreen.tsx` |
+
+Every frame was re-anchored to the base sheet's baseline (art bottom 18–21px above the cell
+edge, art centred horizontally) — see `lumi-states-ingame.png` for the shipped atlas at game
+scale on the lane line.
+
+## Code changes still open
 
 1. `assets.ts` / `config.ts`: register `lumiStates` as an optional second sheet per hero,
    loaded after the base sheet so it never delays the block.

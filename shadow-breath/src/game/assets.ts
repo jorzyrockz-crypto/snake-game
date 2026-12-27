@@ -23,6 +23,7 @@ import {
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  STATE_ATLASES,
   STORY_CHAPTERS,
   backdropForStage,
   demonPoolForStage,
@@ -230,6 +231,10 @@ export class AssetLibrary {
       register(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       register(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
     );
+    for (const atlas of Object.values(STATE_ATLASES)) {
+      if (!atlas) continue;
+      waveHeroVfx.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+    }
     for (const cfg of Object.values(PET_CONFIGS)) {
       waveHeroVfx.push(register(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
     }

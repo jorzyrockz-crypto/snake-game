@@ -1,7 +1,7 @@
 {
-  "version": "260726801050",
-  "totalFiles": 215,
-  "totalBytes": 149381873,
+  "version": "e87f894f1c4c",
+  "totalFiles": 216,
+  "totalBytes": 150192289,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -87,6 +87,7 @@
     "./resources/lumi-spirit-bloom-barrage-atlas-v3.webp": "2922b6e50ccb",
     "./resources/lumi-spirit-lattice-atlas.webp": "cdf1840addee",
     "./resources/lumi-spirit-weaver-spritesheet-v2.webp": "2808a3368fbb",
+    "./resources/lumi-states.webp": "4fa77f7ae264",
     "./resources/minion-1-acolyte-talisman-vfx-atlas.webp": "2fb926f2dd1e",
     "./resources/minion-1-shrine-acolyte-atlas.webp": "7fc72a43c0fb",
     "./resources/minion-2-ash-slave-atlas.webp": "56ed43bcfca4",

@@ -21,6 +21,7 @@ import type {
   SkillDefinition,
   SkillId,
   StageDefinition,
+  StateAtlasDefinition,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
   KitsuneBossAttackKind,
@@ -193,6 +194,27 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     ultimate: 'Thousand-Petal Eclipse (Shadow Burst)',
     description: 'A radiant sakura mage whose crystal staff weaves pulling petal snares, sweeping starlight ribbons, and an origami crane.',
     skillDescription: 'Snare · Ribbon · Bloom · Eclipse',
+  },
+};
+
+/**
+ * Second-sheet state atlases. Frames are 512px cells in a 4×4 grid, normalized
+ * to the base sheet's ground baseline (art bottom 18–21px above the cell edge,
+ * art centred) so a state swap never makes the hero hop.
+ *
+ * Lumi's rows: 0 hover + landing · 1 bow draw (C3 skid) · 2 hurt → low HP →
+ * stunned · 3 death (slump → fall → down → spirit leaving).
+ */
+export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> = {
+  lumi: {
+    asset: 'lumiStates',
+    file: 'lumi-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { hurt: 2, lowHp: 2, death: 3, air: 0 },
   },
 };
 
@@ -1565,6 +1587,9 @@ export const SAMURAI_BOSS_ATLASES: Record<SamuraiBossAttackKind, EffectAtlasDefi
 };
 
 export const HERO_RENDER_SIZE = 170;
+/** How long the death state row plays on the canvas before the results overlay
+ *  covers it. The runtime keeps painting for this long, then idles. */
+export const DEATH_ANIM_MS = 1000;
 
 /** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
 export const SAMURAI_BOSS_SIZE = 320;

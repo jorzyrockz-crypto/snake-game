@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#0a3a62a",
+    "version": "#4643a35",
     "date": "Dec 27, 2026",
-    "tag": "AUDIO",
-    "title": "Unified settings: one gear + one dialog on…",
+    "tag": "COMBAT",
+    "title": "Lumi state sheet: intake QC, game-scale…",
     "highlights": [
+      "Lumi state sheet: intake QC, game-scale preview, integration plan",
+      "Cap the canvas loop: 60fps default, 30fps battery mode, idle results screen",
       "Unified settings: one gear + one dialog on every screen",
-      "Add promo art set: key art, banner, itch cover, seven hero cards",
-      "Cut per-frame render cost and add draw/sim timing to the FPS badge",
-      "Add music provenance and repo credits (Google Flow Music / Lyria on Google AI Pro)"
+      "Add promo art set: key art, banner, itch cover, seven hero cards"
     ]
   },
   {
