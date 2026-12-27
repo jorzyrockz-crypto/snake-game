@@ -34,6 +34,7 @@ import {
   DOJO_COUNTDOWN_TIME,
   DOJO_DUEL_EDGE_INSET,
   DOJO_FIGHT_FLASH_TIME,
+  DOJO_INTRO_PAN_TIME,
   dojoCountdownPhase,
   CLONE_ULT_CD,
   FAERIE_WARD,
@@ -387,6 +388,7 @@ export function hudForState(state: GameState): HudSnapshot {
     waveGoal,
     bossSpawned: state.bossSpawned,
     dojoDuelResult: state.dojoDuelResult,
+    dojoCountdownActive: dojoCountInActive(state),
   };
 }
 
@@ -409,9 +411,9 @@ export function inputDirection(input: InputState): { x: number; y: number } {
   };
 }
 
-/** True while a Dojo hero-duel count-in freezes both fighters. */
+/** True while a Dojo hero-duel intro pan or count-in freezes both fighters. */
 function dojoCountInActive(state: GameState): boolean {
-  return (state.dojoCountdown ?? 0) > 0;
+  return (state.dojoIntro ?? 0) > 0 || (state.dojoCountdown ?? 0) > 0;
 }
 
 export function startJump(state: GameState): boolean {
@@ -5534,8 +5536,8 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   // SCREEN edges — as far apart as the current view allows (world center ±
   // viewWidth/2, inset so sprites/plates stay on screen, clamped to the
   // active world bounds; the count-in camera frames their midpoint) —
-  // facing each other in the player's lane, frozen until the ROUND 1 →
-  // 3 → 2 → 1 count-in releases (see updateGame).
+  // facing each other in the player lane, frozen while the camera pans
+  // across them and through the ROUND 1 → 3 → 2 → 1 count-in (see updateGame).
   const bounds = worldBoundsX(state);
   const centerX = (bounds.min + bounds.max) / 2;
   const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
@@ -5590,7 +5592,8 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.x = playerOnLeft ? rightSpotX : leftSpotX;
   clone.lane = state.player.lane;
   // (enemy facing is derived from relative position — spots alone stage them)
-  state.dojoCountdown = DOJO_COUNTDOWN_TIME;
+  state.dojoIntro = DOJO_INTRO_PAN_TIME * 2; // camera pans user → enemy → user first
+  state.dojoCountdown = 0; // the count-in proper starts when the pan lands back home
   state.dojoFightFlash = 0;
   state.dojoDuelResult = undefined; // new bout
   clone.hp = Math.round(hero.hp * diff.hpMult);
@@ -5639,7 +5642,8 @@ export function dojoChangeHero(state: GameState, charId: CharacterId): void {
 
 export function dojoClearArena(state: GameState): void {
   if (state.mode !== 'training') return;
-  state.dojoCountdown = 0; // clearing cancels any duel count-in
+  state.dojoIntro = 0;
+  state.dojoCountdown = 0; // clearing cancels any duel intro/count-in
   state.dojoFightFlash = 0;
   state.dojoDuelResult = undefined;
   state.enemies = [];
@@ -7275,6 +7279,37 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
 
+  // Dojo hero-duel intro pan: the camera sweeps from the player to the
+  // summoned hero and back home (two smoothstep-eased legs) while both
+  // fighters stay frozen in their staged spots; the count-in below takes
+  // over the moment the pan lands back on the player.
+  if ((state.dojoIntro ?? 0) > 0) {
+    const total = DOJO_INTRO_PAN_TIME * 2;
+    state.dojoIntro = Math.max(0, (state.dojoIntro ?? 0) - step);
+    const elapsed = total - state.dojoIntro;
+    const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+    state.banner = '';
+    state.bannerSub = '';
+    state.bannerTime = 0; // no banner fights the pan for attention
+    updateEffects(state, step * 0.7);
+    if (clone) {
+      const bounds = worldBoundsX(state);
+      const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
+      const maxCam = Math.max(bounds.min, bounds.max - viewW);
+      const anchor = (x: number) => clamp(x - viewW / 2, bounds.min, maxCam);
+      const playerCam = anchor(state.player.x);
+      const enemyCam = anchor(clone.x);
+      const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+      state.cameraX = elapsed < DOJO_INTRO_PAN_TIME
+        ? playerCam + (enemyCam - playerCam) * smooth(elapsed / DOJO_INTRO_PAN_TIME)
+        : enemyCam + (playerCam - enemyCam) * smooth((elapsed - DOJO_INTRO_PAN_TIME) / DOJO_INTRO_PAN_TIME);
+    } else {
+      updateCamera(state, step);
+    }
+    if (state.dojoIntro <= 0) state.dojoCountdown = DOJO_COUNTDOWN_TIME;
+    return;
+  }
+
   // Dojo hero-duel count-in (ROUND 1 → 3 → 2 → 1 → FIGHT!): both fighters
   // stay frozen in their staged spots while effects drift and the camera
   // frames the midpoint — mirrors the boss-intro freeze above. Player
@@ -7296,7 +7331,10 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     if (clone) {
       const bounds = worldBoundsX(state);
       const mid = (state.player.x + clone.x) / 2;
-      const target = clamp(mid - GAME_WIDTH / 2, bounds.min, Math.max(bounds.min, bounds.max - GAME_WIDTH));
+      // Frame the midpoint in the ACTUAL view (960 letterbox up to 1440
+      // ultrawide) so both fighters sit at the screen edges at any aspect.
+      const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
+      const target = clamp(mid - viewW / 2, bounds.min, Math.max(bounds.min, bounds.max - viewW));
       const current = state.cameraX ?? 0;
       state.cameraX = current + (target - current) * Math.min(1, step * 6);
     } else {

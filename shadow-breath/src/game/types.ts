@@ -665,6 +665,9 @@ export interface GameState {
   dojoHeroIndex?: number;
   /** Dojo PvP prep: sparring-clone difficulty (Easy/Normal/Hard tuning). */
   dojoHeroDifficulty?: DojoHeroDifficulty;
+  /** Dojo hero-duel intro pan: seconds left across both camera legs
+   *  (player → enemy → player) before the count-in proper starts. */
+  dojoIntro?: number;
   /** Dojo hero-duel count-in: seconds left while both fighters stay frozen
    *  (ROUND 1 → 3 → 2 → 1) after a hero opponent is summoned. */
   dojoCountdown?: number;
@@ -748,6 +751,9 @@ export interface HudSnapshot {
   bossSpawned?: boolean;
   /** Dojo duel outcome for the YOU WIN / YOU LOSE overlay (BattleScreen). */
   dojoDuelResult?: 'win' | 'lose';
+  /** True while a duel intro pan / count-in freezes the fight (BattleScreen
+   *  collapses the Dojo card on its rising edge so the pan stays clear). */
+  dojoCountdownActive?: boolean;
 }
 
 export interface RunResult {

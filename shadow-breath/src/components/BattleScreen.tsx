@@ -289,9 +289,17 @@ export function BattleScreen({
           && current.mode === nextSnapshot.mode
           && current.stage === nextSnapshot.stage
           && current.stageCleared === nextSnapshot.stageCleared
-          && current.dojoDuelResult === nextSnapshot.dojoDuelResult) return;
+          && current.dojoDuelResult === nextSnapshot.dojoDuelResult
+          && current.dojoCountdownActive === nextSnapshot.dojoCountdownActive) return;
         snapshotRef.current = nextSnapshot;
         setSnapshot(nextSnapshot);
+        // A duel intro/count-in just started: close the hero selection
+        // panels so the camera pan and the count stay unobstructed.
+        if (nextSnapshot.dojoCountdownActive && !current.dojoCountdownActive) {
+          setDojoCollapsed(true);
+          setDojoOpponentPickerOpen(false);
+          setDojoHeroPickerOpen(false);
+        }
       },
       onPause: setPaused,
       onResult: (nextResult) => {

@@ -864,11 +864,14 @@ export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
 
 /**
  * Dojo hero-duel intro (Street Fighter style): summoning a hero opponent
- * stages both fighters at opposite screen edges, frozen through
- * ROUND 1 → 3 → 2 → 1, then FIGHT! flashes as control returns.
+ * stages both fighters at opposite screen edges; the camera pans from
+ * the player to the summoned hero and back home, then both fighters stay
+ * frozen through ROUND 1 → 3 → 2 → 1, and FIGHT! flashes as control returns.
  */
 export const DOJO_COUNTDOWN_TIME = 2.8;
 export const DOJO_FIGHT_FLASH_TIME = 0.6;
+/** Seconds per leg of the duel-intro camera pan (player → enemy → player). */
+export const DOJO_INTRO_PAN_TIME = 0.8;
 /** Duel staging inset from the visible screen edges (world center ±
  *  viewWidth/2), so sprites and the enemy hero plate stay fully on screen
  *  while the fighters stand as far apart as the current view allows. */
