@@ -687,6 +687,21 @@ export function BattleScreen({
                 >
                   {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
                 </button>
+                {touchMode && (
+                  <button
+                    id="pauseMoveResizeBtn"
+                    className="pause-link is-accent"
+                    type="button"
+                    data-sfx="toggle"
+                    onClick={() => {
+                      // Ensure gameplay is strictly paused before exposing the layout editor
+                      runtimeRef.current?.setPaused(true);
+                      onEditTouchLayout();
+                    }}
+                  >
+                    ✦ Move / Resize
+                  </button>
+                )}
                 <button
                   id="pauseTouchToggleBtn"
                   className={`pause-link${touchOverlay === 'on' ? ' is-active' : ''}`}

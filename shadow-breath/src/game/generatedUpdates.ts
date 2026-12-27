@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#bdd4fe7",
+    "version": "#2ce6778",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Guarantee hero atlases in boot load: retry…",
+    "title": "Boot checklist: load everything Home paints…",
     "highlights": [
+      "Boot checklist: load everything Home paints (skill icons, hunter backdrops, splash, chapter previews) before Home",
       "Guarantee hero atlases in boot load: retry failed downloads + decode before title lifts",
       "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
-      "Title loading panel shows boot files one at a time, synced with progress bar",
-      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown"
+      "Title loading panel shows boot files one at a time, synced with progress bar"
     ]
   },
   {

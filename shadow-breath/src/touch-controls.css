@@ -603,6 +603,20 @@
   place-items: center;
 }
 
+/* Midgame (pause -> Move / Resize): #app.is-battle-full .battle-screen
+   (desktop-hud.css, specificity 1-2-0) otherwise wins over the rule above
+   and buries the modal in-flow beneath the fixed pause overlay, so the
+   editor appeared to do nothing. Re-pin it above the battle layer. */
+#app.is-battle-full .battle-screen.touch-layout-preview-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
 .touch-preview-backdrop {
   position: absolute;
   inset: 0;

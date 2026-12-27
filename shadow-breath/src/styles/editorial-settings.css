@@ -467,6 +467,11 @@
   font-weight: 800;
 }
 
+.pause-link.is-accent {
+  color: #fde68a;
+  font-weight: 800;
+}
+
 .controls-overlay-link:hover {
   color: #fff;
   border-bottom-color: #fde68a;
