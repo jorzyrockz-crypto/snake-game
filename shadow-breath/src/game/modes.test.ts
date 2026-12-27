@@ -8,6 +8,7 @@ import {
   dojoSpawnCaster,
   dojoSpawnDummy,
   dojoSpawnHero,
+  dojoChangeHero,
   hurtLantern,
   hurtPlayer,
   spawnEnemy,
@@ -117,6 +118,40 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     const story = createGameState('zeko', 'story', 'normal', false, 1);
     dojoSpawnHero(story);
     expect(story.enemies.some((e) => e.heroId)).toBe(false);
+  });
+
+  it('Training Dojo swaps the player’s hero mid-session without leaving the arena', () => {
+    const state = createGameState('lumi', 'training', 'normal', false, 1);
+    state.player.x = 333;
+    dojoSpawnDummy(state);
+    const enemiesBefore = state.enemies.length;
+
+    dojoChangeHero(state, 'zeko');
+    expect(state.char).toBe('zeko');
+    expect(state.player.maxHp).toBe(105);
+    expect(state.player.hp).toBe(105);
+    expect(state.player.speed).toBe(270);
+    expect(state.player.energy).toBe(100);
+    expect(state.player.x).toBe(333); // same spot in the arena
+    expect(state.pet).toBeNull();
+    expect(state.enemies.length).toBe(enemiesBefore); // training targets untouched
+
+    dojoChangeHero(state, 'theo');
+    expect(state.char).toBe('theo');
+    expect(state.pet?.id).toBe('pebble');
+    expect(state.player.maxHp).toBe(135); // bonded: 125 x 1.08
+
+    dojoChangeHero(state, 'vexa');
+    expect(state.pet?.id).toBe('grimm');
+    expect(state.player.speed).toBe(267); // bonded: 252 x 1.06
+
+    dojoChangeHero(state, 'vexa'); // same hero: no-op, state intact
+    expect(state.char).toBe('vexa');
+    expect(state.player.hp).toBe(state.player.maxHp);
+
+    const story = createGameState('lumi', 'story', 'normal', false, 1);
+    dojoChangeHero(story, 'zeko');
+    expect(story.char).toBe('lumi'); // training-only
   });
 
   it('Lantern Defense restores +5 HP on kills, chips on hit, and defeats at 0 HP', () => {

@@ -11,6 +11,7 @@ import {
   dojoClearArena,
   dojoSpawnBoss,
   dojoSpawnHero,
+  dojoChangeHero,
   dojoSpawnCaster,
   dojoSpawnDummy,
   finishRun,
@@ -148,6 +149,14 @@ export class GameRuntime {
     else if (action === 'clear') dojoClearArena(this.state);
     else if (action === 'energy') this.state.dojoInfiniteEnergy = !this.state.dojoInfiniteEnergy;
     else if (action === 'cooldowns') this.state.dojoFastCooldowns = !this.state.dojoFastCooldowns;
+    this.audio.click('toggle', 0.8);
+    this.callbacks.onHud(hudForState(this.state));
+  }
+
+  /** Training Dojo: swap the player's hero mid-session without leaving the arena. */
+  dojoChangeHero(charId: CharacterId): void {
+    if (this.state.mode !== 'training') return;
+    dojoChangeHero(this.state, charId);
     this.audio.click('toggle', 0.8);
     this.callbacks.onHud(hudForState(this.state));
   }

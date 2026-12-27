@@ -6,7 +6,7 @@ import type { AudioSettings } from '../game/audioSettings';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { CHARACTERS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
@@ -131,6 +131,7 @@ export function BattleScreen({
   // re-renders outside stage transitions — bump this on dojo clicks so the
   // active (gold) highlight updates immediately instead of looking dead.
   const [, setDojoTick] = useState(0);
+  const [dojoHeroPickerOpen, setDojoHeroPickerOpen] = useState(false);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -621,6 +622,68 @@ export function BattleScreen({
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              aria-label="Change hero"
+              aria-expanded={dojoHeroPickerOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDojoHeroPickerOpen((open) => !open);
+              }}
+              style={{
+                padding: '8px 10px',
+                minHeight: '38px',
+                touchAction: 'manipulation',
+                borderRadius: '8px',
+                border: dojoHeroPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: dojoHeroPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                color: dojoHeroPickerOpen ? '#fde68a' : '#f3f4f6',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Swap Hero
+            </button>
+            {dojoHeroPickerOpen && (
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
+                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
+                  const hero = CHARACTERS[id];
+                  const current = runtimeRef.current?.state.char === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={current}
+                      aria-label={`Train as ${hero.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runtimeRef.current?.dojoChangeHero(id);
+                        setDojoHeroPickerOpen(false);
+                        setDojoTick((tick) => tick + 1);
+                      }}
+                      style={{
+                        padding: '8px 10px',
+                        minHeight: '38px',
+                        touchAction: 'manipulation',
+                        borderRadius: '8px',
+                        border: current ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                        background: current ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                        color: current ? '#fde68a' : '#f3f4f6',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: current ? 'default' : 'pointer',
+                        whiteSpace: 'nowrap',
+                        opacity: current ? 0.75 : 1,
+                      }}
+                    >
+                      <span style={{ color: hero.color }}>●</span> {hero.name}{current ? ' ✓' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         {graphicsSettings.showFps && fps !== null && (

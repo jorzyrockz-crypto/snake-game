@@ -5021,6 +5021,29 @@ export function dojoSpawnHero(state: GameState): void {
   floatText(state, clone.x, groundY(clone.lane) - 110, `${hero.name} enters the Dojo`, hero.color);
 }
 
+export function dojoChangeHero(state: GameState, charId: CharacterId): void {
+  if (state.mode !== 'training') return;
+  const hero = CHARACTERS[charId];
+  if (!hero || charId === state.char) return;
+  const { x, lane, facing } = state.player;
+  const fresh = createGameState(charId, 'training', state.difficulty, false, 1);
+  state.char = charId;
+  state.player = fresh.player;
+  state.player.x = x;
+  state.player.lane = lane;
+  state.player.facing = facing;
+  state.player.energy = 100; // training lab: come ready to test the ult
+  state.pet = fresh.pet;
+  if (state.pet && fresh.pet) {
+    state.pet.x = x + (fresh.pet.x - 220);
+    state.pet.lane = lane;
+  }
+  state.decoys = [];
+  state.effects = []; // old hero's lingering skill fields go with them
+  burst(state, x, groundY(lane) - 60, hero.color, 18, 180);
+  floatText(state, x, groundY(lane) - 165, `${hero.name} takes the stage!`, hero.color);
+}
+
 export function dojoClearArena(state: GameState): void {
   if (state.mode !== 'training') return;
   state.enemies = [];

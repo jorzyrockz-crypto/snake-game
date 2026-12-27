@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c695c76",
+    "version": "#d2e2ead",
     "date": "Dec 27, 2026",
     "tag": "NEW",
-    "title": "Spirit Flower marker: seat just above the…",
+    "title": "Lumi/Zeko info refresh: flower terminology…",
     "highlights": [
+      "Lumi/Zeko info refresh: flower terminology + Lattice harvest note; Zeko aura listed in updates",
       "Spirit Flower marker: seat just above the health bar (was tangled at sprite-top height)",
       "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack",
-      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)",
-      "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)"
+      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)"
     ]
   },
   {
