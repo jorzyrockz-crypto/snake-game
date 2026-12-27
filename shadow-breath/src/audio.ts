@@ -611,6 +611,35 @@ export class AudioManager {
     this.tone(293.66, 0.55, 'sine', 0.028, 291, 0.04, true);
     this.tone(587.33, 0.42, 'triangle', 0.018, 585, 0.06, true);
   }
+
+  /** Ceremonial reveal cue when unlocking Normal (luminous gold) or Hell (crimson iron). */
+  playDifficultyUnlock(tier: 'normal' | 'hell'): void {
+    if (tier === 'hell') {
+      // Deep iron gong strike + rising ominous fifth resonance
+      this.tone(82.41, 1.45, 'sawtooth', 0.036, 76, 0, true);
+      this.tone(110, 1.55, 'triangle', 0.056, 106, 0.02, true);
+      this.tone(164.81, 1.35, 'sine', 0.044, 162, 0.06, true);
+      this.noiseBurst(0.45, 920, 1.4, 0.038, 0, 280, true);
+      window.setTimeout(() => {
+        this.tone(246.94, 1.2, 'triangle', 0.038, 249, 0, true);
+        this.tone(329.63, 1.15, 'sine', 0.03, 333, 0.05, true);
+      }, 110);
+      window.setTimeout(() => {
+        this.tone(493.88, 1.1, 'sine', 0.022, 496, 0, true);
+        this.noiseBurst(0.32, 3400, 2.2, 0.016, 0, 1800, true);
+      }, 240);
+      return;
+    }
+    // Normal: warm ascending D-major ceremonial bell swell
+    const notes = [293.66, 440, 587.33, 739.99, 880];
+    this.tone(146.83, 1.1, 'sine', 0.048, 144, 0, true);
+    this.noiseBurst(0.28, 3200, 2.4, 0.018, 0, 5800, true);
+    notes.forEach((freq, i) => {
+      window.setTimeout(() => {
+        this.tone(freq, 1.15, i < 2 ? 'triangle' : 'sine', 0.036 - i * 0.003, freq * 1.002, 0, true);
+      }, i * 75);
+    });
+  }
 }
 
 declare global {

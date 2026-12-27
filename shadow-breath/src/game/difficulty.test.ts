@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DIFFICULTY_CONFIG,
+  clearedCountFor,
   emptyChapterStars,
   isDifficultyUnlocked,
   recordChapterStars,
@@ -34,25 +35,45 @@ describe('difficulty & pre-boss wave plan', () => {
     );
   });
 
-  it('requires 3 stars on all 6 Story chapters to unlock Normal and Hell', () => {
+  it('unlocks Normal on clearing all 6 Easy chapters and Hell on 3★ in both Easy and Normal', () => {
     let map = emptyChapterStars();
     expect(isDifficultyUnlocked(map, 'easy')).toBe(true);
     expect(isDifficultyUnlocked(map, 'normal')).toBe(false);
     expect(isDifficultyUnlocked(map, 'hell')).toBe(false);
 
-    // 3★ on chapters 1–5 and 2★ on chapter 6 must keep Normal locked
-    for (let ch = 1; ch <= 5; ch += 1) map = recordChapterStars(map, 'easy', ch, 3).next;
-    map = recordChapterStars(map, 'easy', 6, 2).next;
-    expect(threeStarCountFor(map, 'easy')).toBe(5);
+    // Clearing chapters 1–5 (1★ each) keeps Normal locked
+    for (let ch = 1; ch <= 5; ch += 1) map = recordChapterStars(map, 'easy', ch, 1).next;
+    expect(clearedCountFor(map, 'easy')).toBe(5);
     expect(isDifficultyUnlocked(map, 'normal')).toBe(false);
 
-    // Reaching 3★ on chapter 6 unlocks Normal (while Hell stays locked)
-    const unlockNormal = recordChapterStars(map, 'easy', 6, 3);
+    // Clearing chapter 6 with even 1★ unlocks Normal (while Hell stays locked)
+    const unlockNormal = recordChapterStars(map, 'easy', 6, 1);
     map = unlockNormal.next;
     expect(unlockNormal.unlocked).toBe('normal');
     expect(unlockNormal.improved).toBe(true);
     expect(isDifficultyUnlocked(map, 'normal')).toBe(true);
     expect(isDifficultyUnlocked(map, 'hell')).toBe(false);
+
+    // Getting 3★ on all 6 Normal chapters still keeps Hell locked until Easy is also all 3★
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const res = recordChapterStars(map, 'normal', ch, 3);
+      expect(res.unlocked).toBeNull();
+      map = res.next;
+    }
+    expect(threeStarCountFor(map, 'normal')).toBe(6);
+    expect(threeStarCountFor(map, 'easy')).toBe(0);
+    expect(isDifficultyUnlocked(map, 'hell')).toBe(false);
+
+    // Upgrading Easy chapters 1–5 to 3★ keeps Hell locked; finishing Ch. 6 3★ unlocks Hell
+    for (let ch = 1; ch <= 5; ch += 1) {
+      const res = recordChapterStars(map, 'easy', ch, 3);
+      expect(res.unlocked).toBeNull();
+      map = res.next;
+    }
+    const unlockHell = recordChapterStars(map, 'easy', 6, 3);
+    map = unlockHell.next;
+    expect(unlockHell.unlocked).toBe('hell');
+    expect(isDifficultyUnlocked(map, 'hell')).toBe(true);
 
     // Recording a lower score later must never downgrade 3★
     const downgrade = recordChapterStars(map, 'easy', 6, 1);
@@ -60,15 +81,6 @@ describe('difficulty & pre-boss wave plan', () => {
     expect(downgrade.improved).toBe(false);
     expect(map.easy[6]).toBe(3);
     expect(isDifficultyUnlocked(map, 'normal')).toBe(true);
-
-    // 3★ on all 6 Normal chapters unlocks Hell
-    let lastUnlocked: string | null = null;
-    for (let ch = 1; ch <= 6; ch += 1) {
-      const res = recordChapterStars(map, 'normal', ch, 3);
-      map = res.next;
-      if (res.unlocked) lastUnlocked = res.unlocked;
-    }
-    expect(lastUnlocked).toBe('hell');
     expect(isDifficultyUnlocked(map, 'hell')).toBe(true);
   });
 
@@ -137,5 +149,45 @@ describe('difficulty & pre-boss wave plan', () => {
     expect(state.bossSpawned).toBe(true);
     expect(state.bossIntro).not.toBeNull();
     expect(hudForState(state).bossSpawned).toBe(true);
+  });
+
+  it('unlocks Normal and Hell exactly once whether completed via Ch. 6 or an earlier replay', () => {
+    let stars = emptyChapterStars();
+    // Complete Easy with Ch. 2 un-cleared
+    for (let ch = 1; ch <= 6; ch += 1) {
+      if (ch === 2) continue;
+      const rec = recordChapterStars(stars, 'easy', ch, 2);
+      expect(rec.unlocked).toBeNull();
+      stars = rec.next;
+    }
+    // Clearing Ch. 2 (even at 1★) triggers Normal unlock immediately
+    const unlockNormal = recordChapterStars(stars, 'easy', 2, 1);
+    expect(unlockNormal.unlocked).toBe('normal');
+    stars = unlockNormal.next;
+    // Replaying Easy Ch. 6 after unlock does not re-trigger Normal
+    expect(recordChapterStars(stars, 'easy', 6, 3).unlocked).toBeNull();
+
+    // Finish Easy 3★ on all 6 chapters (still no Hell yet until Normal is also all 3★)
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const rec = recordChapterStars(stars, 'easy', ch, 3);
+      expect(rec.unlocked).toBeNull();
+      stars = rec.next;
+    }
+    // Complete Normal with Ch. 6 earning the final 3rd star -> unlocks Hell
+    for (let ch = 1; ch <= 5; ch += 1) {
+      const rec = recordChapterStars(stars, 'normal', ch, 3);
+      expect(rec.unlocked).toBeNull();
+      stars = rec.next;
+    }
+    const unlockHell = recordChapterStars(stars, 'normal', 6, 3);
+    expect(unlockHell.unlocked).toBe('hell');
+    stars = unlockHell.next;
+
+    // Completing Hell returns null (no tier beyond Hell)
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const rec = recordChapterStars(stars, 'hell', ch, 3);
+      expect(rec.unlocked).toBeNull();
+      stars = rec.next;
+    }
   });
 });

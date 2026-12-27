@@ -4,6 +4,7 @@ import { BOSS_ATLASES, STORY_CHAPTERS, backdropForStage, stageContentFor } from 
 import {
   DIFFICULTY_CONFIG,
   DIFFICULTY_ORDER,
+  clearedCountFor,
   isChapterUnlocked,
   isDifficultyUnlocked,
   threeStarCountFor,
@@ -109,9 +110,14 @@ export function StageSelectorPanel({
 }: StageSelectorPanelProps) {
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
   const totalStars = totalStarsFor(chapterStars, difficulty);
+  const clearedCount = clearedCountFor(chapterStars, difficulty);
   const threeStarCount = threeStarCountFor(chapterStars, difficulty);
+  const easyThreeStarCount = threeStarCountFor(chapterStars, 'easy');
+  const normalThreeStarCount = threeStarCountFor(chapterStars, 'normal');
   const nextDiffId: DifficultyId | null = difficulty === 'easy' ? 'normal' : difficulty === 'normal' ? 'hell' : null;
   const nextUnlocked = nextDiffId ? isDifficultyUnlocked(chapterStars, nextDiffId) : true;
+  const nextReqCurrent = nextDiffId === 'normal' ? clearedCount : easyThreeStarCount + normalThreeStarCount;
+  const nextReqTotal = nextDiffId === 'normal' ? STORY_CHAPTERS : STORY_CHAPTERS * 2;
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -158,11 +164,15 @@ export function StageSelectorPanel({
           const cfg = DIFFICULTY_CONFIG[diffId];
           const unlocked = isDifficultyUnlocked(chapterStars, diffId);
           const active = difficulty === diffId;
-          const reqTier = cfg.requires;
-          const reqStars = reqTier ? threeStarCountFor(chapterStars, reqTier) : STORY_CHAPTERS;
+          const reqCurrent = diffId === 'normal'
+            ? clearedCountFor(chapterStars, 'easy')
+            : diffId === 'hell'
+              ? easyThreeStarCount + normalThreeStarCount
+              : STORY_CHAPTERS;
+          const reqTotal = diffId === 'hell' ? STORY_CHAPTERS * 2 : STORY_CHAPTERS;
           const tip = unlocked
             ? `${cfg.label} · HP ${Math.round(cfg.enemyHpMul * 100)}% · DMG ${Math.round(cfg.enemyDmgMul * 100)}%`
-            : `${cfg.unlockHint} (${reqStars}/${STORY_CHAPTERS} ★★★)`;
+            : `${cfg.unlockHint} (${reqCurrent}/${reqTotal}${diffId === 'hell' ? ' ★★★' : ' cleared'})`;
           return (
             <button
               key={diffId}
@@ -179,7 +189,7 @@ export function StageSelectorPanel({
               {!unlocked && <LockGlyph className="stage-diff-lock-svg" />}
               <span>{cfg.label}</span>
               <span className="stage-diff-prog">
-                {unlocked ? `${totalStarsFor(chapterStars, diffId)}/${STORY_CHAPTERS * 3}` : `${reqStars}/${STORY_CHAPTERS}`}
+                {unlocked ? `${totalStarsFor(chapterStars, diffId)}/${STORY_CHAPTERS * 3}` : `${reqCurrent}/${reqTotal}`}
               </span>
             </button>
           );
@@ -259,19 +269,19 @@ export function StageSelectorPanel({
           ) : (
             <>
               <span className="stage-unlock-label">
-                3★ → {DIFFICULTY_CONFIG[nextDiffId].label}
+                {nextDiffId === 'normal' ? 'Clear → Normal' : '3★ Easy & Normal → Hell'}
               </span>
               <span className="stage-unlock-track">
                 <span
                   className="stage-unlock-fill"
                   style={{
-                    width: `${Math.round((threeStarCount / STORY_CHAPTERS) * 100)}%`,
+                    width: `${Math.round((nextReqCurrent / nextReqTotal) * 100)}%`,
                     background: `linear-gradient(90deg, ${DIFFICULTY_CONFIG[nextDiffId].color}99, ${DIFFICULTY_CONFIG[nextDiffId].color})`,
                   }}
                 />
               </span>
               <span className="stage-unlock-val" style={{ color: DIFFICULTY_CONFIG[nextDiffId].color }}>
-                {threeStarCount} / {STORY_CHAPTERS}
+                {nextReqCurrent} / {nextReqTotal}
               </span>
             </>
           )

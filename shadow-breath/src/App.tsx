@@ -44,6 +44,8 @@ export default function App() {
   const assetsRef = useRef<AssetLibrary | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const musicRef = useRef<DungeonMusicEngine | null>(null);
+  const chapterStarsRef = useRef(save.chapterStars);
+  chapterStarsRef.current = save.chapterStars;
   if (!assetsRef.current) assetsRef.current = new AssetLibrary();
   if (!audioRef.current) audioRef.current = new AudioManager(save.audio);
   if (!musicRef.current) musicRef.current = new DungeonMusicEngine(save.audio);
@@ -173,16 +175,32 @@ export default function App() {
   }, [audio]);
 
   const handleStoryChapterClear = useCallback((difficulty: DifficultyId, chapter: number, stars: number): DifficultyId | null => {
-    const { unlocked } = recordChapterStars(save.chapterStars, difficulty, chapter, stars);
+    const recorded = recordChapterStars(chapterStarsRef.current, difficulty, chapter, stars);
+    if (recorded.improved) {
+      chapterStarsRef.current = recorded.next;
+      setSave((current) => {
+        const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
+        if (!nextRec.improved) return current;
+        const next = { ...current, chapterStars: nextRec.next };
+        persistSave(next);
+        chapterStarsRef.current = nextRec.next;
+        return next;
+      });
+    }
+    return recorded.unlocked;
+  }, []);
+
+  const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {
     setSave((current) => {
-      const recorded = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
-      if (!recorded.improved) return current;
-      const next = { ...current, chapterStars: recorded.next };
+      const next = { ...current, mode: 'story' as GameMode, difficulty };
       persistSave(next);
       return next;
     });
-    return unlocked;
-  }, [save.chapterStars]);
+    setSelectedChapter(1);
+    music.setScene('menu', save.char);
+    audio.click('cta', 0.5);
+    setScreen('menu');
+  }, [audio, music, save.char]);
 
   const updateKeybindings = useCallback((keybindings: Keybindings) => {
     updateSave({ keybindings });
@@ -459,6 +477,7 @@ export default function App() {
             onExit={exit}
             onRunEnd={runEnded}
             onStoryChapterClear={handleStoryChapterClear}
+            onEnterUnlockedDifficulty={enterUnlockedDifficulty}
             onBossMusicChange={handleBossMusicChange}
           />
         )}
