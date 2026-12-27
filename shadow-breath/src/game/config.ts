@@ -858,7 +858,7 @@ export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
   },
   hard: {
     hpMult: 2.5, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1,
-    reactionTime: 0.15, aimLead: 1, kiteDiscipline: 1, punishCommit: true, ultDiscipline: 1, whiffResponse: 1,
+    reactionTime: 0.19, aimLead: 1, kiteDiscipline: 1, punishCommit: true, ultDiscipline: 1, whiffResponse: 1,
   },
 };
 
