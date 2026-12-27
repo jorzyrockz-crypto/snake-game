@@ -231,9 +231,13 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
-  const unseenHeroUpdates = (Object.keys(HERO_UPDATES) as CharacterId[]).filter(
-    (id) => !save.seenHeroUpdates.includes(id),
-  ).length;
+  // Hero Updates are scoped to the hero in the dossier: the panel (and the
+  // icon's unseen dot) only ever refer to this hero's own registry entry.
+  // Other heroes' unseen updates stay flagged by their roster ribbons.
+  const selectedHeroUpdate = HERO_UPDATES[selectedChar.id];
+  const selectedHeroUpdateUnseen = Boolean(
+    selectedHeroUpdate && !save.seenHeroUpdates.includes(selectedChar.id),
+  );
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -702,37 +706,37 @@ export function MainMenu({
         </div>
       )}
 
-      {/* Hero Updates popover — persistent re-open for the one-time showcase */}
+      {/* Hero Updates popover — scoped to the selected hero only, so it
+          acts as a persistent re-open for that hero's showcase callout. */}
       {showHeroUpdates && (
-        <div className="spotlight-controls-pop spotlight-updates-pop" role="region" aria-label="Hero updates">
+        <div className="spotlight-controls-pop spotlight-updates-pop" role="region" aria-label={`${selectedChar.name} updates`}>
           <div className="spotlight-controls-head">
-            <strong>Hero Updates</strong>
+            <strong>{selectedChar.name} Updates</strong>
             <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowHeroUpdates(false)}>
               Done
             </button>
           </div>
           <div className="spotlight-updates-list">
-            {Object.entries(HERO_UPDATES).map(([id, entry]) => entry && (
+            {selectedHeroUpdate ? (
               <button
-                key={id}
                 type="button"
                 className="spotlight-update-row"
                 data-sfx="custom"
                 onClick={() => {
                   setShowHeroUpdates(false);
-                  handleSelectHunter(id as CharacterId);
-                  setUpdateCalloutId(id);
+                  setUpdateCalloutId(selectedChar.id);
                 }}
               >
                 <span className="spotlight-update-row-head">
-                  <span className="spotlight-update-row-name">{CHARACTERS[id as CharacterId].name}</span>
-                  <span className="spotlight-update-tag">{entry.tag}</span>
+                  <span className="spotlight-update-row-name">{selectedChar.name}</span>
+                  <span className="spotlight-update-tag">{selectedHeroUpdate.tag}</span>
                 </span>
-                <span className="spotlight-update-row-changes">{entry.changes.join(' · ')}</span>
+                <span className="spotlight-update-row-changes">{selectedHeroUpdate.changes.join(' · ')}</span>
               </button>
-            ))}
-            {Object.keys(HERO_UPDATES).length === 0 && (
-              <p className="spotlight-updates-empty">No hero updates yet — balance changes will appear here.</p>
+            ) : (
+              <p className="spotlight-updates-empty">
+                No updates for {selectedChar.name} yet — changes to this hero will appear here.
+              </p>
             )}
           </div>
         </div>
@@ -763,7 +767,7 @@ export function MainMenu({
                   className="spotlight-update-icon-btn"
                   data-sfx="toggle"
                   aria-expanded={showHeroUpdates}
-                  aria-label={`Hero updates${unseenHeroUpdates > 0 ? `, ${unseenHeroUpdates} unseen` : ''}`}
+                  aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
                   title="Hero updates"
                   onClick={() => {
                     setShowControls(false);
@@ -771,7 +775,7 @@ export function MainMenu({
                   }}
                 >
                   <span aria-hidden="true">✦</span>
-                  {unseenHeroUpdates > 0 && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+                  {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
                 </button>
               )}
             </div>

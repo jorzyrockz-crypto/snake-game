@@ -381,8 +381,8 @@
 }
 
 /* Icon-only Hero Updates button in the dossier (keeps the top bar clear).
-   The gold dot mirrors the old "(n)" count: set while any registry update
-   is still unseen; the count itself lives in the aria-label only. */
+   Scoped per hero: the gold dot shows only while THIS hero's registry
+   update is still unseen (other heroes keep their roster ribbons). */
 .spotlight-update-icon-btn {
   position: relative;
   flex: 0 0 auto;
