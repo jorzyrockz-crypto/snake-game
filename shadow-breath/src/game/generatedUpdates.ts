@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#33947c1",
+    "version": "#1d9445c",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Zeko Momentum aura: halo/arcs/sparks scale…",
+    "title": "Update Zeko descriptions for both-ways…",
     "highlights": [
+      "Update Zeko descriptions for both-ways barrage + skill-fed Momentum",
       "Zeko Momentum aura: halo/arcs/sparks scale with stacks, flicker before decay",
       "Zeko skill hits feed Momentum (speed/tempo uptime through casts)",
-      "Crackling Barrage symmetric: two arcs each side",
-      "Crackling Barrage arcs stay on their side (no snap-back across Zeko)"
+      "Crackling Barrage symmetric: two arcs each side"
     ]
   },
   {

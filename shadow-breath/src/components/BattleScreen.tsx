@@ -17,6 +17,7 @@ import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
 import { KeybindingsPanel } from './KeybindingsPanel';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
+import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './DifficultyUnlockOverlay';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
@@ -50,6 +51,7 @@ interface BattleScreenProps {
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
   onStoryChapterClear?: (difficulty: DifficultyId, chapter: number, stars: number) => DifficultyId | null;
+  onEnterUnlockedDifficulty?: (difficulty: UnlockableDifficulty) => void;
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
@@ -107,6 +109,7 @@ export function BattleScreen({
   onExit,
   onRunEnd,
   onStoryChapterClear,
+  onEnterUnlockedDifficulty,
   onBossMusicChange,
 }: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
@@ -121,6 +124,8 @@ export function BattleScreen({
   const [fps, setFps] = useState<number | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
+  const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
+  const [unlockOverlayDismissed, setUnlockOverlayDismissed] = useState(false);
   const [toast, setToast] = useState('');
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
@@ -355,7 +360,22 @@ export function BattleScreen({
     setPendingStage(initialChapter);
     runtimeRef.current?.setPaused(true);
     setUnlockedDifficulty(null);
+    setUnlockOverlayVisible(false);
+    setUnlockOverlayDismissed(false);
   }, [char, mode, difficulty, initialChapter]);
+
+  // Delay the celebration overlay briefly so the 3rd victory star stamps in cleanly first.
+  useEffect(() => {
+    if (!unlockedDifficulty || unlockOverlayDismissed) {
+      setUnlockOverlayVisible(false);
+      return;
+    }
+    const reduced = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => setUnlockOverlayVisible(true), reduced ? 0 : 1550);
+    return () => window.clearTimeout(timer);
+  }, [unlockedDifficulty, unlockOverlayDismissed]);
 
   // Record Story chapter star rating as soon as a chapter is cleared (mid-campaign
   // or final Victory) and capture any newly unlocked harder difficulty.
@@ -393,6 +413,9 @@ export function BattleScreen({
   const replayStage = () => {
     setResult(null);
     setToast('');
+    setUnlockOverlayVisible(false);
+    setUnlockOverlayDismissed(false);
+    setUnlockedDifficulty(null);
     const runtime = runtimeRef.current;
     runtime?.restartStage();
     if (runtime) {
@@ -407,6 +430,9 @@ export function BattleScreen({
   const nextStage = () => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
+    setUnlockOverlayVisible(false);
+    setUnlockOverlayDismissed(false);
+    setUnlockedDifficulty(null);
     if (mode === 'story') {
       // Keep the sim paused across the chapter-loading screen until enterStage() runs.
       const next = stageForState(runtime.state) + 1;
@@ -766,6 +792,7 @@ export function BattleScreen({
             survivalBestScore={survivalBestScore}
             survivalBestWave={survivalBestWave}
             unlockedDifficulty={unlockedDifficulty}
+            suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
@@ -789,8 +816,25 @@ export function BattleScreen({
             onReplay={replayStage}
             onNextStage={nextStage}
             unlockedDifficulty={unlockedDifficulty}
+            suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
           />
         )}
+        {unlockOverlayVisible
+          && !unlockOverlayDismissed
+          && (unlockedDifficulty === 'normal' || unlockedDifficulty === 'hell') && (
+            <DifficultyUnlockOverlay
+              unlockedDifficulty={unlockedDifficulty}
+              stage={snapshot.stage}
+              audio={audio}
+              ambientParticles={graphicsSettings.ambientParticles}
+              onDismiss={() => setUnlockOverlayDismissed(true)}
+              onEnterDifficulty={(tier) => {
+                if (isFullscreen) void toggleFullscreen();
+                if (onEnterUnlockedDifficulty) onEnterUnlockedDifficulty(tier);
+                else onExit();
+              }}
+            />
+          )}
         {pendingStage !== null && (
           <StageLoadingScreen
             stage={pendingStage}
