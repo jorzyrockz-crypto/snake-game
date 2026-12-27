@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#48040af",
+    "version": "#c36d2c7",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Combo presses survive the ult: re-anchor a…",
+    "title": "Fix Controls popover column-wrap: nowrap so…",
     "highlights": [
+      "Fix Controls popover column-wrap: nowrap so the panel scrolls vertically instead of wrapping outside the box",
       "Combo presses survive the ult: re-anchor a deferred skill's deadline to the ult end",
       "Fit menu Controls popover to mobile widths: revive 1-column keybind stack, pin width, allow flex shrink",
-      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume",
-      "Buffer the ultimate mid-swing (queuedUlt, top priority) and drop its discard toast"
+      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume"
     ]
   },
   {

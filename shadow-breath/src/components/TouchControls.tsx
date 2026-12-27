@@ -7,6 +7,7 @@ import {
   TOUCH_MAX_SCALE,
   TOUCH_MIN_SCALE,
   buildHeroControls,
+  touchFrameScale,
   sanitizeClusterLayout,
   type TouchButtonSlotId,
   type TouchClusterId,
@@ -131,6 +132,28 @@ export function TouchControls({
   layoutRef.current = layout;
 
   const [failedIcons, setFailedIcons] = useState<Record<string, boolean>>({});
+  // Short screens (landscape phones ~400px tall) shrink the fixed-px
+  // clusters proportionally; see touchFrameScale in game/controls.
+  const [frameScale, setFrameScale] = useState(1);
+  const frameScaleRef = useRef(1);
+  frameScaleRef.current = frameScale;
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const update = () => {
+      const h = root.clientHeight;
+      if (h > 0) setFrameScale(touchFrameScale(h));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
   const onTouchRef = useRef(onTouch);
   const onReleaseRef = useRef(onRelease);
   onTouchRef.current = onTouch;
@@ -276,7 +299,7 @@ export function TouchControls({
       startOffsetX: 0,
       startOffsetY: 0,
       startScale: current.scale,
-      parentScale: current.scale,
+      parentScale: current.scale * frameScaleRef.current,
       rectWidth: rootRect.width,
       rectHeight: rootRect.height,
     };
@@ -309,7 +332,7 @@ export function TouchControls({
       startOffsetX: offset.x,
       startOffsetY: offset.y,
       startScale: offset.scale ?? 1,
-      parentScale: Math.max(0.5, current[cluster].scale),
+      parentScale: Math.max(0.5, current[cluster].scale * frameScaleRef.current),
       rectWidth: 1,
       rectHeight: 1,
     };
@@ -341,7 +364,7 @@ export function TouchControls({
           },
         });
       } else {
-        const delta = (dx - dy * 0.25) / (110 * drag.parentScale);
+        const delta = (dx - dy * 0.25) / (180 * drag.parentScale);
         const nextScale = Math.round(Math.max(TOUCH_MIN_SCALE, Math.min(TOUCH_MAX_SCALE, drag.startScale + delta)) * 100) / 100;
         onChangeLayout({
           ...prev,
@@ -370,7 +393,7 @@ export function TouchControls({
       );
       onChangeLayout({ ...prev, [drag.cluster]: nextCluster });
     } else {
-      const delta = (dx - dy * 0.25) / 140;
+      const delta = (dx - dy * 0.25) / 240;
       const nextScale = Math.max(TOUCH_MIN_SCALE, Math.min(TOUCH_MAX_SCALE, drag.startScale + delta));
       const nextCluster = sanitizeClusterLayout(
         {
@@ -473,7 +496,7 @@ export function TouchControls({
   const clusterStyle = (id: TouchClusterId): CSSProperties => ({
     '--cx': `${layout[id].xPct}%`,
     '--cy': `${layout[id].yPct}%`,
-    '--cs': String(layout[id].scale),
+    '--cs': String(layout[id].scale * frameScale),
   } as CSSProperties);
 
   const renderIcon = (

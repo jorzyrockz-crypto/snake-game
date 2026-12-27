@@ -13,6 +13,7 @@ import {
   flipTouchLayoutHorizontal,
   resolveTouchOverlay,
   touchCapableDevice,
+  touchFrameScale,
   sanitizeButtonOffsets,
   sanitizeClusterLayout,
   sanitizeTouchLayout,
@@ -48,6 +49,17 @@ describe('unified desktop & touch controls', () => {
     expect(touchCapableDevice(false, 0)).toBe(false);
     expect(resolveTouchOverlay('auto', touchCapableDevice(false, 5))).toBe(true);
     expect(resolveTouchOverlay('auto', touchCapableDevice(false, 0))).toBe(false);
+  });
+
+  it('scales touch clusters down on short frames, never below the floor', () => {
+    expect(touchFrameScale(540)).toBe(1);
+    expect(touchFrameScale(1080)).toBe(1);
+    // 404px-tall landscape phone (the reported "insane" case): ~0.75x, so a
+    // 140px joystick at layout scale 1.4 renders ~147px instead of ~196px.
+    expect(touchFrameScale(404)).toBeCloseTo(404 / 540, 5);
+    expect(Math.round(140 * 1.4 * touchFrameScale(404))).toBe(147);
+    expect(touchFrameScale(200)).toBe(0.62); // floor keeps buttons tappable
+    expect(touchFrameScale(0)).toBe(1); // unmeasured frame: no scaling
   });
 
   it('builds complete hero controls with accurate cooldowns for all 6 heroes', () => {
