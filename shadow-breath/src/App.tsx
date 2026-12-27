@@ -9,7 +9,7 @@ import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import { TitleScreen } from './components/TitleScreen';
-import { AssetLibrary } from './game/assets';
+import { AssetLibrary, type DownloadProgress } from './game/assets';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
@@ -63,6 +63,12 @@ export default function App() {
   const bootLiftedRef = useRef(false);
   // Timestamp when the boot readout first reached 100% (completion-hold start).
   const bootCompleteAtRef = useRef(0);
+  // Background battle-art download is tracked on the loading panel too:
+  // Home lifts only once it settles (or the safety ceiling forces the lift
+  // and the Home download pill takes over tracking from there).
+  const [bgArtProgress, setBgArtProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0 });
+  const bgArtActiveRef = useRef(false);
+  const bootSafetyForcedRef = useRef(false);
   const bootTotal = new Set(assets.getBootKeys()).size;
 
   useEffect(() => {
@@ -97,6 +103,7 @@ export default function App() {
     // lets the watchdog lift after the same completion hold as the normal path.
     safetyUnlock = window.setTimeout(() => {
       if (!active || bootLiftedRef.current) return;
+      bootSafetyForcedRef.current = true; // lift via watchdog even if art is still downloading
       bootLoadedRef.current = true;
       bootShownRef.current = bootTotal;
       setBootShown(bootTotal);
@@ -109,7 +116,8 @@ export default function App() {
     // watchdog tick (<=80ms after 100%) replacing it almost instantly.
     watchdog = window.setInterval(() => {
       if (!active) return;
-      if (bootLoadedRef.current && bootShownRef.current >= bootTotal) {
+      const artSettled = !bgArtActiveRef.current || bootSafetyForcedRef.current;
+      if (bootLoadedRef.current && bootShownRef.current >= bootTotal && artSettled) {
         const now = performance.now();
         if (!bootCompleteAtRef.current) {
           bootCompleteAtRef.current = now;
@@ -121,6 +129,9 @@ export default function App() {
     void assets.loadBootAssets().then(() => {
       if (!active) return;
       bootLoadedRef.current = true;
+      // Boot files are in: start the background battle-art waves now (they
+      // used to start at lift) so the loading panel can track them too.
+      void assets.startBackgroundPreload();
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
     });
     return () => {
@@ -130,6 +141,11 @@ export default function App() {
       assets.setBootFileHandler(undefined);
     };
   }, [assets, bootTotal]);
+
+  useEffect(() => assets.onDownloadProgress((progress) => {
+    bgArtActiveRef.current = progress.active;
+    setBgArtProgress(progress);
+  }), [assets]);
 
   // Reveal settled boot filenames one at a time at a readable pace; the
   // panel's progress bar is driven by this count so name and bar stay in sync.
@@ -150,7 +166,7 @@ export default function App() {
   }, [audio, music, save.audio]);
 
   const bootShownFile = bootShown > 0 ? bootReadFiles[bootShown - 1] : null;
-  const bootLoadingLabel = bootTotal > 0 && bootShown >= bootTotal
+  const bootLoadingLabel = bootTotal > 0 && bootShown >= bootTotal && !bgArtProgress.active
     ? 'Entering the shrine…'
     : bootShownFile
       ? `✓ ${bootShownFile} · ${bootShown}/${bootTotal} files`
@@ -456,6 +472,7 @@ export default function App() {
             loading={!allArtReady}
             progress={bootDisplayProgress}
             loadingLabel={bootLoadingLabel}
+            artProgress={bgArtProgress}
             onNewGame={() => openMenu('story')}
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}

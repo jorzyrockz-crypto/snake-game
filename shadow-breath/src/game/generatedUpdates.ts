@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#fd684e7",
+    "version": "#a62b61d",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Proper enemy hero plate:…",
+    "title": "Boot: hold the 100% readout ~450ms before…",
     "highlights": [
+      "Boot: hold the 100% readout ~450ms before Home swaps in",
       "Proper enemy hero plate: portrait/name/HP/ULT above summoned hero clones",
       "Dojo hero duels: stage fighters at opposite ends + Street Fighter count-in",
-      "Dojo card can be collapsed to a DOJO strip (toggle in card header)",
-      "Dojo: hide survival/wave objective pill + mobile stage readout in training (not needed there)"
+      "Dojo card can be collapsed to a DOJO strip (toggle in card header)"
     ]
   },
   {
