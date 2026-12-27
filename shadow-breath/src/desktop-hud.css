@@ -1089,13 +1089,19 @@ body.pseudo-fullscreen-active {
   height: 100%;
 }
 
-/* Keep touch pad docked cleanly along the true outer screen edges */
+/* Touch frame = full canvas shell minus safe-area insets (same box the
+   layout-editor preview uses, so % positions match in battle). This rule
+   previously docked an auto-height strip at the bottom, which was only
+   overridden by the old 16:9 frame rule in touch-controls.css. */
 #app.is-battle-full .battle-screen.show-touch-overlay .canvas-shell > .touch-controls {
-  top: auto;
-  bottom: 0;
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  width: auto;
   height: auto;
   transform: none;
-  padding: 0 max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  padding: 0;
 }
 
 /* Hide duplicate desktop bottom skill dock when Touch Controls overlay is shown */
