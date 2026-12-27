@@ -121,6 +121,15 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
  * Paints the active stage backdrop covering an arbitrary canvas viewport
  * (used for edge-to-edge full-screen fill on non-16:9 tablets & wide phones).
  */
+/** Logical view width for the current frame: 960 at 16:9, wider on tall-aspect
+ *  phones whose canvas element fills the screen (see runtime height-fit). */
+let activeViewWidth = GAME_WIDTH;
+
+/** Extra world visible on each side when the view is wider than the 960 arena window. */
+function viewExtraHalf(): number {
+  return Math.max(0, (activeViewWidth - GAME_WIDTH) / 2);
+}
+
 export function drawBackdropCover(
   ctx: CanvasRenderingContext2D,
   assets: AssetLibrary,
@@ -159,8 +168,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
   const parallaxFactor = 0.35;
   const maxParallaxShift = SIDE_SCROLL_PAD * parallaxFactor;
   if (image) {
-    const baseScale = Math.max(GAME_WIDTH / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
-    const minWidthForParallax = GAME_WIDTH + maxParallaxShift * 2 + 24;
+    const baseScale = Math.max(activeViewWidth / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
+    const minWidthForParallax = activeViewWidth + maxParallaxShift * 2 + 24;
     const widthScale = Math.max(baseScale, minWidthForParallax / image.naturalWidth);
     const width = image.naturalWidth * widthScale;
     const height = image.naturalHeight * widthScale;
@@ -170,14 +179,14 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
     // Leaves ~17px of bottom bleed for screen shake while keeping sky/moon framed cleanly.
     const anchorY = mode === 'lanternDefense' ? 0.94 : 0.86;
     const drawY = (GAME_HEIGHT - height) * anchorY;
-    ctx.drawImage(image, (GAME_WIDTH - width) / 2 - shiftX, drawY, width, height);
+    ctx.drawImage(image, (activeViewWidth - width) / 2 - shiftX, drawY, width, height);
   } else {
     const gradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
     gradient.addColorStop(0, '#263b55');
     gradient.addColorStop(0.55, '#142a35');
     gradient.addColorStop(1, '#07111b');
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
     ctx.fillStyle = '#1b3540';
     const shiftX = cameraX * 0.25;
     ctx.beginPath();
@@ -187,8 +196,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
     ctx.lineTo(520 - shiftX, 110);
     ctx.lineTo(760 - shiftX, 310);
     ctx.lineTo(960 - shiftX, 170);
-    ctx.lineTo(1260 - shiftX, 310);
-    ctx.lineTo(1260 - shiftX, 540);
+    ctx.lineTo(1260 + Math.max(0, activeViewWidth - GAME_WIDTH) - shiftX, 310);
+    ctx.lineTo(1260 + Math.max(0, activeViewWidth - GAME_WIDTH) - shiftX, 540);
     ctx.lineTo(-200 - shiftX, 540);
     ctx.fill();
   }
@@ -198,24 +207,24 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
   shade.addColorStop(0.55, 'rgba(4,9,18,.28)');
   shade.addColorStop(1, 'rgba(4,9,18,.62)');
   ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
   ctx.strokeStyle = 'rgba(210,230,255,.055)';
   ctx.lineWidth = 1;
   [0, 1, 2].forEach((lane) => {
     const y = groundY(lane);
     ctx.beginPath();
-    ctx.moveTo(35 - SIDE_SCROLL_PAD - cameraX, y + 10);
-    ctx.lineTo(GAME_WIDTH - 35 + SIDE_SCROLL_PAD - cameraX, y + 10);
+    ctx.moveTo(Math.min(35 - SIDE_SCROLL_PAD - cameraX, -60), y + 10);
+    ctx.lineTo(Math.max(GAME_WIDTH - 35 + SIDE_SCROLL_PAD - cameraX, activeViewWidth + 60), y + 10);
     ctx.stroke();
   });
 
   if (enraged) {
-    const corruption = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT * 0.45, 40, GAME_WIDTH / 2, GAME_HEIGHT * 0.45, 620);
+    const corruption = ctx.createRadialGradient(activeViewWidth / 2, GAME_HEIGHT * 0.45, 40, activeViewWidth / 2, GAME_HEIGHT * 0.45, 620);
     corruption.addColorStop(0, 'rgba(76,20,105,.12)');
     corruption.addColorStop(0.65, 'rgba(45,8,70,.28)');
     corruption.addColorStop(1, 'rgba(12,3,25,.58)');
     ctx.fillStyle = corruption;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
     for (let i = 0; i < 7; i += 1) {
       const x = 80 + i * 137 + Math.sin(elapsed * 0.7 + i) * 35;
       const y = 150 + (i % 3) * 105 + Math.cos(elapsed + i) * 22;
@@ -1833,13 +1842,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       const t = clamp(hazard.time / Math.max(0.05, hazard.delay), 0, 1);
       ctx.save();
       ctx.fillStyle = `rgba(12,2,20,${0.28 + t * 0.34})`;
-      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      ctx.fillRect(-viewExtraHalf(), 0, activeViewWidth, GAME_HEIGHT);
       ctx.strokeStyle = `rgba(217,70,239,${0.4 + t * 0.55})`;
       ctx.lineWidth = 3 + t * 6;
       ctx.setLineDash([18, 12]);
       ctx.beginPath();
-      ctx.moveTo(0, 0); ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
-      ctx.moveTo(GAME_WIDTH, 0); ctx.lineTo(0, GAME_HEIGHT);
+      ctx.moveTo(-viewExtraHalf(), 0); ctx.lineTo(activeViewWidth - viewExtraHalf(), GAME_HEIGHT);
+      ctx.moveTo(activeViewWidth - viewExtraHalf(), 0); ctx.lineTo(-viewExtraHalf(), GAME_HEIGHT);
       ctx.stroke();
       ctx.restore();
       return;
@@ -2471,7 +2480,7 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const flash = 1 - progress;
     ctx.save();
     ctx.fillStyle = `rgba(10,1,18,${flash * 0.55})`;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.fillRect(-viewExtraHalf(), 0, activeViewWidth, GAME_HEIGHT);
     ctx.globalAlpha = flash;
     const slash = (x1: number, y1: number, x2: number, y2: number, color: string, width: number) => {
       ctx.strokeStyle = color;
@@ -2485,12 +2494,12 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.stroke();
     };
     const w = 18 + flash * 46;
-    slash(-20, -20, GAME_WIDTH + 20, GAME_HEIGHT + 20, '#09020f', w + 18);
-    slash(GAME_WIDTH + 20, -20, -20, GAME_HEIGHT + 20, '#09020f', w + 18);
-    slash(-20, -20, GAME_WIDTH + 20, GAME_HEIGHT + 20, '#d946ef', w);
-    slash(GAME_WIDTH + 20, -20, -20, GAME_HEIGHT + 20, '#f43f5e', w);
-    slash(-20, -20, GAME_WIDTH + 20, GAME_HEIGHT + 20, '#fff1f2', w * 0.28);
-    slash(GAME_WIDTH + 20, -20, -20, GAME_HEIGHT + 20, '#fae8ff', w * 0.28);
+    slash(-20 - viewExtraHalf(), -20, activeViewWidth + 20 - viewExtraHalf(), GAME_HEIGHT + 20, '#09020f', w + 18);
+    slash(activeViewWidth + 20 - viewExtraHalf(), -20, -20 - viewExtraHalf(), GAME_HEIGHT + 20, '#09020f', w + 18);
+    slash(-20 - viewExtraHalf(), -20, activeViewWidth + 20 - viewExtraHalf(), GAME_HEIGHT + 20, '#d946ef', w);
+    slash(activeViewWidth + 20 - viewExtraHalf(), -20, -20 - viewExtraHalf(), GAME_HEIGHT + 20, '#f43f5e', w);
+    slash(-20 - viewExtraHalf(), -20, activeViewWidth + 20 - viewExtraHalf(), GAME_HEIGHT + 20, '#fff1f2', w * 0.28);
+    slash(activeViewWidth + 20 - viewExtraHalf(), -20, -20 - viewExtraHalf(), GAME_HEIGHT + 20, '#fae8ff', w * 0.28);
     ctx.restore();
   } else if (hazard.kind === 'cursedShockwave') {
     ctx.globalAlpha = (1 - progress) * 0.85;
@@ -3972,7 +3981,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const barHeight = boss ? 8 : 7;
   const barMargin = 8;
   const camX = state.cameraX ?? 0;
-  const barX = clamp(x - barWidth / 2, camX + barMargin, camX + GAME_WIDTH - barWidth - barMargin);
+  const barX = clamp(x - barWidth / 2, camX - viewExtraHalf() + barMargin, camX - viewExtraHalf() + activeViewWidth - barWidth - barMargin);
   const barY = clamp(y - size * 0.82 - 14, 16, GAME_HEIGHT - barHeight - barMargin);
   const barCenterX = barX + barWidth / 2;
   const hpRatio = clamp(enemy.hp / enemy.maxHp, 0, 1);
@@ -4026,7 +4035,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.font = 'bold 9px system-ui';
     ctx.textAlign = 'center';
     const tagHalf = ctx.measureText(tag).width * 0.5 + 6;
-    const tagX = clamp(barCenterX, camX + tagHalf, camX + GAME_WIDTH - tagHalf);
+    const tagX = clamp(barCenterX, camX - viewExtraHalf() + tagHalf, camX - viewExtraHalf() + activeViewWidth - tagHalf);
     const tagY = Math.max(11, barY - 5);
     ctx.strokeStyle = 'rgba(5,9,18,.92)';
     ctx.lineWidth = 3;
@@ -4076,7 +4085,7 @@ function drawEffects(
       const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
       ctx.font = '800 18px Georgia, serif';
       const halfW = ctx.measureText(popup.text).width * 0.55 + 14;
-      const px = clamp(popup.x, camX + halfW, camX + GAME_WIDTH - halfW);
+      const px = clamp(popup.x, camX - viewExtraHalf() + halfW, camX - viewExtraHalf() + activeViewWidth - halfW);
       const py = clamp(popup.y, 26, GAME_HEIGHT - 22);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4110,7 +4119,7 @@ function drawEffects(
       ctx.font = '900 19px system-ui, sans-serif';
       const label = popup.text.toUpperCase().includes('CRIT') ? popup.text.replace(/\s*CRIT!?$/i, '') : popup.text;
       const halfW = Math.max(ctx.measureText(label).width, 34) * 0.58 + 10;
-      const px = clamp(popup.x + jitterX, camX + halfW, camX + GAME_WIDTH - halfW);
+      const px = clamp(popup.x + jitterX, camX - viewExtraHalf() + halfW, camX - viewExtraHalf() + activeViewWidth - halfW);
       const py = clamp(popup.y, 26, GAME_HEIGHT - 18);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4137,7 +4146,7 @@ function drawEffects(
       const textW = ctx.measureText(popup.text).width;
       const pillW = textW + 14;
       const pillH = 18;
-      const px = clamp(popup.x, camX + pillW / 2 + 8, camX + GAME_WIDTH - pillW / 2 - 8);
+      const px = clamp(popup.x, camX - viewExtraHalf() + pillW / 2 + 8, camX - viewExtraHalf() + activeViewWidth - pillW / 2 - 8);
       const py = clamp(popup.y, pillH / 2 + 8, GAME_HEIGHT - pillH / 2 - 8);
       ctx.translate(px, py);
 
@@ -4158,7 +4167,7 @@ function drawEffects(
       const pop = progress < 0.14 ? 1.12 - (progress / 0.14) * 0.12 : 1;
       ctx.font = '800 15px system-ui, sans-serif';
       const halfW = ctx.measureText(popup.text).width * 0.54 + 8;
-      const px = clamp(popup.x, camX + halfW, camX + GAME_WIDTH - halfW);
+      const px = clamp(popup.x, camX - viewExtraHalf() + halfW, camX - viewExtraHalf() + activeViewWidth - halfW);
       const py = clamp(popup.y, 18, GAME_HEIGHT - 14);
       ctx.translate(px, py);
       ctx.scale(pop, pop);
@@ -4235,12 +4244,12 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   ctx.save();
 
   // Soft dramatic vignette focusing attention on the summoning sigil
-  const vignette = ctx.createRadialGradient(cx, cy, bi.size * 0.22, cx, cy, GAME_WIDTH * 0.74);
+  const vignette = ctx.createRadialGradient(cx, cy, bi.size * 0.22, cx, cy, activeViewWidth * 0.74);
   vignette.addColorStop(0, `rgba(6, 8, 16, ${(barEnv * 0.08).toFixed(3)})`);
   vignette.addColorStop(0.56, `rgba(6, 8, 16, ${(barEnv * 0.34).toFixed(3)})`);
   vignette.addColorStop(1, `rgba(2, 4, 10, ${(barEnv * 0.62).toFixed(3)})`);
   ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
 
   // Spinning ground summoning sigil across Act 1 & Act 2
   const sigilAlpha = t < BOSS_INTRO_FIGHT_AT
@@ -4402,7 +4411,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = spec.secondaryColor;
     ctx.globalAlpha = (1 - fp) * 0.38;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
     ctx.restore();
   }
 
@@ -4410,12 +4419,12 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   const barH = 40 * barEnv;
   if (barH > 0.5) {
     ctx.fillStyle = 'rgba(2, 5, 11, 0.92)';
-    ctx.fillRect(0, 0, GAME_WIDTH, barH);
-    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH);
+    ctx.fillRect(0, 0, activeViewWidth, barH);
+    ctx.fillRect(0, GAME_HEIGHT - barH, activeViewWidth, barH);
     ctx.fillStyle = spec.primaryColor;
     ctx.globalAlpha = barEnv * 0.4;
-    ctx.fillRect(0, barH - 1, GAME_WIDTH, 1);
-    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, 1);
+    ctx.fillRect(0, barH - 1, activeViewWidth, 1);
+    ctx.fillRect(0, GAME_HEIGHT - barH, activeViewWidth, 1);
     ctx.globalAlpha = 1;
   }
 
@@ -4431,55 +4440,55 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.textAlign = 'center';
 
     // Feathered horizontal scrim band
-    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 300, centerY, GAME_WIDTH / 2 + 300, centerY);
+    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 300, centerY, activeViewWidth / 2 + 300, centerY);
     scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
     scrim.addColorStop(0.22, 'rgba(4, 6, 12, 0.62)');
     scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.78)');
     scrim.addColorStop(0.78, 'rgba(4, 6, 12, 0.62)');
     scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
     ctx.fillStyle = scrim;
-    ctx.fillRect(GAME_WIDTH / 2 - 300, centerY - 42, 600, 86);
+    ctx.fillRect(activeViewWidth / 2 - 300, centerY - 42, 600, 86);
 
     // Kanji seal watermark
     ctx.fillStyle = spec.primaryColor;
     ctx.globalAlpha = cardAlpha * 0.24;
     ctx.font = 'bold 66px Georgia, serif';
-    ctx.fillText(spec.kanji, GAME_WIDTH / 2, centerY + 22);
+    ctx.fillText(spec.kanji, activeViewWidth / 2, centerY + 22);
     ctx.globalAlpha = cardAlpha;
 
     // Tapered accent rules
-    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 220, 0, GAME_WIDTH / 2 + 220, 0);
+    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 220, 0, activeViewWidth / 2 + 220, 0);
     rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
     rule.addColorStop(0.3, spec.primaryColor);
     rule.addColorStop(0.5, '#fde68a');
     rule.addColorStop(0.7, spec.primaryColor);
     rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
     ctx.fillStyle = rule;
-    ctx.fillRect(GAME_WIDTH / 2 - 220, centerY - 36, 440, 1.5);
-    ctx.fillRect(GAME_WIDTH / 2 - 180, centerY + 34, 360, 1.2);
+    ctx.fillRect(activeViewWidth / 2 - 220, centerY - 36, 440, 1.5);
+    ctx.fillRect(activeViewWidth / 2 - 180, centerY + 34, 360, 1.2);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 10;
     ctx.fillStyle = spec.secondaryColor;
     ctx.font = '800 10px system-ui, sans-serif';
-    ctx.fillText(bi.label, GAME_WIDTH / 2, centerY - 19);
+    ctx.fillText(bi.label, activeViewWidth / 2, centerY - 19);
 
     ctx.shadowBlur = 14;
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 26px Georgia, serif';
-    ctx.fillText(bi.title, GAME_WIDTH / 2, centerY + 6);
+    ctx.fillText(bi.title, activeViewWidth / 2, centerY + 6);
 
     ctx.shadowBlur = 8;
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 11.5px system-ui, sans-serif';
-    ctx.fillText(bi.threat, GAME_WIDTH / 2, centerY + 25);
+    ctx.fillText(bi.threat, activeViewWidth / 2, centerY + 25);
 
     // Subtle skip prompt in bottom letterbox bar
     ctx.shadowBlur = 0;
     ctx.globalAlpha = cardAlpha * 0.72;
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '700 9.5px system-ui, sans-serif';
-    ctx.fillText('SPACE / ENTER · SKIP', GAME_WIDTH / 2, GAME_HEIGHT - 16);
+    ctx.fillText('SPACE / ENTER · SKIP', activeViewWidth / 2, GAME_HEIGHT - 16);
     ctx.restore();
   }
 
@@ -4489,7 +4498,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const scale = fp < 0.2 ? 0.65 + (fp / 0.2) * 0.45 : 1.1 + (fp - 0.2) * 0.14;
     const alpha = fp < 0.18 ? fp / 0.18 : clamp(1 - (fp - 0.18) / 0.82, 0, 1);
     ctx.save();
-    ctx.translate(GAME_WIDTH / 2, GAME_HEIGHT * 0.42);
+    ctx.translate(activeViewWidth / 2, GAME_HEIGHT * 0.42);
     ctx.scale(scale, scale);
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
@@ -4530,12 +4539,12 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   ctx.save();
 
   // Soft dramatic vignette spotlighting the fallen boss
-  const vignette = ctx.createRadialGradient(cx, cy, bd.size * 0.25, cx, cy, GAME_WIDTH * 0.72);
+  const vignette = ctx.createRadialGradient(cx, cy, bd.size * 0.25, cx, cy, activeViewWidth * 0.72);
   vignette.addColorStop(0, `rgba(6, 8, 16, ${(dimAlpha * 0.18).toFixed(3)})`);
   vignette.addColorStop(0.55, `rgba(6, 8, 16, ${(dimAlpha * 0.72).toFixed(3)})`);
   vignette.addColorStop(1, `rgba(2, 4, 10, ${(dimAlpha * 1.18).toFixed(3)})`);
   ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
 
   // Ground scorch / spirit sigil beneath the kneeling boss
   const sigilAlpha = barEnv * (bd.phase === 'dissolve' ? 0.62 * (1 - clamp((t - 2.35) / 1.6, 0, 1)) : 0.72);
@@ -4667,7 +4676,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     if (t < 0.2) {
       ctx.fillStyle = '#fffbeb';
       ctx.globalAlpha = (1 - t / 0.2) * 0.52;
-      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
     }
     ctx.restore();
   }
@@ -4676,12 +4685,12 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   const barH = 40 * barEnv;
   if (barH > 0.5) {
     ctx.fillStyle = 'rgba(2, 5, 11, 0.92)';
-    ctx.fillRect(0, 0, GAME_WIDTH, barH);
-    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH);
+    ctx.fillRect(0, 0, activeViewWidth, barH);
+    ctx.fillRect(0, GAME_HEIGHT - barH, activeViewWidth, barH);
     ctx.fillStyle = spec.primaryColor;
     ctx.globalAlpha = barEnv * 0.38;
-    ctx.fillRect(0, barH - 1, GAME_WIDTH, 1);
-    ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, 1);
+    ctx.fillRect(0, barH - 1, activeViewWidth, 1);
+    ctx.fillRect(0, GAME_HEIGHT - barH, activeViewWidth, 1);
     ctx.globalAlpha = 1;
   }
 
@@ -4697,43 +4706,43 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.textAlign = 'center';
 
     // Feathered backdrop band
-    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 260, centerY, GAME_WIDTH / 2 + 260, centerY);
+    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 260, centerY, activeViewWidth / 2 + 260, centerY);
     scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
     scrim.addColorStop(0.24, 'rgba(4, 6, 12, 0.58)');
     scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.72)');
     scrim.addColorStop(0.76, 'rgba(4, 6, 12, 0.58)');
     scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
     ctx.fillStyle = scrim;
-    ctx.fillRect(GAME_WIDTH / 2 - 260, centerY - 38, 520, 74);
+    ctx.fillRect(activeViewWidth / 2 - 260, centerY - 38, 520, 74);
 
     // Subtle kanji seal watermark
     ctx.fillStyle = spec.primaryColor;
     ctx.globalAlpha = bannerAlpha * 0.22;
     ctx.font = 'bold 64px Georgia, serif';
-    ctx.fillText(spec.kanji, GAME_WIDTH / 2, centerY + 20);
+    ctx.fillText(spec.kanji, activeViewWidth / 2, centerY + 20);
     ctx.globalAlpha = bannerAlpha;
 
     // Tapered gold + boss-element rule lines
-    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 200, 0, GAME_WIDTH / 2 + 200, 0);
+    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 200, 0, activeViewWidth / 2 + 200, 0);
     rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
     rule.addColorStop(0.3, spec.primaryColor);
     rule.addColorStop(0.5, '#fde68a');
     rule.addColorStop(0.7, spec.primaryColor);
     rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
     ctx.fillStyle = rule;
-    ctx.fillRect(GAME_WIDTH / 2 - 200, centerY - 32, 400, 1.5);
-    ctx.fillRect(GAME_WIDTH / 2 - 165, centerY + 28, 330, 1.2);
+    ctx.fillRect(activeViewWidth / 2 - 200, centerY - 32, 400, 1.5);
+    ctx.fillRect(activeViewWidth / 2 - 165, centerY + 28, 330, 1.2);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 14;
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 34px Georgia, serif';
-    ctx.fillText('BOSS SLAIN', GAME_WIDTH / 2, centerY + 4);
+    ctx.fillText('BOSS SLAIN', activeViewWidth / 2, centerY + 4);
 
     ctx.shadowBlur = 8;
     ctx.fillStyle = spec.secondaryColor;
     ctx.font = '800 11px system-ui, sans-serif';
-    ctx.fillText(bd.name.toUpperCase(), GAME_WIDTH / 2, centerY + 22);
+    ctx.fillText(bd.name.toUpperCase(), activeViewWidth / 2, centerY + 22);
     ctx.restore();
   }
 
@@ -4963,14 +4972,14 @@ function drawOffscreenEnemyIndicators(
   let offRight = 0;
   for (const enemy of state.enemies) {
     if (enemy.dead) continue;
-    if (enemy.x < cameraX - 24) offLeft += 1;
-    else if (enemy.x > cameraX + GAME_WIDTH + 24) offRight += 1;
+    if (enemy.x < cameraX - viewExtraHalf() - 24) offLeft += 1;
+    else if (enemy.x > cameraX - viewExtraHalf() + activeViewWidth + 24) offRight += 1;
   }
   if (!offLeft && !offRight) return;
 
   const pulse = 0.72 + Math.sin(state.elapsed * 6.5) * 0.28;
   const drawPill = (side: 'left' | 'right', count: number) => {
-    const x = side === 'left' ? 30 : GAME_WIDTH - 30;
+    const x = side === 'left' ? 30 : activeViewWidth - 30;
     const y = 316;
     ctx.save();
     ctx.globalAlpha = 0.88 * pulse;
@@ -4999,7 +5008,9 @@ export function drawGame(
   assets: AssetLibrary,
   backdropParticles?: BossBackdropParticles,
   graphics: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
+  viewWidth: number = GAME_WIDTH,
 ): void {
+  activeViewWidth = Math.max(GAME_WIDTH, viewWidth);
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
   const disableGlow = !graphics.glowEnabled;
   let patchedShadow = false;
@@ -5018,7 +5029,7 @@ export function drawGame(
   }
 
   try {
-    ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.clearRect(0, 0, activeViewWidth, GAME_HEIGHT);
     ctx.save();
     const shakeAmp = state.shake * graphics.shakeIntensity;
     if (shakeAmp > 0.05) {
@@ -5029,7 +5040,7 @@ export function drawGame(
     drawBackground(ctx, assets, stageFor(state.mode, state.chapter, state.wave), enraged, state.elapsed, state.mode, camX);
     if (ambientDensity > 0) backdropParticles?.renderBack(ctx, ambientDensity);
     ctx.save();
-    ctx.translate(-camX, 0);
+    ctx.translate(-camX + viewExtraHalf(), 0);
     drawBossHazards(ctx, state);
     drawBossGroundTelegraphs(ctx, state);
     drawBossAttackAtlasEffects(ctx, state, assets);
@@ -5070,25 +5081,25 @@ export function drawGame(
     ctx.textAlign = 'center';
 
     // Soft feathered horizontal glow (no heavy box rectangle)
-    const scrim = ctx.createLinearGradient(GAME_WIDTH / 2 - 220, centerY, GAME_WIDTH / 2 + 220, centerY);
+    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 220, centerY, activeViewWidth / 2 + 220, centerY);
     scrim.addColorStop(0, 'rgba(6,12,24,0)');
     scrim.addColorStop(0.28, 'rgba(6,12,24,.34)');
     scrim.addColorStop(0.5, 'rgba(6,12,24,.46)');
     scrim.addColorStop(0.72, 'rgba(6,12,24,.34)');
     scrim.addColorStop(1, 'rgba(6,12,24,0)');
     ctx.fillStyle = scrim;
-    ctx.fillRect(GAME_WIDTH / 2 - 220, centerY - 26, 440, 52);
+    ctx.fillRect(activeViewWidth / 2 - 220, centerY - 26, 440, 52);
 
     // Tapered gold/cyan accent rules above and below
-    const rule = ctx.createLinearGradient(GAME_WIDTH / 2 - 170, 0, GAME_WIDTH / 2 + 170, 0);
+    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 170, 0, activeViewWidth / 2 + 170, 0);
     rule.addColorStop(0, 'rgba(246,213,138,0)');
     rule.addColorStop(0.32, 'rgba(246,213,138,.78)');
     rule.addColorStop(0.5, 'rgba(141,231,255,.92)');
     rule.addColorStop(0.68, 'rgba(246,213,138,.78)');
     rule.addColorStop(1, 'rgba(246,213,138,0)');
     ctx.fillStyle = rule;
-    ctx.fillRect(GAME_WIDTH / 2 - 170, centerY - 24, 340, 1.5);
-    ctx.fillRect(GAME_WIDTH / 2 - 140, centerY + 23, 280, 1);
+    ctx.fillRect(activeViewWidth / 2 - 170, centerY - 24, 340, 1.5);
+    ctx.fillRect(activeViewWidth / 2 - 140, centerY + 23, 280, 1);
 
     // Frameless gold title & cyan subtitle with crisp shadow
     ctx.shadowColor = 'rgba(0,0,0,.85)';
@@ -5096,13 +5107,13 @@ export function drawGame(
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#f6d58a';
     ctx.font = 'bold 23px Georgia';
-    ctx.fillText(state.banner, GAME_WIDTH / 2, centerY - 1);
+    ctx.fillText(state.banner, activeViewWidth / 2, centerY - 1);
 
     ctx.shadowBlur = 7;
     ctx.shadowOffsetY = 1;
     ctx.fillStyle = '#9ceeff';
     ctx.font = '600 11px system-ui';
-    ctx.fillText(state.bannerSub, GAME_WIDTH / 2, centerY + 16);
+    ctx.fillText(state.bannerSub, activeViewWidth / 2, centerY + 16);
 
       ctx.restore();
     }
@@ -5448,6 +5459,7 @@ export function drawCharacterPreview(
   mode: 'full' | 'bust' = 'full',
   previewAction?: PreviewSkillAction,
 ): void {
+  activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;
@@ -5539,6 +5551,7 @@ export function drawBossPreview(
   assets: AssetLibrary,
   timestamp: number,
 ): void {
+  activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;
@@ -5590,6 +5603,7 @@ export function drawEnemyPreview(
   assets: AssetLibrary,
   timestamp: number,
 ): void {
+  activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;

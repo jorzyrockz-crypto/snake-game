@@ -427,7 +427,7 @@ export class GameRuntime {
     this.syncCanvasResolution();
   }
 
-  private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0 };
+  private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0, viewWidth: GAME_WIDTH };
 
   private syncCanvasResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
@@ -461,11 +461,21 @@ export class GameRuntime {
       this.canvas.height = targetH;
     }
 
-    // Uniformly fit the entire 16:9 logical arena inside the viewport — zero crop, zero stretch
+    // Wider-than-16:9 viewports (modern phones, ultrawide) height-fit and widen
+    // the logical view around the arena window so the world fills the screen
+    // with no side bars. Anything else keeps the exact fit-inside letterbox.
+    const heightScale = targetH / GAME_HEIGHT;
+    const wideViewWidth = targetW / heightScale;
+    if (aspect > GAME_WIDTH / GAME_HEIGHT && wideViewWidth <= 1440) {
+      this.viewportTransform = {
+        width: targetW, height: targetH, scale: heightScale, offsetX: 0, offsetY: 0, viewWidth: wideViewWidth,
+      };
+      return;
+    }
     const scale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
     const offsetX = (targetW - GAME_WIDTH * scale) / 2;
     const offsetY = (targetH - GAME_HEIGHT * scale) / 2;
-    this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY };
+    this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY, viewWidth: GAME_WIDTH };
   }
 
   private syncBackdropParticles(forceReset: boolean): void {
@@ -521,7 +531,7 @@ export class GameRuntime {
         this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
         const savedShake = this.state.shake;
         this.state.shake = 0;
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
         this.state.shake = savedShake;
       }
       // Stage-clear pauses the sim from inside updateGame(); this paused loop
@@ -564,7 +574,7 @@ export class GameRuntime {
       );
     }
     this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
-    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
 
     if (this.graphics.showFps && this.callbacks.onFps) {
       if (this.fpsWindowStart === 0) this.fpsWindowStart = timestamp;
