@@ -241,6 +241,19 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // hat knocked off, face down, and the mirage dissipating.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  theo: {
+    asset: 'theoStates',
+    file: 'theo-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: gauntlet guard, hit and thrown, winded critical idle
+    // (clutching the arm, then kneeling), then the knockout. His Seismic
+    // Counter brace still outranks all of it through heroPoseOverride.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {

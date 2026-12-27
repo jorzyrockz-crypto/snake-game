@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#8eb6977",
+    "version": "#b14edc7",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Hana state sheet: added through the…",
+    "title": "Vexa state sheet: third hero through the…",
     "highlights": [
+      "Vexa state sheet: third hero through the same two-minute path",
       "Hana state sheet: added through the normalizer, one config entry",
       "Make the state system hero-agnostic: lazy loading, normalizer, pose priority",
-      "Stop flinching at boss intros: hurt pose gets its own clock",
-      "Boss hits now shove the hero, and Lumi's knockback row lands"
+      "Stop flinching at boss intros: hurt pose gets its own clock"
     ]
   },
   {
