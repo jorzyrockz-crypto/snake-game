@@ -12,7 +12,7 @@ import {
 } from './game/controls';
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
-import type { SaveData } from './game/types';
+import type { CharacterId, SaveData } from './game/types';
 
 /**
  * First-run default for keyboard keycap hints on the touch overlay:
@@ -45,6 +45,7 @@ export const DEFAULT_SAVE: SaveData = {
   touchLayout: cloneTouchLayout(DEFAULT_TOUCH_LAYOUT),
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
+  seenHeroUpdates: [],
 };
 
 function nonNegativeNumber(value: unknown): number {
@@ -75,6 +76,10 @@ export function loadSave(): SaveData {
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
     const graphics = sanitizeGraphicsSettings(raw.graphics, true);
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
+    const seenHeroUpdates = (Array.isArray(raw.seenHeroUpdates) ? raw.seenHeroUpdates : []).filter(
+      (id): id is CharacterId =>
+        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana',
+    );
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';
     const mode =
@@ -104,6 +109,7 @@ export function loadSave(): SaveData {
       ),
       difficulty,
       chapterStars,
+      seenHeroUpdates,
     };
   } catch {
     return {

@@ -210,6 +210,15 @@ export default function App() {
     audio.selectHunter(char);
   }, [audio, updateSave]);
 
+  const markHeroUpdateSeen = useCallback((id: CharacterId) => {
+    setSave((current) => {
+      if (current.seenHeroUpdates.includes(id)) return current;
+      const next = { ...current, seenHeroUpdates: [...current.seenHeroUpdates, id], version: 1 as const };
+      persistSave(next);
+      return next;
+    });
+  }, []);
+
   const selectMode = useCallback((mode: GameMode) => {
     updateSave({ mode });
     audio.click('toggle');
@@ -458,6 +467,7 @@ export default function App() {
             onEditTouchLayout={openTouchLayoutEditor}
             onBackHome={goHome}
             onSelectChar={selectChar}
+            onMarkHeroUpdateSeen={markHeroUpdateSeen}
             onSelectMode={selectMode}
             onSelectDifficulty={selectDifficulty}
             onSelectChapter={setSelectedChapter}

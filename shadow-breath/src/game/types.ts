@@ -197,6 +197,8 @@ export interface CharacterConfig {
 
 export interface SkillDefinition {
   name: string;
+  /** Player-facing one-liner shown in the hero-select dossier (text only). */
+  description: string;
   key: string;
   cooldown: number;
   castDuration: number;
@@ -263,6 +265,8 @@ export interface SkillEffect {
   knockback?: number;
   /** Enemy ids threaded when this projectile was loosed (snapshot for contact blooms). */
   threadedIds?: number[];
+  /** Zeko: this effect already granted its once-per-effect momentum stack. */
+  momentumGranted?: boolean;
 }
 
 export interface BossAttackState {
@@ -717,4 +721,6 @@ export interface SaveData {
   touchLayout: TouchLayoutConfig;
   difficulty: DifficultyId;
   chapterStars: ChapterStarsMap;
+  /** Heroes whose update showcase has been viewed (badges clear on view). */
+  seenHeroUpdates: CharacterId[];
 }

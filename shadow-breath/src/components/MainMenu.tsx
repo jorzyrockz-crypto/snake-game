@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
+import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
   type DifficultyId,
@@ -28,6 +28,7 @@ interface MainMenuProps {
   onEditTouchLayout: () => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
+  onMarkHeroUpdateSeen: (id: CharacterId) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
@@ -54,6 +55,9 @@ interface SkillPreviewItem {
   keyLabel: string;
   name: string;
   badge: string;
+  /** Player-facing description paragraph (dossier). */
+  description: string;
+  /** Compact meta line: numbers + bound key. */
   detail: string;
 }
 
@@ -70,12 +74,15 @@ interface AmbientDot {
 function PortraitSlot({
   character,
   selected,
+  isUpdated,
   assets,
   onSelect,
   onHover,
 }: {
   character: CharacterConfig;
   selected: boolean;
+  /** Hero has an unseen update entry — show the UPDATED ribbon. */
+  isUpdated?: boolean;
   assets: AssetLibrary;
   onSelect: (id: CharacterId) => void;
   onHover: () => void;
@@ -111,6 +118,7 @@ function PortraitSlot({
         <canvas ref={canvasRef} width={160} height={160} aria-hidden="true" />
         <span className="spotlight-slot-name">{character.name}</span>
       </span>
+      {isUpdated && <span className="spotlight-slot-updated">Updated</span>}
     </button>
   );
 }
@@ -215,6 +223,7 @@ export function MainMenu({
   onEditTouchLayout,
   onBackHome,
   onSelectChar,
+  onMarkHeroUpdateSeen,
   onSelectMode,
   onSelectDifficulty,
   onSelectChapter,
@@ -222,14 +231,24 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
+  // Hero Updates are scoped to the hero in the dossier: the panel (and the
+  // icon's unseen dot) only ever refer to this hero's own registry entry.
+  // Other heroes' unseen updates stay flagged by their roster ribbons.
+  const selectedHeroUpdate = HERO_UPDATES[selectedChar.id];
+  const selectedHeroUpdateUnseen = Boolean(
+    selectedHeroUpdate && !save.seenHeroUpdates.includes(selectedChar.id),
+  );
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
+  const updateStackRef = useRef<HTMLDivElement>(null);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
   const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
+  const [showHeroUpdates, setShowHeroUpdates] = useState(false);
+  const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
@@ -276,6 +295,28 @@ export function MainMenu({
     setSelectingStage(false);
   };
 
+  // Desktop chevrons for the Hero Updates horizontal stack: scroll by one
+  // card, and keep updateCardIndex (hence chevron disabled states) in sync
+  // with touch/trackpad scrolling via onScroll.
+  const handleUpdateStackScroll = () => {
+    const el = updateStackRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = first ? first.offsetWidth + 8 : el.clientWidth;
+    const total = selectedHeroUpdate?.changes.length ?? 1;
+    const idx = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / step)));
+    if (idx !== updateCardIndex) setUpdateCardIndex(idx);
+  };
+
+  const scrollUpdateStack = (dir: number) => {
+    const el = updateStackRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = first ? first.offsetWidth + 8 : el.clientWidth;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: dir * step, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+
   const handlePrimaryCta = () => {
     if (save.mode === 'story' && !selectingStage) {
       audio.click('toggle', 0.65);
@@ -292,6 +333,29 @@ export function MainMenu({
     syncFs();
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
+
+  // Hero-update showcase: the first time a patched hero is selected, show
+  // its change callout for this viewing session and mark it seen (the
+  // roster ribbon clears; the callout stays via local state until the
+  // selected hero changes).
+  const [updateCalloutId, setUpdateCalloutId] = useState<string | null>(null);
+  const seenHeroUpdatesRef = useRef(save.seenHeroUpdates);
+  seenHeroUpdatesRef.current = save.seenHeroUpdates;
+  useEffect(() => {
+    const id = selectedChar.id;
+    if (HERO_UPDATES[id] && !seenHeroUpdatesRef.current.includes(id)) {
+      setUpdateCalloutId(id);
+      onMarkHeroUpdateSeen(id);
+    }
+    // No else-clear: the Hero Updates panel can re-open a seen hero's
+    // callout manually, and it must survive this effect. Stale ids simply
+    // fail the render-time match against the selected hero.
+  }, [selectedChar.id, onMarkHeroUpdateSeen]);
+
+  // Fresh hero = fresh stack position for the Hero Updates card.
+  useEffect(() => {
+    setUpdateCardIndex(0);
+  }, [selectedChar.id]);
 
   // Reset highlighted skill, cancel any active preview cast, and prioritize
   // this hunter's real VFX sheets so clicking skills plays them instantly.
@@ -350,7 +414,9 @@ export function MainMenu({
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (event.key === 'Escape') {
-        if (showControls) {
+        if (showHeroUpdates) {
+          setShowHeroUpdates(false);
+        } else if (showControls) {
           setShowControls(false);
         } else if (selectingStage) {
           setSelectingStage(false);
@@ -372,7 +438,10 @@ export function MainMenu({
     };
     window.addEventListener('keydown', onKeyDown);
     const onInAppBack = (event: Event) => {
-      if (showControls) {
+      if (showHeroUpdates) {
+        event.preventDefault();
+        setShowHeroUpdates(false);
+      } else if (showControls) {
         event.preventDefault();
         setShowControls(false);
       } else if (selectingStage) {
@@ -385,7 +454,7 @@ export function MainMenu({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
     };
-  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls]);
+  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls, showHeroUpdates]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -417,6 +486,7 @@ export function MainMenu({
         keyLabel: formatKeyLabel(kb.slash),
         name: BASIC_ATTACK_NAMES[selectedChar.id],
         badge: 'Basic',
+        description: BASIC_ATTACK_DESCRIPTIONS[selectedChar.id],
         detail: `Chain attack · ${selectedChar.damage} base power · ${selectedChar.range} reach.`,
       },
     ];
@@ -428,6 +498,7 @@ export function MainMenu({
         keyLabel: boundKey,
         name: def.name,
         badge: `${def.cooldown}s CD`,
+        description: def.description,
         detail: def.damage > 0
           ? `${def.damage} base power · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`
           : `Utility / defensive art · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`,
@@ -438,7 +509,8 @@ export function MainMenu({
       keyLabel: formatKeyLabel(kb.ultimate),
       name: selectedChar.ultimate.replace(' (Shadow Burst)', ''),
       badge: 'Ultimate',
-      detail: selectedChar.skillDescription,
+      description: selectedChar.skillDescription,
+      detail: `Requires full Shadow Art · press ${formatKeyLabel(kb.ultimate)}.`,
     });
     return items;
   }, [selectedChar, save.keybindings]);
@@ -474,7 +546,7 @@ export function MainMenu({
     // Reserve the left 84px strictly for in-app swipe-back navigation
     if (t.clientX <= 84) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('.spotlight-rail-scroll, .stage-selector-map, input, button')) return;
+    if (target?.closest('.spotlight-rail-scroll, .stage-selector-map, .spotlight-update-card, input, button')) return;
     heroSwipeRef.current = { x: t.clientX, y: t.clientY };
   };
 
@@ -604,7 +676,10 @@ export function MainMenu({
             className="spotlight-util-btn"
             data-sfx="toggle"
             aria-expanded={showControls}
-            onClick={() => setShowControls((v) => !v)}
+            onClick={() => {
+              setShowHeroUpdates(false);
+              setShowControls((v) => !v);
+            }}
           >
             Controls ?
           </button>
@@ -680,6 +755,16 @@ export function MainMenu({
             <h1 className="spotlight-name">{selectedChar.name}</h1>
             <span className="spotlight-class">{selectedChar.className}</span>
           </div>
+          {updateCalloutId === selectedChar.id && HERO_UPDATES[selectedChar.id] && (
+            <div className="spotlight-update-callout" role="note" aria-label={`${selectedChar.name} updated`}>
+              <span className="spotlight-update-tag">{HERO_UPDATES[selectedChar.id]!.tag}</span>
+              <ul className="spotlight-update-list">
+                {HERO_UPDATES[selectedChar.id]!.changes.map((change) => (
+                  <li key={change}>{change}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="spotlight-desc">{selectedChar.description}</p>
 
           <div className="spotlight-stats" aria-label="Hunter stats">
@@ -723,8 +808,11 @@ export function MainMenu({
             <div className="spotlight-skill-detail">
               <span className="spotlight-skill-badge">{activeSkill.badge}</span>
               <strong>{activeSkill.name}</strong>
-              {activeSkill.detail}
-              <span className="spotlight-skill-hint"> · Click icon to cast</span>
+              <p className="spotlight-skill-desc">{activeSkill.description}</p>
+              <span className="spotlight-skill-meta">
+                {activeSkill.detail}
+                <span className="spotlight-skill-hint"> · Click icon to cast</span>
+              </span>
             </div>
           </div>
         </div>
@@ -734,13 +822,112 @@ export function MainMenu({
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
           <div className="spotlight-pedestal" aria-hidden="true" />
-          <canvas
-            className="spotlight-canvas"
-            ref={heroCanvasRef}
-            width={512}
-            height={512}
-            aria-label={`${selectedChar.name} animated preview`}
-          />
+          <div className="spotlight-canvas-wrap">
+            <canvas
+              className="spotlight-canvas"
+              ref={heroCanvasRef}
+              width={512}
+              height={512}
+              aria-label={`${selectedChar.name} animated preview`}
+            />
+            {Object.keys(HERO_UPDATES).length > 0 && (
+              <button
+                type="button"
+                className="spotlight-update-icon-btn spotlight-figure-update-btn"
+                data-sfx="toggle"
+                aria-expanded={showHeroUpdates}
+                aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
+                title="Hero updates"
+                onClick={() => {
+                  setShowControls(false);
+                  if (!showHeroUpdates) setUpdateCardIndex(0);
+                  setShowHeroUpdates((v) => !v);
+                }}
+              >
+                <span aria-hidden="true">✦</span>
+                {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+              </button>
+            )}
+          </div>
+
+          {/* Hero Updates card — borderless, under the hero's feet, scoped to
+              the selected hero. Changes sit in a horizontal snap stack: one
+              card + a peek of the next, sideways-scrollable. Tapping a card
+              closes this and re-shows the dossier callout. */}
+          {showHeroUpdates && (
+            <div className="spotlight-update-card" role="region" aria-label={`${selectedChar.name} updates`}>
+              <div className="spotlight-update-card-head">
+                <strong>{selectedChar.name} Updates</strong>
+                {selectedHeroUpdate && <span className="spotlight-update-tag">{selectedHeroUpdate.tag}</span>}
+                <button
+                  type="button"
+                  className="spotlight-update-card-close"
+                  data-sfx="toggle"
+                  aria-label="Close hero updates"
+                  title="Close"
+                  onClick={() => setShowHeroUpdates(false)}
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </div>
+              {selectedHeroUpdate ? (
+                <div className="spotlight-update-stack-wrap">
+                  {selectedHeroUpdate.changes.length > 1 && (
+                    <button
+                      type="button"
+                      className="spotlight-update-chevron is-prev"
+                      data-sfx="toggle"
+                      aria-label="Previous update"
+                      disabled={updateCardIndex <= 0}
+                      onClick={() => scrollUpdateStack(-1)}
+                    >
+                      <span aria-hidden="true">‹</span>
+                    </button>
+                  )}
+                  <div
+                    className="spotlight-update-stack"
+                    ref={updateStackRef}
+                    onScroll={handleUpdateStackScroll}
+                    aria-label={`${selectedChar.name} update changes`}
+                  >
+                  {selectedHeroUpdate.changes.map((change, idx) => (
+                    <button
+                      key={change}
+                      type="button"
+                      className="spotlight-update-change-card"
+                      data-sfx="custom"
+                      onClick={() => {
+                        setShowHeroUpdates(false);
+                        setUpdateCalloutId(selectedChar.id);
+                      }}
+                    >
+                      <span className="spotlight-update-change-index" aria-hidden="true">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="spotlight-update-change-text">{change}</span>
+                    </button>
+                  ))}
+                  </div>
+                  {selectedHeroUpdate.changes.length > 1 && (
+                    <button
+                      type="button"
+                      className="spotlight-update-chevron is-next"
+                      data-sfx="toggle"
+                      aria-label="Next update"
+                      disabled={updateCardIndex >= selectedHeroUpdate.changes.length - 1}
+                      onClick={() => scrollUpdateStack(1)}
+                    >
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="spotlight-updates-empty">
+                  No updates for {selectedChar.name} yet — changes to this hero will appear here.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -752,6 +939,7 @@ export function MainMenu({
               key={id}
               character={CHARACTERS[id]}
               selected={selectedChar.id === id}
+              isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
               assets={assets}
               onHover={() => audio.hover(0.1 + idx * 0.14)}
               onSelect={handleSelectHunter}

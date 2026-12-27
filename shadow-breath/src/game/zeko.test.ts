@@ -163,16 +163,63 @@ describe('Zeko lightning skill kit', () => {
     expect(enemy.x).toBeGreaterThan(x);
   });
 
-  it('launches three barrage orbs that apply Static and slow enemies', () => {
+  it('launches four barrage orbs that apply Static and slow enemies', () => {
     const state = setup();
     const enemy = addEnemy(state);
     expect(startSkill(state, 'cracklingBarrage')).toBe(true);
     step(state, 0.12);
-    expect(state.effects.filter((effect) => effect.kind === 'cracklingBarrage')).toHaveLength(3);
+    const barrageEffects = state.effects.filter((effect) => effect.kind === 'cracklingBarrage');
+    expect(barrageEffects).toHaveLength(4);
+    // Two arcs each way: lightning strikes all around Zeko, symmetric.
+    expect(barrageEffects.filter((effect) => effect.facing === state.player.facing)).toHaveLength(2);
+    expect(barrageEffects.filter((effect) => effect.facing === -state.player.facing)).toHaveLength(2);
     step(state, 1.2);
     expect(enemy.hp).toBeLessThan(1000);
     expect(enemy.staticStacks).toBeGreaterThan(0);
     expect(enemy.slow).toBeGreaterThan(0);
+  });
+
+  it('keeps the backward barrage arc on the back side instead of returning across Zeko', () => {
+    const state = setup();
+    const front = addEnemy(state, 1000, 400);
+    const behind = addEnemy(state, 1000, 180);
+    expect(startSkill(state, 'cracklingBarrage')).toBe(true);
+    step(state, 0.8);
+    const backward = state.effects.find(
+      (effect) => effect.kind === 'cracklingBarrage' && effect.facing === -state.player.facing,
+    );
+    expect(backward).toBeDefined();
+    expect(backward!.hits).toContain(behind.id);
+    expect(backward!.hits).not.toContain(front.id);
+    expect(backward!.x).toBeLessThan(state.player.x);
+  });
+
+  it('feeds momentum when skills hit, but not on a whiff', () => {
+    const dashState = setup();
+    addEnemy(dashState);
+    expect(startSkill(dashState, 'voltDash')).toBe(true);
+    step(dashState, 0.8);
+    expect(dashState.player.momentum).toBe(1);
+    expect(dashState.player.momentumTimer).toBeGreaterThan(0);
+
+    const spinState = setup();
+    addEnemy(spinState);
+    expect(startSkill(spinState, 'stormbellSpin')).toBe(true);
+    step(spinState, 0.35);
+    expect(spinState.player.momentum).toBe(1);
+
+    const barrageState = setup();
+    addEnemy(barrageState, 1000, 400);
+    addEnemy(barrageState, 1000, 180);
+    expect(startSkill(barrageState, 'cracklingBarrage')).toBe(true);
+    step(barrageState, 0.8);
+    // Each arc's first strike grants a stack: both sides connected.
+    expect(barrageState.player.momentum).toBeGreaterThanOrEqual(2);
+
+    const whiffState = setup();
+    expect(startSkill(whiffState, 'cracklingBarrage')).toBe(true);
+    step(whiffState, 1.0);
+    expect(whiffState.player.momentum).toBe(0);
   });
 
   it('detonates Static with a heavy finisher, stuns, and arcs to only two nearby enemies', () => {

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#180425b",
+    "version": "#1d9445c",
     "date": "Dec 27, 2026",
-    "tag": "UI",
-    "title": "Add Difficulty Unlock celebration overlay…",
+    "tag": "COMBAT",
+    "title": "Update Zeko descriptions for both-ways…",
     "highlights": [
-      "Add Difficulty Unlock celebration overlay (Normal & Hell crests) and update unlock curve",
-      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown",
-      "Use the existing stage loading card: remove boot screen, show files one at a time",
-      "List files being read on loading screens: boot screen at app start + stage card readout"
+      "Update Zeko descriptions for both-ways barrage + skill-fed Momentum",
+      "Zeko Momentum aura: halo/arcs/sparks scale with stacks, flicker before decay",
+      "Zeko skill hits feed Momentum (speed/tempo uptime through casts)",
+      "Crackling Barrage symmetric: two arcs each side"
     ]
   },
   {

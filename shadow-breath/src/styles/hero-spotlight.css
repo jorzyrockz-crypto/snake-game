@@ -372,8 +372,67 @@
   gap: clamp(2px, 0.35vw, 6px);
 }
 
+/* Icon-only Hero Updates button, anchored beside the hero's head in the
+   figure (keeps both the top bar and the dossier clear). Scoped per hero:
+   the gold dot shows only while THIS hero's registry update is still unseen
+   (other heroes keep their roster ribbons). */
+.spotlight-update-icon-btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(34px, 2.6vw, 44px);
+  height: clamp(34px, 2.6vw, 44px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 13, 24, 0.64);
+  color: var(--accent, #8de7ff);
+  font-size: clamp(15px, 1.2vw, 19px);
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.spotlight-update-icon-btn:hover,
+.spotlight-update-icon-btn[aria-expanded="true"] {
+  color: #f8fafc;
+  border-color: color-mix(in srgb, var(--accent, #8de7ff) 62%, transparent);
+  background: rgba(15, 23, 42, 0.88);
+}
+
+.spotlight-update-icon-dot {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f6d58a;
+  box-shadow: 0 0 0 2px rgba(7, 12, 22, 0.9), 0 0 10px rgba(246, 213, 138, 0.8);
+  pointer-events: none;
+}
+
+.spotlight-canvas-wrap {
+  position: relative;
+  line-height: 0;
+}
+
+.spotlight-canvas-wrap .spotlight-canvas {
+  display: block;
+}
+
+.spotlight-figure-update-btn {
+  position: absolute;
+  top: 9%;
+  right: 10%;
+  z-index: 3;
+}
+
 .spotlight-name {
   margin: 0;
+  min-width: 0;
   font-family: Georgia, serif;
   font-weight: 500;
   font-size: clamp(44px, 6.2vw, 118px);
@@ -519,6 +578,224 @@
   box-shadow: 0 0 0 1px #f6d58a, 0 0 24px rgba(246, 213, 138, 0.44);
 }
 
+.spotlight-update-callout {
+  width: min(100%, 460px);
+  margin: 10px 0 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #8de7ff) 45%, transparent);
+  background: color-mix(in srgb, var(--accent, #8de7ff) 10%, rgba(7, 12, 22, 0.88));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.spotlight-update-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent, #8de7ff) 65%, #ffffff);
+  background: rgba(246, 213, 138, 0.14);
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.spotlight-update-list {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  color: #e2e8f0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.spotlight-update-list li::marker {
+  color: var(--accent, #8de7ff);
+}
+
+/* Hero Updates card: borderless, parked under the hero's feet over the
+   pedestal glow. Separation is background + blur + shadow only. Changes
+   live in a horizontal scroll-snap stack — one card plus a peek of the
+   next — and the entrance keyframes preserve the -50% centering. */
+@keyframes spotlightUpdateCardIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.spotlight-update-card {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(6px, 1.6dvh, 14px);
+  transform: translateX(-50%);
+  z-index: 4;
+  width: min(420px, 88%);
+  padding: 10px 12px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.82), rgba(7, 12, 22, 0.74));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  color: #e2e8f0;
+  animation: spotlightUpdateCardIn 0.18s ease-out both;
+}
+
+.spotlight-update-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.spotlight-update-card-head strong {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spotlight-update-card-close {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.spotlight-update-card-close:hover,
+.spotlight-update-card-close:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.spotlight-update-stack {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+
+.spotlight-update-stack::-webkit-scrollbar {
+  display: none;
+}
+
+.spotlight-update-stack-wrap {
+  position: relative;
+}
+
+/* Prev/next chevrons for the stack — desktop (fine pointer) only: touch
+   users swipe the stack directly. Shown at the card edges, dimmed out at
+   the ends of the stack via :disabled. */
+.spotlight-update-chevron {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .spotlight-update-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(10, 16, 28, 0.74);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    color: #e2e8f0;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+  }
+
+  .spotlight-update-chevron.is-prev {
+    left: -5px;
+  }
+
+  .spotlight-update-chevron.is-next {
+    right: -5px;
+  }
+
+  .spotlight-update-chevron:hover:not(:disabled),
+  .spotlight-update-chevron:focus-visible:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .spotlight-update-chevron:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.spotlight-update-change-card {
+  flex: 0 0 82%;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.055);
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.spotlight-update-change-card:hover,
+.spotlight-update-change-card:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.spotlight-update-change-index {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  color: var(--accent, #8de7ff);
+}
+
+.spotlight-update-change-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #dbe4f0;
+}
+
+.spotlight-updates-empty {
+  margin: 2px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
 .spotlight-skill-detail {
   min-height: clamp(32px, 2.8vw, 48px);
   font-size: clamp(12px, 0.94vw, 17px);
@@ -531,6 +808,43 @@
   color: #f8fafc;
   font-weight: 800;
   margin-right: 6px;
+}
+
+.spotlight-skill-desc {
+  display: block;
+  margin: 4px 0 2px;
+  color: #e2e8f0;
+}
+
+.spotlight-skill-meta {
+  display: block;
+  color: rgba(148, 163, 184, 0.88);
+  font-size: 0.92em;
+}
+
+.spotlight-slot-updated {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.85);
+  background: rgba(146, 64, 14, 0.92);
+  color: #fde68a;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: title-cta-pulse 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-slot-updated,
+  .spotlight-update-card {
+    animation: none;
+  }
 }
 
 .spotlight-skill-badge {
@@ -954,10 +1268,44 @@
     min-height: 28px;
     font-size: 10px;
     white-space: normal;
+  }
+  .spotlight-skill-desc {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .spotlight-update-callout {
+    margin-top: 6px;
+    padding: 7px 10px;
+  }
+  .spotlight-update-list {
+    margin-top: 5px;
+    font-size: 10.5px;
+  }
+  .spotlight-figure-update-btn {
+    top: 7%;
+    right: 7%;
+  }
+  .spotlight-update-card {
+    width: min(300px, 86%);
+    padding: 7px 9px 9px;
+    bottom: 4px;
+  }
+  .spotlight-update-card-head {
+    margin-bottom: 6px;
+  }
+  .spotlight-update-card-head strong {
+    font-size: 12px;
+  }
+  .spotlight-update-change-card {
+    flex-basis: 84%;
+    min-height: 52px;
+    padding: 8px 10px;
+  }
+  .spotlight-update-change-text {
+    font-size: 10.5px;
+    line-height: 1.45;
   }
   .spotlight-canvas {
     height: min(60dvh, 225px);
@@ -1586,6 +1934,8 @@
   .spotlight-home-btn,
   .spotlight-brand-btn,
   .spotlight-util-btn,
+  .spotlight-update-icon-btn,
+  .spotlight-update-card-close,
   .stage-back-link {
     display: inline-flex;
     align-items: center;
@@ -1594,5 +1944,10 @@
 
   .stage-diff-tab {
     min-height: 40px;
+  }
+
+  .spotlight-update-icon-btn,
+  .spotlight-update-card-close {
+    min-width: 40px;
   }
 }

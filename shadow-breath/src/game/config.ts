@@ -102,7 +102,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     color: '#67e8f9',
     secondary: '#f6d58a',
     ultimate: 'Tempest Fang Overdrive (Shadow Burst)',
-    description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed.',
+    description: 'A storm-kin imp with dual lightning daggers, chain reactions, and blinding speed — every hit he lands, blade or skill, feeds his Momentum and makes him faster.',
     skillDescription: 'Volt Dash · Stormbell · Barrage · Overdrive',
   },
   lumi: {
@@ -327,6 +327,7 @@ export function survivalArenaNameFor(wave: number): string {
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   frostCrescent: {
     name: 'Frost Crescent',
+    description: 'A piercing crescent of ice that races down the lane, chilling every demon it touches.',
     key: 'U / 1',
     cooldown: 3.5,
     castDuration: 0.42,
@@ -335,6 +336,7 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   },
   glacialSpire: {
     name: 'Glacial Spire',
+    description: 'Five ice spires erupt in a line ahead of Yuki, freezing demons where they stand.',
     key: 'I / 2',
     cooldown: 6.5,
     castDuration: 0.72,
@@ -343,6 +345,7 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   },
   blizzardTempest: {
     name: 'Blizzard Tempest',
+    description: 'A three-second blizzard swirls around Yuki, shredding nearby demons with frost.',
     key: 'O / 3',
     cooldown: 9,
     castDuration: 0.32,
@@ -355,6 +358,7 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
 export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
   blazingLunge: {
     name: 'Blazing Lunge',
+    description: 'Ren lunges forward in a burning rush, igniting every demon he crashes through.',
     key: 'U / 1',
     cooldown: 3,
     castDuration: 0.5,
@@ -363,6 +367,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
   },
   flameWheel: {
     name: 'Flame Wheel',
+    description: 'A spinning wheel of flame surrounds Ren, burning anything that closes in.',
     key: 'I / 2',
     cooldown: 6,
     castDuration: 0.72,
@@ -371,6 +376,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
   },
   dragonsBreath: {
     name: 'Dragon’s Breath',
+    description: 'Ren breathes a cone of dragon fire that sets clusters of demons ablaze.',
     key: 'O / 3',
     cooldown: 8.5,
     castDuration: 0.65,
@@ -382,6 +388,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
 export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   voltDash: {
     name: 'Volt Dash',
+    description: 'Zeko dashes through demons trailing live static, shocking the path he cuts, building Static, and feeding his Momentum speed.',
     key: 'U / 1',
     cooldown: 2.8,
     castDuration: 0.48,
@@ -390,6 +397,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   stormbellSpin: {
     name: 'Stormbell Spin',
+    description: 'A spinning storm around Zeko that strikes nearby demons, builds Static stacks, and feeds his Momentum.',
     key: 'I / 2',
     cooldown: 5.5,
     castDuration: 0.9,
@@ -398,6 +406,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   cracklingBarrage: {
     name: 'Crackling Barrage',
+    description: 'Zeko unleashes a crackling storm of lightning all around him — arcs lance forward and crack backward alike, each strike building Static and Momentum.',
     key: 'O / 3',
     cooldown: 7,
     castDuration: 0.62,
@@ -409,6 +418,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
 export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   spiritBloomBarrage: {
     name: 'Spirit Bloom Barrage',
+    description: 'A volley of spirit arrows blooms outward, peppering demons at range.',
     key: 'U / 1',
     cooldown: 5.5,
     castDuration: 0.32,
@@ -418,6 +428,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   spiritLattice: {
     name: 'Spirit Lattice',
+    description: 'Lumi weaves a lattice of spirit threads that snares demons in place.',
     key: 'I / 2',
     cooldown: 8.5,
     castDuration: 0.28,
@@ -427,6 +438,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   faerieWard: {
     name: 'Faerie Ward',
+    description: 'A faerie dome shields Lumi, absorbing hits and mending her wounds while it holds.',
     key: 'O / 3',
     cooldown: 11,
     castDuration: 0.16,
@@ -438,6 +450,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
 export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   spiritFistBarrage: {
     name: 'Spirit Fist Barrage',
+    description: 'Theo’s spirit fists pound everything in front of him in a relentless flurry.',
     key: 'U / 1',
     cooldown: 5,
     castDuration: 0.45,
@@ -447,6 +460,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
   seismicCounter: {
     name: 'Seismic Counter',
+    description: 'Brace: the next hit Theo blocks is negated and answered with a counter-slam.',
     key: 'I / 2',
     cooldown: 7,
     castDuration: 0.3,
@@ -455,6 +469,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
   earthAegis: {
     name: 'Earth-Spirit Aegis',
+    description: 'Theo raises an earthen aegis shield that drinks damage before it reaches him.',
     key: 'O / 3',
     cooldown: 10,
     castDuration: 0.4,
@@ -466,6 +481,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
 export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   shadowBlink: {
     name: 'Shadow Blink',
+    description: 'Vexa blinks through shadow to a new spot, dealing pass-through damage as she goes.',
     key: 'U / 1',
     cooldown: 6,
     castDuration: 0.35,
@@ -474,6 +490,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   },
   crescentSweep: {
     name: 'Crescent Sweep',
+    description: 'Vexa sweeps a hexed crescent through demons ahead, marking them with Eclipse Hex.',
     key: 'I / 2',
     cooldown: 4.5,
     castDuration: 0.4,
@@ -482,6 +499,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   },
   hallOfMirrors: {
     name: 'Hall of Mirrors',
+    description: 'Vexa splits into mirror decoys that draw demon attacks away from her.',
     key: 'O / 3',
     cooldown: 11,
     castDuration: 0.5,
@@ -640,6 +658,7 @@ export const GRIMM_PET = {
 export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
   blossomSnare: {
     name: 'Blossom Snare',
+    description: 'Hana’s sakura petals snare demons in place, leaving them open.',
     key: 'U / 1',
     cooldown: 5.5,
     castDuration: 0.42,
@@ -648,6 +667,7 @@ export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
   },
   starfallRibbon: {
     name: 'Starfall Ribbon',
+    description: 'Ribbons of starlight rain down, riddling demon ranks from above.',
     key: 'I / 2',
     cooldown: 6,
     castDuration: 0.45,
@@ -656,6 +676,7 @@ export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
   },
   dreamstepBloom: {
     name: 'Dreamstep Bloom',
+    description: 'Hana steps through a dream bloom, bursting petals around her as she moves.',
     key: 'O / 3',
     cooldown: 7.5,
     castDuration: 0.36,
@@ -702,6 +723,48 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
+};
+
+/** One-liner shown for each hero's basic attack in the dossier. */
+export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
+  yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
+  ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
+  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
+  lumi: 'Spirit arrows loosed on a steady rhythm; presses buffer so no shot is ever dropped.',
+  theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
+  vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
+  hana: 'Petal bolts from range whose sting lingers on their targets.',
+};
+
+export interface HeroUpdateEntry {
+  /** Short label on the roster badge, e.g. 'Reworked'. */
+  tag: string;
+  /** Player-facing change notes (old → new wherever a number moved). */
+  changes: string[];
+}
+
+/**
+ * Heroes changed since players last played them. Any PR that modifies a
+ * hero's stats, skills, or art adds/amends that hero's entry here so the
+ * hero-select screen can show what changed. Empty/absent = no badge.
+ */
+export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
+  lumi: {
+    tag: 'Reworked',
+    changes: [
+      'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
+      'Faerie Ward dome refined around the new rhythm',
+    ],
+  },
+  zeko: {
+    tag: 'Adjusted',
+    changes: [
+      'Tempest Fang Overdrive: boss stun corrected to 0.6s',
+      'Skills and ultimate now buffer mid-swing instead of being discarded',
+      'Crackling Barrage arcs both ways at once — two strikes forward, two behind — and arcs no longer snap back across Zeko',
+      'Skill hits now feed Momentum, keeping Zeko’s speed up between basic attacks',
+    ],
+  },
 };
 
 export const SOLAR_INFERNO = {
