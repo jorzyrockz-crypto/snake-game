@@ -41,6 +41,7 @@ interface BattleScreenProps {
   showTouchKeyHints: boolean;
   onChangeShowTouchKeyHints: (next: boolean) => void;
   touchLayout: TouchLayoutConfig;
+  touchLayoutVersion?: number;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
   onEditTouchLayout: () => void;
   survivalBestScore?: number;
@@ -90,6 +91,7 @@ export function BattleScreen({
   showTouchKeyHints,
   onChangeShowTouchKeyHints,
   touchLayout,
+  touchLayoutVersion = 0,
   onChangeTouchLayout,
   onEditTouchLayout,
   survivalBestScore = 0,
@@ -457,6 +459,7 @@ export function BattleScreen({
           />
         )}
         <TouchControls
+          key={`battle-touch-controls-${touchLayoutVersion}`}
           char={char}
           active={showTouchOverlay}
           paused={paused}

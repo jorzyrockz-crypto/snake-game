@@ -247,8 +247,12 @@ export default function App() {
     updateSave({ showTouchKeyHints });
   }, [updateSave]);
 
+  const [touchLayoutVersion, setTouchLayoutVersion] = useState(0);
   const updateTouchLayout = useCallback((touchLayout: TouchLayoutConfig) => {
     updateSave({ touchLayout });
+    // Remount the battle controls on every commit so layout edits take
+    // effect immediately on return to battle — no page refresh needed.
+    setTouchLayoutVersion((version) => version + 1);
   }, [updateSave]);
 
   const openTouchLayoutEditor = useCallback(() => {
@@ -503,6 +507,7 @@ export default function App() {
             showTouchKeyHints={save.showTouchKeyHints}
             onChangeShowTouchKeyHints={updateShowTouchKeyHints}
             touchLayout={save.touchLayout}
+            touchLayoutVersion={touchLayoutVersion}
             onChangeTouchLayout={updateTouchLayout}
             onEditTouchLayout={openTouchLayoutEditor}
             survivalBestScore={save.survivalBestScore}

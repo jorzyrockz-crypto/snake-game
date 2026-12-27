@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#2ce6778",
+    "version": "#d36466c",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Boot checklist: load everything Home paints…",
+    "title": "Expose layout editor modal midgame: re-pin…",
     "highlights": [
+      "Expose layout editor modal midgame: re-pin modal above battle-full layer + direct pause Move/Resize link",
       "Boot checklist: load everything Home paints (skill icons, hunter backdrops, splash, chapter previews) before Home",
       "Guarantee hero atlases in boot load: retry failed downloads + decode before title lifts",
-      "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
-      "Title loading panel shows boot files one at a time, synced with progress bar"
+      "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)"
     ]
   },
   {
