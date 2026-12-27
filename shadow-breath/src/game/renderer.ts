@@ -119,7 +119,11 @@ import { clamp } from './random';
 import { spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
-  return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
+  if (!image?.complete) return undefined;
+  // Accept the phone backdrop variant (exactly 2/3 the desktop dimensions,
+  // see registerBackdrop in assets.ts) alongside the full-size original.
+  const matches = (actual: number, expected: number) => actual === expected || actual === Math.round((expected * 2) / 3);
+  return matches(image.naturalWidth, width) && matches(image.naturalHeight, height) ? image : undefined;
 }
 
 /**

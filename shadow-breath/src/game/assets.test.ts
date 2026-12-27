@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AssetLibrary, type DownloadProgress } from './assets';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AssetLibrary, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
 import { DEMON_ATLASES, MINION_ATLASES } from './config';
 
 /**
@@ -282,5 +285,27 @@ describe('home checklist in boot load', () => {
     for (const key of keys) {
       expect(library.get(key), key).toBeDefined();
     }
+  });
+});
+
+describe('phone backdrop variants', () => {
+  it('maps backdrop files to their -mobile.webp variant', () => {
+    expect(mobileVariantFile('boss-1-shrine-backdrop.webp')).toBe('boss-1-shrine-backdrop-mobile.webp');
+    expect(mobileVariantFile('resources/survival-5-frozen-abyss.webp')).toBe('resources/survival-5-frozen-abyss-mobile.webp');
+    expect(mobileVariantFile('music/theme.mp3')).toBe('music/theme.mp3');
+  });
+
+  it('does not treat the test environment as a phone (desktop registration path)', () => {
+    expect(isPhoneDevice()).toBe(false);
+  });
+});
+
+describe('webP encoding budget', () => {
+  it('ships no lossless (VP8L) WebPs — run `npm run optimize:assets` after adding art', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../../public/resources');
+    const lossless = readdirSync(dir, { recursive: true })
+      .filter((entry) => entry.endsWith('.webp'))
+      .filter((entry) => String.fromCharCode(...readFileSync(join(dir, entry)).subarray(12, 16)) === 'VP8L');
+    expect(lossless).toEqual([]);
   });
 });

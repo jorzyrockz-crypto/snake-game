@@ -139,6 +139,21 @@ export function isLowMemoryDevice(): boolean {
   return isTouch || lowMem || lowCpu;
 }
 
+/** Phone-class device: coarse pointer + touch + small short side (CSS px).
+ *  Tablets/convertibles keep the full-resolution art. */
+export function isPhoneDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined' || typeof screen === 'undefined') return false;
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const touch = navigator.maxTouchPoints > 0;
+  const minSide = Math.min(screen.width, screen.height);
+  return coarse && touch && minSide > 0 && minSide < 500;
+}
+
+/** `boss-1-shrine-backdrop.webp` → `boss-1-shrine-backdrop-mobile.webp` */
+export function mobileVariantFile(file: string): string {
+  return file.endsWith('.webp') ? `${file.slice(0, -'.webp'.length)}-mobile.webp` : file;
+}
+
 const IMAGE_LOAD_TIMEOUT_MS = 12_000;
 const IMAGE_DECODE_TIMEOUT_MS = 5_000;
 
@@ -172,6 +187,15 @@ export class AssetLibrary {
       }
       return key;
     };
+    // Phone backdrop variants: 2/3-size lossy WebPs (same art, ~1/16 the file
+    // size, ~half the decoded RAM). Backdrops render full-screen under a dark
+    // shade, so the downscale is invisible on phones; sprite atlases keep
+    // full resolution (their cells already sit near display size at 2x).
+    const phoneDevice = isPhoneDevice();
+    const registerBackdrop = (key: string, file: string, width: number, height: number): string =>
+      phoneDevice
+        ? register(key, mobileVariantFile(file), Math.round((width * 2) / 3), Math.round((height * 2) / 3))
+        : register(key, file, width, height);
 
     // Tier 1 (Immediate / blocking): 6 hunter spritesheets.
     // On desktop, also include Stage 1's boss arena/atlas/death so Chapter 1 opens instantly.
@@ -182,7 +206,7 @@ export class AssetLibrary {
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {
-        this.bootKeys.push(register(stage1BgDef.asset, stage1BgDef.file, stage1BgDef.width, stage1BgDef.height));
+        this.bootKeys.push(registerBackdrop(stage1BgDef.asset, stage1BgDef.file, stage1BgDef.width, stage1BgDef.height));
       }
       const stage1Boss = BOSS_ATLASES.samurai;
       if (stage1Boss) {
@@ -211,13 +235,13 @@ export class AssetLibrary {
     }
 
     // Register all story & survival backdrops up front
-    const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => register(bg.asset, bg.file, bg.width, bg.height));
+    const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => registerBackdrop(bg.asset, bg.file, bg.width, bg.height));
     const demonKeys = Object.values(DEMON_ATLASES).map((a) => register(a.asset, a.file, a.width, a.height));
     // Ensure every declared backdrop (including legacy forest & Lantern Defense) is registered
     for (const bg of Object.values(BACKGROUNDS)) {
-      register(bg.asset, bg.file, bg.width, bg.height);
+      registerBackdrop(bg.asset, bg.file, bg.width, bg.height);
     }
-    register(
+    registerBackdrop(
       LANTERN_SHRINE_BACKGROUND.asset,
       LANTERN_SHRINE_BACKGROUND.file,
       LANTERN_SHRINE_BACKGROUND.width,
@@ -229,7 +253,7 @@ export class AssetLibrary {
       const wave: string[] = [];
       const storyBgDef = BACKGROUNDS[stageContentFor(idx + 1).backdrop];
       if (storyBgDef) {
-        const bgKey = register(storyBgDef.asset, storyBgDef.file, storyBgDef.width, storyBgDef.height);
+        const bgKey = registerBackdrop(storyBgDef.asset, storyBgDef.file, storyBgDef.width, storyBgDef.height);
         if (!this.bootKeys.includes(bgKey)) wave.push(bgKey);
       }
       const survivalBg = survivalBgKeys[idx];
