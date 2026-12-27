@@ -36,6 +36,7 @@ import {
   DOJO_DUEL_RIGHT_X,
   DOJO_FIGHT_FLASH_TIME,
   dojoCountdownPhase,
+  CLONE_ULT_CD,
   FAERIE_WARD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
@@ -6067,8 +6068,6 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
   enemy.heroCombo = (enemy.heroCombo ?? 0) + 1;
 }
 
-/** Seconds for a clone's ultimate to charge — every tier (scaled by skillCdMult, always 1). */
-const CLONE_ULT_CD = 22;
 
 type CloneCast = SkillId | 'ultimate';
 

@@ -872,6 +872,10 @@ export const DOJO_FIGHT_FLASH_TIME = 0.6;
 /** Duel staging spots inside the 960 core arena (inset from each edge). */
 export const DOJO_DUEL_LEFT_X = 150;
 export const DOJO_DUEL_RIGHT_X = GAME_WIDTH - 150;
+/** Seconds for a Dojo hero clone to charge its ultimate — every tier
+ *  (scaled by skillCdMult, which is 1 at all tiers). Shared by the clone
+ *  AI (simulation) and the enemy hero plate's ULT bar (renderer). */
+export const CLONE_ULT_CD = 22;
 
 /** Count-in phase for a remaining countdown: label + 0→1 progress through it
  *  (the renderer uses progress for the settle-in punch scale). */
