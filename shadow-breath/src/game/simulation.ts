@@ -1475,6 +1475,29 @@ function addSkillEffect(
   state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds });
 }
 
+/** Spirit Lattice targeting: the closest living demon to Lumi, any direction. */
+export function spiritLatticePrimary(state: GameState): EnemyStateData | undefined {
+  const player = state.player;
+  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  return state.enemies
+    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
+    .sort((a, b) => dist(a) - dist(b))[0];
+}
+
+/**
+ * The pack a lattice trap at (trapX, trapLane) will freeze: demons inside the
+ * trap radius, closest to Lumi first, capped at maxTargets. The renderer
+ * draws its target indicator from this exact selection.
+ */
+export function spiritLatticePack(state: GameState, trapX: number, trapLane: number): EnemyStateData[] {
+  const player = state.player;
+  return state.enemies
+    .filter((e) => !e.dead && Math.hypot(e.x - trapX, (e.lane - trapLane) * 85) < SPIRIT_LATTICE.radius)
+    .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
+      - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))
+    .slice(0, SPIRIT_LATTICE.maxTargets);
+}
+
 function triggerSkill(state: GameState, skill: SkillId): void {
   const player = state.player;
   if (skill === 'voltDash') {
@@ -1585,10 +1608,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     // to Lumi in any direction (behind her counts — that is the point), within
     // lockRange; on open ground it still lands 380px ahead. Clamped to bounds.
     const bounds = worldBoundsX(state);
-    const distToPlayer = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
-    const target = state.enemies
-      .filter((e) => !e.dead && distToPlayer(e) <= SPIRIT_LATTICE.lockRange)
-      .sort((a, b) => distToPlayer(a) - distToPlayer(b))[0];
+    const target = spiritLatticePrimary(state);
     const desiredX = target ? target.x : player.x + player.facing * SPIRIT_LATTICE.castDistance;
     const trapX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, trapX, target ? target.lane : player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
@@ -2203,13 +2223,7 @@ function updateSkills(state: GameState, dt: number): void {
       // shatter pool is priced off the primary's threads (22 + 6/stack).
       const local = effect.time - effect.delay;
       const fps = SPIRIT_LATTICE.fps;
-      const inTrap = (enemy: EnemyStateData) => !enemy.dead
-        && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < SPIRIT_LATTICE.radius;
-      const frozenPack = () => state.enemies
-        .filter(inTrap)
-        .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
-          - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))
-        .slice(0, SPIRIT_LATTICE.maxTargets);
+      const frozenPack = () => spiritLatticePack(state, effect.x, effect.lane);
       const splitShare = (pool: number, index: number, count: number) => (count <= 1
         ? pool
         : index === 0

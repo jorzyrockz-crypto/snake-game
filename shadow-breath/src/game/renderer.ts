@@ -112,6 +112,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
+import { spiritLatticePack, spiritLatticePrimary } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
@@ -1815,6 +1816,84 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+/**
+ * Spirit Lattice area indicator: marks the exact demons the next lattice will
+ * freeze (the shared spiritLatticePack selection). While the skill is ready it
+ * previews them faintly over the would-be primary's trap; during the cast the
+ * markers flare up with the trap ring on the ground, and the primary — the one
+ * taking 50% of the damage — wears the gold marker.
+ */
+function drawLatticeTargetIndicators(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.char !== 'lumi' || state.over) return;
+  const active = state.effects.find((effect) => effect.kind === 'spiritLattice');
+  const casting = active && (active.damage ?? 0) === 0;
+  const frozen = active && (active.damage ?? 0) >= 1;
+  let pack: EnemyStateData[] = [];
+  let trapX = 0;
+  let trapLane = state.player.lane;
+  if (active) {
+    pack = spiritLatticePack(state, active.x, active.lane);
+    trapX = active.x;
+    trapLane = active.lane;
+  } else if (state.player.spiritLatticeCd <= 0) {
+    const primary = spiritLatticePrimary(state);
+    if (!primary) return;
+    pack = spiritLatticePack(state, primary.x, primary.lane);
+    trapX = primary.x;
+    trapLane = primary.lane;
+  }
+  if (pack.length === 0) return;
+  const strength = casting ? 1 : frozen ? 0.35 : 0.55;
+  ctx.save();
+  // Trap area ring on the lane line.
+  const trapY = groundY(trapLane) + 3;
+  ctx.globalAlpha = (casting ? 0.55 : 0.22) * (0.8 + 0.2 * Math.sin(state.elapsed * 5));
+  ctx.strokeStyle = '#8be9e2';
+  ctx.lineWidth = casting ? 2.5 : 1.5;
+  ctx.setLineDash(casting ? [] : [9, 7]);
+  ctx.beginPath();
+  ctx.ellipse(trapX, trapY, SPIRIT_LATTICE.radius, SPIRIT_LATTICE.radius * 0.24, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  pack.forEach((enemy, index) => {
+    const isPrimary = index === 0;
+    const color = isPrimary ? '#fde68a' : '#8be9e2';
+    const pulse = 0.8 + 0.2 * Math.sin(state.elapsed * (casting ? 10 : 5) + index * 1.3);
+    const gy = groundY(enemy.lane);
+    ctx.globalAlpha = strength * pulse;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = casting ? 10 : 5;
+    // Ground ring under the demon.
+    ctx.lineWidth = isPrimary ? 2.5 : 1.8;
+    ctx.beginPath();
+    ctx.ellipse(enemy.x, gy + 3, isPrimary ? 36 : 29, isPrimary ? 10 : 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Thread strands from the marker down to the demon's shoulders.
+    const topY = gy - 122 - Math.sin(state.elapsed * 3 + index) * 2;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(enemy.x - 6, topY + 6);
+    ctx.lineTo(enemy.x - 15, gy - 66);
+    ctx.moveTo(enemy.x + 6, topY + 6);
+    ctx.lineTo(enemy.x + 15, gy - 66);
+    ctx.stroke();
+    // Rotating diamond marker above the head.
+    ctx.save();
+    ctx.translate(enemy.x, topY);
+    ctx.rotate(Math.PI / 4 + Math.sin(state.elapsed * 2.4 + index) * 0.35);
+    const r = isPrimary ? 10 : 8;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   });
   ctx.restore();
@@ -5131,6 +5210,7 @@ export function drawGame(
     drawSpiritLantern(ctx, state);
     drawEnemyProjectiles(ctx, state);
     drawSkillEffects(ctx, state, assets);
+    drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#eae558a",
+    "version": "#b73bfba",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Lumi Spirit Arrow: reach ~742px → ~902px,…",
+    "title": "Spirit Lattice rework: targets closest…",
     "highlights": [
+      "Spirit Lattice rework: targets closest demons (any direction), freezes up to 5, split damage (closest 50%)",
       "Lumi Spirit Arrow: reach ~742px → ~902px, damage 14 → 11 as compensation",
       "Lumi Spirit Arrow reach extended: ~509px → ~742px (faster shaft, longer flight)",
-      "Lumi Spirit Arrow: align flight line to her bow shaft (was ~13px above)",
-      "Dojo buttons: immediate toggle feedback + 38px touch targets"
+      "Lumi Spirit Arrow: align flight line to her bow shaft (was ~13px above)"
     ]
   },
   {

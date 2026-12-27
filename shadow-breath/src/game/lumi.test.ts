@@ -22,6 +22,8 @@ import {
   hasSpiritThread,
   skillCooldown,
   spawnEnemy,
+  spiritLatticePack,
+  spiritLatticePrimary,
   spiritThreadStacks,
   startAttack,
   startSkill,
@@ -353,6 +355,27 @@ describe('Lumi skill kit', () => {
     expect(pack[6].hp).toBe(1000);
     expect(pack[5].freeze).toBe(0);
     expect(pack[6].freeze).toBe(0);
+  });
+
+  it('indicator selection: primary is the closest demon; pack is capped and closest-first', () => {
+    const state = setup();
+    const farAhead = addEnemy(state, 1000, 700, 1);
+    const behind = addEnemy(state, 1000, 230, 1); // 70px behind Lumi
+    const beside = addEnemy(state, 1000, 320, 0); // near, but a lane away (inside the trap radius)
+    expect(spiritLatticePrimary(state)).toBe(behind);
+
+    // The indicator (and the cast) centre the trap on the primary.
+    const pack = spiritLatticePack(state, behind.x, behind.lane);
+    expect(pack[0]).toBe(behind);
+    expect(pack).toContain(beside);
+    expect(pack).not.toContain(farAhead);
+
+    const crowded = setup();
+    const demons = [360, 380, 400, 420, 440, 460, 480].map((x) => addEnemy(crowded, 1000, x, 1));
+    const capped = spiritLatticePack(crowded, 360, 1);
+    expect(capped.length).toBe(SPIRIT_LATTICE.maxTargets);
+    expect(capped[0]).toBe(demons[0]);
+    expect(capped).not.toContain(demons[5]);
   });
 
   it('drops the Faerie Ward dome on Lumi: shield, heal and speed, then a knockback burst', () => {
