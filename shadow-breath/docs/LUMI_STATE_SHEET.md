@@ -41,9 +41,11 @@ down while it plays. **Victory is untouched** — a cleared stage goes straight 
 
 ## Still open
 
-1. **Knockback does not move her.** The sim has no knockback field, so row 1 plays in place.
-   A real knockback needs a `PlayerState` timer plus a few pixels of displacement; without
-   it the pose reads as a hit reaction rather than a shove.
+1. ~~**Knockback does not move her.**~~ **Done:** `applyBossKnockback` gives every boss hit a
+   ~19px decaying impulse away from the nearest live enemy (or nearest damaging hazard), with
+   Lumi's hover collapsed to the lane while it runs. Suppressed while dashing, while a pull
+   field owns her (cyclone / vortex / rift) and after the Chain Snare, which is its own
+   displacement; scaled by the pet `staggerResist` passive. Minion chip damage never shoves.
 2. **No landing frame.** Row 0 frame 3 is the fall; there is no ground-contact/dust frame to
    play on touchdown.
 3. **The other uploaded sheet** (hover / leap-with-streaks / bow shot / cast) is not wired.

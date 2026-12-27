@@ -1592,6 +1592,14 @@ export const HERO_RENDER_SIZE = 170;
  *  covers it. The runtime keeps painting for this long, then idles. */
 export const DEATH_ANIM_MS = 1000;
 
+/**
+ * Boss-hit shove. The impulse decays linearly across `duration`, so the hero
+ * travels ~`speed * duration / 2` ≈ 19px — enough to read as a hit, small
+ * enough that it can never push her into the next telegraph by itself.
+ * Minion chip damage never triggers it (`damagePlayerFromBoss` only).
+ */
+export const PLAYER_KNOCKBACK = { duration: 0.18, speed: 210 } as const;
+
 /** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
 export const SAMURAI_BOSS_SIZE = 320;
 

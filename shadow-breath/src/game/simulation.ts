@@ -14,6 +14,7 @@ import {
   pickMinionForStage,
   ENEMIES,
   GAME_WIDTH,
+  PLAYER_KNOCKBACK,
   SIDE_SCROLL_PAD,
   ASURA_BOSS_SIZE,
   DRAGON_ONI_BOSS_SIZE,
@@ -228,6 +229,8 @@ export function createGameState(
       facing: 1,
       jump: 0,
       jumpVy: 0,
+      knockTimer: 0,
+      knockVx: 0,
       moving: false,
       attack: null,
       queued: false,
@@ -3130,14 +3133,85 @@ function checkSamuraiPhase(state: GameState, enemy: EnemyStateData): void {
   floatText(state, enemy.x, groundY(enemy.lane) - 190, 'DEMON AWAKENING', '#c084fc');
 }
 
-function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
+function playerIsPulled(state: GameState): boolean {
+  const player = state.player;
+  if (player.jump > ASURA_JUMP_CLEAR) return false;
+  for (const enemy of state.enemies) {
+    const attack = enemy.bossAttack;
+    if (!attack || enemy.dead || attack.kind !== 'demonicCyclone') continue;
+    if (attack.time < attack.windup) continue;
+    if (Math.abs(enemy.x - player.x) < 220 && Math.abs(player.lane - enemy.lane) < 1.2) return true;
+  }
+  for (const hazard of state.bossHazards) {
+    if (hazard.kind !== 'abyssalVortex' && hazard.kind !== 'abyssRift') continue;
+    const active = hazard.time >= hazard.delay && hazard.time < hazard.delay + hazard.duration;
+    if (!active) continue;
+    if (
+      Math.abs(player.lane - hazard.lane) <= 0.72 &&
+      Math.abs(hazard.x - player.x) < hazard.radius
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Horizontal shove away from whatever just hit the hero. Bosses already moved
+ * the player three other ways (the launch pop, Asura's Chain Snare yank, the
+ * vortex/rift pull); this is the plain impulse every boss hit gets, so the hit
+ * lands as a hit instead of a pose played on the spot.
+ *
+ * The source is the nearest live enemy in her lane, else the nearest damaging
+ * boss hazard — damage in this sim always comes from one of those, and it keeps
+ * all 31 hurt sites working without threading a source through each of them.
+ */
+function applyBossKnockback(state: GameState, resist: number): void {
+  const player = state.player;
+  // Dashing is moving under her own power: never fight it.
+  if (player.dash > 0 || state.over || state.paused) return;
+  // Fields that drag her in (Asura's cyclone, the Dragon-Oni vortexes, the
+  // Demon God's rift) own her position while they are on her: a shove would
+  // just arm-wrestle the pull and make both read as jitter.
+  if (playerIsPulled(state)) return;
+  let sourceX: number | undefined;
+  let bestDist = Infinity;
+  for (const enemy of state.enemies) {
+    if (enemy.dead) continue;
+    if (Math.abs(enemy.lane - player.lane) > 1.2) continue;
+    const dist = Math.abs(enemy.x - player.x);
+    if (dist < bestDist) {
+      bestDist = dist;
+      sourceX = enemy.x;
+    }
+  }
+  if (sourceX === undefined) {
+    for (const hazard of state.bossHazards) {
+      if (hazard.damage <= 0) continue;
+      const dist = Math.abs(hazard.x - player.x);
+      if (dist < bestDist) {
+        bestDist = dist;
+        sourceX = hazard.x;
+      }
+    }
+  }
+  // Nothing nearby to be pushed by: shove back the way she is not facing.
+  const direction = sourceX === undefined ? -player.facing : Math.sign(player.x - sourceX) || -player.facing;
+  player.knockTimer = PLAYER_KNOCKBACK.duration;
+  player.knockVx = direction * PLAYER_KNOCKBACK.speed * Math.max(0, 1 - resist);
+}
+
+export function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
   const previousHp = state.player.hp;
   hurtPlayer(state, amount, ignoreJump);
-  if (launch && !state.over && state.player.hp < previousHp) {
+  if (!state.over && state.player.hp < previousHp) {
     const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
-    state.player.jump = Math.max(state.player.jump, 1);
-    state.player.jumpVy = Math.max(state.player.jumpVy, 360 * (1 - resist));
-    floatText(state, state.player.x, groundY(state.player.lane) - 145, 'Launched!', '#f6d58a');
+    applyBossKnockback(state, resist);
+    if (launch) {
+      state.player.jump = Math.max(state.player.jump, 1);
+      state.player.jumpVy = Math.max(state.player.jumpVy, 360 * (1 - resist));
+      floatText(state, state.player.x, groundY(state.player.lane) - 145, 'Launched!', '#f6d58a');
+    }
   }
 }
 
@@ -3554,6 +3628,9 @@ function updateAsuraAttack(state: GameState, enemy: EnemyStateData, attack: Boss
         player.x = clamp(enemy.x + attack.facing * 88, 50, GAME_WIDTH - 50);
         player.lane = enemy.lane;
         damagePlayerFromBoss(state, definition.damage, true);
+        // The snare IS the displacement — a shove out of the grab would undo it.
+        player.knockTimer = 0;
+        player.knockVx = 0;
         burst(state, player.x, groundY(player.lane) - 60, '#fb923c', 16, 170);
         floatText(state, player.x, groundY(player.lane) - 155, 'Snared!', '#ffb35c');
         state.shake = 12;
@@ -6092,6 +6169,15 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
       player.lane = clamp(player.lane + Math.sign(direction.y), 0, 2);
       player.laneCd = 0.14;
     }
+  }
+  // Boss-hit shove: a linear-decay impulse on top of whatever the player is
+  // doing, then the arena clamp below catches it like any other movement.
+  if ((player.knockTimer ?? 0) > 0) {
+    const remaining = Math.max(0, (player.knockTimer ?? 0) - dt);
+    const falloff = remaining / PLAYER_KNOCKBACK.duration;
+    player.x += (player.knockVx ?? 0) * falloff * dt;
+    player.knockTimer = remaining;
+    if (remaining === 0) player.knockVx = 0;
   }
   const bounds = worldBoundsX(state);
   const minX = bounds.min + 60;

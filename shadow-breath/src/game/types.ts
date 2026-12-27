@@ -423,6 +423,9 @@ export interface PlayerState {
   basicAttackCount: number;
   inv: number;
   laneCd: number;
+  /** Boss-hit shove: seconds left on the impulse and its horizontal velocity. */
+  knockTimer?: number;
+  knockVx?: number;
 }
 
 export interface EnemyStateData {

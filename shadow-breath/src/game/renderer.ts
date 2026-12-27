@@ -34,6 +34,7 @@ import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
   STATE_ATLASES,
+  PLAYER_KNOCKBACK,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
   BOSS_INTRO_ARRIVE_AT,
@@ -1475,7 +1476,12 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const character = CHARACTERS[state.char];
   const atlas = ATLASES[state.char];
   // Ethereal Flight: Lumi hovers a little above the lane line even while grounded.
-  const hover = state.char === 'lumi' ? 12 + Math.sin(state.elapsed * 3.2) * 3 : 0;
+  // A boss hit pushes that hover out from under her, so the knockback row reads
+  // as her being knocked down rather than a pose swapped on a floating sprite.
+  const knockDip = state.char === 'lumi'
+    ? Math.min(1, Math.max(0, (player.knockTimer ?? 0) / PLAYER_KNOCKBACK.duration))
+    : 0;
+  const hover = state.char === 'lumi' ? (12 + Math.sin(state.elapsed * 3.2) * 3) * (1 - knockDip) : 0;
   const y = groundY(player.lane) - player.jump - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
