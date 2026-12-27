@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#328857a",
+    "version": "#4ee794e",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Crackling Barrage arcs both directions…",
+    "title": "Crackling Barrage arcs stay on their side…",
     "highlights": [
+      "Crackling Barrage arcs stay on their side (no snap-back across Zeko)",
       "Crackling Barrage arcs both directions (all-around strikes, same total damage)",
       "Desktop chevron buttons for the Hero Updates horizontal stack",
-      "Hero Updates: icon beside hero's head, borderless under-feet card with horizontal snap stack",
-      "Regenerate What's New entries for latest commits"
+      "Hero Updates: icon beside hero's head, borderless under-feet card with horizontal snap stack"
     ]
   },
   {

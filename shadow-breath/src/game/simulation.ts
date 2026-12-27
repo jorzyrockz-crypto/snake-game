@@ -1487,13 +1487,13 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   }
   if (skill === 'cracklingBarrage') {
     // Lightning strikes all around Zeko: two arcs lance forward in his
-    // facing direction and one cracks backward, staggered 0.12s apart so
-    // the barrage ripples around him. Arc count and damage are unchanged
-    // from the old all-forward cast — this is coverage, not a buff.
+    // facing direction and two crack backward, staggered 0.12s apart so
+    // the barrage ripples around him — equal fire on both sides.
     const barrageArcs = [
       { dir: player.facing, offset: 38 },
       { dir: -player.facing, offset: 38 },
       { dir: player.facing, offset: 62 },
+      { dir: -player.facing, offset: 62 },
     ];
     barrageArcs.forEach((arc, i) => {
       addSkillEffect(
