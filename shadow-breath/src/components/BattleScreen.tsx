@@ -6,10 +6,11 @@ import type { AudioSettings } from '../game/audioSettings';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { CHARACTERS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
+import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { AudioSettingsPanel } from './AudioSettingsPanel';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
@@ -22,6 +23,32 @@ import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { useFullscreen } from '../useFullscreen';
+
+function HeroFace({ id, assets }: { id: CharacterId; assets: AssetLibrary }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    drawCharacterPreview(ctx, id, assets, 0, 'bust');
+  }, [id, assets]);
+  return (
+    <canvas
+      ref={ref}
+      width={120}
+      height={120}
+      aria-hidden
+      style={{
+        width: '30px',
+        height: '30px',
+        borderRadius: '50%',
+        flexShrink: 0,
+        background: 'rgba(255, 255, 255, 0.06)',
+        boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+      }}
+    />
+  );
+}
 
 interface BattleScreenProps {
   char: CharacterId;
@@ -131,6 +158,8 @@ export function BattleScreen({
   // re-renders outside stage transitions — bump this on dojo clicks so the
   // active (gold) highlight updates immediately instead of looking dead.
   const [, setDojoTick] = useState(0);
+  const [dojoHeroPickerOpen, setDojoHeroPickerOpen] = useState(false);
+  const [dojoOpponentPickerOpen, setDojoOpponentPickerOpen] = useState(false);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -502,7 +531,7 @@ export function BattleScreen({
         )}
         <TouchControls
           key={`battle-touch-controls-${touchLayoutVersion}`}
-          char={char}
+          char={snapshot.char}
           active={showTouchOverlay}
           paused={paused}
           keybindings={keybindings}
@@ -591,7 +620,6 @@ export function BattleScreen({
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
               ['boss', 'Boss 1–6', false],
-              ['hero', '+ Hero', false],
               ['energy', '∞ Energy', Boolean(runtimeRef.current?.state.dojoInfiniteEnergy)],
               ['cooldowns', 'Fast CD', Boolean(runtimeRef.current?.state.dojoFastCooldowns)],
               ['clear', 'Clear', false],
@@ -621,6 +649,174 @@ export function BattleScreen({
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              aria-label="Summon a hero opponent"
+              aria-expanded={dojoOpponentPickerOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDojoOpponentPickerOpen((open) => !open);
+                setDojoHeroPickerOpen(false);
+              }}
+              style={{
+                padding: '8px 10px',
+                minHeight: '38px',
+                touchAction: 'manipulation',
+                borderRadius: '8px',
+                border: dojoOpponentPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: dojoOpponentPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                color: dojoOpponentPickerOpen ? '#fde68a' : '#f3f4f6',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              + Hero
+            </button>
+            {dojoOpponentPickerOpen && (
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
+                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
+                  const hero = CHARACTERS[id];
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={`Summon ${hero.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runtimeRef.current?.dojoSummonHero(id);
+                        setDojoTick((tick) => tick + 1);
+                      }}
+                      style={{
+                        padding: '5px 10px',
+                        minHeight: '38px',
+                        touchAction: 'manipulation',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(255, 255, 255, 0.2)',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        color: '#f3f4f6',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <HeroFace id={id} assets={assets} />
+                      <span>{hero.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '6px', alignItems: 'center', paddingTop: '2px' }}>
+              <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(243,244,246,0.7)' }}>OPPONENT</span>
+              {(['easy', 'normal', 'hard'] as const).map((level) => {
+                const active = (runtimeRef.current?.state.dojoHeroDifficulty ?? 'normal') === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-label={`Opponent difficulty ${level}`}
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      runtimeRef.current?.dojoSetHeroDifficulty(level);
+                      setDojoTick((tick) => tick + 1);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '6px 8px',
+                      minHeight: '34px',
+                      touchAction: 'manipulation',
+                      borderRadius: '8px',
+                      border: active ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                      background: active ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                      color: active ? '#fde68a' : '#f3f4f6',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label="Change hero"
+              aria-expanded={dojoHeroPickerOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDojoHeroPickerOpen((open) => !open);
+                setDojoOpponentPickerOpen(false);
+              }}
+              style={{
+                padding: '8px 10px',
+                minHeight: '38px',
+                touchAction: 'manipulation',
+                borderRadius: '8px',
+                border: dojoHeroPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: dojoHeroPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                color: dojoHeroPickerOpen ? '#fde68a' : '#f3f4f6',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Swap Hero
+            </button>
+            {dojoHeroPickerOpen && (
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
+                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
+                  const hero = CHARACTERS[id];
+                  const current = runtimeRef.current?.state.char === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={current}
+                      aria-label={`Train as ${hero.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runtimeRef.current?.dojoChangeHero(id);
+                        setDojoHeroPickerOpen(false);
+                        setDojoTick((tick) => tick + 1);
+                      }}
+                      style={{
+                        padding: '5px 10px',
+                        minHeight: '38px',
+                        touchAction: 'manipulation',
+                        borderRadius: '8px',
+                        border: current ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                        background: current ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                        color: current ? '#fde68a' : '#f3f4f6',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: current ? 'default' : 'pointer',
+                        whiteSpace: 'nowrap',
+                        opacity: current ? 0.75 : 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <HeroFace id={id} assets={assets} />
+                      <span>{hero.name}{current ? ' ✓' : ''}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         {graphicsSettings.showFps && fps !== null && (
@@ -780,7 +976,7 @@ export function BattleScreen({
         {/* Victory / defeat report and stage transitions live inside .canvas-shell so they stay visible in fullscreen. */}
         {result && (
           <ResultsScreen
-            char={char}
+            char={snapshot.char}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}
@@ -808,7 +1004,7 @@ export function BattleScreen({
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
           <ResultsScreen
-            char={char}
+            char={snapshot.char}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}

@@ -30,6 +30,7 @@ import {
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
+  DOJO_HERO_DIFFICULTY,
   FAERIE_WARD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
@@ -53,12 +54,14 @@ import {
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
   YUKI_SKILLS,
+  REN_SKILLS,
   ZEKO_SKILLS,
   THEO_SKILLS,
   EARTH_AEGIS,
   SEISMIC_COUNTER,
   GOLEM_AWAKENING,
   SPIRIT_FIST_BARRAGE,
+  HERO_SKILL_IDS,
   VEXA_SKILLS,
   VEXA_HEX,
   HEX_BOLT,
@@ -89,9 +92,9 @@ import type {
   BossAttackState,
   BossHazard,
   CharacterId,
+  DojoHeroDifficulty,
   DecoyState,
   EnemyKind,
-  MinionId,
   EnemyStateData,
   GameMode,
   FloatTextTier,
@@ -106,6 +109,7 @@ import type {
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
   SkillEffectKind,
+  SkillEffect,
   RunStats,
   SkillId,
 } from './types';
@@ -817,6 +821,39 @@ export function damageEnemy(
   knockback = 9,
 ): void {
   if (enemy.dead || isArachnidSubmerged(enemy)) return;
+  // PvP v3 clone defenses: Theo's Seismic Counter brace negates the next hit
+  // and answers with a slam; his Earth-Spirit Aegis drinks damage like the
+  // player's own shield pool.
+  if (enemy.heroId && amount > 0) {
+    if ((enemy.cloneGuardTimer ?? 0) > 0) {
+      enemy.cloneGuardTimer = 0;
+      state.effects = state.effects.filter(
+        (effect) => !(effect.kind === 'seismicCounter' && effect.hostile && effect.hostileOwnerId === enemy.id && (effect.damage ?? 0) === 0),
+      );
+      const counterFacing = Math.sign(state.player.x - enemy.x) || 1;
+      addSkillEffect(
+        state, 'seismicCounter',
+        enemy.x + counterFacing * SEISMIC_COUNTER.slamOriginOffset, enemy.lane, counterFacing,
+        SEISMIC_COUNTER.slamDuration, 0, false, [], THEO_SKILLS.seismicCounter.damage, undefined, undefined, true, enemy.id,
+      );
+      burst(state, enemy.x + counterFacing * 120, groundY(enemy.lane) - 40, '#34d399', 26, 220);
+      floatText(state, enemy.x, groundY(enemy.lane) - 165, 'SEISMIC COUNTER!', '#6ee7b7');
+      state.shake = Math.max(state.shake, 10);
+      return;
+    }
+    if ((enemy.cloneShield ?? 0) > 0) {
+      const absorbed = Math.min(enemy.cloneShield!, amount);
+      enemy.cloneShield = enemy.cloneShield! - absorbed;
+      burst(state, enemy.x, groundY(enemy.lane) - 60, '#34d399', 8, 130);
+      if (enemy.cloneShield <= 0) {
+        enemy.cloneShield = 0;
+        enemy.cloneShieldTimer = 0;
+        floatText(state, enemy.x, groundY(enemy.lane) - 140, 'Aegis cracked!', '#6ee7b7');
+      }
+      if (absorbed >= amount) return;
+      amount -= absorbed;
+    }
+  }
   state.stats.damageDealt += amount;
   state.stats.comboChain = (state.stats.comboChain ?? 0) + 1;
   state.stats.comboTimer = COMBO_WINDOW_SECONDS;
@@ -1296,7 +1333,7 @@ function lumiUltimateHit(state: GameState): void {
   // Frames 8-9: the sunburst detonates every Spirit Thread it can see, at +25%
   // finisher damage per stack consumed (capped at four stacks = 2.0x).
   const player = state.player;
-  const effect = state.effects.find((candidate) => candidate.kind === 'celestialSoulWeaver');
+  const effect = state.effects.find((candidate) => candidate.kind === 'celestialSoulWeaver' && !candidate.hostile);
   const originX = effect?.x ?? player.x;
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
@@ -1327,7 +1364,7 @@ function vexaUltimateHit(state: GameState): void {
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
   // Eclipse Howl first: live decoys empower, then the eclipse detonates them.
   triggerResonance(state, 'ultimate');
-  [...state.decoys].forEach((decoy) => detonateDecoy(state, decoy));
+  [...state.decoys].filter((decoy) => !decoy.hostile).forEach((decoy) => detonateDecoy(state, decoy));
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     // Screen-wide ambush: every Hex mark detonates for +30% per stack consumed,
@@ -1355,7 +1392,7 @@ function theoUltimateHit(state: GameState): void {
   // manifestation point. The frame-8 cataclysm shake/resonance and the
   // frame-11 quake tick run from the effect in updateSkills.
   const player = state.player;
-  const effect = state.effects.find((candidate) => candidate.kind === 'golemAwakening');
+  const effect = state.effects.find((candidate) => candidate.kind === 'golemAwakening' && !candidate.hostile);
   const originX = effect?.x ?? player.x;
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
@@ -1471,8 +1508,10 @@ function addSkillEffect(
   damage?: number,
   knockback?: number,
   threadedIds?: number[],
+  hostile = false,
+  hostileOwnerId?: number,
 ): void {
-  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds });
+  state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds, hostile: hostile || undefined, hostileOwnerId });
 }
 
 /** Spirit Lattice targeting: the closest living demon to Lumi, any direction. */
@@ -1789,6 +1828,82 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   floatText(state, player.x, groundY(player.lane) - 155, 'Dragon’s Breath!', '#ffad66');
 }
 
+function cloneEffectOwner(state: GameState, effect: SkillEffect): EnemyStateData | undefined {
+  return state.enemies.find((enemy) => enemy.id === effect.hostileOwnerId && !enemy.dead && enemy.heroId);
+}
+
+function cloneScaledDamage(state: GameState, amount: number): number {
+  return Math.max(1, Math.round(amount * dojoHeroDifficultyOf(state).dmgMult));
+}
+
+/** PvP v3: a Vexa clone banks a Hex stack on the player per landed hit (max 3). */
+function addCloneHexStacks(state: GameState, ownerId?: number): void {
+  if (ownerId === undefined) return;
+  const owner = state.enemies.find((enemy) => enemy.id === ownerId && !enemy.dead && enemy.heroId === 'vexa');
+  if (!owner) return;
+  owner.cloneHexStacks = Math.min(VEXA_HEX.maxStacks, (owner.cloneHexStacks ?? 0) + 1);
+  owner.cloneHexTimer = VEXA_HEX.duration;
+  // Mirror onto the player so the brand they are fighting is visible on their hero.
+  state.player.cloneHexStacks = owner.cloneHexStacks;
+  state.player.cloneHexTimer = owner.cloneHexTimer;
+}
+
+// --- PvP v4: hero-clone marks on the PLAYER (mirrors the demon-side systems) ---
+
+function applyPlayerIgnite(state: GameState, duration: number, stacks = 1, addStack = false): void {
+  const player = state.player;
+  const wasBurning = (player.cloneIgniteTimer ?? 0) > 0;
+  const current = player.cloneIgniteStacks ?? 0;
+  player.cloneIgniteTimer = Math.max(player.cloneIgniteTimer ?? 0, duration);
+  player.cloneIgniteStacks = addStack && wasBurning
+    ? Math.min(3, current + 1)
+    : Math.max(current, stacks);
+}
+
+function applyPlayerStatic(state: GameState, stacks = 1): void {
+  const player = state.player;
+  player.cloneStaticStacks = Math.min(STATIC_CAP, (player.cloneStaticStacks ?? 0) + Math.max(1, stacks));
+  player.cloneStaticTimer = STATIC_DURATION;
+}
+
+function applyPlayerThread(state: GameState, stacks = 1): void {
+  const player = state.player;
+  player.cloneThreadStacks = Math.min(SPIRIT_THREAD.maxStacks, (player.cloneThreadStacks ?? 0) + stacks);
+  player.cloneThreadTimer = SPIRIT_THREAD.duration;
+}
+
+function playerThreadStacks(state: GameState): number {
+  const player = state.player;
+  return (player.cloneThreadTimer ?? 0) > 0
+    ? Math.min(SPIRIT_THREAD.maxStacks, player.cloneThreadStacks ?? 0)
+    : 0;
+}
+
+function consumePlayerThreads(state: GameState): number {
+  const stacks = playerThreadStacks(state);
+  state.player.cloneThreadStacks = 0;
+  state.player.cloneThreadTimer = 0;
+  return stacks;
+}
+
+/** Ward purification (PvP v4): clear every clone mark off the player; true if any were present. */
+function clearPlayerCloneMarks(state: GameState): boolean {
+  const player = state.player;
+  const had = (player.cloneIgniteStacks ?? 0) > 0 || (player.cloneStaticStacks ?? 0) > 0
+    || playerThreadStacks(state) > 0 || (player.cloneEarthMarkTimer ?? 0) > 0
+    || (player.cloneStunTimer ?? 0) > 0;
+  player.cloneIgniteStacks = 0;
+  player.cloneIgniteTimer = 0;
+  player.cloneIgniteTickAcc = 0;
+  player.cloneStaticStacks = 0;
+  player.cloneStaticTimer = 0;
+  player.cloneThreadStacks = 0;
+  player.cloneThreadTimer = 0;
+  player.cloneEarthMarkTimer = 0;
+  player.cloneStunTimer = 0;
+  return had;
+}
+
 function updateSkills(state: GameState, dt: number): void {
   const player = state.player;
   state.effects.forEach((effect) => {
@@ -1816,6 +1931,24 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#67e8f9', 10, 140);
         }
       });
+    } else if (effect.kind === 'stormbellSpin' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if (!owner) { effect.time = effect.duration; return; }
+      effect.x = owner.x;
+      effect.lane = owner.lane;
+      effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      if (effect.time >= 0.1) {
+        effect.pulse -= dt;
+        if (effect.pulse <= 0) {
+          effect.pulse = 0.22;
+          const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
+          if (distance < 165) {
+            hurtPlayer(state, cloneScaledDamage(state, ZEKO_SKILLS.stormbellSpin.damage));
+            applyPlayerStatic(state, 1);
+            burst(state, player.x, groundY(player.lane) - 50, '#f6d58a', 8, 120);
+          }
+        }
+      }
     } else if (effect.kind === 'stormbellSpin') {
       effect.x = player.x;
       effect.lane = player.lane;
@@ -1846,6 +1979,21 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       if (effect.time < 0.35) player.inv = Math.max(player.inv, 0.12);
+    } else if (effect.kind === 'hexBolt' && effect.hostile) {
+      // Clone-cast bolt (Dojo PvP prep): contact with the player ends it.
+      effect.x += effect.facing * HEX_BOLT.speed * dt;
+      const pdx = (player.x - effect.x) * effect.facing;
+      if (!effect.hits.includes(-1) && pdx > -HEX_BOLT.contactBehind && pdx < HEX_BOLT.contactAhead
+        && Math.abs(player.lane - effect.lane) < 0.62) {
+        effect.hits.push(-1);
+        effect.hit = true;
+        hurtPlayer(state, effect.damage ?? 10);
+        addCloneHexStacks(state, effect.hostileOwnerId);
+        addSkillEffect(state, 'hexBoltHit', player.x, player.lane, effect.facing,
+          VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
+        burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 6, 120);
+        effect.time = effect.delay + effect.duration;
+      }
     } else if (effect.kind === 'hexBolt') {
       effect.x += effect.facing * HEX_BOLT.speed * dt;
       const spent = effect.hits.length >= HEX_BOLT.pierce;
@@ -1872,6 +2020,16 @@ function updateSkills(state: GameState, dt: number): void {
         addSkillEffect(state, 'hexBoltFade', effect.x, effect.lane, effect.facing,
           VEXA_BOLT_FRAMES.hexBoltFade.duration, 0, true);
       }
+    } else if (effect.kind === 'crescentSweep' && effect.hostile) {
+      effect.x += effect.facing * CRESCENT_SWEEP.speed * dt;
+      effect.lane += clamp(player.lane - effect.lane, -CRESCENT_SWEEP.curveSpeed * dt, CRESCENT_SWEEP.curveSpeed * dt);
+      const pdx = (player.x - effect.x) * effect.facing;
+      if (!effect.hits.includes(-1) && pdx > -56 && pdx < 76 && Math.abs(player.lane - effect.lane) < 0.62) {
+        effect.hits.push(-1);
+        hurtPlayer(state, cloneScaledDamage(state, effect.damage ?? VEXA_SKILLS.crescentSweep.damage));
+        addCloneHexStacks(state, effect.hostileOwnerId);
+        burst(state, player.x, groundY(player.lane) - 55, '#c084fc', 8, 140);
+      }
     } else if (effect.kind === 'crescentSweep') {
       effect.x += effect.facing * CRESCENT_SWEEP.speed * dt;
       effect.lane += clamp(player.lane - effect.lane, -CRESCENT_SWEEP.curveSpeed * dt, CRESCENT_SWEEP.curveSpeed * dt);
@@ -1895,6 +2053,12 @@ function updateSkills(state: GameState, dt: number): void {
         }
         burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 8, 140);
       });
+    } else if (effect.kind === 'spiritFistBarrage' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if (!owner) { effect.time = effect.duration; return; }
+      effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      effect.x = owner.x + effect.facing * SPIRIT_FIST_BARRAGE.anchorOffset;
+      effect.lane = owner.lane;
     } else if (effect.kind === 'spiritFistBarrage') {
       // Phase-timed front cone (see SPIRIT_FIST_BARRAGE): the spectral fists
       // anchor just ahead of Theo — facing locked at cast, riding with him as
@@ -1933,6 +2097,24 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       effect.pulse = frame;
+    } else if (effect.kind === 'golemAwakening' && effect.hostile) {
+      const frame = Math.min(15, Math.floor(effect.time * GOLEM_AWAKENING.fps));
+      const playerInRadius = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85) <= GOLEM_AWAKENING.radius;
+      for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
+        if (beat === GOLEM_AWAKENING.firstHitFrame && playerInRadius) {
+          hurtPlayer(state, cloneScaledDamage(state, GOLEM_AWAKENING.damage));
+          burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 24, 230);
+        }
+        if (beat === GOLEM_AWAKENING.quakeFrame) {
+          burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 36, 260);
+          state.shake = 22;
+        }
+        if (beat === GOLEM_AWAKENING.quakeTickFrame && playerInRadius) {
+          hurtPlayer(state, cloneScaledDamage(state, GOLEM_AWAKENING.quakeTickDamage));
+          burst(state, effect.x, groundY(effect.lane) - 35, '#34d399', 16, 200);
+        }
+      }
+      effect.pulse = frame;
     } else if (effect.kind === 'golemAwakening') {
       const frame = Math.min(15, Math.floor(effect.time * GOLEM_AWAKENING.fps));
       for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
@@ -1958,6 +2140,18 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
       effect.pulse = frame;
+    } else if (effect.kind === 'earthAegis' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if (!owner) { effect.time = effect.duration; return; }
+      effect.x = owner.x;
+      effect.lane = owner.lane;
+      effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      if (!effect.hit && effect.time >= EARTH_AEGIS.activationDelay) {
+        effect.hit = true;
+        owner.cloneShield = EARTH_AEGIS.shield;
+        owner.cloneShieldTimer = EARTH_AEGIS.duration;
+        burst(state, owner.x, groundY(owner.lane) - 60, '#34d399', 14, 150);
+      }
     } else if (effect.kind === 'earthAegis') {
       // The orb rides centered on Theo. Facing follows him so the frame-9
       // deflect flash mirrors to his guard side — frozen during the flash at
@@ -1973,6 +2167,23 @@ function updateSkills(state: GameState, dt: number): void {
         player.aegisShield = EARTH_AEGIS.shield;
         player.aegisTimer = EARTH_AEGIS.duration;
         triggerResonance(state);
+      }
+    } else if (effect.kind === 'seismicCounter' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if ((effect.damage ?? 0) === 0) {
+        if (!owner) { effect.time = effect.duration; return; }
+        effect.x = owner.x;
+        effect.lane = owner.lane;
+        effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      } else if (!effect.hit && effect.time >= SEISMIC_COUNTER.slamDelay) {
+        effect.hit = true;
+        const pdx = (player.x - effect.x) * effect.facing;
+        if (pdx >= -SEISMIC_COUNTER.backReach && pdx <= SEISMIC_COUNTER.forwardReach
+          && Math.abs(player.lane - effect.lane) < SEISMIC_COUNTER.laneTolerance) {
+          hurtPlayer(state, cloneScaledDamage(state, THEO_SKILLS.seismicCounter.damage));
+        }
+        burst(state, effect.x, groundY(effect.lane) - 40, '#34d399', 26, 220);
+        state.shake = Math.max(state.shake, 14);
       }
     } else if (effect.kind === 'seismicCounter') {
       if ((effect.damage ?? 0) === 0) {
@@ -2022,6 +2233,24 @@ function updateSkills(state: GameState, dt: number): void {
         });
         if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
       }
+    } else if (effect.kind === 'cracklingBarrage' && effect.hostile) {
+      if (effect.time < effect.delay) return;
+      effect.x += effect.facing * 360 * dt;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0 && !effect.hits.includes(-1)) {
+        const owner = cloneEffectOwner(state, effect);
+        const sameSide = !owner || (player.x - owner.x) * effect.facing >= 0;
+        const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
+        if (sameSide && distance < 190) {
+          effect.hits.push(-1);
+          hurtPlayer(state, cloneScaledDamage(state, ZEKO_SKILLS.cracklingBarrage.damage));
+          applyPlayerStatic(state, 1);
+          burst(state, player.x, groundY(player.lane) - 55, '#67e8f9', 10, 140);
+          effect.duration = Math.min(effect.duration, effect.time + 0.12);
+        } else {
+          effect.pulse = 0.08;
+        }
+      }
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -2058,6 +2287,16 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.08;
         }
       }
+    } else if (effect.kind === 'frostCrescent' && effect.hostile) {
+      // Clone-cast crescent (Dojo PvP prep): contact hurts the player.
+      effect.x += effect.facing * 620 * dt;
+      const pdx = (player.x - effect.x) * effect.facing;
+      if (!effect.hit && pdx > -52 && pdx < 72 && Math.abs(player.lane - effect.lane) < 0.62) {
+        effect.hit = true;
+        hurtPlayer(state, Math.max(1, Math.round(YUKI_SKILLS.frostCrescent.damage * dojoHeroDifficultyOf(state).dmgMult)));
+        burst(state, player.x, groundY(player.lane) - 60, '#b9f4ff', 10, 140);
+        effect.time = effect.duration;
+      }
     } else if (effect.kind === 'frostCrescent') {
       effect.x += effect.facing * 620 * dt;
       state.enemies.forEach((enemy) => {
@@ -2070,6 +2309,17 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#b9f4ff', 8, 110);
         }
       });
+    } else if (effect.kind === 'glacialSpire' && effect.hostile) {
+      if (!effect.hit && effect.time >= effect.delay) {
+        effect.hit = true;
+        if (Math.abs(player.x - effect.x) < 62 && Math.abs(player.lane - effect.lane) < 0.58) {
+          hurtPlayer(state, cloneScaledDamage(state, YUKI_SKILLS.glacialSpire.damage));
+          player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, 2.4);
+          floatText(state, player.x, groundY(player.lane) - 140, 'Frozen!', '#b9f4ff');
+        }
+        burst(state, effect.x, groundY(effect.lane) - 35, '#d7fbff', 14, 145);
+        state.shake = Math.max(state.shake, 5);
+      }
     } else if (effect.kind === 'glacialSpire') {
       if (!effect.hit && effect.time >= effect.delay) {
         effect.hit = true;
@@ -2086,6 +2336,22 @@ function updateSkills(state: GameState, dt: number): void {
           }
         });
         state.shake = Math.max(state.shake, 5);
+      }
+    } else if (effect.kind === 'blizzardTempest' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if (!owner) { effect.time = effect.duration; return; }
+      effect.x = owner.x;
+      effect.lane = owner.lane;
+      effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.55;
+        const distance = Math.hypot(player.x - owner.x, (player.lane - owner.lane) * 85);
+        if (distance < 155) {
+          hurtPlayer(state, cloneScaledDamage(state, YUKI_SKILLS.blizzardTempest.damage));
+          player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, 1.8);
+        }
+        burst(state, owner.x, groundY(owner.lane) - 65, '#b9f4ff', 9, 150);
       }
     } else if (effect.kind === 'blizzardTempest') {
       effect.x = player.x;
@@ -2116,6 +2382,28 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#ffad66', 10, 140);
         }
       });
+    } else if (effect.kind === 'flameWheel' && effect.hostile) {
+      if (!effect.hit) {
+        effect.hit = true;
+        const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
+        if (distance < 185) {
+          hurtPlayer(state, cloneScaledDamage(state, SKILL_DEFINITIONS.flameWheel.damage));
+          applyPlayerIgnite(state, 4, 1, true);
+          burst(state, player.x, groundY(player.lane) - 50, '#ff7a32', 12, 160);
+        }
+        state.shake = Math.max(state.shake, 8);
+      }
+      if (effect.time > 0.28) {
+        effect.pulse -= dt;
+        if (effect.pulse <= 0) {
+          effect.pulse = 0.3;
+          if (Math.abs(player.x - effect.x) < 115 && Math.abs(player.lane - effect.lane) < 0.75) {
+            hurtPlayer(state, cloneScaledDamage(state, 6));
+            applyPlayerIgnite(state, 2.5);
+          }
+          burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
+        }
+      }
     } else if (effect.kind === 'flameWheel') {
       if (!effect.hit) {
         effect.hit = true;
@@ -2144,6 +2432,25 @@ function updateSkills(state: GameState, dt: number): void {
             }
           });
         }
+      }
+    } else if (effect.kind === 'spiritArrow' && effect.hostile) {
+      // Clone-loosed arrow (Dojo PvP prep): travels the lane, contact hurts the player.
+      effect.x += effect.facing * SPIRIT_ARROW.speed * dt;
+      const pdx = (player.x - effect.x) * effect.facing;
+      if (!effect.hits.includes(-1) && pdx > -SPIRIT_ARROW.contactBehind && pdx < SPIRIT_ARROW.contactAhead
+        && Math.abs(player.lane - effect.lane) < 0.68) {
+        effect.hits.push(-1);
+        effect.hit = true;
+        hurtPlayer(state, effect.damage ?? SPIRIT_ARROW.damage);
+        applyPlayerThread(state, 1); // clone arrows plant Threads on the player (Model B)
+        addSkillEffect(state, 'lumiArrowHit', player.x, player.lane, effect.facing,
+          LUMI_ARROW_VFX_FRAMES.lumiArrowHit.duration, 0, true, [], 0);
+        burst(state, player.x, groundY(player.lane) - 70, '#8be9e2', 8, 130);
+        effect.time = effect.duration;
+      }
+      if (effect.hits.length === 0 && !effect.hit && effect.time + dt >= effect.delay + effect.duration) {
+        addSkillEffect(state, 'lumiArrowFade', effect.x, effect.lane, effect.facing,
+          LUMI_ARROW_VFX_FRAMES.lumiArrowFade.duration, 0, true, [], 0);
       }
     } else if (effect.kind === 'spiritArrow') {
       // Lumi's basic arrows are travelling projectiles: pierce down the lane,
@@ -2184,6 +2491,29 @@ function updateSkills(state: GameState, dt: number): void {
       const fps = SPIRIT_BLOOM_BARRAGE.fps;
       const inBloomZone = (enemy: EnemyStateData) => !enemy.dead
         && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 62) < 175;
+      if (effect.hostile) {
+        // Clone-cast barrage (Dojo PvP prep): same frame beats, aimed at the player.
+        const playerInZone = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 62) < 175;
+        const due = SPIRIT_BLOOM_BARRAGE.tickFrames.filter((frame) => local + dt >= frame / fps).length;
+        while (Math.floor(effect.pulse) < due) {
+          effect.pulse += 1;
+          if (playerInZone) hurtPlayer(state, Math.max(1, Math.round(SPIRIT_BLOOM_BARRAGE.tickDamage * dojoHeroDifficultyOf(state).dmgMult)));
+        }
+        if (!effect.hit && local + dt >= SPIRIT_BLOOM_BARRAGE.bloomFrame / fps) {
+          effect.hit = true;
+          if (playerInZone) burst(state, player.x, groundY(player.lane) - 45, '#a7f3d0', 8, 120);
+        }
+        if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_BLOOM_BARRAGE.detonateFrame / fps) {
+          effect.damage = 1;
+          if (playerInZone) {
+            const detonatePool = SPIRIT_BLOOM_BARRAGE.detonateDamage
+              + consumePlayerThreads(state) * SPIRIT_THREAD.skillBonusPerStack;
+            hurtPlayer(state, cloneScaledDamage(state, detonatePool));
+            state.shake = Math.max(state.shake, 6);
+          }
+        }
+        return;
+      }
       const ticksDue = SPIRIT_BLOOM_BARRAGE.tickFrames.filter((frame) => local + dt >= frame / fps).length;
       if (ticksDue > Math.floor(effect.pulse)) {
         effect.pulse = ticksDue;
@@ -2218,6 +2548,29 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#fef3c7', 10, 150);
         });
         state.shake = Math.max(state.shake, 6);
+      }
+    } else if (effect.kind === 'spiritLattice' && effect.hostile) {
+      const local = effect.time - effect.delay;
+      const fps = SPIRIT_LATTICE.fps;
+      const latticeBounds = worldBoundsX(state);
+      if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_LATTICE.bindFrame / fps) {
+        effect.damage = 1;
+        hurtPlayer(state, cloneScaledDamage(state, SPIRIT_LATTICE.bindDamage));
+        player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, SPIRIT_LATTICE.rootDuration);
+        floatText(state, player.x, groundY(player.lane) - 130, 'Rooted!', '#8be9e2');
+        burst(state, player.x, groundY(player.lane) - 50, '#8be9e2', 8, 130);
+        state.shake = Math.max(state.shake, 4);
+      }
+      if ((effect.damage ?? 0) === 1 && local + dt >= SPIRIT_LATTICE.shatterFrame / fps) {
+        effect.damage = 2;
+        const shatterPool = SPIRIT_LATTICE.shatterDamage
+          + playerThreadStacks(state) * SPIRIT_THREAD.latticeShatterPerStack;
+        consumePlayerThreads(state);
+        hurtPlayer(state, cloneScaledDamage(state, shatterPool));
+        const shoveDir = Math.sign(player.x - effect.x) || effect.facing;
+        player.x = clamp(player.x + shoveDir * SPIRIT_LATTICE.shatterKnockback, latticeBounds.min + 60, latticeBounds.max - 60);
+        burst(state, player.x, groundY(player.lane) - 55, '#a7f3d0', 12, 170);
+        state.shake = Math.max(state.shake, 8);
       }
     } else if (effect.kind === 'spiritLattice') {
       // Frame 3 snaps the chains (freeze each — flowers come only from arrows);
@@ -2268,6 +2621,29 @@ function updateSkills(state: GameState, dt: number): void {
           state.shake = Math.max(state.shake, 8);
         }
       }
+    } else if (effect.kind === 'faerieWard' && effect.hostile) {
+      const owner = cloneEffectOwner(state, effect);
+      if (!owner) { effect.time = effect.duration; return; }
+      effect.x = owner.x;
+      effect.lane = owner.lane;
+      effect.facing = Math.sign(player.x - owner.x) || effect.facing;
+      const local = effect.time - effect.delay;
+      if (!effect.hit && local + dt >= FAERIE_WARD.shieldFrame / FAERIE_WARD.fps) {
+        effect.hit = true;
+        effect.damage = 1;
+        const heal = Math.round(CHARACTERS[owner.heroId!].hp * FAERIE_WARD.healPct);
+        owner.hp = Math.min(owner.maxHp, owner.hp + heal);
+        floatText(state, owner.x, groundY(owner.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
+        const distance = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85);
+        if (distance < FAERIE_WARD.burstRadius) {
+          hurtPlayer(state, cloneScaledDamage(state, FAERIE_WARD.burstDamage));
+          const wardBounds = worldBoundsX(state);
+          const blastDir = Math.sign(player.x - effect.x) || effect.facing;
+          player.x = clamp(player.x + blastDir * FAERIE_WARD.knockback, wardBounds.min + 60, wardBounds.max - 60);
+        }
+        burst(state, effect.x, groundY(effect.lane) - 55, '#8be9e2', 12, 170);
+        state.shake = Math.max(state.shake, 8);
+      }
     } else if (effect.kind === 'faerieWard') {
       // The dome rides with Lumi. The knockback burst detonates the INSTANT the
       // shield forms (frame 2) — demons are blasted back to bow range right
@@ -2285,6 +2661,31 @@ function updateSkills(state: GameState, dt: number): void {
         const heal = Math.round(state.player.maxHp * FAERIE_WARD.healPct);
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
+        // The fairy-elf's sanctuary purifies: casting Faerie Ward shakes off a
+        // Vexa clone's Hex brand (draining the stacks she banked for Eclipse)
+        // and shrugs off clone snares/roots/chills/webbing alike.
+        if ((state.player.cloneHexStacks ?? 0) > 0) {
+          state.player.cloneHexStacks = 0;
+          state.player.cloneHexTimer = 0;
+          state.enemies.forEach((enemy) => {
+            if (enemy.heroId === 'vexa') {
+              enemy.cloneHexStacks = 0;
+              enemy.cloneHexTimer = 0;
+            }
+          });
+          floatText(state, effect.x, groundY(effect.lane) - 185, 'Hex cleansed!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 80, '#c084fc', 14, 170);
+        }
+        if ((state.player.webSnareTimer ?? 0) > 0) {
+          state.player.webSnareTimer = 0;
+          floatText(state, effect.x, groundY(effect.lane) - 185, 'Snare cleansed!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 80, '#f5d0fe', 12, 160);
+        }
+        // PvP v4: the rest of the mark zoo — Ignite, Static, Threads, Earth Mark, Overload stun.
+        if (clearPlayerCloneMarks(state)) {
+          floatText(state, effect.x, groundY(effect.lane) - 215, 'Purified!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 90, '#a7f3d0', 14, 170);
+        }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
@@ -2298,6 +2699,28 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#8be9e2', 10, 150);
         });
         state.shake = Math.max(state.shake, 8);
+      }
+    } else if (effect.kind === 'celestialSoulWeaver' && effect.hostile) {
+      const local = effect.time - effect.delay;
+      const fps = CELESTIAL_SOUL_WEAVER.fps;
+      const inRadius = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 85) <= CELESTIAL_SOUL_WEAVER.radius;
+      const tickIndex = Math.floor(effect.pulse);
+      if (inRadius && tickIndex < CELESTIAL_SOUL_WEAVER.rainFrames.length
+        && local + dt >= CELESTIAL_SOUL_WEAVER.rainFrames[tickIndex] / fps) {
+        effect.pulse = tickIndex + 1;
+        hurtPlayer(state, cloneScaledDamage(state, CELESTIAL_SOUL_WEAVER.rainDamage));
+        burst(state, player.x, groundY(player.lane) - 150, '#a5f3fc', 4, 90);
+        state.shake = Math.max(state.shake, 6);
+      }
+      if ((effect.damage ?? 0) === 0 && local + dt >= CELESTIAL_SOUL_WEAVER.burstFrame / fps) {
+        effect.damage = 1;
+        if (inRadius) {
+          const finisher = Math.round(
+            CELESTIAL_SOUL_WEAVER.burstDamage * (1 + SPIRIT_THREAD.weaverBonusPerStack * consumePlayerThreads(state)),
+          );
+          hurtPlayer(state, cloneScaledDamage(state, finisher));
+          state.shake = Math.max(state.shake, 14);
+        }
       }
     } else if (effect.kind === 'celestialSoulWeaver') {
       // Arrow rain on frames 4-7: four screen-wide ticks that pin the wave.
@@ -2315,6 +2738,29 @@ function updateSkills(state: GameState, dt: number): void {
           burst(state, enemy.x, groundY(enemy.lane) - 150, '#a5f3fc', 4, 90);
         });
         state.shake = Math.max(state.shake, 6);
+      }
+    } else if (effect.kind === 'dragonsBreath' && effect.hostile) {
+      effect.x += effect.facing * 300 * dt;
+      effect.pulse -= dt;
+      if (effect.pulse <= 0) {
+        effect.pulse = 0.22;
+        const pdx = (player.x - effect.x) * effect.facing;
+        if (pdx > -75 && pdx < 105 && Math.abs(player.lane - effect.lane) < 0.7) {
+          let amount = SKILL_DEFINITIONS.dragonsBreath.damage;
+          // First connect detonates the player's Ignite stacks for +10 each, like the real cone.
+          if (!effect.hits.includes(-1) && (player.cloneIgniteStacks ?? 0) > 0 && (player.cloneIgniteTimer ?? 0) > 0) {
+            const stacks = player.cloneIgniteStacks!;
+            effect.hits.push(-1);
+            amount += stacks * 10;
+            player.cloneIgniteStacks = 0;
+            player.cloneIgniteTimer = 0;
+            player.cloneIgniteTickAcc = 0;
+            floatText(state, player.x, groundY(player.lane) - 110, `Ignite detonated · ${stacks} stacks!`, '#ffd18a');
+          }
+          hurtPlayer(state, cloneScaledDamage(state, amount));
+          burst(state, player.x, groundY(player.lane) - 55, '#ff7a32', 10, 140);
+        }
+        state.shake = Math.max(state.shake, 4);
       }
     } else if (effect.kind === 'dragonsBreath') {
       effect.x += effect.facing * 300 * dt;
@@ -2359,16 +2805,30 @@ function spawnDecoy(
   state: GameState, x: number, lane: number, facing: number,
   duration: number, damage: number, radius: number, slowDuration: number,
   blinds = false,
+  hostile = false,
+  hostileOwnerId?: number,
 ): void {
   state.decoys.push({
     id: state.nextDecoyId++, x: clamp(x, 46, GAME_WIDTH - 46), lane: clamp(lane, 0, 2), facing,
     timer: duration, maxTimer: duration, damage, radius, slowDuration, empowered: false, blinds,
+    hostile: hostile || undefined, hostileOwnerId,
   });
 }
 
 function detonateDecoy(state: GameState, decoy: DecoyState): void {
   state.decoys = state.decoys.filter((candidate) => candidate.id !== decoy.id);
   addSkillEffect(state, 'hexMist', decoy.x, decoy.lane, decoy.facing, 0.45, 0, true);
+  if (decoy.hostile) {
+    // Clone-cast mirage (PvP v3): shatters onto the player instead of demons.
+    const player = state.player;
+    const distance = Math.hypot(player.x - decoy.x, (player.lane - decoy.lane) * 85);
+    if (distance <= decoy.radius) {
+      hurtPlayer(state, Math.max(1, Math.round(decoy.damage * dojoHeroDifficultyOf(state).dmgMult)));
+      addCloneHexStacks(state, decoy.hostileOwnerId);
+    }
+    burst(state, decoy.x, groundY(decoy.lane) - 55, '#c084fc', 18, 190);
+    return;
+  }
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const distance = Math.hypot(enemy.x - decoy.x, (enemy.lane - decoy.lane) * 85);
@@ -2413,7 +2873,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
   state.stats.shadowArtCharge += cfg.bonusEnergy;
   if (pet.id === 'grimm') {
     // Eclipse Howl: lunar ring around Vexa; every live decoy empowers (+30% burst).
-    state.decoys.forEach((decoy) => {
+    state.decoys.filter((decoy) => !decoy.hostile).forEach((decoy) => {
       if (!decoy.empowered) {
         decoy.empowered = true;
         decoy.damage = Math.round(decoy.damage * VEXA_DECOYS.empoweredMultiplier);
@@ -2461,7 +2921,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
     PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
   // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
   // active Aegis — scheduled right after the activation frames if still forming.
-  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
   if (effect) {
     effect.damage = 3;
     effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
@@ -2471,7 +2931,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
 
 /** Jump an active Aegis effect into its break/expiry frames (12-15) once. */
 function beginAegisBreak(state: GameState): void {
-  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && (candidate.damage ?? 0) !== 2);
+  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
   if (!effect) return;
   effect.damage = 2;
   effect.pulse = effect.time;
@@ -2484,7 +2944,7 @@ function triggerSeismicCounter(state: GameState): void {
   // Block landed: drop the looping brace and jump to the parry flash — the slam
   // effect plays atlas frames 4-15, with damage at the frame-8 impact (updateSkills).
   state.effects = state.effects.filter(
-    (effect) => !(effect.kind === 'seismicCounter' && (effect.damage ?? 0) === 0),
+    (effect) => !(effect.kind === 'seismicCounter' && !effect.hostile && (effect.damage ?? 0) === 0),
   );
   addSkillEffect(
     state, 'seismicCounter',
@@ -2510,7 +2970,7 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     player.aegisShield -= absorbed;
     amount -= absorbed;
     burst(state, player.x, groundY(player.lane) - 70, '#34d399', 10, 140);
-    const aegisEffect = state.effects.find((effect) => effect.kind === 'earthAegis' && (effect.damage ?? 0) !== 2);
+    const aegisEffect = state.effects.find((effect) => effect.kind === 'earthAegis' && !effect.hostile && (effect.damage ?? 0) !== 2);
     if (player.aegisShield <= 0) {
       // Shield breaks: plates unlock and vent (frames 12-15), even on an exact absorb.
       player.aegisShield = 0;
@@ -4988,37 +5448,95 @@ export function dojoSpawnBoss(state: GameState): void {
   floatText(state, boss.x, groundY(boss.lane) - 140, `Boss ${idx} / 6`, '#fde68a');
 }
 
-export function dojoSpawnHero(state: GameState): void {
+function dojoHeroDifficultyOf(state: GameState) {
+  return DOJO_HERO_DIFFICULTY[state.dojoHeroDifficulty ?? 'normal'];
+}
+
+function dojoCloneSpeed(heroId: CharacterId, level: DojoHeroDifficulty): number {
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  return Math.round(CHARACTERS[heroId].speed * DOJO_HERO_DIFFICULTY[level].speedMult * (isRanged ? 0.92 : 1));
+}
+
+/** Set the sparring-clone difficulty; existing clones rescale live (HP pool + speed). */
+export function dojoSetHeroDifficulty(state: GameState, level: DojoHeroDifficulty): void {
   if (state.mode !== 'training') return;
-  // PvP prep v1: a hero-clone sparring opponent. Cycles the roster per press
-  // (mirror matches included), wears the hero's atlas, and fights with enemy
-  // AI: melee heroes chase and strike; ranged heroes keep spacing and fire
-  // projectiles via a borrowed caster-minion profile. Clone skills/ultimate
-  // are a later PvP step — movement + basics are the core.
-  const order = Object.keys(CHARACTERS) as CharacterId[];
-  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
-  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  const previous = state.dojoHeroDifficulty ?? 'normal';
+  if (previous === level) return;
+  state.dojoHeroDifficulty = level;
+  const after = DOJO_HERO_DIFFICULTY[level];
+  state.enemies.forEach((enemy) => {
+    if (!enemy.heroId || enemy.dead) return;
+    const hero = CHARACTERS[enemy.heroId];
+    const ratio = enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 1;
+    enemy.maxHp = Math.round(hero.hp * after.hpMult);
+    enemy.hp = clamp(Math.round(enemy.maxHp * ratio), 1, enemy.maxHp);
+    enemy.speed = dojoCloneSpeed(enemy.heroId, level);
+  });
+}
+
+/** Summon a specific hero clone (PvP prep v2/v3 tuning: picker-driven). */
+export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
+  if (state.mode !== 'training') return;
   const hero = CHARACTERS[heroId];
-  const rangedMinion: Partial<Record<CharacterId, MinionId>> = {
-    lumi: 'lanternKitsune',
-    vexa: 'webSpinnerWeaver',
-    hana: 'eclipseHerald',
-  };
-  const isRanged = heroId in rangedMinion;
+  if (!hero) return;
+  const diff = dojoHeroDifficultyOf(state);
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
   const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
   clone.heroId = heroId;
-  clone.minionId = isRanged ? rangedMinion[heroId] : undefined;
+  clone.minionId = undefined; // actual hero — no borrowed minion sheet/profile
+  clone.heroCombo = 0;
+  clone.cloneSkillCd = 2.2;
+  // PvP v3: staggered full-kit cooldowns so the clone opens with its S1, then
+  // layers S2/S3 and its ultimate as the fight develops.
+  const kit = HERO_SKILL_IDS[heroId];
+  clone.cloneSkillCds = { [kit[0]]: 2.2, [kit[1]]: 4.2, [kit[2]]: 6.5 };
+  clone.cloneUltCd = 14;
+  clone.cloneShield = 0;
+  clone.cloneGuardTimer = 0;
+  clone.cloneHexStacks = 0;
   clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
   clone.lane = state.player.lane;
-  clone.hp = hero.hp * 4;
-  clone.maxHp = hero.hp * 4;
-  clone.speed = Math.round(hero.speed * (isRanged ? 0.72 : 0.78));
-  clone.damage = isRanged ? hero.damage : Math.round(hero.damage * 0.75);
+  clone.hp = Math.round(hero.hp * diff.hpMult);
+  clone.maxHp = clone.hp;
+  clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
+  clone.damage = hero.damage;
   clone.xp = 0;
   clone.score = 150;
   clone.color = hero.color;
   clone.attackCd = 0.6;
   floatText(state, clone.x, groundY(clone.lane) - 110, `${hero.name} enters the Dojo`, hero.color);
+}
+
+/** Cycle-summon the next hero in roster order (legacy + Hero button fallback). */
+export function dojoSpawnHero(state: GameState): void {
+  if (state.mode !== 'training') return;
+  const order = Object.keys(CHARACTERS) as CharacterId[];
+  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
+  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  dojoSummonHero(state, heroId);
+}
+
+export function dojoChangeHero(state: GameState, charId: CharacterId): void {
+  if (state.mode !== 'training') return;
+  const hero = CHARACTERS[charId];
+  if (!hero || charId === state.char) return;
+  const { x, lane, facing } = state.player;
+  const fresh = createGameState(charId, 'training', state.difficulty, false, 1);
+  state.char = charId;
+  state.player = fresh.player;
+  state.player.x = x;
+  state.player.lane = lane;
+  state.player.facing = facing;
+  state.player.energy = 100; // training lab: come ready to test the ult
+  state.pet = fresh.pet;
+  if (state.pet && fresh.pet) {
+    state.pet.x = x + (fresh.pet.x - 220);
+    state.pet.lane = lane;
+  }
+  state.decoys = [];
+  state.effects = []; // old hero's lingering skill fields go with them
+  burst(state, x, groundY(lane) - 60, hero.color, 18, 180);
+  floatText(state, x, groundY(lane) - 165, `${hero.name} takes the stage!`, hero.color);
 }
 
 export function dojoClearArena(state: GameState): void {
@@ -5345,6 +5863,35 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
+  if ((player.cloneHexTimer ?? 0) > 0) {
+    player.cloneHexTimer = Math.max(0, player.cloneHexTimer! - dt);
+    if (player.cloneHexTimer <= 0) player.cloneHexStacks = 0;
+  }
+  // PvP v4 mark timers: Ignite burns on the demon cadence, Static/Threads/Earth Mark lapse, Overload stun expires.
+  player.cloneStunTimer = Math.max(0, (player.cloneStunTimer ?? 0) - dt);
+  if ((player.cloneStaticTimer ?? 0) > 0) {
+    player.cloneStaticTimer = Math.max(0, player.cloneStaticTimer! - dt);
+    if (player.cloneStaticTimer <= 0) player.cloneStaticStacks = 0;
+  }
+  if ((player.cloneThreadTimer ?? 0) > 0) {
+    player.cloneThreadTimer = Math.max(0, player.cloneThreadTimer! - dt);
+    if (player.cloneThreadTimer <= 0) player.cloneThreadStacks = 0;
+  }
+  if ((player.cloneEarthMarkTimer ?? 0) > 0) {
+    player.cloneEarthMarkTimer = Math.max(0, player.cloneEarthMarkTimer! - dt);
+  }
+  if ((player.cloneIgniteTimer ?? 0) > 0) {
+    player.cloneIgniteTimer = Math.max(0, player.cloneIgniteTimer! - dt);
+    player.cloneIgniteTickAcc = (player.cloneIgniteTickAcc ?? 0) + dt;
+    if (player.cloneIgniteTickAcc >= 0.5) {
+      player.cloneIgniteTickAcc = 0;
+      hurtPlayer(state, cloneScaledDamage(state, 4));
+    }
+    if (player.cloneIgniteTimer <= 0) {
+      player.cloneIgniteStacks = 0;
+      player.cloneIgniteTickAcc = 0;
+    }
+  }
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -5364,12 +5911,13 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   }
 
   const direction = inputDirection(input);
-  const stormActive = state.effects.some((effect) => effect.kind === 'blizzardTempest');
+  const stormActive = state.effects.some((effect) => effect.kind === 'blizzardTempest' && !effect.hostile);
   const momentumMultiplier = state.char === 'zeko' ? 1 + player.momentum * 0.04 : 1;
   const wardMultiplier = player.wardTimer > 0 ? 1 + FAERIE_WARD.speedPct : 1;
   const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier;
+  const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -5379,6 +5927,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
         : player.speed * 2.5;
     player.x += player.facing * dashSpeed * movementMultiplier * dt;
     player.moving = true;
+  } else if ((player.cloneStunTimer ?? 0) > 0) {
+    player.moving = false; // Overloaded by a Zeko clone's Tempest Fang detonation
   } else {
     player.moving = direction.x !== 0;
     if (direction.x) {
@@ -5416,6 +5966,484 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
   } else {
     consumeBufferedAttack(state);
+  }
+}
+
+const CLONE_BASIC_CD: Partial<Record<CharacterId, number>> = {
+  yuki: 0.45, ren: 0.5, zeko: 0.34, theo: 0.55,
+  lumi: SPIRIT_ARROW.cooldown, vexa: 0.55, hana: 0.5,
+};
+/** A clone's basic attack, resolved at windup end with the real hero formulas. */
+function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: number): void {
+  const player = state.player;
+  const heroId = enemy.heroId!;
+  const hero = CHARACTERS[heroId];
+  const combo = (enemy.heroCombo ?? 0) % 4;
+  const distX = Math.abs(player.x - enemy.x);
+  const laneDiff = Math.abs(player.lane - enemy.lane);
+  const dmgMult = dojoHeroDifficultyOf(state).dmgMult;
+  const strike = (damage: number, color: string) => {
+    let total = damage;
+    // Theo clone: his basics plant Earth Mark on the player; the next strike
+    // cashes it for the Pebble bonus (clone approximates Pebble's assist mark).
+    if (heroId === 'theo' && (player.cloneEarthMarkTimer ?? 0) > 0) {
+      total = Math.round(total * (1 + PET_CONFIGS.pebble.assist.debuffBonusDamagePct));
+      player.cloneEarthMarkTimer = 0;
+      floatText(state, player.x, groundY(player.lane) - 120, 'Earth Mark!', '#6ee7b7');
+    }
+    hurtPlayer(state, Math.max(1, Math.round(total * dmgMult)));
+    if (heroId === 'ren') applyPlayerIgnite(state, 3.2);
+    else if (heroId === 'zeko') applyPlayerStatic(state, 1);
+    else if (heroId === 'theo' && (player.cloneEarthMarkTimer ?? 0) <= 0) {
+      player.cloneEarthMarkTimer = PET_CONFIGS.pebble.assist.debuffDurationSec;
+    }
+    burst(state, player.x, groundY(player.lane) - 60, color, 6, 120);
+  };
+  if (heroId === 'lumi') {
+    const originX = enemy.x + facing * SPIRIT_ARROW.spawnOffset;
+    addSkillEffect(state, 'lumiArrowCast', originX, enemy.lane, facing,
+      LUMI_ARROW_VFX_FRAMES.lumiArrowCast.duration, 0, true);
+    addSkillEffect(state, 'spiritArrow', originX, enemy.lane, facing,
+      SPIRIT_ARROW.duration, 0, true, [], Math.max(1, Math.round(SPIRIT_ARROW.damage * dmgMult)), 9, undefined, true);
+  } else if (heroId === 'vexa') {
+    addSkillEffect(state, 'hexBoltCast', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane,
+      facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
+    addSkillEffect(state, 'hexBolt', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane, facing,
+      HEX_BOLT.duration, 0, true, [], Math.max(1, Math.round((14 + combo * 3) * dmgMult)), 9, undefined, true, enemy.id);
+  } else if (heroId === 'hana') {
+    addSkillEffect(state, 'petalBolt', enemy.x + facing * 42, enemy.lane, facing, 0.42, 0, true);
+    const pdx = (player.x - enemy.x) * facing;
+    if (pdx >= -35 && pdx <= hero.range + 80 && laneDiff <= 0.72) {
+      strike(Math.round(hero.damage * (combo === 3 ? 1.3 : 1)), hero.color);
+    }
+  } else {
+    const reach = hero.range + (heroId === 'theo' ? combo * 10 : combo * 9);
+    if (distX <= reach + 14 && laneDiff < 0.7) {
+      let damage = heroId === 'theo' ? hero.damage + combo * 6 : hero.damage + combo * 4;
+      if (heroId === 'theo' && ((enemy.heroCombo ?? 0) + 1) % 3 === 0) {
+        damage = Math.round(damage * 1.5); // Spirit Echo third strike, as the real Theo
+      }
+      strike(damage, hero.color);
+    }
+  }
+  enemy.heroCombo = (enemy.heroCombo ?? 0) + 1;
+}
+
+/** Base seconds between a clone's ultimates (scaled by difficulty skillCdMult). */
+const CLONE_ULT_CD = 28;
+
+type CloneCast = SkillId | 'ultimate';
+
+function cloneSkillReady(enemy: EnemyStateData, skill: SkillId): boolean {
+  return (enemy.cloneSkillCds?.[skill] ?? 0) <= 0;
+}
+
+/**
+ * PvP prep v3: a summoned hero clone casts its FULL kit — all three skills on
+ * their real cooldowns plus its Shadow Burst ultimate — as hostile effects
+ * aimed at the player (see the hostile branches in updateSkills). Picks the
+ * ultimate first, then situational skills by range; one cast per beat.
+ */
+function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: number): CloneCast | undefined {
+  const player = state.player;
+  const heroId = enemy.heroId!;
+  const distX = Math.abs(player.x - enemy.x);
+  const laneDiff = Math.abs(player.lane - enemy.lane);
+  const playerDist = Math.hypot(player.x - enemy.x, (player.lane - enemy.lane) * 85);
+  const bounds = worldBoundsX(state);
+  const ultReady = (enemy.cloneUltCd ?? 0) <= 0;
+  const hurt = (amount: number) => hurtPlayer(state, cloneScaledDamage(state, amount));
+  const shout = (text: string, color: string) =>
+    floatText(state, enemy.x, groundY(enemy.lane) - 155, text, color);
+
+  switch (heroId) {
+    case 'yuki': {
+      if (ultReady && playerDist < GLACIAL_NOVA.radius) {
+        addSkillEffect(state, 'glacialNova', enemy.x, enemy.lane, facing, 0.9, 0, true, [], GLACIAL_NOVA.damage, undefined, undefined, true, enemy.id);
+        hurt(GLACIAL_NOVA.damage);
+        player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, GLACIAL_NOVA.freeze);
+        burst(state, enemy.x, groundY(enemy.lane) - 65, '#b9f4ff', 30, 230);
+        shout('Glacial Nova!', '#b9f4ff');
+        state.shake = Math.max(state.shake, 16);
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'blizzardTempest') && distX < 230 && laneDiff < 1.2) {
+        addSkillEffect(state, 'blizzardTempest', enemy.x, enemy.lane, facing, 3, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        shout('Blizzard Tempest!', '#b9f4ff');
+        return 'blizzardTempest';
+      }
+      if (cloneSkillReady(enemy, 'glacialSpire') && distX > 100 && distX < 540 && laneDiff < 0.7) {
+        const hits: number[] = [];
+        for (let i = 0; i < 5; i += 1) {
+          addSkillEffect(state, 'glacialSpire', enemy.x + facing * (62 + i * 58), enemy.lane, facing,
+            0.68, i * 0.11, false, hits, undefined, undefined, undefined, true, enemy.id);
+        }
+        return 'glacialSpire';
+      }
+      if (cloneSkillReady(enemy, 'frostCrescent') && distX < 620 && laneDiff < 0.7) {
+        addSkillEffect(state, 'frostCrescent', enemy.x + facing * 42, enemy.lane, facing, 0.72, 0, false, [], undefined, undefined, undefined, true);
+        burst(state, enemy.x + facing * 45, groundY(enemy.lane) - 72, '#b9f4ff', 10, 120);
+        return 'frostCrescent';
+      }
+      return undefined;
+    }
+    case 'ren': {
+      if (ultReady && playerDist < 1000) {
+        addSkillEffect(state, 'solarInferno', enemy.x, enemy.lane, facing, 1.1, 0, true, [], SOLAR_INFERNO.damage, undefined, undefined, true, enemy.id);
+        hurt(SOLAR_INFERNO.damage);
+        applyPlayerIgnite(state, SOLAR_INFERNO.burn, 3);
+        burst(state, enemy.x, groundY(enemy.lane) - 65, '#ff7a32', 34, 250);
+        shout('Solar Inferno!', '#ffad66');
+        state.shake = Math.max(state.shake, 18);
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'dragonsBreath') && distX > 140 && distX < 680 && laneDiff < 0.8) {
+        addSkillEffect(state, 'dragonsBreath', enemy.x + facing * 45, enemy.lane, facing, 1.1, 0, false, [], undefined, undefined, undefined, true, enemy.id);
+        shout('Dragon’s Breath!', '#ffad66');
+        return 'dragonsBreath';
+      }
+      if (cloneSkillReady(enemy, 'flameWheel') && playerDist < 210) {
+        addSkillEffect(state, 'flameWheel', enemy.x, enemy.lane, facing, 1.2, 0, false, [], undefined, undefined, undefined, true, enemy.id);
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#ff7a32', 18, 180);
+        return 'flameWheel';
+      }
+      if (cloneSkillReady(enemy, 'blazingLunge') && distX > 110 && distX < 560 && laneDiff < 0.8) {
+        enemy.cloneDashTimer = 0.42;
+        enemy.cloneDashHitDone = false;
+        return 'blazingLunge';
+      }
+      return undefined;
+    }
+    case 'zeko': {
+      const frontDx = (player.x - enemy.x) * facing;
+      if (ultReady && frontDx > -60 && frontDx < TEMPEST_FANG_OVERDRIVE.range && laneDiff <= 1.1) {
+        addSkillEffect(state, 'tempestFangOverdrive', enemy.x + facing * 110, enemy.lane, facing, 1.1, 0, true, [], TEMPEST_FANG_OVERDRIVE.damage, undefined, undefined, true, enemy.id);
+        const staticStacks = player.cloneStaticStacks ?? 0;
+        hurt(TEMPEST_FANG_OVERDRIVE.damage + staticStacks * TEMPEST_FANG_OVERDRIVE.staticBonus);
+        if (staticStacks > 0) {
+          player.cloneStaticStacks = 0;
+          player.cloneStaticTimer = 0;
+          player.cloneStunTimer = Math.max(player.cloneStunTimer ?? 0, TEMPEST_FANG_OVERDRIVE.stun);
+          floatText(state, player.x, groundY(player.lane) - 150, `Overload · ${staticStacks} Static!`, '#a5f3fc');
+        }
+        burst(state, enemy.x, groundY(enemy.lane) - 65, '#a5f3fc', 34, 250);
+        shout('Tempest Fang Overdrive!', '#a5f3fc');
+        state.shake = Math.max(state.shake, 18);
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'cracklingBarrage') && distX < 340 && laneDiff < 1.6) {
+        const arcs = [
+          { dir: facing, offset: 38 }, { dir: -facing, offset: 38 },
+          { dir: facing, offset: 62 }, { dir: -facing, offset: 62 },
+        ];
+        arcs.forEach((arc, i) => {
+          addSkillEffect(state, 'cracklingBarrage', enemy.x + arc.dir * arc.offset, enemy.lane, arc.dir,
+            1.35, i * 0.12, false, [], undefined, undefined, undefined, true, enemy.id);
+        });
+        shout('Crackling Barrage!', '#a5f3fc');
+        return 'cracklingBarrage';
+      }
+      if (cloneSkillReady(enemy, 'stormbellSpin') && playerDist < 200) {
+        addSkillEffect(state, 'stormbellSpin', enemy.x, enemy.lane, facing, 1, 0, false, [], undefined, undefined, undefined, true, enemy.id);
+        shout('Stormbell Spin!', '#a5f3fc');
+        return 'stormbellSpin';
+      }
+      if (cloneSkillReady(enemy, 'voltDash') && distX > 110 && distX < 560 && laneDiff < 0.8) {
+        enemy.cloneDashTimer = 0.4;
+        enemy.cloneDashHitDone = false;
+        return 'voltDash';
+      }
+      return undefined;
+    }
+    case 'lumi': {
+      if (ultReady && playerDist < 1100) {
+        addSkillEffect(state, 'celestialSoulWeaver', enemy.x, enemy.lane, facing, CELESTIAL_SOUL_WEAVER.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('Celestial Soul Weaver!', '#8be9e2');
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'faerieWard') && (enemy.hp < enemy.maxHp * 0.6 || distX < 190)) {
+        addSkillEffect(state, 'faerieWard', enemy.x, enemy.lane, facing, FAERIE_WARD.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('Faerie Ward!', '#8be9e2');
+        return 'faerieWard';
+      }
+      if (cloneSkillReady(enemy, 'spiritLattice') && playerDist <= SPIRIT_LATTICE.lockRange) {
+        addSkillEffect(state, 'spiritLattice', clamp(player.x, bounds.min + 60, bounds.max - 60), player.lane, facing,
+          SPIRIT_LATTICE.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('Spirit Lattice!', '#8be9e2');
+        return 'spiritLattice';
+      }
+      if (cloneSkillReady(enemy, 'spiritBloomBarrage') && distX < 780 && laneDiff < 1.3) {
+        addSkillEffect(state, 'spiritBloomBarrage', clamp(player.x, bounds.min + 60, bounds.max - 60),
+          player.lane, facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0, undefined, undefined, true);
+        shout('Spirit Bloom Barrage!', '#8be9e2');
+        return 'spiritBloomBarrage';
+      }
+      return undefined;
+    }
+    case 'theo': {
+      if (ultReady && playerDist < 460) {
+        addSkillEffect(state, 'golemAwakening',
+          clamp(enemy.x + facing * GOLEM_AWAKENING.anchorOffset, 60, GAME_WIDTH - 60),
+          enemy.lane, facing, GOLEM_AWAKENING.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('COLOSSAL GOLEM AWAKENING!', '#6ee7b7');
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'earthAegis') && (enemy.hp < enemy.maxHp * 0.7 || distX < 420)) {
+        addSkillEffect(state, 'earthAegis', enemy.x, enemy.lane, facing,
+          EARTH_AEGIS.activationDelay + EARTH_AEGIS.duration + EARTH_AEGIS.expiryDuration, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('Earth-Spirit Aegis!', '#6ee7b7');
+        return 'earthAegis';
+      }
+      if (cloneSkillReady(enemy, 'seismicCounter') && distX < 340 && laneDiff < 1.0) {
+        enemy.cloneGuardTimer = SEISMIC_COUNTER.guardWindow;
+        addSkillEffect(state, 'seismicCounter', enemy.x, enemy.lane, facing, SEISMIC_COUNTER.guardWindow, 0, false, [], 0, undefined, undefined, true, enemy.id);
+        shout('Seismic Counter · brace!', '#6ee7b7');
+        return 'seismicCounter';
+      }
+      if (cloneSkillReady(enemy, 'spiritFistBarrage') && distX < 240 && laneDiff < 0.7) {
+        enemy.cloneStrikeTimer = 0.8;
+        enemy.cloneStrikeAcc = 0;
+        addSkillEffect(state, 'spiritFistBarrage', enemy.x + facing * SPIRIT_FIST_BARRAGE.anchorOffset, enemy.lane, facing,
+          SPIRIT_FIST_BARRAGE.duration, 0, false, [], undefined, undefined, undefined, true, enemy.id);
+        shout('Spirit Fist Barrage!', '#6ee7b7');
+        return 'spiritFistBarrage';
+      }
+      return undefined;
+    }
+    case 'vexa': {
+      if (ultReady && ((enemy.cloneHexStacks ?? 0) > 0 || playerDist < 520)) {
+        const stacks = enemy.cloneHexStacks ?? 0;
+        enemy.cloneHexStacks = 0;
+        enemy.cloneHexTimer = 0;
+        player.cloneHexStacks = Math.max(0, (player.cloneHexStacks ?? 0) - stacks);
+        if (player.cloneHexStacks <= 0) player.cloneHexTimer = 0;
+        addSkillEffect(state, 'phantomEclipse', enemy.x, enemy.lane, facing, 1.2, 0, true, [], PHANTOM_ECLIPSE.damage, undefined, undefined, true, enemy.id);
+        hurt(Math.round(PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * stacks)));
+        burst(state, enemy.x, groundY(enemy.lane) - 65, '#c084fc', 30, 240);
+        shout('PHANTOM ECLIPSE!', '#e9d5ff');
+        state.shake = Math.max(state.shake, 18);
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'hallOfMirrors') && distX < 640) {
+        const offsets = [
+          { dx: -150, laneOffset: -1 }, { dx: 30, laneOffset: 0 }, { dx: 170, laneOffset: 1 },
+        ];
+        offsets.forEach((offset, index) => {
+          spawnDecoy(state, enemy.x + offset.dx * facing, clamp(enemy.lane + offset.laneOffset, 0, 2), facing,
+            VEXA_DECOYS.mirrors.duration + index * VEXA_DECOYS.mirrors.step,
+            VEXA_DECOYS.mirrors.damage, VEXA_DECOYS.mirrors.radius, VEXA_DECOYS.mirrors.slowDuration,
+            false, true, enemy.id);
+        });
+        addSkillEffect(state, 'hallOfMirrors', enemy.x, enemy.lane, facing, 1.0, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        shout('Hall of Mirrors!', '#e9d5ff');
+        return 'hallOfMirrors';
+      }
+      if (cloneSkillReady(enemy, 'crescentSweep') && distX < 540 && laneDiff < 1.2) {
+        [-CRESCENT_SWEEP.laneOffset, CRESCENT_SWEEP.laneOffset].forEach((laneOffset) => {
+          addSkillEffect(state, 'crescentSweep', enemy.x + facing * 40, clamp(enemy.lane + laneOffset, 0, 2), facing,
+            CRESCENT_SWEEP.duration, 0, false, [], VEXA_SKILLS.crescentSweep.damage, 12, undefined, true, enemy.id);
+        });
+        shout('Crescent Sweep!', '#e9d5ff');
+        return 'crescentSweep';
+      }
+      if (cloneSkillReady(enemy, 'shadowBlink') && distX > 200) {
+        const startX = enemy.x;
+        const startLane = enemy.lane;
+        spawnDecoy(state, startX, startLane, facing,
+          VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
+          VEXA_DECOYS.blink.slowDuration, true, true, enemy.id);
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
+        enemy.x = clamp(player.x + (enemy.x >= player.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
+        enemy.lane = player.lane;
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
+        hurt(VEXA_SKILLS.shadowBlink.damage);
+        addSkillEffect(state, 'shadowBlink', startX, startLane, facing, 0.8, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        enemy.attackCd = Math.min(enemy.attackCd, 0.18);
+        shout('Shadow Blink!', '#e9d5ff');
+        return 'shadowBlink';
+      }
+      return undefined;
+    }
+    case 'hana': {
+      if (ultReady && distX < 760) {
+        addSkillEffect(state, 'thousandPetalEclipse', enemy.x, enemy.lane, facing, 1.35, 0, true, [], THOUSAND_PETAL_ECLIPSE.damage, undefined, undefined, true, enemy.id);
+        hurt(THOUSAND_PETAL_ECLIPSE.damage);
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + THOUSAND_PETAL_ECLIPSE.healHp);
+        burst(state, enemy.x, groundY(enemy.lane) - 70, '#fde68a', 26, 230);
+        shout('THOUSAND-PETAL ECLIPSE!', '#fbcfe8');
+        state.shake = Math.max(state.shake, 16);
+        return 'ultimate';
+      }
+      if (cloneSkillReady(enemy, 'dreamstepBloom') && distX > 210 && distX < 620) {
+        const originX = enemy.x;
+        const originLane = enemy.lane;
+        enemy.x = clamp(enemy.x + facing * 185, bounds.min + 40, bounds.max - 40);
+        addSkillEffect(state, 'dreamstepBloom', originX, originLane, facing, 0.9, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        if (Math.hypot(player.x - originX, (player.lane - originLane) * 85) <= 155) {
+          hurt(HANA_SKILLS.dreamstepBloom.damage);
+        }
+        burst(state, originX, groundY(originLane) - 55, '#f472b6', 18, 165);
+        shout('Dreamstep Bloom!', '#fbcfe8');
+        return 'dreamstepBloom';
+      }
+      if (cloneSkillReady(enemy, 'starfallRibbon') && distX < 470 && laneDiff < 1.2) {
+        addSkillEffect(state, 'starfallRibbon', enemy.x + facing * 45, 1, facing, 0.72, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        const frontDx = (player.x - enemy.x) * facing;
+        if (frontDx >= -40 && frontDx <= 490) {
+          hurt(HANA_SKILLS.starfallRibbon.damage);
+          burst(state, player.x, groundY(player.lane) - 60, '#fde68a', 8, 130);
+        }
+        shout('Starfall Ribbon!', '#fde68a');
+        return 'starfallRibbon';
+      }
+      if (cloneSkillReady(enemy, 'blossomSnare') && playerDist <= 520) {
+        const centerX = clamp(player.x, bounds.min + 60, bounds.max - 60);
+        addSkillEffect(state, 'blossomSnare', centerX, player.lane, facing, 1.15, 0, true, [], undefined, undefined, undefined, true, enemy.id);
+        hurt(HANA_SKILLS.blossomSnare.damage);
+        player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, 2.0);
+        floatText(state, centerX, groundY(player.lane) - 140, 'Blossom Snare!', '#fbcfe8');
+        burst(state, centerX, groundY(player.lane) - 40, '#f472b6', 22, 175);
+        return 'blossomSnare';
+      }
+      return undefined;
+    }
+  }
+}
+
+/**
+ * Dojo PvP prep v3: a summoned hero clone fights as the ACTUAL hero — real
+ * basic-attack formulas, spacing, its full 3-skill kit on real cooldowns, and
+ * its Shadow Burst ultimate, all as hostile effects aimed at the player.
+ * Movement speed stays scaled for sparring.
+ */
+function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): void {
+  const player = state.player;
+  const heroId = enemy.heroId!;
+  const hero = CHARACTERS[heroId];
+  const facing = player.x >= enemy.x ? 1 : -1;
+  const dx = player.x - enemy.x;
+  const distX = Math.abs(dx);
+  const laneDiff = player.lane - enemy.lane;
+  const threadMult = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
+  const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMult;
+  const bounds = worldBoundsX(state);
+  // PvP v3 kit timers tick even through dash/strike beats, like a player's cooldowns.
+  if (enemy.cloneSkillCds) {
+    (Object.keys(enemy.cloneSkillCds) as SkillId[]).forEach((skill) => {
+      enemy.cloneSkillCds![skill] = Math.max(0, (enemy.cloneSkillCds![skill] ?? 0) - dt);
+    });
+  }
+  enemy.cloneUltCd = Math.max(0, (enemy.cloneUltCd ?? 0) - dt);
+  enemy.cloneGuardTimer = Math.max(0, (enemy.cloneGuardTimer ?? 0) - dt);
+  if ((enemy.cloneShieldTimer ?? 0) > 0) {
+    enemy.cloneShieldTimer = (enemy.cloneShieldTimer ?? 0) - dt;
+    if (enemy.cloneShieldTimer <= 0) enemy.cloneShield = 0;
+  }
+  if ((enemy.cloneHexTimer ?? 0) > 0) {
+    enemy.cloneHexTimer = (enemy.cloneHexTimer ?? 0) - dt;
+    if (enemy.cloneHexTimer <= 0) enemy.cloneHexStacks = 0;
+  }
+  // Legacy single-skill field now mirrors the soonest ready skill (debug/tests).
+  enemy.cloneSkillCd = enemy.cloneSkillCds
+    ? Math.min(...Object.values(enemy.cloneSkillCds).map((value) => value ?? Number.POSITIVE_INFINITY))
+    : 0;
+  enemy.attackCd -= dt;
+
+  // Signature dash (Ren lunge / Zeko volt dash): burst at the player, one pass-through hit.
+  if ((enemy.cloneDashTimer ?? 0) > 0) {
+    enemy.cloneDashTimer = (enemy.cloneDashTimer ?? 0) - dt;
+    enemy.x = clamp(enemy.x + facing * 1250 * dt, bounds.min + 40, bounds.max - 40);
+    enemy.lane += clamp(laneDiff, -dt * 3, dt * 3);
+    if (!enemy.cloneDashHitDone && distX < 72 && Math.abs(laneDiff) < 0.62) {
+      enemy.cloneDashHitDone = true;
+      hurtPlayer(state, Math.max(1, Math.round(
+        (heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage)
+        * dojoHeroDifficultyOf(state).dmgMult,
+      )));
+      if (heroId === 'ren') applyPlayerIgnite(state, 4.5, 1, true);
+      else applyPlayerStatic(state, 2);
+    }
+    burst(state, enemy.x, groundY(enemy.lane) - 45, hero.color, 2, 90);
+    return;
+  }
+
+  // Timed strikes (Theo flurry / Hana starfall): repeated actual-damage ticks.
+  if ((enemy.cloneStrikeTimer ?? 0) > 0) {
+    enemy.cloneStrikeTimer = (enemy.cloneStrikeTimer ?? 0) - dt;
+    enemy.cloneStrikeAcc = (enemy.cloneStrikeAcc ?? 0) + dt;
+    if (enemy.cloneStrikeAcc >= 0.16) {
+      enemy.cloneStrikeAcc = 0;
+      if (heroId === 'hana') {
+        addSkillEffect(state, 'petalBolt', enemy.x + facing * 42, enemy.lane, facing, 0.42, 0, true);
+      }
+      const range = heroId === 'hana' ? 360 : 250;
+      if (distX <= range && Math.abs(laneDiff) < (heroId === 'hana' ? 1.1 : 0.7)) {
+        hurtPlayer(state, Math.max(1, Math.round(
+          (heroId === 'hana' ? 9 : THEO_SKILLS.spiritFistBarrage.damage) * dojoHeroDifficultyOf(state).dmgMult,
+        )));
+        burst(state, player.x, groundY(player.lane) - 55, hero.color, 5, 120);
+      }
+    }
+    return;
+  }
+
+  if (enemy.state === 'windup') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) {
+      enemy.state = 'recover';
+      enemy.timer = 0.35;
+      resolveHeroCloneBasic(state, enemy, facing);
+    }
+    return;
+  }
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+  enemy.state = 'chase';
+
+  const cast = tryCastHeroClone(state, enemy, facing);
+  if (cast) {
+    const skillCdMult = dojoHeroDifficultyOf(state).skillCdMult;
+    if (cast === 'ultimate') {
+      enemy.cloneUltCd = CLONE_ULT_CD * skillCdMult;
+    } else {
+      enemy.cloneSkillCds = {
+        ...enemy.cloneSkillCds,
+        [cast]: SKILL_DEFINITIONS[cast].cooldown * skillCdMult,
+      };
+    }
+    return;
+  }
+
+  const isRangedClone = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  if (!isRangedClone) {
+    const strikeRange = hero.range + 10;
+    if (distX > strikeRange) {
+      enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
+    }
+    enemy.lane += clamp(laneDiff, -dt * 1.6, dt * 1.6);
+    if (distX <= strikeRange + 18 && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
+      enemy.state = 'windup';
+      enemy.timer = heroId === 'zeko' ? 0.22 : 0.32;
+      enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
+    }
+    return;
+  }
+
+  const preferred = heroId === 'lumi' ? 430 : heroId === 'vexa' ? 290 : 235;
+  const fireRange = heroId === 'lumi' ? 720 : heroId === 'vexa' ? 420 : 285;
+  enemy.lane += clamp(laneDiff, -dt * 1.6, dt * 1.6);
+  if (distX > preferred + 40) {
+    enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
+  } else if (distX < preferred - 60) {
+    enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * 0.7 * dt, bounds.min + 40, bounds.max - 40);
+  }
+  if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
+    enemy.state = 'windup';
+    enemy.timer = 0.3;
+    enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
   }
 }
 
@@ -5488,6 +6516,10 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if (isArachnidBoss(enemy)) {
       updateArachnidBoss(state, enemy, dt);
+      return;
+    }
+    if (enemy.heroId) {
+      updateHeroClone(state, enemy, dt);
       return;
     }
 

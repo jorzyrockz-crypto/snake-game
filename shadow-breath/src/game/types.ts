@@ -175,10 +175,14 @@ export type HanaEffectKind = HanaAtlasEffectKind | HanaBoltVfxKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
+export type DojoHeroDifficulty = 'easy' | 'normal' | 'hard';
+
 export interface CharacterConfig {
   id: CharacterId;
   name: string;
   className: string;
+  /** Canonical age in years (long-lived species like Lumi/Hana the elves run far past their youthful looks). */
+  age: number;
   asset: string;
   cellSize: number;
   atlasSize: number;
@@ -250,6 +254,10 @@ export interface EffectAtlasDefinition {
 }
 
 export interface SkillEffect {
+  /** Clone-cast effect (Dojo PvP prep): aimed at the player instead of demons. */
+  hostile?: boolean;
+  /** Enemy id of the hero clone that cast this hostile effect (anchor owner). */
+  hostileOwnerId?: number;
   kind: SkillEffectKind;
   x: number;
   lane: number;
@@ -380,6 +388,19 @@ export interface PlayerState {
   hexSpeedTimer: number;
   /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */
   webSnareTimer?: number;
+  /** Dojo PvP prep: Hex stacks a Vexa clone has banked on the player (shown above the hero). */
+  cloneHexStacks?: number;
+  cloneHexTimer?: number;
+  /** Dojo PvP prep v4: marks hero clones can leave on the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark, Zeko Overload stun). */
+  cloneIgniteStacks?: number;
+  cloneIgniteTimer?: number;
+  cloneIgniteTickAcc?: number;
+  cloneStaticStacks?: number;
+  cloneStaticTimer?: number;
+  cloneThreadStacks?: number;
+  cloneThreadTimer?: number;
+  cloneEarthMarkTimer?: number;
+  cloneStunTimer?: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
@@ -397,6 +418,25 @@ export interface EnemyStateData {
   minionId?: MinionId;
   /** Dojo PvP prep: this enemy is a summoned hero clone wearing this hero's sheet. */
   heroId?: CharacterId;
+  /** Clone AI: landed basic count (drives real combo damage formulas). */
+  heroCombo?: number;
+  cloneSkillCd?: number;
+  cloneDashTimer?: number;
+  cloneDashHitDone?: boolean;
+  cloneStrikeTimer?: number;
+  cloneStrikeAcc?: number;
+  /** PvP v3: per-skill cooldowns for the clone's full kit (skill id -> seconds left). */
+  cloneSkillCds?: Partial<Record<SkillId, number>>;
+  /** PvP v3: seconds until the clone can cast its ultimate. */
+  cloneUltCd?: number;
+  /** PvP v3: Theo clone's Earth-Spirit Aegis shield pool (absorbs player damage). */
+  cloneShield?: number;
+  cloneShieldTimer?: number;
+  /** PvP v3: Theo clone's Seismic Counter brace window (next hit is negated + answered). */
+  cloneGuardTimer?: number;
+  /** PvP v3: Vexa clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
+  cloneHexStacks?: number;
+  cloneHexTimer?: number;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
@@ -615,6 +655,8 @@ export interface GameState {
   dojoFastCooldowns?: boolean;
   dojoBossIndex?: number;
   dojoHeroIndex?: number;
+  /** Dojo PvP prep: sparring-clone difficulty (Easy/Normal/Hard tuning). */
+  dojoHeroDifficulty?: DojoHeroDifficulty;
 }
 
 export interface DecoyState {
@@ -632,6 +674,9 @@ export interface DecoyState {
   empowered: boolean;
   /** Shadow Blink's decoy bursts into blinding hex mist; the others only Hex. */
   blinds: boolean;
+  /** Clone-cast decoy (Dojo PvP prep): detonates onto the player, not demons. */
+  hostile?: boolean;
+  hostileOwnerId?: number;
 }
 
 export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';

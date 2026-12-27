@@ -6,6 +6,7 @@ import type {
   BossId,
   CharacterConfig,
   CharacterId,
+  DojoHeroDifficulty,
   DemonAsset,
   EffectAtlasDefinition,
   EnemyKind,
@@ -56,6 +57,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'yuki',
     name: 'Yuki',
     className: 'Frostblade',
+    age: 25,
     asset: 'yuki',
     cellSize: 512,
     atlasSize: 2048,
@@ -73,6 +75,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'ren',
     name: 'Ren',
     className: 'Flame Striker',
+    age: 23,
     asset: 'ren',
     cellSize: 512,
     atlasSize: 2048,
@@ -90,6 +93,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'zeko',
     name: 'Zeko',
     className: 'Thunder-Spark Assassin',
+    age: 19,
     asset: 'zeko',
     cellSize: 512,
     atlasSize: 2048,
@@ -109,6 +113,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'lumi',
     name: 'Lumi',
     className: 'Spirit Weaver',
+    age: 140,
     asset: 'lumi',
     cellSize: 512,
     atlasSize: 2048,
@@ -129,6 +134,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'theo',
     name: 'Theo',
     className: 'Spirit-Fist Prodigy',
+    age: 14,
     asset: 'theo',
     cellSize: 512,
     atlasSize: 2048,
@@ -149,6 +155,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'vexa',
     name: 'Vexa',
     className: 'Mirage Trickster',
+    age: 28,
     asset: 'vexa',
     cellSize: 512,
     atlasSize: 2048,
@@ -171,6 +178,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     id: 'hana',
     name: 'Hana',
     className: 'Sakura Arcanist',
+    age: 110,
     asset: 'hana',
     cellSize: 512,
     atlasSize: 2048,
@@ -810,6 +818,24 @@ export function isHanaSkill(skill: SkillId): skill is HanaSkill {
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
+/**
+ * Dojo sparring-clone difficulty (PvP prep tuning): how summoned heroes scale.
+ * Normal = the true hero (PvP preview defaults); Easy/Hard let the player tune
+ * how punishing the sparring partner is when test-driving balance changes.
+ */
+export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
+  hpMult: number;
+  /** Share of the hero's own speed (ranged clones run at 92% of this). */
+  speedMult: number;
+  dmgMult: number;
+  basicCdMult: number;
+  skillCdMult: number;
+}> = {
+  easy: { hpMult: 2, speedMult: 0.6, dmgMult: 0.6, basicCdMult: 1.35, skillCdMult: 1.6 },
+  normal: { hpMult: 4, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1 },
+  hard: { hpMult: 6, speedMult: 0.95, dmgMult: 1.3, basicCdMult: 0.75, skillCdMult: 0.55 },
+};
+
 export const SPIRIT_THREAD = {
   /** How long a thread lingers before it unravels, refreshed by every new stack. */
   duration: 5,

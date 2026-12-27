@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c695c76",
+    "version": "#4c123bd",
     "date": "Dec 27, 2026",
-    "tag": "NEW",
-    "title": "Spirit Flower marker: seat just above the…",
+    "tag": "COMBAT",
+    "title": "Faerie Ward purification also cleanses…",
     "highlights": [
-      "Spirit Flower marker: seat just above the health bar (was tangled at sprite-top height)",
-      "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack",
-      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)",
-      "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)"
+      "Faerie Ward purification also cleanses clone snares/roots/chills",
+      "Lumi's Faerie Ward cleanses clone-Vexa Hex (elf purification)",
+      "Dojo PvP: show Vexa clone Hex stacks on the player (violet pips above hero)",
+      "PvP prep v3: Dojo clones cast their full kits + Shadow Burst ultimates"
     ]
   },
   {
@@ -37,17 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Cache-bust fixed atlases: rename to -v2 filenames",
       "Add hybrid mobile battle HUD",
       "Fix grey matte boxes on Dragon-Oni, Theo, and Pebble atlases"
-    ]
-  },
-  {
-    "version": "#be41e0c",
-    "date": "Dec 24, 2026",
-    "tag": "NEW",
-    "title": "Add remaining game data parts",
-    "highlights": [
-      "Add remaining game data parts",
-      "Add Snake game: daily challenge, combos, share button, offline play",
-      "Initial commit"
     ]
   }
 ];
