@@ -4,24 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#2df3092",
+    "version": "#cf64923",
     "date": "Dec 27, 2026",
-    "tag": "NEW",
-    "title": "Add files via upload",
+    "tag": "COMBAT",
+    "title": "Loading screen on every battle entry; Boss…",
     "highlights": [
-      "Add files via upload"
+      "Loading screen on every battle entry; Boss Rush boss transitions; loading cancel",
+      "Compact layout editor bar on short landscape phones so it stops covering buttons",
+      "Make pause Controls panel fit short landscape phones",
+      "Scope touch hit floors to coarse pointers: desktop Controls panel back to compact"
     ]
   },
   {
-    "version": "#0e27025",
+    "version": "#5317427",
     "date": "Dec 26, 2026",
-    "tag": "AUDIO",
-    "title": "Add Boss Rush, Training Dojo & Lantern Defen…",
+    "tag": "COMBAT",
+    "title": "Fix softlock after defeating a story boss…",
     "highlights": [
-      "Add Boss Rush, Training Dojo & Lantern Defense modes, custom assets, side-scrolling & polish",
-      "Fix crash on mobile/Android: TitleBackdropParticles pool mismatch in low mode",
-      "Fix Android tablet loading: low-memory preload, timeouts, stage eviction & error boundary",
-      "Editorial Stage Loading screen, Stage 1 boss preload & custom MP3 music support"
+      "Fix softlock after defeating a story boss (stage-clear HUD race)",
+      "Add mobile UI/UX audit with prioritized adjustment recommendations",
+      "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
+      "Update Lumi sprite to supplied v2 fairy-archer sheet"
     ]
   },
   {
@@ -34,6 +37,17 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Cache-bust fixed atlases: rename to -v2 filenames",
       "Add hybrid mobile battle HUD",
       "Fix grey matte boxes on Dragon-Oni, Theo, and Pebble atlases"
+    ]
+  },
+  {
+    "version": "#be41e0c",
+    "date": "Dec 24, 2026",
+    "tag": "NEW",
+    "title": "Add remaining game data parts",
+    "highlights": [
+      "Add remaining game data parts",
+      "Add Snake game: daily challenge, combos, share button, offline play",
+      "Initial commit"
     ]
   }
 ];

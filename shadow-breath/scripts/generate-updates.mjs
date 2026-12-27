@@ -37,12 +37,14 @@ function cleanSubject(subject) {
 function shortenTitle(subject) {
   const cleaned = cleanSubject(subject);
   if (cleaned.length <= 46) return cleaned;
-  return `${cleaned.slice(0, 44).trimEnd()}…`;
+  const cut = cleaned.slice(0, 44);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }
 
 function readCommits() {
   const raw = execSync(
-    'git log --no-merges --pretty=format:%h%x1f%ad%x1f%s --date=short -n 60',
+    'git log --no-merges --pretty=format:%h%x1f%ad%x1f%s --date=short -n 200',
     { cwd: resolve(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
   return raw
