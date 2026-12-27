@@ -760,7 +760,7 @@ export function MainMenu({
         </div>
 
         <div className="spotlight-cta-wrap">
-          <button className="spotlight-cta" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
+          <button className="spotlight-cta cta-pulse" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
             {save.mode === 'story'
               ? selectingStage
                 ? `Start Chapter ${selectedChapter} →`
