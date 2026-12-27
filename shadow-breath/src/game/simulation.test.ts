@@ -654,11 +654,11 @@ describe('Ren flame skill kit', () => {
     expect(enemy.hp).toBeLessThan(500);
     expect(enemy.burn).toBeGreaterThan(2);
     expect(enemy.igniteStacks).toBe(2);
-    expect(state.player.energy).toBe(25);
+    expect(state.player.energy).toBeCloseTo(10 + 15 * 0.61, 2); // +9 hit, +6 ignite — Ren wide-band ×0.61 ult economy
     expect(state.player.attack?.kind).toBe('light');
     expect(startAttack(state, 'light')).toBe(false);
     expect(state.player.queued).toBe(true);
-    expect(state.player.energy).toBe(25);
+    expect(state.player.energy).toBeCloseTo(10 + 15 * 0.61, 2); // +9 hit, +6 ignite — Ren wide-band ×0.61 ult economy
   });
 
   it('dashes through a piercing lane and applies stackable Ignite', () => {

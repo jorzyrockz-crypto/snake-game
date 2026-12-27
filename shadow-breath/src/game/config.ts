@@ -698,7 +698,7 @@ export const THOUSAND_PETAL_ECLIPSE = {
   key: 'E / K',
   damage: 94,
   radius: 1600,
-  healHp: 18,
+  healHp: 12, // rebalance: 18 → 12 (the wide blast's subsidy, not the blast)
   lanternHeal: 10,
   duration: 1.05,
 } as const;
@@ -877,6 +877,19 @@ export const DOJO_INTRO_PAN_TIME = 0.8;
  *  apart as the world allows, whatever the device screen aspect, keeping
  *  sprites and the enemy hero plate inside the world. */
 export const DOJO_DUEL_EDGE_INSET = 80;
+/** Ult economy bands: per-hero Shadow Art gain multipliers so charge times
+ *  band by ult worth instead of one flat rate — narrow ults (Yuki, Zeko)
+ *  charge in ~18s, wide ults (Ren, Hana) in ~36s; mid ults (Lumi, Vexa)
+ *  and the reference point Theo keep the standard rate (×1). Multipliers
+ *  derive from measured flat-rate charge times (Zeko 22.1s, Hana 26.5s).
+ *  Dojo clones keep their own flat CLONE_ULT_CD below. */
+export const ULT_ENERGY_GAIN_MULT: Partial<Record<CharacterId, number>> = {
+  yuki: 1.2, // ~21.5s → ~18s
+  zeko: 1.23, // 22.1s → ~18s
+  ren: 0.61, // ~22s → ~36s
+  hana: 0.74, // 26.5s → ~36s
+};
+
 /** Seconds for a Dojo hero clone to charge its ultimate — every tier
  *  (scaled by skillCdMult, which is 1 at all tiers). Shared by the clone
  *  AI (simulation) and the enemy hero plate's ULT bar (renderer). */

@@ -1,8 +1,11 @@
 import { SAVE_KEY } from './game/config';
 import { DEFAULT_AUDIO_SETTINGS, sanitizeAudioSettings } from './game/audioSettings';
 import {
-  DEFAULT_GRAPHICS_SETTINGS,
+  applyGraphicsPreset,
+  detectRecommendedGraphicsPreset,
+  migrateGraphicsForDevice,
   sanitizeGraphicsSettings,
+  type GraphicsSettings,
 } from './game/graphicsSettings';
 import {
   DEFAULT_TOUCH_LAYOUT,
@@ -27,6 +30,14 @@ export function defaultShowTouchKeyHints(): boolean {
   return !(coarsePrimary && !finePrimary);
 }
 
+/** Fresh-save graphics default: the device-recommended preset, so phones
+ *  stop starting at desktop 'high' (glow + full DPR) and lagging. */
+function freshDefaultGraphics(): GraphicsSettings {
+  return applyGraphicsPreset(detectRecommendedGraphicsPreset());
+}
+
+const GFX_MIGRATION_KEY = 'shadowbreath-gfx-default-migrated';
+
 export const DEFAULT_SAVE: SaveData = {
   version: 1,
   best: 0,
@@ -38,7 +49,7 @@ export const DEFAULT_SAVE: SaveData = {
   mode: 'story',
   muted: false,
   audio: { ...DEFAULT_AUDIO_SETTINGS },
-  graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
+  graphics: freshDefaultGraphics(),
   keybindings: { ...DEFAULT_KEYBINDINGS },
   touchOverlay: 'auto',
   showTouchKeyHints: defaultShowTouchKeyHints(),
@@ -57,7 +68,7 @@ export function loadSave(): SaveData {
     return {
       ...DEFAULT_SAVE,
       audio: { ...DEFAULT_AUDIO_SETTINGS },
-      graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
+      graphics: freshDefaultGraphics(),
       keybindings: { ...DEFAULT_KEYBINDINGS },
       chapterStars: emptyChapterStars(),
     };
@@ -74,7 +85,17 @@ export function loadSave(): SaveData {
         ? raw.char
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
-    const graphics = sanitizeGraphicsSettings(raw.graphics, true);
+    let graphics = sanitizeGraphicsSettings(raw.graphics, true);
+    // One-shot rescue for existing phone/tablet saves still carrying the
+    // untouched desktop 'high' default: adopt the recommended preset once.
+    // The marker makes it one-shot — a deliberate later 'high' pick sticks.
+    if (!localStorage.getItem(GFX_MIGRATION_KEY)) {
+      const migrated = migrateGraphicsForDevice(graphics, detectRecommendedGraphicsPreset());
+      if (migrated !== graphics) {
+        graphics = migrated;
+        localStorage.setItem(GFX_MIGRATION_KEY, '1');
+      }
+    }
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
     const seenHeroUpdates = (Array.isArray(raw.seenHeroUpdates) ? raw.seenHeroUpdates : []).filter(
       (id): id is CharacterId =>
@@ -115,7 +136,7 @@ export function loadSave(): SaveData {
     return {
       ...DEFAULT_SAVE,
       audio: { ...DEFAULT_AUDIO_SETTINGS },
-      graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
+      graphics: freshDefaultGraphics(),
       keybindings: { ...DEFAULT_KEYBINDINGS },
       chapterStars: emptyChapterStars(),
     };

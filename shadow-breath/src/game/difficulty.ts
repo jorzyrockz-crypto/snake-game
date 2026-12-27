@@ -223,8 +223,10 @@ export function isChapterUnlocked(
 export type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
 
 /** Deterministic stage rank from clear pace, damage taken and combo peak. */
-export function rankFor(stats: RunStats, stageGoal: number, maxHp: number): { rank: Rank; stars: number } {
-  const parTime = 30 + stageGoal * 1.6;
+export function rankFor(stats: RunStats, stageGoal: number, maxHp: number, wavesSurvived = 1): { rank: Rank; stars: number } {
+  // Survival clearTime spans the whole endless run; scale par by waves
+  // survived so pace is per-wave (story callers leave the default 1).
+  const parTime = (30 + stageGoal * 1.6) * Math.max(1, wavesSurvived);
   const timeScore = (stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0) * 40;
   const damagePool = Math.max(1, maxHp * 6);
   const damageScore = clamp01(1 - stats.damageTaken / damagePool) * 40;

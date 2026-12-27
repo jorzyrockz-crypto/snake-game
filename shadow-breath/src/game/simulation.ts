@@ -35,6 +35,7 @@ import {
   DOJO_DUEL_EDGE_INSET,
   DOJO_FIGHT_FLASH_TIME,
   DOJO_INTRO_PAN_TIME,
+  ULT_ENERGY_GAIN_MULT,
   dojoCountdownPhase,
   CLONE_ULT_CD,
   FAERIE_WARD,
@@ -720,6 +721,17 @@ function floatText(state: GameState, x: number, y: number, text: string, color: 
   state.texts.push({ x: sx, y: sy, text, color, life: maxLife, maxLife, tier, vx, vy, jitter });
 }
 
+/** Central Shadow Art gain: applies the hero's ult-economy band multiplier
+ *  (ULT_ENERGY_GAIN_MULT) so charge times band by ult worth instead of one
+ *  flat rate. Returns the scaled amount actually granted. */
+function addEnergy(state: GameState, amount: number): number {
+  if (amount <= 0) return 0;
+  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1);
+  state.player.energy = clamp(state.player.energy + scaled, 0, 100);
+  state.stats.shadowArtCharge += scaled;
+  return scaled;
+}
+
 function gainXp(state: GameState, amount: number): void {
   const player = state.player;
   player.xp += amount;
@@ -729,10 +741,11 @@ function gainXp(state: GameState, amount: number): void {
     player.nextXp = Math.floor(player.nextXp * 1.35);
     player.maxHp += 10;
     player.hp = Math.min(player.maxHp, player.hp + 22);
-    player.energy = 100;
-    state.stats.shadowArtCharge += 100;
+    // Fixed +50 head start: levelling must never hand out a free ultimate.
+    player.energy = clamp(player.energy + 50, 0, 100);
+    state.stats.shadowArtCharge += 50;
     state.banner = `Level ${player.level}`;
-    state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art charged' : 'Vitality restored · ultimate charged';
+    state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art +50' : 'Vitality restored · ultimate +50 energy';
     state.bannerTime = 1.5;
   }
 }
@@ -927,10 +940,7 @@ export function damageEnemy(
   }
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
-  if (gainEnergy) {
-    state.player.energy = clamp(state.player.energy + 9, 0, 100);
-    state.stats.shadowArtCharge += 9;
-  }
+  if (gainEnergy) addEnergy(state, 9);
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
@@ -1312,9 +1322,8 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
         state.hitStop = Math.max(state.hitStop, kind === 'light' ? 0.045 : 0.035);
         if (!enemy.dead) applyIgnite(enemy, kind === 'heavy' ? 4.5 : 3.2);
         if (wasBurning) {
-          state.player.energy = clamp(state.player.energy + 6, 0, 100);
-          state.stats.shadowArtCharge += 6;
-          floatText(state, enemy.x, groundY(enemy.lane) - 88, 'Ignite +6 energy', '#ffd18a');
+          const igniteGain = addEnergy(state, 6);
+          floatText(state, enemy.x, groundY(enemy.lane) - 88, `Ignite +${Math.round(igniteGain)} energy`, '#ffd18a');
         }
       }
     }
@@ -1580,7 +1589,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   if (skill === 'voltDash') {
     addSkillEffect(state, skill, player.x + player.facing * 38, player.lane, player.facing, 0.65);
     player.dash = 0.3;
-    player.inv = 0.35;
+    player.inv = Math.max(player.inv, 0.35); // defensive frame covers the whole dash
     player.dashCd = Math.max(player.dashCd, 0.35);
     burst(state, player.x, groundY(player.lane) - 65, '#67e8f9', 16, 180);
     floatText(state, player.x, groundY(player.lane) - 150, 'Volt Dash!', '#a5f3fc');
@@ -1651,7 +1660,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   if (skill === 'blazingLunge') {
     addSkillEffect(state, skill, player.x + player.facing * 38, player.lane, player.facing, 0.58);
     player.dash = 0.26;
-    player.inv = 0.3;
+    player.inv = Math.max(player.inv, 0.3); // defensive frame covers the whole lunge
     player.dashCd = Math.max(player.dashCd, 0.35);
     burst(state, player.x, groundY(player.lane) - 65, '#ffad66', 14, 170);
     floatText(state, player.x, groundY(player.lane) - 150, 'Blazing Lunge!', '#ffad66');
@@ -1674,8 +1683,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const desiredX = farTarget ? farTarget.x : player.x + player.facing * SPIRIT_BLOOM_BARRAGE.castDistance;
     const zoneX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, zoneX, player.lane, player.facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0);
-    state.player.energy = clamp(state.player.energy + SPIRIT_BLOOM_BARRAGE.energy, 0, 100);
-    state.stats.shadowArtCharge += SPIRIT_BLOOM_BARRAGE.energy;
+    addEnergy(state, SPIRIT_BLOOM_BARRAGE.energy);
     burst(state, zoneX, groundY(player.lane) - 60, '#8be9e2', 16, 170);
     floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Bloom Barrage!', '#8be9e2');
     return;
@@ -1689,8 +1697,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const desiredX = target ? target.x : player.x + player.facing * SPIRIT_LATTICE.castDistance;
     const trapX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, trapX, target ? target.lane : player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
-    state.player.energy = clamp(state.player.energy + SPIRIT_LATTICE.energy, 0, 100);
-    state.stats.shadowArtCharge += SPIRIT_LATTICE.energy;
+    addEnergy(state, SPIRIT_LATTICE.energy);
     burst(state, trapX, groundY(player.lane) - 30, '#8be9e2', 14, 150);
     floatText(state, player.x, groundY(player.lane) - 155, 'Spirit Lattice!', '#8be9e2');
     return;
@@ -1698,8 +1705,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   if (skill === 'faerieWard') {
     // The sanctuary dome is anchored on Lumi and travels with her while it holds.
     addSkillEffect(state, skill, player.x, player.lane, player.facing, FAERIE_WARD.duration, 0, false, [], 0);
-    state.player.energy = clamp(state.player.energy + FAERIE_WARD.energy, 0, 100);
-    state.stats.shadowArtCharge += FAERIE_WARD.energy;
+    addEnergy(state, FAERIE_WARD.energy);
     burst(state, player.x, groundY(player.lane) - 60, '#8be9e2', 12, 140);
     floatText(state, player.x, groundY(player.lane) - 150, 'Faerie Ward!', '#8be9e2');
     return;
@@ -1799,7 +1805,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const bounds = worldBoundsX(state);
     player.x = clamp(player.x + player.facing * 185, bounds.min + 40, bounds.max - 40);
     player.inv = Math.max(player.inv, 0.42);
-    player.energy = Math.min(100, player.energy + 14);
+    addEnergy(state, 8); // rebalance: 14 → 8 base energy refill
     const dmg = Math.round(HANA_SKILLS.dreamstepBloom.damage + (player.level - 1) * 3);
     addSkillEffect(state, 'dreamstepBloom', originX, originLane, player.facing, 0.9, 0, true);
     state.enemies.forEach((enemy) => {
@@ -2041,8 +2047,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
         // Every landed bolt feeds +4 Energy and refreshes the Hex brand.
-        state.player.energy = clamp(state.player.energy + HEX_BOLT.energyPerHit, 0, 100);
-        state.stats.shadowArtCharge += HEX_BOLT.energyPerHit;
+        addEnergy(state, HEX_BOLT.energyPerHit);
         if (!enemy.dead) {
           applyHex(state, enemy);
           // Row 2 of the bolt sheet anchors the impact + Hex tag over the demon.
@@ -2076,8 +2081,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
         // Each blade that bites feeds Grimm's Auto-Sync gauge.
-        state.player.energy = clamp(state.player.energy + CRESCENT_SWEEP.energyPerBlade, 0, 100);
-        state.stats.shadowArtCharge += CRESCENT_SWEEP.energyPerBlade;
+        addEnergy(state, CRESCENT_SWEEP.energyPerBlade);
         if (!enemy.dead) {
           applyHex(state, enemy);
           // The sweep disrupts telegraphed attacks and staggers the cleave.
@@ -2502,8 +2506,7 @@ function updateSkills(state: GameState, dt: number): void {
           || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? SPIRIT_ARROW.damage, effect.facing, false, effect.knockback ?? 9);
-        state.player.energy = clamp(state.player.energy + SPIRIT_ARROW.energyPerHit, 0, 100);
-        state.stats.shadowArtCharge += SPIRIT_ARROW.energyPerHit;
+        addEnergy(state, SPIRIT_ARROW.energyPerHit);
         if (effect.hits.length === 1) {
           // Frames 8-11 of the arrow sheet: the impact starburst and runic mark.
           addSkillEffect(state, 'lumiArrowHit', enemy.x, enemy.lane, effect.facing,
@@ -2905,8 +2908,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
   const player = state.player;
   player.aegisShield += Math.round(player.maxHp * cfg.shieldPctMaxHp);
   player.aegisTimer = Math.max(player.aegisTimer, 3);
-  player.energy = clamp(player.energy + cfg.bonusEnergy, 0, 100);
-  state.stats.shadowArtCharge += cfg.bonusEnergy;
+  addEnergy(state, cfg.bonusEnergy);
   if (pet.id === 'grimm') {
     // Eclipse Howl: lunar ring around Vexa; every live decoy empowers (+30% burst).
     state.decoys.filter((decoy) => !decoy.hostile).forEach((decoy) => {
@@ -3145,8 +3147,7 @@ function tryParryBossCharge(state: GameState, enemy: EnemyStateData): boolean {
   enemy.timer = 1.1;
   enemy.attackCd = 1.4;
   state.bossHazards = [];
-  player.energy = clamp(player.energy + 15, 0, 100);
-  state.stats.shadowArtCharge += 15;
+  addEnergy(state, 15);
   state.shake = 10;
   burst(state, enemy.x, groundY(enemy.lane) - 80, '#f6d58a', 22, 170);
   floatText(state, enemy.x, groundY(enemy.lane) - 180, 'Parried · assault broken!', '#f6d58a');

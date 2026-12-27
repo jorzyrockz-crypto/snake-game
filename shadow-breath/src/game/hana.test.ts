@@ -119,7 +119,7 @@ describe('Hana — Sakura Arcanist', () => {
 
     ultimateHit(state);
     expect(farEnemy.hp).toBeLessThan(hpBefore);
-    expect(state.player.hp).toBe(68);
+    expect(state.player.hp).toBe(62); // Eclipse heal 18 → 12 (rebalance)
     expect(state.lanternHp).toBe(195); // +10 Eclipse heal + +5 Lantern kill bonus
   });
 });

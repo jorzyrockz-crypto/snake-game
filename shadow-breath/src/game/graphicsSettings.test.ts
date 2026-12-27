@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
   GRAPHICS_PRESETS,
+  MAX_DEGRADE_LEVEL,
   ambientParticleDensity,
   applyGraphicsPreset,
   detectMatchingPreset,
+  isUntouchedDefaultGraphics,
+  migrateGraphicsForDevice,
+  nextDegradeLevel,
   patchGraphicsSettings,
   sanitizeGraphicsSettings,
 } from './graphicsSettings';
@@ -69,5 +73,37 @@ describe('graphicsSettings', () => {
     expect(ambientParticleDensity('off')).toBe(0);
     expect(ambientParticleDensity('low')).toBe(0.45);
     expect(ambientParticleDensity('full')).toBe(1);
+  });
+});
+
+describe('device default migration & adaptive governor', () => {
+  it('recognizes only the untouched high default (showFps excluded)', () => {
+    expect(isUntouchedDefaultGraphics(DEFAULT_GRAPHICS_SETTINGS)).toBe(true);
+    expect(isUntouchedDefaultGraphics({ ...DEFAULT_GRAPHICS_SETTINGS, showFps: true })).toBe(true);
+    expect(isUntouchedDefaultGraphics(applyGraphicsPreset('medium'))).toBe(false);
+    expect(isUntouchedDefaultGraphics(patchGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS, { glowEnabled: false }))).toBe(false);
+  });
+
+  it('migrates untouched defaults to the recommended preset, preserving showFps', () => {
+    const migrated = migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'medium');
+    expect(migrated.preset).toBe('medium');
+    expect(migrated.glowEnabled).toBe(false);
+    const withFps = migrateGraphicsForDevice({ ...DEFAULT_GRAPHICS_SETTINGS, showFps: true }, 'low');
+    expect(withFps.preset).toBe('low');
+    expect(withFps.showFps).toBe(true);
+  });
+
+  it('never migrates customized settings or when high is the recommendation', () => {
+    const custom = patchGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS, { renderScale: 1.1 });
+    expect(migrateGraphicsForDevice(custom, 'low')).toBe(custom);
+    expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'high')).toBe(DEFAULT_GRAPHICS_SETTINGS);
+  });
+
+  it('degrades only on sustained slow frames, never auto-recovers, caps at max', () => {
+    expect(nextDegradeLevel(0, 33, 91)).toBe(1);
+    expect(nextDegradeLevel(0, 33, 90)).toBe(0);
+    expect(nextDegradeLevel(1, 26, 500)).toBe(1);
+    expect(nextDegradeLevel(2, 16.7, 1000)).toBe(2);
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 40, 500)).toBe(MAX_DEGRADE_LEVEL);
   });
 });

@@ -429,7 +429,7 @@ export function ResultsScreen({
   const character = CHARACTERS[char];
   const stageContent = stageContentFor(stage);
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
-  const { rank, stars } = rankFor(stats, stageGoal, maxHp);
+  const { rank, stars } = rankFor(stats, stageGoal, maxHp, mode === 'survival' ? stage : 1);
   const [isRecord, setIsRecord] = useState(false);
   const recordKey = `sb-best-time-${mode}-${difficulty}-${stage}`;
   const backdropFile = backdropForStage(stage, mode).file;
@@ -481,9 +481,13 @@ export function ResultsScreen({
   const xpCount = useCountUp(xp, 760, 1050);
 
   const metrics = useMemo<TelemetryMetric[]>(() => {
-    const pace = stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0;
+    // Survival clearTime spans the WHOLE endless run; scale par by waves
+    // survived so Pace measures per-wave pace, not run length (a flat
+    // per-stage par against an 8-minute run read a bogus 9–14%).
+    const effectivePar = mode === 'survival' ? parTime * Math.max(1, stage) : parTime;
+    const pace = stats.clearTime > 0 ? clamp01(effectivePar / stats.clearTime) : 0;
     const dmg = clamp01(stats.damageDealt / Math.max(1000, stageGoal * 3000));
-    const combo = clamp01(stats.maxCombo / 60);
+    const combo = clamp01(stats.maxCombo / 200); // long runs chain far past the old 60 cap
     const guard = clamp01(1 - stats.damageTaken / damagePool);
     const tempo = clamp01(stats.skillsCast / 45);
     return [
@@ -493,7 +497,7 @@ export function ResultsScreen({
       { label: 'Guard', value: guard, color: '#7dd3fc' },
       { label: 'Tempo', value: tempo, color: '#c4b5fd' },
     ];
-  }, [damagePool, parTime, stageGoal, stats.clearTime, stats.damageDealt, stats.damageTaken, stats.maxCombo, stats.skillsCast]);
+  }, [damagePool, parTime, stageGoal, mode, stage, stats.clearTime, stats.damageDealt, stats.damageTaken, stats.maxCombo, stats.skillsCast]);
 
   const compositeScore = useMemo(() => {
     const avg = metrics.reduce((sum, m) => sum + m.value, 0) / metrics.length;

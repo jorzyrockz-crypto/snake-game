@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
+import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
 import {
   createGameState,
   damageEnemy,
@@ -1089,5 +1089,79 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(st.pet!.syncTimer).toBe(0);
     expect(st.pet!.assistTimer).toBe(0);
     expect(st.pet!.assistCd).toBe(1.2); // fresh Pebble spawn value
+  });
+});
+
+describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
+  // Five energy-gaining hits at +9 base each. Theo is the reference point.
+  const bandEnergy = (hero: CharacterId) => {
+    const state = createGameState(hero, 'survival', 'normal', true, 1);
+    state.player.energy = 0;
+    const enemy = spawnEnemy(state);
+    enemy.hp = 99999;
+    for (let i = 0; i < 5; i++) damageEnemy(state, enemy, 1, 1, true);
+    return state.player.energy;
+  };
+
+  it('bands ult charge by ult worth: narrow heroes charge faster, wide slower', () => {
+    expect(bandEnergy('theo')).toBeCloseTo(45, 1); // reference ×1
+    expect(bandEnergy('zeko')).toBeCloseTo(45 * 1.23, 1); // ~18s band
+    expect(bandEnergy('yuki')).toBeCloseTo(45 * 1.2, 1); // ~18s band
+    expect(bandEnergy('ren')).toBeCloseTo(45 * 0.61, 1); // ~36s band
+    expect(bandEnergy('hana')).toBeCloseTo(45 * 0.74, 1); // ~36s band
+    expect(bandEnergy('lumi')).toBeCloseTo(45, 1); // mid band unchanged
+    expect(bandEnergy('vexa')).toBeCloseTo(45, 1); // mid band unchanged
+  });
+
+  it('level-up grants +50 energy, never a free ultimate', () => {
+    const state = createGameState('theo', 'survival', 'normal', true, 1);
+    const player = state.player;
+    player.energy = 20;
+    player.xp = player.nextXp - 1;
+    const enemy = spawnEnemy(state);
+    enemy.hp = 1;
+    enemy.xp = 2;
+    damageEnemy(state, enemy, 5, 1, true); // killing blow: +9 hit energy, then XP
+    expect(player.level).toBe(2);
+    // +50 flat grant on top of the hit gain; the old full-bar refill would
+    // read exactly 100 here.
+    expect(player.energy).toBeGreaterThanOrEqual(70);
+    expect(player.energy).toBeLessThan(100);
+  });
+
+  it('Volt Dash and Blazing Lunge carry a defensive frame through the dash', () => {
+    const peakInvDuringDash = (hero: CharacterId, skill: 'voltDash' | 'blazingLunge') => {
+      const state = createGameState(hero, 'survival', 'normal', true, 1);
+      state.enemies.length = 0;
+      expect(startSkill(state, skill)).toBe(true);
+      let peak = 0;
+      for (let i = 0; i < 90; i++) {
+        updateGame(state, 1 / 60, IDLE);
+        if (state.player.dash > 0) peak = Math.max(peak, state.player.inv);
+      }
+      return peak;
+    };
+    expect(peakInvDuringDash('zeko', 'voltDash')).toBeGreaterThan(0.25);
+    expect(peakInvDuringDash('ren', 'blazingLunge')).toBeGreaterThan(0.2);
+  });
+
+  it('damage taken during the dash frame is negated', () => {
+    const state = createGameState('zeko', 'survival', 'normal', true, 1);
+    state.enemies.length = 0;
+    const hp = state.player.hp;
+    state.player.inv = 0.3;
+    hurtPlayer(state, 50);
+    expect(state.player.hp).toBe(hp);
+  });
+
+  it('Hana: Dreamstep refill trimmed to 8 base, ult heal 18 → 12', () => {
+    const state = createGameState('hana', 'survival', 'normal', true, 1);
+    state.enemies.length = 0;
+    state.player.energy = 0;
+    expect(startSkill(state, 'dreamstepBloom')).toBe(true);
+    for (let i = 0; i < 90 && state.player.energy === 0; i++) updateGame(state, 1 / 60, IDLE);
+    // 8 base × 0.74 wide-band multiplier (was 14 flat)
+    expect(state.player.energy).toBeCloseTo(8 * 0.74, 1);
+    expect(THOUSAND_PETAL_ECLIPSE.healHp).toBe(12);
   });
 });
