@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#81a715c",
+    "version": "#a543772",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "Use the existing stage loading card: remove…",
+    "tag": "UI",
+    "title": "Stop pause screen hijacking the loading…",
     "highlights": [
+      "Stop pause screen hijacking the loading card: gate pause UI on userPaused, raise card z-index",
       "Use the existing stage loading card: remove boot screen, show files one at a time",
       "List files being read on loading screens: boot screen at app start + stage card readout",
-      "Regenerate What's New from full history; widen generator window, word-boundary titles",
-      "Loading screen on every battle entry; Boss Rush boss transitions; loading cancel"
+      "Regenerate What's New from full history; widen generator window, word-boundary titles"
     ]
   },
   {

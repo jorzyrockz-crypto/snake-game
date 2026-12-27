@@ -225,3 +225,21 @@ describe('per-file loading readout', () => {
 
 
 });
+
+describe('boot per-file reporting', () => {
+  it('boot file handler reports loading→done for every boot key; fileForKey resolves filenames', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => {
+      events.push([key, status]);
+    });
+
+    await library.loadBootAssets();
+
+    expect(library.getBootKeys().length).toBeGreaterThan(0);
+    for (const key of library.getBootKeys()) {
+      expect(events.filter(([k]) => k === key).map(([, s]) => s)).toEqual(['loading', 'done']);
+      expect(library.fileForKey(key)).toContain('.webp');
+    }
+  });
+});

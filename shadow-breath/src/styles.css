@@ -287,7 +287,7 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 .title-bottomline button{padding:5px 0;border:0;background:none;color:#b0c0d1;font-size:clamp(7.5px,0.74vw,13px);font-weight:800;letter-spacing:clamp(1.3px,0.14vw,2.4px);cursor:pointer}
 .title-bottomline button:hover{color:#a7eaff}
 .title-loading-panel{margin-top:clamp(12px,2vh,28px);gap:0}
-.title-loading-message{display:flex;align-items:center;gap:clamp(9px,0.9vw,16px);min-height:22px;color:#d5e8f3;font-family:Georgia,serif;font-size:clamp(12.5px,min(1.15vw,2.1vh),22px)}
+.title-loading-message{display:flex;align-items:center;gap:clamp(9px,0.9vw,16px);min-height:22px;color:#d5e8f3;font-family:Georgia,serif;font-size:clamp(12.5px,min(1.15vw,2.1vh),22px)}.title-loading-file{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8em;letter-spacing:.01em;color:#fde68a}
 .title-loading-orb{width:clamp(7px,0.68vw,13px);height:clamp(7px,0.68vw,13px);flex:0 0 auto;border-radius:50%;background:#9eeaff;box-shadow:0 0 15px #75dcf5;animation:loading-pulse 1.25s ease-in-out infinite}
 .title-loading-track{height:clamp(3px,0.34vw,6px);margin-top:clamp(12px,1.4vh,22px);overflow:hidden;border-radius:99px;background:rgba(205,228,246,.2)}
 .title-loading-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#79d9f0,#e1fbff);box-shadow:0 0 14px rgba(141,231,255,.65);transition:width .24s ease}

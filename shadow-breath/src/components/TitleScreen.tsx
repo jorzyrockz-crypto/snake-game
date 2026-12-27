@@ -18,6 +18,7 @@ interface TitleScreenProps {
   save: SaveData;
   loading: boolean;
   progress: number;
+  loadingLabel?: string | null;
   onNewGame: () => void;
   onContinue: () => void;
   onSurvival: () => void;
@@ -45,6 +46,7 @@ export function TitleScreen({
   save,
   loading,
   progress,
+  loadingLabel,
   onNewGame,
   onContinue,
   onSurvival,
@@ -122,7 +124,7 @@ export function TitleScreen({
         <p className="title-description">When darkness rises, the blade remembers.<br/>Choose your path. Defy the night.</p>
         {loading ? (
           <div className="title-loading-panel" role="status" aria-live="polite">
-            <div className="title-loading-message"><span className="title-loading-orb" />{LOADING_MESSAGES[messageIndex]}</div>
+            <div className="title-loading-message"><span className="title-loading-orb" />{loadingLabel ? <span className="title-loading-file">{loadingLabel}</span> : LOADING_MESSAGES[messageIndex]}</div>
             <div className="title-loading-track" role="progressbar" aria-valuenow={clampedProgress} aria-valuemin={0} aria-valuemax={100} aria-label="Loading game resources"><i style={{ width: `${clampedProgress}%` }} /></div>
             <div className="title-loading-meta"><span>INITIALIZING FRONTIER</span><strong>{clampedProgress}%</strong></div>
           </div>
