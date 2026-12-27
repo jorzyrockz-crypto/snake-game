@@ -42,6 +42,44 @@ could never be seen. The runtime keeps painting for `DEATH_ANIM_MS` (1s) and the
 before; `BattleScreen` holds the report back for the same window and stands the pause gear
 down while it plays. **Victory is untouched** — a cleared stage goes straight to its report.
 
+## Adding the same states to another hero
+
+Nothing in the renderer, the picker or the sim is Lumi-specific — the system is
+`Partial<Record<CharacterId, …>>` on purpose. Per hero it is three steps and one line:
+
+1. **Draw the sheet** — 2048², 4×4 of 512px cells. Any row order: `rowMap` maps
+   `air / knock / lowHp / death` to whatever row you drew.
+2. **Normalize it onto that hero's baseline** — every base sheet sits on its own gap
+   (theo 12 · hana 14 · zeko 16 · ren 18 · lumi 18–21 · yuki 19 · vexa 27):
+
+   ```
+   python3 scripts/normalize-state-sheet.py sheet.png \
+       --base yuki-frostblade-spritesheet-v2.webp --out yuki-states.webp
+   ```
+
+   The script measures the base sheet you point it at, re-anchors every cell to that
+   baseline, centres it, keys out an opaque background if the art came that way, zeroes
+   RGB under transparent texels, and reports any cell that is more than 25 % taller than
+   the base art so a scale mistake cannot slip through.
+3. **`npm run optimize:assets`**, then add the config entry:
+
+   ```ts
+   STATE_ATLASES.yuki = {
+     asset: 'yukiStates', file: 'yuki-states.webp',
+     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+   };
+   ```
+
+That is all: the shove, the hurt clock, the death hold and the priority chain are
+sim/renderer level and already apply to every hero. The sheet is **loaded on demand**
+when that hero's battle starts (`ensureHeroStateAtlas`), never in the boot block and
+never for heroes you did not pick — a 2048² atlas is ~16.8MB decoded, so seven of them
+up front would cost more RAM than the entire boot load.
+
+Heroes with a signature pose go in `heroPoseOverride` (Theo's Seismic Counter brace is
+there today) so a state sheet can never quietly delete an ability's tell.
+
 ## Still open
 
 1. ~~**Knockback does not move her.**~~ **Done:** `applyBossKnockback` gives every boss hit a

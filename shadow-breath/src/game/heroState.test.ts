@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { pickHeroState } from './renderer';
+import { heroPoseOverride, pickHeroState } from './renderer';
 import { STATE_ATLASES, ATLASES, DEATH_ANIM_MS } from './config';
 
 const base = {
@@ -78,6 +78,25 @@ describe('hero state sheet selection', () => {
 
   it('hurt outranks the critical idle so a killing blow still shows the knockback', () => {
     expect(pickHeroState({ ...base, hp: 5, hurtT: 0.4 })?.slot).toBe('knock');
+  });
+});
+
+describe('hero pose overrides', () => {
+  const heroState = (char: string, patch: Record<string, unknown> = {}) =>
+    ({ char, player: { guardTimer: 0, attack: null, ...patch } }) as never;
+
+  it('keeps Theo\'s Seismic Counter brace above every state row', () => {
+    expect(heroPoseOverride(heroState('theo', { guardTimer: 0.4 }))).toBe(true);
+    // Mid-swing the brace yields to the attack, exactly as it did before.
+    expect(heroPoseOverride(heroState('theo', { guardTimer: 0.4, attack: { kind: 'light' } }))).toBe(false);
+    // No brace window: states are free to play.
+    expect(heroPoseOverride(heroState('theo'))).toBe(false);
+  });
+
+  it('leaves other heroes alone', () => {
+    for (const char of ['lumi', 'yuki', 'ren', 'zeko', 'vexa', 'hana']) {
+      expect(heroPoseOverride(heroState(char, { guardTimer: 0.4 }))).toBe(false);
+    }
   });
 });
 

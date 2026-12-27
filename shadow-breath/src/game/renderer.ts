@@ -1419,6 +1419,17 @@ function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enem
 
 export type HeroStateSlot = 'air' | 'knock' | 'lowHp' | 'death';
 
+/**
+ * Signature poses that outrank every state-sheet row. Adding a state sheet to a
+ * hero must never quietly delete the tell for one of their abilities, so any
+ * hero-specific pose lives here rather than in `pickHeroState`.
+ */
+export function heroPoseOverride(state: GameState): boolean {
+  // Theo braces behind crossed Spirit-Fists while Seismic Counter's window is
+  // open — that brace IS the ability's tell.
+  return state.char === 'theo' && state.player.guardTimer > 0 && !state.player.attack;
+}
+
 /** Death hold: how long the death row plays before the results screen covers
  *  the canvas. Kept in sync with `DEATH_ANIM_MS` in config. */
 const DEATH_FRAME_SECONDS = 0.25;
@@ -1626,7 +1637,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   }
 
   const stateMeta = STATE_ATLASES[state.char];
-  const statePick = stateMeta
+  const statePick = stateMeta && !heroPoseOverride(state)
     ? pickHeroState(
         {
           hp: player.hp,

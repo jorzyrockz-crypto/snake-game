@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b18b7b1",
+    "version": "#dbf3d29",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Boss hits now shove the hero, and Lumi's…",
+    "title": "Stop flinching at boss intros: hurt pose…",
     "highlights": [
+      "Stop flinching at boss intros: hurt pose gets its own clock",
       "Boss hits now shove the hero, and Lumi's knockback row lands",
       "Lumi states: correct the rows to the authored meanings",
-      "Lumi state sheet: hurt, low HP and death from a second atlas",
-      "Lumi state sheet: intake QC, game-scale preview, integration plan"
+      "Lumi state sheet: hurt, low HP and death from a second atlas"
     ]
   },
   {

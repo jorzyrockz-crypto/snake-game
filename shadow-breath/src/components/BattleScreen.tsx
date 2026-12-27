@@ -328,6 +328,10 @@ export function BattleScreen({
       },
     }, difficulty, initialChapter);
     runtimeRef.current = runtime;
+    // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
+    // demand so it never competes with the boot block, and only for the hero
+    // actually being played.
+    void assets.ensureHeroStateAtlas(char);
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
