@@ -1303,3 +1303,68 @@
     min-height: 40px;
   }
 }
+
+/* Short landscape phones (~360-430px tall): the pause card (emblem + title +
+   keybind panel) is taller than the screen. Let the overlay scroll instead
+   of clipping, and shrink the decorative chrome so the controls themselves
+   are reachable with minimal scrolling. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #pauseOverlay.pause-editorial {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px 14px;
+  }
+
+  #pauseOverlay.pause-editorial .overlay-card.pause-editorial-card {
+    margin: 0 auto;
+    padding: 12px 18px;
+  }
+
+  .pause-emblem {
+    width: 52px;
+    margin-bottom: 2px;
+  }
+
+  #pauseOverlay.pause-editorial .overlay-title,
+  #app.is-battle-full #pauseOverlay.pause-editorial .overlay-title {
+    font-size: 28px;
+    margin: 2px 0 2px;
+  }
+
+  .pause-editorial-actions {
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  #pauseOverlay.pause-editorial .pause-keybinds-wrap,
+  #app.is-battle-full #pauseOverlay.pause-editorial .pause-keybinds-wrap {
+    margin-top: 8px;
+    padding: 8px 0 4px;
+  }
+
+  .keybinds-group-title {
+    margin: 2px 0 2px;
+  }
+}
+
+/* Coarse pointers on short screens: keep targets at 36px (still touchable)
+   instead of 40px so the keybind panel needs less scrolling to fit. */
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  .keybinds-key-btn {
+    min-height: 36px;
+  }
+
+  .controls-overlay-tab,
+  .controls-overlay-link {
+    min-height: 36px;
+  }
+
+  .keybinds-reset-btn {
+    min-height: 32px;
+  }
+
+  .keybinds-row {
+    padding: 3px 0;
+  }
+}
