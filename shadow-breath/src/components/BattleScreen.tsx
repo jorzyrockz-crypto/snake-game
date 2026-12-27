@@ -586,6 +586,7 @@ export function BattleScreen({
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
               ['boss', 'Boss 1–6', false],
+              ['hero', '+ Hero', false],
               ['energy', '∞ Energy', Boolean(runtimeRef.current?.state.dojoInfiniteEnergy)],
               ['cooldowns', 'Fast CD', Boolean(runtimeRef.current?.state.dojoFastCooldowns)],
               ['clear', 'Clear', false],

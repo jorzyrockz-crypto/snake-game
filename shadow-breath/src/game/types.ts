@@ -395,6 +395,8 @@ export interface EnemyStateData {
   bossId?: BossId;
   /** Dedicated boss-clan minion sheet (Sets 1–3) assigned at spawn. */
   minionId?: MinionId;
+  /** Dojo PvP prep: this enemy is a summoned hero clone wearing this hero's sheet. */
+  heroId?: CharacterId;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
@@ -612,6 +614,7 @@ export interface GameState {
   dojoInfiniteEnergy?: boolean;
   dojoFastCooldowns?: boolean;
   dojoBossIndex?: number;
+  dojoHeroIndex?: number;
 }
 
 export interface DecoyState {

@@ -7,6 +7,7 @@ import {
   dojoSpawnBoss,
   dojoSpawnCaster,
   dojoSpawnDummy,
+  dojoSpawnHero,
   hurtLantern,
   hurtPlayer,
   spawnEnemy,
@@ -89,6 +90,33 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     dojoClearArena(state);
     expect(state.enemies.length).toBe(0);
     expect(state.bossSpawned).toBe(false);
+  });
+
+  it('Training Dojo summons cycling hero opponents (PvP prep) in training only', () => {
+    const state = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(state);
+
+    dojoSpawnHero(state);
+    const yukiClone = state.enemies.find((e) => e.heroId === 'yuki');
+    expect(yukiClone).toBeDefined();
+    expect(yukiClone!.maxHp).toBe(400); // 4x hero HP (Yuki 100)
+    expect(yukiClone!.minionId).toBeUndefined(); // melee clone: generic strike AI
+    expect(yukiClone!.xp).toBe(0);
+
+    dojoSpawnHero(state);
+    expect(state.enemies.some((e) => e.heroId === 'ren')).toBe(true);
+    dojoSpawnHero(state);
+    expect(state.enemies.some((e) => e.heroId === 'zeko')).toBe(true); // mirror match
+
+    dojoSpawnHero(state);
+    const lumiClone = state.enemies.find((e) => e.heroId === 'lumi');
+    expect(lumiClone).toBeDefined();
+    expect(lumiClone!.minionId).toBe('lanternKitsune'); // ranged: caster profile
+    expect(lumiClone!.damage).toBe(20);
+
+    const story = createGameState('zeko', 'story', 'normal', false, 1);
+    dojoSpawnHero(story);
+    expect(story.enemies.some((e) => e.heroId)).toBe(false);
   });
 
   it('Lantern Defense restores +5 HP on kills, chips on hit, and defeats at 0 HP', () => {

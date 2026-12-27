@@ -91,6 +91,7 @@ import type {
   CharacterId,
   DecoyState,
   EnemyKind,
+  MinionId,
   EnemyStateData,
   GameMode,
   FloatTextTier,
@@ -4957,6 +4958,39 @@ export function dojoSpawnBoss(state: GameState): void {
   state.chapter = idx;
   const boss = spawnEnemy(state, { forceBoss: true });
   floatText(state, boss.x, groundY(boss.lane) - 140, `Boss ${idx} / 6`, '#fde68a');
+}
+
+export function dojoSpawnHero(state: GameState): void {
+  if (state.mode !== 'training') return;
+  // PvP prep v1: a hero-clone sparring opponent. Cycles the roster per press
+  // (mirror matches included), wears the hero's atlas, and fights with enemy
+  // AI: melee heroes chase and strike; ranged heroes keep spacing and fire
+  // projectiles via a borrowed caster-minion profile. Clone skills/ultimate
+  // are a later PvP step — movement + basics are the core.
+  const order = Object.keys(CHARACTERS) as CharacterId[];
+  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
+  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  const hero = CHARACTERS[heroId];
+  const rangedMinion: Partial<Record<CharacterId, MinionId>> = {
+    lumi: 'lanternKitsune',
+    vexa: 'webSpinnerWeaver',
+    hana: 'eclipseHerald',
+  };
+  const isRanged = heroId in rangedMinion;
+  const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
+  clone.heroId = heroId;
+  clone.minionId = isRanged ? rangedMinion[heroId] : undefined;
+  clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  clone.lane = state.player.lane;
+  clone.hp = hero.hp * 4;
+  clone.maxHp = hero.hp * 4;
+  clone.speed = Math.round(hero.speed * (isRanged ? 0.72 : 0.78));
+  clone.damage = isRanged ? hero.damage : Math.round(hero.damage * 0.75);
+  clone.xp = 0;
+  clone.score = 150;
+  clone.color = hero.color;
+  clone.attackCd = 0.6;
+  floatText(state, clone.x, groundY(clone.lane) - 110, `${hero.name} enters the Dojo`, hero.color);
 }
 
 export function dojoClearArena(state: GameState): void {

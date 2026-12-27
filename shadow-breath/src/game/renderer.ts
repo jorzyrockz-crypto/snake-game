@@ -3812,19 +3812,21 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (enemy.kind === 'boss' && enemy.bossId === 'kitsune' && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 20 + Math.sin(state.elapsed * 2.6) * 6;
   }
-  const minionCfg = enemy.kind !== 'boss' && enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+  const minionCfg = enemy.kind !== 'boss' && !enemy.heroId && enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
   if (minionCfg?.aerial && enemy.freeze <= 0) {
     airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
   }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
-  const atlas = boss
-    ? BOSS_ATLASES[enemy.bossId ?? 'overlord']
-    : minionCfg
-      ? MINION_ATLASES[minionCfg.id]
-      : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  const atlas = enemy.heroId
+    ? ATLASES[enemy.heroId]
+    : boss
+      ? BOSS_ATLASES[enemy.bossId ?? 'overlord']
+      : minionCfg
+        ? MINION_ATLASES[minionCfg.id]
+        : DEMON_ATLASES[config.atlas];
+  const size = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
