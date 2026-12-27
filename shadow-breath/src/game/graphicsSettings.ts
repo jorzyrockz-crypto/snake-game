@@ -2,6 +2,9 @@ export type GraphicsPresetId = 'low' | 'medium' | 'mobile' | 'high' | 'ultra';
 export type GraphicsPreset = GraphicsPresetId | 'custom';
 export type AmbientParticlesMode = 'off' | 'low' | 'full';
 export type CombatVfxMode = 'low' | 'full';
+/** Canvas loop cap. Two vsync divisors only: every display rate lands on one
+ *  cleanly (60Hz→60, 120Hz→60, 90Hz→60 average), and 30 is the battery dial. */
+export type FrameCap = 60 | 30;
 
 export interface GraphicsSettings {
   preset: GraphicsPreset;
@@ -16,6 +19,10 @@ export interface GraphicsSettings {
   combatVfx: CombatVfxMode;
   damageNumbers: boolean;
   showFps: boolean;
+  /** Upper bound on canvas repaints per second. Uncapped, a 90/120Hz phone
+   *  renders 90–120 full-canvas frames a second — double the heat and battery
+   *  for no visual gain over 60. */
+  frameCap: FrameCap;
 }
 
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
@@ -30,6 +37,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     combatVfx: 'low',
     damageNumbers: true,
     showFps: false,
+    frameCap: 30,
   },
   medium: {
     renderScale: 0.9,
@@ -40,6 +48,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     combatVfx: 'full',
     damageNumbers: true,
     showFps: false,
+    frameCap: 60,
   },
   // Dedicated touch preset: hero-selection sharpness (2x backing store) with
   // the CPU-rasterized effects off — shadow blur + ctx.filter are what cost
@@ -54,6 +63,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     combatVfx: 'full',
     damageNumbers: true,
     showFps: false,
+    frameCap: 60,
   },
   high: {
     renderScale: 1.0,
@@ -64,6 +74,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     combatVfx: 'full',
     damageNumbers: true,
     showFps: false,
+    frameCap: 60,
   },
   ultra: {
     renderScale: 1.25,
@@ -74,6 +85,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     combatVfx: 'full',
     damageNumbers: true,
     showFps: false,
+    frameCap: 60,
   },
 };
 
@@ -129,7 +141,8 @@ export function detectMatchingPreset(settings: Omit<GraphicsSettings, 'preset'>)
       settings.glowEnabled === p.glowEnabled &&
       Math.abs(settings.shakeIntensity - p.shakeIntensity) < 0.011 &&
       settings.combatVfx === p.combatVfx &&
-      settings.damageNumbers === p.damageNumbers
+      settings.damageNumbers === p.damageNumbers &&
+      settings.frameCap === p.frameCap
     ) {
       return id;
     }
@@ -151,6 +164,7 @@ export function patchGraphicsSettings(
     combatVfx: patch.combatVfx ?? current.combatVfx,
     damageNumbers: patch.damageNumbers ?? current.damageNumbers,
     showFps: patch.showFps ?? current.showFps,
+    frameCap: patch.frameCap === 30 ? 30 : patch.frameCap === 60 ? 60 : current.frameCap,
   };
   return {
     ...merged,
@@ -196,6 +210,7 @@ export function sanitizeGraphicsSettings(
     combatVfx,
     damageNumbers: typeof input.damageNumbers === 'boolean' ? input.damageNumbers : fallback.damageNumbers,
     showFps: typeof input.showFps === 'boolean' ? input.showFps : fallback.showFps,
+    frameCap: input.frameCap === 30 ? 30 : input.frameCap === 60 ? 60 : fallback.frameCap,
   };
 
   return {
@@ -216,7 +231,8 @@ export function isUntouchedDefaultGraphics(settings: GraphicsSettings): boolean 
     settings.glowEnabled === d.glowEnabled &&
     settings.shakeIntensity === d.shakeIntensity &&
     settings.combatVfx === d.combatVfx &&
-    settings.damageNumbers === d.damageNumbers
+    settings.damageNumbers === d.damageNumbers &&
+    settings.frameCap === d.frameCap
   );
 }
 
@@ -259,9 +275,17 @@ export const MAX_DEGRADE_LEVEL = 4;
  *  again — but glow (level 1) never re-enables mid-stage: it is the expensive
  *  effect that caused the drop, and toggling it would hitch every recovery.
  *  The runtime resets to level 0 on stage/settings change. */
-export function nextDegradeLevel(level: number, emaFrameMs: number, framesSinceAdjust: number): number {
-  if (emaFrameMs > 26 && framesSinceAdjust > 90) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
-  if (level > 1 && emaFrameMs < 17.5 && framesSinceAdjust > 600) return level - 1;
+export function nextDegradeLevel(
+  level: number,
+  emaFrameMs: number,
+  framesSinceAdjust: number,
+  /** Frame budget the loop is actually targeting (1000 / frameCap). At the
+   *  default 60 this keeps the historical 26ms / 17.5ms thresholds; at a 30fps
+   *  cap a healthy 33ms frame must not read as "the device is struggling". */
+  targetFrameMs = 1000 / 60,
+): number {
+  if (emaFrameMs > targetFrameMs * 1.56 && framesSinceAdjust > 90) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
+  if (level > 1 && emaFrameMs < targetFrameMs * 1.05 && framesSinceAdjust > 600) return level - 1;
   return level;
 }
 

@@ -7,7 +7,6 @@ import { createElement } from 'react';
 import { BattleScreen } from './BattleScreen';
 import { DEFAULT_KEYBINDINGS } from '../game/keybindings';
 import { DEFAULT_TOUCH_LAYOUT } from '../game/controls';
-import { DEFAULT_AUDIO_SETTINGS } from '../game/audioSettings';
 import { DEFAULT_GRAPHICS_SETTINGS } from '../game/graphicsSettings';
 
 const noop = () => {};
@@ -15,9 +14,10 @@ const never = undefined as never;
 function render(mode: 'training' | 'story') {
   return renderToString(createElement(BattleScreen, {
     char: 'zeko', mode, difficulty: 'easy', assets: never, audio: never, muted: false,
-    audioSettings: DEFAULT_AUDIO_SETTINGS, onChangeAudio: noop, graphicsSettings: DEFAULT_GRAPHICS_SETTINGS, onChangeGraphics: noop,
-    keybindings: DEFAULT_KEYBINDINGS, onChangeKeybindings: noop, touchOverlay: 'off',
-    onChangeTouchOverlay: noop, showTouchKeyHints: false, onChangeShowTouchKeyHints: noop,
+    settingsOpen: false, onOpenSettings: noop,
+    graphicsSettings: DEFAULT_GRAPHICS_SETTINGS,
+    keybindings: DEFAULT_KEYBINDINGS, touchOverlay: 'off',
+    showTouchKeyHints: false,
     touchLayout: DEFAULT_TOUCH_LAYOUT, onChangeTouchLayout: noop, onEditTouchLayout: noop,
     onToggleMute: noop, onExit: noop, onRunEnd: noop,
   }));

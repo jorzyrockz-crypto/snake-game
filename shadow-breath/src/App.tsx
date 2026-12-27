@@ -7,6 +7,8 @@ import { BattleScreen } from './components/BattleScreen';
 import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
+import { SettingsButton } from './components/SettingsButton';
+import { SettingsOverlay, type SettingsTab } from './components/SettingsOverlay';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
@@ -39,6 +41,11 @@ export default function App() {
   const [previewMusicScene, setPreviewMusicScene] = useState<MusicScene | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
+  // One settings dialog for the whole app: every screen opens this same overlay
+  // from the shared gear, so options are never buried behind a screen you left.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
+  const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
   const [selectedTouchButton, setSelectedTouchButton] = useState<TouchButtonSlotId | null>(null);
   const assetsRef = useRef<AssetLibrary | null>(null);
@@ -405,6 +412,18 @@ export default function App() {
     setScreen('menu');
   }, [audio, music, save.char, updateSave]);
 
+  const openSettings = useCallback((tab: SettingsTab = 'audio') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
+
+  const closeSettings = useCallback(() => {
+    setPreviewMusicScene(null);
+    setSettingsOpen(false);
+    // Hand focus back to the gear that opened the dialog.
+    window.setTimeout(() => settingsGearRef.current?.focus(), 0);
+  }, []);
+
   const goHome = useCallback(() => {
     audio.click('toggle', 0.12);
     setScreen('title');
@@ -445,6 +464,19 @@ export default function App() {
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
   }, [editingTouchLayout]);
 
+  // Hardware/edge-swipe back closes the settings dialog first (the overlay also
+  // listens, but this keeps the fallback path from navigating away underneath).
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onBack = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSettings();
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+    return () => window.removeEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+  }, [settingsOpen, closeSettings]);
+
   const handleFallbackInAppBack = useCallback(() => {
     if (editingTouchLayout) {
       setEditingTouchLayout(false);
@@ -458,6 +490,9 @@ export default function App() {
   return (
     <div id="app" className={appClassName} data-gfx-preset={save.graphics.preset}>
       <TouchSafeguardHost screen={screen} onFallbackBack={handleFallbackInAppBack} />
+      {screen !== 'battle' && screen !== 'menu' && !editingTouchLayout && !(screen === 'title' && !allArtReady) && (
+        <SettingsButton buttonRef={settingsGearRef} onClick={() => openSettings('audio')} />
+      )}
       {!hideOuterChrome && (
         <header className="topbar">
           <div className="brand"><div className="brand-mark">◇</div><div><div className="brand-name">SHADOW BREATH</div><div className="brand-sub">DEMON HUNTER</div></div></div>
@@ -477,15 +512,6 @@ export default function App() {
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}
             onToggleMute={toggleMute}
-            onChangeAudio={updateAudioSettings}
-            onChangeGraphics={updateGraphicsSettings}
-            onPreviewSfx={(kind) => audio.previewSfx(kind)}
-            activePreviewScene={previewMusicScene}
-            onPreviewScene={setPreviewMusicScene}
-            onChangeKeybindings={updateKeybindings}
-            onChangeTouchOverlay={updateTouchOverlay}
-            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
-            onEditTouchLayout={openTouchLayoutEditor}
             onCredits={() => setScreen('credits')}
           />
         ) : screen === 'menu' ? (
@@ -496,10 +522,7 @@ export default function App() {
             audio={audio}
             muted={save.muted}
             onToggleMute={toggleMute}
-            onChangeKeybindings={updateKeybindings}
-            onChangeTouchOverlay={updateTouchOverlay}
-            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
-            onEditTouchLayout={openTouchLayoutEditor}
+            onOpenSettings={openSettings}
             onBackHome={goHome}
             onSelectChar={selectChar}
             onMarkHeroUpdateSeen={markHeroUpdateSeen}
@@ -559,16 +582,12 @@ export default function App() {
             assets={assets}
             audio={audio}
             muted={save.muted}
-            audioSettings={save.audio}
-            onChangeAudio={updateAudioSettings}
+            settingsOpen={settingsOpen}
+            onOpenSettings={openSettings}
             graphicsSettings={save.graphics}
-            onChangeGraphics={updateGraphicsSettings}
             keybindings={save.keybindings}
-            onChangeKeybindings={updateKeybindings}
             touchOverlay={save.touchOverlay}
-            onChangeTouchOverlay={updateTouchOverlay}
             showTouchKeyHints={save.showTouchKeyHints}
-            onChangeShowTouchKeyHints={updateShowTouchKeyHints}
             touchLayout={save.touchLayout}
             touchLayoutVersion={touchLayoutVersion}
             onChangeTouchLayout={updateTouchLayout}
@@ -585,6 +604,26 @@ export default function App() {
         )}
       </main>
       <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
+      {settingsOpen && (
+        <SettingsOverlay
+          audio={save.audio}
+          graphics={save.graphics}
+          keybindings={save.keybindings}
+          touchOverlay={save.touchOverlay}
+          showTouchKeyHints={save.showTouchKeyHints}
+          initialTab={settingsTab}
+          onClose={closeSettings}
+          onChangeAudio={updateAudioSettings}
+          onChangeGraphics={updateGraphicsSettings}
+          onChangeKeybindings={updateKeybindings}
+          onChangeTouchOverlay={updateTouchOverlay}
+          onChangeShowTouchKeyHints={updateShowTouchKeyHints}
+          onEditTouchLayout={openTouchLayoutEditor}
+          onPreviewSfx={(kind) => audio.previewSfx(kind)}
+          activePreviewScene={previewMusicScene}
+          onPreviewScene={setPreviewMusicScene}
+        />
+      )}
       {editingTouchLayout && (
         <div
           className="battle-screen show-touch-overlay touch-layout-preview-modal"

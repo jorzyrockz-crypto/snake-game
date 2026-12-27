@@ -5,6 +5,7 @@ import {
   patchGraphicsSettings,
   type AmbientParticlesMode,
   type CombatVfxMode,
+  type FrameCap,
   type GraphicsPresetId,
   type GraphicsSettings,
 } from '../game/graphicsSettings';
@@ -27,6 +28,11 @@ const AMBIENT_OPTIONS: readonly { id: AmbientParticlesMode; label: string }[] = 
   { id: 'off', label: 'Off' },
   { id: 'low', label: 'Low' },
   { id: 'full', label: 'Full' },
+];
+
+const FRAME_CAP_OPTIONS: readonly { id: FrameCap; label: string }[] = [
+  { id: 30, label: '30' },
+  { id: 60, label: '60' },
 ];
 
 const VFX_OPTIONS: readonly { id: CombatVfxMode; label: string }[] = [
@@ -113,6 +119,33 @@ export function GraphicsSettingsPanel({
           aria-label="Render scale percentage"
           onChange={(e) => patch({ renderScale: Number(e.target.value) / 100 })}
         />
+      </div>
+
+      {/* Frame Rate */}
+      <div className="graphics-inline-row">
+        <div className="audio-row-title">
+          <span className="audio-label">Frame Rate</span>
+          {!compact && (
+            <span className="audio-sub">
+              Canvas repaints per second · 30 runs cooler and lasts longer on battery
+            </span>
+          )}
+        </div>
+        <div className="controls-overlay-tabs" role="radiogroup" aria-label="Frame rate cap">
+          {FRAME_CAP_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              data-sfx="toggle"
+              aria-checked={settings.frameCap === opt.id}
+              className={`controls-overlay-tab${settings.frameCap === opt.id ? ' active' : ''}`}
+              onClick={() => patch({ frameCap: opt.id })}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Screen Shake */}

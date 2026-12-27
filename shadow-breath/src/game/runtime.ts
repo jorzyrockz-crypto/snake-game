@@ -4,6 +4,7 @@ import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
+import { frameGate } from './frameGate';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   advanceStage as advanceStageState,
@@ -65,6 +66,14 @@ export class GameRuntime {
   private effectiveGraphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
   private degradeLevel = 0;
   private frameEmaMs = 16.7;
+  /** Deadline for the next repaint. The loop used to run on every rAF tick, so
+   *  a 90/120Hz phone painted 90–120 full-canvas frames a second — the single
+   *  biggest heat/battery cost on mobile, and invisible next to 60. */
+  private frameDueAt = 0;
+  /** Key of the frozen final frame painted after the run ends. The results
+   *  overlay covers the canvas, so repainting it every frame is heat for
+   *  nothing — players linger on that screen. */
+  private overDrawnKey = '';
   private framesSinceAdjust = 0;
   private listeningForKeybind = false;
   private readonly touch = new Map<number, DirectionAction>();
@@ -229,6 +238,7 @@ export class GameRuntime {
 
   /** Move to the next stage after the results screen's Next Stage button. */
   advanceStage(pauseAfter = false): void {
+    this.overDrawnKey = '';
     this.resetDegrade();
     advanceStageState(this.state);
     this.syncBackdropParticles(true);
@@ -245,6 +255,7 @@ export class GameRuntime {
     restartStageState(this.state);
     this.syncBackdropParticles(true);
     this.resultSent = false;
+    this.overDrawnKey = '';
     this.previousHp = this.state.player.hp;
     this.clearInput();
     this.callbacks.onPause(false);
@@ -498,6 +509,7 @@ export class GameRuntime {
 
   setGraphicsSettings(next: GraphicsSettings): void {
     this.graphics = next;
+    this.frameDueAt = 0;
     this.resetDegrade();
     if (!next.showFps) {
       this.fpsFrames = 0;
@@ -581,6 +593,17 @@ export class GameRuntime {
 
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
+    // Frame cap: skip callbacks until the deadline. Advancing by exactly one
+    // frame keeps the average locked to the cap on any display rate (120Hz
+    // draws every other tick, 90Hz alternates 2-1), and a long stall resyncs
+    // instead of bursting to catch up.
+    const capMs = 1000 / (this.graphics.frameCap === 30 ? 30 : 60);
+    const gate = frameGate(this.frameDueAt, timestamp, capMs);
+    this.frameDueAt = gate.dueAt;
+    if (!gate.draw) {
+      this.animationFrame = requestAnimationFrame(this.frame);
+      return;
+    }
     try {
       this.tick(timestamp);
     } catch (error) {
@@ -631,6 +654,37 @@ export class GameRuntime {
       return;
     }
 
+    // Run is over: the results overlay owns the screen. Paint the final frame
+    // once (again if the viewport resized), deliver the result snapshot if the
+    // tail below never did, then idle — no sim, no particles, no repaints.
+    if (this.state.over) {
+      this.lastTime = 0;
+      if (!this.resultSent) {
+        this.resultSent = true;
+        this.callbacks.onResult(resultForState(this.state));
+      }
+      this.syncCanvasResolution();
+      const overVt = this.viewportTransform;
+      const overKey = `over:${overVt.width}x${overVt.height}`;
+      if (this.overDrawnKey !== overKey) {
+        this.overDrawnKey = overKey;
+        this.context.setTransform(1, 0, 0, 1, 0, 0);
+        if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
+          drawBackdropCover(
+            this.context,
+            this.assets,
+            stageFor(this.state.mode, this.state.chapter, this.state.wave),
+            this.state.mode,
+            overVt.width,
+            overVt.height,
+          );
+        }
+        this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth);
+      }
+      return;
+    }
+
     this.pausedDrawnKey = '';
     const rawFrameMs = this.lastTime ? timestamp - this.lastTime : 16.7;
     const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
@@ -640,7 +694,12 @@ export class GameRuntime {
     // sustained slowness. Runs before the sim so syncCanvasResolution and the
     // draw below already see the reduced settings this very frame.
     this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
-    const nextLevel = nextDegradeLevel(this.degradeLevel, this.frameEmaMs, this.framesSinceAdjust);
+    const nextLevel = nextDegradeLevel(
+      this.degradeLevel,
+      this.frameEmaMs,
+      this.framesSinceAdjust,
+      1000 / (this.graphics.frameCap === 30 ? 30 : 60),
+    );
     if (nextLevel !== this.degradeLevel) {
       this.degradeLevel = nextLevel;
       this.framesSinceAdjust = 0;

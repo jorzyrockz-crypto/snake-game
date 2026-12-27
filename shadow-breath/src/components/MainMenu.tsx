@@ -7,10 +7,8 @@ import {
   type DifficultyId,
 } from '../game/difficulty';
 import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
-import type { TouchOverlayMode } from '../game/controls';
-import { formatKeyLabel, type Keybindings } from '../game/keybindings';
+import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
-import { KeybindingsPanel } from './KeybindingsPanel';
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
@@ -22,10 +20,7 @@ interface MainMenuProps {
   audio: AudioManager;
   muted: boolean;
   onToggleMute: () => void;
-  onChangeKeybindings: (next: Keybindings) => void;
-  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
-  onChangeShowTouchKeyHints: (next: boolean) => void;
-  onEditTouchLayout: () => void;
+  onOpenSettings: (tab?: 'audio' | 'graphics' | 'controls') => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
   onMarkHeroUpdateSeen: (id: CharacterId) => void;
@@ -217,10 +212,7 @@ export function MainMenu({
   audio,
   muted,
   onToggleMute,
-  onChangeKeybindings,
-  onChangeTouchOverlay,
-  onChangeShowTouchKeyHints,
-  onEditTouchLayout,
+  onOpenSettings,
   onBackHome,
   onSelectChar,
   onMarkHeroUpdateSeen,
@@ -246,13 +238,11 @@ export function MainMenu({
   const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
-  const [showControls, setShowControls] = useState(false);
   const [showHeroUpdates, setShowHeroUpdates] = useState(false);
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
-  const [listeningKey, setListeningKey] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Mobile mode dropdown: close on outside tap / Escape
@@ -410,14 +400,11 @@ export function MainMenu({
   // Keyboard shortcuts: ArrowLeft/ArrowRight cycle hunters, Enter starts hunt, Escape closes controls popover
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (listeningKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (event.key === 'Escape') {
         if (showHeroUpdates) {
           setShowHeroUpdates(false);
-        } else if (showControls) {
-          setShowControls(false);
         } else if (selectingStage) {
           setSelectingStage(false);
         } else {
@@ -441,9 +428,6 @@ export function MainMenu({
       if (showHeroUpdates) {
         event.preventDefault();
         setShowHeroUpdates(false);
-      } else if (showControls) {
-        event.preventDefault();
-        setShowControls(false);
       } else if (selectingStage) {
         event.preventDefault();
         setSelectingStage(false);
@@ -454,7 +438,7 @@ export function MainMenu({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
     };
-  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls, showHeroUpdates]);
+  }, [onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showHeroUpdates]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -541,7 +525,7 @@ export function MainMenu({
           : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
 
   const handleHeroTouchStart = (event: React.TouchEvent<HTMLElement>) => {
-    if (showControls || selectingStage || event.touches.length !== 1) return;
+    if (selectingStage || event.touches.length !== 1) return;
     const t = event.touches[0];
     // Reserve the left 84px strictly for in-app swipe-back navigation
     if (t.clientX <= 84) return;
@@ -675,13 +659,14 @@ export function MainMenu({
             type="button"
             className="spotlight-util-btn"
             data-sfx="toggle"
-            aria-expanded={showControls}
+            aria-label="Settings"
+            title="Settings"
             onClick={() => {
               setShowHeroUpdates(false);
-              setShowControls((v) => !v);
+              onOpenSettings('audio');
             }}
           >
-            Controls ?
+            Settings
           </button>
           <button
             type="button"
@@ -708,32 +693,6 @@ export function MainMenu({
           </button>
         </div>
       </header>
-
-      {/* Collapsible Controls Popover with live key rebinding */}
-      {showControls && (
-        <div className="spotlight-controls-pop" role="region" aria-label="Controls">
-          <div className="spotlight-controls-head">
-            <strong>Controls (Desktop &amp; Touch)</strong>
-            <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowControls(false)}>
-              Done
-            </button>
-          </div>
-          <KeybindingsPanel
-            keybindings={save.keybindings}
-            onChange={onChangeKeybindings}
-            touchOverlay={save.touchOverlay}
-            onChangeTouchOverlay={onChangeTouchOverlay}
-            showTouchKeyHints={save.showTouchKeyHints}
-            onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-            onEditTouchLayout={() => {
-              setShowControls(false);
-              onEditTouchLayout();
-            }}
-            onListeningChange={setListeningKey}
-            compact
-          />
-        </div>
-      )}
 
       {/* Main Spotlight Stage */}
       <div className="spotlight-stage">
@@ -839,7 +798,6 @@ export function MainMenu({
                 aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
                 title="Hero updates"
                 onClick={() => {
-                  setShowControls(false);
                   if (!showHeroUpdates) setUpdateCardIndex(0);
                   setShowHeroUpdates((v) => !v);
                 }}
