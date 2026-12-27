@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#dabff8f",
+    "version": "#6d46c2a",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Governor: recover render resolution after…",
+    "title": "Dedicated Mobile graphics preset:…",
     "highlights": [
+      "Dedicated Mobile graphics preset: hero-select sharpness, glow off",
       "Governor: recover render resolution after sustained 60fps",
       "Fix phone lag: device-default graphics, one-shot migration, ctx.filter gate, adaptive governor",
-      "Rebalance ult economy: per-hero bands, +50 level grant, dash frames verified",
-      "Dojo duel decided: let the whole skill simulation finish behind the overlay"
+      "Rebalance ult economy: per-hero bands, +50 level grant, dash frames verified"
     ]
   },
   {
