@@ -219,6 +219,7 @@ export function createGameState(
       moving: false,
       attack: null,
       queued: false,
+      queuedSkill: null,
       combo: 0,
       lastAttack: -99,
       energy: 0,
@@ -357,6 +358,13 @@ export function hudForState(state: GameState): HudSnapshot {
     },
     kills: state.kills,
     goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
+    // Per-stage kill quota incl. boss (results-bar scaling). In hard-wave
+    // mode `goal` above is already per-stage; the legacy cumulative
+    // goalForState must be differenced against the previous stage. Never
+    // mix the two — that produced negative quotas on later chapters.
+    stageGoal: state.hardWaveMode
+      ? (state.mode === 'bossRush' || state.mode === 'training' ? 1 : totalPreBossKills(plan) + 1)
+      : Math.max(1, goalForState(state) - (stage > 1 ? goalFor(state.mode, stage - 1) : 0)),
     score: state.score,
     elapsed: state.elapsed,
     difficulty,
@@ -513,8 +521,16 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana');
-  if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
+  if (!belongsToCharacter || state.over || state.paused) return false;
   if (skillCooldown(state, skill) > 0) return false;
+  // Input buffering (mirrors light attacks): a skill pressed mid-swing is
+  // queued and fires the moment the current attack ends, instead of being
+  // discarded. Ownership/cooldown/pause blocks above stay genuine refusals
+  // and never queue.
+  if (player.attack) {
+    player.queuedSkill = skill;
+    return false;
+  }
   const definition = SKILL_DEFINITIONS[skill];
   setSkillCooldown(state, skill, definition.cooldown);
   state.stats.skillsCast += 1;
@@ -2451,8 +2467,14 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     }
     floatText(state, player.x, groundY(player.lane) - 130, `${shieldName} cracked!`, state.char === 'lumi' ? '#f9a8d4' : '#6ee7b7');
   }
+  // Damage accounting: record the HP actually removed — the killing blow
+  // counts at the HP that remained, never more. Every player HP reduction
+  // in the game funnels through here (boss hazards included, via
+  // damagePlayerFromBoss), so the total stays exact. Damage absorbed by a
+  // shield never reaches HP and is not counted (see RunStats.damageTaken).
+  const hpBefore = player.hp;
   player.hp -= amount;
-  state.stats.damageTaken += Math.min(amount, player.hp + amount);
+  state.stats.damageTaken += Math.min(amount, Math.max(0, hpBefore));
   player.inv = 0.72;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
@@ -2470,6 +2492,7 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
 export function finishRun(state: GameState, victory: boolean): void {
   if (state.over) return;
   state.over = true;
+  state.player.queuedSkill = null;
   state.paused = false;
   state.victory = victory;
   state.bannerTime = 0;
@@ -5096,6 +5119,7 @@ export function spawnEnemy(
     state.player.webSnareTimer = 0;
     state.player.attack = null;
     state.player.queued = false;
+    state.player.queuedSkill = null;
     if (state.player.x > 460) {
       state.player.x = 340;
       state.player.facing = 1;
@@ -5227,10 +5251,26 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
     if (attack.time >= attack.duration) {
       player.attack = null;
-      if (player.queued) {
+      if (player.queuedSkill) {
+        const queuedSkill = player.queuedSkill;
+        player.queuedSkill = null;
+        // A buffered skill outranks a buffered light attack; the light
+        // stays queued and fires after the skill cast ends.
+        if (!startSkill(state, queuedSkill) && player.queued) {
+          player.queued = false;
+          startAttack(state, 'light');
+        }
+      } else if (player.queued) {
         player.queued = false;
         startAttack(state, 'light');
       }
+    }
+  } else if (player.queuedSkill) {
+    const queuedSkill = player.queuedSkill;
+    player.queuedSkill = null;
+    if (!startSkill(state, queuedSkill) && player.queued) {
+      player.queued = false;
+      startAttack(state, 'light');
     }
   } else if (player.queued) {
     player.queued = false;
@@ -5571,6 +5611,7 @@ export function advanceStage(state: GameState): void {
   state.player.facing = 1;
   state.player.attack = null;
   state.player.queued = false;
+  state.player.queuedSkill = null;
   state.player.inv = 0;
   state.player.jump = 0;
   state.player.jumpVy = 0;
@@ -5612,6 +5653,7 @@ export function restartStage(state: GameState): void {
   player.lane = 1;
   player.attack = null;
   player.queued = false;
+  player.queuedSkill = null;
   player.energy = 0;
   player.inv = 0;
   player.jump = 0;

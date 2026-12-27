@@ -12,6 +12,7 @@ import {
   buildHeroControls,
   flipTouchLayoutHorizontal,
   resolveTouchOverlay,
+  touchCapableDevice,
   sanitizeButtonOffsets,
   sanitizeClusterLayout,
   sanitizeTouchLayout,
@@ -38,6 +39,15 @@ describe('unified desktop & touch controls', () => {
     expect(resolveTouchOverlay('on', true)).toBe(true);
     expect(resolveTouchOverlay('off', false)).toBe(false);
     expect(resolveTouchOverlay('off', true)).toBe(false);
+
+    // Hybrid devices: fine primary pointer but touch hardware present
+    // (phone + Bluetooth keyboard, touchscreen laptop) must still mount
+    // the overlay under `auto`; only truly touchless devices opt out.
+    expect(touchCapableDevice(true, 0)).toBe(true);
+    expect(touchCapableDevice(false, 5)).toBe(true);
+    expect(touchCapableDevice(false, 0)).toBe(false);
+    expect(resolveTouchOverlay('auto', touchCapableDevice(false, 5))).toBe(true);
+    expect(resolveTouchOverlay('auto', touchCapableDevice(false, 0))).toBe(false);
   });
 
   it('builds complete hero controls with accurate cooldowns for all 6 heroes', () => {

@@ -138,4 +138,21 @@ describe('difficulty & pre-boss wave plan', () => {
     expect(state.bossIntro).not.toBeNull();
     expect(hudForState(state).bossSpawned).toBe(true);
   });
+
+  it('reports a positive per-stage kill quota (incl. boss) for results scaling', () => {
+    // Regression: BattleScreen used to difference the per-stage hard-wave
+    // goal against the previous *cumulative* goal, yielding negative quotas
+    // on later chapters (Easy Ch3: 24 - 40 = -16) and corrupting the
+    // Pace/Power/rank bars.
+    for (const difficulty of ['easy', 'normal', 'hell'] as const) {
+      for (let ch = 1; ch <= 6; ch += 1) {
+        const hard = hudForState(createGameState('zeko', 'story', difficulty, true, ch));
+        expect(hard.stageGoal).toBe(totalPreBossKills(wavePlanFor('story', ch, difficulty)) + 1);
+        expect(hard.stageGoal).toBeGreaterThan(0);
+        const legacy = hudForState(createGameState('zeko', 'story', difficulty, false, ch));
+        expect(legacy.stageGoal).toBeGreaterThan(0);
+      }
+    }
+    expect(hudForState(createGameState('zeko', 'story', 'easy', true, 3)).stageGoal).toBe(25);
+  });
 });

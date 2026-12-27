@@ -234,3 +234,59 @@ describe('Zeko lightning skill kit', () => {
     expect(skillCooldown(zeko, 'voltDash')).toBe(0);
   });
 });
+
+describe('skill input buffering (mid-swing presses)', () => {
+  it('buffers a skill pressed during a light attack and fires it when the swing ends', () => {
+    const state = setup();
+    expect(startAttack(state, 'light')).toBe(true);
+    expect(state.player.attack?.kind).toBe('light');
+    // Pressed mid-swing: not discarded, not cast yet.
+    expect(startSkill(state, 'voltDash')).toBe(false);
+    expect(state.player.queuedSkill).toBe('voltDash');
+    expect(state.stats.skillsCast).toBe(0);
+    step(state, 0.31); // past the 0.30s light swing
+    expect(state.player.queuedSkill).toBeNull();
+    expect(state.player.attack?.kind).toBe('voltDash');
+    expect(state.stats.skillsCast).toBe(1);
+  });
+
+  it('prioritizes a buffered skill over a buffered light attack, which fires after the cast', () => {
+    const state = setup();
+    startAttack(state, 'light');
+    startAttack(state, 'light'); // buffered light
+    expect(state.player.queued).toBe(true);
+    expect(startSkill(state, 'stormbellSpin')).toBe(false);
+    step(state, 0.31);
+    expect(state.player.attack?.kind).toBe('stormbellSpin');
+    expect(state.player.queued).toBe(true); // light still buffered behind the cast
+    step(state, 0.95); // past the 0.9s cast
+    expect(state.player.attack?.kind).toBe('light');
+  });
+
+  it('does not buffer a skill that is on cooldown or pressed while paused', () => {
+    const state = setup();
+    startAttack(state, 'light');
+    state.player.voltDashCd = 1.2;
+    expect(startSkill(state, 'voltDash')).toBe(false);
+    expect(state.player.queuedSkill).toBeNull();
+
+    state.player.voltDashCd = 0;
+    state.paused = true;
+    expect(startSkill(state, 'stormbellSpin')).toBe(false);
+    expect(state.player.queuedSkill).toBeNull();
+    state.paused = false;
+  });
+
+  it('casts skills while the player mashes basic attack continuously', () => {
+    const state = setup();
+    // Mash slash every frame (the buffered light chains swings back-to-back,
+    // so the player is attack-locked ~100% of the time) and tap Volt Dash
+    // whenever it is off cooldown. Before buffering this cast 0 skills.
+    for (let frame = 0; frame < 360; frame += 1) {
+      startAttack(state, 'light');
+      if (skillCooldown(state, 'voltDash') <= 0) startSkill(state, 'voltDash');
+      updateGame(state, 1 / 60, idleInput);
+    }
+    expect(state.stats.skillsCast).toBeGreaterThanOrEqual(2);
+  });
+});
