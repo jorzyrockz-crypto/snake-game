@@ -3665,13 +3665,16 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
  * stacks (4) the whole flower turns a subtle pulsating pink — the "careful,
  * big payout ready" signal. Planted only by basic arrows; harvested by skills.
  */
-function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
+function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, centerX: number, barY: number): void {
   if ((enemy.threadTimer ?? 0) <= 0) return;
   const stacks = enemy.threadStacks ?? 0;
   if (stacks <= 0) return;
   const maxed = stacks >= SPIRIT_THREAD.maxStacks;
-  const x = enemy.x;
-  const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0) - size * 0.92;
+  // Seated just above the health bar (and its name tag), centered on the bar —
+  // the old sprite-relative height landed it on the bar line, tangled with the
+  // nameplate and horns. Clamped so it stays on screen when the bar hugs the top.
+  const x = centerX;
+  const y = Math.max(12, barY - 25);
   const pulse = 1 + Math.sin(state.elapsed * (maxed ? 9 : 6)) * (maxed ? 0.28 : 0.15);
   ctx.save();
   ctx.translate(x, y);
@@ -4136,7 +4139,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   drawFreeze(ctx, state, enemy, size);
   drawZekoStatus(ctx, state, enemy, size);
-  drawSpiritThreadStatus(ctx, state, enemy, size);
 
   const barWidth = boss ? 144 : enemy.kind === 'armored' ? 100 : 72;
   const barHeight = boss ? 8 : 7;
@@ -4205,6 +4207,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.fillText(tag, tagX, tagY);
   }
   ctx.restore();
+  drawSpiritThreadStatus(ctx, state, enemy, barCenterX, barY);
 }
 
 function drawEffects(
