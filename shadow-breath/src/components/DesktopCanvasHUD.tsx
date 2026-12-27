@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, MouseEvent, RefObject } from 'react';
+import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react';
 import { assetUrl } from '../game/assets';
 import type { AssetLibrary } from '../game/assets';
 import {
@@ -357,6 +357,22 @@ export function DesktopCanvasHUD({
     onRestoreFocus();
   };
 
+  // Fire combat buttons on pointerdown so laptop touchpad taps respond instantly
+  // even with slight finger drift that would otherwise cancel a click event.
+  const triggerSkillPointerDown = (event: PointerEvent<HTMLButtonElement>, action: GameAction) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    event.preventDefault();
+    dispatchAction(action);
+    event.currentTarget.blur();
+    onRestoreFocus();
+  };
+
+  const triggerSkillClick = (event: MouseEvent<HTMLButtonElement>, action: GameAction) => {
+    // Only handle keyboard activation (Enter/Space) here to avoid double-firing.
+    if (event.detail !== 0) return;
+    preserveCanvasFocus(event, () => dispatchAction(action));
+  };
+
   const dispatchAction = (action: GameAction) => {
     if (disabled || paused) return;
     runtimeRef.current?.dispatch(action);
@@ -544,8 +560,8 @@ export function DesktopCanvasHUD({
           className="desktop-skill-slot is-ready hud-interactive"
           type="button"
           data-skill="basic"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('slash'))}
+          onPointerDown={(e) => triggerSkillPointerDown(e, 'slash')}
+          onClick={(e) => triggerSkillClick(e, 'slash')}
         >
           {renderSlotVisual('basic', '⚔', formatKeyLabel(keybindings.slash))}
           <span className="desktop-skill-meta">
@@ -569,8 +585,8 @@ export function DesktopCanvasHUD({
               style={{ '--cd-pct': `${cdPct}%` } as CSSProperties}
               type="button"
               data-skill={id}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => preserveCanvasFocus(e, () => dispatchAction(id))}
+              onPointerDown={(e) => triggerSkillPointerDown(e, id)}
+              onClick={(e) => triggerSkillClick(e, id)}
             >
               {renderSlotVisual(slotKey, glyph, boundKey)}
               <span className="desktop-skill-meta">
@@ -592,8 +608,8 @@ export function DesktopCanvasHUD({
           style={{ '--cd-pct': `${ultReady ? 0 : Math.max(0, 100 - energyPercent)}%` } as CSSProperties}
           type="button"
           data-skill={ultimateEffect}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => preserveCanvasFocus(e, () => dispatchAction('ultimate'))}
+          onPointerDown={(e) => triggerSkillPointerDown(e, 'ultimate')}
+          onClick={(e) => triggerSkillClick(e, 'ultimate')}
         >
           {renderSlotVisual('ult', '★', formatKeyLabel(keybindings.ultimate))}
           <span className="desktop-skill-meta">

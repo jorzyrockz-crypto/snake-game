@@ -856,6 +856,7 @@ export const TEMPEST_FANG_OVERDRIVE = {
   damage: 64,
   range: 350,
   stun: 1.5,
+  bossStun: 0.6,
   staticBonus: 12,
 } as const;
 

@@ -52,9 +52,17 @@ interface BattleScreenProps {
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
+/**
+ * Latches true once any real touch input is observed during this session so
+ * hybrid devices (tablet + keyboard case, phone + Bluetooth keyboard, ChromeOS)
+ * keep touch controls mounted across battles even when a keyboard/mouse is used.
+ */
+let sessionTouchSeen = false;
+
 function hasTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  return navigator.maxTouchPoints > 0
+  return sessionTouchSeen
+    || navigator.maxTouchPoints > 0
     || window.matchMedia('(any-pointer: coarse)').matches
     || window.matchMedia('(pointer: coarse)').matches;
 }
@@ -125,17 +133,28 @@ export function BattleScreen({
 
   useEffect(() => {
     const coarsePointer = window.matchMedia('(any-pointer: coarse)');
-    const updateTouchMode = () => {
-      const next = hasTouchInput();
+    const applyTouchMode = (next: boolean) => {
       touchModeRef.current = next;
       setTouchMode(next);
     };
+    const updateTouchMode = () => {
+      applyTouchMode(hasTouchInput());
+    };
+    const latchTouch = () => {
+      sessionTouchSeen = true;
+      if (!touchModeRef.current) applyTouchMode(true);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') latchTouch();
+    };
     updateTouchMode();
     coarsePointer.addEventListener('change', updateTouchMode);
-    window.addEventListener('touchstart', updateTouchMode, { passive: true });
+    window.addEventListener('touchstart', latchTouch, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     return () => {
       coarsePointer.removeEventListener('change', updateTouchMode);
-      window.removeEventListener('touchstart', updateTouchMode);
+      window.removeEventListener('touchstart', latchTouch);
+      window.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
 
@@ -612,6 +631,18 @@ export function BattleScreen({
                   onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}
                 >
                   {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
+                </button>
+                <button
+                  id="pauseTouchToggleBtn"
+                  className={`pause-link${touchOverlay === 'on' ? ' is-active' : ''}`}
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => {
+                    const next = touchOverlay === 'auto' ? 'on' : touchOverlay === 'on' ? 'off' : 'auto';
+                    onChangeTouchOverlay(next);
+                  }}
+                >
+                  {`Touch: ${touchOverlay === 'on' ? 'On' : touchOverlay === 'off' ? 'Off' : 'Auto'}`}
                 </button>
                 <button
                   id="pauseMenuBtn"
