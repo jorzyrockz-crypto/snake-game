@@ -9,7 +9,7 @@ import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import { TitleScreen } from './components/TitleScreen';
-import { AssetLibrary } from './game/assets';
+import { AssetLibrary, type DownloadProgress } from './game/assets';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
@@ -61,6 +61,14 @@ export default function App() {
   const bootShownRef = useRef(0);
   const bootLoadedRef = useRef(false);
   const bootLiftedRef = useRef(false);
+  // Timestamp when the boot readout first reached 100% (completion-hold start).
+  const bootCompleteAtRef = useRef(0);
+  // Background battle-art download is tracked on the loading panel too:
+  // Home lifts only once it settles (or the safety ceiling forces the lift
+  // and the Home download pill takes over tracking from there).
+  const [bgArtProgress, setBgArtProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0 });
+  const bgArtActiveRef = useRef(false);
+  const bootSafetyForcedRef = useRef(false);
   const bootTotal = new Set(assets.getBootKeys()).size;
 
   useEffect(() => {
@@ -82,29 +90,48 @@ export default function App() {
     });
     let safetyUnlock = 0;
     let watchdog = 0;
-    const liftBoot = (fromSafety = false) => {
+    const liftBoot = () => {
       if (!active || bootLiftedRef.current) return;
       bootLiftedRef.current = true;
       window.clearInterval(watchdog);
       window.clearTimeout(safetyUnlock);
-      if (fromSafety) setLoadProgress(100);
       setAllArtReady(true);
       void assets.startBackgroundPreload();
     };
-    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
-    safetyUnlock = window.setTimeout(() => liftBoot(true), 15_000);
+    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever.
+    // It no longer jumps straight to Home: it snaps the readout to 100% and
+    // lets the watchdog lift after the same completion hold as the normal path.
+    safetyUnlock = window.setTimeout(() => {
+      if (!active || bootLiftedRef.current) return;
+      bootSafetyForcedRef.current = true; // lift via watchdog even if art is still downloading
+      bootLoadedRef.current = true;
+      bootShownRef.current = bootTotal;
+      setBootShown(bootTotal);
+      setLoadProgress(100);
+      if (!bootCompleteAtRef.current) bootCompleteAtRef.current = performance.now();
+    }, 15_000);
     // Lift once every boot file has been read AND shown one at a time in the
-    // panel, after the original 650ms landing beat. Stage 1 keeps streaming
-    // silently in the background from there.
+    // panel — but only after the 100% readout has held briefly (450ms), so
+    // the bar visibly finishes before Home swaps in instead of the last
+    // watchdog tick (<=80ms after 100%) replacing it almost instantly.
     watchdog = window.setInterval(() => {
       if (!active) return;
-      if (bootLoadedRef.current && bootShownRef.current >= bootTotal && performance.now() - startedAt >= 650) {
-        liftBoot();
+      const artSettled = !bgArtActiveRef.current || bootSafetyForcedRef.current;
+      if (bootLoadedRef.current && bootShownRef.current >= bootTotal && artSettled) {
+        const now = performance.now();
+        if (!bootCompleteAtRef.current) {
+          bootCompleteAtRef.current = now;
+        } else if (now - bootCompleteAtRef.current >= 450 && now - startedAt >= 650) {
+          liftBoot();
+        }
       }
     }, 80);
     void assets.loadBootAssets().then(() => {
       if (!active) return;
       bootLoadedRef.current = true;
+      // Boot files are in: start the background battle-art waves now (they
+      // used to start at lift) so the loading panel can track them too.
+      void assets.startBackgroundPreload();
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
     });
     return () => {
@@ -114,6 +141,11 @@ export default function App() {
       assets.setBootFileHandler(undefined);
     };
   }, [assets, bootTotal]);
+
+  useEffect(() => assets.onDownloadProgress((progress) => {
+    bgArtActiveRef.current = progress.active;
+    setBgArtProgress(progress);
+  }), [assets]);
 
   // Reveal settled boot filenames one at a time at a readable pace; the
   // panel's progress bar is driven by this count so name and bar stay in sync.
@@ -134,11 +166,13 @@ export default function App() {
   }, [audio, music, save.audio]);
 
   const bootShownFile = bootShown > 0 ? bootReadFiles[bootShown - 1] : null;
-  const bootLoadingLabel = bootShownFile
-    ? `✓ ${bootShownFile} · ${bootShown}/${bootTotal} files`
-    : bootActiveFile
-      ? `Reading ${bootActiveFile}…`
-      : null;
+  const bootLoadingLabel = bootTotal > 0 && bootShown >= bootTotal && !bgArtProgress.active
+    ? 'Entering the shrine…'
+    : bootShownFile
+      ? `✓ ${bootShownFile} · ${bootShown}/${bootTotal} files`
+      : bootActiveFile
+        ? `Reading ${bootActiveFile}…`
+        : null;
   const bootDisplayProgress = bootTotal > 0 ? Math.round((bootShown / bootTotal) * 100) : loadProgress;
 
   const handleBossMusicChange = useCallback((active: boolean, phase: 1 | 2) => {
@@ -438,6 +472,7 @@ export default function App() {
             loading={!allArtReady}
             progress={bootDisplayProgress}
             loadingLabel={bootLoadingLabel}
+            artProgress={bgArtProgress}
             onNewGame={() => openMenu('story')}
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}

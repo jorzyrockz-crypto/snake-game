@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4c123bd",
+    "version": "#aaa54f6",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Faerie Ward purification also cleanses…",
+    "title": "Dojo duel: ult charge and pet assists also…",
     "highlights": [
-      "Faerie Ward purification also cleanses clone snares/roots/chills",
-      "Lumi's Faerie Ward cleanses clone-Vexa Hex (elf purification)",
-      "Dojo PvP: show Vexa clone Hex stacks on the player (violet pips above hero)",
-      "PvP prep v3: Dojo clones cast their full kits + Shadow Burst ultimates"
+      "Dojo duel: ult charge and pet assists also reset on summon",
+      "Dojo duel: transparent emblems under fresh filenames (cache-proof) + winner skills keep animating full-speed",
+      "Dojo duel staging moved to the full roamable world-bounds extremes",
+      "Dojo duel polish: canvas-end staging, clean stage before the pan, winner keeps animating, transparent emblems, duel stats"
     ]
   },
   {

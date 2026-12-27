@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { MusicScene } from '../dungeonMusic';
-import { assetUrl } from '../game/assets';
+import { assetUrl, type DownloadProgress } from '../game/assets';
 import type { AudioSettings } from '../game/audioSettings';
 import type { TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
@@ -19,6 +19,8 @@ interface TitleScreenProps {
   loading: boolean;
   progress: number;
   loadingLabel?: string | null;
+  /** Background battle-art download, tracked as a second line on the panel. */
+  artProgress?: DownloadProgress;
   onNewGame: () => void;
   onContinue: () => void;
   onSurvival: () => void;
@@ -47,6 +49,7 @@ export function TitleScreen({
   loading,
   progress,
   loadingLabel,
+  artProgress,
   onNewGame,
   onContinue,
   onSurvival,
@@ -71,6 +74,9 @@ export function TitleScreen({
   const [clearingCache, setClearingCache] = useState(false);
   const latestUpdate = GAME_UPDATES[0];
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
+  const artPct = artProgress && artProgress.total > 0
+    ? Math.min(100, Math.round((artProgress.done / artProgress.total) * 100))
+    : null;
   const style = {
     backgroundImage: `linear-gradient(90deg,rgba(3,7,15,.94) 0%,rgba(3,7,15,.72) 42%,rgba(3,7,15,.22) 72%,rgba(3,7,15,.62) 100%),linear-gradient(0deg,rgba(3,7,15,.72),transparent 55%),url("${assetUrl('splash-screen.webp')}")`,
   };
@@ -127,6 +133,15 @@ export function TitleScreen({
             <div className="title-loading-message"><span className="title-loading-orb" />{loadingLabel ? <span className="title-loading-file">{loadingLabel}</span> : LOADING_MESSAGES[messageIndex]}</div>
             <div className="title-loading-track" role="progressbar" aria-valuenow={clampedProgress} aria-valuemin={0} aria-valuemax={100} aria-label="Loading game resources"><i style={{ width: `${clampedProgress}%` }} /></div>
             <div className="title-loading-meta"><span>INITIALIZING FRONTIER</span><strong>{clampedProgress}%</strong></div>
+            {artPct !== null && artProgress && (
+              <div className="title-loading-art">
+                <div className="title-loading-art-row">
+                  <span>{artProgress.active ? 'DOWNLOADING BATTLE ART' : 'BATTLE ART READY'}</span>
+                  <strong>{artProgress.done}/{artProgress.total} · {artPct}%</strong>
+                </div>
+                <div className="title-loading-art-track" role="progressbar" aria-valuenow={artPct} aria-valuemin={0} aria-valuemax={100} aria-label="Battle art download progress"><i style={{ width: `${artPct}%` }} /></div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="title-actions">

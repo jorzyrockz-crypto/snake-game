@@ -144,6 +144,8 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         </div>
       </div>
 
+      {/* Dojo/training has no waves or survival clock — stage/wave readout not needed there. */}
+      {snapshot.mode !== 'training' && (
       <div className="mobile-stage-hud">
         <div className="mobile-stage-kicker">
           <span style={{ color: DIFFICULTY_CONFIG[snapshot.difficulty ?? 'easy'].color, marginRight: 6 }}>
@@ -178,6 +180,7 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         <div className="mobile-objective" style={{ display: 'none' }}>Defeat incoming demons <strong ref={killsTextRef}>{Math.min(snapshot.kills, snapshot.goal)} / {snapshot.goal}</strong></div>
         <div className="mobile-objective-bar" ref={objectiveBarRef} role="progressbar" aria-label="Stage objective" aria-valuemin={0} aria-valuemax={snapshot.goal} aria-valuenow={Math.min(snapshot.kills, snapshot.goal)} style={{ display: 'none' }}><i /></div>
       </div>
+      )}
 
       <div className="mobile-score-hud">
         <span>SCORE</span>

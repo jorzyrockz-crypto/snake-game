@@ -31,6 +31,12 @@ import {
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
   DOJO_HERO_DIFFICULTY,
+  DOJO_COUNTDOWN_TIME,
+  DOJO_DUEL_EDGE_INSET,
+  DOJO_FIGHT_FLASH_TIME,
+  DOJO_INTRO_PAN_TIME,
+  dojoCountdownPhase,
+  CLONE_ULT_CD,
   FAERIE_WARD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
@@ -381,6 +387,9 @@ export function hudForState(state: GameState): HudSnapshot {
     waveKills,
     waveGoal,
     bossSpawned: state.bossSpawned,
+    dojoDuelResult: state.dojoDuelResult,
+    dojoCountdownActive: dojoCountInActive(state),
+    dojoDuelStats: state.dojoDuelStats,
   };
 }
 
@@ -403,8 +412,23 @@ export function inputDirection(input: InputState): { x: number; y: number } {
   };
 }
 
+/** True while a Dojo hero-duel intro pan or count-in freezes both fighters. */
+function dojoCountInActive(state: GameState): boolean {
+  return (state.dojoIntro ?? 0) > 0 || (state.dojoCountdown ?? 0) > 0;
+}
+
+/** Snapshot the finished duel's performance stats (fight length from FIGHT!
+ *  to the deciding blow, HP actually exchanged) for the result overlay. */
+function finalizeDojoDuelStats(state: GameState): void {
+  state.dojoDuelStats = {
+    timeSec: Math.max(0, state.elapsed - (state.dojoDuelStart ?? state.elapsed)),
+    dealt: Math.round(state.dojoDuelDealt ?? 0),
+    taken: Math.round(state.dojoDuelTaken ?? 0),
+  };
+}
+
 export function startJump(state: GameState): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.jump > 0 || player.jumpVy !== 0) return false;
   player.jumpVy = 330;
@@ -412,7 +436,7 @@ export function startJump(state: GameState): boolean {
 }
 
 export function startDash(state: GameState, input: InputState): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.dashCd > 0 || player.dash > 0) return false;
   const direction = inputDirection(input);
@@ -429,7 +453,7 @@ export function startDash(state: GameState, input: InputState): boolean {
 }
 
 export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light'): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.attack) {
     if (kind === 'light') player.queued = true;
@@ -529,7 +553,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana');
-  if (!belongsToCharacter || state.over || state.paused) return false;
+  if (!belongsToCharacter || state.over || state.paused || dojoCountInActive(state)) return false;
   if (skillCooldown(state, skill) > 0) return false;
   // Input buffering (mirrors light attacks): a skill pressed mid-swing is
   // queued and fires the moment the current attack ends, instead of being
@@ -556,7 +580,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
 
 export function startUltimate(state: GameState): boolean {
   const player = state.player;
-  if (state.over || state.paused || player.energy < 100) return false;
+  if (state.over || state.paused || player.energy < 100 || dojoCountInActive(state)) return false;
   // Buffered like skills/light attacks: a mid-swing ultimate press at full
   // energy is queued and fires when the current attack ends (consumed with
   // top priority). Below 100 energy it can never become legal by waiting
@@ -742,6 +766,13 @@ function pushMinionVfx(
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
+  // Dojo duel decided: dropping the summoned hero wins the bout (KO beat).
+  if (enemy.heroId && state.mode === 'training' && !state.dojoDuelResult) {
+    state.dojoDuelResult = 'win';
+    finalizeDojoDuelStats(state);
+    state.hitStop = Math.max(state.hitStop, 0.18);
+    state.shake = Math.max(state.shake, 12);
+  }
   if (enemy.kind === 'boss') {
     state.bossHazards = [];
     state.bossDefeated = true;
@@ -821,6 +852,7 @@ export function damageEnemy(
   knockback = 9,
 ): void {
   if (enemy.dead || isArachnidSubmerged(enemy)) return;
+  if (state.dojoDuelResult) return; // duel decided: skills play out visually only
   // PvP v3 clone defenses: Theo's Seismic Counter brace negates the next hit
   // and answers with a slam; his Earth-Spirit Aegis drinks damage like the
   // player's own shield pool.
@@ -888,7 +920,11 @@ export function damageEnemy(
       floatText(state, enemy.x, groundY(enemy.lane) - 155, 'Guarded!', '#fb923c');
     }
   }
+  const duelHpBefore = enemy.hp;
   enemy.hp -= finalAmount;
+  if (enemy.heroId && state.dojoDuelDealt !== undefined && !state.dojoDuelResult) {
+    state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
+  }
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
   if (gainEnergy) {
@@ -2955,6 +2991,7 @@ function triggerSeismicCounter(state: GameState): void {
 }
 
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
+  if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
   if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
   // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
@@ -3011,12 +3048,30 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   const hpBefore = player.hp;
   player.hp -= amount;
   state.stats.damageTaken += Math.min(amount, Math.max(0, hpBefore));
+  if (state.dojoDuelTaken !== undefined && !state.dojoDuelResult) {
+    state.dojoDuelTaken += Math.min(amount, Math.max(0, hpBefore));
+  }
   player.inv = 0.72;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
   floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
   if (player.hp <= 0) {
     if (state.mode === 'training') {
+      // Duel lost: falling to a live hero clone ends the bout (fight stops,
+      // YOU LOSE overlay) instead of the usual training respawn.
+      const duelLive = !state.dojoDuelResult && state.enemies.some((e) => e.heroId && !e.dead);
+      if (duelLive) {
+        state.dojoDuelResult = 'lose';
+        finalizeDojoDuelStats(state);
+        player.hp = 0;
+        player.attack = null;
+        player.queued = false;
+        player.queuedSkill = null;
+        player.queuedUlt = false;
+        player.dash = 0;
+        state.shake = Math.max(state.shake, 14);
+        return;
+      }
       player.hp = player.maxHp;
       floatText(state, player.x, groundY(player.lane) - 145, 'Dojo Respawn!', '#8de7ff');
       return;
@@ -5481,21 +5536,104 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   if (!hero) return;
   const diff = dojoHeroDifficultyOf(state);
   const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  // Clean stage for the one-on-one: every other character (dummies,
+  // casters, bosses, stray minions, a previous clone) leaves the arena
+  // before the intro pan starts, along with any leftover hazards.
+  state.enemies = [];
+  state.enemyProjectiles = [];
+  state.bossHazards = [];
   const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
   clone.heroId = heroId;
   clone.minionId = undefined; // actual hero — no borrowed minion sheet/profile
   clone.heroCombo = 0;
-  clone.cloneSkillCd = 2.2;
-  // PvP v3: staggered full-kit cooldowns so the clone opens with its S1, then
-  // layers S2/S3 and its ultimate as the fight develops.
+  // Behaviour tiers: cooldowns are the copied hero's OWN — a clone never casts
+  // more often than the hero it mirrors. Openers stagger as fractions of each
+  // real cooldown (S1 → S2 → S3), and the ultimate charges in CLONE_ULT_CD.
   const kit = HERO_SKILL_IDS[heroId];
-  clone.cloneSkillCds = { [kit[0]]: 2.2, [kit[1]]: 4.2, [kit[2]]: 6.5 };
-  clone.cloneUltCd = 14;
+  const seedFactors = [0.35, 0.55, 0.75];
+  clone.cloneSkillCds = Object.fromEntries(
+    kit.map((skill, i) => [skill, SKILL_DEFINITIONS[skill].cooldown * seedFactors[i] * diff.skillCdMult]),
+  );
+  clone.cloneSkillCd = Math.min(...Object.values(clone.cloneSkillCds));
+  clone.cloneUltCd = CLONE_ULT_CD * diff.skillCdMult;
+  clone.cloneReactHistory = [];
   clone.cloneShield = 0;
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
-  clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  // Duel staging (Street Fighter style): both fighters reset to opposite
+  // WORLD BOUNDS ends — the full roamable arena extremes (bounds.min/max
+  // inset so sprites/plates stay inside the world; the count-in camera
+  // frames their midpoint) —
+  // facing each other in the player lane, frozen while the camera pans
+  // across them and through the ROUND 1 → 3 → 2 → 1 count-in (see updateGame).
+  const bounds = worldBoundsX(state);
+  const centerX = (bounds.min + bounds.max) / 2;
+  // Full roamable world-bounds extremes — pinned identically at every
+  // aspect ratio, as far apart as the arena allows.
+  const leftSpotX = clamp(bounds.min + DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
+  const rightSpotX = clamp(bounds.max - DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
+  const playerOnLeft = state.player.x < centerX;
+  const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
+  state.player.x = playerOnLeft ? leftSpotX : rightSpotX;
+  state.player.facing = playerOnLeft ? 1 : -1;
+  state.player.hp = state.player.maxHp; // fresh duel: both fighters come in whole
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
+  state.player.dash = 0;
+  // Fresh duel, fresh buttons: every skill countdown resets so the new
+  // fight starts with the full kit ready (dash / heavy / arrow / lane /
+  // pet assists included, ult charged), and transient combat state — self
+  // buffs, slows, and any clone marks from the previous bout — clears.
+  for (const skill of Object.keys(SKILL_DEFINITIONS) as SkillId[]) setSkillCooldown(state, skill, 0);
+  state.player.dashCd = 0;
+  state.player.heavyCd = 0;
+  state.player.arrowCd = 0;
+  state.player.laneCd = 0;
+  state.player.energy = 100; // ult comes back charged for the new round
+  state.player.guardTimer = 0;
+  state.player.aegisShield = 0;
+  state.player.aegisTimer = 0;
+  state.player.wardTimer = 0;
+  state.player.critBonusTimer = 0;
+  state.player.hexSpeedTimer = 0;
+  state.player.webSnareTimer = 0;
+  state.player.momentum = 0;
+  state.player.momentumTimer = 0;
+  state.player.cloneHexStacks = 0;
+  state.player.cloneHexTimer = 0;
+  state.player.cloneIgniteStacks = 0;
+  state.player.cloneIgniteTimer = 0;
+  state.player.cloneIgniteTickAcc = 0;
+  state.player.cloneStaticStacks = 0;
+  state.player.cloneStaticTimer = 0;
+  state.player.cloneThreadStacks = 0;
+  state.player.cloneThreadTimer = 0;
+  state.player.cloneEarthMarkTimer = 0;
+  state.player.cloneStunTimer = 0;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  if (state.pet) {
+    state.pet.x = state.player.x + petOffsetX;
+    state.pet.lane = state.player.lane;
+    // Pet assists reset to fresh-spawn state (Pebble slam / Grimm sync).
+    state.pet.assistCd = state.pet.id === 'pebble' ? 1.2 : 1.6; // as in createGameState
+    state.pet.syncCd = 0;
+    state.pet.syncTimer = 0;
+    state.pet.assistTimer = 0;
+  }
+  clone.x = playerOnLeft ? rightSpotX : leftSpotX;
   clone.lane = state.player.lane;
+  // (enemy facing is derived from relative position — spots alone stage them)
+  state.dojoIntro = DOJO_INTRO_PAN_TIME * 2; // camera pans user → enemy → user first
+  state.dojoCountdown = 0; // the count-in proper starts when the pan lands back home
+  state.dojoFightFlash = 0;
+  state.dojoDuelResult = undefined; // new bout
+  state.dojoDuelStart = undefined;
+  state.dojoDuelDealt = 0;
+  state.dojoDuelTaken = 0;
+  state.dojoDuelStats = undefined;
   clone.hp = Math.round(hero.hp * diff.hpMult);
   clone.maxHp = clone.hp;
   clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
@@ -5534,6 +5672,7 @@ export function dojoChangeHero(state: GameState, charId: CharacterId): void {
     state.pet.lane = lane;
   }
   state.decoys = [];
+  state.dojoDuelResult = undefined; // fresh fighter, fresh bout
   state.effects = []; // old hero's lingering skill fields go with them
   burst(state, x, groundY(lane) - 60, hero.color, 18, 180);
   floatText(state, x, groundY(lane) - 165, `${hero.name} takes the stage!`, hero.color);
@@ -5541,6 +5680,14 @@ export function dojoChangeHero(state: GameState, charId: CharacterId): void {
 
 export function dojoClearArena(state: GameState): void {
   if (state.mode !== 'training') return;
+  state.dojoIntro = 0;
+  state.dojoCountdown = 0; // clearing cancels any duel intro/count-in
+  state.dojoFightFlash = 0;
+  state.dojoDuelResult = undefined;
+  state.dojoDuelStart = undefined;
+  state.dojoDuelDealt = undefined;
+  state.dojoDuelTaken = undefined;
+  state.dojoDuelStats = undefined;
   state.enemies = [];
   state.bossHazards = [];
   state.enemyProjectiles = [];
@@ -6029,8 +6176,6 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
   enemy.heroCombo = (enemy.heroCombo ?? 0) + 1;
 }
 
-/** Base seconds between a clone's ultimates (scaled by difficulty skillCdMult). */
-const CLONE_ULT_CD = 28;
 
 type CloneCast = SkillId | 'ultimate';
 
@@ -6038,20 +6183,69 @@ function cloneSkillReady(enemy: EnemyStateData, skill: SkillId): boolean {
   return (enemy.cloneSkillCds?.[skill] ?? 0) <= 0;
 }
 
+interface CloneTargetView {
+  x: number;
+  lane: number;
+  facing: number;
+  velX: number;
+}
+
 /**
- * PvP prep v3: a summoned hero clone casts its FULL kit — all three skills on
- * their real cooldowns plus its Shadow Burst ultimate — as hostile effects
- * aimed at the player (see the hostile branches in updateSkills). Picks the
- * ultimate first, then situational skills by range; one cast per beat.
+ * Ult discipline: 0 fires the moment the ultimate charges; higher values hold
+ * it for a punish window — the player mid-swing, out of energy, or weakened.
  */
-function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: number): CloneCast | undefined {
+function cloneUltWindow(state: GameState, discipline: number): boolean {
+  if (discipline <= 0) return true;
+  const player = state.player;
+  if (player.attack) return true;
+  if (player.energy < 50) return true;
+  return player.hp / player.maxHp < 1 - 0.6 * discipline;
+}
+
+/**
+ * Behaviour tiers: the clone perceives a delayed world. Each tick pushes a
+ * live player snapshot and returns the one `reactionTime` seconds old (with
+ * endpoint velocity for aim leading) — unless punishCommit spots the player
+ * mid-swing, in which case it reacts to the live player instantly.
+ */
+function cloneTargetView(state: GameState, enemy: EnemyStateData, dt: number): CloneTargetView {
+  const history = enemy.cloneReactHistory ?? (enemy.cloneReactHistory = []);
+  history.forEach((snap) => { snap.age += dt; });
+  while (history.length > 0 && history[0].age > 0.65) history.shift();
+  const live = state.player;
+  history.push({ x: live.x, lane: live.lane, facing: live.facing, age: 0 });
+  const diff = dojoHeroDifficultyOf(state);
+  let chosen = history[0];
+  if (diff.punishCommit && live.attack) {
+    chosen = history[history.length - 1];
+  } else {
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      if (history[i].age >= diff.reactionTime) { chosen = history[i]; break; }
+    }
+  }
+  const oldest = history[0];
+  const velX = oldest.age > 0.05 ? (live.x - oldest.x) / oldest.age : 0;
+  return { x: chosen.x, lane: chosen.lane, facing: chosen.facing, velX };
+}
+
+/**
+ * A summoned hero clone casts its FULL kit — all three skills on their real
+ * cooldowns plus its Shadow Burst ultimate — as hostile effects aimed at the
+ * player (see the hostile branches in updateSkills). Picks the ultimate first
+ * (gated by ult discipline), then situational skills by perceived range; one
+ * cast per beat. Conditions and aim points read the reaction-delayed target.
+ */
+function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: number, target: CloneTargetView): CloneCast | undefined {
   const player = state.player;
   const heroId = enemy.heroId!;
-  const distX = Math.abs(player.x - enemy.x);
-  const laneDiff = Math.abs(player.lane - enemy.lane);
-  const playerDist = Math.hypot(player.x - enemy.x, (player.lane - enemy.lane) * 85);
+  const diff = dojoHeroDifficultyOf(state);
+  // Conditions and aim points read the PERCEIVED player; damage still lands on the live one.
+  const distX = Math.abs(target.x - enemy.x);
+  const laneDiff = Math.abs(target.lane - enemy.lane);
+  const playerDist = Math.hypot(target.x - enemy.x, (target.lane - enemy.lane) * 85);
   const bounds = worldBoundsX(state);
-  const ultReady = (enemy.cloneUltCd ?? 0) <= 0;
+  const ultReady = (enemy.cloneUltCd ?? 0) <= 0 && cloneUltWindow(state, diff.ultDiscipline);
+  const leadX = (flightTime: number) => target.x + target.velX * diff.aimLead * flightTime;
   const hurt = (amount: number) => hurtPlayer(state, cloneScaledDamage(state, amount));
   const shout = (text: string, color: string) =>
     floatText(state, enemy.x, groundY(enemy.lane) - 155, text, color);
@@ -6115,7 +6309,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       return undefined;
     }
     case 'zeko': {
-      const frontDx = (player.x - enemy.x) * facing;
+      const frontDx = (target.x - enemy.x) * facing;
       if (ultReady && frontDx > -60 && frontDx < TEMPEST_FANG_OVERDRIVE.range && laneDiff <= 1.1) {
         addSkillEffect(state, 'tempestFangOverdrive', enemy.x + facing * 110, enemy.lane, facing, 1.1, 0, true, [], TEMPEST_FANG_OVERDRIVE.damage, undefined, undefined, true, enemy.id);
         const staticStacks = player.cloneStaticStacks ?? 0;
@@ -6167,14 +6361,14 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         return 'faerieWard';
       }
       if (cloneSkillReady(enemy, 'spiritLattice') && playerDist <= SPIRIT_LATTICE.lockRange) {
-        addSkillEffect(state, 'spiritLattice', clamp(player.x, bounds.min + 60, bounds.max - 60), player.lane, facing,
+        addSkillEffect(state, 'spiritLattice', clamp(leadX(0.25), bounds.min + 60, bounds.max - 60), target.lane, facing,
           SPIRIT_LATTICE.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
         shout('Spirit Lattice!', '#8be9e2');
         return 'spiritLattice';
       }
       if (cloneSkillReady(enemy, 'spiritBloomBarrage') && distX < 780 && laneDiff < 1.3) {
-        addSkillEffect(state, 'spiritBloomBarrage', clamp(player.x, bounds.min + 60, bounds.max - 60),
-          player.lane, facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0, undefined, undefined, true);
+        addSkillEffect(state, 'spiritBloomBarrage', clamp(leadX(0.57), bounds.min + 60, bounds.max - 60),
+          target.lane, facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0, undefined, undefined, true);
         shout('Spirit Bloom Barrage!', '#8be9e2');
         return 'spiritBloomBarrage';
       }
@@ -6253,8 +6447,8 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
           VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
           VEXA_DECOYS.blink.slowDuration, true, true, enemy.id);
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
-        enemy.x = clamp(player.x + (enemy.x >= player.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
-        enemy.lane = player.lane;
+        enemy.x = clamp(target.x + (enemy.x >= target.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
+        enemy.lane = target.lane;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
         hurt(VEXA_SKILLS.shadowBlink.damage);
         addSkillEffect(state, 'shadowBlink', startX, startLane, facing, 0.8, 0, true, [], undefined, undefined, undefined, true, enemy.id);
@@ -6288,7 +6482,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       }
       if (cloneSkillReady(enemy, 'starfallRibbon') && distX < 470 && laneDiff < 1.2) {
         addSkillEffect(state, 'starfallRibbon', enemy.x + facing * 45, 1, facing, 0.72, 0, true, [], undefined, undefined, undefined, true, enemy.id);
-        const frontDx = (player.x - enemy.x) * facing;
+        const frontDx = (target.x - enemy.x) * facing;
         if (frontDx >= -40 && frontDx <= 490) {
           hurt(HANA_SKILLS.starfallRibbon.damage);
           burst(state, player.x, groundY(player.lane) - 60, '#fde68a', 8, 130);
@@ -6297,7 +6491,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         return 'starfallRibbon';
       }
       if (cloneSkillReady(enemy, 'blossomSnare') && playerDist <= 520) {
-        const centerX = clamp(player.x, bounds.min + 60, bounds.max - 60);
+        const centerX = clamp(leadX(0.2), bounds.min + 60, bounds.max - 60);
         addSkillEffect(state, 'blossomSnare', centerX, player.lane, facing, 1.15, 0, true, [], undefined, undefined, undefined, true, enemy.id);
         hurt(HANA_SKILLS.blossomSnare.damage);
         player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, 2.0);
@@ -6320,10 +6514,15 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   const player = state.player;
   const heroId = enemy.heroId!;
   const hero = CHARACTERS[heroId];
-  const facing = player.x >= enemy.x ? 1 : -1;
-  const dx = player.x - enemy.x;
+  const diff = dojoHeroDifficultyOf(state);
+  // Behaviour tiers: decisions read delayed player data; contact still lands on the live player.
+  const target = cloneTargetView(state, enemy, dt);
+  const facing = target.x >= enemy.x ? 1 : -1;
+  const dx = target.x - enemy.x;
   const distX = Math.abs(dx);
-  const laneDiff = player.lane - enemy.lane;
+  const laneDiff = target.lane - enemy.lane;
+  const liveDistX = Math.abs(player.x - enemy.x);
+  const liveLaneDiff = Math.abs(player.lane - enemy.lane);
   const threadMult = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
   const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMult;
   const bounds = worldBoundsX(state);
@@ -6349,12 +6548,26 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     : 0;
   enemy.attackCd -= dt;
 
+  // Whiff response: a player swing that ends untouched invites pressure.
+  const playerAttacking = !!player.attack;
+  if (playerAttacking && !enemy.clonePrevAttacking) {
+    enemy.cloneSwingStartHp = enemy.hp;
+  }
+  if (!playerAttacking && enemy.clonePrevAttacking) {
+    if (enemy.cloneSwingStartHp !== undefined && enemy.hp >= enemy.cloneSwingStartHp) {
+      enemy.cloneWhiffTimer = Math.max(enemy.cloneWhiffTimer ?? 0, diff.whiffResponse * 0.9);
+    }
+    enemy.cloneSwingStartHp = undefined;
+  }
+  enemy.clonePrevAttacking = playerAttacking;
+  enemy.cloneWhiffTimer = Math.max(0, (enemy.cloneWhiffTimer ?? 0) - dt);
+
   // Signature dash (Ren lunge / Zeko volt dash): burst at the player, one pass-through hit.
   if ((enemy.cloneDashTimer ?? 0) > 0) {
     enemy.cloneDashTimer = (enemy.cloneDashTimer ?? 0) - dt;
     enemy.x = clamp(enemy.x + facing * 1250 * dt, bounds.min + 40, bounds.max - 40);
     enemy.lane += clamp(laneDiff, -dt * 3, dt * 3);
-    if (!enemy.cloneDashHitDone && distX < 72 && Math.abs(laneDiff) < 0.62) {
+    if (!enemy.cloneDashHitDone && liveDistX < 72 && liveLaneDiff < 0.62) {
       enemy.cloneDashHitDone = true;
       hurtPlayer(state, Math.max(1, Math.round(
         (heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage)
@@ -6377,7 +6590,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
         addSkillEffect(state, 'petalBolt', enemy.x + facing * 42, enemy.lane, facing, 0.42, 0, true);
       }
       const range = heroId === 'hana' ? 360 : 250;
-      if (distX <= range && Math.abs(laneDiff) < (heroId === 'hana' ? 1.1 : 0.7)) {
+      if (liveDistX <= range && liveLaneDiff < (heroId === 'hana' ? 1.1 : 0.7)) {
         hurtPlayer(state, Math.max(1, Math.round(
           (heroId === 'hana' ? 9 : THEO_SKILLS.spiritFistBarrage.damage) * dojoHeroDifficultyOf(state).dmgMult,
         )));
@@ -6403,7 +6616,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   }
   enemy.state = 'chase';
 
-  const cast = tryCastHeroClone(state, enemy, facing);
+  const cast = tryCastHeroClone(state, enemy, facing, target);
   if (cast) {
     const skillCdMult = dojoHeroDifficultyOf(state).skillCdMult;
     if (cast === 'ultimate') {
@@ -6435,12 +6648,25 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   const preferred = heroId === 'lumi' ? 430 : heroId === 'vexa' ? 290 : 235;
   const fireRange = heroId === 'lumi' ? 720 : heroId === 'vexa' ? 420 : 285;
   enemy.lane += clamp(laneDiff, -dt * 1.6, dt * 1.6);
-  if (distX > preferred + 40) {
+  // Kite discipline: hold the preferred band — retreat inside 0.8x, advance
+  // beyond 1.2x, and the drift-in stop line rises toward the full range as
+  // discipline grows (0 drifts into melee; 1 refuses to be cornered). A whiff
+  // window overrides spacing entirely: close in and punish.
+  const discipline = diff.kiteDiscipline;
+  if ((enemy.cloneWhiffTimer ?? 0) > 0) {
+    if (distX > 60) {
+      enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
+    }
+  } else if (distX > preferred * 1.2) {
     enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
-  } else if (distX < preferred - 60) {
-    enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * 0.7 * dt, bounds.min + 40, bounds.max - 40);
+  } else if (distX < preferred * 0.8) {
+    enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * (0.5 + 0.5 * discipline) * dt, bounds.min + 40, bounds.max - 40);
+  } else if (distX > preferred * (0.8 + 0.2 * discipline)) {
+    enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
   }
-  if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
+  // While whiff-punishing, close the distance first — basics resume once in the player's face.
+  if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0
+    && ((enemy.cloneWhiffTimer ?? 0) <= 0 || distX <= 70)) {
     enemy.state = 'windup';
     enemy.timer = 0.3;
     enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
@@ -6995,6 +7221,8 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   }
   state.shake = Math.max(0, state.shake - step * 28);
   state.bannerTime = Math.max(0, state.bannerTime - step);
+  const fightFlashLeft = state.dojoFightFlash ?? 0;
+  if (fightFlashLeft > 0) state.dojoFightFlash = Math.max(0, fightFlashLeft - step);
 
   if (state.hitStop > 0) {
     state.hitStop = Math.max(0, state.hitStop - step);
@@ -7089,6 +7317,109 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     if (bi.timer >= bi.duration) {
       state.bossIntro = null;
       state.player.inv = Math.max(state.player.inv, 0.55);
+    }
+    return;
+  }
+
+  // Dojo hero-duel intro pan: the camera sweeps from the player to the
+  // summoned hero and back home (two smoothstep-eased legs) while both
+  // fighters stay frozen in their staged spots; the count-in below takes
+  // over the moment the pan lands back on the player.
+  if ((state.dojoIntro ?? 0) > 0) {
+    const total = DOJO_INTRO_PAN_TIME * 2;
+    state.dojoIntro = Math.max(0, (state.dojoIntro ?? 0) - step);
+    const elapsed = total - state.dojoIntro;
+    const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+    state.banner = '';
+    state.bannerSub = '';
+    state.bannerTime = 0; // no banner fights the pan for attention
+    updateEffects(state, step * 0.7);
+    if (clone) {
+      const bounds = worldBoundsX(state);
+      const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
+      const maxCam = Math.max(bounds.min, bounds.max - viewW);
+      const anchor = (x: number) => clamp(x - viewW / 2, bounds.min, maxCam);
+      const playerCam = anchor(state.player.x);
+      const enemyCam = anchor(clone.x);
+      const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+      state.cameraX = elapsed < DOJO_INTRO_PAN_TIME
+        ? playerCam + (enemyCam - playerCam) * smooth(elapsed / DOJO_INTRO_PAN_TIME)
+        : enemyCam + (playerCam - enemyCam) * smooth((elapsed - DOJO_INTRO_PAN_TIME) / DOJO_INTRO_PAN_TIME);
+    } else {
+      updateCamera(state, step);
+    }
+    if (state.dojoIntro <= 0) state.dojoCountdown = DOJO_COUNTDOWN_TIME;
+    return;
+  }
+
+  // Dojo hero-duel count-in (ROUND 1 → 3 → 2 → 1 → FIGHT!): both fighters
+  // stay frozen in their staged spots while effects drift and the camera
+  // frames the midpoint — mirrors the boss-intro freeze above. Player
+  // starters also refuse during the count (dojoCountInActive).
+  if (dojoCountInActive(state)) {
+    state.dojoCountdown = Math.max(0, (state.dojoCountdown ?? 0) - step);
+    const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+    const duelTitle = `${CHARACTERS[state.char].name} vs ${clone?.heroId ? CHARACTERS[clone.heroId].name : 'Opponent'}`;
+    if (state.dojoCountdown > 0) {
+      state.banner = dojoCountdownPhase(state.dojoCountdown).label;
+    } else {
+      state.banner = 'FIGHT!';
+      state.dojoFightFlash = DOJO_FIGHT_FLASH_TIME;
+      state.dojoDuelStart = state.elapsed; // duel clock starts at FIGHT!
+      state.shake = Math.max(state.shake, 6);
+    }
+    state.bannerSub = duelTitle;
+    state.bannerTime = 0; // the big countdown text owns the screen (renderer)
+    updateEffects(state, step * 0.7);
+    if (clone) {
+      const bounds = worldBoundsX(state);
+      const mid = (state.player.x + clone.x) / 2;
+      // Frame the midpoint in the ACTUAL view (960 letterbox up to 1440
+      // ultrawide) so both fighters sit at the screen edges at any aspect.
+      const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
+      const target = clamp(mid - viewW / 2, bounds.min, Math.max(bounds.min, bounds.max - viewW));
+      const current = state.cameraX ?? 0;
+      state.cameraX = current + (target - current) * Math.min(1, step * 6);
+    } else {
+      updateCamera(state, step);
+    }
+    return;
+  }
+
+  // Duel decided (YOU WIN / YOU LOSE): the fight stops, but its animation
+  // finishes — in-flight skills keep flying and spawning at full speed
+  // (the damage funnels above refuse post-decision hits), the winner's
+  // final swing settles into idle, and the camera settles until the
+  // player rematches (summon a hero), clears the arena, or swaps hero.
+  if (state.dojoDuelResult) {
+    updateSkills(state, step);
+    updateEffects(state, step);
+    updateCamera(state, step);
+    // The winner keeps moving: their last swing/windup plays out (visual
+    // only — no hits land) and settles into the clock-driven idle loop
+    // instead of freezing mid-pose.
+    if (state.dojoDuelResult === 'win') {
+      const attack = state.player.attack;
+      if (attack) {
+        attack.time += step;
+        if (attack.time >= attack.duration) {
+          state.player.attack = null;
+          state.player.moving = false;
+        }
+      }
+      if (state.player.dash > 0) state.player.dash = Math.max(0, state.player.dash - step);
+    } else {
+      const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+      if (clone) {
+        if (clone.state === 'windup') {
+          clone.timer -= step;
+          if (clone.timer <= 0) clone.state = 'recover';
+        }
+        const strikeTimer = clone.cloneStrikeTimer ?? 0;
+        if (strikeTimer > 0) clone.cloneStrikeTimer = Math.max(0, strikeTimer - step);
+        const dashTimer = clone.cloneDashTimer ?? 0;
+        if (dashTimer > 0) clone.cloneDashTimer = Math.max(0, dashTimer - step);
+      }
     }
     return;
   }

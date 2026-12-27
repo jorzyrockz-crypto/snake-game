@@ -437,6 +437,11 @@ export interface EnemyStateData {
   /** PvP v3: Vexa clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
   cloneHexStacks?: number;
   cloneHexTimer?: number;
+  /** Behaviour tiers: rolling snapshots of the player this clone perceives (age in seconds). */
+  cloneReactHistory?: { x: number; lane: number; facing: number; age: number }[];
+  clonePrevAttacking?: boolean;
+  cloneSwingStartHp?: number;
+  cloneWhiffTimer?: number;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
@@ -587,6 +592,14 @@ export interface EnemyProjectile {
   minionId: MinionId;
 }
 
+/** Finished duel performance snapshot for the YOU WIN / YOU LOSE overlay:
+ *  fight length (FIGHT! to the deciding blow) and HP actually exchanged. */
+export interface DojoDuelStats {
+  timeSec: number;
+  dealt: number;
+  taken: number;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -631,6 +644,9 @@ export interface GameState {
   hitStop: number;
   /** Horizontal side-scrolling camera offset in world units (`0` centers the [0, GAME_WIDTH] boss arena). */
   cameraX?: number;
+  /** Visible world width in units (960 at 16:9, wider on ultrawide/tall
+   *  screens); written by the runtime every frame. Absent = GAME_WIDTH. */
+  viewWidth?: number;
   banner: string;
   bannerSub: string;
   bannerTime: number;
@@ -657,6 +673,24 @@ export interface GameState {
   dojoHeroIndex?: number;
   /** Dojo PvP prep: sparring-clone difficulty (Easy/Normal/Hard tuning). */
   dojoHeroDifficulty?: DojoHeroDifficulty;
+  /** Dojo hero-duel intro pan: seconds left across both camera legs
+   *  (player → enemy → player) before the count-in proper starts. */
+  dojoIntro?: number;
+  /** Dojo hero-duel count-in: seconds left while both fighters stay frozen
+   *  (ROUND 1 → 3 → 2 → 1) after a hero opponent is summoned. */
+  dojoCountdown?: number;
+  /** Brief FIGHT! flash (seconds left) after the count-in releases play. */
+  dojoFightFlash?: number;
+  /** Dojo hero duel decided: 'win' when the clone falls, 'lose' when the
+   *  player falls to a live clone. While set, the fight is frozen. */
+  dojoDuelResult?: 'win' | 'lose';
+  /** Duel performance tracking, armed at summon: elapsed clock at FIGHT!,
+   *  HP dealt to / taken from the clone, and the finalized snapshot shown
+   *  on the result overlay. */
+  dojoDuelStart?: number;
+  dojoDuelDealt?: number;
+  dojoDuelTaken?: number;
+  dojoDuelStats?: DojoDuelStats;
 }
 
 export interface DecoyState {
@@ -730,6 +764,13 @@ export interface HudSnapshot {
   waveKills?: number;
   waveGoal?: number;
   bossSpawned?: boolean;
+  /** Dojo duel outcome for the YOU WIN / YOU LOSE overlay (BattleScreen). */
+  dojoDuelResult?: 'win' | 'lose';
+  /** True while a duel intro pan / count-in freezes the fight (BattleScreen
+   *  collapses the Dojo card on its rising edge so the pan stays clear). */
+  dojoCountdownActive?: boolean;
+  /** Finished duel performance stats for the result overlay. */
+  dojoDuelStats?: DojoDuelStats;
 }
 
 export interface RunResult {

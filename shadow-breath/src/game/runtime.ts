@@ -496,12 +496,14 @@ export class GameRuntime {
       this.viewportTransform = {
         width: targetW, height: targetH, scale: heightScale, offsetX: 0, offsetY: 0, viewWidth: wideViewWidth,
       };
+      this.state.viewWidth = wideViewWidth;
       return;
     }
     const scale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
     const offsetX = (targetW - GAME_WIDTH * scale) / 2;
     const offsetY = (targetH - GAME_HEIGHT * scale) / 2;
     this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY, viewWidth: GAME_WIDTH };
+    this.state.viewWidth = GAME_WIDTH;
   }
 
   private syncBackdropParticles(forceReset: boolean): void {

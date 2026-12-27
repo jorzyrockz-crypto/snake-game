@@ -57,6 +57,9 @@ import {
   MINION_VFX_ATLASES,
   GAME_HEIGHT,
   GAME_WIDTH,
+  DOJO_FIGHT_FLASH_TIME,
+  dojoCountdownPhase,
+  CLONE_ULT_CD,
   HERO_RENDER_SIZE,
   SEISMIC_COUNTER,
   SPIRIT_FIST_BARRAGE,
@@ -4149,7 +4152,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.fillStyle = '#fb7185';
     ctx.font = 'bold 22px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText('!', 0, -size * 0.82);
+    ctx.fillText('!', 0, enemy.heroId ? -size - 62 : -size * 0.82); // hero clones: telegraph above their plate
   }
   if (image) {
     ctx.save();
@@ -4252,6 +4255,114 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const fillWidth = barWidth * hpRatio;
   const enragedSamurai = boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2;
 
+  let statusCenterX = barCenterX;
+  let statusTopY = barY;
+  if (enemy.heroId) {
+    // Proper enemy hero plate (mirrors the player plate): bust portrait,
+    // name, HP bar + numbers, and ULT charge — instead of the generic
+    // demon bar. Only hero clones get this; demons keep the bar below.
+    const heroCfg = CHARACTERS[enemy.heroId];
+    const plateW = 168;
+    const plateH = 44;
+    const plateX = clamp(x - plateW / 2, camX - viewExtraHalf() + 8, camX - viewExtraHalf() + activeViewWidth - plateW - 8);
+    const plateTop = clamp(y - size - 54, 8, GAME_HEIGHT - plateH - 8);
+    statusCenterX = plateX + plateW / 2;
+    statusTopY = plateTop;
+    const ultLeft = enemy.cloneUltCd ?? CLONE_ULT_CD;
+    const ultCharge = clamp(1 - ultLeft / CLONE_ULT_CD, 0, 1);
+    const ultReady = ultLeft <= 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(plateX, plateTop, plateW, plateH, 8);
+    ctx.fillStyle = 'rgba(7,10,18,.88)';
+    ctx.fill();
+    ctx.strokeStyle = heroCfg.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(plateX + 8, plateTop + 1.5, plateW - 16, 2);
+    // Bust portrait in a hero-ringed circle (same crop as the HUD portrait).
+    const portX = plateX + 16;
+    const portY = plateTop + 14;
+    const portR = 10;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(portX, portY, portR, 0, Math.PI * 2);
+    ctx.clip();
+    if (image) {
+      const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
+      ctx.drawImage(image, crop.x, atlas.rowMap.idle * atlas.cellSize + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
+    } else {
+      ctx.fillStyle = heroCfg.color;
+      ctx.fillRect(portX - portR, portY - portR, portR * 2, portR * 2);
+      ctx.fillStyle = '#0b0f17';
+      ctx.font = 'bold 11px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(heroCfg.name[0], portX, portY + 1);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(portX, portY, portR, 0, Math.PI * 2);
+    ctx.strokeStyle = heroCfg.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // Name (with class when it fits beside the HP numbers) + HP numbers.
+    ctx.textBaseline = 'middle';
+    const hpText = `${Math.max(0, Math.ceil(enemy.hp))} / ${enemy.maxHp}`;
+    ctx.font = 'bold 9px system-ui';
+    const hpTextW = ctx.measureText(hpText).width;
+    ctx.font = 'bold 10px system-ui';
+    const fullName = `${heroCfg.name} · ${heroCfg.className}`;
+    const shownName = ctx.measureText(fullName).width <= plateW - 29 - 8 - hpTextW - 6 ? fullName : heroCfg.name;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(shownName, plateX + 29, portY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = 'bold 9px system-ui';
+    ctx.fillText(hpText, plateX + plateW - 8, portY);
+    // HP bar in the hero's own color.
+    const hpBarX = plateX + 8;
+    const hpBarY = plateTop + 21;
+    const hpBarW = plateW - 16;
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    ctx.beginPath();
+    ctx.roundRect(hpBarX, hpBarY, hpBarW, 6, 3);
+    ctx.fill();
+    if (hpRatio > 0) {
+      ctx.fillStyle = heroCfg.color;
+      ctx.beginPath();
+      ctx.roundRect(hpBarX, hpBarY, Math.max(3, hpBarW * hpRatio), 6, 3);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.24)';
+      ctx.fillRect(hpBarX + 1, hpBarY + 1, Math.max(0, hpBarW * hpRatio - 2), 1.5);
+    }
+    // ULT charge bar (the clone snapshots the hero's energy economy).
+    ctx.font = 'bold 7px system-ui';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ultReady ? '#fde68a' : 'rgba(253,230,138,.55)';
+    ctx.fillText('ULT', plateX + 8, plateTop + 36);
+    const ultBarX = plateX + 26;
+    const ultBarW = plateW - 26 - 8 - 24;
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    ctx.beginPath();
+    ctx.roundRect(ultBarX, plateTop + 34, ultBarW, 4, 2);
+    ctx.fill();
+    if (ultCharge > 0) {
+      ctx.globalAlpha = ultReady ? 0.75 + Math.sin(state.elapsed * 10) * 0.25 : 1;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.roundRect(ultBarX, plateTop + 34, Math.max(3, ultBarW * ultCharge), 4, 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 8px system-ui';
+    ctx.fillStyle = ultReady ? '#fde68a' : 'rgba(254,205,211,.75)';
+    ctx.fillText(ultReady ? 'READY' : `${Math.floor(ultCharge * 100)}%`, plateX + plateW - 8, plateTop + 36);
+    ctx.restore();
+  } else {
   ctx.save();
   // Subtle outer dark halo backing so bars stay crisp over bright VFX
   ctx.fillStyle = 'rgba(0,0,0,.72)';
@@ -4308,7 +4419,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.fillText(tag, tagX, tagY);
   }
   ctx.restore();
-  drawSpiritThreadStatus(ctx, state, enemy, barCenterX, barY);
+  }
+  drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
 function drawEffects(
@@ -4495,6 +4607,69 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
  *                        kanji watermark & Title Card (bossTitle + bossThreat + skip hint)
  *  - Act 3 (2.20–3.10s): Letterbox retract & crisp gold FIGHT! callout releasing live combat
  */
+/** Dojo hero-duel count-in: big center-screen ROUND 1 / 3 / 2 / 1 / FIGHT!
+ *  text (Street Fighter staging). Each phase punches in oversized and settles;
+ *  FIGHT! reads hotter (orange) and lingers briefly while play resumes.
+ *  Pure canvas text — no image asset needed. */
+function drawDojoCountdown(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const remaining = state.dojoCountdown ?? 0;
+  const flash = state.dojoFightFlash ?? 0;
+  if (remaining <= 0 && flash <= 0) return;
+  const isFight = remaining <= 0;
+  const label = remaining > 0 ? dojoCountdownPhase(remaining).label : 'FIGHT!';
+  const progress = remaining > 0
+    ? dojoCountdownPhase(remaining).progress
+    : 1 - flash / DOJO_FIGHT_FLASH_TIME;
+  const punch = 1 + (isFight ? 0.4 : 0.28) * Math.pow(1 - Math.max(0, Math.min(1, progress)), 2);
+  const cx = activeViewWidth / 2;
+  const cy = GAME_HEIGHT / 2 - 30;
+  ctx.save();
+  ctx.globalAlpha = isFight ? Math.min(1, flash * 3) : 1;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const scrim = ctx.createLinearGradient(cx - 340, cy, cx + 340, cy);
+  scrim.addColorStop(0, 'rgba(6,12,24,0)');
+  scrim.addColorStop(0.28, 'rgba(6,12,24,.42)');
+  scrim.addColorStop(0.5, 'rgba(6,12,24,.52)');
+  scrim.addColorStop(0.72, 'rgba(6,12,24,.42)');
+  scrim.addColorStop(1, 'rgba(6,12,24,0)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(cx - 340, cy - 60, 680, 120);
+
+  const rule = ctx.createLinearGradient(cx - 270, 0, cx + 270, 0);
+  rule.addColorStop(0, 'rgba(246,213,138,0)');
+  rule.addColorStop(0.32, 'rgba(246,213,138,.78)');
+  rule.addColorStop(0.5, 'rgba(141,231,255,.92)');
+  rule.addColorStop(0.68, 'rgba(246,213,138,.78)');
+  rule.addColorStop(1, 'rgba(246,213,138,0)');
+  ctx.fillStyle = rule;
+  ctx.fillRect(cx - 270, cy - 54, 540, 1.5);
+  ctx.fillRect(cx - 210, cy + 52, 420, 1);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(punch, punch);
+  ctx.shadowColor = isFight ? 'rgba(127,29,29,0.92)' : 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = isFight ? 18 : 12;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = isFight ? '#ffb03a' : '#f6d58a';
+  const fontPx = isFight ? 92 : label === 'ROUND 1' ? 56 : 88;
+  ctx.font = `bold ${fontPx}px Georgia`;
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
+
+  if (state.bannerSub) {
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#9ceeff';
+    ctx.font = '600 15px system-ui';
+    ctx.fillText(state.bannerSub, cx, cy + 68);
+  }
+  ctx.restore();
+}
+
 function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const bi = state.bossIntro;
   if (!bi) return;
@@ -5338,6 +5513,7 @@ export function drawGame(
     drawOffscreenEnemyIndicators(ctx, state, camX);
     drawBossIntroScene(ctx, state, assets);
     drawBossDeathScene(ctx, state, assets);
+    drawDojoCountdown(ctx, state);
 
   if (state.bannerTime > 0) {
     const alpha = Math.min(1, state.bannerTime * 2.2);

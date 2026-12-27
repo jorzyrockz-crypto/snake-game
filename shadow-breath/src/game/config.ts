@@ -823,6 +823,17 @@ export function isHanaSkill(skill: SkillId): skill is HanaSkill {
  * Normal = the true hero (PvP preview defaults); Easy/Hard let the player tune
  * how punishing the sparring partner is when test-driving balance changes.
  */
+/**
+ * Dojo sparring tiers are BEHAVIOUR, not stat inflation: every tier clones the
+ * hero at true numbers (same HP pool, speed, damage and cooldowns), and only
+ * how the clone perceives and reacts to the player changes.
+ * - `reactionTime`: seconds of stale player data the clone acts on.
+ * - `aimLead`: 0 aims where the player was; 1 leads the target by flight time.
+ * - `kiteDiscipline`: ranged clones hold their skill range (0 drifts into melee).
+ * - `punishCommit`: attack instantly when the player is mid-swing/cast.
+ * - `ultDiscipline`: 0 fires the ultimate on charge; 1 holds it for a window.
+ * - `whiffResponse`: how hard the clone punishes a whiffed player attack.
+ */
 export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
   hpMult: number;
   /** Share of the hero's own speed (ranged clones run at 92% of this). */
@@ -830,11 +841,56 @@ export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
   dmgMult: number;
   basicCdMult: number;
   skillCdMult: number;
+  reactionTime: number;
+  aimLead: number;
+  kiteDiscipline: number;
+  punishCommit: boolean;
+  ultDiscipline: number;
+  whiffResponse: number;
 }> = {
-  easy: { hpMult: 2, speedMult: 0.6, dmgMult: 0.6, basicCdMult: 1.35, skillCdMult: 1.6 },
-  normal: { hpMult: 4, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1 },
-  hard: { hpMult: 6, speedMult: 0.95, dmgMult: 1.3, basicCdMult: 0.75, skillCdMult: 0.55 },
+  easy: {
+    hpMult: 2.5, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1,
+    reactionTime: 0.5, aimLead: 0, kiteDiscipline: 0.2, punishCommit: false, ultDiscipline: 0, whiffResponse: 0,
+  },
+  normal: {
+    hpMult: 2.5, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1,
+    reactionTime: 0.3, aimLead: 0.4, kiteDiscipline: 0.6, punishCommit: true, ultDiscipline: 0.5, whiffResponse: 0.5,
+  },
+  hard: {
+    hpMult: 2.5, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1,
+    reactionTime: 0.19, aimLead: 1, kiteDiscipline: 1, punishCommit: true, ultDiscipline: 1, whiffResponse: 1,
+  },
 };
+
+/**
+ * Dojo hero-duel intro (Street Fighter style): summoning a hero opponent
+ * stages both fighters at opposite ends of the roamable world; the camera
+ * pans from the player to the summoned hero and back home, then both stay
+ * frozen through ROUND 1 → 3 → 2 → 1, and FIGHT! flashes as control returns.
+ */
+export const DOJO_COUNTDOWN_TIME = 2.8;
+export const DOJO_FIGHT_FLASH_TIME = 0.6;
+/** Seconds per leg of the duel-intro camera pan (player → enemy → player). */
+export const DOJO_INTRO_PAN_TIME = 0.8;
+/** Duel staging inset from the ends of the roamable world bounds:
+ *  fighters stage at the arena extremes (bounds.min/max ∓ inset) — as far
+ *  apart as the world allows, whatever the device screen aspect, keeping
+ *  sprites and the enemy hero plate inside the world. */
+export const DOJO_DUEL_EDGE_INSET = 80;
+/** Seconds for a Dojo hero clone to charge its ultimate — every tier
+ *  (scaled by skillCdMult, which is 1 at all tiers). Shared by the clone
+ *  AI (simulation) and the enemy hero plate's ULT bar (renderer). */
+export const CLONE_ULT_CD = 22;
+
+/** Count-in phase for a remaining countdown: label + 0→1 progress through it
+ *  (the renderer uses progress for the settle-in punch scale). */
+export function dojoCountdownPhase(remaining: number): { label: 'ROUND 1' | '3' | '2' | '1'; progress: number } {
+  const elapsed = DOJO_COUNTDOWN_TIME - Math.max(0, remaining);
+  if (elapsed < 0.85) return { label: 'ROUND 1', progress: Math.max(0, elapsed / 0.85) };
+  if (elapsed < 1.5) return { label: '3', progress: (elapsed - 0.85) / 0.65 };
+  if (elapsed < 2.15) return { label: '2', progress: (elapsed - 1.5) / 0.65 };
+  return { label: '1', progress: Math.min(1, Math.max(0, (elapsed - 2.15) / 0.65)) };
+}
 
 export const SPIRIT_THREAD = {
   /** How long a thread lingers before it unravels, refreshed by every new stack. */

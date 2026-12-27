@@ -160,6 +160,10 @@ export function BattleScreen({
   const [, setDojoTick] = useState(0);
   const [dojoHeroPickerOpen, setDojoHeroPickerOpen] = useState(false);
   const [dojoOpponentPickerOpen, setDojoOpponentPickerOpen] = useState(false);
+  // Collapsed = header strip only (DOJO ▸), controls hidden — the full card
+  // covers a large chunk of the arena on small screens.
+  const [dojoCollapsed, setDojoCollapsed] = useState(false);
+  const [dojoTop, setDojoTop] = useState<number | null>(null);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -183,6 +187,37 @@ export function BattleScreen({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(''), 1700);
   }, []);
+
+  // Park the Dojo card directly below the hero plate instead of a fixed
+  // 88px offset: plate height grows with viewport-width clamps (ultrawide)
+  // and differs between desktop/mobile HUDs, so a fixed top let the
+  // collapsed DOJO pill cover the portrait + name. Measured in shell CSS px
+  // (rect / shell scale) so transforms/zoom can't skew it.
+  useEffect(() => {
+    if (mode !== 'training') return undefined;
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const measure = () => {
+      const hero = shell.querySelector<HTMLElement>('.desktop-hero-card, .mobile-hero-hud');
+      if (!hero) return;
+      const shellRect = shell.getBoundingClientRect();
+      const scale = shell.offsetWidth > 0 ? shellRect.width / shell.offsetWidth : 1;
+      const top = (hero.getBoundingClientRect().bottom - shellRect.top) / Math.max(scale, 0.01) + 10;
+      setDojoTop((prev) => {
+        const next = Math.round(top);
+        return prev === next ? prev : next;
+      });
+    };
+    measure();
+    const hero = shell.querySelector<HTMLElement>('.desktop-hero-card, .mobile-hero-hud');
+    const observer = hero ? new ResizeObserver(measure) : null;
+    hero && observer?.observe(hero);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [mode, touchMode]);
 
   // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
@@ -253,9 +288,18 @@ export function BattleScreen({
         if (current.char === nextSnapshot.char
           && current.mode === nextSnapshot.mode
           && current.stage === nextSnapshot.stage
-          && current.stageCleared === nextSnapshot.stageCleared) return;
+          && current.stageCleared === nextSnapshot.stageCleared
+          && current.dojoDuelResult === nextSnapshot.dojoDuelResult
+          && current.dojoCountdownActive === nextSnapshot.dojoCountdownActive) return;
         snapshotRef.current = nextSnapshot;
         setSnapshot(nextSnapshot);
+        // A duel intro/count-in just started: close the hero selection
+        // panels so the camera pan and the count stay unobstructed.
+        if (nextSnapshot.dojoCountdownActive && !current.dojoCountdownActive) {
+          setDojoCollapsed(true);
+          setDojoOpponentPickerOpen(false);
+          setDojoHeroPickerOpen(false);
+        }
       },
       onPause: setPaused,
       onResult: (nextResult) => {
@@ -602,20 +646,55 @@ export function BattleScreen({
             aria-label="Training Dojo controls"
             style={{
               position: 'absolute',
-              top: 'max(88px, calc(env(safe-area-inset-top) + 80px))',
+              top: dojoTop ? `${dojoTop}px` : 'max(88px, calc(env(safe-area-inset-top) + 80px))',
               left: '16px',
               zIndex: 32,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '6px',
               padding: '8px',
               borderRadius: '14px',
               background: 'rgba(16, 12, 26, 0.82)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
               backdropFilter: 'blur(8px)',
-              width: 'min(264px, calc(100vw - 32px))',
+              width: dojoCollapsed ? 'auto' : 'min(348px, calc(100vw - 32px))',
+              minWidth: dojoCollapsed ? '132px' : undefined,
             }}
           >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.14em', color: '#fde68a' }}>DOJO</span>
+              <button
+                type="button"
+                aria-label={dojoCollapsed ? 'Expand Dojo controls' : 'Collapse Dojo controls'}
+                aria-expanded={!dojoCollapsed}
+                title={dojoCollapsed ? 'Expand Dojo controls' : 'Collapse Dojo controls'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!dojoCollapsed) {
+                    setDojoOpponentPickerOpen(false);
+                    setDojoHeroPickerOpen(false);
+                  }
+                  setDojoCollapsed((collapsed) => !collapsed);
+                  e.currentTarget.blur();
+                  restoreCanvasFocus();
+                }}
+                style={{
+                  padding: '4px 10px',
+                  minHeight: '38px',
+                  minWidth: '38px',
+                  touchAction: 'manipulation',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(212, 175, 55, 0.42)',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#fde68a',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  lineHeight: 1,
+                }}
+              >
+                {dojoCollapsed ? '▸' : '▾'}
+              </button>
+            </div>
+            {!dojoCollapsed && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', marginTop: '6px' }}>
             {([
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
@@ -633,7 +712,7 @@ export function BattleScreen({
                   setDojoTick((tick) => tick + 1);
                 }}
                 style={{
-                  padding: '8px 10px',
+                  padding: '8px 6px',
                   minHeight: '38px',
                   touchAction: 'manipulation',
                   borderRadius: '8px',
@@ -659,7 +738,7 @@ export function BattleScreen({
                 setDojoHeroPickerOpen(false);
               }}
               style={{
-                padding: '8px 10px',
+                padding: '8px 6px',
                 minHeight: '38px',
                 touchAction: 'manipulation',
                 borderRadius: '8px',
@@ -674,8 +753,76 @@ export function BattleScreen({
             >
               + Hero
             </button>
+            <button
+              type="button"
+              aria-label="Change hero"
+              aria-expanded={dojoHeroPickerOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDojoHeroPickerOpen((open) => !open);
+                setDojoOpponentPickerOpen(false);
+              }}
+              style={{
+                padding: '8px 6px',
+                minHeight: '38px',
+                touchAction: 'manipulation',
+                borderRadius: '8px',
+                border: dojoHeroPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: dojoHeroPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                color: dojoHeroPickerOpen ? '#fde68a' : '#f3f4f6',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Swap Hero
+            </button>
+            {dojoHeroPickerOpen && (
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', paddingTop: '2px' }}>
+                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
+                  const hero = CHARACTERS[id];
+                  const current = runtimeRef.current?.state.char === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={current}
+                      aria-label={`Train as ${hero.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runtimeRef.current?.dojoChangeHero(id);
+                        setDojoHeroPickerOpen(false);
+                        setDojoTick((tick) => tick + 1);
+                      }}
+                      style={{
+                        padding: '5px 4px',
+                        minHeight: '38px',
+                        touchAction: 'manipulation',
+                        borderRadius: '8px',
+                        border: current ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                        background: current ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                        color: current ? '#fde68a' : '#f3f4f6',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: current ? 'default' : 'pointer',
+                        whiteSpace: 'nowrap',
+                        opacity: current ? 0.75 : 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <HeroFace id={id} assets={assets} />
+                      <span>{hero.name}{current ? ' ✓' : ''}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {dojoOpponentPickerOpen && (
-              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', paddingTop: '2px' }}>
                 {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
                   const hero = CHARACTERS[id];
                   return (
@@ -689,7 +836,7 @@ export function BattleScreen({
                         setDojoTick((tick) => tick + 1);
                       }}
                       style={{
-                        padding: '5px 10px',
+                        padding: '5px 4px',
                         minHeight: '38px',
                         touchAction: 'manipulation',
                         borderRadius: '8px',
@@ -749,74 +896,64 @@ export function BattleScreen({
                 );
               })}
             </div>
-            <button
-              type="button"
-              aria-label="Change hero"
-              aria-expanded={dojoHeroPickerOpen}
-              onClick={(e) => {
-                e.stopPropagation();
-                setDojoHeroPickerOpen((open) => !open);
-                setDojoOpponentPickerOpen(false);
-              }}
-              style={{
-                padding: '8px 10px',
-                minHeight: '38px',
-                touchAction: 'manipulation',
-                borderRadius: '8px',
-                border: dojoHeroPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
-                background: dojoHeroPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
-                color: dojoHeroPickerOpen ? '#fde68a' : '#f3f4f6',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Swap Hero
-            </button>
-            {dojoHeroPickerOpen && (
-              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
-                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
-                  const hero = CHARACTERS[id];
-                  const current = runtimeRef.current?.state.char === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      disabled={current}
-                      aria-label={`Train as ${hero.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        runtimeRef.current?.dojoChangeHero(id);
-                        setDojoHeroPickerOpen(false);
-                        setDojoTick((tick) => tick + 1);
-                      }}
+            </div>
+            )}
+          </div>
+        )}
+        {mode === 'training' && snapshot.dojoDuelResult && !paused && !result && (
+          <div
+            aria-live="polite"
+            style={{
+              position: 'absolute', inset: 0, zIndex: 30, pointerEvents: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+            }}
+          >
+            <div className="dojo-duel-result" style={{ textAlign: 'center', maxWidth: 'min(420px, 86vw)' }}>
+              <img
+                src={assetUrl(snapshot.dojoDuelResult === 'win' ? 'duel-win-alpha.webp' : 'duel-lose-alpha.webp')}
+                alt=""
+                draggable={false}
+                style={{
+                  width: 'min(300px, 62vw)', height: 'auto', display: 'block', margin: '0 auto',
+                  filter: snapshot.dojoDuelResult === 'win'
+                    ? 'drop-shadow(0 0 26px rgba(245,197,66,.45)) drop-shadow(0 16px 34px rgba(0,0,0,.55))'
+                    : 'drop-shadow(0 0 26px rgba(239,68,68,.5)) drop-shadow(0 16px 34px rgba(0,0,0,.55))',
+                }}
+              />
+              <div style={{
+                marginTop: '14px', fontFamily: 'Georgia, serif', fontWeight: 800,
+                fontSize: 'clamp(34px, 6vw, 54px)', letterSpacing: '0.08em', lineHeight: 1.05,
+                color: snapshot.dojoDuelResult === 'win' ? '#f6d58a' : '#f87171',
+                textShadow: '0 3px 0 rgba(0,0,0,.55), 0 0 26px rgba(0,0,0,.45)',
+              }}>
+                {snapshot.dojoDuelResult === 'win' ? 'YOU WIN' : 'YOU LOSE'}
+              </div>
+              <div style={{ marginTop: '6px', fontSize: '13px', fontWeight: 700, color: 'rgba(243,244,246,.88)', textShadow: '0 1px 6px rgba(0,0,0,.85)' }}>
+                {snapshot.dojoDuelResult === 'win'
+                  ? 'Opponent defeated — summon another hero to run it back'
+                  : 'Your hunter has fallen — summon a hero to run it back'}
+              </div>
+              {snapshot.dojoDuelStats && (
+                <div style={{ marginTop: '10px', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {([
+                    ['TIME', `${snapshot.dojoDuelStats.timeSec.toFixed(1)}s`],
+                    ['DEALT', `${snapshot.dojoDuelStats.dealt}`],
+                    ['TAKEN', `${snapshot.dojoDuelStats.taken}`],
+                  ] as const).map(([label, value]) => (
+                    <span
+                      key={label}
                       style={{
-                        padding: '5px 10px',
-                        minHeight: '38px',
-                        touchAction: 'manipulation',
-                        borderRadius: '8px',
-                        border: current ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
-                        background: current ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
-                        color: current ? '#fde68a' : '#f3f4f6',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        cursor: current ? 'default' : 'pointer',
-                        whiteSpace: 'nowrap',
-                        opacity: current ? 0.75 : 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        textAlign: 'left',
+                        padding: '4px 10px', borderRadius: '999px', background: 'rgba(10,6,20,.55)',
+                        border: '1px solid rgba(255,255,255,.18)', fontSize: '11px', fontWeight: 800,
+                        letterSpacing: '0.08em', color: '#e7e5e4',
                       }}
                     >
-                      <HeroFace id={id} assets={assets} />
-                      <span>{hero.name}{current ? ' ✓' : ''}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      {label} <span style={{ color: '#fde68a' }}>{value}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
         {graphicsSettings.showFps && fps !== null && (

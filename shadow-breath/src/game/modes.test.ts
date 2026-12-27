@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage, HERO_SKILL_IDS } from './config';
+import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
 import {
   createGameState,
   damageEnemy,
@@ -12,14 +12,19 @@ import {
   dojoSummonHero,
   dojoSetHeroDifficulty,
   hurtLantern,
+  hudForState,
   hurtPlayer,
+  skillCooldown,
   spawnEnemy,
+  startAttack,
   startSkill,
   updateGame,
 } from './simulation';
 import type { CharacterId, InputState } from './types';
 
 const IDLE: InputState = { left: false, right: false, up: false, down: false };
+// Dojo hero-duel count-in: pre-existing clone tests cancel it right after
+// summoning (they stage clone.x manually); the count-in has dedicated tests.
 
 describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
   it('Boss Rush spawns bosses directly with zero mob adds and advances 1→6 to victory', () => {
@@ -101,18 +106,22 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     dojoClearArena(state);
 
     dojoSpawnHero(state);
+    state.dojoCountdown = 0; state.dojoIntro = 0;
     const yukiClone = state.enemies.find((e) => e.heroId === 'yuki');
     expect(yukiClone).toBeDefined();
-    expect(yukiClone!.maxHp).toBe(400); // 4x hero HP (Yuki 100)
+    expect(yukiClone!.maxHp).toBe(250); // 2.5x hero HP at every tier (Yuki 100)
     expect(yukiClone!.minionId).toBeUndefined(); // melee clone: generic strike AI
     expect(yukiClone!.xp).toBe(0);
 
     dojoSpawnHero(state);
+    state.dojoCountdown = 0; state.dojoIntro = 0;
     expect(state.enemies.some((e) => e.heroId === 'ren')).toBe(true);
     dojoSpawnHero(state);
+    state.dojoCountdown = 0; state.dojoIntro = 0;
     expect(state.enemies.some((e) => e.heroId === 'zeko')).toBe(true); // mirror match
 
     dojoSpawnHero(state);
+    state.dojoCountdown = 0; state.dojoIntro = 0;
     const lumiClone = state.enemies.find((e) => e.heroId === 'lumi');
     expect(lumiClone).toBeDefined();
     expect(lumiClone!.minionId).toBeUndefined(); // v2: actual hero, no borrowed minion profile
@@ -120,6 +129,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
 
     const story = createGameState('zeko', 'story', 'normal', false, 1);
     dojoSpawnHero(story);
+    story.dojoCountdown = 0; story.dojoIntro = 0;
     expect(story.enemies.some((e) => e.heroId)).toBe(false);
   });
 
@@ -131,6 +141,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     // Melee clone (Yuki) placed in striking distance lands real combo damage.
     const melee = createGameState('lumi', 'training', 'normal', false, 1);
     dojoSpawnHero(melee);
+    melee.dojoCountdown = 0; melee.dojoIntro = 0;
     const yukiClone = melee.enemies.find((e) => e.heroId === 'yuki')!;
     yukiClone.x = melee.player.x + 60;
     yukiClone.lane = melee.player.lane;
@@ -141,9 +152,13 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     // Ranged clone (Lumi) looses a real Spirit Arrow that travels and hits.
     const ranged = createGameState('zeko', 'training', 'normal', false, 1);
     dojoSpawnHero(ranged);
+    ranged.dojoCountdown = 0; ranged.dojoIntro = 0;
     dojoSpawnHero(ranged);
+    ranged.dojoCountdown = 0; ranged.dojoIntro = 0;
     dojoSpawnHero(ranged);
+    ranged.dojoCountdown = 0; ranged.dojoIntro = 0;
     dojoSpawnHero(ranged); // yuki, ren, zeko, lumi
+    ranged.dojoCountdown = 0; ranged.dojoIntro = 0;
     const lumiClone = ranged.enemies.find((e) => e.heroId === 'lumi')!;
     ranged.enemies = [lumiClone];
     lumiClone.x = ranged.player.x + 600;
@@ -162,6 +177,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const st = createGameState(playerChar, 'training', 'normal', false, 1);
       dojoClearArena(st);
       dojoSummonHero(st, cloneHero);
+      st.dojoCountdown = 0; st.dojoIntro = 0;
       const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
       return { st, clone };
     };
@@ -304,10 +320,12 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const st = createGameState('zeko', 'training', 'normal', false, 1);
       dojoClearArena(st);
       dojoSummonHero(st, cloneHero);
+      st.dojoCountdown = 0; st.dojoIntro = 0;
       const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
       clone.x = place(st, clone.x);
       clone.lane = st.player.lane;
       clone.cloneUltCd = 0; // ultimate ready now
+      st.player.energy = 0; // energy < 50 opens the ult-discipline window
       clone.cloneSkillCds = Object.fromEntries(HERO_SKILL_IDS[cloneHero].map((s) => [s, 99]));
       const hp = st.player.hp;
       step(st, seconds);
@@ -344,6 +362,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const st = createGameState('zeko', 'training', 'normal', false, 1);
       dojoClearArena(st);
       dojoSummonHero(st, 'vexa');
+      st.dojoCountdown = 0; st.dojoIntro = 0;
       const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
       clone.x = st.player.x + 300; clone.lane = st.player.lane;
       clone.cloneSkillCds = { shadowBlink: 99, crescentSweep: 99, hallOfMirrors: 99 };
@@ -360,6 +379,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       clone.cloneUltCd = 0;
       st.player.hp = hp; // fresh target so the post-hit i-frames don't swallow the recast
       st.player.inv = 0;
+      st.player.energy = 0;
       step(st, 0.05);
       expect(st.player.hp).toBe(hp - 49);
       expect(clone.cloneHexStacks).toBe(0);
@@ -370,6 +390,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const st = createGameState('lumi', 'training', 'normal', false, 1);
       dojoClearArena(st);
       dojoSummonHero(st, 'vexa');
+      st.dojoCountdown = 0; st.dojoIntro = 0;
       const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
       clone.cloneHexStacks = 2;
       st.player.cloneHexStacks = 2;
@@ -407,6 +428,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const st = createGameState(playerChar, 'training', 'normal', false, 1);
       dojoClearArena(st);
       dojoSummonHero(st, cloneHero);
+      st.dojoCountdown = 0; st.dojoIntro = 0;
       const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
       clone.cloneSkillCds = Object.fromEntries(HERO_SKILL_IDS[cloneHero].map((sk) => [sk, 99]));
       clone.cloneUltCd = 99;
@@ -444,6 +466,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const { st, clone } = makeClone('theo', 'zeko');
       clone.x = st.player.x - 200; clone.lane = st.player.lane;
       clone.cloneUltCd = 0;
+      st.player.energy = 0; // punish window: ult discipline holds vs a charged player
       st.player.cloneStaticStacks = 4;
       st.player.cloneStaticTimer = 6;
       step(st, 0.2);
@@ -486,38 +509,174 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     }
   });
 
-  it('summons a SPECIFIC hero on demand; difficulty scales spawns and rescales live clones', () => {
+  it('behaviour tiers: clone cooldowns are the copied hero’s own (no tier casts faster)', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+    const state = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(state);
+    dojoSummonHero(state, 'yuki');
+    state.dojoCountdown = 0; state.dojoIntro = 0;
+    const clone = state.enemies.find((e) => e.heroId === 'yuki')!;
+    // Seeded as fractions of each REAL cooldown — never above the hero's own.
+    expect(clone.cloneSkillCds!.frostCrescent).toBeCloseTo(SKILL_DEFINITIONS.frostCrescent.cooldown * 0.35, 5);
+    expect(clone.cloneSkillCds!.glacialSpire).toBeCloseTo(SKILL_DEFINITIONS.glacialSpire.cooldown * 0.55, 5);
+    expect(clone.cloneSkillCds!.blizzardTempest).toBeCloseTo(SKILL_DEFINITIONS.blizzardTempest.cooldown * 0.75, 5);
+    expect(clone.cloneUltCd).toBe(22); // energy-equivalent charge, all tiers
+    // After a cast the cooldown resets to the hero's real cooldown.
+    clone.cloneSkillCds = { frostCrescent: 0, glacialSpire: 99, blizzardTempest: 99 };
+    clone.x = state.player.x + 300; clone.lane = state.player.lane;
+    step(state, 0.15);
+    expect(state.effects.some((e) => e.kind === 'frostCrescent' && e.hostile)).toBe(true);
+    const reset = clone.cloneSkillCds!.frostCrescent!;
+    expect(reset).toBeLessThanOrEqual(SKILL_DEFINITIONS.frostCrescent.cooldown);
+    expect(reset).toBeGreaterThan(SKILL_DEFINITIONS.frostCrescent.cooldown - 0.3);
+  });
+
+  it('behaviour tiers: reactionTime delays clone reactions on Easy', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoSetHeroDifficulty(st, 'easy');
+    dojoClearArena(st);
+    dojoSummonHero(st, 'zeko');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'zeko')!;
+    clone.cloneSkillCds = { voltDash: 99, stormbellSpin: 99, cracklingBarrage: 99 };
+    clone.cloneUltCd = 99;
+    st.player.x = 500;
+    clone.x = 700; clone.lane = st.player.lane;
+    step(st, 1); // buffer fills with the player at 500; clone closes in from the right
+    const xAtTeleport = clone.x;
+    st.player.x = 900; // player teleports to the clone's other side
+    step(st, 0.3); // still inside the 0.5s reaction window
+    expect(clone.x).toBeLessThanOrEqual(xAtTeleport + 1); // never turned toward the live player yet
+    step(st, 1.4); // window lapses — now it turns
+    expect(clone.x).toBeGreaterThan(xAtTeleport + 20);
+  });
+
+  it('behaviour tiers: aimLead 0 fires at the stale position (Easy barrage zones where you were)', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoSetHeroDifficulty(st, 'easy');
+    dojoClearArena(st);
+    dojoSummonHero(st, 'lumi');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    clone.cloneSkillCds = { spiritBloomBarrage: 99, spiritLattice: 99, faerieWard: 99 };
+    clone.cloneUltCd = 99;
+    clone.lane = st.player.lane;
+    st.player.x = 300;
+    for (let i = 0; i < 30; i++) {
+      st.player.x += 12; // steady strafing target
+      updateGame(st, 0.05, IDLE);
+    }
+    clone.cloneSkillCds!.spiritBloomBarrage = 0;
+    let zone: (typeof st.effects)[number] | undefined;
+    let playerXAtCast = 0;
+    for (let i = 0; i < 24 && !zone; i++) {
+      st.player.x += 12;
+      updateGame(st, 0.05, IDLE);
+      zone = st.effects.find((e) => e.kind === 'spiritBloomBarrage' && e.hostile);
+      if (zone) playerXAtCast = st.player.x;
+    }
+    expect(zone).toBeDefined();
+    expect(zone!.x).toBeLessThan(playerXAtCast - 60); // aimed where the player WAS, not where they are
+  });
+
+  it('behaviour tiers: whiffResponse punishes missed swings on Hard, shrugs on Easy', () => {
+    const run = (level: 'easy' | 'hard') => {
+      const st = createGameState('zeko', 'training', 'normal', false, 1);
+      dojoSetHeroDifficulty(st, level);
+      dojoClearArena(st);
+      dojoSummonHero(st, 'lumi');
+      st.dojoCountdown = 0; st.dojoIntro = 0;
+      const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+      clone.cloneSkillCds = { spiritBloomBarrage: 99, spiritLattice: 99, faerieWard: 99 };
+      clone.cloneUltCd = 99;
+      clone.x = st.player.x - 400; clone.lane = st.player.lane;
+      for (let i = 0; i < 10; i++) updateGame(st, 0.05, IDLE); // settle spacing + history
+      expect(startSkill(st, 'stormbellSpin')).toBe(true); // stationary swing that touches nothing
+      for (let i = 0; i < 60 && st.player.attack; i++) updateGame(st, 0.05, IDLE);
+      const timerAtWhiffEnd = clone.cloneWhiffTimer ?? 0;
+      const distAtEnd = Math.abs(st.player.x - clone.x);
+      for (let i = 0; i < 16; i++) updateGame(st, 0.05, IDLE);
+      return { timerAtWhiffEnd, distAtEnd, distAfter: Math.abs(st.player.x - clone.x) };
+    };
+    const hard = run('hard');
+    expect(hard.timerAtWhiffEnd).toBeGreaterThan(0);
+    expect(hard.distAtEnd - hard.distAfter).toBeGreaterThan(60); // closes in to punish
+    const easy = run('easy');
+    expect(easy.timerAtWhiffEnd).toBe(0);
+    expect(easy.distAtEnd - easy.distAfter).toBeLessThan(35); // holds its spacing band
+  });
+
+  it('behaviour tiers: ult discipline holds the ultimate for a punish window', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'lumi');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    clone.cloneSkillCds = { spiritBloomBarrage: 99, spiritLattice: 99, faerieWard: 99 };
+    clone.cloneUltCd = 0;
+    clone.x = st.player.x + 300; clone.lane = st.player.lane;
+    st.player.energy = 100; st.player.hp = st.player.maxHp;
+    for (let i = 0; i < 8; i++) updateGame(st, 0.05, IDLE);
+    expect(st.effects.some((e) => e.kind === 'celestialSoulWeaver' && e.hostile)).toBe(false); // held: healthy player
+    st.player.energy = 0; // punish window opens
+    for (let i = 0; i < 8; i++) updateGame(st, 0.05, IDLE);
+    expect(st.effects.some((e) => e.kind === 'celestialSoulWeaver' && e.hostile)).toBe(true);
+  });
+
+  it('summons a SPECIFIC hero on demand; tiers share true-hero numbers and differ only by behaviour', () => {
+    // Behaviour tiers: identical HP/damage/speed/cooldown multipliers at every tier.
+    (['easy', 'normal', 'hard'] as const).forEach((level) => {
+      const tier = DOJO_HERO_DIFFICULTY[level];
+      expect(tier.dmgMult).toBe(1);
+      expect(tier.hpMult).toBe(2.5);
+      expect(tier.speedMult).toBe(DOJO_HERO_DIFFICULTY.normal.speedMult);
+      expect(tier.basicCdMult).toBe(1);
+      expect(tier.skillCdMult).toBe(1);
+    });
+    expect(DOJO_HERO_DIFFICULTY.easy.reactionTime).toBeGreaterThan(DOJO_HERO_DIFFICULTY.hard.reactionTime);
+    expect(DOJO_HERO_DIFFICULTY.easy.aimLead).toBeLessThan(DOJO_HERO_DIFFICULTY.hard.aimLead);
+    expect(DOJO_HERO_DIFFICULTY.easy.punishCommit).toBe(false);
+    expect(DOJO_HERO_DIFFICULTY.hard.punishCommit).toBe(true);
+
     const state = createGameState('zeko', 'training', 'normal', false, 1);
     dojoClearArena(state);
     dojoSummonHero(state, 'lumi');
-    dojoSummonHero(state, 'lumi'); // duplicates allowed (picker tuning fodder)
+    state.dojoCountdown = 0; state.dojoIntro = 0;
+    dojoSummonHero(state, 'lumi'); // clean stage: re-summoning replaces the previous clone
     const lumis = state.enemies.filter((e) => e.heroId === 'lumi');
-    expect(lumis.length).toBe(2);
-    expect(lumis[0].maxHp).toBe(328); // normal: 82 x 4
+    expect(lumis.length).toBe(1);
+    expect(lumis[0].maxHp).toBe(205); // 82 x 2.5 at every tier — HP is never a difficulty signal
 
     dojoSetHeroDifficulty(state, 'easy');
-    expect(lumis[0].maxHp).toBe(164); // rescaled live: 82 x 2
-    expect(lumis[0].speed).toBe(Math.round(235 * 0.6 * 0.92));
+    expect(lumis[0].maxHp).toBe(205);
+    expect(lumis[0].speed).toBe(Math.round(235 * 0.78 * 0.92));
 
     dojoSummonHero(state, 'ren');
+    state.dojoCountdown = 0; state.dojoIntro = 0;
     const ren = state.enemies.find((e) => e.heroId === 'ren')!;
-    expect(ren.maxHp).toBe(230); // easy: 115 x 2
+    expect(ren.maxHp).toBe(288); // 115 x 2.5
 
     dojoSetHeroDifficulty(state, 'hard');
-    expect(lumis[0].maxHp).toBe(492); // hard: 82 x 6
-    expect(ren.speed).toBe(Math.round(240 * 0.95));
+    expect(lumis[0].maxHp).toBe(205);
+    expect(ren.speed).toBe(Math.round(240 * 0.78));
 
-    // Easy Lumi arrows carry the 0.6 damage multiplier.
+    // Lumi arrows hit for the hero's true damage at every tier.
     const easy = createGameState('zeko', 'training', 'normal', false, 1);
     dojoSetHeroDifficulty(easy, 'easy');
     dojoSummonHero(easy, 'lumi');
+    easy.dojoCountdown = 0; easy.dojoIntro = 0;
     const clone = easy.enemies.find((e) => e.heroId === 'lumi')!;
     clone.x = easy.player.x + 600;
     clone.lane = easy.player.lane;
     for (let i = 0; i < 40; i++) updateGame(easy, 0.05, IDLE);
     const arrow = easy.effects.find((e) => e.kind === 'spiritArrow' && e.hostile);
     expect(arrow).toBeDefined();
-    expect(arrow!.damage).toBe(Math.round(11 * 0.6));
+    expect(arrow!.damage).toBe(11);
 
     const story = createGameState('lumi', 'story', 'normal', false, 1);
     dojoSetHeroDifficulty(story, 'hard');
@@ -581,5 +740,354 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(state.lanternHp).toBe(0);
     expect(state.over).toBe(true);
     expect(state.victory).toBe(false);
+  });
+
+  it('Dojo hero duel staging: fighters reset to opposite WORLD BOUNDS ends at any aspect', () => {
+    // World-bounds extremes: bounds.min + inset and bounds.max - inset.
+    const left = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(left);
+    left.player.x = 300; left.player.lane = 2; left.player.facing = -1;
+    // note: no countdown cancel here — staging is part of the summon itself
+    dojoSummonHero(left, 'lumi');
+    const lumiClone = left.enemies.find((e) => e.heroId === 'lumi')!;
+    expect(left.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+    expect(left.player.facing).toBe(1);
+    expect(lumiClone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+    expect(lumiClone.lane).toBe(2);
+    expect(left.dojoIntro).toBe(DOJO_INTRO_PAN_TIME * 2);
+    expect(left.dojoCountdown).toBe(0); // count-in proper starts after the intro pan
+
+    const right = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(right);
+    right.player.x = 700; right.player.lane = 0;
+    dojoSummonHero(right, 'ren');
+    const renClone = right.enemies.find((e) => e.heroId === 'ren')!;
+    expect(right.player.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+    expect(right.player.facing).toBe(-1);
+    expect(renClone.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+    expect(renClone.lane).toBe(0);
+
+    // Ultrawide 1440 view: staging follows the WORLD BOUNDS, not the screen
+    // or the canvas — the same arena extremes whatever the aspect.
+    const wide = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(wide);
+    wide.player.x = 300; wide.player.lane = 1;
+    wide.viewWidth = 1440;
+    dojoSummonHero(wide, 'yuki');
+    const yukiClone = wide.enemies.find((e) => e.heroId === 'yuki')!;
+    expect(wide.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+    expect(yukiClone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+    expect(yukiClone.x - wide.player.x).toBe(GAME_WIDTH + 2 * SIDE_SCROLL_PAD - 2 * DOJO_DUEL_EDGE_INSET);
+  });
+
+  it('Dojo count-in freezes both fighters, then FIGHT! releases play', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    st.player.x = 300; st.player.lane = 1;
+    dojoSummonHero(st, 'lumi');
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    const stagedPlayerX = st.player.x;
+    const stagedCloneX = clone.x;
+
+    // The intro pan runs first (fighters frozen while the camera sweeps);
+    // the count-in proper starts only once it lands back on the player.
+    expect(st.dojoIntro).toBeGreaterThan(0);
+    expect(st.dojoCountdown).toBe(0);
+    for (let i = 0; i < 300 && (st.dojoIntro ?? 0) > 0; i++) updateGame(st, 0.05, IDLE);
+    expect(st.dojoIntro).toBe(0);
+    expect(st.dojoCountdown).toBe(DOJO_COUNTDOWN_TIME);
+
+    // Frozen: movement input, attacks and skills refused; clone holds its spot.
+    for (let i = 0; i < 20; i++) updateGame(st, 0.05, { left: false, right: true, up: false, down: false });
+    expect(st.player.x).toBe(stagedPlayerX);
+    expect(clone.x).toBe(stagedCloneX);
+    expect(startAttack(st, 'light')).toBe(false);
+    expect(startSkill(st, HERO_SKILL_IDS[st.char][0])).toBe(false);
+    expect(st.banner).toBe('ROUND 1');
+    expect(st.bannerSub).toBe('Zeko vs Lumi');
+    expect(st.dojoCountdown).toBeGreaterThan(0);
+
+    // Run the count out (updateGame clamps dt to 0.033/tick).
+    for (let i = 0; i < 300 && (st.dojoCountdown ?? 0) > 0; i++) updateGame(st, 0.05, IDLE);
+    expect(st.dojoCountdown).toBe(0);
+    expect(st.banner).toBe('FIGHT!');
+    expect(st.dojoFightFlash).toBeGreaterThan(0);
+    expect(startAttack(st, 'light')).toBe(true);
+
+    // Play is live: the clone leaves its staging spot toward the player.
+    for (let i = 0; i < 60; i++) updateGame(st, 0.05, IDLE);
+    expect(clone.x).toBeLessThan(stagedCloneX - 20);
+  });
+
+  it('Dojo count-in phases and Clear cancellation', () => {
+    expect(dojoCountdownPhase(DOJO_COUNTDOWN_TIME).label).toBe('ROUND 1');
+    expect(dojoCountdownPhase(1.6).label).toBe('3');
+    expect(dojoCountdownPhase(1.0).label).toBe('2');
+    expect(dojoCountdownPhase(0.3).label).toBe('1');
+
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    expect(st.dojoIntro).toBeGreaterThan(0);
+    expect(hudForState(st).dojoCountdownActive).toBe(true);
+    dojoClearArena(st);
+    expect(st.dojoIntro).toBe(0);
+    expect(st.dojoCountdown).toBe(0);
+    expect(st.dojoFightFlash).toBe(0);
+    expect(hudForState(st).dojoCountdownActive).toBe(false);
+  });
+
+  it('Dojo duel ends on clone death: YOU WIN freezes the fight until reset', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(st, clone, clone.hp + 999, 1);
+    expect(clone.dead).toBe(true);
+    expect(st.dojoDuelResult).toBe('win');
+    expect(hudForState(st).dojoDuelResult).toBe('win');
+
+    // Frozen: movement input does nothing while the result stands.
+    const stagedX = st.player.x;
+    for (let i = 0; i < 30; i++) updateGame(st, 0.05, { left: false, right: true, up: false, down: false });
+    expect(st.player.x).toBe(stagedX);
+
+    // Clear resets the bout and play resumes.
+    dojoClearArena(st);
+    expect(st.dojoDuelResult).toBeUndefined();
+    for (let i = 0; i < 10; i++) updateGame(st, 0.05, { left: false, right: true, up: false, down: false });
+    expect(st.player.x).toBeGreaterThan(stagedX);
+  });
+
+  it('Dojo duel ends on player death to a live clone: YOU LOSE stops the fight (no respawn)', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'lumi');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    const cloneX = clone.x;
+
+    hurtPlayer(st, 99999);
+    expect(st.dojoDuelResult).toBe('lose');
+    expect(st.player.hp).toBe(0); // no training respawn mid-duel
+    expect(hudForState(st).dojoDuelResult).toBe('lose');
+
+    // Fight stopped: the clone is frozen too.
+    for (let i = 0; i < 30; i++) updateGame(st, 0.05, IDLE);
+    expect(clone.x).toBe(cloneX);
+
+    // Rematch: summoning a new hero starts a fresh bout with a whole player.
+    dojoSummonHero(st, 'ren');
+    expect(st.dojoDuelResult).toBeUndefined();
+    expect(st.player.hp).toBe(st.player.maxHp);
+  });
+
+  it('Training death without a live clone still respawns (no duel to lose)', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    hurtPlayer(st, 99999);
+    expect(st.dojoDuelResult).toBeUndefined();
+    expect(st.player.hp).toBe(st.player.maxHp);
+  });
+
+  it('Summoning a new duel resets the player skill countdowns', () => {
+    const st = createGameState('yuki', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    st.dojoCountdown = 0; st.dojoIntro = 0;
+    // Burn the kit mid-duel: every countdown wound up, marks banked.
+    st.player.dashCd = 3;
+    st.player.heavyCd = 1;
+    st.player.frostCrescentCd = 5;
+    st.player.glacialSpireCd = 8;
+    st.player.blizzardTempestCd = 12;
+    st.player.cloneIgniteStacks = 2;
+    st.player.cloneStunTimer = 1;
+    // Start another fight: the full kit comes back ready.
+    dojoSummonHero(st, 'lumi');
+    for (const skill of HERO_SKILL_IDS.yuki) expect(skillCooldown(st, skill)).toBe(0);
+    expect(st.player.dashCd).toBe(0);
+    expect(st.player.heavyCd).toBe(0);
+    expect(st.player.cloneIgniteStacks).toBe(0);
+    expect(st.player.cloneStunTimer).toBe(0);
+  });
+
+  it('Dojo duel intro pans the camera player to enemy and back before the count-in', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    st.player.x = 300; st.player.lane = 1;
+    dojoSummonHero(st, 'lumi');
+    const clone = st.enemies.find((e) => e.heroId === 'lumi')!;
+    const stagedPlayerX = st.player.x;
+    const stagedCloneX = clone.x;
+
+    // First pan tick: camera sits at the player anchor (left clamp -320).
+    updateGame(st, 0.05, IDLE);
+    const playerCam = st.cameraX ?? 0;
+    expect(playerCam).toBeLessThan(-300);
+
+    // Leg 1 sweeps toward the enemy anchor while both fighters stay frozen.
+    for (let i = 0; i < 12; i++) updateGame(st, 0.05, IDLE);
+    const midPanCam = st.cameraX ?? 0;
+    expect(midPanCam).toBeGreaterThan(playerCam + 150);
+    expect(st.player.x).toBe(stagedPlayerX);
+    expect(clone.x).toBe(stagedCloneX);
+    expect(startAttack(st, 'light')).toBe(false);
+
+    // End of leg 1: camera at its farthest reach, hard toward the enemy.
+    for (let i = 0; i < 300 && (st.dojoIntro ?? 0) > DOJO_INTRO_PAN_TIME; i++) updateGame(st, 0.05, IDLE);
+    const enemyCam = st.cameraX ?? 0;
+    expect(enemyCam).toBeGreaterThan(midPanCam + 100);
+
+    // Leg 2 lands back home and the count-in proper starts.
+    for (let i = 0; i < 300 && (st.dojoIntro ?? 0) > 0; i++) updateGame(st, 0.05, IDLE);
+    expect(st.dojoIntro).toBe(0);
+    expect(st.dojoCountdown).toBe(DOJO_COUNTDOWN_TIME);
+    expect(st.cameraX).toBeCloseTo(-320, 0); // player anchor at the 960 view
+  });
+
+  it('Dojo count-in camera frames the world-bounds staging at any aspect', () => {
+    for (const viewW of [960, 1440]) {
+      const st = createGameState('zeko', 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      st.viewWidth = viewW;
+      st.player.x = 300; st.player.lane = 1;
+      dojoSummonHero(st, 'yuki');
+      const clone = st.enemies.find((e) => e.heroId === 'yuki')!;
+      // Skip the pan; let the count-in camera settle on the midpoint framing.
+      st.dojoIntro = 0;
+      st.dojoCountdown = DOJO_COUNTDOWN_TIME;
+      for (let i = 0; i < 60; i++) updateGame(st, 0.05, IDLE);
+      const camX = st.cameraX ?? 0;
+      // World-bounds extremes stay pinned whatever the view; the count-in
+      // camera centers their midpoint in the actual view (at 1440 both sit
+      // exactly on the visible edges; at 960 they stand off-frame).
+      expect(st.player.x).toBe(-SIDE_SCROLL_PAD + DOJO_DUEL_EDGE_INSET);
+      expect(clone.x).toBe(GAME_WIDTH + SIDE_SCROLL_PAD - DOJO_DUEL_EDGE_INSET);
+      const expectedScreen: Record<number, [number, number]> = { 960: [-240, 1200], 1440: [0, 1440] };
+      expect(st.player.x - camX).toBeCloseTo(expectedScreen[viewW][0], 0);
+      expect(clone.x - camX).toBeCloseTo(expectedScreen[viewW][1], 0);
+    }
+  });
+
+  it('Summoning a duel hero clears every other character before the pan', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    dojoSpawnDummy(st);
+    dojoSpawnCaster(st);
+    expect(st.enemies.length).toBeGreaterThan(1);
+    dojoSummonHero(st, 'lumi');
+    expect(st.enemies).toHaveLength(1);
+    expect(st.enemies[0].heroId).toBe('lumi');
+    expect(st.dojoIntro).toBeGreaterThan(0); // stage cleared before the pan
+  });
+
+  it('After the duel the winner keeps animating: swing plays out, windup settles', () => {
+    // Player wins mid-swing: the swing finishes and the idle loop resumes.
+    const win = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(win);
+    dojoSummonHero(win, 'ren');
+    win.dojoCountdown = 0; win.dojoIntro = 0;
+    win.player.attack = { time: 0.05, duration: 0.3, hitAt: 0.1, combo: 1, hit: true, kind: 'light' };
+    const renClone = win.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(win, renClone, 50, 1); // a damage float-text goes up...
+    const floatFx = win.texts.find((t) => t.text === '-50')!;
+    damageEnemy(win, renClone, renClone.hp + 999, 1);
+    expect(win.dojoDuelResult).toBe('win');
+    for (let i = 0; i < 6; i++) updateGame(win, 0.05, IDLE); // ride out the KO hit-stop
+    const fxMidLife = floatFx.life;
+    for (let i = 0; i < 10; i++) updateGame(win, 0.05, IDLE);
+    // ...and effects keep playing at full speed behind the overlay
+    // (10 ticks × step of life burned), not the old slow drift (~0.12s).
+    expect(fxMidLife - floatFx.life).toBeGreaterThan(0.3);
+    for (let i = 0; i < 24; i++) updateGame(win, 0.05, IDLE);
+    expect(win.player.attack).toBeNull();
+    // The decision is final: no post-bout damage lands on the winner.
+    hurtPlayer(win, 50);
+    expect(win.player.hp).toBe(win.player.maxHp);
+
+    // Player falls with the clone mid-windup: the windup plays into recover.
+    const lose = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(lose);
+    dojoSummonHero(lose, 'lumi');
+    lose.dojoCountdown = 0; lose.dojoIntro = 0;
+    const lumiClone = lose.enemies.find((e) => e.heroId === 'lumi')!;
+    lumiClone.state = 'windup';
+    lumiClone.timer = 0.3;
+    hurtPlayer(lose, 99999);
+    expect(lose.dojoDuelResult).toBe('lose');
+    for (let i = 0; i < 40; i++) updateGame(lose, 0.05, IDLE);
+    expect(lumiClone.state).not.toBe('windup');
+    // Nor can the fallen player drag the winner down behind the overlay.
+    const cloneHpAfter = lumiClone.hp;
+    damageEnemy(lose, lumiClone, 50, 1);
+    expect(lumiClone.hp).toBe(cloneHpAfter);
+  });
+
+  it('Duel decided: in-flight skill projectiles finish their flight behind the overlay', () => {
+    const fly = createGameState('lumi', 'training', 'normal', false, 1);
+    dojoClearArena(fly);
+    dojoSummonHero(fly, 'ren');
+    fly.dojoCountdown = 0; fly.dojoIntro = 0;
+    expect(startAttack(fly, 'light')).toBe(true); // Lumi basics loose travelling spirit arrows
+    for (let i = 0; i < 40 && !fly.effects.some((e) => e.kind === 'spiritArrow' && !e.hostile); i++) updateGame(fly, 0.05, IDLE);
+    const arrow = fly.effects.find((e) => e.kind === 'spiritArrow' && !e.hostile)!;
+    const arrowX = arrow.x;
+    const ren2 = fly.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(fly, ren2, ren2.hp + 999, 1); // duel decided mid-barrage
+    expect(fly.dojoDuelResult).toBe('win');
+    for (let i = 0; i < 16; i++) updateGame(fly, 0.05, IDLE);
+    const arrowAfter = fly.effects.find((e) => e.kind === 'spiritArrow' && !e.hostile);
+    expect(arrowAfter === undefined || Math.abs(arrowAfter.x - arrowX) > 120).toBe(true);
+  });
+
+  it('Duel performance stats track time, damage dealt and taken to the overlay snapshot', () => {
+    const st = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    st.dojoIntro = 0; st.dojoCountdown = DOJO_COUNTDOWN_TIME; // skip the pan; run the count-in for real
+    for (let i = 0; i < 300 && (st.dojoCountdown ?? 0) > 0; i++) updateGame(st, 0.05, IDLE);
+    expect(st.dojoDuelStart).toBeDefined(); // clock armed at FIGHT!
+    const clone = st.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(st, clone, 50, 1);
+    hurtPlayer(st, 30);
+    st.player.inv = 0;
+    damageEnemy(st, clone, 99999, 1); // killing blow: overkill counts at remaining HP
+    expect(st.dojoDuelResult).toBe('win');
+    const stats = st.dojoDuelStats!;
+    expect(stats.dealt).toBe(clone.maxHp);
+    expect(stats.taken).toBe(30);
+    expect(stats.timeSec).toBeGreaterThanOrEqual(0);
+    expect(stats.timeSec).toBeLessThan(2);
+    expect(hudForState(st).dojoDuelStats).toEqual(stats);
+    // Rematch rearms tracking from zero.
+    dojoSummonHero(st, 'yuki');
+    expect(st.dojoDuelStats).toBeUndefined();
+    expect(st.dojoDuelDealt).toBe(0);
+    expect(st.dojoDuelTaken).toBe(0);
+  });
+
+  it('Summoning a new duel also recharges the ult and resets pet assists', () => {
+    const st = createGameState('theo', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    // Drain the ult charge and wind up the pet timers mid-bout (energy
+    // pin only applies while the infinite-energy toggle is on).
+    st.dojoInfiniteEnergy = false;
+    st.player.energy = 37;
+    expect(st.pet).not.toBeNull();
+    st.pet!.assistCd = 5;
+    st.pet!.syncCd = 3;
+    st.pet!.syncTimer = 2;
+    st.pet!.assistTimer = 1;
+    // Start another round: ult charged, pet ready.
+    dojoSummonHero(st, 'yuki');
+    expect(st.player.energy).toBe(100);
+    expect(st.pet!.syncCd).toBe(0);
+    expect(st.pet!.syncTimer).toBe(0);
+    expect(st.pet!.assistTimer).toBe(0);
+    expect(st.pet!.assistCd).toBe(1.2); // fresh Pebble spawn value
   });
 });
