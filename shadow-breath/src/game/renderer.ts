@@ -64,6 +64,7 @@ import {
   GOLEM_AWAKENING,
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
+  SPIRIT_THREAD,
   CELESTIAL_SOUL_WEAVER,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
@@ -3658,26 +3659,43 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
   ctx.restore();
 }
 
-/** Lumi's Spirit Thread marker: a small pulsing blossom above a threaded demon. */
+/**
+ * Lumi's Spirit Flower marker: a small blossom above a flowered demon. Petals
+ * light up pink one per stack (1 hit = 1 pink petal … 3 hits = 3); at max
+ * stacks (4) the whole flower turns a subtle pulsating pink — the "careful,
+ * big payout ready" signal. Planted only by basic arrows; harvested by skills.
+ */
 function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
   if ((enemy.threadTimer ?? 0) <= 0) return;
+  const stacks = enemy.threadStacks ?? 0;
+  if (stacks <= 0) return;
+  const maxed = stacks >= SPIRIT_THREAD.maxStacks;
   const x = enemy.x;
   const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0) - size * 0.92;
-  const pulse = 1 + Math.sin(state.elapsed * 6) * 0.15;
+  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 9 : 6)) * (maxed ? 0.28 : 0.15);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pulse, pulse);
-  ctx.strokeStyle = '#8be9e2';
-  ctx.fillStyle = 'rgba(249,197,213,.75)';
-  ctx.shadowColor = '#8be9e2';
-  ctx.shadowBlur = 8;
+  ctx.strokeStyle = maxed ? '#f9a8c9' : '#8be9e2';
+  ctx.shadowColor = maxed ? '#f9a8c9' : '#8be9e2';
+  ctx.shadowBlur = maxed ? 14 : 8;
   ctx.lineWidth = 1.5;
   for (let i = 0; i < 5; i += 1) {
+    const lit = maxed || i < stacks;
+    ctx.fillStyle = lit ? 'rgba(249,168,201,.95)' : 'rgba(249,197,213,.18)';
     const angle = (i / 5) * Math.PI * 2 + state.elapsed * 0.8;
     ctx.beginPath();
     ctx.arc(Math.cos(angle) * 5, Math.sin(angle) * 5, 3.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  }
+  if (maxed) {
+    // Soft halo so the fully-flowered demon reads at a glance.
+    ctx.globalAlpha = 0.35 + 0.2 * Math.sin(state.elapsed * 9);
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#c9fbf5';
   ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();

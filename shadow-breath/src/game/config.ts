@@ -418,7 +418,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
 export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   spiritBloomBarrage: {
     name: 'Spirit Bloom Barrage',
-    description: 'A volley of spirit arrows blooms outward, peppering demons at range.',
+    description: 'A volley of spirit arrows blooms outward, peppering demons at range — its detonation harvests their Spirit Flowers for bonus damage.',
     key: 'U / 1',
     cooldown: 5.5,
     castDuration: 0.32,
@@ -730,7 +730,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
   zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
-  lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster; presses buffer so no shot is ever dropped.',
+  lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster. Each hit plants a Spirit Flower (max 4); her skills harvest flowers for bonus damage. Presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
@@ -752,6 +752,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
+      'Flowers simplified: only Spirit Arrows plant Spirit Flowers now (max 4) — Barrage detonations and Ward bursts harvest them for +5 damage each, on top of Lattice shatter and her ult paying out stacks',
       'Faerie Ward burst now fires immediately on cast — demons are blasted back to bow range right away so Lumi can heal in peace (was: at the end of the hold)',
       'Spirit Lattice retargeted — now snares up to 5 of the closest demons (any direction) and freezes them all; its damage splits between them, the closest taking 50%',
       'Spirit Arrow reach extended — ~509px → ~902px (faster shaft, longer flight), the farthest reach in the roster; arrow damage 14 → 11 to compensate',
@@ -814,6 +815,13 @@ export const SPIRIT_THREAD = {
   maxStacks: 4,
   /** Each stack drags movement: 5% per stack, so four stacks cost 20% speed. */
   slowPerStack: 0.05,
+  /**
+   * Payoff-hit harvest (Model B): only Spirit Arrows plant stacks now. When a
+   * skill's payoff hit lands — Barrage detonation, Ward burst — it consumes the
+   * demon's flowers for +5 damage each. Lattice shatter (+6/stack on the
+   * primary pool) and the Weaver sunburst (+25%/stack) keep their own payouts.
+   */
+  skillBonusPerStack: 5,
   /** Spirit Lattice's frame-9 shatter: +6 damage for every stack it consumes. */
   latticeShatterPerStack: 6,
   /** Celestial Soul Weaver's sunburst: +25% finisher damage per stack consumed. */
@@ -847,8 +855,10 @@ export const SPIRIT_ARROW = {
 /**
  * Spirit Bloom Barrage, phased to its supplied 4x4 sheet at 14fps (16 frames,
  * 1.143s): frames 0-1 charge (no hitbox yet), the fan rakes frames 2/4/5 for 9
- * each, the loose arrows bloom into lotuses on frames 6-7 (25% slow for 2s and
- * +2 Spirit Threads), then detonate on frames 8-9 for 18 in the lotus radius.
+ * each, the loose arrows bloom into lotuses on frames 6-7 (25% slow for 2s),
+ * then detonate on frames 8-9 for 18 in the lotus radius PLUS a +5-per-flower
+ * harvest of any Spirit Flowers the demon carries (flowers come only from
+ * basic arrows now).
  * Frames 10-15 are the shockwave/petal recovery and carry no hitbox.
  */
 export const SPIRIT_BLOOM_BARRAGE = {
@@ -869,7 +879,6 @@ export const SPIRIT_BLOOM_BARRAGE = {
   slowDuration: 2,
   /** The slow is 25%, softer than the generic hit-stun slow. */
   slowFactor: 0.75,
-  threadStacks: 2,
   energy: 10,
 } as const;
 

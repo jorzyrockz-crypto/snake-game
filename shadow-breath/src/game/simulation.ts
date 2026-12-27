@@ -2175,8 +2175,8 @@ function updateSkills(state: GameState, dt: number): void {
           LUMI_ARROW_VFX_FRAMES.lumiArrowFade.duration, 0, true, [], 0);
       }
     } else if (effect.kind === 'spiritBloomBarrage') {
-      // Phased to the sheet at 14fps: ticks on frames 2/4/5, lotus bloom (slow +
-      // two threads) on frame 6, detonation on frame 8, then a hitbox-off tail.
+      // Phased to the sheet at 14fps: ticks on frames 2/4/5, lotus bloom (slow)
+      // on frame 6, detonation on frame 8, then a hitbox-off tail.
       // SB_B05 lane-pressure fix retained after the PR #14 merge: softened lane
       // falloff (62) + wider 175 radius across every phase, so the bloom answers
       // lane-wide boss pressure instead of hugging Lumi's lane.
@@ -2202,7 +2202,7 @@ function updateSkills(state: GameState, dt: number): void {
           if (!inBloomZone(enemy)) return;
           enemy.slow = Math.max(enemy.slow, SPIRIT_BLOOM_BARRAGE.slowDuration);
           enemy.slowFactor = SPIRIT_BLOOM_BARRAGE.slowFactor;
-          applySpiritThread(state, enemy, SPIRIT_BLOOM_BARRAGE.threadStacks);
+          // Flowers come only from basic arrows now — the bloom just slows.
           burst(state, enemy.x, groundY(enemy.lane) - 40, '#a7f3d0', 8, 120);
         });
       }
@@ -2212,13 +2212,16 @@ function updateSkills(state: GameState, dt: number): void {
           if (enemy.dead) return;
           if (!inBloomZone(enemy)) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, SPIRIT_BLOOM_BARRAGE.detonateDamage, direction, false, 10);
+          // Payoff hit: harvest the demon's flowers for +5 damage each.
+          const harvested = consumeSpiritThreads(enemy);
+          damageEnemy(state, enemy, SPIRIT_BLOOM_BARRAGE.detonateDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, 10);
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#fef3c7', 10, 150);
         });
         state.shake = Math.max(state.shake, 6);
       }
     } else if (effect.kind === 'spiritLattice') {
-      // Frame 3 snaps the chains (freeze + a thread each); frame 9 shatters.
+      // Frame 3 snaps the chains (freeze each — flowers come only from arrows);
+      // frame 9 shatters.
       // Both phases share one damage pool across the frozen pack, closest
       // first: the closest demon takes primaryShare (50%) of the pool and the
       // rest split the remainder evenly — a lone target takes it all. The
@@ -2239,7 +2242,6 @@ function updateSkills(state: GameState, dt: number): void {
           damageEnemy(state, enemy, splitShare(SPIRIT_LATTICE.bindDamage, index, pack.length), direction, false, 4);
           if (enemy.dead) return;
           enemy.freeze = Math.max(enemy.freeze, SPIRIT_LATTICE.rootDuration);
-          applySpiritThread(state, enemy, 1);
           burst(state, enemy.x, groundY(enemy.lane) - 50, '#8be9e2', 8, 130);
         });
         if (pack.length > 0) {
@@ -2287,7 +2289,9 @@ function updateSkills(state: GameState, dt: number): void {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, FAERIE_WARD.burstDamage, direction, false, FAERIE_WARD.burstKnockback / 5);
+          // Payoff hit: the burst harvests the demon's flowers for +5 each.
+          const harvested = consumeSpiritThreads(enemy);
+          damageEnemy(state, enemy, FAERIE_WARD.burstDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, FAERIE_WARD.burstKnockback / 5);
           if (enemy.kind !== 'boss') {
             enemy.x = clamp(enemy.x + direction * FAERIE_WARD.knockback, 50, GAME_WIDTH - 50);
           }

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#be9f180",
+    "version": "#5e435e9",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Spirit Lattice: freeze closest demons to…",
+    "title": "Faerie Ward: knockback burst fires…",
     "highlights": [
+      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)",
       "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)",
       "Spirit Lattice area indicator: markers show exactly which demons will be frozen (gold = 50% primary)",
-      "Spirit Lattice rework: targets closest demons (any direction), freezes up to 5, split damage (closest 50%)",
-      "Lumi Spirit Arrow: reach ~742px → ~902px, damage 14 → 11 as compensation"
+      "Spirit Lattice rework: targets closest demons (any direction), freezes up to 5, split damage (closest 50%)"
     ]
   },
   {
