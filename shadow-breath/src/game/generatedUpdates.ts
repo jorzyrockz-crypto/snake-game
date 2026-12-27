@@ -4,25 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e78cc60",
+    "version": "#bdd4fe7",
     "date": "Dec 27, 2026",
-    "tag": "NEW",
-    "title": "Zeko bossStun + B15 measurement, sticky…",
+    "tag": "COMBAT",
+    "title": "Guarantee hero atlases in boot load: retry…",
     "highlights": [
-      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown",
-      "Add files via upload"
+      "Guarantee hero atlases in boot load: retry failed downloads + decode before title lifts",
+      "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
+      "Title loading panel shows boot files one at a time, synced with progress bar",
+      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown"
     ]
   },
   {
-    "version": "#74a52ad",
+    "version": "#5317427",
     "date": "Dec 26, 2026",
     "tag": "COMBAT",
-    "title": "Add mobile UI/UX audit with prioritized…",
+    "title": "Fix softlock after defeating a story boss…",
     "highlights": [
+      "Fix softlock after defeating a story boss (stage-clear HUD race)",
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
       "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
-      "Update Lumi sprite to supplied v2 fairy-archer sheet",
-      "Add Boss Rush, Training Dojo & Lantern Defense modes, custom assets, side-scrolling & polish"
+      "Update Lumi sprite to supplied v2 fairy-archer sheet"
     ]
   },
   {

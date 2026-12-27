@@ -225,3 +225,37 @@ describe('per-file loading readout', () => {
 
 
 });
+
+describe('boot per-file reporting', () => {
+  it('boot file handler reports loading→done for every boot key; fileForKey resolves filenames', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => {
+      events.push([key, status]);
+    });
+
+    await library.loadBootAssets();
+
+    expect(library.getBootKeys().length).toBeGreaterThan(0);
+    for (const key of library.getBootKeys()) {
+      expect(events.filter(([k]) => k === key).map(([, s]) => s)).toEqual(['loading', 'done']);
+      expect(library.fileForKey(key)).toContain('.webp');
+    }
+  });
+});
+
+describe('boot load guarantee (menu sprites must never strand as slabs)', () => {
+  it('retries a failed hero atlas and reports done only after it lands', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => {
+      events.push([key, status]);
+    });
+    failBudget.set('yuki-frostblade', 1);
+
+    await library.loadBootAssets();
+
+    expect(library.get('yuki')).toBeDefined();
+    expect(events.filter(([k]) => k === 'yuki').map(([, s]) => s)).toEqual(['loading', 'done']);
+  });
+});
