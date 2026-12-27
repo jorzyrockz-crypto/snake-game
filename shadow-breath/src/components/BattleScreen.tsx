@@ -52,11 +52,19 @@ interface BattleScreenProps {
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
+/**
+ * Latches true once any real touch input is observed during this session so
+ * hybrid devices (tablet + keyboard case, phone + Bluetooth keyboard, ChromeOS)
+ * keep touch controls mounted across battles even when a keyboard/mouse is used.
+ */
+let sessionTouchSeen = false;
+
 function hasTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  // Primary pointer only: touchscreen laptops (fine primary, maxTouchPoints > 0)
-  // must not flip to touch mode just because a touchscreen exists.
-  return window.matchMedia('(pointer: coarse)').matches;
+  // Primary pointer only so touchscreen laptops (fine primary, maxTouchPoints > 0)
+  // boot in Desktop HUD when using keyboard + touchpad; once real touch occurs,
+  // sessionTouchSeen latches true so hybrid devices never lose touch controls.
+  return sessionTouchSeen || window.matchMedia('(pointer: coarse)').matches;
 }
 
 function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: DifficultyId, initialChapter = 1): HudSnapshot {
@@ -151,28 +159,23 @@ export function BattleScreen({
       touchModeRef.current = next;
       setTouchMode(next);
     };
-    const onPrimaryChange = (event: MediaQueryListEvent) => applyTouchMode(event.matches);
-    primaryPointer.addEventListener('change', onPrimaryChange);
-    applyTouchMode(primaryPointer.matches);
-    // Hybrid devices: switch to touch only on sustained touch input (two taps
-    // within 1.5s), so one exploratory tap no longer flips the session;
-    // a mouse press switches back to the desktop HUD.
-    let touchStreak = 0;
-    let lastTouchAt = 0;
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') {
-        const now = Date.now();
-        touchStreak = now - lastTouchAt < 1500 ? touchStreak + 1 : 1;
-        lastTouchAt = now;
-        if (touchStreak >= 2) applyTouchMode(true);
-      } else if (event.pointerType === 'mouse' && !primaryPointer.matches) {
-        touchStreak = 0;
-        if (touchModeRef.current) applyTouchMode(false);
-      }
+    const updateTouchMode = () => {
+      applyTouchMode(hasTouchInput());
     };
-    window.addEventListener('pointerdown', onPointerDown);
+    const latchTouch = () => {
+      sessionTouchSeen = true;
+      if (!touchModeRef.current) applyTouchMode(true);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') latchTouch();
+    };
+    updateTouchMode();
+    primaryPointer.addEventListener('change', updateTouchMode);
+    window.addEventListener('touchstart', latchTouch, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     return () => {
-      primaryPointer.removeEventListener('change', onPrimaryChange);
+      primaryPointer.removeEventListener('change', updateTouchMode);
+      window.removeEventListener('touchstart', latchTouch);
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
@@ -678,6 +681,18 @@ export function BattleScreen({
                   onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}
                 >
                   {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
+                </button>
+                <button
+                  id="pauseTouchToggleBtn"
+                  className={`pause-link${touchOverlay === 'on' ? ' is-active' : ''}`}
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => {
+                    const next = touchOverlay === 'auto' ? 'on' : touchOverlay === 'on' ? 'off' : 'auto';
+                    onChangeTouchOverlay(next);
+                  }}
+                >
+                  {`Touch: ${touchOverlay === 'on' ? 'On' : touchOverlay === 'off' ? 'Off' : 'Auto'}`}
                 </button>
                 <button
                   id="pauseMenuBtn"

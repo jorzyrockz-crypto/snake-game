@@ -214,6 +214,18 @@ describe('Zeko lightning skill kit', () => {
     expect(state.effects.some((effect) => effect.kind === 'tempestFangOverdrive')).toBe(true);
   });
 
+  it('applies reduced bossStun on bosses during Overload instead of a full 1.5s lock', () => {
+    const state = setup();
+    const boss = addEnemy(state, 5000, 400);
+    boss.kind = 'boss';
+    boss.staticStacks = 5;
+    boss.staticTimer = 6;
+    basicHit(state, 0, 'heavy');
+    expect(boss.staticStacks).toBe(0);
+    expect(boss.stun).toBeCloseTo(TEMPEST_FANG_OVERDRIVE.bossStun);
+    expect(boss.stun).toBeLessThan(TEMPEST_FANG_OVERDRIVE.stun);
+  });
+
   it('does not let other hunters use Zeko skills or Zeko use theirs', () => {
     const zeko = setup();
     const yuki = setup('yuki');

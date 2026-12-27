@@ -4,27 +4,25 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#8b1f0b8",
+    "version": "#e78cc60",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "List files being read on loading screens:…",
+    "tag": "NEW",
+    "title": "Zeko bossStun + B15 measurement, sticky…",
     "highlights": [
-      "List files being read on loading screens: boot screen at app start + stage card readout",
-      "Regenerate What's New from full history; widen generator window, word-boundary titles",
-      "Loading screen on every battle entry; Boss Rush boss transitions; loading cancel",
-      "Compact layout editor bar on short landscape phones so it stops covering buttons"
+      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown",
+      "Add files via upload"
     ]
   },
   {
-    "version": "#5317427",
+    "version": "#74a52ad",
     "date": "Dec 26, 2026",
     "tag": "COMBAT",
-    "title": "Fix softlock after defeating a story boss…",
+    "title": "Add mobile UI/UX audit with prioritized…",
     "highlights": [
-      "Fix softlock after defeating a story boss (stage-clear HUD race)",
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
       "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
-      "Update Lumi sprite to supplied v2 fairy-archer sheet"
+      "Update Lumi sprite to supplied v2 fairy-archer sheet",
+      "Add Boss Rush, Training Dojo & Lantern Defense modes, custom assets, side-scrolling & polish"
     ]
   },
   {

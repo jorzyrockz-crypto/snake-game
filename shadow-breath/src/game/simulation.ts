@@ -929,7 +929,12 @@ export function detonateStatic(state: GameState, enemy: EnemyStateData, directio
   enemy.staticStacks = 0;
   enemy.staticTimer = 0;
   damageEnemy(state, enemy, bonus, direction, false, 4);
-  if (!enemy.dead) enemy.stun = Math.max(enemy.stun ?? 0, TEMPEST_FANG_OVERDRIVE.stun);
+  if (!enemy.dead) {
+    enemy.stun = Math.max(
+      enemy.stun ?? 0,
+      enemy.kind === 'boss' ? TEMPEST_FANG_OVERDRIVE.bossStun : TEMPEST_FANG_OVERDRIVE.stun,
+    );
+  }
 
   addSkillEffect(state, 'overload', x, lane, direction, 0.55, 0, true);
   burst(state, x, groundY(lane) - 55, '#67e8f9', 18, 170);
