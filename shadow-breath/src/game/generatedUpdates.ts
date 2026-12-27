@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#bafcce6",
+    "version": "#0a3a62a",
     "date": "Dec 27, 2026",
     "tag": "AUDIO",
-    "title": "Add promo art set: key art, banner, itch…",
+    "title": "Unified settings: one gear + one dialog on…",
     "highlights": [
+      "Unified settings: one gear + one dialog on every screen",
       "Add promo art set: key art, banner, itch cover, seven hero cards",
       "Cut per-frame render cost and add draw/sim timing to the FPS badge",
-      "Add music provenance and repo credits (Google Flow Music / Lyria on Google AI Pro)",
-      "Re-encode oversized lossy WebPs at q90 (18.2MB -> 6.7MB on 6 files)"
+      "Add music provenance and repo credits (Google Flow Music / Lyria on Google AI Pro)"
     ]
   },
   {

@@ -69,6 +69,23 @@ describe('graphicsSettings', () => {
     expect(cleaned.preset).toBe('custom');
   });
 
+  it('caps the canvas loop: 30 on Low, 60 everywhere else', () => {
+    expect(GRAPHICS_PRESETS.low.frameCap).toBe(30);
+    for (const id of ['medium', 'mobile', 'high', 'ultra'] as const) {
+      expect(GRAPHICS_PRESETS[id].frameCap).toBe(60);
+    }
+    // A 30fps pick on High is a deliberate custom profile, not a silent preset.
+    const capped = patchGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS, { frameCap: 30 });
+    expect(capped.frameCap).toBe(30);
+    expect(capped.preset).toBe('custom');
+    expect(patchGraphicsSettings(capped, { frameCap: 60 }).preset).toBe('high');
+    // Garbage in the save never produces an uncapped or fractional loop.
+    expect(sanitizeGraphicsSettings({ frameCap: 144 }).frameCap).toBe(60);
+    expect(sanitizeGraphicsSettings({ frameCap: 0 }).frameCap).toBe(60);
+    expect(sanitizeGraphicsSettings({ frameCap: 'fast' }).frameCap).toBe(60);
+    expect(sanitizeGraphicsSettings({ frameCap: 30 }).frameCap).toBe(30);
+  });
+
   it('maps ambient particle modes to density multipliers', () => {
     expect(ambientParticleDensity('off')).toBe(0);
     expect(ambientParticleDensity('low')).toBe(0.45);
@@ -131,5 +148,17 @@ describe('device default migration & adaptive governor', () => {
     expect(nextDegradeLevel(3, 33, 500)).toBe(4);
     expect(nextDegradeLevel(4, 16.7, 5000)).toBe(3);
     expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 40, 500)).toBe(MAX_DEGRADE_LEVEL);
+  });
+
+  it('reads a 30fps budget as healthy instead of degrading into it', () => {
+    const cap30 = 1000 / 30;
+    // A steady 33ms frame IS the cap — no degrade, and recovery still works.
+    expect(nextDegradeLevel(0, cap30, 1000, cap30)).toBe(0);
+    expect(nextDegradeLevel(3, cap30, 700, cap30)).toBe(2);
+    // Real overrun past the 30fps budget still steps down.
+    expect(nextDegradeLevel(0, 60, 200, cap30)).toBe(1);
+    // And the default argument keeps the historical 60fps thresholds.
+    expect(nextDegradeLevel(0, 26.1, 100, 1000 / 60)).toBe(1);
+    expect(nextDegradeLevel(0, 25.9, 100, 1000 / 60)).toBe(0);
   });
 });
