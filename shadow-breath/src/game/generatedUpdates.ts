@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#aaa54f6",
+    "version": "#80a7783",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo duel: ult charge and pet assists also…",
+    "title": "Dojo duel decided: let the whole skill…",
     "highlights": [
+      "Dojo duel decided: let the whole skill simulation finish behind the overlay",
       "Dojo duel: ult charge and pet assists also reset on summon",
       "Dojo duel: transparent emblems under fresh filenames (cache-proof) + winner skills keep animating full-speed",
-      "Dojo duel staging moved to the full roamable world-bounds extremes",
-      "Dojo duel polish: canvas-end staging, clean stage before the pan, winner keeps animating, transparent emblems, duel stats"
+      "Dojo duel staging moved to the full roamable world-bounds extremes"
     ]
   },
   {

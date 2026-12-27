@@ -7,12 +7,13 @@ import {
   recordChapterStars,
   sanitizeChapterStars,
   sanitizeDifficulty,
+  rankFor,
   threeStarCountFor,
   totalPreBossKills,
   wavePlanFor,
 } from './difficulty';
 import { createGameState, hudForState, spawnEnemy, updateGame } from './simulation';
-import type { InputState } from './types';
+import type { InputState, RunStats } from './types';
 
 const IDLE: InputState = { left: false, right: false, up: false, down: false };
 
@@ -206,5 +207,34 @@ describe('difficulty & pre-boss wave plan', () => {
       }
     }
     expect(hudForState(createGameState('zeko', 'story', 'easy', true, 3)).stageGoal).toBe(25);
+  });
+});
+
+describe('rankFor survival pace scaling', () => {
+  const stats = (): RunStats => ({
+    clearTime: 480,
+    damageDealt: 0,
+    damageTaken: 0,
+    maxCombo: 80,
+    demonsSlain: 0,
+    bossesSlain: 0,
+    skillsCast: 0,
+    ultimatesCast: 0,
+    shadowArtCharge: 0,
+    expGained: 0,
+    levelAtStart: 1,
+    comboChain: 0,
+    comboTimer: 0,
+  });
+
+  it('scales survival par by waves survived so long runs are not pace-punished', () => {
+    // 8-minute run, stageGoal 40: the flat 94s par reads pace 0.20 (the bug
+    // that showed 9–14% on long survival runs); ×8 waves the par is 752s
+    // and pace credits fully.
+    const flat = rankFor(stats(), 40, 1000, 1);
+    const scaled = rankFor(stats(), 40, 1000, 8);
+    expect(scaled.stars).toBeGreaterThan(flat.stars);
+    // Story callers omit the argument and keep the flat par.
+    expect(rankFor(stats(), 40, 1000).stars).toBe(flat.stars);
   });
 });
