@@ -1,6 +1,6 @@
 # Shadow Breath — Mobile UI/UX Audit
 
-**Date:** 2026-12-26
+**Date:** 2026-12-26 · **Refined:** 2026-12-27 (see follow-up section above §1)
 **Scope:** Touch battle controls, mobile HUD, layout editor, landscape gate,
 touch safeguards, and responsive behaviour of menus/loading/results on phones.
 **Method:** Static code audit of the shipped source (`TouchControls.tsx`,
@@ -11,6 +11,130 @@ cascade order. No physical-device pass yet — §5 lists the matrix to validate 
 
 ---
 
+## Refined audit — 2026-12-27 (follow-up)
+
+Re-measured against the current build after the 2026-12-27 mobile passes
+(chapter-map rail + full-width, mode-pill → dropdown, no-scroll victory,
+dynamic battle view, title-button sizing, download/update indicators).
+Sizes below are effective CSS values at phone landscape (915×412 / 740×360).
+
+### Fixed since the original audit (verified in code)
+
+- **Title menu buttons** crowded 34px/6px gaps → 44px touch targets, 10px gaps,
+  bottom utility links 32px (`576e5cf`).
+- **Chapter-select overlap** (panel spilling onto roster dock) → one-row
+  scrollable rail, then full-width map on mobile with the hero figure yielding
+  (`a327566`, `d76c1ab`, `163e13c`).
+- **Mode pill** (wrapped to 3 rows / scrolled) → customized dropdown on mobile,
+  pill retained on desktop (`c55bafa`).
+- **Victory screen scroll** → no-scroll landscape layout: horizontal header,
+  3-column body, pinned action bar; ≤380px tier for shortest phones
+  (`7aaa492`, `05932f5`).
+- **Battle letterboxing** (16:9 canvas with ~90px side bars on 20:9 phones) →
+  canvas fills the shell; runtime height-fits and widens the logical view
+  (≤1440) around the sim camera (`829e693`). Portrait layout CSS in results
+  was removed as unreachable — `LandscapeGate` covers portrait <1024px.
+- **Viewport meta** already includes `viewport-fit=cover`
+  (`index.html:5`); spotlight root, battle HUD, and results action bar all
+  apply `env(safe-area-inset-*)`.
+
+### Status of original findings
+
+| ID | Finding | Status (2026-12-27) |
+|---|---|---|
+| P0-1 | Joystick slide breaks when touch starts on a direction button | **OPEN** — unchanged: `pressDirection` captures the pointer on the button (`TouchControls.tsx:234-238`), buttons have no `onPointerMove`, `startJoystick` bails on button targets (`:214-217`), buttons are not `pointer-events:none` |
+| P0-2 | Touch clusters ignore safe-area insets | **OPEN** — `touch-controls.css` contains **0** `safe-area` rules; hybrid's env-based pad positioning remains overridden by import order |
+| P0-3 | Landscape-gate dead-ends | **RE-SCOPED** — product decision (2026-12-27): landscape-only is by design on phones. Remaining nits: narrow desktop windows (<1024px portrait aspect) and iPad portrait hit a gate with no escape; gate CTA still silently no-ops where fullscreen/orientation-lock unsupported |
+| P1-1 | Sub-44px touch targets | **PARTIAL** — title buttons fixed (44px). Still under: direction buttons **38px** (`touch-controls.css:153-156`), pause **36px** (`hybrid.css` `.mobile-pause`), plus new menu findings N1 below |
+| P1-2 | Key hints ON by default for touch | **OPEN** — `showTouchKeyHints: true` (`save.ts:31`) |
+| P1-3 | 7.5–9px battle micro-type | **PARTIAL** — results/menu labels improved in passes; battle medallion/HUD micro-type unchanged |
+| P1-4 | No haptics | **OPEN** — zero `vibrate` calls in `src/` |
+| P1-5 | MobileHUD 60fps loop incl. paused | **OPEN** — rAF loop (`MobileHUD.tsx:115`) does not gate on `paused` |
+| P1-6 | Hybrid laptops flip to touch on first tap | **OPEN** — `hasTouchInput()` still `maxTouchPoints > 0 \|\| any-pointer: coarse` (`BattleScreen.tsx:56-60`) |
+| P1-7 | No reduced-motion handling in touch layer | **OPEN** — 0 `prefers-reduced-motion` rules in `touch-controls.css` |
+| P2-1 | Three generations of touch CSS | **OPEN, worse** — see N5 |
+| P2-2 | Editor discoverability/ergonomics | OPEN (unchanged) |
+| P2-5 | `user-scalable=no` lockout | OPEN (`index.html:5`); acceptable in battle, still applies to menus |
+
+### New findings (menus, measured this pass)
+
+#### N1 · P1 — Hero-select header/panel micro touch targets (all < 44px)
+
+Effective heights in the phone tier (`max-height:520px` landscape):
+
+| Control | Height | Rule |
+|---|---|---|
+| Stage panel back-link ("← Hunter") | ~17px | `.stage-back-link` padding 2px, 11px font |
+| Difficulty tabs (Easy/Normal/Hell) | ~18px | `.stage-diff-tab` padding 3px/4px, 9.5px |
+| Top-bar utility buttons (Controls/Reset/sound) | ~22–24px | `.spotlight-util-btn` padding 4px 8px, 10px |
+| Brand button (logo → title) | ~28px | `.spotlight-brand .brand-mark` 28px in tier |
+| Home button | ~29px | `.spotlight-home-btn` padding 6px 13px (no tier override) |
+| Mode dropdown button | 36px | `.spotlight-mode-select-btn` min-height 36px |
+| Start/CTA button | ~37px | `.spotlight-cta` padding 10px 20px, 11px |
+| Skill chips (ult) | 38px (42px) | `.spotlight-skill-chip` 38px in tier |
+| Pause button (battle, carried from P1-1) | 36px | `.mobile-pause` |
+
+The full-width chapter rail freed vertical space, so these can grow to 40–44px
+min-height (with inline-flex centering; visuals/padding can stay) without
+re-crowding the header or panel. **Effort: S (CSS-only batch).**
+
+#### N2 · P2 — Dossier skill text truncates on phones
+
+`.spotlight-skill-detail` is `white-space:nowrap; overflow:hidden;
+text-overflow:ellipsis` in the phone tier. Long skill descriptions clip to one
+line at ~430px column width. Prefer a 2-line clamp (`-webkit-line-clamp: 2`)
+— the tier now has vertical slack after the rail/full-width passes.
+
+#### N3 · P2 — Roster slot labels at 8px
+
+`.spotlight-slot-name` is 8px in the phone tier (58px-wide skewed slots).
+Bump to 9–10px; names are ≤5 chars and fit.
+
+#### N4 · P2 — Title & stage-loading screens lack safe-area padding
+
+`#menuScreen.spotlight-screen`, battle HUD, and the results action bar apply
+`env(safe-area-inset-*)`, but `.title-screen` (padding `clamp(14px,3.2vh,48px)
+clamp(20px,5.5vw,108px)`) and `.stage-loading-inner` do not. In fullscreen
+landscape the bottomline/edge chips can sit under the home-indicator/notch
+zones on Face-ID devices. Add `env()` to the existing clamp padding.
+
+#### N5 · P2 — Dead hybrid portrait CSS is now provably unreachable
+
+With `LandscapeGate` confirmed as landscape-only-by-design, the portrait
+blocks in `hybrid.css` (`@media(orientation:portrait)` move-pad/action-pad
+grids, ~48 lines) can never render — portrait battle is gated before play.
+Delete them in the P2-1 consolidation; keep the ≤500px-height landscape
+scale rules, which are live, and note the ≤360/≤300px blocks partially
+survive only via transform on the legacy pad classes (cluster system wins
+positioning).
+
+#### N6 · P2 — Download/update pill buttons at 32px
+
+`.dl-pill-action` / `.dl-pill-dismiss` are 32px min-height — below the 44px
+floor; fold into the N1 batch (they're the only way to dismiss/restart, so
+they must be easy targets).
+
+#### N7 · Info — wide-view HUD overlap to validate on device
+
+With the dynamic battle view, DOM HUD (`.mobile-stage-hud` top-center,
+≤620px landscape drops to `top:88px`) and in-canvas boss nameplate/announcements
+now share the top band on narrow phones (740px). Not confirmed as a defect from
+code alone — add to the device matrix below rather than changing blind.
+
+### Recommended fix order (refined)
+
+| Batch | Contents | Effort |
+|---|---|---|
+| A — menu micro-targets (CSS-only) | N1 + N6 min-heights 40–44px, N2 two-line clamp, N3 label bump, N4 env() padding on title/stage-loading | S |
+| B — input correctness | P0-1 pad-only joystick surface, P1-7 reduced-motion block, P1-4 haptics, P1-2 key-hints default by capability | S–M |
+| C — layout safety | P0-2 safe-area cluster frame + radius-aware clamps, P1-6 primary-pointer detection, P1-5 MobileHUD throttle/pause-idle | M |
+| D — cleanup | N5 delete dead hybrid portrait blocks; P0-3 gate honesty for narrow desktop windows (feature-detect CTA) | S |
+
+Device matrix additions: 915×412 + 932×430 dynamic-view battle (bars gone,
+HUD corners), chapter rail full-width sweep, mode dropdown one-thumb reach,
+victory at 740×360 (no scroll), N7 top-band overlap check.
+
+---
 ## 1. What already works well
 
 - **Real multitouch, low-latency input:** Pointer Events with `setPointerCapture`,
