@@ -202,8 +202,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
  * to the base sheet's ground baseline (art bottom 18–21px above the cell edge,
  * art centred) so a state swap never makes the hero hop.
  *
- * Lumi's rows: 0 hover + landing · 1 bow draw (C3 skid) · 2 hurt → low HP →
- * stunned · 3 death (slump → fall → down → spirit leaving).
+ * Lumi's rows, as authored: 0 jump (push-off → rise → apex → fall) · 1 knockback
+ * (she is knocked down) · 2 low HP / critical idle · 3 death, where she fades
+ * out and the spirit leaves.
  */
 export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> = {
   lumi: {
@@ -214,7 +215,7 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     columns: 4,
     rows: 4,
     cellSize: 512,
-    rowMap: { hurt: 2, lowHp: 2, death: 3, air: 0 },
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
 };
 

@@ -234,7 +234,7 @@ export interface StateAtlasDefinition {
   columns: number;
   rows: number;
   cellSize: number;
-  rowMap: { hurt: number; lowHp: number; death: number; air: number };
+  rowMap: { air: number; knock: number; lowHp: number; death: number };
 }
 
 export interface BackgroundDefinition {

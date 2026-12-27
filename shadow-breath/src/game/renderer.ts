@@ -1415,18 +1415,19 @@ function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enem
   ctx.restore();
 }
 
-export type HeroStateSlot = 'hurt' | 'lowHp' | 'death' | 'air';
+export type HeroStateSlot = 'air' | 'knock' | 'lowHp' | 'death';
 
 /** Death hold: how long the death row plays before the results screen covers
  *  the canvas. Kept in sync with `DEATH_ANIM_MS` in config. */
 const DEATH_FRAME_SECONDS = 0.25;
 
 /**
- * Picks a frame from the optional state sheet (reaction poses) instead of the
- * base atlas. Pure so the state machine can be tested without a canvas.
+ * Picks a frame from the optional state sheet instead of the base atlas. Pure,
+ * so the whole state machine is testable without a canvas.
  *
- * Priority: death → attack (never interrupt a swing: its telegraph is gameplay
- * information) → hurt flinch → low-HP idle → airborne.
+ * Row meanings are the artist's own: 0 jump · 1 knockback · 2 low HP / critical
+ * idle · 3 death. Priority: death → attack (never interrupt a swing: its
+ * telegraph is gameplay information) → knockback → jump → critical idle.
  */
 export function pickHeroState(
   player: {
@@ -1434,7 +1435,9 @@ export function pickHeroState(
     maxHp: number;
     inv: number;
     jump: number;
+    jumpVy: number;
     attacking: boolean;
+    moving: boolean;
     over: boolean;
     victory?: boolean;
     elapsed: number;
@@ -1447,15 +1450,23 @@ export function pickHeroState(
     return { slot: 'death', frame: Math.max(0, Math.min(3, Math.floor(overT / DEATH_FRAME_SECONDS))) };
   }
   if (player.attacking) return null;
-  // `inv` is the 0.72s i-frame window set by every hit; its first ~0.4s reads
-  // as the flinch, the tail reads as a normal hero again.
-  if (player.inv > 0.32) return { slot: 'hurt', frame: player.inv > 0.55 ? 0 : 1 };
-  if (player.maxHp > 0 && player.hp / player.maxHp < 0.3) {
-    // Frames 1–2 (hugging the bow, teary). Frame 3 is the stunned/KO pose and
-    // would read as a stun the sim is not actually applying.
+  // `inv` is the 0.72s i-frame window set by every hit: row 1 (knocked down)
+  // runs across its first 0.4s, then the hero reads as herself again.
+  if (player.inv > 0.32) {
+    // +1e-3 absorbs float error so 0.72-0.62 doesn't floor to the wrong frame.
+    const knockFrame = Math.floor((0.72 - player.inv) / 0.1 + 1e-3);
+    return { slot: 'knock', frame: Math.max(0, Math.min(3, knockFrame)) };
+  }
+  // Jump row plays as an arc: push-off → rise → apex → fall.
+  if (player.jump > 18) {
+    const frame = player.jumpVy > 180 ? 0 : player.jumpVy > 40 ? 1 : player.jumpVy > -40 ? 2 : 3;
+    return { slot: 'air', frame };
+  }
+  // Critical idle replaces the idle bob only while she is standing still; a
+  // moving hero still runs on the base row.
+  if (!player.moving && player.maxHp > 0 && player.hp / player.maxHp < 0.3) {
     return { slot: 'lowHp', frame: 1 + (Math.floor(player.elapsed * 1.2) % 2) };
   }
-  if (player.jump > 18) return { slot: 'air', frame: 2 };
   return null;
 }
 
@@ -1613,7 +1624,9 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
           maxHp: player.maxHp,
           inv: player.inv,
           jump: player.jump,
+          jumpVy: player.jumpVy,
           attacking: Boolean(player.attack),
+          moving: player.moving,
           over: state.over,
           victory: state.victory,
           elapsed: state.elapsed,

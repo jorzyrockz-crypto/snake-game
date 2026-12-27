@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4643a35",
+    "version": "#ee8a5d4",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Lumi state sheet: intake QC, game-scale…",
+    "title": "Lumi state sheet: hurt, low HP and death…",
     "highlights": [
+      "Lumi state sheet: hurt, low HP and death from a second atlas",
       "Lumi state sheet: intake QC, game-scale preview, integration plan",
       "Cap the canvas loop: 60fps default, 30fps battery mode, idle results screen",
-      "Unified settings: one gear + one dialog on every screen",
-      "Add promo art set: key art, banner, itch cover, seven hero cards"
+      "Unified settings: one gear + one dialog on every screen"
     ]
   },
   {

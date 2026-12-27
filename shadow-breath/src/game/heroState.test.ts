@@ -3,7 +3,17 @@ import { existsSync } from 'node:fs';
 import { pickHeroState } from './renderer';
 import { STATE_ATLASES, ATLASES, DEATH_ANIM_MS } from './config';
 
-const base = { hp: 100, maxHp: 100, inv: 0, jump: 0, attacking: false, over: false, elapsed: 0 };
+const base = {
+  hp: 100,
+  maxHp: 100,
+  inv: 0,
+  jump: 0,
+  jumpVy: 0,
+  attacking: false,
+  moving: false,
+  over: false,
+  elapsed: 0,
+};
 
 describe('hero state sheet selection', () => {
   it('plays the death row on defeat, one frame per quarter second', () => {
@@ -20,42 +30,54 @@ describe('hero state sheet selection', () => {
   });
 
   it('will not interrupt a swing — attack telegraphs are gameplay information', () => {
-    expect(pickHeroState({ ...base, attacking: true, inv: 0.7, over: false })).toBeNull();
+    expect(pickHeroState({ ...base, attacking: true, inv: 0.7 })).toBeNull();
+    expect(pickHeroState({ ...base, attacking: true, jump: 60, jumpVy: 200 })).toBeNull();
   });
 
-  it('flinches while the i-frame window is fresh, then returns to the base sheet', () => {
-    expect(pickHeroState({ ...base, inv: 0.7 })).toEqual({ slot: 'hurt', frame: 0 });
-    expect(pickHeroState({ ...base, inv: 0.4 })).toEqual({ slot: 'hurt', frame: 1 });
+  it('plays the knockback row across the fresh part of the i-frame window', () => {
+    expect(pickHeroState({ ...base, inv: 0.72 })).toEqual({ slot: 'knock', frame: 0 });
+    expect(pickHeroState({ ...base, inv: 0.62 })).toEqual({ slot: 'knock', frame: 1 });
+    expect(pickHeroState({ ...base, inv: 0.52 })).toEqual({ slot: 'knock', frame: 2 });
+    expect(pickHeroState({ ...base, inv: 0.42 })).toEqual({ slot: 'knock', frame: 3 });
     // Tailing i-frames read as a normal hero again.
     expect(pickHeroState({ ...base, inv: 0.2 })).toBeNull();
   });
 
-  it('substitutes the low-HP idle below 30% health', () => {
+  it('knockback outranks the jump row while airborne', () => {
+    expect(pickHeroState({ ...base, inv: 0.7, jump: 120, jumpVy: -200 })?.slot).toBe('knock');
+  });
+
+  it('plays the jump row as an arc: push-off, rise, apex, fall', () => {
+    expect(pickHeroState({ ...base, jump: 60, jumpVy: 300 })).toEqual({ slot: 'air', frame: 0 });
+    expect(pickHeroState({ ...base, jump: 120, jumpVy: 150 })).toEqual({ slot: 'air', frame: 1 });
+    expect(pickHeroState({ ...base, jump: 150, jumpVy: 0 })).toEqual({ slot: 'air', frame: 2 });
+    expect(pickHeroState({ ...base, jump: 80, jumpVy: -260 })).toEqual({ slot: 'air', frame: 3 });
+    // Grounded: no jump row.
+    expect(pickHeroState({ ...base, jump: 12 })).toBeNull();
+  });
+
+  it('substitutes the critical idle below 30% health while standing still', () => {
     const low = { ...base, hp: 29 };
     const first = pickHeroState(low);
     expect(first?.slot).toBe('lowHp');
     expect([1, 2]).toContain(first?.frame);
-    // Frame 3 is the stunned pose — never used for a plain low-HP idle.
     expect(pickHeroState({ ...low, elapsed: 1.0 })?.frame).toBe(2);
     expect(pickHeroState({ ...low, elapsed: 0.1 })?.frame).toBe(1);
+    // A moving low-HP hero still runs on the base row, and 30% is not yet critical.
+    expect(pickHeroState({ ...low, moving: true })).toBeNull();
     expect(pickHeroState({ ...base, hp: 30 })).toBeNull();
   });
 
-  it('uses the airborne pose off the ground', () => {
-    expect(pickHeroState({ ...base, jump: 40 })).toEqual({ slot: 'air', frame: 2 });
-    expect(pickHeroState({ ...base, jump: 12 })).toBeNull();
-  });
-
-  it('hurt outranks low HP so a killing blow still shows the flinch', () => {
-    expect(pickHeroState({ ...base, hp: 5, inv: 0.7 })?.slot).toBe('hurt');
+  it('hurt outranks the critical idle so a killing blow still shows the knockback', () => {
+    expect(pickHeroState({ ...base, hp: 5, inv: 0.7 })?.slot).toBe('knock');
   });
 });
 
 describe('state sheet wiring', () => {
-  it('registers Lumi only, and leaves the base row contract alone', () => {
+  it('registers Lumi only, with rows as the artist authored them', () => {
     expect(Object.keys(STATE_ATLASES)).toEqual(['lumi']);
     const meta = STATE_ATLASES.lumi!;
-    expect(meta.rowMap).toEqual({ hurt: 2, lowHp: 2, death: 3, air: 0 });
+    expect(meta.rowMap).toEqual({ air: 0, knock: 1, lowHp: 2, death: 3 });
     // The base sheet is untouched: still a 4×4 idle/run/attack/special atlas.
     expect(ATLASES.lumi.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
     expect(ATLASES.lumi.file).toBe('lumi-spirit-weaver-spritesheet-v2.webp');
