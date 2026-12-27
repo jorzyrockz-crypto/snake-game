@@ -280,6 +280,18 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // fall — the blade leaving his hand as the cape settles over him.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  yuki: {
+    asset: 'yukiStates',
+    file: 'yuki-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: kiting stance, hit and thrown, winded critical idle
+    // (then kneeling), and the fall — the katana coming to rest beside her.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {

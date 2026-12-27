@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { heroPoseOverride, pickHeroState } from './renderer';
-import { STATE_ATLASES, ATLASES, DEATH_ANIM_MS } from './config';
+import { STATE_ATLASES, ATLASES, CHARACTERS, DEATH_ANIM_MS } from './config';
 
 const base = {
   hp: 100,
@@ -107,9 +107,10 @@ describe('hero pose overrides', () => {
 
 describe('state sheet wiring', () => {
   it('registers a sheet for the drawn heroes and none for the rest', () => {
-    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren']);
-    // Heroes without art must stay absent so the renderer keeps the base sheet.
-    expect(STATE_ATLASES.yuki).toBeUndefined();
+    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren', 'yuki']);
+    // The roster is complete: every playable hero has reaction art, so a new
+    // hero id without a sheet is the only way this can regress.
+    expect(Object.keys(STATE_ATLASES).sort()).toEqual(Object.keys(CHARACTERS).sort());
   });
 
   it('keeps every state sheet well-formed and its base contract untouched', () => {

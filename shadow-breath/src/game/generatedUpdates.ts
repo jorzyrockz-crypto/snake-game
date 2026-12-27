@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#7d96c07",
+    "version": "#b258812",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Zeko state sheet: fifth hero, and the…",
+    "title": "Ren state sheet: sixth hero, one left",
     "highlights": [
+      "Ren state sheet: sixth hero, one left",
       "Zeko state sheet: fifth hero, and the critical-idle row earns its keep",
       "Theo state sheet: fourth hero, brace still wins",
-      "Vexa state sheet: third hero through the same two-minute path",
-      "Hana state sheet: added through the normalizer, one config entry"
+      "Vexa state sheet: third hero through the same two-minute path"
     ]
   },
   {

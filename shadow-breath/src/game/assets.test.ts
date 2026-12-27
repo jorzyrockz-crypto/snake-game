@@ -188,14 +188,19 @@ describe('state sheets load on demand, never with the block', () => {
     }
   });
 
-  it('loads the requested hero on demand and no-ops for heroes without a sheet', async () => {
+  it('loads the requested hero on demand and no-ops when no sheet is registered', async () => {
     const library = new AssetLibrary();
     expect(library.get('lumiStates')).toBeUndefined();
     await library.ensureHeroStateAtlas('lumi');
     expect(library.get('lumiStates')?.naturalWidth).toBe(2048);
-    // Heroes that have not been drawn yet resolve harmlessly.
-    const bare = Object.keys(STATE_ATLASES).length === 0 ? 'yuki' : 'yuki';
-    await expect(library.ensureHeroStateAtlas(bare as never)).resolves.toBeUndefined();
+
+    // One hero at a time, not the whole roster: asking for Lumi must not have
+    // warmed anybody else.
+    expect(library.get('yukiStates')).toBeUndefined();
+
+    // Every playable hero has art now, so the guard is reached through an id
+    // outside the roster — it must resolve harmlessly and load nothing.
+    await expect(library.ensureHeroStateAtlas('unreleased-hero' as never)).resolves.toBeUndefined();
     expect(library.get('yukiStates')).toBeUndefined();
   });
 });
