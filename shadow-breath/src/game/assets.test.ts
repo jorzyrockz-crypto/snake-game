@@ -196,3 +196,46 @@ describe('background download progress reporting', () => {
     expect(last.active).toBe(false);
   });
 });
+
+describe('per-file loading readout', () => {
+  it('ensureDecoded reports loading→done for every entry, cache hits included', async () => {
+    const library = new AssetLibrary();
+    const keyA = MINION_ATLASES.eclipseHerald.asset;
+    const keyB = MINION_ATLASES.bloodRiftReaver.asset;
+    const events: Array<[string, string, string]> = [];
+    const onEntry = (key: string, file: string, status: string) => {
+      events.push([key, file, status]);
+    };
+    const entries = [
+      { key: keyA, weight: 1 },
+      { key: keyB, weight: 1 },
+    ];
+
+    await library.ensureDecoded(entries, undefined, onEntry);
+    // Second pass: everything is already decoded in RAM — the readout must
+    // still list each file as loading→done so players see what's being read.
+    events.length = 0;
+    await library.ensureDecoded(entries, undefined, onEntry);
+
+    for (const key of [keyA, keyB]) {
+      expect(events.filter(([k]) => k === key).map(([, , s]) => s)).toEqual(['loading', 'done']);
+    }
+    expect(events.find(([k]) => k === keyA)?.[1]).toContain('.webp');
+  });
+
+  it('boot file handler reports every boot key; fileForKey resolves filenames', async () => {
+    const library = new AssetLibrary();
+    const done: string[] = [];
+    library.setBootFileHandler((key, _file, status) => {
+      if (status === 'done') done.push(key);
+    });
+
+    await library.loadBootAssets();
+
+    expect(library.getBootKeys().length).toBeGreaterThan(0);
+    for (const key of library.getBootKeys()) {
+      expect(done).toContain(key);
+      expect(library.fileForKey(key)).toContain('.webp');
+    }
+  });
+});

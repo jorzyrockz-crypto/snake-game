@@ -67,6 +67,11 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
 
 export type AssetProgressHandler = (loaded: number, total: number) => void;
 
+/** Per-file activity while assets load/decode — fires for cache hits too, so
+ *  loading screens can list every file being read even when it's instant. */
+export type AssetFileStatus = 'loading' | 'done';
+export type AssetFileHandler = (key: string, file: string, status: AssetFileStatus) => void;
+
 /** Background-download progress for the UI pill (preload waves + disk warms). */
 export interface DownloadProgress {
   /** True while a background preload / disk-warm job is running. */
@@ -151,6 +156,7 @@ export class AssetLibrary {
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
+  private bootFileHandler: AssetFileHandler | undefined;
   private bootLoadedCount = 0;
   readonly errors: string[] = [];
 
@@ -278,12 +284,29 @@ export class AssetLibrary {
     handler(this.bootLoadedCount, this.bootKeys.length);
   }
 
-  /** Load critical Tier 1 boot assets (the 6 hunter spritesheets — ~13 MB). */
+  /** Report per-file boot activity (reading/loaded) for the boot loading screen. */
+  setBootFileHandler(handler: AssetFileHandler | undefined): void {
+    this.bootFileHandler = handler;
+  }
+
+  /** Manifest filename for a key (falls back to the key itself). */
+  fileForKey(key: string): string {
+    return this.manifest.get(key)?.file ?? key;
+  }
+
+  /** Tier 1 boot asset keys, in load order (for the boot file readout). */
+  getBootKeys(): readonly string[] {
+    return this.bootKeys;
+  }
+
+  /** Load critical Tier 1 boot assets (the hunter spritesheets — ~13 MB). */
   loadBootAssets(): Promise<void> {
     if (!this.bootPromise) {
       this.bootPromise = Promise.all(
         this.bootKeys.map(async (key) => {
+          this.bootFileHandler?.(key, this.fileForKey(key), 'loading');
           await this.ensureLoaded(key);
+          this.bootFileHandler?.(key, this.fileForKey(key), 'done');
           this.bootLoadedCount += 1;
           this.progressHandler?.(this.bootLoadedCount, this.bootKeys.length);
         }),
@@ -474,6 +497,7 @@ export class AssetLibrary {
   async ensureDecoded(
     entries: Array<{ key: string; weight: number }>,
     onProgress?: (progress: number) => void,
+    onEntry?: AssetFileHandler,
   ): Promise<void> {
     const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
     if (total <= 0) {
@@ -482,6 +506,7 @@ export class AssetLibrary {
     }
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
+      onEntry?.(entry.key, this.fileForKey(entry.key), 'loading');
       // Retry once: a load that errors or times out (typical on a cold
       // mobile cache) must not strand the player with fallback slabs
       // for the whole chapter — a second attempt usually succeeds.
@@ -499,6 +524,7 @@ export class AssetLibrary {
           // Decode failures settle like load errors: never block the player.
         }
       }
+      onEntry?.(entry.key, this.fileForKey(entry.key), 'done');
       done += Math.max(0, entry.weight);
       onProgress?.(Math.min(100, (done / total) * 100));
     }));
