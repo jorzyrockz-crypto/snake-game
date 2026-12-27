@@ -18,6 +18,7 @@ interface GraphicsSettingsPanelProps {
 const PRESET_META: Readonly<Record<GraphicsPresetId, { label: string; accent: string }>> = {
   low: { label: 'Low', accent: '#94a3b8' },
   medium: { label: 'Medium', accent: '#7dd3fc' },
+  mobile: { label: 'Mobile', accent: '#34d399' },
   high: { label: 'High', accent: '#8de7ff' },
   ultra: { label: 'Ultra', accent: '#fde68a' },
 };

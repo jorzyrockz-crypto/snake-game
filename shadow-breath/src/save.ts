@@ -36,7 +36,8 @@ function freshDefaultGraphics(): GraphicsSettings {
   return applyGraphicsPreset(detectRecommendedGraphicsPreset());
 }
 
-const GFX_MIGRATION_KEY = 'shadowbreath-gfx-default-migrated';
+const GFX_MIGRATION_KEY_V1 = 'shadowbreath-gfx-default-migrated';
+const GFX_MIGRATION_KEY_V2 = 'shadowbreath-gfx-default-migrated-v2';
 
 export const DEFAULT_SAVE: SaveData = {
   version: 1,
@@ -86,14 +87,19 @@ export function loadSave(): SaveData {
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
     let graphics = sanitizeGraphicsSettings(raw.graphics, true);
-    // One-shot rescue for existing phone/tablet saves still carrying the
-    // untouched desktop 'high' default: adopt the recommended preset once.
-    // The marker makes it one-shot — a deliberate later 'high' pick sticks.
-    if (!localStorage.getItem(GFX_MIGRATION_KEY)) {
-      const migrated = migrateGraphicsForDevice(graphics, detectRecommendedGraphicsPreset());
+    // One-shot default rescues: wave 1 moves untouched desktop-'high' saves
+    // to the device recommendation; wave 2 moves pre-Mobile auto-'medium'
+    // saves to the dedicated Mobile preset. Markers make each wave stick —
+    // deliberate picks are never overridden afterwards.
+    if (!localStorage.getItem(GFX_MIGRATION_KEY_V2)) {
+      const migrated = migrateGraphicsForDevice(
+        graphics,
+        detectRecommendedGraphicsPreset(),
+        Boolean(localStorage.getItem(GFX_MIGRATION_KEY_V1)),
+      );
       if (migrated !== graphics) {
         graphics = migrated;
-        localStorage.setItem(GFX_MIGRATION_KEY, '1');
+        localStorage.setItem(GFX_MIGRATION_KEY_V2, '1');
       }
     }
     const chapterStars = sanitizeChapterStars(raw.chapterStars);

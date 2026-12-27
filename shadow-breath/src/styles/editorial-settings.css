@@ -1302,7 +1302,10 @@
 
 #app[data-gfx-preset="medium"] .title-modal-backdrop,
 #app[data-gfx-preset="medium"] #pauseOverlay.pause-editorial,
-#app[data-gfx-preset="medium"] .spotlight-controls-pop {
+#app[data-gfx-preset="medium"] .spotlight-controls-pop,
+#app[data-gfx-preset="mobile"] .title-modal-backdrop,
+#app[data-gfx-preset="mobile"] #pauseOverlay.pause-editorial,
+#app[data-gfx-preset="mobile"] .spotlight-controls-pop {
   backdrop-filter: blur(4px) !important;
   -webkit-backdrop-filter: blur(4px) !important;
 }

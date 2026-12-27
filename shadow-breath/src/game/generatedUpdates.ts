@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6143b4a",
+    "version": "#dabff8f",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Rebalance ult economy: per-hero bands, +50…",
+    "title": "Governor: recover render resolution after…",
     "highlights": [
+      "Governor: recover render resolution after sustained 60fps",
+      "Fix phone lag: device-default graphics, one-shot migration, ctx.filter gate, adaptive governor",
       "Rebalance ult economy: per-hero bands, +50 level grant, dash frames verified",
-      "Dojo duel decided: let the whole skill simulation finish behind the overlay",
-      "Dojo duel: ult charge and pet assists also reset on summon",
-      "Dojo duel: transparent emblems under fresh filenames (cache-proof) + winner skills keep animating full-speed"
+      "Dojo duel decided: let the whole skill simulation finish behind the overlay"
     ]
   },
   {

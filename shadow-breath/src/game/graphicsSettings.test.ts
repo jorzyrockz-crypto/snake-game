@@ -99,11 +99,32 @@ describe('device default migration & adaptive governor', () => {
     expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'high')).toBe(DEFAULT_GRAPHICS_SETTINGS);
   });
 
-  it('degrades only on sustained slow frames, never auto-recovers, caps at max', () => {
+  it('wave 2: auto-medium saves adopt the dedicated Mobile preset', () => {
+    const mobile = applyGraphicsPreset('mobile');
+    expect(mobile.preset).toBe('mobile');
+    expect(mobile.dprCap).toBe(2.0);
+    expect(mobile.renderScale).toBe(1.0);
+    expect(mobile.glowEnabled).toBe(false); // sharp without the CPU-rasterized effects
+    expect(detectMatchingPreset(GRAPHICS_PRESETS.mobile)).toBe('mobile');
+    const migrated = migrateGraphicsForDevice(applyGraphicsPreset('medium'), 'mobile');
+    expect(migrated.preset).toBe('mobile');
+    // Desktop recommendation leaves a deliberate Medium untouched...
+    const medium = applyGraphicsPreset('medium');
+    expect(migrateGraphicsForDevice(medium, 'high')).toBe(medium);
+    // ...and a deliberate 'high' (wave-1 marker present) is never re-migrated.
+    expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'mobile', true)).toBe(DEFAULT_GRAPHICS_SETTINGS);
+  });
+
+  it('degrades on sustained slow frames, recovers resolution after ~10s of 60fps, caps at max', () => {
     expect(nextDegradeLevel(0, 33, 91)).toBe(1);
     expect(nextDegradeLevel(0, 33, 90)).toBe(0);
     expect(nextDegradeLevel(1, 26, 500)).toBe(1);
-    expect(nextDegradeLevel(2, 16.7, 1000)).toBe(2);
+    // Resolution/ambient recover after long healthy stretches...
+    expect(nextDegradeLevel(3, 16.7, 601)).toBe(2);
+    expect(nextDegradeLevel(2, 16.7, 1000)).toBe(1);
+    expect(nextDegradeLevel(2, 16.7, 600)).toBe(2);
+    // ...but glow (level 1) never re-enables mid-stage.
+    expect(nextDegradeLevel(1, 16.7, 5000)).toBe(1);
     expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 40, 500)).toBe(MAX_DEGRADE_LEVEL);
   });
 });
