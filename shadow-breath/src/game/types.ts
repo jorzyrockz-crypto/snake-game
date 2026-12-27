@@ -197,6 +197,8 @@ export interface CharacterConfig {
 
 export interface SkillDefinition {
   name: string;
+  /** Player-facing one-liner shown in the hero-select dossier (text only). */
+  description: string;
   key: string;
   cooldown: number;
   castDuration: number;
@@ -717,4 +719,6 @@ export interface SaveData {
   touchLayout: TouchLayoutConfig;
   difficulty: DifficultyId;
   chapterStars: ChapterStarsMap;
+  /** Heroes whose update showcase has been viewed (badges clear on view). */
+  seenHeroUpdates: CharacterId[];
 }

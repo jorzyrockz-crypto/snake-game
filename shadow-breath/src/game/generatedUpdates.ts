@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c36d2c7",
+    "version": "#d2bb084",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Fix Controls popover column-wrap: nowrap so…",
+    "title": "Scale touch clusters by frame height on…",
     "highlights": [
+      "Scale touch clusters by frame height on short screens; gentler resize drags",
       "Fix Controls popover column-wrap: nowrap so the panel scrolls vertically instead of wrapping outside the box",
       "Combo presses survive the ult: re-anchor a deferred skill's deadline to the ult end",
-      "Fit menu Controls popover to mobile widths: revive 1-column keybind stack, pin width, allow flex shrink",
-      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume"
+      "Fit menu Controls popover to mobile widths: revive 1-column keybind stack, pin width, allow flex shrink"
     ]
   },
   {

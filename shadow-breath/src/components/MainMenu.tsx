@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
+import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
   type DifficultyId,
@@ -28,6 +28,7 @@ interface MainMenuProps {
   onEditTouchLayout: () => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
+  onMarkHeroUpdateSeen: (id: CharacterId) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
@@ -54,6 +55,9 @@ interface SkillPreviewItem {
   keyLabel: string;
   name: string;
   badge: string;
+  /** Player-facing description paragraph (dossier). */
+  description: string;
+  /** Compact meta line: numbers + bound key. */
   detail: string;
 }
 
@@ -70,12 +74,15 @@ interface AmbientDot {
 function PortraitSlot({
   character,
   selected,
+  isUpdated,
   assets,
   onSelect,
   onHover,
 }: {
   character: CharacterConfig;
   selected: boolean;
+  /** Hero has an unseen update entry — show the UPDATED ribbon. */
+  isUpdated?: boolean;
   assets: AssetLibrary;
   onSelect: (id: CharacterId) => void;
   onHover: () => void;
@@ -111,6 +118,7 @@ function PortraitSlot({
         <canvas ref={canvasRef} width={160} height={160} aria-hidden="true" />
         <span className="spotlight-slot-name">{character.name}</span>
       </span>
+      {isUpdated && <span className="spotlight-slot-updated">Updated</span>}
     </button>
   );
 }
@@ -215,6 +223,7 @@ export function MainMenu({
   onEditTouchLayout,
   onBackHome,
   onSelectChar,
+  onMarkHeroUpdateSeen,
   onSelectMode,
   onSelectDifficulty,
   onSelectChapter,
@@ -292,6 +301,23 @@ export function MainMenu({
     syncFs();
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
+
+  // Hero-update showcase: the first time a patched hero is selected, show
+  // its change callout for this viewing session and mark it seen (the
+  // roster ribbon clears; the callout stays via local state until the
+  // selected hero changes).
+  const [updateCalloutId, setUpdateCalloutId] = useState<string | null>(null);
+  const seenHeroUpdatesRef = useRef(save.seenHeroUpdates);
+  seenHeroUpdatesRef.current = save.seenHeroUpdates;
+  useEffect(() => {
+    const id = selectedChar.id;
+    if (HERO_UPDATES[id] && !seenHeroUpdatesRef.current.includes(id)) {
+      setUpdateCalloutId(id);
+      onMarkHeroUpdateSeen(id);
+    } else {
+      setUpdateCalloutId(null);
+    }
+  }, [selectedChar.id, onMarkHeroUpdateSeen]);
 
   // Reset highlighted skill, cancel any active preview cast, and prioritize
   // this hunter's real VFX sheets so clicking skills plays them instantly.
@@ -417,6 +443,7 @@ export function MainMenu({
         keyLabel: formatKeyLabel(kb.slash),
         name: BASIC_ATTACK_NAMES[selectedChar.id],
         badge: 'Basic',
+        description: BASIC_ATTACK_DESCRIPTIONS[selectedChar.id],
         detail: `Chain attack · ${selectedChar.damage} base power · ${selectedChar.range} reach.`,
       },
     ];
@@ -428,6 +455,7 @@ export function MainMenu({
         keyLabel: boundKey,
         name: def.name,
         badge: `${def.cooldown}s CD`,
+        description: def.description,
         detail: def.damage > 0
           ? `${def.damage} base power · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`
           : `Utility / defensive art · ${def.castDuration.toFixed(1)}s cast · press ${boundKey}.`,
@@ -438,7 +466,8 @@ export function MainMenu({
       keyLabel: formatKeyLabel(kb.ultimate),
       name: selectedChar.ultimate.replace(' (Shadow Burst)', ''),
       badge: 'Ultimate',
-      detail: selectedChar.skillDescription,
+      description: selectedChar.skillDescription,
+      detail: `Requires full Shadow Art · press ${formatKeyLabel(kb.ultimate)}.`,
     });
     return items;
   }, [selectedChar, save.keybindings]);
@@ -680,6 +709,16 @@ export function MainMenu({
             <h1 className="spotlight-name">{selectedChar.name}</h1>
             <span className="spotlight-class">{selectedChar.className}</span>
           </div>
+          {updateCalloutId === selectedChar.id && HERO_UPDATES[selectedChar.id] && (
+            <div className="spotlight-update-callout" role="note" aria-label={`${selectedChar.name} updated`}>
+              <span className="spotlight-update-tag">{HERO_UPDATES[selectedChar.id]!.tag}</span>
+              <ul className="spotlight-update-list">
+                {HERO_UPDATES[selectedChar.id]!.changes.map((change) => (
+                  <li key={change}>{change}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="spotlight-desc">{selectedChar.description}</p>
 
           <div className="spotlight-stats" aria-label="Hunter stats">
@@ -723,8 +762,11 @@ export function MainMenu({
             <div className="spotlight-skill-detail">
               <span className="spotlight-skill-badge">{activeSkill.badge}</span>
               <strong>{activeSkill.name}</strong>
-              {activeSkill.detail}
-              <span className="spotlight-skill-hint"> · Click icon to cast</span>
+              <p className="spotlight-skill-desc">{activeSkill.description}</p>
+              <span className="spotlight-skill-meta">
+                {activeSkill.detail}
+                <span className="spotlight-skill-hint"> · Click icon to cast</span>
+              </span>
             </div>
           </div>
         </div>
@@ -752,6 +794,7 @@ export function MainMenu({
               key={id}
               character={CHARACTERS[id]}
               selected={selectedChar.id === id}
+              isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
               assets={assets}
               onHover={() => audio.hover(0.1 + idx * 0.14)}
               onSelect={handleSelectHunter}
