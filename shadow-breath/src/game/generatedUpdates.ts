@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d03e97f",
+    "version": "#831689d",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Results screens: show the live hero too…",
+    "title": "Hero ages established from portraits (elves…",
     "highlights": [
+      "Hero ages established from portraits (elves Lumi 140 / Hana 110) + shown in dossier",
       "Results screens: show the live hero too (post-swap correctness)",
       "Dojo swap: touch controls follow the live hero (icons/layout update on swap)",
-      "Dojo hero picker: hero faces (bust portraits) instead of color dots",
-      "Dojo: swap your hero mid-session via picker (arena and spawns preserved)"
+      "Dojo hero picker: hero faces (bust portraits) instead of color dots"
     ]
   },
   {

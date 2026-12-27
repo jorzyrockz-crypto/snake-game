@@ -112,12 +112,43 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     dojoSpawnHero(state);
     const lumiClone = state.enemies.find((e) => e.heroId === 'lumi');
     expect(lumiClone).toBeDefined();
-    expect(lumiClone!.minionId).toBe('lanternKitsune'); // ranged: caster profile
+    expect(lumiClone!.minionId).toBeUndefined(); // v2: actual hero, no borrowed minion profile
     expect(lumiClone!.damage).toBe(20);
 
     const story = createGameState('zeko', 'story', 'normal', false, 1);
     dojoSpawnHero(story);
     expect(story.enemies.some((e) => e.heroId)).toBe(false);
+  });
+
+  it('hero clones fight with real basics: melee strikes and true projectiles hurt the player', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+
+    // Melee clone (Yuki) placed in striking distance lands real combo damage.
+    const melee = createGameState('lumi', 'training', 'normal', false, 1);
+    dojoSpawnHero(melee);
+    const yukiClone = melee.enemies.find((e) => e.heroId === 'yuki')!;
+    yukiClone.x = melee.player.x + 60;
+    yukiClone.lane = melee.player.lane;
+    const hpBefore = melee.player.hp;
+    step(melee, 2);
+    expect(melee.player.hp).toBeLessThan(hpBefore);
+
+    // Ranged clone (Lumi) looses a real Spirit Arrow that travels and hits.
+    const ranged = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoSpawnHero(ranged);
+    dojoSpawnHero(ranged);
+    dojoSpawnHero(ranged);
+    dojoSpawnHero(ranged); // yuki, ren, zeko, lumi
+    const lumiClone = ranged.enemies.find((e) => e.heroId === 'lumi')!;
+    ranged.enemies = [lumiClone];
+    lumiClone.x = ranged.player.x + 600;
+    lumiClone.lane = ranged.player.lane;
+    const hpBeforeArrow = ranged.player.hp;
+    step(ranged, 3);
+    expect(ranged.player.hp).toBeLessThan(hpBeforeArrow);
+    expect(ranged.effects.some((effect) => effect.kind === 'spiritArrow' && effect.hostile)).toBe(true);
   });
 
   it('Training Dojo swaps the player’s hero mid-session without leaving the arena', () => {

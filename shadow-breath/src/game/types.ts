@@ -252,6 +252,8 @@ export interface EffectAtlasDefinition {
 }
 
 export interface SkillEffect {
+  /** Clone-cast effect (Dojo PvP prep): aimed at the player instead of demons. */
+  hostile?: boolean;
   kind: SkillEffectKind;
   x: number;
   lane: number;
@@ -399,6 +401,13 @@ export interface EnemyStateData {
   minionId?: MinionId;
   /** Dojo PvP prep: this enemy is a summoned hero clone wearing this hero's sheet. */
   heroId?: CharacterId;
+  /** Clone AI: landed basic count (drives real combo damage formulas). */
+  heroCombo?: number;
+  cloneSkillCd?: number;
+  cloneDashTimer?: number;
+  cloneDashHitDone?: boolean;
+  cloneStrikeTimer?: number;
+  cloneStrikeAcc?: number;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
