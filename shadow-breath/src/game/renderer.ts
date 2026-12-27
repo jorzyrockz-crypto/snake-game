@@ -4163,7 +4163,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       ctx.translate(0, size * 0.45);
     }
     ctx.globalAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
-    ctx.filter = enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none';
+    ctx.filter = richEffectsEnabled ? (enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none') : 'none';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
@@ -5442,6 +5442,13 @@ function drawOffscreenEnemyIndicators(
   if (offRight > 0) drawPill('right', offRight);
 }
 
+/** Rich per-shape effects budget, mirrored from GraphicsSettings.glowEnabled
+ *  by drawGame. canvas2d shadow blur gets its own kill-switch patch in
+ *  drawGame, but ctx.filter (enemy hit-flash/freeze tint below) has no such
+ *  patch — several mobile browsers rasterize filtered draws on the CPU, so
+ *  the filter must be skipped outright when glow is off. */
+let richEffectsEnabled = true;
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -5453,6 +5460,7 @@ export function drawGame(
   activeViewWidth = Math.max(GAME_WIDTH, viewWidth);
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
   const disableGlow = !graphics.glowEnabled;
+  richEffectsEnabled = graphics.glowEnabled;
   let patchedShadow = false;
   if (disableGlow) {
     try {

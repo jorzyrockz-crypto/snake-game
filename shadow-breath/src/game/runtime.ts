@@ -1,7 +1,7 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
-import { DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings } from './graphicsSettings';
+import { DEFAULT_GRAPHICS_SETTINGS, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
@@ -56,6 +56,14 @@ export class GameRuntime {
   private readonly keyboard = new Set<string>();
   private keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
   private graphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
+  // Adaptive quality governor: starts at the player's settings and steps the
+  // expensive dials down (glow → render scale → ambient particles) only if
+  // the device demonstrably cannot hold frame rate. Session-only — never
+  // persisted — and reset on stage change / settings change.
+  private effectiveGraphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
+  private degradeLevel = 0;
+  private frameEmaMs = 16.7;
+  private framesSinceAdjust = 0;
   private listeningForKeybind = false;
   private readonly touch = new Map<number, DirectionAction>();
   private readonly input: InputState = { left: false, right: false, up: false, down: false };
@@ -177,8 +185,29 @@ export class GameRuntime {
     this.audio.click('toggle', 0.8);
   }
 
+  private refreshEffectiveGraphics(): void {
+    const g = this.graphics;
+    if (this.degradeLevel === 0) {
+      this.effectiveGraphics = g;
+      return;
+    }
+    this.effectiveGraphics = {
+      ...g,
+      glowEnabled: this.degradeLevel >= 1 ? false : g.glowEnabled,
+      renderScale: this.degradeLevel >= 2 ? Math.max(0.5, g.renderScale * 0.8) : g.renderScale,
+      ambientParticles: this.degradeLevel >= 3 ? 'off' : g.ambientParticles,
+    };
+  }
+
+  private resetDegrade(): void {
+    this.degradeLevel = 0;
+    this.framesSinceAdjust = 0;
+    this.refreshEffectiveGraphics();
+  }
+
   /** Move to the next stage after the results screen's Next Stage button. */
   advanceStage(pauseAfter = false): void {
+    this.resetDegrade();
     advanceStageState(this.state);
     this.syncBackdropParticles(true);
     this.state.paused = pauseAfter;
@@ -190,6 +219,7 @@ export class GameRuntime {
 
   /** Restart the current stage in place (results screen Replay / Retry). */
   restartStage(): void {
+    this.resetDegrade();
     restartStageState(this.state);
     this.syncBackdropParticles(true);
     this.resultSent = false;
@@ -446,6 +476,7 @@ export class GameRuntime {
 
   setGraphicsSettings(next: GraphicsSettings): void {
     this.graphics = next;
+    this.resetDegrade();
     if (!next.showFps) {
       this.fpsFrames = 0;
       this.fpsWindowStart = 0;
@@ -457,15 +488,15 @@ export class GameRuntime {
 
   private syncCanvasResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, this.graphics.dprCap);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
     const cssW = Math.max(1, rect.width || GAME_WIDTH);
     const cssH = Math.max(1, rect.height || GAME_HEIGHT);
     const aspect = cssW / cssH;
 
     // Match backing bitmap to true viewport aspect ratio (fills 100vw × 100dvh on
     // tablets & wide phones without black bars, clamped cleanly for GPU headroom).
-    let targetW = Math.round(cssW * dpr * this.graphics.renderScale);
-    let targetH = Math.round(cssH * dpr * this.graphics.renderScale);
+    let targetW = Math.round(cssW * dpr * this.effectiveGraphics.renderScale);
+    let targetH = Math.round(cssH * dpr * this.effectiveGraphics.renderScale);
     const maxW = 2560;
     const maxH = 1600;
     if (targetW > maxW) {
@@ -559,7 +590,7 @@ export class GameRuntime {
         this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
         const savedShake = this.state.shake;
         this.state.shake = 0;
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
         this.state.shake = savedShake;
       }
       // Stage-clear pauses the sim from inside updateGame(); this paused loop
@@ -574,11 +605,25 @@ export class GameRuntime {
     }
 
     this.pausedDrawnKey = '';
+    const rawFrameMs = this.lastTime ? timestamp - this.lastTime : 16.7;
     const dt = this.lastTime ? Math.min(0.033, (timestamp - this.lastTime) / 1000) : 0;
     this.lastTime = timestamp;
+    // Governor: track smoothed RAW frame time (delta clamped at 50ms so tab
+    // refocus / GC hitches can't trigger a false degrade), step down only on
+    // sustained slowness. Runs before the sim so syncCanvasResolution and the
+    // draw below already see the reduced settings this very frame.
+    this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
+    const nextLevel = nextDegradeLevel(this.degradeLevel, this.frameEmaMs, this.framesSinceAdjust);
+    if (nextLevel !== this.degradeLevel) {
+      this.degradeLevel = nextLevel;
+      this.framesSinceAdjust = 0;
+      this.refreshEffectiveGraphics();
+    } else {
+      this.framesSinceAdjust += 1;
+    }
     if (!this.state.over) {
       updateGame(this.state, dt, this.input);
-      if (this.graphics.ambientParticles !== 'off') {
+      if (this.effectiveGraphics.ambientParticles !== 'off') {
         this.syncBackdropParticles(false);
         this.backdropParticles.update(dt);
       }
@@ -602,7 +647,7 @@ export class GameRuntime {
       );
     }
     this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
-    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
+    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
 
     if (this.graphics.showFps && this.callbacks.onFps) {
       if (this.fpsWindowStart === 0) this.fpsWindowStart = timestamp;

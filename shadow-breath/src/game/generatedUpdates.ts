@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#80a7783",
+    "version": "#6143b4a",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo duel decided: let the whole skill…",
+    "title": "Rebalance ult economy: per-hero bands, +50…",
     "highlights": [
+      "Rebalance ult economy: per-hero bands, +50 level grant, dash frames verified",
       "Dojo duel decided: let the whole skill simulation finish behind the overlay",
       "Dojo duel: ult charge and pet assists also reset on summon",
-      "Dojo duel: transparent emblems under fresh filenames (cache-proof) + winner skills keep animating full-speed",
-      "Dojo duel staging moved to the full roamable world-bounds extremes"
+      "Dojo duel: transparent emblems under fresh filenames (cache-proof) + winner skills keep animating full-speed"
     ]
   },
   {

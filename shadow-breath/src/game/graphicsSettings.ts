@@ -190,6 +190,48 @@ export function sanitizeGraphicsSettings(
   };
 }
 
+/** True when a settings object matches the historical desktop-first default
+ *  on every field except showFps — i.e. the player has never touched graphics
+ *  settings, so a phone is still rendering at desktop 'high' quality. */
+export function isUntouchedDefaultGraphics(settings: GraphicsSettings): boolean {
+  const d = DEFAULT_GRAPHICS_SETTINGS;
+  return (
+    settings.renderScale === d.renderScale &&
+    settings.dprCap === d.dprCap &&
+    settings.ambientParticles === d.ambientParticles &&
+    settings.glowEnabled === d.glowEnabled &&
+    settings.shakeIntensity === d.shakeIntensity &&
+    settings.combatVfx === d.combatVfx &&
+    settings.damageNumbers === d.damageNumbers
+  );
+}
+
+/** One-shot default migration for phones/tablets still carrying the untouched
+ *  'high' default: adopt the device-recommended preset (preserving an enabled
+ *  FPS counter). Callers persist a marker so a deliberate later 'high' pick
+ *  is never overridden again. Returns the SAME object when nothing applies. */
+export function migrateGraphicsForDevice(
+  settings: GraphicsSettings,
+  recommended: GraphicsPresetId,
+): GraphicsSettings {
+  if (recommended === 'high' || !isUntouchedDefaultGraphics(settings)) return settings;
+  return applyGraphicsPreset(recommended, settings.showFps);
+}
+
+/** Adaptive-quality governor ceiling. Levels: 0 = player settings →
+ *  1 = glow off (kills the canvas shadow-blur pass + ctx.filter) →
+ *  2 = + renderScale ×0.8 → 3 = + ambient particles off. */
+export const MAX_DEGRADE_LEVEL = 3;
+
+/** Governor step: degrade one level when the smoothed frame time has stayed
+ *  above ~26ms (≈38fps) for 90+ frames. Deliberately degrade-only within a
+ *  stage (the runtime resets on stage change) so quality never oscillates
+ *  mid-fight the way a recover-and-retry loop would. */
+export function nextDegradeLevel(level: number, emaFrameMs: number, framesSinceAdjust: number): number {
+  if (emaFrameMs > 26 && framesSinceAdjust > 90) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
+  return level;
+}
+
 export function ambientParticleDensity(mode: AmbientParticlesMode): number {
   if (mode === 'off') return 0;
   if (mode === 'low') return 0.45;
