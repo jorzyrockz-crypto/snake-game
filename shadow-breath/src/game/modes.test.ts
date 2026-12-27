@@ -374,10 +374,12 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       clone.cloneHexStacks = 2;
       st.player.cloneHexStacks = 2;
       st.player.cloneHexTimer = 4;
+      st.player.webSnareTimer = 2; // clone chill/root/snare debuffs share the Ward cleanse
       expect(startSkill(st, 'faerieWard')).toBe(true);
       step(st, 1.2);
       expect(st.player.cloneHexStacks ?? 0).toBe(0);
       expect(clone.cloneHexStacks ?? 0).toBe(0);
+      expect(st.player.webSnareTimer ?? 0).toBe(0);
     }
     // Hana Thousand-Petal Eclipse (94) + self-heal.
     {

@@ -2596,7 +2596,8 @@ function updateSkills(state: GameState, dt: number): void {
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
         // The fairy-elf's sanctuary purifies: casting Faerie Ward shakes off a
-        // Vexa clone's Hex brand (and drains the stacks she banked for Eclipse).
+        // Vexa clone's Hex brand (draining the stacks she banked for Eclipse)
+        // and shrugs off clone snares/roots/chills/webbing alike.
         if ((state.player.cloneHexStacks ?? 0) > 0) {
           state.player.cloneHexStacks = 0;
           state.player.cloneHexTimer = 0;
@@ -2608,6 +2609,11 @@ function updateSkills(state: GameState, dt: number): void {
           });
           floatText(state, effect.x, groundY(effect.lane) - 185, 'Hex cleansed!', '#a7f3d0');
           burst(state, effect.x, groundY(effect.lane) - 80, '#c084fc', 14, 170);
+        }
+        if ((state.player.webSnareTimer ?? 0) > 0) {
+          state.player.webSnareTimer = 0;
+          floatText(state, effect.x, groundY(effect.lane) - 185, 'Snare cleansed!', '#a7f3d0');
+          burst(state, effect.x, groundY(effect.lane) - 80, '#f5d0fe', 12, 160);
         }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
