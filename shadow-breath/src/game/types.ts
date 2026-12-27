@@ -636,6 +636,9 @@ export interface GameState {
   hitStop: number;
   /** Horizontal side-scrolling camera offset in world units (`0` centers the [0, GAME_WIDTH] boss arena). */
   cameraX?: number;
+  /** Visible world width in units (960 at 16:9, wider on ultrawide/tall
+   *  screens); written by the runtime every frame. Absent = GAME_WIDTH. */
+  viewWidth?: number;
   banner: string;
   bannerSub: string;
   bannerTime: number;

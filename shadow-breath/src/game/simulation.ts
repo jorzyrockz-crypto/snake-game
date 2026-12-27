@@ -32,8 +32,7 @@ import {
   SPIRIT_THREAD,
   DOJO_HERO_DIFFICULTY,
   DOJO_COUNTDOWN_TIME,
-  DOJO_DUEL_LEFT_X,
-  DOJO_DUEL_RIGHT_X,
+  DOJO_DUEL_EDGE_INSET,
   DOJO_FIGHT_FLASH_TIME,
   dojoCountdownPhase,
   CLONE_ULT_CD,
@@ -5510,12 +5509,21 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.cloneShield = 0;
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
-  // Duel staging (Street Fighter style): both fighters reset to opposite ends
-  // of the 960 core arena, facing each other in the player's lane, frozen
-  // until the ROUND 1 → 3 → 2 → 1 count-in releases (see updateGame).
-  const playerOnLeft = state.player.x < GAME_WIDTH / 2;
+  // Duel staging (Street Fighter style): both fighters reset to opposite
+  // SCREEN edges — as far apart as the current view allows (world center ±
+  // viewWidth/2, inset so sprites/plates stay on screen, clamped to the
+  // active world bounds; the count-in camera frames their midpoint) —
+  // facing each other in the player's lane, frozen until the ROUND 1 →
+  // 3 → 2 → 1 count-in releases (see updateGame).
+  const bounds = worldBoundsX(state);
+  const centerX = (bounds.min + bounds.max) / 2;
+  const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
+  const halfSpan = Math.min(viewW / 2, (bounds.max - bounds.min) / 2) - DOJO_DUEL_EDGE_INSET;
+  const leftSpotX = clamp(centerX - halfSpan, bounds.min + 60, bounds.max - 60);
+  const rightSpotX = clamp(centerX + halfSpan, bounds.min + 60, bounds.max - 60);
+  const playerOnLeft = state.player.x < centerX;
   const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
-  state.player.x = playerOnLeft ? DOJO_DUEL_LEFT_X : DOJO_DUEL_RIGHT_X;
+  state.player.x = playerOnLeft ? leftSpotX : rightSpotX;
   state.player.facing = playerOnLeft ? 1 : -1;
   state.player.attack = null;
   state.player.queued = false;
@@ -5528,7 +5536,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
     state.pet.x = state.player.x + petOffsetX;
     state.pet.lane = state.player.lane;
   }
-  clone.x = playerOnLeft ? DOJO_DUEL_RIGHT_X : DOJO_DUEL_LEFT_X;
+  clone.x = playerOnLeft ? rightSpotX : leftSpotX;
   clone.lane = state.player.lane;
   // (enemy facing is derived from relative position — spots alone stage them)
   state.dojoCountdown = DOJO_COUNTDOWN_TIME;

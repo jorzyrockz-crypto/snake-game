@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_LEFT_X, DOJO_DUEL_RIGHT_X, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
+import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, GAME_WIDTH, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, dojoCountdownPhase } from './config';
 import {
   createGameState,
   damageEnemy,
@@ -739,16 +739,17 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(state.victory).toBe(false);
   });
 
-  it('Dojo hero duel staging: fighters reset to opposite ends of the arena', () => {
+  it('Dojo hero duel staging: fighters reset to opposite SCREEN edges, as far apart as the view allows', () => {
+    // Default 960 view: world center 480 ± (480 - inset) = 80 / 880.
     const left = createGameState('zeko', 'training', 'normal', false, 1);
     dojoClearArena(left);
     left.player.x = 300; left.player.lane = 2; left.player.facing = -1;
     // note: no countdown cancel here — staging is part of the summon itself
     dojoSummonHero(left, 'lumi');
     const lumiClone = left.enemies.find((e) => e.heroId === 'lumi')!;
-    expect(left.player.x).toBe(DOJO_DUEL_LEFT_X);
+    expect(left.player.x).toBe(DOJO_DUEL_EDGE_INSET);
     expect(left.player.facing).toBe(1);
-    expect(lumiClone.x).toBe(DOJO_DUEL_RIGHT_X);
+    expect(lumiClone.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
     expect(lumiClone.lane).toBe(2);
     expect(left.dojoCountdown).toBe(DOJO_COUNTDOWN_TIME);
 
@@ -757,10 +758,21 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     right.player.x = 700; right.player.lane = 0;
     dojoSummonHero(right, 'ren');
     const renClone = right.enemies.find((e) => e.heroId === 'ren')!;
-    expect(right.player.x).toBe(DOJO_DUEL_RIGHT_X);
+    expect(right.player.x).toBe(GAME_WIDTH - DOJO_DUEL_EDGE_INSET);
     expect(right.player.facing).toBe(-1);
-    expect(renClone.x).toBe(DOJO_DUEL_LEFT_X);
+    expect(renClone.x).toBe(DOJO_DUEL_EDGE_INSET);
     expect(renClone.lane).toBe(0);
+
+    // Ultrawide 1440 view: edges move out into the side pads — 480 ± (720 - 80).
+    const wide = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(wide);
+    wide.player.x = 300; wide.player.lane = 1;
+    wide.viewWidth = 1440;
+    dojoSummonHero(wide, 'yuki');
+    const yukiClone = wide.enemies.find((e) => e.heroId === 'yuki')!;
+    expect(wide.player.x).toBe(-160);
+    expect(yukiClone.x).toBe(1120);
+    expect(yukiClone.x - wide.player.x).toBe(1280);
   });
 
   it('Dojo count-in freezes both fighters, then FIGHT! releases play', () => {

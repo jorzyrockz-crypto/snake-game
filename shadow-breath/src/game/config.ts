@@ -864,14 +864,15 @@ export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
 
 /**
  * Dojo hero-duel intro (Street Fighter style): summoning a hero opponent
- * stages both fighters at opposite ends of the 960 core arena, frozen through
+ * stages both fighters at opposite screen edges, frozen through
  * ROUND 1 → 3 → 2 → 1, then FIGHT! flashes as control returns.
  */
 export const DOJO_COUNTDOWN_TIME = 2.8;
 export const DOJO_FIGHT_FLASH_TIME = 0.6;
-/** Duel staging spots inside the 960 core arena (inset from each edge). */
-export const DOJO_DUEL_LEFT_X = 150;
-export const DOJO_DUEL_RIGHT_X = GAME_WIDTH - 150;
+/** Duel staging inset from the visible screen edges (world center ±
+ *  viewWidth/2), so sprites and the enemy hero plate stay fully on screen
+ *  while the fighters stand as far apart as the current view allows. */
+export const DOJO_DUEL_EDGE_INSET = 80;
 /** Seconds for a Dojo hero clone to charge its ultimate — every tier
  *  (scaled by skillCdMult, which is 1 at all tiers). Shared by the clone
  *  AI (simulation) and the enemy hero plate's ULT bar (renderer). */
