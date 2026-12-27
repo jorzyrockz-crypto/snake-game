@@ -701,6 +701,59 @@
   display: none;
 }
 
+.spotlight-update-stack-wrap {
+  position: relative;
+}
+
+/* Prev/next chevrons for the stack — desktop (fine pointer) only: touch
+   users swipe the stack directly. Shown at the card edges, dimmed out at
+   the ends of the stack via :disabled. */
+.spotlight-update-chevron {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .spotlight-update-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(10, 16, 28, 0.74);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    color: #e2e8f0;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+  }
+
+  .spotlight-update-chevron.is-prev {
+    left: -5px;
+  }
+
+  .spotlight-update-chevron.is-next {
+    right: -5px;
+  }
+
+  .spotlight-update-chevron:hover:not(:disabled),
+  .spotlight-update-chevron:focus-visible:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .spotlight-update-chevron:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
 .spotlight-update-change-card {
   flex: 0 0 82%;
   scroll-snap-align: start;

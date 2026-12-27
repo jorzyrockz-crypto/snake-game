@@ -241,12 +241,14 @@ export function MainMenu({
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
+  const updateStackRef = useRef<HTMLDivElement>(null);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
   const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
   const [showHeroUpdates, setShowHeroUpdates] = useState(false);
+  const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
@@ -293,6 +295,28 @@ export function MainMenu({
     setSelectingStage(false);
   };
 
+  // Desktop chevrons for the Hero Updates horizontal stack: scroll by one
+  // card, and keep updateCardIndex (hence chevron disabled states) in sync
+  // with touch/trackpad scrolling via onScroll.
+  const handleUpdateStackScroll = () => {
+    const el = updateStackRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = first ? first.offsetWidth + 8 : el.clientWidth;
+    const total = selectedHeroUpdate?.changes.length ?? 1;
+    const idx = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / step)));
+    if (idx !== updateCardIndex) setUpdateCardIndex(idx);
+  };
+
+  const scrollUpdateStack = (dir: number) => {
+    const el = updateStackRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = first ? first.offsetWidth + 8 : el.clientWidth;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: dir * step, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+
   const handlePrimaryCta = () => {
     if (save.mode === 'story' && !selectingStage) {
       audio.click('toggle', 0.65);
@@ -327,6 +351,11 @@ export function MainMenu({
     // callout manually, and it must survive this effect. Stale ids simply
     // fail the render-time match against the selected hero.
   }, [selectedChar.id, onMarkHeroUpdateSeen]);
+
+  // Fresh hero = fresh stack position for the Hero Updates card.
+  useEffect(() => {
+    setUpdateCardIndex(0);
+  }, [selectedChar.id]);
 
   // Reset highlighted skill, cancel any active preview cast, and prioritize
   // this hunter's real VFX sheets so clicking skills plays them instantly.
@@ -811,6 +840,7 @@ export function MainMenu({
                 title="Hero updates"
                 onClick={() => {
                   setShowControls(false);
+                  if (!showHeroUpdates) setUpdateCardIndex(0);
                   setShowHeroUpdates((v) => !v);
                 }}
               >
@@ -841,7 +871,25 @@ export function MainMenu({
                 </button>
               </div>
               {selectedHeroUpdate ? (
-                <div className="spotlight-update-stack" aria-label={`${selectedChar.name} update changes`}>
+                <div className="spotlight-update-stack-wrap">
+                  {selectedHeroUpdate.changes.length > 1 && (
+                    <button
+                      type="button"
+                      className="spotlight-update-chevron is-prev"
+                      data-sfx="toggle"
+                      aria-label="Previous update"
+                      disabled={updateCardIndex <= 0}
+                      onClick={() => scrollUpdateStack(-1)}
+                    >
+                      <span aria-hidden="true">‹</span>
+                    </button>
+                  )}
+                  <div
+                    className="spotlight-update-stack"
+                    ref={updateStackRef}
+                    onScroll={handleUpdateStackScroll}
+                    aria-label={`${selectedChar.name} update changes`}
+                  >
                   {selectedHeroUpdate.changes.map((change, idx) => (
                     <button
                       key={change}
@@ -859,6 +907,19 @@ export function MainMenu({
                       <span className="spotlight-update-change-text">{change}</span>
                     </button>
                   ))}
+                  </div>
+                  {selectedHeroUpdate.changes.length > 1 && (
+                    <button
+                      type="button"
+                      className="spotlight-update-chevron is-next"
+                      data-sfx="toggle"
+                      aria-label="Next update"
+                      disabled={updateCardIndex >= selectedHeroUpdate.changes.length - 1}
+                      onClick={() => scrollUpdateStack(1)}
+                    >
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <p className="spotlight-updates-empty">
