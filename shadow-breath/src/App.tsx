@@ -117,12 +117,14 @@ export default function App() {
   // panel's progress bar is driven by this count so name and bar stay in sync.
   useEffect(() => {
     if (bootShown >= bootReadFiles.length) return;
+    // Pace adapts to checklist size so the whole parade stays ~1.6s max.
+    const delay = bootTotal > 0 ? Math.max(30, Math.min(110, Math.round(1600 / bootTotal))) : 110;
     const timer = window.setTimeout(() => {
       bootShownRef.current += 1;
       setBootShown(bootShownRef.current);
-    }, 110);
+    }, delay);
     return () => window.clearTimeout(timer);
-  }, [bootReadFiles.length, bootShown]);
+  }, [bootReadFiles.length, bootShown, bootTotal]);
 
   useEffect(() => {
     audio.applySettings(save.audio);

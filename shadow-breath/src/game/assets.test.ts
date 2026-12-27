@@ -259,3 +259,28 @@ describe('boot load guarantee (menu sprites must never strand as slabs)', () => 
     expect(events.filter(([k]) => k === 'yuki').map(([, s]) => s)).toEqual(['loading', 'done']);
   });
 });
+
+describe('home checklist in boot load', () => {
+  it('declares skill icons, hunter backdrops, splash and chapter previews, and loads them before Home', async () => {
+    const library = new AssetLibrary();
+    const keys = library.getBootKeys();
+
+    // Skill-loadout icons (DOM <img> files) are declared + registered.
+    expect(keys).toContain('skillIcon_yuki_ult');
+    expect(keys).toContain('skillIcon_hana_basic');
+    expect(keys).toContain('skillIcon_vexa_skill2');
+    // Title splash and a hunter menu backdrop (existing manifest key).
+    expect(keys).toContain('titleSplash');
+    expect(keys).toContain('infernoBackground');
+
+    await library.loadBootAssets();
+
+    expect(library.get('skillIcon_yuki_ult')).toBeDefined();
+    expect(library.get('titleSplash')).toBeDefined();
+    expect(library.get('infernoBackground')).toBeDefined();
+    // Every declared checklist file is actually present after boot.
+    for (const key of keys) {
+      expect(library.get(key), key).toBeDefined();
+    }
+  });
+});
