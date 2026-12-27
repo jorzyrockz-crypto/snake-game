@@ -999,10 +999,18 @@ function releaseChainSpark(state: GameState, excludedIds: number[] = []): void {
   floatText(state, target.x, groundY(target.lane) - 100, 'Chain Spark!', '#a5f3fc');
 }
 
-function gainZekoMomentum(state: GameState, kind: 'light' | 'heavy', excludedIds: number[] = []): void {
+/** Skill hits feed momentum too (once per skill effect): successful casts
+ * keep Zeko's speed/tempo rolling between basic swings. Basics remain the
+ * only source of the chain-spark counter in gainZekoMomentum below. */
+function gainSkillMomentum(state: GameState): void {
   const player = state.player;
   player.momentum = Math.min(MOMENTUM_CAP, player.momentum + 1);
   player.momentumTimer = MOMENTUM_TIMEOUT;
+}
+
+function gainZekoMomentum(state: GameState, kind: 'light' | 'heavy', excludedIds: number[] = []): void {
+  const player = state.player;
+  gainSkillMomentum(state);
   if (kind !== 'light') return;
   player.basicAttackCount += 1;
   if (player.momentum === MOMENTUM_CAP && player.basicAttackCount % 3 === 0) releaseChainSpark(state, excludedIds);
@@ -1775,6 +1783,10 @@ function updateSkills(state: GameState, dt: number): void {
           const hadStatic = staticStackCount(enemy) > 0;
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, ZEKO_SKILLS.voltDash.damage, effect.facing, false, 12);
+          if (!effect.momentumGranted) {
+            effect.momentumGranted = true;
+            gainSkillMomentum(state);
+          }
           if (!enemy.dead) applyStatic(state, enemy, 2);
           if (hadStatic && !effect.hit) {
             effect.hit = true;
@@ -1798,6 +1810,10 @@ function updateSkills(state: GameState, dt: number): void {
             if (distance < 165) {
               const direction = Math.sign(enemy.x - effect.x) || effect.facing;
               damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
+              if (!effect.momentumGranted) {
+                effect.momentumGranted = true;
+                gainSkillMomentum(state);
+              }
               if (!enemy.dead) {
                 applyStatic(state, enemy, 1);
                 if (enemy.kind !== 'boss' && enemy.kind !== 'armored') {
@@ -2005,6 +2021,10 @@ function updateSkills(state: GameState, dt: number): void {
           const direction = Math.sign(target.x - effect.x) || effect.facing;
           effect.hits.push(target.id);
           damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, 8);
+          if (!effect.momentumGranted) {
+            effect.momentumGranted = true;
+            gainSkillMomentum(state);
+          }
           if (!target.dead) {
             applyStatic(state, target, 1);
             target.slow = Math.max(target.slow, 2.5);

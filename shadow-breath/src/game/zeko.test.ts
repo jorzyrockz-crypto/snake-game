@@ -194,6 +194,34 @@ describe('Zeko lightning skill kit', () => {
     expect(backward!.x).toBeLessThan(state.player.x);
   });
 
+  it('feeds momentum when skills hit, but not on a whiff', () => {
+    const dashState = setup();
+    addEnemy(dashState);
+    expect(startSkill(dashState, 'voltDash')).toBe(true);
+    step(dashState, 0.8);
+    expect(dashState.player.momentum).toBe(1);
+    expect(dashState.player.momentumTimer).toBeGreaterThan(0);
+
+    const spinState = setup();
+    addEnemy(spinState);
+    expect(startSkill(spinState, 'stormbellSpin')).toBe(true);
+    step(spinState, 0.35);
+    expect(spinState.player.momentum).toBe(1);
+
+    const barrageState = setup();
+    addEnemy(barrageState, 1000, 400);
+    addEnemy(barrageState, 1000, 180);
+    expect(startSkill(barrageState, 'cracklingBarrage')).toBe(true);
+    step(barrageState, 0.8);
+    // Each arc's first strike grants a stack: both sides connected.
+    expect(barrageState.player.momentum).toBeGreaterThanOrEqual(2);
+
+    const whiffState = setup();
+    expect(startSkill(whiffState, 'cracklingBarrage')).toBe(true);
+    step(whiffState, 1.0);
+    expect(whiffState.player.momentum).toBe(0);
+  });
+
   it('detonates Static with a heavy finisher, stuns, and arcs to only two nearby enemies', () => {
     const state = setup();
     const source = addEnemy(state, 1000, 400);

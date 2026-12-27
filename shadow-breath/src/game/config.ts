@@ -762,6 +762,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
       'Tempest Fang Overdrive: boss stun corrected to 0.6s',
       'Skills and ultimate now buffer mid-swing instead of being discarded',
       'Crackling Barrage now arcs in both directions, striking demons behind Zeko too',
+      'Skill hits now feed Momentum, keeping Zeko’s speed up between basic attacks',
     ],
   },
 };
