@@ -530,7 +530,7 @@ export function BattleScreen({
         )}
         <TouchControls
           key={`battle-touch-controls-${touchLayoutVersion}`}
-          char={char}
+          char={snapshot.char}
           active={showTouchOverlay}
           paused={paused}
           keybindings={keybindings}
