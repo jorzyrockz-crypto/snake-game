@@ -1012,6 +1012,97 @@
   .vres-cta { padding: 8px 22px; }
 }
 
+/* Landscape phones: NO-SCROLL victory layout. Header collapses to one grid
+   row (emblem | kicker/title/subtitle | stars), body keeps all three columns
+   with the chart tucked inside Stats, and actions pin to a fixed bottom bar.
+   Everything fits a ~360px-tall phone screen; overflow-y remains as backup. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 980px) {
+  .vres-scroll { padding: 6px 16px 82px; }
+  .vres-stage { gap: 8px; }
+  .vres-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+    text-align: left;
+  }
+  .vres-emblem { grid-row: 1 / span 3; width: 88px; margin-bottom: 0; }
+  .vres-kicker { grid-column: 2; grid-row: 1; }
+  .vres-title { grid-column: 2; grid-row: 2; font-size: clamp(24px, 6vh, 34px); margin: 0; }
+  .vres-subtitle { grid-column: 2; grid-row: 3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vres-stars-hero { grid-column: 3; grid-row: 1 / span 3; margin: 0; }
+  .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
+  .vres-body,
+  .vres-body.no-rewards {
+    grid-template-columns: 176px minmax(0, 1fr) 204px;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    gap: 14px;
+    padding: 8px 0 0;
+  }
+  .vres-body.no-rewards { grid-template-columns: 176px minmax(0, 1fr); }
+  .vres-mvp { padding-bottom: 0; border-bottom: none; }
+  .vres-portrait-stage { width: 84px; height: 84px; }
+  .vres-rank-seal { width: 40px; height: 40px; }
+  .vres-rank-letter { font-size: 19px; }
+  .vres-mvp-name { font-size: 17px; margin-top: 4px; }
+  .vres-mvp-class { font-size: 9.5px; }
+  .vres-mvp-level { font-size: 11px; }
+  .vres-stats { flex-direction: row; gap: 14px; align-items: flex-start; }
+  .vres-chart-strip { grid-template-columns: 1fr; width: 148px; flex: 0 0 auto; gap: 4px; padding: 0; border-bottom: none; }
+  .vres-gauge-wrap { width: 62px; height: 62px; margin: 0 auto; }
+  .vres-mini-chart-head { font-size: 8.5px; }
+  .vres-mini-bar-row { padding: 1px 0; }
+  .vres-mini-label { font-size: 8.5px; }
+  .vres-stat-list { flex: 1; min-width: 0; }
+  .vres-stat-row { padding: 3px 0; }
+  .vres-stat-top { margin-bottom: 2px; }
+  .vres-stat-label { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-stat-value { font-size: 14px; }
+  .vres-rewards { gap: 8px; }
+  .vres-section-head { padding-bottom: 5px; }
+  .vres-reward-row { padding: 4px 0; gap: 7px; }
+  .vres-reward-name { font-size: 12px; }
+  .vres-xp-block { margin-top: 4px; gap: 6px; }
+  .vres-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 12px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, transparent, rgba(2, 4, 9, 0.94) 34%);
+    border-top: none;
+    gap: 10px 22px;
+  }
+  .vres-link { min-height: 40px; display: inline-flex; align-items: center; }
+  .vres-cta { padding: 10px 22px; min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .vres-emblem { width: 72px; }
+  .vres-title { font-size: clamp(21px, 5.4vh, 28px); }
+  .vres-portrait-stage { width: 72px; height: 72px; }
+  .vres-body,
+  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr) 188px; }
+  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr); }
+  .vres-chart-strip { width: 128px; }
+  .vres-gauge-wrap { width: 52px; height: 52px; }
+}
+
+/* Shortest landscape phones (~360px tall): last tightening tier so the
+   result still fits one screen with no scroll. */
+@media (orientation: landscape) and (max-height: 380px) {
+  .vres-emblem { width: 64px; }
+  .vres-title { font-size: clamp(19px, 5vh, 24px); }
+  .vres-rank-note { display: none; }
+  .vres-portrait-stage { width: 64px; height: 64px; }
+  .vres-mvp-name { font-size: 15px; }
+  .vres-stat-row { padding: 2px 0; }
+  .vres-reward-row { padding: 3px 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vres-overlay,
   .vres-backdrop-art,

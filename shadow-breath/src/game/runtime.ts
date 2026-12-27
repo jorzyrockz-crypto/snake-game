@@ -68,6 +68,7 @@ export class GameRuntime {
   private lastWaveBannerSeq = 0;
   private currentBackdropBoss: BossId;
   private resultSent = false;
+  private stageClearedHudSent = false;
   private disposed = false;
 
   constructor(
@@ -426,7 +427,7 @@ export class GameRuntime {
     this.syncCanvasResolution();
   }
 
-  private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0 };
+  private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0, viewWidth: GAME_WIDTH };
 
   private syncCanvasResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
@@ -460,11 +461,21 @@ export class GameRuntime {
       this.canvas.height = targetH;
     }
 
-    // Uniformly fit the entire 16:9 logical arena inside the viewport — zero crop, zero stretch
+    // Wider-than-16:9 viewports (modern phones, ultrawide) height-fit and widen
+    // the logical view around the arena window so the world fills the screen
+    // with no side bars. Anything else keeps the exact fit-inside letterbox.
+    const heightScale = targetH / GAME_HEIGHT;
+    const wideViewWidth = targetW / heightScale;
+    if (aspect > GAME_WIDTH / GAME_HEIGHT && wideViewWidth <= 1440) {
+      this.viewportTransform = {
+        width: targetW, height: targetH, scale: heightScale, offsetX: 0, offsetY: 0, viewWidth: wideViewWidth,
+      };
+      return;
+    }
     const scale = Math.min(targetW / GAME_WIDTH, targetH / GAME_HEIGHT);
     const offsetX = (targetW - GAME_WIDTH * scale) / 2;
     const offsetY = (targetH - GAME_HEIGHT * scale) / 2;
-    this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY };
+    this.viewportTransform = { width: targetW, height: targetH, scale, offsetX, offsetY, viewWidth: GAME_WIDTH };
   }
 
   private syncBackdropParticles(forceReset: boolean): void {
@@ -484,7 +495,19 @@ export class GameRuntime {
 
   private readonly frame = (timestamp: number): void => {
     if (this.disposed) return;
+    try {
+      this.tick(timestamp);
+    } catch (error) {
+      // A single bad frame (e.g. a renderer edge case) must never freeze the
+      // game: log it and keep the loop alive for the next frame.
+      console.error('Shadow Breath: frame error recovered', error);
+    }
+    if (!this.disposed) {
+      this.animationFrame = requestAnimationFrame(this.frame);
+    }
+  };
 
+  private tick(timestamp: number): void {
     if (this.state.paused) {
       // Strictly freeze simulation, audio, particles, shake & redraws while paused.
       // Only repaint once on entering pause or when the canvas viewport resizes.
@@ -508,10 +531,17 @@ export class GameRuntime {
         this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
         const savedShake = this.state.shake;
         this.state.shake = 0;
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
         this.state.shake = savedShake;
       }
-      this.animationFrame = requestAnimationFrame(this.frame);
+      // Stage-clear pauses the sim from inside updateGame(); this paused loop
+      // never reaches the throttled HUD send below, so deliver the cleared
+      // snapshot here or the results screen would never appear (softlock).
+      if (this.state.stageCleared && !this.stageClearedHudSent) {
+        this.stageClearedHudSent = true;
+        this.lastHud = timestamp;
+        this.callbacks.onHud(hudForState(this.state));
+      }
       return;
     }
 
@@ -525,6 +555,9 @@ export class GameRuntime {
         this.backdropParticles.update(dt);
       }
       this.syncBossAudio();
+    }
+    if (!this.state.stageCleared) {
+      this.stageClearedHudSent = false;
     }
     this.syncCanvasResolution();
     const vt = this.viewportTransform;
@@ -541,7 +574,7 @@ export class GameRuntime {
       );
     }
     this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
-    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics);
+    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.graphics, vt.viewWidth);
 
     if (this.graphics.showFps && this.callbacks.onFps) {
       if (this.fpsWindowStart === 0) this.fpsWindowStart = timestamp;
@@ -560,12 +593,18 @@ export class GameRuntime {
       this.resultSent = true;
       this.callbacks.onResult(resultForState(this.state));
     }
-    if (timestamp - this.lastHud > 100) {
+    // Deliver the stage-cleared snapshot on the very frame it happens: the
+    // sim pauses itself there, so waiting for the throttled send below could
+    // strand the run on a frozen frame with no results screen.
+    if (this.state.stageCleared && !this.stageClearedHudSent) {
+      this.stageClearedHudSent = true;
+      this.lastHud = timestamp;
+      this.callbacks.onHud(hudForState(this.state));
+    } else if (timestamp - this.lastHud > 100) {
       this.callbacks.onHud(hudForState(this.state));
       this.lastHud = timestamp;
     }
-    this.animationFrame = requestAnimationFrame(this.frame);
-  };
+  }
 }
 
 export { finishRun };

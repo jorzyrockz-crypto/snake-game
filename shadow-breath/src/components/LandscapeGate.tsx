@@ -35,23 +35,53 @@ export async function toggleDocumentFullscreen(): Promise<boolean> {
   }
 }
 
+function hasFinePrimaryPointer(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches;
+}
+
 function isPortraitViewport(): boolean {
   if (typeof window === 'undefined') return false;
+  // Mouse-primary windows (desktop, touchscreen laptops) scale normally —
+  // the gate exists for coarse-pointer phones/tablets held in portrait.
+  if (hasFinePrimaryPointer()) return false;
   return window.innerHeight > window.innerWidth && window.innerWidth < 1024;
+}
+
+function canLockLandscape(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (typeof document.documentElement.requestFullscreen === 'function') return true;
+  const orientation = screen.orientation as OrientationWithLock | undefined;
+  return typeof orientation?.lock === 'function';
 }
 
 /** Prevents the app from rendering squished in portrait; enforces landscape experience. */
 export function LandscapeGate() {
   const [portrait, setPortrait] = useState<boolean>(isPortraitViewport);
+  const [lockSupported] = useState<boolean>(canLockLandscape);
 
   useEffect(() => {
-    const update = () => setPortrait(isPortraitViewport());
+    let timer: number | undefined;
+    const update = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+      if (isPortraitViewport()) {
+        // Grace period: a mid-battle grip adjustment (brief portrait) must
+        // not instantly cover live gameplay.
+        timer = window.setTimeout(() => setPortrait(true), 600);
+      } else {
+        setPortrait(false);
+      }
+    };
     const mq = window.matchMedia('(orientation: portrait)');
     mq.addEventListener?.('change', update);
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     update();
     return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
       mq.removeEventListener?.('change', update);
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
@@ -73,13 +103,19 @@ export function LandscapeGate() {
         <p className="landscape-gate-copy">
           This game is built exclusively for widescreen landscape play. Turn your device sideways to enter the hunt.
         </p>
-        <button
-          type="button"
-          className="landscape-gate-btn"
-          onClick={() => void requestLandscapeFullscreen()}
-        >
-          Lock Landscape &amp; Fullscreen
-        </button>
+        {lockSupported ? (
+          <button
+            type="button"
+            className="landscape-gate-btn"
+            onClick={() => void requestLandscapeFullscreen()}
+          >
+            Lock Landscape &amp; Fullscreen
+          </button>
+        ) : (
+          <div className="landscape-gate-btn is-static" aria-hidden="true">
+            Rotate your device
+          </div>
+        )}
       </div>
     </div>
   );

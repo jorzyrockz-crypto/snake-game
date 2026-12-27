@@ -11,7 +11,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: clamp(18px, 3vw, 40px);
+  padding: calc(clamp(18px, 3vw, 40px) + env(safe-area-inset-top, 0px)) calc(clamp(18px, 3vw, 40px) + env(safe-area-inset-right, 0px)) calc(clamp(18px, 3vw, 40px) + env(safe-area-inset-bottom, 0px)) calc(clamp(18px, 3vw, 40px) + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(circle at 28% 22%, rgba(141, 231, 255, 0.08), transparent 44%),
     radial-gradient(circle at 74% 76%, rgba(212, 168, 87, 0.07), transparent 46%),
@@ -265,9 +265,9 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 3px;
+  height: 24px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.16)) center / 100% 3px no-repeat;
   outline: none;
   cursor: pointer;
 }
@@ -275,8 +275,8 @@
 .audio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   border: 1.5px solid #8de7ff;
   background: #0a1220;
@@ -290,8 +290,8 @@
 }
 
 .audio-slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   border: 1.5px solid #8de7ff;
   background: #0a1220;
@@ -704,6 +704,29 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
+}
+
+.pause-layout-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.55);
+  background: rgba(253, 230, 138, 0.08);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.pause-layout-hint:hover,
+.pause-layout-hint:focus-visible {
+  background: rgba(253, 230, 138, 0.16);
+  outline: none;
 }
 
 .pause-cta {
@@ -1251,3 +1274,97 @@
   -webkit-backdrop-filter: blur(4px) !important;
 }
 
+/* Touch hit floors for settings/controls panels. Mouse-primary (desktop)
+   layouts keep their compact sizes above; only coarse-primary pointers
+   get the enlarged targets. */
+@media (pointer: coarse) {
+  .keybinds-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+
+  .controls-overlay-tab,
+  .controls-overlay-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 3px 6px;
+  }
+
+  .keybinds-key-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .graphics-preset-tab {
+    min-height: 40px;
+  }
+}
+
+/* Short landscape phones (~360-430px tall): the pause card (emblem + title +
+   keybind panel) is taller than the screen. Let the overlay scroll instead
+   of clipping, and shrink the decorative chrome so the controls themselves
+   are reachable with minimal scrolling. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #pauseOverlay.pause-editorial {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px 14px;
+  }
+
+  #pauseOverlay.pause-editorial .overlay-card.pause-editorial-card {
+    margin: 0 auto;
+    padding: 12px 18px;
+  }
+
+  .pause-emblem {
+    width: 52px;
+    margin-bottom: 2px;
+  }
+
+  #pauseOverlay.pause-editorial .overlay-title,
+  #app.is-battle-full #pauseOverlay.pause-editorial .overlay-title {
+    font-size: 28px;
+    margin: 2px 0 2px;
+  }
+
+  .pause-editorial-actions {
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  #pauseOverlay.pause-editorial .pause-keybinds-wrap,
+  #app.is-battle-full #pauseOverlay.pause-editorial .pause-keybinds-wrap {
+    margin-top: 8px;
+    padding: 8px 0 4px;
+  }
+
+  .keybinds-group-title {
+    margin: 2px 0 2px;
+  }
+}
+
+/* Coarse pointers on short screens: keep targets at 36px (still touchable)
+   instead of 40px so the keybind panel needs less scrolling to fit. */
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  .keybinds-key-btn {
+    min-height: 36px;
+  }
+
+  .controls-overlay-tab,
+  .controls-overlay-link {
+    min-height: 36px;
+  }
+
+  .keybinds-reset-btn {
+    min-height: 32px;
+  }
+
+  .keybinds-row {
+    padding: 3px 0;
+  }
+}

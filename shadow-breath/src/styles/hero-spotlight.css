@@ -174,6 +174,9 @@
 .spotlight-mode-pill {
   justify-self: center;
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
@@ -205,6 +208,12 @@
   color: #07101c;
   background: linear-gradient(135deg, var(--accent, #8de7ff), color-mix(in srgb, var(--accent, #8de7ff) 72%, #ffffff));
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent, #8de7ff) 38%, transparent);
+}
+
+/* Mobile-only customized game-mode dropdown (shown instead of the pill
+   in the landscape-phone tier below; hidden on desktop) */
+.spotlight-mode-select {
+  display: none;
 }
 
 .spotlight-top-meta {
@@ -259,6 +268,8 @@
   right: 28px;
   z-index: 9;
   max-width: 440px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 7px 12px;
@@ -277,6 +288,29 @@
   color: #f1f5f9;
   font-weight: 800;
   margin-right: 3px;
+}
+
+.spotlight-controls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.spotlight-controls-close {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 /* Center Stage: Dossier + Parallax Live Showcase */
@@ -739,6 +773,10 @@
 }
 
 .spotlight-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   border: 1px solid color-mix(in srgb, var(--accent, #8de7ff) 78%, #ffffff);
   border-radius: 14px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #8de7ff) 76%, #ffffff), var(--accent, #8de7ff));
@@ -796,9 +834,95 @@
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     gap: 14px;
     padding: 0 22px;
+    align-items: stretch;
   }
   .spotlight-dossier {
     gap: 6px;
+    justify-content: center;
+  }
+  /* Phones: the five-tab pill becomes a customized dropdown — one compact
+     button in the header, options pop over the stage when tapped. */
+  .spotlight-mode-pill {
+    display: none;
+  }
+  .spotlight-mode-select {
+    display: block;
+    position: relative;
+    justify-self: center;
+    min-width: 0;
+  }
+  .spotlight-mode-select-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(6, 11, 20, 0.66);
+    backdrop-filter: blur(10px);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .spotlight-mode-caret {
+    font-size: 10px;
+    color: var(--accent, #8de7ff);
+    transition: transform 0.18s ease;
+  }
+  .spotlight-mode-caret.open {
+    transform: rotate(180deg);
+  }
+  .spotlight-mode-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    min-width: 168px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(5, 9, 17, 0.96);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+    animation: spotlightFadeUp 0.18s ease both;
+  }
+  .spotlight-mode-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(226, 232, 240, 0.88);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+  }
+  .spotlight-mode-option:hover,
+  .spotlight-mode-option:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    outline: none;
+  }
+  .spotlight-mode-option.active {
+    background: linear-gradient(135deg, var(--accent, #8de7ff), color-mix(in srgb, var(--accent, #8de7ff) 72%, #ffffff));
+    color: #07101c;
+  }
+  .spotlight-best-badge {
+    display: none;
   }
   .spotlight-name {
     font-size: 34px;
@@ -815,20 +939,22 @@
     max-width: 340px;
   }
   .spotlight-skill-chip {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 9px;
   }
   .spotlight-skill-chip.is-ult {
-    width: 42px;
-    height: 42px;
+    width: 48px;
+    height: 48px;
   }
   .spotlight-skill-detail {
-    min-height: 18px;
+    min-height: 28px;
     font-size: 10px;
-    white-space: nowrap;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .spotlight-canvas {
     height: min(60dvh, 225px);
@@ -851,7 +977,7 @@
     margin-bottom: 6px;
   }
   .spotlight-slot-name {
-    font-size: 8px;
+    font-size: 10px;
   }
   .spotlight-cta {
     padding: 10px 20px;
@@ -860,6 +986,12 @@
   }
   .spotlight-cta-sub {
     display: none;
+  }
+  /* Controls popover must fit short landscape screens (it scrolls). */
+  .spotlight-controls-pop {
+    right: 14px;
+    max-width: min(440px, calc(100vw - 28px));
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px));
   }
 }
 
@@ -870,7 +1002,7 @@
   z-index: 9999;
   display: grid;
   place-items: center;
-  padding: 28px;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) calc(28px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) calc(28px + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(circle at 50% 35%, rgba(141, 231, 255, 0.14), transparent 52%),
     linear-gradient(180deg, #050913 0%, #090f1d 100%);
@@ -952,6 +1084,10 @@
 }
 
 .landscape-gate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   margin-top: 6px;
   width: 100%;
   border: 1px solid rgba(141, 231, 255, 0.65);
@@ -964,6 +1100,10 @@
   letter-spacing: 0.6px;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.landscape-gate-btn.is-static {
+  cursor: default;
 }
 
 /* =========================================================================
@@ -1344,27 +1484,112 @@
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
+  /* Cap the panel to its grid area and scroll internally as a safety net —
+     previously its content overflowed onto the roster dock (chapters IV-VI
+     rendered underneath the hunter portraits on short phones). */
   .stage-selector-panel.spotlight-dossier-stage {
-    gap: 5px;
+    gap: 4px;
+    margin-block: auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .stage-selector-panel.spotlight-dossier-stage::-webkit-scrollbar {
+    display: none;
   }
   .stage-hero-title {
-    font-size: clamp(20px, 2.4vw, 28px);
+    font-size: clamp(17px, 2vw, 22px);
+    line-height: 1.05;
   }
   .stage-hero-subtitle {
-    font-size: 11px;
+    font-size: 10px;
+  }
+  /* One-row chapter rail: two rows cramped the panel on short phones.
+     A horizontal snap scroller with a peek of the next card keeps every
+     chapter tappable with vertical room to spare. */
+  .stage-grid {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 3px 2px 8px;
+  }
+  .stage-grid::-webkit-scrollbar {
+    display: none;
   }
   .stage-card {
-    min-height: 62px;
-    aspect-ratio: 16 / 9.2;
-    padding: 5px 7px;
+    flex: 0 0 clamp(118px, 30vw, 142px);
+    scroll-snap-align: start;
+    min-height: 64px;
+    aspect-ratio: 16 / 9.5;
+    padding: 6px 8px;
   }
   .stage-card-boss-canvas {
-    width: 64px;
-    height: 64px;
+    width: 48px;
+    height: 48px;
   }
   .stage-diff-tab {
-    padding: 4px 0 6px;
+    padding: 3px 0 4px;
     font-size: 9.5px;
+  }
+  /* Lowest-value row on a short screen: next-difficulty progress text */
+  .stage-unlock-row {
+    display: none;
+  }
+  /* Chapter map expands to the full phone width while selecting a stage:
+     single column, hero figure steps aside (desktop stage untouched). */
+  .spotlight-screen.is-selecting-stage .spotlight-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spotlight-screen.is-selecting-stage .spotlight-figure {
+    display: none;
+  }
+  .spotlight-screen.is-selecting-stage .stage-selector-panel.spotlight-dossier-stage {
+    max-width: 880px;
+    justify-self: center;
+  }
+  .spotlight-screen.is-selecting-stage .stage-card {
+    flex-basis: clamp(150px, 36vw, 184px);
   }
 }
 
+/* Very short landscape phones (e.g. 740x360 CSS): shrink the dock too */
+@media (max-height: 440px) and (orientation: landscape) {
+  .spotlight-dock {
+    padding: 4px 14px 8px;
+  }
+  .spotlight-slot {
+    width: 50px;
+    height: 54px;
+  }
+  .spotlight-slot canvas {
+    width: 50px;
+    height: 50px;
+  }
+  .spotlight-canvas {
+    height: min(52dvh, 190px);
+  }
+  .stage-card {
+    min-height: 46px;
+  }
+}
+
+/* Touch hit floors for spotlight header/panel controls (mouse-primary
+   desktop keeps the compact base sizes above). */
+@media (pointer: coarse) {
+  .spotlight-home-btn,
+  .spotlight-brand-btn,
+  .spotlight-util-btn,
+  .stage-back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .stage-diff-tab {
+    min-height: 40px;
+  }
+}

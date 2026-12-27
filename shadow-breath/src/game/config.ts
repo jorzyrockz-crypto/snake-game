@@ -115,7 +115,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     // Fragile long-range marksman: trades HP and close-up power for reach and utility.
     hp: 82,
     speed: 235,
-    damage: 16,
+    // SB_B10: 16 -> 20. Extra HP changed nothing for Lumi (she loses the
+    // damage race, not attrition); +25% basic damage is the lever.
+    damage: 20,
     range: 215,
     color: '#8be9e2',
     secondary: '#f9c5d5',
@@ -154,7 +156,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     // speed), mid-range hex bolts. Ships with Grimm the shadow-cat pet.
     hp: 98,
     speed: 252,
-    damage: 15,
+    // SB_B10: 15 -> 21 (+6). Cleanest single change: 58% -> 85% in the
+    // narrow arena; Vexa behaves like a normal hero (damage works).
+    damage: 21,
     range: 205,
     color: '#a855f7',
     secondary: '#e9d5ff',
@@ -173,7 +177,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     hp: 102,
     speed: 236,
     damage: 16,
-    range: 340,
+    // SB_B10: 340 -> 200. At 340 she was 100% at either arena width; the
+    // cut forces her to fight at mid-range like the rest of the roster.
+    range: 200,
     color: '#f472b6',
     secondary: '#fde68a',
     ultimate: 'Thousand-Petal Eclipse (Shadow Burst)',
@@ -751,7 +757,8 @@ export const SPIRIT_ARROW = {
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
-  damage: 11,
+  /** SB_B10: 11 -> 14, the shipped equivalent of Lumi damage 16 -> 20 (+25%). */
+  damage: 14,
   /** Energy restored on every demon the arrow touches. */
   energyPerHit: 4,
   /** Demons struck beyond the first before the shaft dissolves. */

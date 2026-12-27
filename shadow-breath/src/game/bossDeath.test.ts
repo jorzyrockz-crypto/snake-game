@@ -4,11 +4,15 @@ import {
   advanceStage,
   bossTriggerForState,
   createGameState,
+  damageEnemy,
   killEnemy,
   restartStage,
   spawnEnemy,
+  startSkill,
+  startUltimate,
   updateGame,
 } from './simulation';
+import { drawGame } from './renderer';
 import type { BossId, InputState } from './types';
 
 const NO_INPUT: InputState = { left: false, right: false, up: false, down: false };
@@ -126,5 +130,64 @@ describe('Boss Death Scene & Dedicated Death Sprites', () => {
       expect(state.bossDefeated).toBe(false);
       expect(state.stageCleared).toBe(false);
     }
+  });
+
+  it('Hana clears Story chapter 1 (Samurai) with her ult live, rendering throughout the death cinematic', () => {
+    const gradient = { addColorStop: () => undefined };
+    const ctxTarget: Record<string, unknown> = {
+      canvas: { width: 1280, height: 720 },
+      measureText: () => ({ width: 10 }),
+      createRadialGradient: () => gradient,
+      createLinearGradient: () => gradient,
+    };
+    const ctx = new Proxy(ctxTarget,
+      {
+        get(target, prop) {
+          if (prop in target) return target[prop as string];
+          return () => undefined;
+        },
+        set(target, prop, value) {
+          target[prop as string] = value;
+          return true;
+        },
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    const noAssets = { get: () => undefined } as unknown as Parameters<typeof drawGame>[2];
+    const renderStep = (gameState: ReturnType<typeof createGameState>, seconds: number) => {
+      const frames = Math.ceil(seconds / (1 / 60));
+      for (let i = 0; i < frames; i += 1) {
+        updateGame(gameState, 1 / 60, NO_INPUT);
+        drawGame(ctx, gameState, noAssets);
+      }
+    };
+
+    const state = createGameState('hana', 'story');
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.kind).toBe('boss');
+    expect(boss.bossId).toBe('samurai');
+    Object.assign(boss, { speed: 0, state: 'recover', timer: 999, attackCd: 999 });
+    state.player.lane = boss.lane;
+    state.player.x = boss.x - 100;
+    state.player.facing = 1;
+    state.player.energy = 100;
+
+    expect(startSkill(state, 'blossomSnare')).toBe(true);
+    renderStep(state, 0.6);
+    expect(startUltimate(state)).toBe(true);
+    renderStep(state, 0.4);
+    // Killing blow lands while Hana's eclipse effect is still live.
+    damageEnemy(state, boss, 999999);
+    expect(state.bossDefeated).toBe(true);
+    expect(state.bossDeath).toBeTruthy();
+
+    renderStep(state, BOSS_DEATH_DURATION + 0.6);
+    expect(state.bossDeath).toBeNull();
+    expect(state.stageCleared).toBe(true);
+    expect(state.chapter).toBe(1);
+    // The runtime redraws the cleared frame once while paused; that must not throw.
+    drawGame(ctx, state, noAssets);
+    advanceStage(state);
+    expect(state.chapter).toBe(2);
   });
 });

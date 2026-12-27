@@ -61,10 +61,10 @@ let sessionTouchSeen = false;
 
 function hasTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  return sessionTouchSeen
-    || navigator.maxTouchPoints > 0
-    || window.matchMedia('(any-pointer: coarse)').matches
-    || window.matchMedia('(pointer: coarse)').matches;
+  // Primary pointer only so touchscreen laptops (fine primary, maxTouchPoints > 0)
+  // boot in Desktop HUD when using keyboard + touchpad; once real touch occurs,
+  // sessionTouchSeen latches true so hybrid devices never lose touch controls.
+  return sessionTouchSeen || window.matchMedia('(pointer: coarse)').matches;
 }
 
 function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: DifficultyId, initialChapter = 1): HudSnapshot {
@@ -113,12 +113,13 @@ export function BattleScreen({
   const [result, setResult] = useState<RunResult | null>(null);
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [toast, setToast] = useState('');
+  const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
-  const [pendingStage, setPendingStage] = useState<number | null>(null);
+  const [pendingStage, setPendingStage] = useState<number | null>(initialChapter);
   const prevStageRef = useRef(initialChapter);
-  const pendingRef = useRef(false);
+  const pendingRef = useRef(true);
   const prefetchedStageRef = useRef(0);
 
   const restoreCanvasFocus = useCallback(() => {
@@ -131,8 +132,29 @@ export function BattleScreen({
     toastTimerRef.current = setTimeout(() => setToast(''), 1700);
   }, []);
 
+  // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
-    const coarsePointer = window.matchMedia('(any-pointer: coarse)');
+    if (!paused || !touchMode) return;
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem('sb.touchLayoutHintSeen') === '1';
+    } catch {
+      seen = true;
+    }
+    if (seen) {
+      setShowLayoutHint(false);
+      return;
+    }
+    setShowLayoutHint(true);
+    try {
+      window.localStorage.setItem('sb.touchLayoutHintSeen', '1');
+    } catch {
+      // Storage unavailable — hint simply reappears next pause.
+    }
+  }, [paused, touchMode]);
+
+  useEffect(() => {
+    const primaryPointer = window.matchMedia('(pointer: coarse)');
     const applyTouchMode = (next: boolean) => {
       touchModeRef.current = next;
       setTouchMode(next);
@@ -148,11 +170,11 @@ export function BattleScreen({
       if (event.pointerType === 'touch') latchTouch();
     };
     updateTouchMode();
-    coarsePointer.addEventListener('change', updateTouchMode);
+    primaryPointer.addEventListener('change', updateTouchMode);
     window.addEventListener('touchstart', latchTouch, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     return () => {
-      coarsePointer.removeEventListener('change', updateTouchMode);
+      primaryPointer.removeEventListener('change', updateTouchMode);
       window.removeEventListener('touchstart', latchTouch);
       window.removeEventListener('pointerdown', onPointerDown);
     };
@@ -215,24 +237,35 @@ export function BattleScreen({
   useEffect(() => {
     const onInAppBack = (event: Event) => {
       event.preventDefault();
-      if (result || pendingStage !== null) return;
+      if (result) return;
+      if (pendingStage !== null) {
+        onExit();
+        return;
+      }
       runtimeRef.current?.togglePause();
     };
     window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
-  }, [pendingStage, result]);
+  }, [onExit, pendingStage, result]);
 
-  // Stage loading screen: Story pauses between chapters with the loading
-  // card; Endless Survival transitions seamlessly inside the live arena.
+  // Stage loading screen: Story pauses between chapters and Boss Rush pauses
+  // between bosses with the loading card (which decodes the next stage's
+  // art); Endless Survival/Lantern waves transition seamlessly in-arena.
   useEffect(() => {
     const previous = prevStageRef.current;
     prevStageRef.current = snapshot.stage;
-    if (mode === 'story' && snapshot.stage > previous && !result && !pendingRef.current) {
+    if (snapshot.stage !== previous) {
+      // Self-heal: if any of this stage's art failed/timed out during the
+      // loading screen (cold mobile cache), re-ensure it now so fallback
+      // slabs pop into real sprites instead of lasting all chapter.
+      void assets.ensureDecoded(stageDecodeEntries(snapshot.stage, mode));
+    }
+    if ((mode === 'story' || mode === 'bossRush') && snapshot.stage > previous && !result && !pendingRef.current) {
       pendingRef.current = true;
       setPendingStage(snapshot.stage);
       runtimeRef.current?.setPaused(true);
     }
-  }, [mode, snapshot.stage, result]);
+  }, [assets, mode, snapshot.stage, result]);
 
   // Prefetch (decode) the next stage's art while this stage's boss is alive,
   // so the transition screen is usually ready the moment the boss falls.
@@ -243,10 +276,16 @@ export function BattleScreen({
       prefetchedStageRef.current = snapshot.stage;
       // On constrained Android/mobile devices, skip eager next-stage prefetch and evict old chapters
       if (isLowMemoryDevice()) {
-        if (mode === 'story') assets.releaseOtherStages(snapshot.stage);
+        if (mode === 'story') {
+          assets.releaseOtherStages(snapshot.stage);
+          // No decoded-RAM prefetch on mobile — but DO warm the next stage's
+          // bytes into the persistent SW cache during this boss fight so the
+          // chapter transition is instant (the "background download").
+          void assets.warmStageDisk(snapshot.stage + 1);
+        }
         return;
       }
-      const entries = stageDecodeEntries(snapshot.stage + 1);
+      const entries = stageDecodeEntries(snapshot.stage + 1, mode);
       if (mode === 'survival') {
         entries.push({ key: backdropForStage(snapshot.stage + 1, 'survival').asset, weight: 40 });
       }
@@ -298,8 +337,9 @@ export function BattleScreen({
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
     recordedChapterRef.current = 0;
-    pendingRef.current = false;
-    setPendingStage(null);
+    pendingRef.current = true;
+    setPendingStage(initialChapter);
+    runtimeRef.current?.setPaused(true);
     setUnlockedDifficulty(null);
   }, [char, mode, difficulty, initialChapter]);
 
@@ -414,6 +454,7 @@ export function BattleScreen({
         <TouchControls
           char={char}
           active={showTouchOverlay}
+          paused={paused}
           keybindings={keybindings}
           showKeyHints={showTouchKeyHints}
           layout={touchLayout}
@@ -562,6 +603,15 @@ export function BattleScreen({
               </span>
             </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
+            {showLayoutHint && pausePanel === 'none' && (
+              <button
+                type="button"
+                className="pause-layout-hint"
+                onClick={() => setPausePanel('controls')}
+              >
+                Layout awkward? Tap Controls → ✦ Move / Resize to rearrange the buttons.
+              </button>
+            )}
             {pausePanel === 'audio' && (
               <div className="pause-keybinds-wrap">
                 <AudioSettingsPanel
@@ -719,6 +769,7 @@ export function BattleScreen({
             touchMode={touchMode}
             ambientParticles={graphicsSettings.ambientParticles}
             onEnter={enterStage}
+            onCancel={() => onExit()}
           />
         )}
       </div>

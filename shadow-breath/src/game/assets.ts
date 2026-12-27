@@ -17,10 +17,12 @@ import {
   BOSS_DEATH_SPRITES,
   BOSS_MINION_ROSTER,
   DEMON_ATLASES,
+  ENEMIES,
   MINION_ATLASES,
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  demonPoolForStage,
   stageContentFor,
 } from './config';
 import { PET_CONFIGS } from './pets';
@@ -64,6 +66,21 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
 }
 
 export type AssetProgressHandler = (loaded: number, total: number) => void;
+
+/** Per-file activity while assets load/decode — fires for cache hits too, so
+ *  loading screens can list every file being read even when it's instant. */
+export type AssetFileStatus = 'loading' | 'done';
+export type AssetFileHandler = (key: string, file: string, status: AssetFileStatus) => void;
+
+/** Background-download progress for the UI pill (preload waves + disk warms). */
+export interface DownloadProgress {
+  /** True while a background preload / disk-warm job is running. */
+  active: boolean;
+  /** Background files settled (loaded or warmed) this session. */
+  done: number;
+  /** Background files queued this session. */
+  total: number;
+}
 
 interface AssetManifestEntry {
   key: string;
@@ -130,6 +147,11 @@ export class AssetLibrary {
   private readonly stageAssetKeys = new Map<number, string[]>();
   private readonly backgroundWaves: string[][] = [];
   private readonly lowMemory: boolean;
+  private readonly warmed = new Set<string>();
+  private readonly downloadListeners = new Set<(progress: DownloadProgress) => void>();
+  private bgJobs = 0;
+  private bgTotal = 0;
+  private bgDone = 0;
 
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
@@ -261,6 +283,11 @@ export class AssetLibrary {
     handler(this.bootLoadedCount, this.bootKeys.length);
   }
 
+  /** Manifest filename for a key (falls back to the key itself). */
+  fileForKey(key: string): string {
+    return this.manifest.get(key)?.file ?? key;
+  }
+
   /** Load critical Tier 1 boot assets (the 6 hunter spritesheets — ~13 MB). */
   loadBootAssets(): Promise<void> {
     if (!this.bootPromise) {
@@ -287,8 +314,18 @@ export class AssetLibrary {
   startBackgroundPreload(): Promise<void> {
     if (!this.backgroundPromise) {
       this.backgroundPromise = (async () => {
-        for (const wave of this.backgroundWaves) {
-          await Promise.all(wave.map((key) => this.ensureLoaded(key)));
+        this.bgJobs += 1;
+        this.emitDownloadProgress();
+        try {
+          for (const wave of this.backgroundWaves) {
+            this.queueDownloads(wave.length);
+            await Promise.all(
+              wave.map((key) => this.ensureLoaded(key).then(() => this.settleDownload())),
+            );
+          }
+        } finally {
+          this.bgJobs -= 1;
+          this.emitDownloadProgress();
         }
       })();
     }
@@ -348,6 +385,97 @@ export class AssetLibrary {
     }
   }
 
+  /** Subscribe to background-download progress (preload waves + disk warms). */
+  onDownloadProgress(listener: (progress: DownloadProgress) => void): () => void {
+    this.downloadListeners.add(listener);
+    listener(this.getDownloadProgress());
+    return () => {
+      this.downloadListeners.delete(listener);
+    };
+  }
+
+  getDownloadProgress(): DownloadProgress {
+    return { active: this.bgJobs > 0, done: this.bgDone, total: this.bgTotal };
+  }
+
+  private queueDownloads(count: number): void {
+    this.bgTotal += count;
+    this.emitDownloadProgress();
+  }
+
+  private settleDownload(): void {
+    this.bgDone += 1;
+    this.emitDownloadProgress();
+  }
+
+  private emitDownloadProgress(): void {
+    const progress = this.getDownloadProgress();
+    this.downloadListeners.forEach((listener) => {
+      try {
+        listener(progress);
+      } catch {
+        // Listener errors must never break asset loading.
+      }
+    });
+  }
+
+  /**
+   * Download a stage's art into the persistent service-worker cache WITHOUT
+   * retaining decoded bitmaps in RAM (fetch-and-discard; the SW stores the
+   * bytes on disk). Used on mobile/low-RAM devices to warm the *next* stage
+   * during the current boss fight, so its loading screen is instant and its
+   * minions never render as fallback slabs. Skipped on save-data / 2G links.
+   */
+  async warmStageDisk(stage: number): Promise<void> {
+    if (typeof fetch !== 'function' || typeof navigator === 'undefined') return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData) return;
+    if (connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return;
+    const keys = new Set<string>(this.stageAssetKeys.get(stage) ?? []);
+    for (const kind of demonPoolForStage(stage)) {
+      keys.add(DEMON_ATLASES[ENEMIES[kind].atlas].asset);
+    }
+    const todo = [...keys].filter((key) => this.manifest.has(key) && !this.warmed.has(key) && !this.loaded.has(key));
+    if (todo.length === 0) return;
+    this.bgJobs += 1;
+    this.queueDownloads(todo.length);
+    this.emitDownloadProgress();
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < todo.length) {
+        const key = todo[cursor];
+        cursor += 1;
+        await this.warmKey(key);
+        this.settleDownload();
+      }
+    };
+    try {
+      await Promise.all([worker(), worker()]);
+    } finally {
+      this.bgJobs -= 1;
+      this.emitDownloadProgress();
+    }
+  }
+
+  private async warmKey(key: string): Promise<void> {
+    if (this.warmed.has(key)) return;
+    const entry = this.manifest.get(key);
+    if (!entry) return;
+    this.warmed.add(key);
+    try {
+      const response = await fetch(assetUrl(entry.file));
+      if (!response.ok) {
+        this.warmed.delete(key);
+        return;
+      }
+      // The service worker has already stored its clone on disk by the time
+      // this resolves; discard the page-side copy instead of buffering it.
+      void response.body?.cancel().catch(() => undefined);
+    } catch {
+      this.warmed.delete(key);
+    }
+  }
+
   /**
    * Ensure the given asset keys are downloaded AND decoded before painting at
    * full quality, reporting weighted completion 0–100. Missing, broken, or stalled
@@ -356,6 +484,7 @@ export class AssetLibrary {
   async ensureDecoded(
     entries: Array<{ key: string; weight: number }>,
     onProgress?: (progress: number) => void,
+    onEntry?: AssetFileHandler,
   ): Promise<void> {
     const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
     if (total <= 0) {
@@ -364,7 +493,13 @@ export class AssetLibrary {
     }
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
-      await this.ensureLoaded(entry.key);
+      onEntry?.(entry.key, this.fileForKey(entry.key), 'loading');
+      // Retry once: a load that errors or times out (typical on a cold
+      // mobile cache) must not strand the player with fallback slabs
+      // for the whole chapter — a second attempt usually succeeds.
+      for (let attempt = 0; attempt < 2 && !this.loaded.has(entry.key); attempt += 1) {
+        await this.ensureLoaded(entry.key);
+      }
       const image = this.loaded.get(entry.key);
       if (image && image.decode) {
         try {
@@ -376,6 +511,7 @@ export class AssetLibrary {
           // Decode failures settle like load errors: never block the player.
         }
       }
+      onEntry?.(entry.key, this.fileForKey(entry.key), 'done');
       done += Math.max(0, entry.weight);
       onProgress?.(Math.min(100, (done / total) * 100));
     }));

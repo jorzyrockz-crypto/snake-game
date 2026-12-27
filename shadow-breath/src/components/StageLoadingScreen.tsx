@@ -59,8 +59,13 @@ const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
   inferno: 'Inferno Demon',
 };
 
-const MIN_DISPLAY_MS = 1100;
-const MAX_DISPLAY_MS = 3800;
+const MIN_DISPLAY_MS = 1500;
+/**
+ * Absolute safety ceiling ONLY — normal entry waits for art `ready`.
+ * The old 3.8s hard cap force-entered chapters before cold-cache atlases
+ * had downloaded, leaving enemies as fallback slabs for the whole fight.
+ */
+const MAX_DISPLAY_MS = 30_000;
 const AUTO_ENTER_MS = 720;
 
 interface StageLoadingScreenProps {
@@ -74,6 +79,8 @@ interface StageLoadingScreenProps {
   touchMode?: boolean;
   ambientParticles?: AmbientParticlesMode;
   onEnter: () => void;
+  /** Escape / Back-to-menu affordance while loading (no dead-end waits). */
+  onCancel?: () => void;
 }
 
 function WarningGlyph() {
@@ -208,6 +215,7 @@ export function StageLoadingScreen({
   touchMode = false,
   ambientParticles = 'full',
   onEnter,
+  onCancel,
 }: StageLoadingScreenProps) {
   const definition = stageContentFor(stage);
   const backdrop = backdropForStage(stage, mode);
@@ -226,6 +234,10 @@ export function StageLoadingScreen({
   const enteredRef = useRef(false);
   const canEnterRef = useRef(false);
   const [decodeProgress, setDecodeProgress] = useState(0);
+  const [readFiles, setReadFiles] = useState<Array<{ key: string; label: string }>>([]);
+  const [shownCount, setShownCount] = useState(0);
+  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const seenFilesRef = useRef<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [tipIndex, setTipIndex] = useState(0);
@@ -237,11 +249,27 @@ export function StageLoadingScreen({
     onEnter();
   }, [audio, onEnter]);
 
-  // Real readiness: decode this stage's backdrop/boss/pool art.
+  // Real readiness: decode this stage's backdrop/boss/pool art. Each file
+  // queues its name on settle; the pacing effect below reveals them one at
+  // a time, so the readout is visible even when every file came from cache
+  // and settled in milliseconds.
   useEffect(() => {
     let cancelled = false;
+    seenFilesRef.current = new Set();
+    setReadFiles([]);
+    setShownCount(0);
+    setActiveFile(null);
     void assets.ensureDecoded(entries, (value) => {
       if (!cancelled) setDecodeProgress(value);
+    }, (key, file, status) => {
+      if (cancelled) return;
+      if (status === 'loading') {
+        setActiveFile(file);
+        return;
+      }
+      if (seenFilesRef.current.has(key)) return;
+      seenFilesRef.current.add(key);
+      setReadFiles((prev) => [...prev, { key, label: file }]);
     }).then(() => {
       if (cancelled) return;
       readyAtRef.current = Date.now() - startRef.current;
@@ -252,6 +280,13 @@ export function StageLoadingScreen({
     };
   }, [assets, entries]);
 
+  // Reveal queued filenames one at a time at a readable pace.
+  useEffect(() => {
+    if (shownCount >= readFiles.length) return;
+    const timer = window.setTimeout(() => setShownCount((count) => count + 1), 140);
+    return () => window.clearTimeout(timer);
+  }, [readFiles.length, shownCount]);
+
   useEffect(() => {
     const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 100);
     const tipTimer = window.setInterval(() => setTipIndex((current) => (current + 1) % tips.length), 3200);
@@ -261,7 +296,10 @@ export function StageLoadingScreen({
     };
   }, [tips.length]);
 
-  const canEnter = ready && elapsed >= MIN_DISPLAY_MS;
+  const totalFiles = useMemo(() => new Set(entries.map((entry) => entry.key)).size, [entries]);
+  const shownFile = shownCount > 0 ? readFiles[shownCount - 1] : undefined;
+  // Entry waits for decode AND the one-at-a-time readout to finish.
+  const canEnter = ready && elapsed >= MIN_DISPLAY_MS && shownCount >= totalFiles;
   canEnterRef.current = canEnter;
 
   useEffect(() => {
@@ -280,6 +318,7 @@ export function StageLoadingScreen({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
+        onCancel?.();
         return;
       }
       if (event.key === 'Enter' && canEnterRef.current) {
@@ -290,15 +329,23 @@ export function StageLoadingScreen({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [enter]);
+  }, [enter, onCancel]);
 
-  const progress = ready
+  const rawProgress = ready
     ? Math.min(100, 90 + (Math.max(0, elapsed - (readyAtRef.current ?? elapsed)) / 260) * 10)
     : decodeProgress * 0.9;
+  // Never display 100% before entry is actually allowed (min-display hold).
+  const progress = canEnter ? 100 : Math.min(90, rawProgress);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const chapterLabel = mode === 'story'
     ? `Chapter ${ROMAN[stage - 1] ?? stage}`
-    : `Wave ${stage} · Survival`;
+    : mode === 'survival'
+      ? `Wave ${stage} · Survival`
+      : mode === 'bossRush'
+        ? `Boss Rush · ${stage}`
+        : mode === 'lanternDefense'
+          ? `Wave ${stage} · Lantern Defense`
+          : 'Training Dojo';
 
   return (
     <div
@@ -366,6 +413,16 @@ export function StageLoadingScreen({
           </span>
         </div>
 
+        <div className="sload-reading" aria-live="polite">
+          {shownFile ? (
+            <span>✓ <span className="sload-reading-name">{shownFile.label}</span> · {shownCount}/{totalFiles} files</span>
+          ) : activeFile ? (
+            <span>Reading <span className="sload-reading-name">{activeFile}</span>…</span>
+          ) : (
+            <span>Reading game files…</span>
+          )}
+        </div>
+
         <footer className="sload-bottom">
           <div className="sload-tip" key={tipIndex}>
             <span className="sload-tip-label">Tip</span>
@@ -387,6 +444,19 @@ export function StageLoadingScreen({
             </div>
             <div className="sload-percent">{clamped}%</div>
           </div>
+
+          {onCancel && (
+            <button
+              type="button"
+              className="sload-cancel"
+              onClick={(event) => {
+                event.stopPropagation();
+                onCancel();
+              }}
+            >
+              ← Back to menu
+            </button>
+          )}
 
           <div className="sload-status" aria-live="polite">
             {canEnter ? (

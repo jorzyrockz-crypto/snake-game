@@ -41,7 +41,7 @@
   height: 100%;
   width: min(1140px, 100%);
   margin: 0 auto;
-  padding: clamp(14px, 2.8vh, 30px) clamp(16px, 3.4vw, 40px) clamp(14px, 2.6vh, 28px);
+  padding: calc(clamp(14px, 2.8vh, 30px) + env(safe-area-inset-top, 0px)) calc(clamp(16px, 3.4vw, 40px) + env(safe-area-inset-right, 0px)) calc(clamp(14px, 2.6vh, 28px) + env(safe-area-inset-bottom, 0px)) calc(clamp(16px, 3.4vw, 40px) + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -430,7 +430,7 @@
 
 @media (max-height: 520px) and (orientation: landscape) {
   .sload-inner {
-    padding: 8px 20px 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
     gap: 4px;
   }
 
@@ -465,4 +465,43 @@
   .sload-tip {
     animation: none !important;
   }
+}
+
+/* Escape hatch while stage art decodes — loading must never dead-end. */
+.sload-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(7, 12, 22, 0.55);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.sload-cancel:hover,
+.sload-cancel:focus-visible {
+  border-color: rgba(253, 230, 138, 0.6);
+  color: #fde68a;
+  outline: none;
+}
+
+/* One-at-a-time file readout on the stage loading card. */
+.sload-reading {
+  width: min(560px, 100%);
+  margin-inline: auto;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #94a3b8;
+  min-height: 16px;
+}
+
+.sload-reading-name {
+  color: #fde68a;
 }

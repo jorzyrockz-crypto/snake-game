@@ -5,7 +5,9 @@
 .battle-screen .touch-controls,
 .touch-layout-preview-modal .touch-controls {
   position: absolute;
-  inset: 0;
+  /* Frame fills the canvas shell minus safe-area insets, so battle and the
+     layout-editor preview share identical % coordinates on every aspect. */
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   z-index: 12;
   display: none;
   pointer-events: none;
@@ -16,21 +18,6 @@
 .battle-screen.show-touch-overlay .touch-controls,
 .touch-layout-preview-modal .touch-controls {
   display: block;
-}
-
-/* Fix active 16:9 coordinate frame so custom X/Y percentages stay exact */
-#app.is-battle-full .battle-screen.show-touch-overlay .canvas-shell > .touch-controls {
-  position: absolute;
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(100vw, 177.78vh);
-  width: min(100vw, 177.78dvh);
-  height: min(100vh, 56.25vw);
-  height: min(100dvh, 56.25vw);
-  padding: 0;
-  bottom: auto;
 }
 
 /* Subtle alignment grid visible only while editing layout */
@@ -150,10 +137,13 @@
   position: absolute;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  min-height: 38px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  /* Visual only: the pad surface owns all joystick gestures (sliding from a
+     button must keep tracking instead of capturing to the button). */
+  pointer-events: none;
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(212, 168, 87, 0.28);
@@ -373,7 +363,7 @@
   right: 3px;
   z-index: 4;
   text-align: center;
-  font-size: 7.5px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -387,7 +377,7 @@
 
 .btn-attack .touch-medallion-label {
   bottom: 10px;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.09em;
 }
 
@@ -419,7 +409,7 @@
   background: rgba(5, 10, 18, 0.85);
   color: #fde68a;
   font-family: inherit;
-  font-size: 7.5px;
+  font-size: 8px;
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: 0.04em;
@@ -439,7 +429,7 @@
   bottom: 1px;
   right: 1px;
   padding: 0 2px;
-  font-size: 6.5px;
+  font-size: 8px;
   line-height: 1.1;
 }
 
@@ -490,7 +480,7 @@
 .battle-screen .touch-controls .utility-btn.touch-medallion.has-custom-icon .touch-medallion-label,
 .touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion.has-custom-icon .touch-medallion-label {
   bottom: 4px;
-  font-size: 7.5px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 
@@ -520,7 +510,7 @@
 }
 
 .utility-text {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -562,7 +552,7 @@
   border: 1px solid rgba(246, 213, 138, 0.78);
   background: rgba(8, 12, 22, 0.94);
   color: #fde68a;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.09em;
   white-space: nowrap;
@@ -585,8 +575,8 @@
   position: absolute;
   right: -10px;
   bottom: -10px;
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -633,7 +623,7 @@
 
 .touch-editor-bar {
   position: absolute;
-  top: 12px;
+  top: max(12px, env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
@@ -674,6 +664,9 @@
 }
 
 .touch-editor-done {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   padding: 5px 14px;
   border-radius: 999px;
   border: 1px solid #fde68a;
@@ -703,6 +696,9 @@
 }
 
 .touch-editor-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -735,8 +731,27 @@
 
 .touch-editor-slider input[type="range"] {
   width: 90px;
+  height: 36px;
   accent-color: #d4a857;
   cursor: pointer;
+}
+
+.touch-editor-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #fde68a;
+  background: #d4a857;
+}
+
+.touch-editor-slider input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fde68a;
+  background: #d4a857;
 }
 
 .touch-editor-actions {
@@ -748,6 +763,9 @@
 }
 
 .touch-editor-mini {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -774,6 +792,99 @@
 }
 
 @media (max-width: 640px) {
-  .touch-editor-hint { display: none; }
+  /* Keep guidance visible on small phones: wraps below the title row. */
+  .touch-editor-hint {
+    display: block;
+    flex: 1 1 100%;
+    order: 3;
+    font-size: 9px;
+  }
   .touch-editor-slider input[type="range"] { width: 70px; }
+}
+
+/* Battle chrome over a moving canvas is expensive to blur on low-end GPUs;
+   soften it for coarse-pointer devices (menus over static art keep theirs). */
+@media (pointer: coarse) {
+  .battle-screen .touch-controls .move-pad,
+  .touch-layout-preview-modal .touch-controls .move-pad,
+  .battle-screen .touch-controls .utility-btn.touch-medallion,
+  .touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion,
+  .mobile-hero-hud,
+  .mobile-stage-hud {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+}
+
+/* Reduced motion: kill the infinite ult pulse (the static bright border/glow
+   remains the ready signal) and shorten press transitions. */
+@media (prefers-reduced-motion: reduce) {
+  .battle-screen .touch-controls .btn-skill.is-ult.ready,
+  .touch-layout-preview-modal .touch-controls .btn-skill.is-ult.ready {
+    animation: none;
+  }
+
+  .touch-controls .move-pad button,
+  .touch-controls .btn-skill,
+  .touch-controls .btn-attack,
+  .touch-controls .utility-btn,
+  .touch-controls .joystick-knob {
+    transition-duration: 1ms;
+  }
+
+  .battle-screen .touch-controls,
+  .touch-layout-preview-modal .touch-controls {
+    transition: none;
+  }
+}
+
+/* Short landscape phones: the layout editor bar must not cover the cluster
+   buttons being dragged underneath it. Collapse to a slim wrapping strip
+   (title/Done inline, hint hidden) and scroll internally if it wraps tall. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .touch-editor-bar {
+    top: max(6px, env(safe-area-inset-top, 0px));
+    width: min(96%, 560px);
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 10px;
+  }
+
+  .touch-editor-head {
+    display: contents;
+  }
+
+  .touch-editor-hint {
+    display: none;
+  }
+
+  .touch-editor-title {
+    font-size: 11px;
+  }
+
+  .touch-editor-done {
+    min-height: 32px;
+    margin-left: auto;
+  }
+
+  .touch-editor-pill {
+    min-height: 32px;
+  }
+
+  .touch-editor-mini {
+    min-height: 32px;
+  }
+
+  .touch-editor-slider input[type="range"] {
+    width: 64px;
+    height: 28px;
+  }
+
+  .touch-editor-actions {
+    gap: 4px;
+  }
 }

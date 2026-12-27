@@ -1063,20 +1063,22 @@ function vexaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   // Crescent Hex Bolt: true travelling violet bolts (pierce on contact in
   // updateSkills). Lights flick fast; the heavy looses a twin pair. The cast
   // flash (row 0) fires at the staff tip on release, then the bolt spawns.
+  // SB_B10: bolt damage scaled x1.4 with her damage stat (15 -> 21);
+  // light 10+combo*2 -> 14+combo*3, heavy twin 23 -> 32.
   addSkillEffect(state, 'hexBoltCast', player.x + player.facing * HEX_BOLT.spawnOffset, player.lane,
     player.facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
   if (kind === 'heavy') {
     [-0.4, 0.4].forEach((laneOffset) => {
       addSkillEffect(
         state, 'hexBolt', player.x + player.facing * HEX_BOLT.spawnOffset,
-        clamp(player.lane + laneOffset, 0, 2), player.facing, HEX_BOLT.duration, 0, true, [], 23, 12,
+        clamp(player.lane + laneOffset, 0, 2), player.facing, HEX_BOLT.duration, 0, true, [], 32, 12,
       );
     });
     return;
   }
   addSkillEffect(
     state, 'hexBolt', player.x + player.facing * HEX_BOLT.spawnOffset, player.lane,
-    player.facing, HEX_BOLT.duration, 0, true, [], 10 + combo * 2, 9,
+    player.facing, HEX_BOLT.duration, 0, true, [], 14 + combo * 3, 9,
   );
 }
 
@@ -1108,7 +1110,9 @@ function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   const player = state.player;
   const character = CHARACTERS.hana;
   const isHeavy = kind === 'heavy';
-  const reach = isHeavy ? 470 : 420;
+  // SB_B10: reach derives from CHARACTERS.hana.range (was hard-coded
+  // 420/470, which ignored the range stat the balance pass tuned).
+  const reach = character.range + (isHeavy ? 130 : 80);
   // Heavy Aegis Seal clears nearby enemy projectiles in a burst of pink petals!
   if (isHeavy && state.enemyProjectiles?.length) {
     let cleared = 0;

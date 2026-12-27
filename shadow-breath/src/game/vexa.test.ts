@@ -93,6 +93,7 @@ describe('Vexa roster wiring', () => {
       className: 'Mirage Trickster',
       petId: 'grimm',
       hp: 98,
+      damage: 21, // SB_B10 balance pass (15 -> 21)
       ultimate: 'Phantom Eclipse (Shadow Burst)',
     });
     expect(ATLASES.vexa).toMatchObject({ asset: 'vexa', columns: 4, rows: 4, cellSize: 512 });
@@ -523,7 +524,8 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     step(state, 0.2);
 
     expect(state.player.critBonusTimer).toBeGreaterThan(ECLIPSE_HOWL.critBuffDuration - 0.5);
-    const expected = CHARACTERS.vexa.damage * ECLIPSE_HOWL.hexDetonationPct * 2 * VEXA_HEX.damageTakenMultiplier;
+    // Detonation damage is rounded in the sim before the Hex multiplier applies.
+    const expected = Math.round(CHARACTERS.vexa.damage * ECLIPSE_HOWL.hexDetonationPct * 2) * VEXA_HEX.damageTakenMultiplier;
     expect(hexed.hp).toBeCloseTo(1000 - expected, 5);
     expect(hexed.hexStacks).toBe(1); // spent, then re-branded by the howl
     expect(distant.hp).toBe(1000);

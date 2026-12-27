@@ -4,6 +4,7 @@ import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusi
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
 import { BattleScreen } from './components/BattleScreen';
+import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
@@ -21,6 +22,16 @@ import { loadSave, persistSave, resetSave } from './save';
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
   const [screen, setScreen] = useState<'title' | 'menu' | 'battle' | 'credits'>('title');
+
+  // Pinch-zoom is locked only during battle (touch-action already guards the
+  // canvas); menu/results screens allow browser zoom for accessibility.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta) return;
+    meta.content = screen === 'battle'
+      ? 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover'
+      : 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+  }, [screen]);
   const [assetNotice, setAssetNotice] = useState('');
   const [allArtReady, setAllArtReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -452,6 +463,7 @@ export default function App() {
           />
         )}
       </main>
+      <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
       {editingTouchLayout && (
         <div
           className="battle-screen show-touch-overlay touch-layout-preview-modal"

@@ -244,7 +244,9 @@ export function DesktopCanvasHUD({
   const ultReady = snapshot.energy >= 100;
 
   useEffect(() => {
+    if (paused) return undefined;
     let frame = 0;
+    let lastPortraitDraw = 0;
     const update = (timestamp: number) => {
       const state = runtimeRef.current?.state;
       const root = rootRef.current;
@@ -341,15 +343,17 @@ export function DesktopCanvasHUD({
           ultStatusRef.current.textContent = isUltReady ? 'Ready' : `${energyWhole}%`;
         }
 
-        const portrait = portraitRef.current;
-        const ctx = portrait?.getContext('2d');
-        if (ctx) drawCharacterPreview(ctx, state.char, assets, timestamp, 'bust');
+        if (timestamp - lastPortraitDraw >= 100) {
+          lastPortraitDraw = timestamp;
+          const ctx = portraitRef.current?.getContext('2d');
+          if (ctx) drawCharacterPreview(ctx, state.char, assets, timestamp, 'bust');
+        }
       }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [assets, runtimeRef, snapshot.char]);
+  }, [assets, paused, runtimeRef, snapshot.char]);
 
   const preserveCanvasFocus = (event: MouseEvent<HTMLButtonElement>, action: () => void) => {
     action();

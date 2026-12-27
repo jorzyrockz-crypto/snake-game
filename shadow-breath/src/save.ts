@@ -14,6 +14,19 @@ import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitize
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { SaveData } from './game/types';
 
+/**
+ * First-run default for keyboard keycap hints on the touch overlay:
+ * off when the primary pointer is coarse (pure-touch phones/tablets),
+ * on otherwise (mouse/keyboard devices and hybrid laptops, whose primary
+ * pointer is fine). Players can flip it in Pause -> Controls.
+ */
+export function defaultShowTouchKeyHints(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+  const coarsePrimary = window.matchMedia('(pointer: coarse)').matches;
+  const finePrimary = window.matchMedia('(pointer: fine)').matches;
+  return !(coarsePrimary && !finePrimary);
+}
+
 export const DEFAULT_SAVE: SaveData = {
   version: 1,
   best: 0,
@@ -28,7 +41,7 @@ export const DEFAULT_SAVE: SaveData = {
   graphics: { ...DEFAULT_GRAPHICS_SETTINGS },
   keybindings: { ...DEFAULT_KEYBINDINGS },
   touchOverlay: 'auto',
-  showTouchKeyHints: true,
+  showTouchKeyHints: defaultShowTouchKeyHints(),
   touchLayout: cloneTouchLayout(DEFAULT_TOUCH_LAYOUT),
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
@@ -82,8 +95,13 @@ export function loadSave(): SaveData {
       graphics,
       keybindings: sanitizeKeybindings(raw.keybindings),
       touchOverlay: sanitizeTouchOverlay(raw.touchOverlay),
-      showTouchKeyHints: raw.showTouchKeyHints !== false,
-      touchLayout: sanitizeTouchLayout(raw.touchLayout),
+      showTouchKeyHints: typeof raw.showTouchKeyHints === 'boolean' ? raw.showTouchKeyHints : defaultShowTouchKeyHints(),
+      touchLayout: sanitizeTouchLayout(
+        raw.touchLayout,
+        typeof window !== 'undefined' && window.innerWidth > window.innerHeight
+          ? { width: window.innerWidth, height: window.innerHeight }
+          : undefined,
+      ),
       difficulty,
       chapterStars,
     };
