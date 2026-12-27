@@ -730,7 +730,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
   zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
-  lumi: 'Spirit arrows loosed on a steady rhythm; presses buffer so no shot is ever dropped.',
+  lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster; presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
@@ -752,6 +752,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
+      'Spirit Arrow reach extended — ~509px → ~742px (faster shaft, longer flight), the farthest reach in the roster',
       'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
       'Faerie Ward dome refined around the new rhythm',
     ],
@@ -819,15 +820,16 @@ export const SPIRIT_THREAD = {
 
 /**
  * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
- * pierce one extra demon down the lane and hit on contact out to ~509px, threading
+ * pierce one extra demon down the lane and hit on contact out to ~742px — by far
+ * the farthest reach in the roster, as befits a spiritual archer — threading
  * every demon they touch.
  */
 export const SPIRIT_ARROW = {
   /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
   cooldown: 0.42,
-  speed: 640,
-  /** Flight time; 30 + 640 x 0.62 + 82 puts the reach at ~509px (spec 480-520). */
-  duration: 0.62,
+  speed: 700,
+  /** Flight time; 30 + 700 x 0.90 + 82 puts the reach at ~742px (archer spec 700-780). */
+  duration: 0.90,
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,

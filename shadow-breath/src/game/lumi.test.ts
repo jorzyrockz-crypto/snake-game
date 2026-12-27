@@ -116,10 +116,11 @@ describe('Lumi roster, sheets and figures', () => {
     // Damage framing from the spec sheet.
     expect(SPIRIT_ARROW.damage).toBe(14); // SB_B10: 11 -> 14 (damage 16 -> 20)
     expect(SPIRIT_ARROW.cooldown).toBe(0.42);
-    // 30 + 640 x 0.62 + 82 puts the arrow's reach inside the 480-520px band.
+    // 30 + 700 x 0.90 + 82 puts the arrow's reach at ~742px — archer spec 700-780,
+    // far beyond the old ~509px band and every melee/ranged rival in the roster.
     const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;
-    expect(reach).toBeGreaterThan(480);
-    expect(reach).toBeLessThan(520);
+    expect(reach).toBeGreaterThan(700);
+    expect(reach).toBeLessThan(780);
     expect(SPIRIT_THREAD).toMatchObject({ maxStacks: 4, duration: 5, slowPerStack: 0.05, latticeShatterPerStack: 6, weaverBonusPerStack: 0.25 });
     expect(LUMI_SKILLS.spiritBloomBarrage.cooldown).toBe(5.5);
     expect(LUMI_SKILLS.spiritLattice.cooldown).toBe(8.5);
@@ -185,7 +186,7 @@ describe('Spirit Arrow basics', () => {
     expect(arrow!.x).toBeGreaterThan(arrowStartX + 90);
 
     const missState = setup();
-    addEnemy(missState, 1000, 900);
+    addEnemy(missState, 1000, 1150);
     basicHit(missState, 1, 'light');
     expect(missState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
     expect(missState.player.basicAttackCount).toBe(0);
@@ -213,6 +214,25 @@ describe('Spirit Arrow basics', () => {
     expect(state.player.energy).toBe(20 + SPIRIT_ARROW.energyPerHit * 2);
     // Frames 8-11 of the arrow sheet flash on the first demon struck.
     expect(state.effects.some((effect) => effect.kind === 'lumiArrowHit')).toBe(true);
+  });
+
+  it('reaches demons far beyond the old ~509px limit, but not past ~742px', () => {
+    // Player x=300: a demon at 960 (660px out) was untouchable at the old reach.
+    const farState = setup();
+    const far = addEnemy(farState, 1000, 960);
+    basicHit(farState, 1, 'light');
+    expect(farState.player.basicAttackCount).toBe(1);
+    step(farState, 1.0);
+    expect(far.hp).toBe(1000 - SPIRIT_ARROW.damage);
+    expect(spiritThreadStacks(far)).toBe(1);
+
+    // 850px out: past the new reach even after approaching during the flight.
+    const beyondState = setup();
+    const beyond = addEnemy(beyondState, 1000, 1150);
+    basicHit(beyondState, 1, 'light');
+    expect(beyondState.player.basicAttackCount).toBe(0);
+    step(beyondState, SPIRIT_ARROW.duration + 0.1);
+    expect(beyond.hp).toBe(1000);
   });
 
   it('enforces the 0.42s between-shot cooldown', () => {
