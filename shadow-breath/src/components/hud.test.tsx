@@ -39,6 +39,7 @@ describe('Dojo/training HUD', () => {
     expect(dTrain).not.toContain('desktop-wave-map');
     expect(dTrain).toContain('desktop-hero-card'); // rest of HUD intact
     expect(dTrain).toContain('desktop-score-box');
+    expect(dTrain).toContain('grid-column:3'); // pinned right even with the pill hidden
     const dSurv = desktop('survival');
     expect(dSurv).toContain('desktop-objective-pill');
     expect(dSurv).toContain('SURVIVAL');

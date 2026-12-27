@@ -519,7 +519,9 @@ export function DesktopCanvasHUD({
         </div>
         )}
 
-        <div className="desktop-score-box">
+        {/* gridColumn 3: when training hides the objective pill (column 2),
+            auto-placement would otherwise slide the score box into the middle. */}
+        <div className="desktop-score-box" style={{ gridColumn: '3' }}>
           <div className="desktop-score-readout">
             <span>SCORE</span>
             <strong ref={scoreTextRef}>{snapshot.score.toLocaleString()}</strong>

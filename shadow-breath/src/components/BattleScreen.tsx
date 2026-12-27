@@ -163,6 +163,7 @@ export function BattleScreen({
   // Collapsed = header strip only (DOJO ▸), controls hidden — the full card
   // covers a large chunk of the arena on small screens.
   const [dojoCollapsed, setDojoCollapsed] = useState(false);
+  const [dojoTop, setDojoTop] = useState<number | null>(null);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -186,6 +187,37 @@ export function BattleScreen({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(''), 1700);
   }, []);
+
+  // Park the Dojo card directly below the hero plate instead of a fixed
+  // 88px offset: plate height grows with viewport-width clamps (ultrawide)
+  // and differs between desktop/mobile HUDs, so a fixed top let the
+  // collapsed DOJO pill cover the portrait + name. Measured in shell CSS px
+  // (rect / shell scale) so transforms/zoom can't skew it.
+  useEffect(() => {
+    if (mode !== 'training') return undefined;
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const measure = () => {
+      const hero = shell.querySelector<HTMLElement>('.desktop-hero-card, .mobile-hero-hud');
+      if (!hero) return;
+      const shellRect = shell.getBoundingClientRect();
+      const scale = shell.offsetWidth > 0 ? shellRect.width / shell.offsetWidth : 1;
+      const top = (hero.getBoundingClientRect().bottom - shellRect.top) / Math.max(scale, 0.01) + 10;
+      setDojoTop((prev) => {
+        const next = Math.round(top);
+        return prev === next ? prev : next;
+      });
+    };
+    measure();
+    const hero = shell.querySelector<HTMLElement>('.desktop-hero-card, .mobile-hero-hud');
+    const observer = hero ? new ResizeObserver(measure) : null;
+    hero && observer?.observe(hero);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [mode, touchMode]);
 
   // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
@@ -605,7 +637,7 @@ export function BattleScreen({
             aria-label="Training Dojo controls"
             style={{
               position: 'absolute',
-              top: 'max(88px, calc(env(safe-area-inset-top) + 80px))',
+              top: dojoTop ? `${dojoTop}px` : 'max(88px, calc(env(safe-area-inset-top) + 80px))',
               left: '16px',
               zIndex: 32,
               padding: '8px',
