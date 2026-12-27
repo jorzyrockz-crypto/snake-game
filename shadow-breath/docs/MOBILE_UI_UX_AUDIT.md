@@ -352,6 +352,13 @@ production build rebuilt). Status per finding:
 | N2 | **Fixed** | Skill detail clamps to 2 lines on phones |
 | N7 | **Device check pending** | Wide-view top-band HUD overlap — validate on the §5 matrix |
 
+**Post-merge correction:** the first N8 build broke cluster placement on
+phones — a high-specificity `desktop-hud.css` rule docked the touch frame as
+an auto-height strip at the bottom, previously masked by the deleted 16:9
+frame rule. Fixed same day by converting that rule to the full-shell
+safe-area frame. Lesson recorded: grep *all* stylesheets for the frame
+selector before deleting an overriding rule (P2-1 cascade hazard).
+
 Migration notes: saved %-layouts shift outward on >16:9 phones (frame is now
 the full viewport — the N8 intent) and radius clamps pull in any cluster that
 would extend off-frame on load. Default layouts are unaffected on 16:9-class
