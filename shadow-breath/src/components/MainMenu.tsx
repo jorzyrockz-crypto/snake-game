@@ -505,7 +505,7 @@ export function MainMenu({
   return (
     <section
       ref={rootRef}
-      className="screen spotlight-screen spotlight-fullscreen"
+      className={`screen spotlight-screen spotlight-fullscreen${selectingStage && save.mode === 'story' ? ' is-selecting-stage' : ''}`}
       id="menuScreen"
       style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}

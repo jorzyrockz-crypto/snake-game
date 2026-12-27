@@ -1494,6 +1494,21 @@
   .stage-unlock-row {
     display: none;
   }
+  /* Chapter map expands to the full phone width while selecting a stage:
+     single column, hero figure steps aside (desktop stage untouched). */
+  .spotlight-screen.is-selecting-stage .spotlight-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spotlight-screen.is-selecting-stage .spotlight-figure {
+    display: none;
+  }
+  .spotlight-screen.is-selecting-stage .stage-selector-panel.spotlight-dossier-stage {
+    max-width: 880px;
+    justify-self: center;
+  }
+  .spotlight-screen.is-selecting-stage .stage-card {
+    flex-basis: clamp(150px, 36vw, 184px);
+  }
 }
 
 /* Very short landscape phones (e.g. 740x360 CSS): shrink the dock too */
