@@ -837,3 +837,14 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
     display: none;
   }
 }
+
+/* ── Download / update status pill (App-level; hidden during battle) ────── */
+.dl-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:30;display:flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(6,11,20,.85);backdrop-filter:blur(10px);color:#e8f2fa;font-size:12px;font-weight:800;letter-spacing:.03em;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:min(92vw,430px);white-space:nowrap;animation:dl-pill-in .25s ease both}
+.dl-pill .dl-check{color:#4ade80;font-weight:900}
+.dl-pill-update{border-color:rgba(125,211,252,.45)}
+.dl-pill-action{padding:6px 14px;border-radius:999px;border:0;background:linear-gradient(135deg,#8de7ff,#38bdf8);color:#07101c;font-size:12px;font-weight:900;letter-spacing:.04em;cursor:pointer;min-height:32px}
+.dl-pill-dismiss{padding:2px 8px;border:0;background:none;color:#94a3b8;font-size:16px;line-height:1;cursor:pointer;min-height:32px;min-width:32px}
+.dl-ring{flex:0 0 auto}
+@keyframes dl-pill-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(max-height:520px) and (orientation:landscape){.dl-pill{bottom:calc(env(safe-area-inset-bottom,0px) + 78px);padding:6px 12px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.dl-pill{animation:none}}

@@ -67,6 +67,16 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
 
 export type AssetProgressHandler = (loaded: number, total: number) => void;
 
+/** Background-download progress for the UI pill (preload waves + disk warms). */
+export interface DownloadProgress {
+  /** True while a background preload / disk-warm job is running. */
+  active: boolean;
+  /** Background files settled (loaded or warmed) this session. */
+  done: number;
+  /** Background files queued this session. */
+  total: number;
+}
+
 interface AssetManifestEntry {
   key: string;
   file: string;
@@ -133,6 +143,10 @@ export class AssetLibrary {
   private readonly backgroundWaves: string[][] = [];
   private readonly lowMemory: boolean;
   private readonly warmed = new Set<string>();
+  private readonly downloadListeners = new Set<(progress: DownloadProgress) => void>();
+  private bgJobs = 0;
+  private bgTotal = 0;
+  private bgDone = 0;
 
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
@@ -290,8 +304,18 @@ export class AssetLibrary {
   startBackgroundPreload(): Promise<void> {
     if (!this.backgroundPromise) {
       this.backgroundPromise = (async () => {
-        for (const wave of this.backgroundWaves) {
-          await Promise.all(wave.map((key) => this.ensureLoaded(key)));
+        this.bgJobs += 1;
+        this.emitDownloadProgress();
+        try {
+          for (const wave of this.backgroundWaves) {
+            this.queueDownloads(wave.length);
+            await Promise.all(
+              wave.map((key) => this.ensureLoaded(key).then(() => this.settleDownload())),
+            );
+          }
+        } finally {
+          this.bgJobs -= 1;
+          this.emitDownloadProgress();
         }
       })();
     }
@@ -351,6 +375,40 @@ export class AssetLibrary {
     }
   }
 
+  /** Subscribe to background-download progress (preload waves + disk warms). */
+  onDownloadProgress(listener: (progress: DownloadProgress) => void): () => void {
+    this.downloadListeners.add(listener);
+    listener(this.getDownloadProgress());
+    return () => {
+      this.downloadListeners.delete(listener);
+    };
+  }
+
+  getDownloadProgress(): DownloadProgress {
+    return { active: this.bgJobs > 0, done: this.bgDone, total: this.bgTotal };
+  }
+
+  private queueDownloads(count: number): void {
+    this.bgTotal += count;
+    this.emitDownloadProgress();
+  }
+
+  private settleDownload(): void {
+    this.bgDone += 1;
+    this.emitDownloadProgress();
+  }
+
+  private emitDownloadProgress(): void {
+    const progress = this.getDownloadProgress();
+    this.downloadListeners.forEach((listener) => {
+      try {
+        listener(progress);
+      } catch {
+        // Listener errors must never break asset loading.
+      }
+    });
+  }
+
   /**
    * Download a stage's art into the persistent service-worker cache WITHOUT
    * retaining decoded bitmaps in RAM (fetch-and-discard; the SW stores the
@@ -368,15 +426,25 @@ export class AssetLibrary {
       keys.add(DEMON_ATLASES[ENEMIES[kind].atlas].asset);
     }
     const todo = [...keys].filter((key) => this.manifest.has(key) && !this.warmed.has(key) && !this.loaded.has(key));
+    if (todo.length === 0) return;
+    this.bgJobs += 1;
+    this.queueDownloads(todo.length);
+    this.emitDownloadProgress();
     let cursor = 0;
     const worker = async (): Promise<void> => {
       while (cursor < todo.length) {
         const key = todo[cursor];
         cursor += 1;
         await this.warmKey(key);
+        this.settleDownload();
       }
     };
-    await Promise.all([worker(), worker()]);
+    try {
+      await Promise.all([worker(), worker()]);
+    } finally {
+      this.bgJobs -= 1;
+      this.emitDownloadProgress();
+    }
   }
 
   private async warmKey(key: string): Promise<void> {

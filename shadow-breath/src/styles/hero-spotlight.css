@@ -1387,10 +1387,27 @@
   .stage-hero-subtitle {
     font-size: 10px;
   }
+  /* One-row chapter rail: two rows cramped the panel on short phones.
+     A horizontal snap scroller with a peek of the next card keeps every
+     chapter tappable with vertical room to spare. */
+  .stage-grid {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 3px 2px 8px;
+  }
+  .stage-grid::-webkit-scrollbar {
+    display: none;
+  }
   .stage-card {
-    min-height: 52px;
-    aspect-ratio: 16 / 8;
-    padding: 5px 7px;
+    flex: 0 0 clamp(118px, 30vw, 142px);
+    scroll-snap-align: start;
+    min-height: 64px;
+    aspect-ratio: 16 / 9.5;
+    padding: 6px 8px;
   }
   .stage-card-boss-canvas {
     width: 48px;
