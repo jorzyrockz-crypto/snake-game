@@ -1,4 +1,4 @@
-export type GraphicsPresetId = 'low' | 'medium' | 'high' | 'ultra';
+export type GraphicsPresetId = 'low' | 'medium' | 'mobile' | 'high' | 'ultra';
 export type GraphicsPreset = GraphicsPresetId | 'custom';
 export type AmbientParticlesMode = 'off' | 'low' | 'full';
 export type CombatVfxMode = 'low' | 'full';
@@ -18,7 +18,7 @@ export interface GraphicsSettings {
   showFps: boolean;
 }
 
-export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'high', 'ultra'];
+export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSettings, 'preset'>>> = {
   low: {
@@ -34,6 +34,20 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
   medium: {
     renderScale: 0.9,
     dprCap: 1.25,
+    ambientParticles: 'low',
+    glowEnabled: false,
+    shakeIntensity: 0.75,
+    combatVfx: 'full',
+    damageNumbers: true,
+    showFps: false,
+  },
+  // Dedicated touch preset: hero-selection sharpness (2x backing store) with
+  // the CPU-rasterized effects off — shadow blur + ctx.filter are what cost
+  // framerate on phones, not resolution itself. The adaptive governor still
+  // guards weaker devices (and weak hardware gets 'low' below instead).
+  mobile: {
+    renderScale: 1.0,
+    dprCap: 2.0,
     ambientParticles: 'low',
     glowEnabled: false,
     shakeIntensity: 0.75,
@@ -78,8 +92,8 @@ function roundStep(value: number, step = 0.05): number {
 
 /**
  * Recommends a first-time default preset based on device capability.
- * Touch / mobile devices default to 'medium' (or 'low' on constrained hardware)
- * while desktop browsers default to 'high'.
+ * Capable touch devices get the dedicated 'mobile' preset (sharp 2x canvas,
+ * glow off), constrained ones 'low', desktop browsers 'high'.
  */
 export function detectRecommendedGraphicsPreset(): GraphicsPresetId {
   if (typeof window === 'undefined') return 'high';
@@ -92,7 +106,7 @@ export function detectRecommendedGraphicsPreset(): GraphicsPresetId {
   const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 4;
   const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 4;
   if (cores <= 4 || mem <= 3) return 'low';
-  return 'medium';
+  return 'mobile';
 }
 
 export function applyGraphicsPreset(preset: GraphicsPresetId, keepShowFps?: boolean): GraphicsSettings {
@@ -207,15 +221,28 @@ export function isUntouchedDefaultGraphics(settings: GraphicsSettings): boolean 
 }
 
 /** One-shot default migration for phones/tablets still carrying the untouched
- *  'high' default: adopt the device-recommended preset (preserving an enabled
- *  FPS counter). Callers persist a marker so a deliberate later 'high' pick
- *  is never overridden again. Returns the SAME object when nothing applies. */
+ *  'high' default — or an auto-assigned 'medium' from before the Mobile
+ *  preset existed — adopts the device-recommended preset (preserving an
+ *  enabled FPS counter). Callers persist wave markers so deliberate picks
+ *  are never overridden again. Returns the SAME object when nothing applies. */
 export function migrateGraphicsForDevice(
   settings: GraphicsSettings,
   recommended: GraphicsPresetId,
+  alreadyMigratedDefault = false,
 ): GraphicsSettings {
-  if (recommended === 'high' || !isUntouchedDefaultGraphics(settings)) return settings;
-  return applyGraphicsPreset(recommended, settings.showFps);
+  if (recommended === 'high') return settings;
+  // Wave 1: untouched desktop 'high' default → device recommendation.
+  // Skipped once the wave-1 marker exists: a 'high' picked deliberately
+  // after migration must stick.
+  if (!alreadyMigratedDefault && isUntouchedDefaultGraphics(settings)) {
+    return applyGraphicsPreset(recommended, settings.showFps);
+  }
+  // Wave 2: saves auto-defaulted to 'medium' before the dedicated Mobile
+  // preset existed adopt it — same cost profile (glow off), sharper canvas.
+  if (recommended === 'mobile' && detectMatchingPreset(settings) === 'medium') {
+    return applyGraphicsPreset('mobile', settings.showFps);
+  }
+  return settings;
 }
 
 /** Adaptive-quality governor ceiling. Levels: 0 = player settings →

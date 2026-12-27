@@ -99,6 +99,22 @@ describe('device default migration & adaptive governor', () => {
     expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'high')).toBe(DEFAULT_GRAPHICS_SETTINGS);
   });
 
+  it('wave 2: auto-medium saves adopt the dedicated Mobile preset', () => {
+    const mobile = applyGraphicsPreset('mobile');
+    expect(mobile.preset).toBe('mobile');
+    expect(mobile.dprCap).toBe(2.0);
+    expect(mobile.renderScale).toBe(1.0);
+    expect(mobile.glowEnabled).toBe(false); // sharp without the CPU-rasterized effects
+    expect(detectMatchingPreset(GRAPHICS_PRESETS.mobile)).toBe('mobile');
+    const migrated = migrateGraphicsForDevice(applyGraphicsPreset('medium'), 'mobile');
+    expect(migrated.preset).toBe('mobile');
+    // Desktop recommendation leaves a deliberate Medium untouched...
+    const medium = applyGraphicsPreset('medium');
+    expect(migrateGraphicsForDevice(medium, 'high')).toBe(medium);
+    // ...and a deliberate 'high' (wave-1 marker present) is never re-migrated.
+    expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'mobile', true)).toBe(DEFAULT_GRAPHICS_SETTINGS);
+  });
+
   it('degrades on sustained slow frames, recovers resolution after ~10s of 60fps, caps at max', () => {
     expect(nextDegradeLevel(0, 33, 91)).toBe(1);
     expect(nextDegradeLevel(0, 33, 90)).toBe(0);
