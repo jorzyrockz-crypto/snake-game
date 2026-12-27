@@ -10,6 +10,7 @@ import { CHARACTERS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, 
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
+import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { AudioSettingsPanel } from './AudioSettingsPanel';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
@@ -22,6 +23,32 @@ import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { useFullscreen } from '../useFullscreen';
+
+function HeroFace({ id, assets }: { id: CharacterId; assets: AssetLibrary }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    drawCharacterPreview(ctx, id, assets, 0, 'bust');
+  }, [id, assets]);
+  return (
+    <canvas
+      ref={ref}
+      width={120}
+      height={120}
+      aria-hidden
+      style={{
+        width: '30px',
+        height: '30px',
+        borderRadius: '50%',
+        flexShrink: 0,
+        background: 'rgba(255, 255, 255, 0.06)',
+        boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14)',
+      }}
+    />
+  );
+}
 
 interface BattleScreenProps {
   char: CharacterId;
@@ -664,7 +691,7 @@ export function BattleScreen({
                         setDojoTick((tick) => tick + 1);
                       }}
                       style={{
-                        padding: '8px 10px',
+                        padding: '5px 10px',
                         minHeight: '38px',
                         touchAction: 'manipulation',
                         borderRadius: '8px',
@@ -676,9 +703,14 @@ export function BattleScreen({
                         cursor: current ? 'default' : 'pointer',
                         whiteSpace: 'nowrap',
                         opacity: current ? 0.75 : 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        textAlign: 'left',
                       }}
                     >
-                      <span style={{ color: hero.color }}>●</span> {hero.name}{current ? ' ✓' : ''}
+                      <HeroFace id={id} assets={assets} />
+                      <span>{hero.name}{current ? ' ✓' : ''}</span>
                     </button>
                   );
                 })}

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d2e2ead",
+    "version": "#4438436",
     "date": "Dec 27, 2026",
-    "tag": "NEW",
-    "title": "Lumi/Zeko info refresh: flower terminology…",
+    "tag": "COMBAT",
+    "title": "Dojo: swap your hero mid-session via picker…",
     "highlights": [
+      "Dojo: swap your hero mid-session via picker (arena and spawns preserved)",
       "Lumi/Zeko info refresh: flower terminology + Lattice harvest note; Zeko aura listed in updates",
       "Spirit Flower marker: seat just above the health bar (was tangled at sprite-top height)",
-      "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack",
-      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)"
+      "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack"
     ]
   },
   {
