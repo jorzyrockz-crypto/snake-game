@@ -40,7 +40,9 @@ interface RuntimeCallbacks {
   onPause: (paused: boolean) => void;
   onResult: (result: RunResult) => void;
   onToast: (message: string) => void;
-  onFps?: (fps: number) => void;
+  /** fps plus the averaged per-frame cost of the simulation and of painting,
+   *  so a slow device can be diagnosed without a devtools session. */
+  onFps?: (fps: number, detail?: { simMs: number; drawMs: number }) => void;
 }
 
 const MOVEMENT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'shift']);
@@ -72,6 +74,13 @@ export class GameRuntime {
   private lastHud = 0;
   private fpsFrames = 0;
   private fpsWindowStart = 0;
+  private simMsWindow = 0;
+  private drawMsWindow = 0;
+  private windowFrames = 0;
+  /** Layout reads are throttled: getBoundingClientRect() forces style/layout
+   *  recalc, and the HUD re-renders 10×/s while the canvas is animating. */
+  private cachedRect: DOMRect | null = null;
+  private rectTick = 0;
   private previousHp: number;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
@@ -108,6 +117,8 @@ export class GameRuntime {
   }
 
   start(): void {
+    window.addEventListener('resize', this.onViewportChange);
+    window.addEventListener('orientationchange', this.onViewportChange);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
@@ -119,6 +130,8 @@ export class GameRuntime {
   destroy(): void {
     this.disposed = true;
     cancelAnimationFrame(this.animationFrame);
+    window.removeEventListener('resize', this.onViewportChange);
+    window.removeEventListener('orientationchange', this.onViewportChange);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
@@ -126,6 +139,12 @@ export class GameRuntime {
     this.keyboard.clear();
     this.touch.clear();
   }
+
+  /** Viewport changed: drop the cached layout box so the next frame re-measures. */
+  private readonly onViewportChange = (): void => {
+    this.cachedRect = null;
+    this.rectTick = 10;
+  };
 
   togglePause(): void {
     if (this.state.over || this.state.stageCleared) return;
@@ -191,10 +210,13 @@ export class GameRuntime {
       this.effectiveGraphics = g;
       return;
     }
+    // 2 = resolution ×0.8, 4 = resolution ×0.65 (last resort: the canvas fill
+    // rate is almost always what is actually costing the frame on a phone).
+    const scaleFactor = this.degradeLevel >= 4 ? 0.65 : this.degradeLevel >= 2 ? 0.8 : 1;
     this.effectiveGraphics = {
       ...g,
       glowEnabled: this.degradeLevel >= 1 ? false : g.glowEnabled,
-      renderScale: this.degradeLevel >= 2 ? Math.max(0.5, g.renderScale * 0.8) : g.renderScale,
+      renderScale: scaleFactor === 1 ? g.renderScale : Math.max(0.5, g.renderScale * scaleFactor),
       ambientParticles: this.degradeLevel >= 3 ? 'off' : g.ambientParticles,
     };
   }
@@ -487,7 +509,12 @@ export class GameRuntime {
   private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0, viewWidth: GAME_WIDTH };
 
   private syncCanvasResolution(): void {
-    const rect = this.canvas.getBoundingClientRect();
+    if (!this.cachedRect || this.rectTick >= 10) {
+      this.cachedRect = this.canvas.getBoundingClientRect();
+      this.rectTick = 0;
+    }
+    this.rectTick += 1;
+    const rect = this.cachedRect;
     const dpr = Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
     const cssW = Math.max(1, rect.width || GAME_WIDTH);
     const cssH = Math.max(1, rect.height || GAME_HEIGHT);
@@ -621,6 +648,7 @@ export class GameRuntime {
     } else {
       this.framesSinceAdjust += 1;
     }
+    const simStart = performance.now();
     if (!this.state.over) {
       updateGame(this.state, dt, this.input);
       if (this.effectiveGraphics.ambientParticles !== 'off') {
@@ -632,6 +660,7 @@ export class GameRuntime {
     if (!this.state.stageCleared) {
       this.stageClearedHudSent = false;
     }
+    const drawStart = performance.now();
     this.syncCanvasResolution();
     const vt = this.viewportTransform;
     // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
@@ -648,14 +677,24 @@ export class GameRuntime {
     }
     this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
     drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
+    this.simMsWindow += drawStart - simStart;
+    this.drawMsWindow += performance.now() - drawStart;
+    this.windowFrames += 1;
 
     if (this.graphics.showFps && this.callbacks.onFps) {
       if (this.fpsWindowStart === 0) this.fpsWindowStart = timestamp;
       this.fpsFrames += 1;
       const elapsed = timestamp - this.fpsWindowStart;
       if (elapsed >= 500) {
-        this.callbacks.onFps(Math.round((this.fpsFrames * 1000) / elapsed));
+        const frames = Math.max(1, this.windowFrames);
+        this.callbacks.onFps(Math.round((this.fpsFrames * 1000) / elapsed), {
+          simMs: this.simMsWindow / frames,
+          drawMs: this.drawMsWindow / frames,
+        });
         this.fpsFrames = 0;
+        this.simMsWindow = 0;
+        this.drawMsWindow = 0;
+        this.windowFrames = 0;
         this.fpsWindowStart = timestamp;
       }
     }

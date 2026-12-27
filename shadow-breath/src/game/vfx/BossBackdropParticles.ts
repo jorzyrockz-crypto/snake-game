@@ -1,6 +1,28 @@
 import { GAME_HEIGHT, GAME_WIDTH, groundY } from '../config';
 import type { BossId } from '../types';
 
+/** Per-context gradient cache: these overlays keep constant colours, so a
+ *  gradient object only needs to be built once per canvas instead of per frame. */
+const gradientCaches = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function cachedGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  make: () => CanvasGradient,
+): CanvasGradient {
+  let cache = gradientCaches.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    gradientCaches.set(ctx, cache);
+  }
+  let gradient = cache.get(key);
+  if (!gradient) {
+    gradient = make();
+    cache.set(key, gradient);
+  }
+  return gradient;
+}
+
 type ParticleKind =
   // Boss 1: Oni Lord (Corrupted Shrine)
   | 'ember'
@@ -309,16 +331,24 @@ export class BossBackdropParticles {
     const step = density < 0.75 ? 2 : 1;
     ctx.save();
 
-    // Subtle bottom heat haze for Asura (Volcanic War Fortress)
+    // Subtle bottom heat haze for Asura (Volcanic Fortress). The gradient colours
+    // are constant and only the pulse modulates it, so it is cached once and the
+    // whole overlay is scaled by globalAlpha instead of rebuilt per frame.
     if (this.currentStage === 'inferno') {
       const p2 = this.bossPhase === 2;
       const pulse = 0.08 + Math.sin(this.elapsed * (p2 ? 3.8 : 2.1)) * 0.025 + (p2 ? 0.04 : 0);
-      const haze = ctx.createLinearGradient(0, GAME_HEIGHT - 170, 0, GAME_HEIGHT);
-      haze.addColorStop(0, 'rgba(255, 70, 0, 0)');
-      haze.addColorStop(0.65, `rgba(255, 90, 0, ${(pulse * 0.55).toFixed(3)})`);
-      haze.addColorStop(1, `rgba(255, 130, 30, ${pulse.toFixed(3)})`);
+      const haze = cachedGradient(ctx, 'inferno-haze', () => {
+        const gradient = ctx.createLinearGradient(0, GAME_HEIGHT - 170, 0, GAME_HEIGHT);
+        gradient.addColorStop(0, 'rgba(255, 70, 0, 0)');
+        gradient.addColorStop(0.65, 'rgba(255, 90, 0, 0.55)');
+        gradient.addColorStop(1, 'rgba(255, 130, 30, 1)');
+        return gradient;
+      });
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pulse);
       ctx.fillStyle = haze;
       ctx.fillRect(0, GAME_HEIGHT - 170, GAME_WIDTH, 170);
+      ctx.restore();
     }
 
     // Subtle pulsing crimson eclipse atmosphere tint in Demon God Phase 2

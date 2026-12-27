@@ -1280,6 +1280,14 @@
   color: rgba(203, 213, 225, 0.72);
 }
 
+/* Frame-cost readout next to the FPS number (draw vs simulation). */
+.battle-fps-badge small {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(148, 163, 184, 0.9);
+}
+
 @media (max-width: 640px) {
   .graphics-toggles-grid {
     grid-template-columns: 1fr;
@@ -1308,6 +1316,40 @@
 #app[data-gfx-preset="mobile"] .spotlight-controls-pop {
   backdrop-filter: blur(4px) !important;
   -webkit-backdrop-filter: blur(4px) !important;
+}
+
+/* The battle HUD sits directly on the animating canvas: a backdrop blur there
+   has to be re-sampled on every single canvas frame, which is several ms of
+   compositor work per frame on phones and scales with how many panels overlap
+   the arena. Every one of these panels already paints a 0.9+ opaque gradient,
+   so the blur buys almost nothing visually. Keep the glass look on the desktop
+   presets only (high/ultra, where the GPU headroom exists). */
+#app[data-gfx-preset="low"] .desktop-hero-card,
+#app[data-gfx-preset="low"] .desktop-hero-bars,
+#app[data-gfx-preset="low"] .desktop-objective-pill,
+#app[data-gfx-preset="low"] .desktop-score-box,
+#app[data-gfx-preset="low"] .desktop-skill-dock,
+#app[data-gfx-preset="low"] .mobile-hero-hud,
+#app[data-gfx-preset="low"] .mobile-stage-hud,
+#app[data-gfx-preset="low"] .mobile-score-hud,
+#app[data-gfx-preset="medium"] .desktop-hero-card,
+#app[data-gfx-preset="medium"] .desktop-hero-bars,
+#app[data-gfx-preset="medium"] .desktop-objective-pill,
+#app[data-gfx-preset="medium"] .desktop-score-box,
+#app[data-gfx-preset="medium"] .desktop-skill-dock,
+#app[data-gfx-preset="medium"] .mobile-hero-hud,
+#app[data-gfx-preset="medium"] .mobile-stage-hud,
+#app[data-gfx-preset="medium"] .mobile-score-hud,
+#app[data-gfx-preset="mobile"] .desktop-hero-card,
+#app[data-gfx-preset="mobile"] .desktop-hero-bars,
+#app[data-gfx-preset="mobile"] .desktop-objective-pill,
+#app[data-gfx-preset="mobile"] .desktop-score-box,
+#app[data-gfx-preset="mobile"] .desktop-skill-dock,
+#app[data-gfx-preset="mobile"] .mobile-hero-hud,
+#app[data-gfx-preset="mobile"] .mobile-stage-hud,
+#app[data-gfx-preset="mobile"] .mobile-score-hud {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* Touch hit floors for settings/controls panels. Mouse-primary (desktop)
