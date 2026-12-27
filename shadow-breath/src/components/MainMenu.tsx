@@ -231,6 +231,9 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
+  const unseenHeroUpdates = (Object.keys(HERO_UPDATES) as CharacterId[]).filter(
+    (id) => !save.seenHeroUpdates.includes(id),
+  ).length;
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -239,6 +242,7 @@ export function MainMenu({
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showControls, setShowControls] = useState(false);
+  const [showHeroUpdates, setShowHeroUpdates] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
@@ -314,9 +318,10 @@ export function MainMenu({
     if (HERO_UPDATES[id] && !seenHeroUpdatesRef.current.includes(id)) {
       setUpdateCalloutId(id);
       onMarkHeroUpdateSeen(id);
-    } else {
-      setUpdateCalloutId(null);
     }
+    // No else-clear: the Hero Updates panel can re-open a seen hero's
+    // callout manually, and it must survive this effect. Stale ids simply
+    // fail the render-time match against the selected hero.
   }, [selectedChar.id, onMarkHeroUpdateSeen]);
 
   // Reset highlighted skill, cancel any active preview cast, and prioritize
@@ -376,7 +381,9 @@ export function MainMenu({
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (event.key === 'Escape') {
-        if (showControls) {
+        if (showHeroUpdates) {
+          setShowHeroUpdates(false);
+        } else if (showControls) {
           setShowControls(false);
         } else if (selectingStage) {
           setSelectingStage(false);
@@ -398,7 +405,10 @@ export function MainMenu({
     };
     window.addEventListener('keydown', onKeyDown);
     const onInAppBack = (event: Event) => {
-      if (showControls) {
+      if (showHeroUpdates) {
+        event.preventDefault();
+        setShowHeroUpdates(false);
+      } else if (showControls) {
         event.preventDefault();
         setShowControls(false);
       } else if (selectingStage) {
@@ -411,7 +421,7 @@ export function MainMenu({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
     };
-  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls]);
+  }, [listeningKey, onBackHome, onSelectChar, onStart, selectedChar.id, selectedChapter, save.mode, selectingStage, showControls, showHeroUpdates]);
 
   // Zero-rerender pointer parallax driving CSS custom properties --px / --py
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -632,8 +642,23 @@ export function MainMenu({
             type="button"
             className="spotlight-util-btn"
             data-sfx="toggle"
+            aria-expanded={showHeroUpdates}
+            onClick={() => {
+              setShowControls(false);
+              setShowHeroUpdates((v) => !v);
+            }}
+          >
+            ✦ Updates{unseenHeroUpdates > 0 ? ` (${unseenHeroUpdates})` : ''}
+          </button>
+          <button
+            type="button"
+            className="spotlight-util-btn"
+            data-sfx="toggle"
             aria-expanded={showControls}
-            onClick={() => setShowControls((v) => !v)}
+            onClick={() => {
+              setShowHeroUpdates(false);
+              setShowControls((v) => !v);
+            }}
           >
             Controls ?
           </button>
@@ -686,6 +711,42 @@ export function MainMenu({
             onListeningChange={setListeningKey}
             compact
           />
+        </div>
+      )}
+
+      {/* Hero Updates popover — persistent re-open for the one-time showcase */}
+      {showHeroUpdates && (
+        <div className="spotlight-controls-pop spotlight-updates-pop" role="region" aria-label="Hero updates">
+          <div className="spotlight-controls-head">
+            <strong>Hero Updates</strong>
+            <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowHeroUpdates(false)}>
+              Done
+            </button>
+          </div>
+          <div className="spotlight-updates-list">
+            {Object.entries(HERO_UPDATES).map(([id, entry]) => entry && (
+              <button
+                key={id}
+                type="button"
+                className="spotlight-update-row"
+                data-sfx="custom"
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  handleSelectHunter(id as CharacterId);
+                  setUpdateCalloutId(id);
+                }}
+              >
+                <span className="spotlight-update-row-head">
+                  <span className="spotlight-update-row-name">{CHARACTERS[id as CharacterId].name}</span>
+                  <span className="spotlight-update-tag">{entry.tag}</span>
+                </span>
+                <span className="spotlight-update-row-changes">{entry.changes.join(' · ')}</span>
+              </button>
+            ))}
+            {Object.keys(HERO_UPDATES).length === 0 && (
+              <p className="spotlight-updates-empty">No hero updates yet — balance changes will appear here.</p>
+            )}
+          </div>
         </div>
       )}
 
