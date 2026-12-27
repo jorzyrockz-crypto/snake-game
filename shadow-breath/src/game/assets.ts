@@ -23,6 +23,7 @@ import {
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  STATE_ATLASES,
   STORY_CHAPTERS,
   backdropForStage,
   demonPoolForStage,
@@ -230,6 +231,15 @@ export class AssetLibrary {
       register(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       register(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
     );
+    // State sheets are per-hero and heavy: a 2048² atlas decodes to ~16.8MB of
+    // RGBA, so seven of them up front would cost ~118MB on the phones the
+    // low-memory paths exist for. They are registered (so `get`/`ensureLoaded`
+    // work) but kept out of every preload wave — the battle asks for the one
+    // hero it actually needs.
+    for (const atlas of Object.values(STATE_ATLASES)) {
+      if (!atlas) continue;
+      register(atlas.asset, atlas.file, atlas.width, atlas.height);
+    }
     for (const cfg of Object.values(PET_CONFIGS)) {
       waveHeroVfx.push(register(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
     }
@@ -432,6 +442,17 @@ export class AssetLibrary {
       })();
     }
     return this.backgroundPromise;
+  }
+
+  /**
+   * Request one hero's optional state sheet (hurt / knockback / jump / death).
+   * No-op for heroes without one. Called when a battle starts, so the sheet
+   * never competes with the boot block and never loads for heroes you did not
+   * pick.
+   */
+  ensureHeroStateAtlas(characterId: CharacterId): Promise<void> {
+    const atlas = STATE_ATLASES[characterId];
+    return atlas ? this.ensureLoaded(atlas.asset) : Promise.resolve();
   }
 
   /** Prioritize a specific hunter's skill VFX sheets right away (e.g. on Hero Select). */

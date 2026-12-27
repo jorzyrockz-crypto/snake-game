@@ -5,6 +5,7 @@ import { DEFAULT_GRAPHICS_SETTINGS, nextDegradeLevel, type GraphicsSettings } fr
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
 import { frameGate } from './frameGate';
+import { DEATH_ANIM_MS } from './config';
 import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   advanceStage as advanceStageState,
@@ -74,6 +75,8 @@ export class GameRuntime {
    *  overlay covers the canvas, so repainting it every frame is heat for
    *  nothing — players linger on that screen. */
   private overDrawnKey = '';
+  /** Timestamp the run ended, for the death row's playback clock. */
+  private overSince = 0;
   private framesSinceAdjust = 0;
   private listeningForKeybind = false;
   private readonly touch = new Map<number, DirectionAction>();
@@ -239,6 +242,7 @@ export class GameRuntime {
   /** Move to the next stage after the results screen's Next Stage button. */
   advanceStage(pauseAfter = false): void {
     this.overDrawnKey = '';
+    this.overSince = 0;
     this.resetDegrade();
     advanceStageState(this.state);
     this.syncBackdropParticles(true);
@@ -256,6 +260,7 @@ export class GameRuntime {
     this.syncBackdropParticles(true);
     this.resultSent = false;
     this.overDrawnKey = '';
+    this.overSince = 0;
     this.previousHp = this.state.player.hp;
     this.clearInput();
     this.callbacks.onPause(false);
@@ -663,9 +668,16 @@ export class GameRuntime {
         this.resultSent = true;
         this.callbacks.onResult(resultForState(this.state));
       }
+      if (this.overSince === 0) this.overSince = timestamp;
+      const overT = (timestamp - this.overSince) / 1000;
       this.syncCanvasResolution();
       const overVt = this.viewportTransform;
-      const overKey = `over:${overVt.width}x${overVt.height}`;
+      // The death row needs a live clock, so keep painting through the hold and
+      // idle once it is over (the results overlay owns the screen from then on).
+      const deathPlaying = !this.state.victory && overT * 1000 < DEATH_ANIM_MS;
+      const overKey = deathPlaying
+        ? `death:${overVt.width}x${overVt.height}:${Math.floor(overT * 4)}`
+        : `over:${overVt.width}x${overVt.height}`;
       if (this.overDrawnKey !== overKey) {
         this.overDrawnKey = overKey;
         this.context.setTransform(1, 0, 0, 1, 0, 0);
@@ -680,7 +692,7 @@ export class GameRuntime {
           );
         }
         this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth);
+        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth, overT);
       }
       return;
     }

@@ -5,7 +5,7 @@ import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { CHARACTERS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
@@ -134,6 +134,10 @@ export function BattleScreen({
   const runtimeRef = useRef<GameRuntime | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordedChapterRef = useRef<number>(0);
+  /** Pending hand-off from the death row to the results overlay. */
+  const resultTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** True while the death row is playing and the report has not taken over. */
+  const [dying, setDying] = useState(false);
   const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode, difficulty, initialChapter));
   const [paused, setPaused] = useState(false);
@@ -300,9 +304,22 @@ export function BattleScreen({
           snapshotRef.current = finalSnapshot;
           setSnapshot(finalSnapshot);
         }
-        setResult(nextResult);
         setPaused(false);
         onRunEnd(nextResult);
+        // Defeat: let the death row play out on the canvas before the results
+        // overlay covers it (the runtime keeps painting for exactly this long).
+        // A cleared stage goes straight to its report.
+        if (nextResult.victory) {
+          setResult(nextResult);
+        } else {
+          if (resultTimerRef.current !== undefined) clearTimeout(resultTimerRef.current);
+          setDying(true);
+          resultTimerRef.current = window.setTimeout(() => {
+            resultTimerRef.current = undefined;
+            setDying(false);
+            setResult(nextResult);
+          }, DEATH_ANIM_MS);
+        }
       },
       onToast: showToast,
       onFps: (value, detail) => {
@@ -311,12 +328,21 @@ export function BattleScreen({
       },
     }, difficulty, initialChapter);
     runtimeRef.current = runtime;
+    // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
+    // demand so it never competes with the boot block, and only for the hero
+    // actually being played.
+    void assets.ensureHeroStateAtlas(char);
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
     setDojoTick((tick) => tick + 1);
     canvas.focus();
     return () => {
+      if (resultTimerRef.current !== undefined) {
+        clearTimeout(resultTimerRef.current);
+        resultTimerRef.current = undefined;
+      }
+      setDying(false);
       runtime.destroy();
       if (runtimeRef.current === runtime) runtimeRef.current = null;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -964,7 +990,7 @@ export function BattleScreen({
           /* Present once the fight is live and on the victory/defeat report
              (players often want the audio tab after a run); parked during the
              stage-loading splash, while paused, and under the dialog itself. */
-          hidden={settingsOpen || userPaused || pendingStage !== null}
+          hidden={settingsOpen || userPaused || dying || pendingStage !== null}
           onClick={() => {
             runtimeRef.current?.setPaused(true);
             onOpenSettings('audio');

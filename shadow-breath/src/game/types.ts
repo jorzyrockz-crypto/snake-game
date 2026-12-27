@@ -221,6 +221,22 @@ export interface AtlasDefinition {
   rowMap: { idle: number; run: number; attack: number; special: number };
 }
 
+/** Optional second sheet carrying *states* rather than locomotion: the base
+ *  hero atlas is a strict idle/run/attack/special contract, so reaction poses
+ *  (hurt, low HP, death) live in their own 4×4 grid with their own row map.
+ *  Absent for heroes that have not been drawn yet — every render path falls
+ *  back to the base sheet. */
+export interface StateAtlasDefinition {
+  asset: string;
+  file: string;
+  width: number;
+  height: number;
+  columns: number;
+  rows: number;
+  cellSize: number;
+  rowMap: { air: number; knock: number; lowHp: number; death: number };
+}
+
 export interface BackgroundDefinition {
   asset: string;
   file: string;
@@ -407,6 +423,11 @@ export interface PlayerState {
   basicAttackCount: number;
   inv: number;
   laneCd: number;
+  /** Boss-hit shove: seconds left on the impulse and its horizontal velocity. */
+  knockTimer?: number;
+  knockVx?: number;
+  /** Time left on the hurt pose. Set only by real damage — never by i-frames. */
+  hurtT?: number;
 }
 
 export interface EnemyStateData {

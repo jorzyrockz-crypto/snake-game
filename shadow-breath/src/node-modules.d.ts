@@ -2,6 +2,7 @@
 // tsconfig restricts "types" to vite/client, so @types/node is not loaded.
 declare module 'node:fs' {
   export function readdirSync(path: string, options?: { recursive?: boolean }): string[];
+  export function existsSync(path: string): boolean;
   export function readFileSync(path: string): Uint8Array;
 }
 

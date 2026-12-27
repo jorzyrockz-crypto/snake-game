@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AssetLibrary, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
-import { DEMON_ATLASES, MINION_ATLASES } from './config';
+import { DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
 
 /**
  * Regression coverage for the Chapter 4 "pink slab" bug: on a cold mobile
@@ -169,6 +169,39 @@ describe('warmStageDisk (mobile background download)', () => {
     await library.warmStageDisk(1);
     const demonFile = Object.values(DEMON_ATLASES)[0].file;
     expect(fetchCalls.some((url) => url.includes(demonFile))).toBe(true);
+  });
+});
+
+describe('state sheets load on demand, never with the block', () => {
+  it('keeps every state atlas out of the boot keys and the preload waves', async () => {
+    const library = new AssetLibrary();
+    const stateKeys = Object.values(STATE_ATLASES).map((atlas) => atlas!.asset);
+    expect(stateKeys.length).toBeGreaterThan(0);
+    for (const key of stateKeys) {
+      expect(library.getBootKeys()).not.toContain(key);
+    }
+    // A full background preload must not pull them either: at ~16.8MB decoded
+    // each, seven heroes would cost more than the entire boot block.
+    await library.startBackgroundPreload();
+    for (const key of stateKeys) {
+      expect(library.get(key)).toBeUndefined();
+    }
+  });
+
+  it('loads the requested hero on demand and no-ops when no sheet is registered', async () => {
+    const library = new AssetLibrary();
+    expect(library.get('lumiStates')).toBeUndefined();
+    await library.ensureHeroStateAtlas('lumi');
+    expect(library.get('lumiStates')?.naturalWidth).toBe(2048);
+
+    // One hero at a time, not the whole roster: asking for Lumi must not have
+    // warmed anybody else.
+    expect(library.get('yukiStates')).toBeUndefined();
+
+    // Every playable hero has art now, so the guard is reached through an id
+    // outside the roster — it must resolve harmlessly and load nothing.
+    await expect(library.ensureHeroStateAtlas('unreleased-hero' as never)).resolves.toBeUndefined();
+    expect(library.get('yukiStates')).toBeUndefined();
   });
 });
 

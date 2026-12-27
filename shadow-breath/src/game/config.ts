@@ -21,6 +21,7 @@ import type {
   SkillDefinition,
   SkillId,
   StageDefinition,
+  StateAtlasDefinition,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
   KitsuneBossAttackKind,
@@ -193,6 +194,103 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     ultimate: 'Thousand-Petal Eclipse (Shadow Burst)',
     description: 'A radiant sakura mage whose crystal staff weaves pulling petal snares, sweeping starlight ribbons, and an origami crane.',
     skillDescription: 'Snare · Ribbon · Bloom · Eclipse',
+  },
+};
+
+/**
+ * Second-sheet state atlases. Frames are 512px cells in a 4×4 grid, normalized
+ * to the base sheet's ground baseline (art bottom 18–21px above the cell edge,
+ * art centred) so a state swap never makes the hero hop.
+ *
+ * Lumi's rows, as authored: 0 jump (push-off → rise → apex → fall) · 1 knockback
+ * (she is knocked down) · 2 low HP / critical idle · 3 death, where she fades
+ * out and the spirit leaves.
+ */
+export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> = {
+  lumi: {
+    asset: 'lumiStates',
+    file: 'lumi-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  hana: {
+    asset: 'hanaStates',
+    file: 'hana-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Same authored order as Lumi: standing/air, hit and thrown back, kneeling
+    // critical idle, then the collapse and the petals leaving.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  vexa: {
+    asset: 'vexaStates',
+    file: 'vexa-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: standing, hit and thrown, critical idle, then the fall —
+    // hat knocked off, face down, and the mirage dissipating.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  theo: {
+    asset: 'theoStates',
+    file: 'theo-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: gauntlet guard, hit and thrown, winded critical idle
+    // (clutching the arm, then kneeling), then the knockout. His Seismic
+    // Counter brace still outranks all of it through heroPoseOverride.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  zeko: {
+    asset: 'zekoStates',
+    file: 'zeko-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: crackling stance, hit and thrown, winded critical idle
+    // (clutching the chest, then kneeling in his own smoke), then the fall —
+    // sword dropped, and the storm going out of him.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  ren: {
+    asset: 'renStates',
+    file: 'ren-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: blade stance, hit and driven back, breathing hard
+    // critical idle (then down on one knee with the sword planted), and the
+    // fall — the blade leaving his hand as the cape settles over him.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
+  yuki: {
+    asset: 'yukiStates',
+    file: 'yuki-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: kiting stance, hit and thrown, winded critical idle
+    // (then kneeling), and the fall — the katana coming to rest beside her.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
 };
 
@@ -1565,6 +1663,25 @@ export const SAMURAI_BOSS_ATLASES: Record<SamuraiBossAttackKind, EffectAtlasDefi
 };
 
 export const HERO_RENDER_SIZE = 170;
+/** How long the death state row plays on the canvas before the results overlay
+ *  covers it. The runtime keeps painting for this long, then idles. */
+export const DEATH_ANIM_MS = 1000;
+
+/**
+ * Boss-hit shove. The impulse decays linearly across `duration`, so the hero
+ * travels ~`speed * duration / 2` ≈ 19px — enough to read as a hit, small
+ * enough that it can never push her into the next telegraph by itself.
+ * Minion chip damage never triggers it (`damagePlayerFromBoss` only).
+ */
+export const PLAYER_KNOCKBACK = { duration: 0.18, speed: 210 } as const;
+
+/**
+ * How long the hurt pose (state row 1) plays after real damage. Deliberately a
+ * separate clock from `player.inv`: invulnerability is handed out by dashes,
+ * boss intros, boss deaths and ultimates too, and reading it as "she was hit"
+ * made her flinch every time a boss arrived or died.
+ */
+export const HURT_POSE_SECONDS = 0.45;
 
 /** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
 export const SAMURAI_BOSS_SIZE = 320;

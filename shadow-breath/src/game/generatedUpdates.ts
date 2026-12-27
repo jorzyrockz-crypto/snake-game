@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#0a3a62a",
+    "version": "#b258812",
     "date": "Dec 27, 2026",
-    "tag": "AUDIO",
-    "title": "Unified settings: one gear + one dialog on…",
+    "tag": "COMBAT",
+    "title": "Ren state sheet: sixth hero, one left",
     "highlights": [
-      "Unified settings: one gear + one dialog on every screen",
-      "Add promo art set: key art, banner, itch cover, seven hero cards",
-      "Cut per-frame render cost and add draw/sim timing to the FPS badge",
-      "Add music provenance and repo credits (Google Flow Music / Lyria on Google AI Pro)"
+      "Ren state sheet: sixth hero, one left",
+      "Zeko state sheet: fifth hero, and the critical-idle row earns its keep",
+      "Theo state sheet: fourth hero, brace still wins",
+      "Vexa state sheet: third hero through the same two-minute path"
     ]
   },
   {
