@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#24f8a83",
+    "version": "#23f7371",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo sparring tiers as behaviour: true-hero…",
+    "title": "Hard reaction 0.15s -> 0.19s (human-range;…",
     "highlights": [
+      "Hard reaction 0.15s -> 0.19s (human-range; aim-lead/punish/whiff carry Hard)",
       "Dojo sparring tiers as behaviour: true-hero numbers, reaction/aim/kite/punish/ult/whiff knobs",
       "PvP prep v4: clones mark the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark) + Ward purifies all",
-      "Faerie Ward purification also cleanses clone snares/roots/chills",
-      "Lumi's Faerie Ward cleanses clone-Vexa Hex (elf purification)"
+      "Faerie Ward purification also cleanses clone snares/roots/chills"
     ]
   },
   {

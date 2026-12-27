@@ -452,6 +452,9 @@ export function DesktopCanvasHUD({
           </div>
         </div>
 
+        {/* Dojo/training has no waves, boss or survival clock — the objective
+            pill (SURVIVAL / WAVE readout + wave map) is not needed there. */}
+        {snapshot.mode !== 'training' && (
         <div className={`desktop-objective-pill${snapshot.mode === 'survival' ? ' is-survival' : ''}`}>
           <div className="desktop-stage-kicker">
             <span
@@ -514,6 +517,7 @@ export function DesktopCanvasHUD({
             <i />
           </div>
         </div>
+        )}
 
         <div className="desktop-score-box">
           <div className="desktop-score-readout">
