@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#703e3d5",
+    "version": "#8eb6977",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Make the state system hero-agnostic: lazy…",
+    "title": "Hana state sheet: added through the…",
     "highlights": [
+      "Hana state sheet: added through the normalizer, one config entry",
       "Make the state system hero-agnostic: lazy loading, normalizer, pose priority",
       "Stop flinching at boss intros: hurt pose gets its own clock",
-      "Boss hits now shove the hero, and Lumi's knockback row lands",
-      "Lumi states: correct the rows to the authored meanings"
+      "Boss hits now shove the hero, and Lumi's knockback row lands"
     ]
   },
   {

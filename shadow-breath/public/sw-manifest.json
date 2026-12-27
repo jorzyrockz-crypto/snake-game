@@ -1,7 +1,7 @@
 {
-  "version": "d9d1555ebe66",
-  "totalFiles": 217,
-  "totalBytes": 151052077,
+  "version": "9c427289937c",
+  "totalFiles": 218,
+  "totalBytes": 151621845,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -210,6 +210,7 @@
     "./resources/vexa-mirage-trickster-spritesheet.webp": "03c2b77bad0d",
     "./resources/vexa-phantom-eclipse-atlas.webp": "703a498494fe",
     "./resources/vexa-shadow-blink-atlas.webp": "a47db5d4d648",
+    "./resources/vexa-states.webp": "f27ab76771ad",
     "./resources/yuki-blizzard-tempest-atlas-v2.webp": "ee52d732f6d2",
     "./resources/yuki-frost-crescent-atlas-v2.webp": "9c19abc64d14",
     "./resources/yuki-frostblade-spritesheet-v2.webp": "6de3122b1737",

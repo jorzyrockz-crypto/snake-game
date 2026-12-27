@@ -229,6 +229,18 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // critical idle, then the collapse and the petals leaving.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  vexa: {
+    asset: 'vexaStates',
+    file: 'vexa-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: standing, hit and thrown, critical idle, then the fall —
+    // hat knocked off, face down, and the mirage dissipating.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
