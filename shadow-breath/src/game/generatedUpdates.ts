@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a543772",
+    "version": "#e83fd1a",
     "date": "Dec 27, 2026",
     "tag": "UI",
-    "title": "Stop pause screen hijacking the loading…",
+    "title": "Title loading panel shows boot files one at…",
     "highlights": [
+      "Title loading panel shows boot files one at a time, synced with progress bar",
       "Stop pause screen hijacking the loading card: gate pause UI on userPaused, raise card z-index",
       "Use the existing stage loading card: remove boot screen, show files one at a time",
-      "List files being read on loading screens: boot screen at app start + stage card readout",
-      "Regenerate What's New from full history; widen generator window, word-boundary titles"
+      "List files being read on loading screens: boot screen at app start + stage card readout"
     ]
   },
   {
