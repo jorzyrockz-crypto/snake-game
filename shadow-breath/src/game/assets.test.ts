@@ -223,19 +223,5 @@ describe('per-file loading readout', () => {
     expect(events.find(([k]) => k === keyA)?.[1]).toContain('.webp');
   });
 
-  it('boot file handler reports every boot key; fileForKey resolves filenames', async () => {
-    const library = new AssetLibrary();
-    const done: string[] = [];
-    library.setBootFileHandler((key, _file, status) => {
-      if (status === 'done') done.push(key);
-    });
 
-    await library.loadBootAssets();
-
-    expect(library.getBootKeys().length).toBeGreaterThan(0);
-    for (const key of library.getBootKeys()) {
-      expect(done).toContain(key);
-      expect(library.fileForKey(key)).toContain('.webp');
-    }
-  });
 });

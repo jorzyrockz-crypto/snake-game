@@ -4,8 +4,6 @@ import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusi
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
 import { BattleScreen } from './components/BattleScreen';
-import { BootLoadingScreen } from './components/BootLoadingScreen';
-import type { LoadFileEntry } from './components/LoadFileList';
 import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
@@ -52,61 +50,36 @@ export default function App() {
   const assets = assetsRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;
-  const [bootFiles, setBootFiles] = useState<LoadFileEntry[]>(() =>
-    assets.getBootKeys().map((key) => ({
-      key,
-      label: assets.fileForKey(key),
-      status: assets.get(key) ? ('done' as const) : ('queued' as const),
-    })),
-  );
-  const skipBootRef = useRef<(() => void) | null>(null);
-  const handleSkipBoot = useCallback(() => skipBootRef.current?.(), []);
 
   useEffect(() => {
     let active = true;
-    let lifted = false;
-    let landingTimer: number | undefined;
     const startedAt = performance.now();
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
-    // Per-file readout for the boot loading screen (cache hits included).
-    assets.setBootFileHandler((key, file, status) => {
+    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
+    const safetyUnlock = window.setTimeout(() => {
       if (!active) return;
-      setBootFiles((prev) =>
-        prev.map((entry) => (entry.key === key ? { ...entry, label: file, status } : entry)),
-      );
-    });
-    const liftBoot = (fromSafety = false) => {
-      if (!active || lifted) return;
-      lifted = true;
-      if (fromSafety) setLoadProgress(100);
+      setLoadProgress(100);
       setAllArtReady(true);
       void assets.startBackgroundPreload();
-    };
-    // Tapping the finished boot screen skips the landing hold.
-    skipBootRef.current = () => {
-      if (landingTimer) window.clearTimeout(landingTimer);
-      liftBoot();
-    };
-    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
-    const safetyUnlock = window.setTimeout(() => liftBoot(true), 15_000);
+    }, 15_000);
     void assets.loadBootAssets().then(() => {
       window.clearTimeout(safetyUnlock);
       if (!active) return;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
-      // Hold the boot screen ~1.5s so the file readout is actually readable
-      // (even when every file came straight from cache), then unlock Home
-      // immediately while Stage 1 streams silently in the background.
-      const wait = Math.max(0, 1500 - (performance.now() - startedAt));
-      landingTimer = window.setTimeout(() => liftBoot(), wait);
+      // Let the loading bar land for a crisp beat, then unlock Home immediately
+      // while Stage 1 streams silently in the background.
+      const wait = Math.max(0, 650 - (performance.now() - startedAt));
+      window.setTimeout(() => {
+        if (!active) return;
+        setAllArtReady(true);
+        void assets.startBackgroundPreload();
+      }, wait);
     });
     return () => {
       active = false;
       window.clearTimeout(safetyUnlock);
-      if (landingTimer) window.clearTimeout(landingTimer);
-      assets.setBootFileHandler(undefined);
-      skipBootRef.current = null;
     };
   }, [assets]);
 
@@ -529,9 +502,6 @@ export default function App() {
         </div>
       )}
       <LandscapeGate />
-      {!allArtReady && (
-        <BootLoadingScreen files={bootFiles} progress={loadProgress} onSkip={handleSkipBoot} />
-      )}
     </div>
   );
 }

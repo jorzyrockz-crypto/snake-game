@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4295d31",
+    "version": "#8b1f0b8",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Regenerate What's New from full history;…",
+    "title": "List files being read on loading screens:…",
     "highlights": [
+      "List files being read on loading screens: boot screen at app start + stage card readout",
       "Regenerate What's New from full history; widen generator window, word-boundary titles",
       "Loading screen on every battle entry; Boss Rush boss transitions; loading cancel",
-      "Compact layout editor bar on short landscape phones so it stops covering buttons",
-      "Make pause Controls panel fit short landscape phones"
+      "Compact layout editor bar on short landscape phones so it stops covering buttons"
     ]
   },
   {

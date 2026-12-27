@@ -20,7 +20,6 @@ import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/k
 import { drawBossPreview, drawCharacterPreview, drawEnemyPreview } from '../game/renderer';
 import type { CharacterId, EnemyKind, GameMode } from '../game/types';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
-import { LoadFileList, type LoadFileEntry, type LoadFileStatus } from './LoadFileList';
 
 export interface StageDecodeEntry {
   key: string;
@@ -235,7 +234,10 @@ export function StageLoadingScreen({
   const enteredRef = useRef(false);
   const canEnterRef = useRef(false);
   const [decodeProgress, setDecodeProgress] = useState(0);
-  const [fileStatus, setFileStatus] = useState<Record<string, LoadFileStatus>>({});
+  const [readFiles, setReadFiles] = useState<Array<{ key: string; label: string }>>([]);
+  const [shownCount, setShownCount] = useState(0);
+  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const seenFilesRef = useRef<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [tipIndex, setTipIndex] = useState(0);
@@ -247,15 +249,27 @@ export function StageLoadingScreen({
     onEnter();
   }, [audio, onEnter]);
 
-  // Real readiness: decode this stage's backdrop/boss/pool art.
+  // Real readiness: decode this stage's backdrop/boss/pool art. Each file
+  // queues its name on settle; the pacing effect below reveals them one at
+  // a time, so the readout is visible even when every file came from cache
+  // and settled in milliseconds.
   useEffect(() => {
     let cancelled = false;
+    seenFilesRef.current = new Set();
+    setReadFiles([]);
+    setShownCount(0);
+    setActiveFile(null);
     void assets.ensureDecoded(entries, (value) => {
       if (!cancelled) setDecodeProgress(value);
-    }, (key, _file, status) => {
-      if (!cancelled) {
-        setFileStatus((prev) => (prev[key] === status ? prev : { ...prev, [key]: status }));
+    }, (key, file, status) => {
+      if (cancelled) return;
+      if (status === 'loading') {
+        setActiveFile(file);
+        return;
       }
+      if (seenFilesRef.current.has(key)) return;
+      seenFilesRef.current.add(key);
+      setReadFiles((prev) => [...prev, { key, label: file }]);
     }).then(() => {
       if (cancelled) return;
       readyAtRef.current = Date.now() - startRef.current;
@@ -266,10 +280,12 @@ export function StageLoadingScreen({
     };
   }, [assets, entries]);
 
-  // Seed the file readout as queued; a stage/mode change reseeds it.
+  // Reveal queued filenames one at a time at a readable pace.
   useEffect(() => {
-    setFileStatus(Object.fromEntries(entries.map((entry) => [entry.key, 'queued' as LoadFileStatus])));
-  }, [entries]);
+    if (shownCount >= readFiles.length) return;
+    const timer = window.setTimeout(() => setShownCount((count) => count + 1), 140);
+    return () => window.clearTimeout(timer);
+  }, [readFiles.length, shownCount]);
 
   useEffect(() => {
     const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 100);
@@ -280,23 +296,10 @@ export function StageLoadingScreen({
     };
   }, [tips.length]);
 
-  // File readout: every entry listed by filename, cache hits included.
-  const loadFiles: LoadFileEntry[] = useMemo(() => {
-    const seen = new Set<string>();
-    const files: LoadFileEntry[] = [];
-    for (const entry of entries) {
-      if (seen.has(entry.key)) continue;
-      seen.add(entry.key);
-      files.push({
-        key: entry.key,
-        label: assets.fileForKey(entry.key),
-        status: fileStatus[entry.key] ?? 'queued',
-      });
-    }
-    return files;
-  }, [assets, entries, fileStatus]);
-
-  const canEnter = ready && elapsed >= MIN_DISPLAY_MS;
+  const totalFiles = useMemo(() => new Set(entries.map((entry) => entry.key)).size, [entries]);
+  const shownFile = shownCount > 0 ? readFiles[shownCount - 1] : undefined;
+  // Entry waits for decode AND the one-at-a-time readout to finish.
+  const canEnter = ready && elapsed >= MIN_DISPLAY_MS && shownCount >= totalFiles;
   canEnterRef.current = canEnter;
 
   useEffect(() => {
@@ -410,7 +413,15 @@ export function StageLoadingScreen({
           </span>
         </div>
 
-        <LoadFileList files={loadFiles} title="Loading stage files" />
+        <div className="sload-reading" aria-live="polite">
+          {shownFile ? (
+            <span>✓ <span className="sload-reading-name">{shownFile.label}</span> · {shownCount}/{totalFiles} files</span>
+          ) : activeFile ? (
+            <span>Reading <span className="sload-reading-name">{activeFile}</span>…</span>
+          ) : (
+            <span>Reading game files…</span>
+          )}
+        </div>
 
         <footer className="sload-bottom">
           <div className="sload-tip" key={tipIndex}>
