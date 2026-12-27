@@ -30,6 +30,8 @@ describe('Dojo card collapse toggle', () => {
     expect(t).toContain('aria-expanded="true"');
     expect(t).toContain('+ Dummy');
     expect(t).toContain('Swap Hero');
+    expect(t).toContain('repeat(4, 1fr)'); // 4-column card grid
+    expect(t).toContain('348px');
     const s = render('story');
     expect(s).not.toContain('Collapse Dojo controls');
     expect(s).not.toContain('+ Dummy');
