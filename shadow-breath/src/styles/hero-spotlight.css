@@ -372,21 +372,13 @@
   gap: clamp(2px, 0.35vw, 6px);
 }
 
-.spotlight-title-row {
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1vw, 18px);
-  width: 100%;
-  min-width: 0;
-}
-
-/* Icon-only Hero Updates button in the dossier (keeps the top bar clear).
-   Scoped per hero: the gold dot shows only while THIS hero's registry
-   update is still unseen (other heroes keep their roster ribbons). */
+/* Icon-only Hero Updates button, anchored beside the hero's head in the
+   figure (keeps both the top bar and the dossier clear). Scoped per hero:
+   the gold dot shows only while THIS hero's registry update is still unseen
+   (other heroes keep their roster ribbons). */
 .spotlight-update-icon-btn {
   position: relative;
   flex: 0 0 auto;
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -420,6 +412,22 @@
   background: #f6d58a;
   box-shadow: 0 0 0 2px rgba(7, 12, 22, 0.9), 0 0 10px rgba(246, 213, 138, 0.8);
   pointer-events: none;
+}
+
+.spotlight-canvas-wrap {
+  position: relative;
+  line-height: 0;
+}
+
+.spotlight-canvas-wrap .spotlight-canvas {
+  display: block;
+}
+
+.spotlight-figure-update-btn {
+  position: absolute;
+  top: 9%;
+  right: 10%;
+  z-index: 3;
 }
 
 .spotlight-name {
@@ -605,60 +613,132 @@
   color: var(--accent, #8de7ff);
 }
 
-/* Hero Updates popover rows (panel shell reuses .spotlight-controls-pop:
-   vw-capped width, column + nowrap, internal scroll). */
-.spotlight-updates-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
+/* Hero Updates card: borderless, parked under the hero's feet over the
+   pedestal glow. Separation is background + blur + shadow only. Changes
+   live in a horizontal scroll-snap stack — one card plus a peek of the
+   next — and the entrance keyframes preserve the -50% centering. */
+@keyframes spotlightUpdateCardIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
-.spotlight-update-row {
+.spotlight-update-card {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(6px, 1.6dvh, 14px);
+  transform: translateX(-50%);
+  z-index: 4;
+  width: min(420px, 88%);
+  padding: 10px 12px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.82), rgba(7, 12, 22, 0.74));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  color: #e2e8f0;
+  animation: spotlightUpdateCardIn 0.18s ease-out both;
+}
+
+.spotlight-update-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.spotlight-update-card-head strong {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spotlight-update-card-close {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.spotlight-update-card-close:hover,
+.spotlight-update-card-close:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.spotlight-update-stack {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+
+.spotlight-update-stack::-webkit-scrollbar {
+  display: none;
+}
+
+.spotlight-update-change-card {
+  flex: 0 0 82%;
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
+  gap: 6px;
+  min-height: 58px;
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.055);
   color: #e2e8f0;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 0.2s;
 }
 
-.spotlight-update-row:hover,
-.spotlight-update-row:focus-visible {
-  border-color: color-mix(in srgb, var(--accent, #8de7ff) 55%, transparent);
-  background: color-mix(in srgb, var(--accent, #8de7ff) 8%, rgba(255, 255, 255, 0.04));
+.spotlight-update-change-card:hover,
+.spotlight-update-change-card:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.spotlight-update-row-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
+.spotlight-update-change-index {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  color: var(--accent, #8de7ff);
 }
 
-.spotlight-update-row-name {
-  font-family: Georgia, serif;
-  font-size: 15px;
-  color: #f8fafc;
-}
-
-.spotlight-update-row-changes {
-  font-size: 11.5px;
+.spotlight-update-change-text {
+  font-size: 12.5px;
   line-height: 1.5;
-  color: #cbd5e1;
+  color: #dbe4f0;
 }
 
 .spotlight-updates-empty {
-  margin: 4px 2px;
+  margin: 2px;
   font-size: 12px;
   color: #94a3b8;
 }
@@ -708,7 +788,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spotlight-slot-updated {
+  .spotlight-slot-updated,
+  .spotlight-update-card {
     animation: none;
   }
 }
@@ -1148,6 +1229,30 @@
   .spotlight-update-list {
     margin-top: 5px;
     font-size: 10.5px;
+  }
+  .spotlight-figure-update-btn {
+    top: 7%;
+    right: 7%;
+  }
+  .spotlight-update-card {
+    width: min(300px, 86%);
+    padding: 7px 9px 9px;
+    bottom: 4px;
+  }
+  .spotlight-update-card-head {
+    margin-bottom: 6px;
+  }
+  .spotlight-update-card-head strong {
+    font-size: 12px;
+  }
+  .spotlight-update-change-card {
+    flex-basis: 84%;
+    min-height: 52px;
+    padding: 8px 10px;
+  }
+  .spotlight-update-change-text {
+    font-size: 10.5px;
+    line-height: 1.45;
   }
   .spotlight-canvas {
     height: min(60dvh, 225px);
@@ -1777,6 +1882,7 @@
   .spotlight-brand-btn,
   .spotlight-util-btn,
   .spotlight-update-icon-btn,
+  .spotlight-update-card-close,
   .stage-back-link {
     display: inline-flex;
     align-items: center;
@@ -1787,7 +1893,8 @@
     min-height: 40px;
   }
 
-  .spotlight-update-icon-btn {
+  .spotlight-update-icon-btn,
+  .spotlight-update-card-close {
     min-width: 40px;
   }
 }

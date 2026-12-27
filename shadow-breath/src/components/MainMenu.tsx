@@ -517,7 +517,7 @@ export function MainMenu({
     // Reserve the left 84px strictly for in-app swipe-back navigation
     if (t.clientX <= 84) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('.spotlight-rail-scroll, .stage-selector-map, input, button')) return;
+    if (target?.closest('.spotlight-rail-scroll, .stage-selector-map, .spotlight-update-card, input, button')) return;
     heroSwipeRef.current = { x: t.clientX, y: t.clientY };
   };
 
@@ -706,42 +706,6 @@ export function MainMenu({
         </div>
       )}
 
-      {/* Hero Updates popover — scoped to the selected hero only, so it
-          acts as a persistent re-open for that hero's showcase callout. */}
-      {showHeroUpdates && (
-        <div className="spotlight-controls-pop spotlight-updates-pop" role="region" aria-label={`${selectedChar.name} updates`}>
-          <div className="spotlight-controls-head">
-            <strong>{selectedChar.name} Updates</strong>
-            <button type="button" className="spotlight-controls-close" data-sfx="toggle" onClick={() => setShowHeroUpdates(false)}>
-              Done
-            </button>
-          </div>
-          <div className="spotlight-updates-list">
-            {selectedHeroUpdate ? (
-              <button
-                type="button"
-                className="spotlight-update-row"
-                data-sfx="custom"
-                onClick={() => {
-                  setShowHeroUpdates(false);
-                  setUpdateCalloutId(selectedChar.id);
-                }}
-              >
-                <span className="spotlight-update-row-head">
-                  <span className="spotlight-update-row-name">{selectedChar.name}</span>
-                  <span className="spotlight-update-tag">{selectedHeroUpdate.tag}</span>
-                </span>
-                <span className="spotlight-update-row-changes">{selectedHeroUpdate.changes.join(' · ')}</span>
-              </button>
-            ) : (
-              <p className="spotlight-updates-empty">
-                No updates for {selectedChar.name} yet — changes to this hero will appear here.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Main Spotlight Stage */}
       <div className="spotlight-stage">
         {selectingStage && save.mode === 'story' ? (
@@ -759,26 +723,7 @@ export function MainMenu({
         <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
           <div className="spotlight-title-group">
-            <div className="spotlight-title-row">
-              <h1 className="spotlight-name">{selectedChar.name}</h1>
-              {Object.keys(HERO_UPDATES).length > 0 && (
-                <button
-                  type="button"
-                  className="spotlight-update-icon-btn"
-                  data-sfx="toggle"
-                  aria-expanded={showHeroUpdates}
-                  aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
-                  title="Hero updates"
-                  onClick={() => {
-                    setShowControls(false);
-                    setShowHeroUpdates((v) => !v);
-                  }}
-                >
-                  <span aria-hidden="true">✦</span>
-                  {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
-                </button>
-              )}
-            </div>
+            <h1 className="spotlight-name">{selectedChar.name}</h1>
             <span className="spotlight-class">{selectedChar.className}</span>
           </div>
           {updateCalloutId === selectedChar.id && HERO_UPDATES[selectedChar.id] && (
@@ -848,13 +793,80 @@ export function MainMenu({
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
           <div className="spotlight-pedestal" aria-hidden="true" />
-          <canvas
-            className="spotlight-canvas"
-            ref={heroCanvasRef}
-            width={512}
-            height={512}
-            aria-label={`${selectedChar.name} animated preview`}
-          />
+          <div className="spotlight-canvas-wrap">
+            <canvas
+              className="spotlight-canvas"
+              ref={heroCanvasRef}
+              width={512}
+              height={512}
+              aria-label={`${selectedChar.name} animated preview`}
+            />
+            {Object.keys(HERO_UPDATES).length > 0 && (
+              <button
+                type="button"
+                className="spotlight-update-icon-btn spotlight-figure-update-btn"
+                data-sfx="toggle"
+                aria-expanded={showHeroUpdates}
+                aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
+                title="Hero updates"
+                onClick={() => {
+                  setShowControls(false);
+                  setShowHeroUpdates((v) => !v);
+                }}
+              >
+                <span aria-hidden="true">✦</span>
+                {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+              </button>
+            )}
+          </div>
+
+          {/* Hero Updates card — borderless, under the hero's feet, scoped to
+              the selected hero. Changes sit in a horizontal snap stack: one
+              card + a peek of the next, sideways-scrollable. Tapping a card
+              closes this and re-shows the dossier callout. */}
+          {showHeroUpdates && (
+            <div className="spotlight-update-card" role="region" aria-label={`${selectedChar.name} updates`}>
+              <div className="spotlight-update-card-head">
+                <strong>{selectedChar.name} Updates</strong>
+                {selectedHeroUpdate && <span className="spotlight-update-tag">{selectedHeroUpdate.tag}</span>}
+                <button
+                  type="button"
+                  className="spotlight-update-card-close"
+                  data-sfx="toggle"
+                  aria-label="Close hero updates"
+                  title="Close"
+                  onClick={() => setShowHeroUpdates(false)}
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </div>
+              {selectedHeroUpdate ? (
+                <div className="spotlight-update-stack" aria-label={`${selectedChar.name} update changes`}>
+                  {selectedHeroUpdate.changes.map((change, idx) => (
+                    <button
+                      key={change}
+                      type="button"
+                      className="spotlight-update-change-card"
+                      data-sfx="custom"
+                      onClick={() => {
+                        setShowHeroUpdates(false);
+                        setUpdateCalloutId(selectedChar.id);
+                      }}
+                    >
+                      <span className="spotlight-update-change-index" aria-hidden="true">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="spotlight-update-change-text">{change}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="spotlight-updates-empty">
+                  No updates for {selectedChar.name} yet — changes to this hero will appear here.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
