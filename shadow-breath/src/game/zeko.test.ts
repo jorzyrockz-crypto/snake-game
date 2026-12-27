@@ -168,7 +168,11 @@ describe('Zeko lightning skill kit', () => {
     const enemy = addEnemy(state);
     expect(startSkill(state, 'cracklingBarrage')).toBe(true);
     step(state, 0.12);
-    expect(state.effects.filter((effect) => effect.kind === 'cracklingBarrage')).toHaveLength(3);
+    const barrageEffects = state.effects.filter((effect) => effect.kind === 'cracklingBarrage');
+    expect(barrageEffects).toHaveLength(3);
+    // Two arcs forward, one backward: lightning strikes all around Zeko.
+    expect(barrageEffects.filter((effect) => effect.facing === state.player.facing)).toHaveLength(2);
+    expect(barrageEffects.filter((effect) => effect.facing === -state.player.facing)).toHaveLength(1);
     step(state, 1.2);
     expect(enemy.hp).toBeLessThan(1000);
     expect(enemy.staticStacks).toBeGreaterThan(0);

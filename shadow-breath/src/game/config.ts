@@ -406,7 +406,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   cracklingBarrage: {
     name: 'Crackling Barrage',
-    description: 'Zeko unleashes a crackling storm of lightning strikes all around him.',
+    description: 'Zeko unleashes a crackling storm of lightning strikes all around him, arcing in both directions.',
     key: 'O / 3',
     cooldown: 7,
     castDuration: 0.62,
@@ -761,6 +761,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
     changes: [
       'Tempest Fang Overdrive: boss stun corrected to 0.6s',
       'Skills and ultimate now buffer mid-swing instead of being discarded',
+      'Crackling Barrage now arcs in both directions, striking demons behind Zeko too',
     ],
   },
 };

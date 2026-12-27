@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3ebbe05",
+    "version": "#cb795f7",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Hero Updates: icon beside hero's head,…",
+    "title": "Desktop chevron buttons for the Hero…",
     "highlights": [
+      "Desktop chevron buttons for the Hero Updates horizontal stack",
       "Hero Updates: icon beside hero's head, borderless under-feet card with horizontal snap stack",
       "Regenerate What's New entries for latest commits",
-      "Scope Hero Updates panel to the selected hero only",
-      "Move Hero Updates to icon-only button in the dossier (top bar stays clear)"
+      "Scope Hero Updates panel to the selected hero only"
     ]
   },
   {
