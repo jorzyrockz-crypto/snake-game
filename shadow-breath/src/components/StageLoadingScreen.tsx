@@ -20,6 +20,7 @@ import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/k
 import { drawBossPreview, drawCharacterPreview, drawEnemyPreview } from '../game/renderer';
 import type { CharacterId, EnemyKind, GameMode } from '../game/types';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { LoadFileList, type LoadFileEntry, type LoadFileStatus } from './LoadFileList';
 
 export interface StageDecodeEntry {
   key: string;
@@ -59,7 +60,7 @@ const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
   inferno: 'Inferno Demon',
 };
 
-const MIN_DISPLAY_MS = 1100;
+const MIN_DISPLAY_MS = 1500;
 /**
  * Absolute safety ceiling ONLY — normal entry waits for art `ready`.
  * The old 3.8s hard cap force-entered chapters before cold-cache atlases
@@ -234,6 +235,7 @@ export function StageLoadingScreen({
   const enteredRef = useRef(false);
   const canEnterRef = useRef(false);
   const [decodeProgress, setDecodeProgress] = useState(0);
+  const [fileStatus, setFileStatus] = useState<Record<string, LoadFileStatus>>({});
   const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [tipIndex, setTipIndex] = useState(0);
@@ -250,6 +252,10 @@ export function StageLoadingScreen({
     let cancelled = false;
     void assets.ensureDecoded(entries, (value) => {
       if (!cancelled) setDecodeProgress(value);
+    }, (key, _file, status) => {
+      if (!cancelled) {
+        setFileStatus((prev) => (prev[key] === status ? prev : { ...prev, [key]: status }));
+      }
     }).then(() => {
       if (cancelled) return;
       readyAtRef.current = Date.now() - startRef.current;
@@ -260,6 +266,11 @@ export function StageLoadingScreen({
     };
   }, [assets, entries]);
 
+  // Seed the file readout as queued; a stage/mode change reseeds it.
+  useEffect(() => {
+    setFileStatus(Object.fromEntries(entries.map((entry) => [entry.key, 'queued' as LoadFileStatus])));
+  }, [entries]);
+
   useEffect(() => {
     const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 100);
     const tipTimer = window.setInterval(() => setTipIndex((current) => (current + 1) % tips.length), 3200);
@@ -268,6 +279,22 @@ export function StageLoadingScreen({
       window.clearInterval(tipTimer);
     };
   }, [tips.length]);
+
+  // File readout: every entry listed by filename, cache hits included.
+  const loadFiles: LoadFileEntry[] = useMemo(() => {
+    const seen = new Set<string>();
+    const files: LoadFileEntry[] = [];
+    for (const entry of entries) {
+      if (seen.has(entry.key)) continue;
+      seen.add(entry.key);
+      files.push({
+        key: entry.key,
+        label: assets.fileForKey(entry.key),
+        status: fileStatus[entry.key] ?? 'queued',
+      });
+    }
+    return files;
+  }, [assets, entries, fileStatus]);
 
   const canEnter = ready && elapsed >= MIN_DISPLAY_MS;
   canEnterRef.current = canEnter;
@@ -382,6 +409,8 @@ export function StageLoadingScreen({
             {pool.map((kind) => <EnemyChip key={kind} kind={kind} assets={assets} />)}
           </span>
         </div>
+
+        <LoadFileList files={loadFiles} title="Loading stage files" />
 
         <footer className="sload-bottom">
           <div className="sload-tip" key={tipIndex}>
