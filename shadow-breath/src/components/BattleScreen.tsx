@@ -875,7 +875,7 @@ export function BattleScreen({
         {/* Victory / defeat report and stage transitions live inside .canvas-shell so they stay visible in fullscreen. */}
         {result && (
           <ResultsScreen
-            char={char}
+            char={snapshot.char}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}
@@ -903,7 +903,7 @@ export function BattleScreen({
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
           <ResultsScreen
-            char={char}
+            char={snapshot.char}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}

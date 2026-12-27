@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#81ddf1e",
+    "version": "#5dba172",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo hero picker: hero faces (bust…",
+    "title": "Dojo swap: touch controls follow the live…",
     "highlights": [
+      "Dojo swap: touch controls follow the live hero (icons/layout update on swap)",
       "Dojo hero picker: hero faces (bust portraits) instead of color dots",
       "Dojo: swap your hero mid-session via picker (arena and spawns preserved)",
-      "Lumi/Zeko info refresh: flower terminology + Lattice harvest note; Zeko aura listed in updates",
-      "Spirit Flower marker: seat just above the health bar (was tangled at sprite-top height)"
+      "Lumi/Zeko info refresh: flower terminology + Lattice harvest note; Zeko aura listed in updates"
     ]
   },
   {
