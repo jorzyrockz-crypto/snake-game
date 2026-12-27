@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#95ae7f5",
+    "version": "#9784354",
     "date": "Dec 27, 2026",
-    "tag": "UI",
-    "title": "Buffer the ultimate mid-swing (queuedUlt,…",
+    "tag": "NEW",
+    "title": "Expire stale buffered skills/ults: deadline…",
     "highlights": [
+      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume",
       "Buffer the ultimate mid-swing (queuedUlt, top priority) and drop its discard toast",
       "Input & telemetry fixes: buffer skills mid-swing, mount touch overlay on hybrid devices, fix negative stage quota corrupting results bars",
-      "Share the CTA pulse across all mode-entry buttons via .cta-pulse (accent-aware)",
-      "Apply touch layout edits immediately: remount battle controls on every layout commit"
+      "Share the CTA pulse across all mode-entry buttons via .cta-pulse (accent-aware)"
     ]
   },
   {
