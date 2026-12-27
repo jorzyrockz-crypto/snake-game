@@ -642,18 +642,6 @@ export function MainMenu({
             type="button"
             className="spotlight-util-btn"
             data-sfx="toggle"
-            aria-expanded={showHeroUpdates}
-            onClick={() => {
-              setShowControls(false);
-              setShowHeroUpdates((v) => !v);
-            }}
-          >
-            ✦ Updates{unseenHeroUpdates > 0 ? ` (${unseenHeroUpdates})` : ''}
-          </button>
-          <button
-            type="button"
-            className="spotlight-util-btn"
-            data-sfx="toggle"
             aria-expanded={showControls}
             onClick={() => {
               setShowHeroUpdates(false);
@@ -767,7 +755,26 @@ export function MainMenu({
         <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
           <div className="spotlight-title-group">
-            <h1 className="spotlight-name">{selectedChar.name}</h1>
+            <div className="spotlight-title-row">
+              <h1 className="spotlight-name">{selectedChar.name}</h1>
+              {Object.keys(HERO_UPDATES).length > 0 && (
+                <button
+                  type="button"
+                  className="spotlight-update-icon-btn"
+                  data-sfx="toggle"
+                  aria-expanded={showHeroUpdates}
+                  aria-label={`Hero updates${unseenHeroUpdates > 0 ? `, ${unseenHeroUpdates} unseen` : ''}`}
+                  title="Hero updates"
+                  onClick={() => {
+                    setShowControls(false);
+                    setShowHeroUpdates((v) => !v);
+                  }}
+                >
+                  <span aria-hidden="true">✦</span>
+                  {unseenHeroUpdates > 0 && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+                </button>
+              )}
+            </div>
             <span className="spotlight-class">{selectedChar.className}</span>
           </div>
           {updateCalloutId === selectedChar.id && HERO_UPDATES[selectedChar.id] && (
