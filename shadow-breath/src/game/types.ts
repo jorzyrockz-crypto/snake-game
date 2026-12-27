@@ -179,6 +179,8 @@ export interface CharacterConfig {
   id: CharacterId;
   name: string;
   className: string;
+  /** Canonical age in years (long-lived species like Lumi/Hana the elves run far past their youthful looks). */
+  age: number;
   asset: string;
   cellSize: number;
   atlasSize: number;

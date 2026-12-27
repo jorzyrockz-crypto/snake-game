@@ -753,7 +753,7 @@ export function MainMenu({
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
           <div className="spotlight-title-group">
             <h1 className="spotlight-name">{selectedChar.name}</h1>
-            <span className="spotlight-class">{selectedChar.className}</span>
+            <span className="spotlight-class">{selectedChar.className} · Age {selectedChar.age}</span>
           </div>
           {updateCalloutId === selectedChar.id && HERO_UPDATES[selectedChar.id] && (
             <div className="spotlight-update-callout" role="note" aria-label={`${selectedChar.name} updated`}>
