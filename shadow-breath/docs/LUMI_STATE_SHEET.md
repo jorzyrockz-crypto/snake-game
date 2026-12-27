@@ -12,7 +12,7 @@ animating at game scale), `lumi-states-ingame.png` (shipped atlas on the lane li
 | Row | State | Plays when | Frames |
 | --- | --- | --- | --- |
 | 0 | **jump** | `player.jump > 18`, an arc from push-off to fall | push-off (`jumpVy > 180`) → rise (`> 40`) → apex (`> -40`) → fall |
-| 1 | **knockback** (knocked down) | the first ~0.4s of the 0.72s i-frame window after any hit | 0 → 3 across the window |
+| 1 | **knockback** (knocked down) | `hurtT`, a 0.45s clock only real damage sets | 0 → 3 across the clock |
 | 2 | **low HP / critical idle** | below 30% health and standing still | 1 ↔ 2 slow breathing loop |
 | 3 | **death** | run over and not a victory | one frame per 0.25s over a 1s hold, then the report |
 
@@ -22,6 +22,9 @@ animating at game scale), `lumi-states-ingame.png` (shipped atlas on the lane li
 - **Attack always wins.** A flinch or a jump never interrupts a swing — the telegraph is
   gameplay information, so the base atlas keeps the row.
 - **Knockback outranks jump** — being hit mid-air is the hit, not the hop.
+- **Hurt is its own clock.** It used to read `player.inv`, which the sim also hands out for
+  dashes, ultimates, boss intros and boss deaths — she flinched every time a boss arrived or
+  died. `hurtT` is stamped only in the damage path of `hurtPlayer`.
 - **Critical idle requires standing still** so a low-HP hero still runs on the base run row.
 
 ## Anchoring

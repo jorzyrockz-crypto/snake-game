@@ -34,6 +34,7 @@ import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
   STATE_ATLASES,
+  HURT_POSE_SECONDS,
   PLAYER_KNOCKBACK,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
@@ -1434,7 +1435,8 @@ export function pickHeroState(
   player: {
     hp: number;
     maxHp: number;
-    inv: number;
+    /** Time left on the hurt pose (real damage only). */
+    hurtT: number;
     jump: number;
     jumpVy: number;
     attacking: boolean;
@@ -1451,12 +1453,13 @@ export function pickHeroState(
     return { slot: 'death', frame: Math.max(0, Math.min(3, Math.floor(overT / DEATH_FRAME_SECONDS))) };
   }
   if (player.attacking) return null;
-  // `inv` is the 0.72s i-frame window set by every hit: row 1 (knocked down)
-  // runs across its first 0.4s, then the hero reads as herself again.
-  if (player.inv > 0.32) {
-    // +1e-3 absorbs float error so 0.72-0.62 doesn't floor to the wrong frame.
-    const knockFrame = Math.floor((0.72 - player.inv) / 0.1 + 1e-3);
-    return { slot: 'knock', frame: Math.max(0, Math.min(3, knockFrame)) };
+  // Row 1 runs on `hurtT`, which only real damage sets. Reading `inv` here made
+  // her flinch whenever the sim granted i-frames for another reason — a boss
+  // arriving, a boss dying, a dash, an ultimate.
+  if (player.hurtT > 0) {
+    const progress = 1 - player.hurtT / HURT_POSE_SECONDS;
+    // +1e-3 absorbs float error at the frame boundaries.
+    return { slot: 'knock', frame: Math.max(0, Math.min(3, Math.floor(progress * 4 + 1e-3))) };
   }
   // Jump row plays as an arc: push-off → rise → apex → fall.
   if (player.jump > 18) {
@@ -1628,7 +1631,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
         {
           hp: player.hp,
           maxHp: player.maxHp,
-          inv: player.inv,
+          hurtT: player.hurtT ?? 0,
           jump: player.jump,
           jumpVy: player.jumpVy,
           attacking: Boolean(player.attack),

@@ -6,7 +6,7 @@ import { STATE_ATLASES, ATLASES, DEATH_ANIM_MS } from './config';
 const base = {
   hp: 100,
   maxHp: 100,
-  inv: 0,
+  hurtT: 0,
   jump: 0,
   jumpVy: 0,
   attacking: false,
@@ -30,21 +30,29 @@ describe('hero state sheet selection', () => {
   });
 
   it('will not interrupt a swing — attack telegraphs are gameplay information', () => {
-    expect(pickHeroState({ ...base, attacking: true, inv: 0.7 })).toBeNull();
+    expect(pickHeroState({ ...base, attacking: true, hurtT: 0.4 })).toBeNull();
     expect(pickHeroState({ ...base, attacking: true, jump: 60, jumpVy: 200 })).toBeNull();
   });
 
-  it('plays the knockback row across the fresh part of the i-frame window', () => {
-    expect(pickHeroState({ ...base, inv: 0.72 })).toEqual({ slot: 'knock', frame: 0 });
-    expect(pickHeroState({ ...base, inv: 0.62 })).toEqual({ slot: 'knock', frame: 1 });
-    expect(pickHeroState({ ...base, inv: 0.52 })).toEqual({ slot: 'knock', frame: 2 });
-    expect(pickHeroState({ ...base, inv: 0.42 })).toEqual({ slot: 'knock', frame: 3 });
-    // Tailing i-frames read as a normal hero again.
-    expect(pickHeroState({ ...base, inv: 0.2 })).toBeNull();
+  it('plays the knockback row for the length of the hurt pose', () => {
+    const HURT = 0.45;
+    expect(pickHeroState({ ...base, hurtT: HURT })).toEqual({ slot: 'knock', frame: 0 });
+    expect(pickHeroState({ ...base, hurtT: HURT * 0.7 })).toEqual({ slot: 'knock', frame: 1 });
+    expect(pickHeroState({ ...base, hurtT: HURT * 0.45 })).toEqual({ slot: 'knock', frame: 2 });
+    expect(pickHeroState({ ...base, hurtT: HURT * 0.2 })).toEqual({ slot: 'knock', frame: 3 });
+    expect(pickHeroState({ ...base, hurtT: 0 })).toBeNull();
+  });
+
+  it('does not flinch for i-frames that are not damage', () => {
+    // Boss intro grace, boss death grace, dashes and ultimates all hand out
+    // i-frames through `inv`. None of them may play the hurt row.
+    for (const inv of [0.55, 0.72, 2.4, 0.35]) {
+      expect(pickHeroState({ ...base, hurtT: 0, inv } as never)).toBeNull();
+    }
   });
 
   it('knockback outranks the jump row while airborne', () => {
-    expect(pickHeroState({ ...base, inv: 0.7, jump: 120, jumpVy: -200 })?.slot).toBe('knock');
+    expect(pickHeroState({ ...base, hurtT: 0.4, jump: 120, jumpVy: -200 })?.slot).toBe('knock');
   });
 
   it('plays the jump row as an arc: push-off, rise, apex, fall', () => {
@@ -69,7 +77,7 @@ describe('hero state sheet selection', () => {
   });
 
   it('hurt outranks the critical idle so a killing blow still shows the knockback', () => {
-    expect(pickHeroState({ ...base, hp: 5, inv: 0.7 })?.slot).toBe('knock');
+    expect(pickHeroState({ ...base, hp: 5, hurtT: 0.4 })?.slot).toBe('knock');
   });
 });
 

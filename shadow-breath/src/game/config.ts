@@ -1600,6 +1600,14 @@ export const DEATH_ANIM_MS = 1000;
  */
 export const PLAYER_KNOCKBACK = { duration: 0.18, speed: 210 } as const;
 
+/**
+ * How long the hurt pose (state row 1) plays after real damage. Deliberately a
+ * separate clock from `player.inv`: invulnerability is handed out by dashes,
+ * boss intros, boss deaths and ultimates too, and reading it as "she was hit"
+ * made her flinch every time a boss arrived or died.
+ */
+export const HURT_POSE_SECONDS = 0.45;
+
 /** Boss 1 alone is enlarged; heroes, regular demons, and other bosses keep their sizes. */
 export const SAMURAI_BOSS_SIZE = 320;
 

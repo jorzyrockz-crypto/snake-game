@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6981bfe",
+    "version": "#b18b7b1",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Lumi states: correct the rows to the…",
+    "title": "Boss hits now shove the hero, and Lumi's…",
     "highlights": [
+      "Boss hits now shove the hero, and Lumi's knockback row lands",
       "Lumi states: correct the rows to the authored meanings",
       "Lumi state sheet: hurt, low HP and death from a second atlas",
-      "Lumi state sheet: intake QC, game-scale preview, integration plan",
-      "Cap the canvas loop: 60fps default, 30fps battery mode, idle results screen"
+      "Lumi state sheet: intake QC, game-scale preview, integration plan"
     ]
   },
   {

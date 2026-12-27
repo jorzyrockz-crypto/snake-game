@@ -14,6 +14,7 @@ import {
   pickMinionForStage,
   ENEMIES,
   GAME_WIDTH,
+  HURT_POSE_SECONDS,
   PLAYER_KNOCKBACK,
   SIDE_SCROLL_PAD,
   ASURA_BOSS_SIZE,
@@ -3062,6 +3063,7 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     state.dojoDuelTaken += Math.min(amount, Math.max(0, hpBefore));
   }
   player.inv = 0.72;
+  player.hurtT = HURT_POSE_SECONDS;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
   floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
@@ -6056,6 +6058,7 @@ function consumeBufferedAttack(state: GameState): void {
 function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const player = state.player;
   player.inv = Math.max(0, player.inv - dt);
+  player.hurtT = Math.max(0, (player.hurtT ?? 0) - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   player.heavyCd = Math.max(0, player.heavyCd - dt);
   player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
@@ -7105,6 +7108,7 @@ export function advanceStage(state: GameState): void {
   state.player.queuedSkill = null;
   state.player.queuedUlt = false;
   state.player.inv = 0;
+  state.player.hurtT = 0;
   state.player.jump = 0;
   state.player.jumpVy = 0;
   state.player.webSnareTimer = 0;
@@ -7149,6 +7153,7 @@ export function restartStage(state: GameState): void {
   player.queuedUlt = false;
   player.energy = 0;
   player.inv = 0;
+  player.hurtT = 0;
   player.jump = 0;
   player.jumpVy = 0;
   player.dashCd = 0;

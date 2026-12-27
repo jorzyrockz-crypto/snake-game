@@ -152,6 +152,21 @@ describe('boss-hit knockback', () => {
     expect(state.player.knockTimer ?? 0).toBe(0);
   });
 
+  it('marks the hurt pose for real damage only — i-frames are not a hit', () => {
+    const state = setup();
+    addEnemyAt(state, 520);
+    // Boss intros, boss deaths, dashes and ultimates all grant i-frames.
+    state.player.inv = 0.55;
+    step(state, 0.1);
+    expect(state.player.hurtT ?? 0).toBe(0);
+    // Real damage is what stamps the pose.
+    state.player.inv = 0;
+    damagePlayerFromBoss(state, 6);
+    expect(state.player.hurtT ?? 0).toBeGreaterThan(0.4);
+    step(state, 0.5);
+    expect(state.player.hurtT ?? 0).toBe(0);
+  });
+
   it('falls back to a backwards shove when nothing is near her', () => {
     const state = setup();
     state.player.facing = 1;

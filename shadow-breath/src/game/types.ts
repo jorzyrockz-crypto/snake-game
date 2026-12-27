@@ -426,6 +426,8 @@ export interface PlayerState {
   /** Boss-hit shove: seconds left on the impulse and its horizontal velocity. */
   knockTimer?: number;
   knockVx?: number;
+  /** Time left on the hurt pose. Set only by real damage — never by i-frames. */
+  hurtT?: number;
 }
 
 export interface EnemyStateData {
