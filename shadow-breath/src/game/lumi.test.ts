@@ -311,11 +311,26 @@ describe('Lumi skill kit', () => {
     expect(trap).toBeDefined();
     expect(trap!.x).toBe(220); // snapped onto the closest demon, not the one ahead
     step(state, 0.25);
-    // Lone demon inside the trap: full bind pool, root, and a thread.
-    expect(behind.hp).toBe(1000 - SPIRIT_LATTICE.bindDamage);
+    // Both demons are in the pack (closest to Lumi wins slots, either side):
+    // the behind demon is primary (50% of 12), the ahead demon shares the rest.
+    expect(behind.hp).toBe(1000 - 6);
     expect(behind.freeze).toBeGreaterThan(1.4);
     expect(spiritThreadStacks(behind)).toBe(1);
-    expect(ahead.hp).toBe(1000);
+    expect(ahead.hp).toBe(1000 - 6);
+    expect(ahead.freeze).toBeGreaterThan(1.4);
+    expect(spiritThreadStacks(ahead)).toBe(1);
+  });
+
+  it('freezes demons on BOTH sides of Lumi at once (front and back pack)', () => {
+    const state = setup();
+    const back = addEnemy(state, 1000, 230, 1); // 70px behind her
+    const front = addEnemy(state, 1000, 380, 1); // 80px ahead of her
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 0.3);
+    expect(back.freeze).toBeGreaterThan(1.4);
+    expect(front.freeze).toBeGreaterThan(1.4);
+    expect(back.hp).toBeLessThan(1000);
+    expect(front.hp).toBeLessThan(1000);
   });
 
   it('freezes the closest pack and splits damage — closest takes 50%', () => {
@@ -364,15 +379,17 @@ describe('Lumi skill kit', () => {
     const beside = addEnemy(state, 1000, 320, 0); // near, but a lane away (inside the trap radius)
     expect(spiritLatticePrimary(state)).toBe(behind);
 
-    // The indicator (and the cast) centre the trap on the primary.
-    const pack = spiritLatticePack(state, behind.x, behind.lane);
+    // Pack = closest demons to Lumi on either side: all three are within
+    // lockRange, closest first, primary behind her.
+    const pack = spiritLatticePack(state);
     expect(pack[0]).toBe(behind);
     expect(pack).toContain(beside);
-    expect(pack).not.toContain(farAhead);
+    expect(pack).toContain(farAhead);
+    expect(pack.length).toBe(3);
 
     const crowded = setup();
     const demons = [360, 380, 400, 420, 440, 460, 480].map((x) => addEnemy(crowded, 1000, x, 1));
-    const capped = spiritLatticePack(crowded, 360, 1);
+    const capped = spiritLatticePack(crowded);
     expect(capped.length).toBe(SPIRIT_LATTICE.maxTargets);
     expect(capped[0]).toBe(demons[0]);
     expect(capped).not.toContain(demons[5]);

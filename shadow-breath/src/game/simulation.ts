@@ -1485,16 +1485,18 @@ export function spiritLatticePrimary(state: GameState): EnemyStateData | undefin
 }
 
 /**
- * The pack a lattice trap at (trapX, trapLane) will freeze: demons inside the
- * trap radius, closest to Lumi first, capped at maxTargets. The renderer
- * draws its target indicator from this exact selection.
+ * The pack the next lattice will freeze: the maxTargets closest living demons
+ * to LUMI within lockRange, closest first (pack[0] is the primary). Selection
+ * is by closeness to Lumi — NOT by distance to the primary — so demons on both
+ * sides of her (front and back) are caught together. The renderer draws its
+ * target indicator from this exact selection.
  */
-export function spiritLatticePack(state: GameState, trapX: number, trapLane: number): EnemyStateData[] {
+export function spiritLatticePack(state: GameState): EnemyStateData[] {
   const player = state.player;
+  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
   return state.enemies
-    .filter((e) => !e.dead && Math.hypot(e.x - trapX, (e.lane - trapLane) * 85) < SPIRIT_LATTICE.radius)
-    .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
-      - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))
+    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
+    .sort((a, b) => dist(a) - dist(b))
     .slice(0, SPIRIT_LATTICE.maxTargets);
 }
 
@@ -2223,7 +2225,7 @@ function updateSkills(state: GameState, dt: number): void {
       // shatter pool is priced off the primary's threads (22 + 6/stack).
       const local = effect.time - effect.delay;
       const fps = SPIRIT_LATTICE.fps;
-      const frozenPack = () => spiritLatticePack(state, effect.x, effect.lane);
+      const frozenPack = () => spiritLatticePack(state);
       const splitShare = (pool: number, index: number, count: number) => (count <= 1
         ? pool
         : index === 0

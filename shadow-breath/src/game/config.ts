@@ -890,6 +890,7 @@ export const SPIRIT_LATTICE = {
   castDistance: 380,
   /** Maximum distance from Lumi (any direction) for auto-targeting the closest demons. */
   lockRange: 540,
+  /** Drawn size of the lattice trap on the primary (the freeze itself targets by closeness to Lumi). */
   radius: 135,
   /** Most demons one lattice can freeze at once — the closest ones win the slots. */
   maxTargets: 5,

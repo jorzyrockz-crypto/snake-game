@@ -112,7 +112,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { spiritLatticePack, spiritLatticePrimary } from './simulation';
+import { spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
@@ -1833,31 +1833,20 @@ function drawLatticeTargetIndicators(ctx: CanvasRenderingContext2D, state: GameS
   const active = state.effects.find((effect) => effect.kind === 'spiritLattice');
   const casting = active && (active.damage ?? 0) === 0;
   const frozen = active && (active.damage ?? 0) >= 1;
-  let pack: EnemyStateData[] = [];
-  let trapX = 0;
-  let trapLane = state.player.lane;
-  if (active) {
-    pack = spiritLatticePack(state, active.x, active.lane);
-    trapX = active.x;
-    trapLane = active.lane;
-  } else if (state.player.spiritLatticeCd <= 0) {
-    const primary = spiritLatticePrimary(state);
-    if (!primary) return;
-    pack = spiritLatticePack(state, primary.x, primary.lane);
-    trapX = primary.x;
-    trapLane = primary.lane;
-  }
+  if (!active && state.player.spiritLatticeCd > 0) return;
+  const pack = spiritLatticePack(state);
   if (pack.length === 0) return;
   const strength = casting ? 1 : frozen ? 0.35 : 0.55;
   ctx.save();
-  // Trap area ring on the lane line.
-  const trapY = groundY(trapLane) + 3;
-  ctx.globalAlpha = (casting ? 0.55 : 0.22) * (0.8 + 0.2 * Math.sin(state.elapsed * 5));
+  // Area ring: Lumi's lattice reach on her lane line — every marked demon
+  // inside it is in the frozen pack (markers pinpoint the exact five).
+  const trapY = groundY(state.player.lane) + 3;
+  ctx.globalAlpha = (casting ? 0.4 : 0.14) * (0.8 + 0.2 * Math.sin(state.elapsed * 5));
   ctx.strokeStyle = '#8be9e2';
-  ctx.lineWidth = casting ? 2.5 : 1.5;
+  ctx.lineWidth = casting ? 2 : 1.5;
   ctx.setLineDash(casting ? [] : [9, 7]);
   ctx.beginPath();
-  ctx.ellipse(trapX, trapY, SPIRIT_LATTICE.radius, SPIRIT_LATTICE.radius * 0.24, 0, 0, Math.PI * 2);
+  ctx.ellipse(state.player.x, trapY, SPIRIT_LATTICE.lockRange, SPIRIT_LATTICE.lockRange * 0.24, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
   pack.forEach((enemy, index) => {
