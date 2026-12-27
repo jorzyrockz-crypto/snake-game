@@ -224,11 +224,14 @@ export function migrateGraphicsForDevice(
 export const MAX_DEGRADE_LEVEL = 3;
 
 /** Governor step: degrade one level when the smoothed frame time has stayed
- *  above ~26ms (≈38fps) for 90+ frames. Deliberately degrade-only within a
- *  stage (the runtime resets on stage change) so quality never oscillates
- *  mid-fight the way a recover-and-retry loop would. */
+ *  above ~26ms (≈38fps) for 90+ frames. Resolution/ambient levels RECOVER one
+ *  step after ~10s of solid 60fps (ema < 17.5ms) so a calm stretch turns sharp
+ *  again — but glow (level 1) never re-enables mid-stage: it is the expensive
+ *  effect that caused the drop, and toggling it would hitch every recovery.
+ *  The runtime resets to level 0 on stage/settings change. */
 export function nextDegradeLevel(level: number, emaFrameMs: number, framesSinceAdjust: number): number {
   if (emaFrameMs > 26 && framesSinceAdjust > 90) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
+  if (level > 1 && emaFrameMs < 17.5 && framesSinceAdjust > 600) return level - 1;
   return level;
 }
 
