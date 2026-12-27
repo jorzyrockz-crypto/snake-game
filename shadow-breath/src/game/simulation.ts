@@ -389,6 +389,7 @@ export function hudForState(state: GameState): HudSnapshot {
     bossSpawned: state.bossSpawned,
     dojoDuelResult: state.dojoDuelResult,
     dojoCountdownActive: dojoCountInActive(state),
+    dojoDuelStats: state.dojoDuelStats,
   };
 }
 
@@ -414,6 +415,16 @@ export function inputDirection(input: InputState): { x: number; y: number } {
 /** True while a Dojo hero-duel intro pan or count-in freezes both fighters. */
 function dojoCountInActive(state: GameState): boolean {
   return (state.dojoIntro ?? 0) > 0 || (state.dojoCountdown ?? 0) > 0;
+}
+
+/** Snapshot the finished duel's performance stats (fight length from FIGHT!
+ *  to the deciding blow, HP actually exchanged) for the result overlay. */
+function finalizeDojoDuelStats(state: GameState): void {
+  state.dojoDuelStats = {
+    timeSec: Math.max(0, state.elapsed - (state.dojoDuelStart ?? state.elapsed)),
+    dealt: Math.round(state.dojoDuelDealt ?? 0),
+    taken: Math.round(state.dojoDuelTaken ?? 0),
+  };
 }
 
 export function startJump(state: GameState): boolean {
@@ -758,6 +769,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   // Dojo duel decided: dropping the summoned hero wins the bout (KO beat).
   if (enemy.heroId && state.mode === 'training' && !state.dojoDuelResult) {
     state.dojoDuelResult = 'win';
+    finalizeDojoDuelStats(state);
     state.hitStop = Math.max(state.hitStop, 0.18);
     state.shake = Math.max(state.shake, 12);
   }
@@ -907,7 +919,11 @@ export function damageEnemy(
       floatText(state, enemy.x, groundY(enemy.lane) - 155, 'Guarded!', '#fb923c');
     }
   }
+  const duelHpBefore = enemy.hp;
   enemy.hp -= finalAmount;
+  if (enemy.heroId && state.dojoDuelDealt !== undefined && !state.dojoDuelResult) {
+    state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
+  }
   enemy.flash = 0.13;
   enemy.x += direction * knockback;
   if (gainEnergy) {
@@ -3030,6 +3046,9 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   const hpBefore = player.hp;
   player.hp -= amount;
   state.stats.damageTaken += Math.min(amount, Math.max(0, hpBefore));
+  if (state.dojoDuelTaken !== undefined && !state.dojoDuelResult) {
+    state.dojoDuelTaken += Math.min(amount, Math.max(0, hpBefore));
+  }
   player.inv = 0.72;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
@@ -3041,6 +3060,7 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
       const duelLive = !state.dojoDuelResult && state.enemies.some((e) => e.heroId && !e.dead);
       if (duelLive) {
         state.dojoDuelResult = 'lose';
+        finalizeDojoDuelStats(state);
         player.hp = 0;
         player.attack = null;
         player.queued = false;
@@ -5514,6 +5534,12 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   if (!hero) return;
   const diff = dojoHeroDifficultyOf(state);
   const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  // Clean stage for the one-on-one: every other character (dummies,
+  // casters, bosses, stray minions, a previous clone) leaves the arena
+  // before the intro pan starts, along with any leftover hazards.
+  state.enemies = [];
+  state.enemyProjectiles = [];
+  state.bossHazards = [];
   const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
   clone.heroId = heroId;
   clone.minionId = undefined; // actual hero — no borrowed minion sheet/profile
@@ -5533,17 +5559,17 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
   // Duel staging (Street Fighter style): both fighters reset to opposite
-  // SCREEN edges — as far apart as the current view allows (world center ±
-  // viewWidth/2, inset so sprites/plates stay on screen, clamped to the
-  // active world bounds; the count-in camera frames their midpoint) —
+  // GAME CANVAS ends — the 960 logical playfield extremes (80 and 880,
+  // inset so sprites/plates stay on canvas, clamped to the active world
+  // bounds; the count-in camera frames their midpoint) —
   // facing each other in the player lane, frozen while the camera pans
   // across them and through the ROUND 1 → 3 → 2 → 1 count-in (see updateGame).
   const bounds = worldBoundsX(state);
   const centerX = (bounds.min + bounds.max) / 2;
-  const viewW = clamp(state.viewWidth ?? GAME_WIDTH, GAME_WIDTH, 1440);
-  const halfSpan = Math.min(viewW / 2, (bounds.max - bounds.min) / 2) - DOJO_DUEL_EDGE_INSET;
-  const leftSpotX = clamp(centerX - halfSpan, bounds.min + 60, bounds.max - 60);
-  const rightSpotX = clamp(centerX + halfSpan, bounds.min + 60, bounds.max - 60);
+  // Max ends of the game canvas — pinned identically at every aspect
+  // ratio, never pushed out into the wider device screen.
+  const leftSpotX = clamp(DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
+  const rightSpotX = clamp(GAME_WIDTH - DOJO_DUEL_EDGE_INSET, bounds.min + 60, bounds.max - 60);
   const playerOnLeft = state.player.x < centerX;
   const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
   state.player.x = playerOnLeft ? leftSpotX : rightSpotX;
@@ -5596,6 +5622,10 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   state.dojoCountdown = 0; // the count-in proper starts when the pan lands back home
   state.dojoFightFlash = 0;
   state.dojoDuelResult = undefined; // new bout
+  state.dojoDuelStart = undefined;
+  state.dojoDuelDealt = 0;
+  state.dojoDuelTaken = 0;
+  state.dojoDuelStats = undefined;
   clone.hp = Math.round(hero.hp * diff.hpMult);
   clone.maxHp = clone.hp;
   clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
@@ -5646,6 +5676,10 @@ export function dojoClearArena(state: GameState): void {
   state.dojoCountdown = 0; // clearing cancels any duel intro/count-in
   state.dojoFightFlash = 0;
   state.dojoDuelResult = undefined;
+  state.dojoDuelStart = undefined;
+  state.dojoDuelDealt = undefined;
+  state.dojoDuelTaken = undefined;
+  state.dojoDuelStats = undefined;
   state.enemies = [];
   state.bossHazards = [];
   state.enemyProjectiles = [];
@@ -7323,6 +7357,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     } else {
       state.banner = 'FIGHT!';
       state.dojoFightFlash = DOJO_FIGHT_FLASH_TIME;
+      state.dojoDuelStart = state.elapsed; // duel clock starts at FIGHT!
       state.shake = Math.max(state.shake, 6);
     }
     state.bannerSub = duelTitle;
@@ -7344,11 +7379,38 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   }
 
   // Duel decided (YOU WIN / YOU LOSE): the fight stops — lingering effects
-  // drift and the camera settles until the player rematches (summon a hero),
-  // clears the arena, or swaps hero.
+  // drift, the winner's final swing plays out into idle, and the camera
+  // settles until the player rematches (summon a hero), clears the arena,
+  // or swaps hero.
   if (state.dojoDuelResult) {
     updateEffects(state, step * 0.35);
     updateCamera(state, step);
+    // The winner keeps moving: their last swing/windup plays out (visual
+    // only — no hits land) and settles into the clock-driven idle loop
+    // instead of freezing mid-pose.
+    if (state.dojoDuelResult === 'win') {
+      const attack = state.player.attack;
+      if (attack) {
+        attack.time += step;
+        if (attack.time >= attack.duration) {
+          state.player.attack = null;
+          state.player.moving = false;
+        }
+      }
+      if (state.player.dash > 0) state.player.dash = Math.max(0, state.player.dash - step);
+    } else {
+      const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+      if (clone) {
+        if (clone.state === 'windup') {
+          clone.timer -= step;
+          if (clone.timer <= 0) clone.state = 'recover';
+        }
+        const strikeTimer = clone.cloneStrikeTimer ?? 0;
+        if (strikeTimer > 0) clone.cloneStrikeTimer = Math.max(0, strikeTimer - step);
+        const dashTimer = clone.cloneDashTimer ?? 0;
+        if (dashTimer > 0) clone.cloneDashTimer = Math.max(0, dashTimer - step);
+      }
+    }
     return;
   }
 

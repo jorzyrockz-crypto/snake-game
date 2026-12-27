@@ -592,6 +592,14 @@ export interface EnemyProjectile {
   minionId: MinionId;
 }
 
+/** Finished duel performance snapshot for the YOU WIN / YOU LOSE overlay:
+ *  fight length (FIGHT! to the deciding blow) and HP actually exchanged. */
+export interface DojoDuelStats {
+  timeSec: number;
+  dealt: number;
+  taken: number;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -676,6 +684,13 @@ export interface GameState {
   /** Dojo hero duel decided: 'win' when the clone falls, 'lose' when the
    *  player falls to a live clone. While set, the fight is frozen. */
   dojoDuelResult?: 'win' | 'lose';
+  /** Duel performance tracking, armed at summon: elapsed clock at FIGHT!,
+   *  HP dealt to / taken from the clone, and the finalized snapshot shown
+   *  on the result overlay. */
+  dojoDuelStart?: number;
+  dojoDuelDealt?: number;
+  dojoDuelTaken?: number;
+  dojoDuelStats?: DojoDuelStats;
 }
 
 export interface DecoyState {
@@ -754,6 +769,8 @@ export interface HudSnapshot {
   /** True while a duel intro pan / count-in freezes the fight (BattleScreen
    *  collapses the Dojo card on its rising edge so the pan stays clear). */
   dojoCountdownActive?: boolean;
+  /** Finished duel performance stats for the result overlay. */
+  dojoDuelStats?: DojoDuelStats;
 }
 
 export interface RunResult {

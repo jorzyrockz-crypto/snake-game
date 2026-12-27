@@ -872,9 +872,10 @@ export const DOJO_COUNTDOWN_TIME = 2.8;
 export const DOJO_FIGHT_FLASH_TIME = 0.6;
 /** Seconds per leg of the duel-intro camera pan (player → enemy → player). */
 export const DOJO_INTRO_PAN_TIME = 0.8;
-/** Duel staging inset from the visible screen edges (world center ±
- *  viewWidth/2), so sprites and the enemy hero plate stay fully on screen
- *  while the fighters stand as far apart as the current view allows. */
+/** Duel staging inset from the ends of the GAME CANVAS (the 960 logical
+ *  playfield): fighters stage at the canvas extremes — 80 and 880 —
+ *  whatever the device screen aspect, keeping sprites and the enemy hero
+ *  plate fully on canvas. */
 export const DOJO_DUEL_EDGE_INSET = 80;
 /** Seconds for a Dojo hero clone to charge its ultimate — every tier
  *  (scaled by skillCdMult, which is 1 at all tiers). Shared by the clone

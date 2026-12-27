@@ -913,7 +913,12 @@ export function BattleScreen({
                 src={assetUrl(snapshot.dojoDuelResult === 'win' ? 'duel-win.webp' : 'duel-lose.webp')}
                 alt=""
                 draggable={false}
-                style={{ width: 'min(300px, 62vw)', height: 'auto', borderRadius: '18px', display: 'block', margin: '0 auto', boxShadow: '0 18px 60px rgba(0,0,0,.65)' }}
+                style={{
+                  width: 'min(300px, 62vw)', height: 'auto', display: 'block', margin: '0 auto',
+                  filter: snapshot.dojoDuelResult === 'win'
+                    ? 'drop-shadow(0 0 26px rgba(245,197,66,.45)) drop-shadow(0 16px 34px rgba(0,0,0,.55))'
+                    : 'drop-shadow(0 0 26px rgba(239,68,68,.5)) drop-shadow(0 16px 34px rgba(0,0,0,.55))',
+                }}
               />
               <div style={{
                 marginTop: '14px', fontFamily: 'Georgia, serif', fontWeight: 800,
@@ -928,6 +933,26 @@ export function BattleScreen({
                   ? 'Opponent defeated — summon another hero to run it back'
                   : 'Your hunter has fallen — summon a hero to run it back'}
               </div>
+              {snapshot.dojoDuelStats && (
+                <div style={{ marginTop: '10px', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {([
+                    ['TIME', `${snapshot.dojoDuelStats.timeSec.toFixed(1)}s`],
+                    ['DEALT', `${snapshot.dojoDuelStats.dealt}`],
+                    ['TAKEN', `${snapshot.dojoDuelStats.taken}`],
+                  ] as const).map(([label, value]) => (
+                    <span
+                      key={label}
+                      style={{
+                        padding: '4px 10px', borderRadius: '999px', background: 'rgba(10,6,20,.55)',
+                        border: '1px solid rgba(255,255,255,.18)', fontSize: '11px', fontWeight: 800,
+                        letterSpacing: '0.08em', color: '#e7e5e4',
+                      }}
+                    >
+                      {label} <span style={{ color: '#fde68a' }}>{value}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
