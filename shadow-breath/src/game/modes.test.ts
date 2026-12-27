@@ -466,6 +466,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const { st, clone } = makeClone('theo', 'zeko');
       clone.x = st.player.x - 200; clone.lane = st.player.lane;
       clone.cloneUltCd = 0;
+      st.player.energy = 0; // punish window: ult discipline holds vs a charged player
       st.player.cloneStaticStacks = 4;
       st.player.cloneStaticTimer = 6;
       step(st, 0.2);
@@ -1042,5 +1043,27 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(st.dojoDuelStats).toBeUndefined();
     expect(st.dojoDuelDealt).toBe(0);
     expect(st.dojoDuelTaken).toBe(0);
+  });
+
+  it('Summoning a new duel also recharges the ult and resets pet assists', () => {
+    const st = createGameState('theo', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    // Drain the ult charge and wind up the pet timers mid-bout (energy
+    // pin only applies while the infinite-energy toggle is on).
+    st.dojoInfiniteEnergy = false;
+    st.player.energy = 37;
+    expect(st.pet).not.toBeNull();
+    st.pet!.assistCd = 5;
+    st.pet!.syncCd = 3;
+    st.pet!.syncTimer = 2;
+    st.pet!.assistTimer = 1;
+    // Start another round: ult charged, pet ready.
+    dojoSummonHero(st, 'yuki');
+    expect(st.player.energy).toBe(100);
+    expect(st.pet!.syncCd).toBe(0);
+    expect(st.pet!.syncTimer).toBe(0);
+    expect(st.pet!.assistTimer).toBe(0);
+    expect(st.pet!.assistCd).toBe(1.2); // fresh Pebble spawn value
   });
 });

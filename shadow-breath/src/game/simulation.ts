@@ -5581,14 +5581,15 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   state.player.queuedUlt = false;
   state.player.dash = 0;
   // Fresh duel, fresh buttons: every skill countdown resets so the new
-  // fight starts with the full kit ready (dash / heavy / arrow / lane
-  // included), and transient combat state — self buffs, slows, and any
-  // clone marks left by the previous bout — clears with it.
+  // fight starts with the full kit ready (dash / heavy / arrow / lane /
+  // pet assists included, ult charged), and transient combat state — self
+  // buffs, slows, and any clone marks from the previous bout — clears.
   for (const skill of Object.keys(SKILL_DEFINITIONS) as SkillId[]) setSkillCooldown(state, skill, 0);
   state.player.dashCd = 0;
   state.player.heavyCd = 0;
   state.player.arrowCd = 0;
   state.player.laneCd = 0;
+  state.player.energy = 100; // ult comes back charged for the new round
   state.player.guardTimer = 0;
   state.player.aegisShield = 0;
   state.player.aegisTimer = 0;
@@ -5614,6 +5615,11 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   if (state.pet) {
     state.pet.x = state.player.x + petOffsetX;
     state.pet.lane = state.player.lane;
+    // Pet assists reset to fresh-spawn state (Pebble slam / Grimm sync).
+    state.pet.assistCd = state.pet.id === 'pebble' ? 1.2 : 1.6; // as in createGameState
+    state.pet.syncCd = 0;
+    state.pet.syncTimer = 0;
+    state.pet.assistTimer = 0;
   }
   clone.x = playerOnLeft ? rightSpotX : leftSpotX;
   clone.lane = state.player.lane;
