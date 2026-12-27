@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6d46c2a",
+    "version": "#75cde79",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dedicated Mobile graphics preset:…",
+    "title": "Smoothness pass: capped sprite particles,…",
     "highlights": [
+      "Smoothness pass: capped sprite particles, cached text/bg gradients, allocation-free passes",
       "Dedicated Mobile graphics preset: hero-select sharpness, glow off",
       "Governor: recover render resolution after sustained 60fps",
-      "Fix phone lag: device-default graphics, one-shot migration, ctx.filter gate, adaptive governor",
-      "Rebalance ult economy: per-hero bands, +50 level grant, dash frames verified"
+      "Fix phone lag: device-default graphics, one-shot migration, ctx.filter gate, adaptive governor"
     ]
   },
   {
