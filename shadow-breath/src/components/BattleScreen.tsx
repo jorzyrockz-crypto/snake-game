@@ -559,28 +559,27 @@ export function BattleScreen({
             Lantern {Math.ceil(runtimeRef.current.state.lanternHp)} / {runtimeRef.current.state.lanternMaxHp ?? 220} · W{snapshot.stage}
           </div>
         )}
-        {/* Dojo bar parks below the HUD cards that overlay the canvas top
-            (~74px tall on desktop), in the empty sky strip — at 54px it
-            covered the center card's wave/enemy line. */}
+        {/* Dojo card: a 3-column grid parked under the player plate (left
+            inset matches the desktop HUD's 16px padding) in the empty sky
+            strip below the ~74px-tall HUD cards — as a centered strip at
+            54px it covered the center card's wave/enemy line. */}
         {mode === 'training' && !paused && !result && (
           <div
             aria-label="Training Dojo controls"
             style={{
               position: 'absolute',
               top: 'max(88px, calc(env(safe-area-inset-top) + 80px))',
-              left: '50%',
-              transform: 'translateX(-50%)',
+              left: '16px',
               zIndex: 32,
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
               gap: '6px',
-              padding: '6px 8px',
+              padding: '8px',
               borderRadius: '14px',
               background: 'rgba(16, 12, 26, 0.82)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
               backdropFilter: 'blur(8px)',
-              maxWidth: 'calc(100vw - 24px)',
+              width: 'min(264px, calc(100vw - 32px))',
             }}
           >
             {([

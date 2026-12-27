@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1d9445c",
+    "version": "#d0f3a68",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Update Zeko descriptions for both-ways…",
+    "title": "Dojo bar: drop below HUD cards so it no…",
     "highlights": [
+      "Dojo bar: drop below HUD cards so it no longer covers the wave line",
       "Update Zeko descriptions for both-ways barrage + skill-fed Momentum",
       "Zeko Momentum aura: halo/arcs/sparks scale with stacks, flicker before decay",
-      "Zeko skill hits feed Momentum (speed/tempo uptime through casts)",
-      "Crackling Barrage symmetric: two arcs each side"
+      "Zeko skill hits feed Momentum (speed/tempo uptime through casts)"
     ]
   },
   {
