@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a9481f1",
+    "version": "#c695c76",
     "date": "Dec 27, 2026",
     "tag": "NEW",
-    "title": "Flowers Model B: only arrows plant stacks;…",
+    "title": "Spirit Flower marker: seat just above the…",
     "highlights": [
+      "Spirit Flower marker: seat just above the health bar (was tangled at sprite-top height)",
       "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack",
       "Faerie Ward: knockback burst fires immediately on cast (heal in peace)",
-      "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)",
-      "Spirit Lattice area indicator: markers show exactly which demons will be frozen (gold = 50% primary)"
+      "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)"
     ]
   },
   {

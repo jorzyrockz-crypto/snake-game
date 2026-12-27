@@ -122,7 +122,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     color: '#8be9e2',
     secondary: '#f9c5d5',
     ultimate: 'Celestial Soul Weaver (Shadow Burst)',
-    description: 'A guardian spirit archer: Spirit Arrows thread demons, the Lattice roots and shatters them, and the Phoenix rains lances from the sky.',
+    description: 'A guardian spirit archer: her arrows plant Spirit Flowers on demons, the Lattice freezes the closest pack and shatters, and the Phoenix rains lances from the sky.',
     skillDescription: 'Bloom Barrage · Spirit Lattice · Faerie Ward',
   },
   theo: {
@@ -428,7 +428,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   spiritLattice: {
     name: 'Spirit Lattice',
-    description: 'Lumi weaves a lattice that snares the closest demons — freezing up to five at once — splitting its damage between them, the closest taking half.',
+    description: 'Lumi weaves a lattice that snares the closest demons — freezing up to five at once — splitting its damage between them, the closest taking half; the shatter cashes the primary’s flowers for bonus damage.',
     key: 'I / 2',
     cooldown: 8.5,
     castDuration: 0.28,
@@ -767,6 +767,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
       'Skills and ultimate now buffer mid-swing instead of being discarded',
       'Crackling Barrage arcs both ways at once — two strikes forward, two behind — and arcs no longer snap back across Zeko',
       'Skill hits now feed Momentum, keeping Zeko’s speed up between basic attacks',
+      'Momentum now shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',
     ],
   },
 };
