@@ -5187,7 +5187,16 @@ function consumeBufferedAttack(state: GameState): void {
   if (player.attack) return;
   if (player.queuedUlt) {
     player.queuedUlt = false;
-    if (state.elapsed <= player.queuedUltExpiresAt && startUltimate(state)) return;
+    if (state.elapsed <= player.queuedUltExpiresAt && startUltimate(state)) {
+      // A skill buffered behind the ult was pressed deliberately into this
+      // combo (ult+skill mashing is the reflex) — re-anchor its deadline to
+      // the ult's end so it survives the cast. Buffers that were never
+      // deferred by a consume still expire on their original schedule.
+      if (player.queuedSkill && player.attack) {
+        player.queuedSkillExpiresAt = bufferedActionDeadline(state, player.attack);
+      }
+      return;
+    }
   }
   if (player.queuedSkill) {
     const queuedSkill = player.queuedSkill;

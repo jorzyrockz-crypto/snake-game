@@ -336,12 +336,14 @@ describe('skill input buffering (mid-swing presses)', () => {
     expect(state.player.attack?.kind).toBe('ultimate');
     expect(state.player.queuedSkill).toBe('voltDash'); // still waiting behind the ult
     expect(state.player.queued).toBe(true);
-    // The ult runs 1.05s; the skill's staleness deadline (swing end + 0.4s)
-    // passes during it, so it drops rather than firing haunted \u2014 the
-    // light attack (legacy unbounded buffer) survives the ult instead.
+    // Deliberate combo press: the skill was deferred by the ult consume, so
+    // its deadline re-anchors to the ult's end and it fires right after the
+    // cast (a never-deferred buffer would have gone stale mid-ult).
     step(state, 1.1); // past Zeko's 1.05s ultimate
     expect(state.player.queuedSkill).toBeNull();
-    expect(state.stats.skillsCast).toBe(0);
+    expect(state.stats.skillsCast).toBe(1);
+    expect(state.player.attack?.kind).toBe('voltDash');
+    step(state, 0.55); // past Volt Dash's 0.48s cast
     expect(state.player.attack?.kind).toBe('light');
   });
 
