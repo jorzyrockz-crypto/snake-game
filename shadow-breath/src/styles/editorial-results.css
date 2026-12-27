@@ -1012,22 +1012,150 @@
   .vres-cta { padding: 8px 22px; }
 }
 
-/* Landscape phones: keep the two-column body (MVP + combat profile side by
-   side) instead of stacking into a long scroll. The max-width:980px stack
-   above still applies to portrait phones/tablets. */
+/* Landscape phones: NO-SCROLL victory layout. Header collapses to one grid
+   row (emblem | kicker/title/subtitle | stars), body keeps all three columns
+   with the chart tucked inside Stats, and actions pin to a fixed bottom bar.
+   Everything fits a ~360px-tall phone screen; overflow-y remains as backup. */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 980px) {
+  .vres-scroll { padding: 6px 16px 82px; }
+  .vres-stage { gap: 8px; }
+  .vres-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+    text-align: left;
+  }
+  .vres-emblem { grid-row: 1 / span 3; width: 88px; margin-bottom: 0; }
+  .vres-kicker { grid-column: 2; grid-row: 1; }
+  .vres-title { grid-column: 2; grid-row: 2; font-size: clamp(24px, 6vh, 34px); margin: 0; }
+  .vres-subtitle { grid-column: 2; grid-row: 3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vres-stars-hero { grid-column: 3; grid-row: 1 / span 3; margin: 0; }
+  .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
   .vres-body,
   .vres-body.no-rewards {
-    grid-template-columns: 218px minmax(0, 1fr);
+    grid-template-columns: 176px minmax(0, 1fr) 204px;
     max-width: none;
     margin: 0;
     width: 100%;
-    gap: 18px;
+    gap: 14px;
+    padding: 8px 0 0;
   }
+  .vres-body.no-rewards { grid-template-columns: 176px minmax(0, 1fr); }
+  .vres-mvp { padding-bottom: 0; border-bottom: none; }
+  .vres-portrait-stage { width: 84px; height: 84px; }
+  .vres-rank-seal { width: 40px; height: 40px; }
+  .vres-rank-letter { font-size: 19px; }
+  .vres-mvp-name { font-size: 17px; margin-top: 4px; }
+  .vres-mvp-class { font-size: 9.5px; }
+  .vres-mvp-level { font-size: 11px; }
+  .vres-stats { flex-direction: row; gap: 14px; align-items: flex-start; }
+  .vres-chart-strip { grid-template-columns: 1fr; width: 148px; flex: 0 0 auto; gap: 4px; padding: 0; border-bottom: none; }
+  .vres-gauge-wrap { width: 62px; height: 62px; margin: 0 auto; }
+  .vres-mini-chart-head { font-size: 8.5px; }
+  .vres-mini-bar-row { padding: 1px 0; }
+  .vres-mini-label { font-size: 8.5px; }
+  .vres-stat-list { flex: 1; min-width: 0; }
+  .vres-stat-row { padding: 3px 0; }
+  .vres-stat-top { margin-bottom: 2px; }
+  .vres-stat-label { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-stat-value { font-size: 14px; }
+  .vres-rewards { gap: 8px; }
+  .vres-section-head { padding-bottom: 5px; }
+  .vres-reward-row { padding: 4px 0; gap: 7px; }
+  .vres-reward-name { font-size: 12px; }
+  .vres-xp-block { margin-top: 4px; gap: 6px; }
+  .vres-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 12px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, transparent, rgba(2, 4, 9, 0.94) 34%);
+    border-top: none;
+    gap: 10px 22px;
+  }
+  .vres-link { min-height: 40px; display: inline-flex; align-items: center; }
+  .vres-cta { padding: 10px 22px; min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .vres-emblem { width: 72px; }
+  .vres-title { font-size: clamp(21px, 5.4vh, 28px); }
+  .vres-portrait-stage { width: 72px; height: 72px; }
+  .vres-body,
+  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr) 188px; }
+  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr); }
+  .vres-chart-strip { width: 128px; }
+  .vres-gauge-wrap { width: 52px; height: 52px; }
+}
+
+/* Portrait phones: same no-scroll goal — compact header row, horizontal MVP
+   strip, tighter rows, pinned actions. (The max-width:980px stack above
+   still provides the single-column body; this only compacts it.) */
+@media (max-width: 700px) and (orientation: portrait) {
+  .vres-scroll { padding: 10px 16px 86px; }
+  .vres-stage { gap: 10px; }
+  .vres-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    text-align: left;
+  }
+  .vres-emblem { grid-row: 1 / span 3; width: 64px; margin-bottom: 0; }
+  .vres-kicker { grid-column: 2; grid-row: 1; }
+  .vres-title { grid-column: 2; grid-row: 2; font-size: clamp(26px, 7vw, 34px); margin: 0; }
+  .vres-subtitle { grid-column: 2; grid-row: 3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vres-stars-hero { grid-column: 3; grid-row: 1 / span 3; margin: 0; }
+  .vres-star-slot { width: 30px; height: 30px; }
+  .vres-star-slot.is-center { width: 38px; height: 38px; }
+  .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
+  .vres-body,
+  .vres-body.no-rewards { gap: 14px; padding-top: 8px; }
   .vres-mvp {
-    padding-bottom: 0;
-    border-bottom: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    text-align: left;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
+  .vres-portrait-stage { width: 62px; height: 62px; flex: 0 0 auto; }
+  .vres-rank-seal { width: 34px; height: 34px; }
+  .vres-rank-letter { font-size: 16px; }
+  .vres-mvp-name { font-size: 18px; }
+  .vres-mvp-class { font-size: 9.5px; }
+  .vres-mvp-level { font-size: 11.5px; }
+  .vres-rank-note { flex-basis: 100%; }
+  .vres-chart-strip { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding-bottom: 6px; }
+  .vres-gauge-wrap { width: 60px; height: 60px; }
+  .vres-mini-bar-row { padding: 1px 0; }
+  .vres-mini-label { font-size: 9px; }
+  .vres-stat-row { padding: 3px 0; }
+  .vres-stat-top { margin-bottom: 2px; }
+  .vres-reward-row { padding: 4px 0; }
+  .vres-xp-block { margin-top: 6px; }
+  .vres-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 12px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, transparent, rgba(2, 4, 9, 0.94) 34%);
+    border-top: none;
+    gap: 10px 18px;
+  }
+  .vres-link { min-height: 40px; display: inline-flex; align-items: center; }
+  .vres-cta { width: auto; padding: 11px 20px; min-height: 44px; }
+}
+
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 680px) {
+  .vres-chart-strip { display: none; }
+  .vres-rank-note { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
