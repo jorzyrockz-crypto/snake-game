@@ -156,7 +156,6 @@ export class AssetLibrary {
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
-  private bootFileHandler: AssetFileHandler | undefined;
   private bootLoadedCount = 0;
   readonly errors: string[] = [];
 
@@ -284,29 +283,17 @@ export class AssetLibrary {
     handler(this.bootLoadedCount, this.bootKeys.length);
   }
 
-  /** Report per-file boot activity (reading/loaded) for the boot loading screen. */
-  setBootFileHandler(handler: AssetFileHandler | undefined): void {
-    this.bootFileHandler = handler;
-  }
-
   /** Manifest filename for a key (falls back to the key itself). */
   fileForKey(key: string): string {
     return this.manifest.get(key)?.file ?? key;
   }
 
-  /** Tier 1 boot asset keys, in load order (for the boot file readout). */
-  getBootKeys(): readonly string[] {
-    return this.bootKeys;
-  }
-
-  /** Load critical Tier 1 boot assets (the hunter spritesheets — ~13 MB). */
+  /** Load critical Tier 1 boot assets (the 6 hunter spritesheets — ~13 MB). */
   loadBootAssets(): Promise<void> {
     if (!this.bootPromise) {
       this.bootPromise = Promise.all(
         this.bootKeys.map(async (key) => {
-          this.bootFileHandler?.(key, this.fileForKey(key), 'loading');
           await this.ensureLoaded(key);
-          this.bootFileHandler?.(key, this.fileForKey(key), 'done');
           this.bootLoadedCount += 1;
           this.progressHandler?.(this.bootLoadedCount, this.bootKeys.length);
         }),
