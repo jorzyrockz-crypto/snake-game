@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#7ee86f5",
+    "version": "#1e63434",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "Share the CTA pulse across all mode-entry…",
+    "tag": "UI",
+    "title": "Input & telemetry fixes: buffer skills…",
     "highlights": [
+      "Input & telemetry fixes: buffer skills mid-swing, mount touch overlay on hybrid devices, fix negative stage quota corrupting results bars",
       "Share the CTA pulse across all mode-entry buttons via .cta-pulse (accent-aware)",
       "Apply touch layout edits immediately: remount battle controls on every layout commit",
-      "Expose layout editor modal midgame: re-pin modal above battle-full layer + direct pause Move/Resize link",
-      "Boot checklist: load everything Home paints (skill icons, hunter backdrops, splash, chapter previews) before Home"
+      "Expose layout editor modal midgame: re-pin modal above battle-full layer + direct pause Move/Resize link"
     ]
   },
   {

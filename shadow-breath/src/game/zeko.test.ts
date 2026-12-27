@@ -289,4 +289,56 @@ describe('skill input buffering (mid-swing presses)', () => {
     }
     expect(state.stats.skillsCast).toBeGreaterThanOrEqual(2);
   });
+
+  it('buffers a full-energy ultimate pressed mid-swing and fires it when the swing ends', () => {
+    const state = setup();
+    state.player.energy = 100;
+    expect(startAttack(state, 'light')).toBe(true);
+    expect(startUltimate(state)).toBe(false); // mid-swing: queued, not discarded
+    expect(state.player.queuedUlt).toBe(true);
+    expect(state.stats.ultimatesCast).toBe(0);
+    step(state, 0.31); // past the 0.30s light swing
+    expect(state.player.queuedUlt).toBe(false);
+    expect(state.player.attack?.kind).toBe('ultimate');
+    expect(state.stats.ultimatesCast).toBe(1);
+    expect(state.player.energy).toBe(0);
+  });
+
+  it('executes a buffered ultimate while slash is mashed every frame', () => {
+    const state = setup();
+    state.player.energy = 100;
+    for (let frame = 0; frame < 120; frame += 1) {
+      startAttack(state, 'light');
+      if (frame === 5) startUltimate(state); // pressed mid-chain, mid-swing
+      updateGame(state, 1 / 60, idleInput);
+    }
+    expect(state.stats.ultimatesCast).toBe(1);
+  });
+
+  it('does not queue an ultimate pressed below 100 energy', () => {
+    const state = setup();
+    state.player.energy = 99;
+    startAttack(state, 'light');
+    expect(startUltimate(state)).toBe(false);
+    expect(state.player.queuedUlt).toBe(false);
+    step(state, 0.35);
+    expect(state.stats.ultimatesCast).toBe(0);
+  });
+
+  it('consumes buffered actions in ultimate > skill > light priority', () => {
+    const state = setup();
+    state.player.energy = 100;
+    startAttack(state, 'light');
+    startAttack(state, 'light'); // buffered light
+    startSkill(state, 'voltDash'); // buffered skill
+    startUltimate(state); // buffered ultimate
+    step(state, 0.31);
+    expect(state.player.attack?.kind).toBe('ultimate');
+    expect(state.player.queuedSkill).toBe('voltDash'); // still waiting behind the ult
+    expect(state.player.queued).toBe(true);
+    step(state, 1.1); // past Zeko's 1.05s ultimate
+    expect(state.player.attack?.kind).toBe('voltDash');
+    step(state, 0.55); // past Volt Dash's 0.48s cast
+    expect(state.player.attack?.kind).toBe('light');
+  });
 });

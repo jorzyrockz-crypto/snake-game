@@ -326,6 +326,8 @@ export interface PlayerState {
   queued: boolean;
   /** Skill pressed mid-swing, buffered to fire when the current attack ends. */
   queuedSkill: SkillId | null;
+  /** Ultimate pressed mid-swing at full energy, buffered likewise (top priority). */
+  queuedUlt: boolean;
   combo: number;
   lastAttack: number;
   energy: number;

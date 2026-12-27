@@ -228,10 +228,9 @@ export class GameRuntime {
                     : 'Solar Inferno charging · land hits to build energy');
         return;
       }
-      if (this.state.player.attack) {
-        this.callbacks.onToast('Finish the current strike first');
-        return;
-      }
+      // Mid-swing ultimate presses at full energy are buffered by
+      // startUltimate (top consume priority) — no toast, no discard. Only
+      // the energy gate above still refuses.
       if (startUltimate(this.state)) this.audio.playUltimate(this.state.char);
     }
   }

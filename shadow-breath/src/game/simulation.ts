@@ -220,6 +220,7 @@ export function createGameState(
       attack: null,
       queued: false,
       queuedSkill: null,
+      queuedUlt: false,
       combo: 0,
       lastAttack: -99,
       energy: 0,
@@ -546,8 +547,16 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
 }
 
 export function startUltimate(state: GameState): boolean {
-  if (state.over || state.paused || state.player.attack || state.player.energy < 100) return false;
   const player = state.player;
+  if (state.over || state.paused || player.energy < 100) return false;
+  // Buffered like skills/light attacks: a mid-swing ultimate press at full
+  // energy is queued and fires when the current attack ends (consumed with
+  // top priority). Below 100 energy it can never become legal by waiting
+  // for the swing to end, so it is refused here and never queued.
+  if (player.attack) {
+    player.queuedUlt = true;
+    return false;
+  }
   player.energy = 0;
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
@@ -2493,6 +2502,7 @@ export function finishRun(state: GameState, victory: boolean): void {
   if (state.over) return;
   state.over = true;
   state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
   state.paused = false;
   state.victory = victory;
   state.bannerTime = 0;
@@ -5120,6 +5130,7 @@ export function spawnEnemy(
     state.player.attack = null;
     state.player.queued = false;
     state.player.queuedSkill = null;
+    state.player.queuedUlt = false;
     if (state.player.x > 460) {
       state.player.x = 340;
       state.player.facing = 1;
@@ -5142,6 +5153,29 @@ export function spawnEnemy(
     };
   }
   return enemy;
+}
+
+/**
+ * Fire whatever the player buffered during the swing that just ended.
+ * Priority: ultimate > skill > light attack; anything not taken stays
+ * queued for the next gap. No-op while an attack is still running.
+ */
+function consumeBufferedAttack(state: GameState): void {
+  const player = state.player;
+  if (player.attack) return;
+  if (player.queuedUlt) {
+    player.queuedUlt = false;
+    if (startUltimate(state)) return;
+  }
+  if (player.queuedSkill) {
+    const queuedSkill = player.queuedSkill;
+    player.queuedSkill = null;
+    if (startSkill(state, queuedSkill)) return;
+  }
+  if (player.queued) {
+    player.queued = false;
+    startAttack(state, 'light');
+  }
 }
 
 function updatePlayer(state: GameState, dt: number, input: InputState): void {
@@ -5251,30 +5285,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
     if (attack.time >= attack.duration) {
       player.attack = null;
-      if (player.queuedSkill) {
-        const queuedSkill = player.queuedSkill;
-        player.queuedSkill = null;
-        // A buffered skill outranks a buffered light attack; the light
-        // stays queued and fires after the skill cast ends.
-        if (!startSkill(state, queuedSkill) && player.queued) {
-          player.queued = false;
-          startAttack(state, 'light');
-        }
-      } else if (player.queued) {
-        player.queued = false;
-        startAttack(state, 'light');
-      }
+      consumeBufferedAttack(state);
     }
-  } else if (player.queuedSkill) {
-    const queuedSkill = player.queuedSkill;
-    player.queuedSkill = null;
-    if (!startSkill(state, queuedSkill) && player.queued) {
-      player.queued = false;
-      startAttack(state, 'light');
-    }
-  } else if (player.queued) {
-    player.queued = false;
-    startAttack(state, 'light');
+  } else {
+    consumeBufferedAttack(state);
   }
 }
 
@@ -5612,6 +5626,7 @@ export function advanceStage(state: GameState): void {
   state.player.attack = null;
   state.player.queued = false;
   state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
   state.player.inv = 0;
   state.player.jump = 0;
   state.player.jumpVy = 0;
@@ -5654,6 +5669,7 @@ export function restartStage(state: GameState): void {
   player.attack = null;
   player.queued = false;
   player.queuedSkill = null;
+  player.queuedUlt = false;
   player.energy = 0;
   player.inv = 0;
   player.jump = 0;
