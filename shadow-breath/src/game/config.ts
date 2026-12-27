@@ -290,6 +290,17 @@ export const LANTERN_SHRINE_BACKGROUND: BackgroundDefinition = {
   height: 900,
 };
 
+/** Per-hunter menu backdrop art (MainMenu crossfade layer; also declared in the boot checklist). */
+export const HUNTER_BACKDROPS: Record<CharacterId, string> = {
+  yuki: 'survival-5-frozen-abyss.webp',
+  ren: 'boss-2-inferno-backdrop.webp',
+  zeko: 'survival-2-tempest-bridge.webp',
+  lumi: 'boss-5-kitsune-shrine-backdrop.webp',
+  theo: 'survival-1-ash-colosseum.webp',
+  vexa: 'boss-4-blood-citadel-backdrop.webp',
+  hana: 'lantern-shrine-bg.webp',
+};
+
 export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
   { asset: 'survivalFrozenAbyss', file: 'survival-5-frozen-abyss.webp', width: 1920, height: 1080 }, // W1 Samurai (crimson on cyan-blue ice)
   { asset: 'survivalTempestBridge', file: 'survival-2-tempest-bridge.webp', width: 1920, height: 1080 }, // W2 Asura (orange flame on teal storm)

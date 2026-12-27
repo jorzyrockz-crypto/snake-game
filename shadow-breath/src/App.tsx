@@ -52,6 +52,16 @@ export default function App() {
   const assets = assetsRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;
+  // Boot file readout for the title loading panel: files queue as they settle
+  // and reveal one at a time, synced with the panel's progress bar.
+  const [bootReadFiles, setBootReadFiles] = useState<string[]>([]);
+  const [bootShown, setBootShown] = useState(0);
+  const [bootActiveFile, setBootActiveFile] = useState<string | null>(null);
+  const bootSeenRef = useRef<Set<string>>(new Set());
+  const bootShownRef = useRef(0);
+  const bootLoadedRef = useRef(false);
+  const bootLiftedRef = useRef(false);
+  const bootTotal = new Set(assets.getBootKeys()).size;
 
   useEffect(() => {
     let active = true;
@@ -59,36 +69,77 @@ export default function App() {
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
-    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
-    const safetyUnlock = window.setTimeout(() => {
+    // Per-file boot readout (cache hits included) for the title loading panel.
+    assets.setBootFileHandler((key, file, status) => {
       if (!active) return;
-      setLoadProgress(100);
+      if (status === 'loading') {
+        setBootActiveFile(file);
+        return;
+      }
+      if (bootSeenRef.current.has(key)) return;
+      bootSeenRef.current.add(key);
+      setBootReadFiles((prev) => [...prev, file]);
+    });
+    let safetyUnlock = 0;
+    let watchdog = 0;
+    const liftBoot = (fromSafety = false) => {
+      if (!active || bootLiftedRef.current) return;
+      bootLiftedRef.current = true;
+      window.clearInterval(watchdog);
+      window.clearTimeout(safetyUnlock);
+      if (fromSafety) setLoadProgress(100);
       setAllArtReady(true);
       void assets.startBackgroundPreload();
-    }, 15_000);
-    void assets.loadBootAssets().then(() => {
-      window.clearTimeout(safetyUnlock);
+    };
+    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever
+    safetyUnlock = window.setTimeout(() => liftBoot(true), 15_000);
+    // Lift once every boot file has been read AND shown one at a time in the
+    // panel, after the original 650ms landing beat. Stage 1 keeps streaming
+    // silently in the background from there.
+    watchdog = window.setInterval(() => {
       if (!active) return;
+      if (bootLoadedRef.current && bootShownRef.current >= bootTotal && performance.now() - startedAt >= 650) {
+        liftBoot();
+      }
+    }, 80);
+    void assets.loadBootAssets().then(() => {
+      if (!active) return;
+      bootLoadedRef.current = true;
       if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
-      // Let the loading bar land for a crisp beat, then unlock Home immediately
-      // while Stage 1 streams silently in the background.
-      const wait = Math.max(0, 650 - (performance.now() - startedAt));
-      window.setTimeout(() => {
-        if (!active) return;
-        setAllArtReady(true);
-        void assets.startBackgroundPreload();
-      }, wait);
     });
     return () => {
       active = false;
+      window.clearInterval(watchdog);
       window.clearTimeout(safetyUnlock);
+      assets.setBootFileHandler(undefined);
     };
-  }, [assets]);
+  }, [assets, bootTotal]);
+
+  // Reveal settled boot filenames one at a time at a readable pace; the
+  // panel's progress bar is driven by this count so name and bar stay in sync.
+  useEffect(() => {
+    if (bootShown >= bootReadFiles.length) return;
+    // Pace adapts to checklist size so the whole parade stays ~1.6s max.
+    const delay = bootTotal > 0 ? Math.max(30, Math.min(110, Math.round(1600 / bootTotal))) : 110;
+    const timer = window.setTimeout(() => {
+      bootShownRef.current += 1;
+      setBootShown(bootShownRef.current);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [bootReadFiles.length, bootShown, bootTotal]);
 
   useEffect(() => {
     audio.applySettings(save.audio);
     music.applySettings(save.audio);
   }, [audio, music, save.audio]);
+
+  const bootShownFile = bootShown > 0 ? bootReadFiles[bootShown - 1] : null;
+  const bootLoadingLabel = bootShownFile
+    ? `✓ ${bootShownFile} · ${bootShown}/${bootTotal} files`
+    : bootActiveFile
+      ? `Reading ${bootActiveFile}…`
+      : null;
+  const bootDisplayProgress = bootTotal > 0 ? Math.round((bootShown / bootTotal) * 100) : loadProgress;
 
   const handleBossMusicChange = useCallback((active: boolean, phase: 1 | 2) => {
     setBossMusic((current) => (current.active === active && current.phase === phase ? current : { active, phase }));
@@ -214,8 +265,12 @@ export default function App() {
     updateSave({ showTouchKeyHints });
   }, [updateSave]);
 
+  const [touchLayoutVersion, setTouchLayoutVersion] = useState(0);
   const updateTouchLayout = useCallback((touchLayout: TouchLayoutConfig) => {
     updateSave({ touchLayout });
+    // Remount the battle controls on every commit so layout edits take
+    // effect immediately on return to battle — no page refresh needed.
+    setTouchLayoutVersion((version) => version + 1);
   }, [updateSave]);
 
   const openTouchLayoutEditor = useCallback(() => {
@@ -372,7 +427,8 @@ export default function App() {
           <TitleScreen
             save={save}
             loading={!allArtReady}
-            progress={loadProgress}
+            progress={bootDisplayProgress}
+            loadingLabel={bootLoadingLabel}
             onNewGame={() => openMenu('story')}
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}
@@ -469,6 +525,7 @@ export default function App() {
             showTouchKeyHints={save.showTouchKeyHints}
             onChangeShowTouchKeyHints={updateShowTouchKeyHints}
             touchLayout={save.touchLayout}
+            touchLayoutVersion={touchLayoutVersion}
             onChangeTouchLayout={updateTouchLayout}
             onEditTouchLayout={openTouchLayoutEditor}
             survivalBestScore={save.survivalBestScore}

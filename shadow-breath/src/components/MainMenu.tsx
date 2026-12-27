@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
+import { BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
   type DifficultyId,
@@ -45,16 +45,6 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   theo: 'Guard · Companion',
   vexa: 'Illusion · Shadow Hex',
   hana: 'Range · Sakura Arcana',
-};
-
-const HUNTER_BACKDROPS: Record<CharacterId, string> = {
-  yuki: 'survival-5-frozen-abyss.webp',
-  ren: 'boss-2-inferno-backdrop.webp',
-  zeko: 'survival-2-tempest-bridge.webp',
-  lumi: 'boss-5-kitsune-shrine-backdrop.webp',
-  theo: 'survival-1-ash-colosseum.webp',
-  vexa: 'boss-4-blood-citadel-backdrop.webp',
-  hana: 'lantern-shrine-bg.webp',
 };
 
 type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -770,7 +760,7 @@ export function MainMenu({
         </div>
 
         <div className="spotlight-cta-wrap">
-          <button className="spotlight-cta" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
+          <button className="spotlight-cta cta-pulse" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
             {save.mode === 'story'
               ? selectingStage
                 ? `Start Chapter ${selectedChapter} →`

@@ -1282,6 +1282,41 @@ describe('run statistics (results screen)', () => {
     expect(state.stats.damageTaken).toBe(7);
   });
 
+  it('counts the killing blow at the HP that remained (death accounting)', () => {
+    const state = setup('yuki');
+    state.player.hp = 10;
+    state.player.inv = 0;
+    hurtPlayer(state, 25);
+    expect(state.over).toBe(true);
+    expect(state.stats.damageTaken).toBe(10);
+  });
+
+  it('accounts a full-HP death exactly: damageTaken equals max HP', () => {
+    const state = setup('yuki');
+    const maxHp = state.player.maxHp;
+    state.player.inv = 0;
+    hurtPlayer(state, maxHp);
+    expect(state.over).toBe(true);
+    expect(state.stats.damageTaken).toBe(maxHp);
+  });
+
+  it('does not count shield-absorbed damage, only HP actually lost', () => {
+    const state = setup('yuki');
+    state.player.inv = 0;
+    state.player.aegisShield = 50;
+    const hpBefore = state.player.hp;
+    hurtPlayer(state, 30); // fully absorbed
+    expect(state.player.hp).toBe(hpBefore);
+    expect(state.stats.damageTaken).toBe(0);
+
+    const state2 = setup('yuki');
+    state2.player.inv = 0;
+    state2.player.aegisShield = 50;
+    hurtPlayer(state2, 80); // 50 absorbed, 30 reaches HP
+    expect(state2.player.hp).toBe(hpBefore - 30);
+    expect(state2.stats.damageTaken).toBe(30);
+  });
+
   it('expires the combo chain after the 2.2s window', () => {
     const state = setup('yuki');
     addEnemy(state, 5000, 300, 1);
