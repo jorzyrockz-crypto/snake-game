@@ -922,14 +922,20 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'grimmPounce' ? 165
                                             : effect.kind === 'grimmHexBurst' ? 150
                                             : effect.kind === 'grimmEmpower' ? 130 : 320;
-    // Lumi's supplied arrow sheet centres its shaft in the cell, so the arrow
-    // flies from her bow line with no extra lift (it follows her hover/jump).
+    // Lumi's arrow sheet centres its shaft in the cell (measured rows 258-260
+    // of 512), so the flight line is the effect centre. It must sit on her bow
+    // shaft: in the attack-row frames the bow line measures ~102px above the
+    // sprite anchor at HERO_RENDER_SIZE (frame 1: cell row 206), and the player
+    // anchor itself bobs with her hover — mirror both so the arrow looses from
+    // the bow instead of ~13px above it. Total drop from the lane line:
+    // 75 (base) + 30 (lift) = 105 above anchor+hover.
     const lumiArrowLift = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowCast'
-      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 55 : 0;
+      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 30 : 0;
+    const lumiHover = state.char === 'lumi' ? 12 + Math.sin(state.elapsed * 3.2) * 3 : 0;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
-      - (lumiArrowLift ? state.player.jump : 0);
+      - (lumiArrowLift ? state.player.jump + lumiHover : 0);
     // Lumi's four sheets carry 6-10% empty padding under their ground rune, dome
     // and celestial ring, so anchoring by the cell bottom floated the art ~55-75px
     // above the lane (her dome's floor rune sat at chest height). These multipliers
@@ -5446,7 +5452,10 @@ function drawPreviewSkillVfx(
       const row = Math.floor(idx / atlas.columns);
       const size = 128 * scale;
       const px = centerX + (14 + progress * 92) * scale;
-      const py = height - 102 * scale;
+      // Lumi's bow shaft sits ~138*scale above the preview sprite's bottom
+      // (cell row ~206 of 512 at 225*scale tall, bottom 5*scale above the
+      // canvas edge) — the shared 102 line loosed her arrow above the bow.
+      const py = characterId === 'lumi' ? height - 143 * scale : height - 102 * scale;
       const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
       ctx.save();
       ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';
