@@ -1012,6 +1012,24 @@
   .vres-cta { padding: 8px 22px; }
 }
 
+/* Landscape phones: keep the two-column body (MVP + combat profile side by
+   side) instead of stacking into a long scroll. The max-width:980px stack
+   above still applies to portrait phones/tablets. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 980px) {
+  .vres-body,
+  .vres-body.no-rewards {
+    grid-template-columns: 218px minmax(0, 1fr);
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    gap: 18px;
+  }
+  .vres-mvp {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vres-overlay,
   .vres-backdrop-art,

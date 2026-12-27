@@ -524,7 +524,7 @@ export function MainMenu({
           </button>
         </div>
 
-        <div className="spotlight-mode-pill" aria-label="Game mode" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="spotlight-mode-pill" aria-label="Game mode">
           {([
             ['story', 'Story'],
             ['survival', 'Survival'],
