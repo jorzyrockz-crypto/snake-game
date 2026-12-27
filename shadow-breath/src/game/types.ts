@@ -256,6 +256,8 @@ export interface EffectAtlasDefinition {
 export interface SkillEffect {
   /** Clone-cast effect (Dojo PvP prep): aimed at the player instead of demons. */
   hostile?: boolean;
+  /** Enemy id of the hero clone that cast this hostile effect (anchor owner). */
+  hostileOwnerId?: number;
   kind: SkillEffectKind;
   x: number;
   lane: number;
@@ -410,6 +412,18 @@ export interface EnemyStateData {
   cloneDashHitDone?: boolean;
   cloneStrikeTimer?: number;
   cloneStrikeAcc?: number;
+  /** PvP v3: per-skill cooldowns for the clone's full kit (skill id -> seconds left). */
+  cloneSkillCds?: Partial<Record<SkillId, number>>;
+  /** PvP v3: seconds until the clone can cast its ultimate. */
+  cloneUltCd?: number;
+  /** PvP v3: Theo clone's Earth-Spirit Aegis shield pool (absorbs player damage). */
+  cloneShield?: number;
+  cloneShieldTimer?: number;
+  /** PvP v3: Theo clone's Seismic Counter brace window (next hit is negated + answered). */
+  cloneGuardTimer?: number;
+  /** PvP v3: Vexa clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
+  cloneHexStacks?: number;
+  cloneHexTimer?: number;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;
@@ -647,6 +661,9 @@ export interface DecoyState {
   empowered: boolean;
   /** Shadow Blink's decoy bursts into blinding hex mist; the others only Hex. */
   blinds: boolean;
+  /** Clone-cast decoy (Dojo PvP prep): detonates onto the player, not demons. */
+  hostile?: boolean;
+  hostileOwnerId?: number;
 }
 
 export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';

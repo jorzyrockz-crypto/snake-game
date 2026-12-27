@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1616ded",
+    "version": "#8c7e6a8",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "PvP prep v2: summoned heroes fight as…",
+    "title": "Dojo PvP tuning: pick which hero to summon…",
     "highlights": [
+      "Dojo PvP tuning: pick which hero to summon + Easy/Normal/Hard clone difficulty",
       "PvP prep v2: summoned heroes fight as actual heroes (real basics + signature skill)",
       "Hero ages established from portraits (elves Lumi 140 / Hana 110) + shown in dossier",
-      "Results screens: show the live hero too (post-swap correctness)",
-      "Dojo swap: touch controls follow the live hero (icons/layout update on swap)"
+      "Results screens: show the live hero too (post-swap correctness)"
     ]
   },
   {
@@ -45,8 +45,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "tag": "NEW",
     "title": "Add remaining game data parts",
     "highlights": [
-      "Add remaining game data parts",
-      "Add Snake game: daily challenge, combos, share button, offline play"
+      "Add remaining game data parts"
     ]
   }
 ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage } from './config';
+import { backdropForStage, HERO_SKILL_IDS } from './config';
 import {
   createGameState,
   damageEnemy,
@@ -16,7 +16,7 @@ import {
   spawnEnemy,
   updateGame,
 } from './simulation';
-import type { InputState } from './types';
+import type { CharacterId, InputState } from './types';
 
 const IDLE: InputState = { left: false, right: false, up: false, down: false };
 
@@ -151,6 +151,210 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     step(ranged, 3);
     expect(ranged.player.hp).toBeLessThan(hpBeforeArrow);
     expect(ranged.effects.some((effect) => effect.kind === 'spiritArrow' && effect.hostile)).toBe(true);
+  });
+
+  it('hero clones cast their FULL kit: situational skills land with real effects', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+    const makeClone = (playerChar: CharacterId, cloneHero: CharacterId) => {
+      const st = createGameState(playerChar, 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      dojoSummonHero(st, cloneHero);
+      const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
+      return { st, clone };
+    };
+    const zeroKit = (clone: ReturnType<typeof makeClone>['clone'], holdUlt = true, hold: string[] = []) => {
+      clone.cloneSkillCds = Object.fromEntries(
+        HERO_SKILL_IDS[clone.heroId!].map((skill) => [skill, hold.includes(skill) ? 99 : 0]),
+      );
+      clone.cloneUltCd = holdUlt ? 99 : 0;
+    };
+    const seenKinds = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      const kinds = new Set<string>();
+      for (let t = 0; t < seconds; t += 0.05) {
+        updateGame(st, 0.05, IDLE);
+        st.effects.forEach((effect) => { if (effect.hostile) kinds.add(effect.kind); });
+      }
+      return kinds;
+    };
+
+    // Yuki: Glacial Spire cascade erupts ahead and freezes the player.
+    {
+      const { st, clone } = makeClone('zeko', 'yuki');
+      clone.x = st.player.x + 300; clone.lane = st.player.lane;
+      zeroKit(clone);
+      const hp = st.player.hp;
+      const kinds = seenKinds(st, 1.2);
+      expect(kinds.has('glacialSpire')).toBe(true);
+      expect(st.player.hp).toBeLessThan(hp);
+      expect(st.player.webSnareTimer ?? 0).toBeGreaterThan(0);
+    }
+
+    // Ren: Dragon's Breath cone travels down the lane and burns the player.
+    {
+      const { st, clone } = makeClone('zeko', 'ren');
+      clone.x = st.player.x + 400; clone.lane = st.player.lane;
+      zeroKit(clone);
+      const hp = st.player.hp;
+      const kinds = seenKinds(st, 2.4);
+      expect(kinds.has('dragonsBreath')).toBe(true);
+      expect(st.player.hp).toBeLessThan(hp);
+    }
+
+    // Zeko: Crackling Barrage arcs strike, Stormbell Spin ticks up close.
+    {
+      const { st, clone } = makeClone('zeko', 'zeko');
+      clone.x = st.player.x + 150; clone.lane = st.player.lane;
+      zeroKit(clone);
+      const hp = st.player.hp;
+      const kinds = seenKinds(st, 0.8);
+      expect(kinds.has('cracklingBarrage')).toBe(true);
+      expect(kinds.has('stormbellSpin')).toBe(true);
+      expect(st.player.hp).toBeLessThan(hp);
+    }
+
+    // Lumi: Spirit Lattice binds + roots; Faerie Ward heals a wounded clone.
+    {
+      const { st, clone } = makeClone('zeko', 'lumi');
+      clone.x = st.player.x + 400; clone.lane = st.player.lane;
+      zeroKit(clone);
+      const hp = st.player.hp;
+      step(st, 0.9);
+      expect(st.effects.some((e) => e.kind === 'spiritLattice' && e.hostile)).toBe(true);
+      expect(st.player.hp).toBeLessThan(hp); // bind damage
+      expect(st.player.webSnareTimer ?? 0).toBeGreaterThan(0); // rooted
+    }
+    {
+      const { st, clone } = makeClone('zeko', 'lumi');
+      clone.x = st.player.x + 120; clone.lane = st.player.lane;
+      clone.hp = Math.round(clone.maxHp * 0.3); // wounded: Ward condition
+      zeroKit(clone);
+      const cloneHp = clone.hp;
+      step(st, 0.9);
+      expect(clone.hp).toBeGreaterThan(cloneHp); // Ward mends the clone
+    }
+
+    // Theo: Earth-Spirit Aegis absorbs player damage; Seismic Counter negates + answers.
+    {
+      const { st, clone } = makeClone('zeko', 'theo');
+      clone.x = st.player.x + 300; clone.lane = st.player.lane;
+      clone.hp = Math.round(clone.maxHp * 0.5);
+      zeroKit(clone);
+      step(st, 0.9);
+      expect(clone.cloneShield ?? 0).toBeGreaterThan(0);
+      const cloneHp = clone.hp;
+      damageEnemy(st, clone, 30, 1);
+      expect(clone.hp).toBe(cloneHp); // shield drank the whole hit
+    }
+    {
+      const { st, clone } = makeClone('zeko', 'theo');
+      clone.x = st.player.x + 120; clone.lane = st.player.lane;
+      zeroKit(clone, true, ['earthAegis']);
+      step(st, 0.05);
+      expect(clone.cloneGuardTimer ?? 0).toBeGreaterThan(0);
+      const cloneHp = clone.hp;
+      const playerHp = st.player.hp;
+      damageEnemy(st, clone, 10, 1);
+      expect(clone.hp).toBe(cloneHp); // braced: hit negated
+      step(st, 1.2);
+      expect(st.player.hp).toBeLessThan(playerHp); // counter-slam answers
+    }
+
+    // Vexa: Hall of Mirrors decoys are hostile and detonate onto the player.
+    {
+      const { st, clone } = makeClone('zeko', 'vexa');
+      clone.x = st.player.x + 400; clone.lane = st.player.lane;
+      zeroKit(clone);
+      step(st, 0.1);
+      const decoys = st.decoys.filter((d) => d.hostile);
+      expect(decoys.length).toBe(3);
+      const hp = st.player.hp;
+      st.player.x = decoys[0].x; st.player.lane = decoys[0].lane;
+      step(st, 2.6);
+      expect(st.player.hp).toBeLessThan(hp);
+    }
+
+    // Hana: Starfall Ribbon wave hits; Dreamstep Bloom blinks the clone forward.
+    {
+      const { st, clone } = makeClone('zeko', 'hana');
+      clone.x = st.player.x + 300; clone.lane = st.player.lane;
+      zeroKit(clone, true, ['dreamstepBloom']);
+      const hp = st.player.hp;
+      step(st, 0.1);
+      expect(st.player.hp).toBe(hp - 28); // Starfall Ribbon damage
+      expect(st.effects.some((e) => e.kind === 'starfallRibbon' && e.hostile)).toBe(true);
+    }
+    {
+      const { st, clone } = makeClone('zeko', 'hana');
+      clone.x = st.player.x + 300; clone.lane = st.player.lane;
+      zeroKit(clone, true, ['starfallRibbon', 'blossomSnare']);
+      const startX = clone.x;
+      step(st, 0.1);
+      expect(clone.x).toBeLessThan(startX - 150); // blinked 185px toward the player
+    }
+  });
+
+  it('hero clones unleash their Shadow Burst ultimates (PvP v3)', () => {
+    const step = (st: ReturnType<typeof createGameState>, seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) updateGame(st, 0.05, IDLE);
+    };
+    const ultCase = (cloneHero: CharacterId, place: (st: ReturnType<typeof createGameState>, x: number) => number, seconds: number) => {
+      const st = createGameState('zeko', 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      dojoSummonHero(st, cloneHero);
+      const clone = st.enemies.find((e) => e.heroId === cloneHero)!;
+      clone.x = place(st, clone.x);
+      clone.lane = st.player.lane;
+      clone.cloneUltCd = 0; // ultimate ready now
+      clone.cloneSkillCds = Object.fromEntries(HERO_SKILL_IDS[cloneHero].map((s) => [s, 99]));
+      const hp = st.player.hp;
+      step(st, seconds);
+      expect(st.player.hp).toBeLessThan(hp);
+      return { st, clone, hp };
+    };
+
+    // Yuki Glacial Nova (68) + freeze-slow; Ren Solar Inferno (82); Zeko Tempest Fang (64).
+    {
+      const { st, hp } = ultCase('yuki', (s) => s.player.x + 300, 0.2);
+      expect(st.player.hp).toBe(hp - 68);
+      expect(st.player.webSnareTimer ?? 0).toBeGreaterThan(0);
+    }
+    {
+      const { st, hp } = ultCase('ren', (s) => s.player.x + 300, 0.2);
+      expect(st.player.hp).toBe(hp - 82);
+    }
+    {
+      const { st, hp } = ultCase('zeko', (s) => s.player.x - 200, 0.2);
+      expect(st.player.hp).toBe(hp - 64);
+    }
+    // Theo Golem Awakening: frame-7 heavy hit (48) lands after the descent.
+    {
+      const { st, hp } = ultCase('theo', (s) => s.player.x + 200, 1.4);
+      expect(st.player.hp).toBe(hp - 48);
+    }
+    // Lumi Celestial Soul Weaver: lance rain + sunburst burst over the cast.
+    {
+      const { st } = ultCase('lumi', (s) => s.player.x + 300, 1.6);
+      expect(st.effects.some((e) => e.kind === 'celestialSoulWeaver' && e.hostile)).toBeDefined();
+    }
+    // Vexa Phantom Eclipse spends banked Hex stacks (+30% each): 26 x 1.9 = 49.
+    {
+      const { st, clone, hp } = ultCase('vexa', (s) => s.player.x + 300, 0.2);
+      clone.cloneHexStacks = 3;
+      clone.cloneUltCd = 0;
+      st.player.hp = hp; // fresh target so the post-hit i-frames don't swallow the recast
+      st.player.inv = 0;
+      step(st, 0.05);
+      expect(st.player.hp).toBe(hp - 49);
+      expect(clone.cloneHexStacks).toBe(0);
+    }
+    // Hana Thousand-Petal Eclipse (94) + self-heal.
+    {
+      const { st, clone, hp } = ultCase('hana', (s) => s.player.x + 300, 0.2);
+      expect(st.player.hp).toBe(hp - 94);
+      expect(clone.hp).toBe(clone.maxHp);
+    }
   });
 
   it('summons a SPECIFIC hero on demand; difficulty scales spawns and rescales live clones', () => {
