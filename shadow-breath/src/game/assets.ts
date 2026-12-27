@@ -299,13 +299,33 @@ export class AssetLibrary {
     return this.manifest.get(key)?.file ?? key;
   }
 
-  /** Load critical Tier 1 boot assets (the 6 hunter spritesheets — ~13 MB). */
+  /**
+   * Load critical Tier 1 boot assets (the hunter spritesheets — ~13 MB).
+   * These are needed already at the title/hero-select screens, so the boot
+   * load is primary (shown file-by-file on the title loading panel) and
+   * guaranteed: retry once when a download errors/times out, then decode
+   * before reporting done — a transient failure must never strand a hero
+   * as a fallback slab on the menu.
+   */
   loadBootAssets(): Promise<void> {
     if (!this.bootPromise) {
       this.bootPromise = Promise.all(
         this.bootKeys.map(async (key) => {
           this.bootFileHandler?.(key, this.fileForKey(key), 'loading');
-          await this.ensureLoaded(key);
+          for (let attempt = 0; attempt < 2 && !this.loaded.has(key); attempt += 1) {
+            await this.ensureLoaded(key);
+          }
+          const image = this.loaded.get(key);
+          if (image && image.decode) {
+            try {
+              await Promise.race([
+                image.decode(),
+                new Promise<void>((resolve) => window.setTimeout(resolve, IMAGE_DECODE_TIMEOUT_MS)),
+              ]);
+            } catch {
+              // Decode failures settle like load errors: never block the title.
+            }
+          }
           this.bootFileHandler?.(key, this.fileForKey(key), 'done');
           this.bootLoadedCount += 1;
           this.progressHandler?.(this.bootLoadedCount, this.bootKeys.length);

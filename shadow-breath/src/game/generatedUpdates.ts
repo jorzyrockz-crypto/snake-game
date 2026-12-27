@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e83fd1a",
+    "version": "#a43593a",
     "date": "Dec 27, 2026",
     "tag": "UI",
-    "title": "Title loading panel shows boot files one at…",
+    "title": "Pulsating NEW GAME button on title screen…",
     "highlights": [
+      "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
       "Title loading panel shows boot files one at a time, synced with progress bar",
       "Stop pause screen hijacking the loading card: gate pause UI on userPaused, raise card z-index",
-      "Use the existing stage loading card: remove boot screen, show files one at a time",
-      "List files being read on loading screens: boot screen at app start + stage card readout"
+      "Use the existing stage loading card: remove boot screen, show files one at a time"
     ]
   },
   {

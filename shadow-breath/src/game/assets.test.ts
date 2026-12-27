@@ -243,3 +243,19 @@ describe('boot per-file reporting', () => {
     }
   });
 });
+
+describe('boot load guarantee (menu sprites must never strand as slabs)', () => {
+  it('retries a failed hero atlas and reports done only after it lands', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => {
+      events.push([key, status]);
+    });
+    failBudget.set('yuki-frostblade', 1);
+
+    await library.loadBootAssets();
+
+    expect(library.get('yuki')).toBeDefined();
+    expect(events.filter(([k]) => k === 'yuki').map(([, s]) => s)).toEqual(['loading', 'done']);
+  });
+});
