@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AssetLibrary } from './assets';
+import { DEMON_ATLASES, MINION_ATLASES } from './config';
+
+/**
+ * Regression coverage for the Chapter 4 "pink slab" bug: on a cold mobile
+ * cache, a chapter's minion atlases could error/time out during the loading
+ * screen and then stay missing (fallback slabs) for the whole fight.
+ * `ensureDecoded` must retry, `ensureLoaded` must re-attempt after failure,
+ * and `warmStageDisk` must pre-download the next stage into the SW cache
+ * without retaining decoded bitmaps.
+ */
+
+/** Per-URL failure budget: first N load attempts for a matching src error out. */
+const failBudget = new Map<string, number>();
+
+class FakeImage {
+  decoding = '';
+  naturalWidth = 2048;
+  naturalHeight = 2048;
+  onload: (() => void) | null = null;
+  onerror: ((event?: unknown) => void) | null = null;
+  decode(): Promise<void> {
+    return Promise.resolve();
+  }
+  set src(value: string) {
+    this.currentSrc = value;
+    const budgetKey = [...failBudget.keys()].find((needle) => value.includes(needle));
+    const shouldFail = budgetKey !== undefined && (failBudget.get(budgetKey) ?? 0) > 0;
+    if (shouldFail && budgetKey) failBudget.set(budgetKey, (failBudget.get(budgetKey) ?? 0) - 1);
+    globalThis.setTimeout(() => {
+      if (shouldFail) this.onerror?.(new Error('network error'));
+      else this.onload?.();
+    }, 0);
+  }
+  get src(): string {
+    return this.currentSrc;
+  }
+  private currentSrc = '';
+}
+
+interface FakeConnection {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+let fetchCalls: string[] = [];
+
+function stubResponse(): Response {
+  return {
+    ok: true,
+    body: { cancel: () => Promise.resolve(undefined) },
+  } as unknown as Response;
+}
+
+function setConnection(connection: FakeConnection | undefined): void {
+  Object.defineProperty(globalThis.navigator, 'connection', {
+    value: connection,
+    configurable: true,
+  });
+}
+
+beforeEach(() => {
+  failBudget.clear();
+  fetchCalls = [];
+  Object.defineProperty(globalThis, 'window', {
+    value: {
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      matchMedia: () => ({ matches: false }),
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {
+      maxTouchPoints: 0,
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      connection: undefined,
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'Image', { value: FakeImage, configurable: true });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      fetchCalls.push(String(input));
+      return stubResponse();
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('AssetLibrary failure recovery', () => {
+  it('ensureLoaded re-attempts after a failed load instead of caching the failure', async () => {
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.eclipseHerald.asset;
+    failBudget.set('minion-4-eclipse-herald-atlas', 1);
+
+    await library.ensureLoaded(key);
+    expect(library.get(key)).toBeUndefined();
+
+    await library.ensureLoaded(key);
+    expect(library.get(key)).toBeDefined();
+  });
+
+  it('ensureDecoded retries a failed atlas so the stage loading screen reaches ready', async () => {
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.bloodRiftReaver.asset;
+    failBudget.set('minion2-4-blood-rift-reaver-atlas', 1);
+
+    const progress: number[] = [];
+    await library.ensureDecoded([{ key, weight: 1 }], (value) => progress.push(value));
+
+    expect(library.get(key)).toBeDefined();
+    expect(progress[progress.length - 1]).toBe(100);
+  });
+
+  it('ensureDecoded settles (never blocks forever) when an asset keeps failing', async () => {
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.abyssalEclipseKnight.asset;
+    failBudget.set('minion3-4-abyssal-eclipse-knight-atlas', 99);
+
+    await library.ensureDecoded([{ key, weight: 1 }]);
+    expect(library.get(key)).toBeUndefined();
+  });
+});
+
+describe('warmStageDisk (mobile background download)', () => {
+  it('fetches the next stage minion atlases once, then skips already-warmed keys', async () => {
+    const library = new AssetLibrary();
+    await library.warmStageDisk(4);
+
+    expect(fetchCalls.some((url) => url.includes('minion-4-eclipse-herald-atlas.webp'))).toBe(true);
+    expect(fetchCalls.some((url) => url.includes('minion2-4-blood-rift-reaver-atlas.webp'))).toBe(true);
+    expect(fetchCalls.some((url) => url.includes('minion3-4-abyssal-eclipse-knight-atlas.webp'))).toBe(true);
+    const firstPass = fetchCalls.length;
+    expect(firstPass).toBeGreaterThan(0);
+
+    await library.warmStageDisk(4);
+    expect(fetchCalls.length).toBe(firstPass);
+  });
+
+  it('warms to disk only — warmed atlases are not retained as decoded images', async () => {
+    const library = new AssetLibrary();
+    await library.warmStageDisk(4);
+    expect(library.get(MINION_ATLASES.eclipseHerald.asset)).toBeUndefined();
+  });
+
+  it('respects save-data connections and 2G effective types', async () => {
+    const library = new AssetLibrary();
+    setConnection({ saveData: true });
+    await library.warmStageDisk(5);
+    expect(fetchCalls).toHaveLength(0);
+
+    setConnection({ effectiveType: '2g' });
+    await library.warmStageDisk(5);
+    expect(fetchCalls).toHaveLength(0);
+  });
+
+  it('includes the stage demon pool in the warm set', async () => {
+    const library = new AssetLibrary();
+    await library.warmStageDisk(1);
+    const demonFile = Object.values(DEMON_ATLASES)[0].file;
+    expect(fetchCalls.some((url) => url.includes(demonFile))).toBe(true);
+  });
+});

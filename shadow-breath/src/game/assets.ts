@@ -17,10 +17,12 @@ import {
   BOSS_DEATH_SPRITES,
   BOSS_MINION_ROSTER,
   DEMON_ATLASES,
+  ENEMIES,
   MINION_ATLASES,
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  demonPoolForStage,
   stageContentFor,
 } from './config';
 import { PET_CONFIGS } from './pets';
@@ -130,6 +132,7 @@ export class AssetLibrary {
   private readonly stageAssetKeys = new Map<number, string[]>();
   private readonly backgroundWaves: string[][] = [];
   private readonly lowMemory: boolean;
+  private readonly warmed = new Set<string>();
 
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
@@ -349,6 +352,53 @@ export class AssetLibrary {
   }
 
   /**
+   * Download a stage's art into the persistent service-worker cache WITHOUT
+   * retaining decoded bitmaps in RAM (fetch-and-discard; the SW stores the
+   * bytes on disk). Used on mobile/low-RAM devices to warm the *next* stage
+   * during the current boss fight, so its loading screen is instant and its
+   * minions never render as fallback slabs. Skipped on save-data / 2G links.
+   */
+  async warmStageDisk(stage: number): Promise<void> {
+    if (typeof fetch !== 'function' || typeof navigator === 'undefined') return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData) return;
+    if (connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return;
+    const keys = new Set<string>(this.stageAssetKeys.get(stage) ?? []);
+    for (const kind of demonPoolForStage(stage)) {
+      keys.add(DEMON_ATLASES[ENEMIES[kind].atlas].asset);
+    }
+    const todo = [...keys].filter((key) => this.manifest.has(key) && !this.warmed.has(key) && !this.loaded.has(key));
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < todo.length) {
+        const key = todo[cursor];
+        cursor += 1;
+        await this.warmKey(key);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  }
+
+  private async warmKey(key: string): Promise<void> {
+    if (this.warmed.has(key)) return;
+    const entry = this.manifest.get(key);
+    if (!entry) return;
+    this.warmed.add(key);
+    try {
+      const response = await fetch(assetUrl(entry.file));
+      if (!response.ok) {
+        this.warmed.delete(key);
+        return;
+      }
+      // The service worker has already stored its clone on disk by the time
+      // this resolves; discard the page-side copy instead of buffering it.
+      void response.body?.cancel().catch(() => undefined);
+    } catch {
+      this.warmed.delete(key);
+    }
+  }
+
+  /**
    * Ensure the given asset keys are downloaded AND decoded before painting at
    * full quality, reporting weighted completion 0–100. Missing, broken, or stalled
    * images settle within a bounded timeout — readiness must never hard-block play.
@@ -364,7 +414,12 @@ export class AssetLibrary {
     }
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
-      await this.ensureLoaded(entry.key);
+      // Retry once: a load that errors or times out (typical on a cold
+      // mobile cache) must not strand the player with fallback slabs
+      // for the whole chapter — a second attempt usually succeeds.
+      for (let attempt = 0; attempt < 2 && !this.loaded.has(entry.key); attempt += 1) {
+        await this.ensureLoaded(entry.key);
+      }
       const image = this.loaded.get(entry.key);
       if (image && image.decode) {
         try {
