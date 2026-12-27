@@ -299,6 +299,62 @@ describe('Lumi skill kit', () => {
     expect(hasSpiritThread(enemy)).toBe(false);
   });
 
+  it('targets the closest demon even behind Lumi — close combat is her weakness', () => {
+    const state = setup();
+    const behind = addEnemy(state, 1000, 220); // 80px behind her, previously ignored
+    const ahead = addEnemy(state, 1000, 520, 1);
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 0.1);
+    const trap = state.effects.find((effect) => effect.kind === 'spiritLattice');
+    expect(trap).toBeDefined();
+    expect(trap!.x).toBe(220); // snapped onto the closest demon, not the one ahead
+    step(state, 0.25);
+    // Lone demon inside the trap: full bind pool, root, and a thread.
+    expect(behind.hp).toBe(1000 - SPIRIT_LATTICE.bindDamage);
+    expect(behind.freeze).toBeGreaterThan(1.4);
+    expect(spiritThreadStacks(behind)).toBe(1);
+    expect(ahead.hp).toBe(1000);
+  });
+
+  it('freezes the closest pack and splits damage — closest takes 50%', () => {
+    const state = setup();
+    const primary = addEnemy(state, 1000, 380, 1);
+    applySpiritThread(state, primary, 2); // +1 from bind = 3 stacks at the shatter
+    const second = addEnemy(state, 1000, 420, 1);
+    const third = addEnemy(state, 1000, 460, 1);
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+
+    step(state, 0.3);
+    // Bind pool 12 split three ways: 6 / 3 / 3 — all three frozen and threaded.
+    expect(primary.hp).toBe(1000 - 6);
+    expect(second.hp).toBe(1000 - 3);
+    expect(third.hp).toBe(1000 - 3);
+    for (const enemy of [primary, second, third]) expect(enemy.freeze).toBeGreaterThan(1.4);
+    expect(spiritThreadStacks(primary)).toBe(3);
+    expect(spiritThreadStacks(second)).toBe(1);
+
+    step(state, 0.55);
+    // Shatter pool = 22 + 3 x 6 = 40 off the primary's threads: 20 / 10 / 10.
+    expect(primary.hp).toBe(1000 - 6 - 20);
+    expect(second.hp).toBe(1000 - 3 - 10);
+    expect(third.hp).toBe(1000 - 3 - 10);
+    for (const enemy of [primary, second, third]) expect(hasSpiritThread(enemy)).toBe(false);
+  });
+
+  it('freezes at most five demons — the closest five win the slots', () => {
+    const state = setup();
+    const pack = [360, 380, 400, 420, 440, 460, 480].map((x) => addEnemy(state, 1000, x, 1));
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 1.0);
+    const frozen = pack.filter((enemy) => enemy.freeze > 0 || enemy.hp < 1000);
+    expect(frozen.length).toBe(SPIRIT_LATTICE.maxTargets);
+    // The two farthest demons walked away untouched by both phases.
+    expect(pack[5].hp).toBe(1000);
+    expect(pack[6].hp).toBe(1000);
+    expect(pack[5].freeze).toBe(0);
+    expect(pack[6].freeze).toBe(0);
+  });
+
   it('drops the Faerie Ward dome on Lumi: shield, heal and speed, then a knockback burst', () => {
     const state = setup();
     const chaser = addEnemy(state, 1000, 430);

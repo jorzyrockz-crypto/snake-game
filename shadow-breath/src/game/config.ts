@@ -428,7 +428,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   spiritLattice: {
     name: 'Spirit Lattice',
-    description: 'Lumi weaves a lattice of spirit threads that snares demons in place.',
+    description: 'Lumi weaves a lattice that snares the closest demons — freezing up to five at once — splitting its damage between them, the closest taking half.',
     key: 'I / 2',
     cooldown: 8.5,
     castDuration: 0.28,
@@ -752,6 +752,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
+      'Spirit Lattice retargeted — now snares up to 5 of the closest demons (any direction) and freezes them all; its damage splits between them, the closest taking 50%',
       'Spirit Arrow reach extended — ~509px → ~902px (faster shaft, longer flight), the farthest reach in the roster; arrow damage 14 → 11 to compensate',
       'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
       'Faerie Ward dome refined around the new rhythm',
@@ -873,18 +874,27 @@ export const SPIRIT_BLOOM_BARRAGE = {
 
 /**
  * Spirit Lattice, phased to its sheet at 12fps (16 frames, 1.333s): frames 0-2
- * raise the ground rune and ribbons, frame 3 snaps the chains shut for 12
- * damage plus a 1.6s root and one Spirit Thread, frames 5-7 overcharge, frame 9
- * fractures the lattice for 22 + 6 per thread consumed, 11-15 is smoke.
+ * raise the ground rune and ribbons, frame 3 snaps the chains shut, frame 9
+ * fractures the lattice, 11-15 is smoke. Lumi is an archer — her weakness is
+ * close combat — so the lattice now hunts the CLOSEST demons to her (any
+ * direction, the pack breathing down her neck included), freezes up to five of
+ * them, and splits its damage between the frozen: the closest takes 50% of the
+ * pool and the rest share the other half. A lone demon still eats the whole
+ * pool. The pool stays the old single-target numbers: 12 on the bind, then
+ * 22 + 6 per Spirit Thread on the primary at the shatter.
  */
 export const SPIRIT_LATTICE = {
   fps: 12,
   duration: 16 / 12,
   /** Traps the cluster this far ahead of Lumi (long archer range, clamped to active world bounds). */
   castDistance: 380,
-  /** Maximum auto-lock distance when snapping Spirit Lattice onto an enemy ahead. */
+  /** Maximum distance from Lumi (any direction) for auto-targeting the closest demons. */
   lockRange: 540,
   radius: 135,
+  /** Most demons one lattice can freeze at once — the closest ones win the slots. */
+  maxTargets: 5,
+  /** The closest frozen demon's share of the damage pool; the rest split the remainder. */
+  primaryShare: 0.5,
   bindFrame: 3,
   bindDamage: 12,
   rootDuration: 1.6,

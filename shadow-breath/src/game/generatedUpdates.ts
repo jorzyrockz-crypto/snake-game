@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a145958",
+    "version": "#eae558a",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Lumi Spirit Arrow reach extended: ~509px →…",
+    "title": "Lumi Spirit Arrow: reach ~742px → ~902px,…",
     "highlights": [
+      "Lumi Spirit Arrow: reach ~742px → ~902px, damage 14 → 11 as compensation",
       "Lumi Spirit Arrow reach extended: ~509px → ~742px (faster shaft, longer flight)",
       "Lumi Spirit Arrow: align flight line to her bow shaft (was ~13px above)",
-      "Dojo buttons: immediate toggle feedback + 38px touch targets",
-      "Dojo PvP prep v1: summon cycling hero-clone opponents (+ Hero)"
+      "Dojo buttons: immediate toggle feedback + 38px touch targets"
     ]
   },
   {

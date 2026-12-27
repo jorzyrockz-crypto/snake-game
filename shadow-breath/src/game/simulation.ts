@@ -1581,20 +1581,17 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritLattice') {
-    // Long-range spirit snare: auto-locks an enemy ahead up to 540px
-    // (or lands 380px ahead on open ground), clamped to active side-scrolling bounds.
+    // Close-combat insurance for an archer: the lattice hunts the CLOSEST demon
+    // to Lumi in any direction (behind her counts — that is the point), within
+    // lockRange; on open ground it still lands 380px ahead. Clamped to bounds.
     const bounds = worldBoundsX(state);
+    const distToPlayer = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
     const target = state.enemies
-      .filter((e) => !e.dead && (e.x - player.x) * player.facing >= 100 && Math.abs(e.x - player.x) <= SPIRIT_LATTICE.lockRange)
-      .sort((a, b) => {
-        const laneDiffA = Math.abs(a.lane - player.lane);
-        const laneDiffB = Math.abs(b.lane - player.lane);
-        if (Math.abs(laneDiffA - laneDiffB) > 0.4) return laneDiffA - laneDiffB;
-        return Math.abs(a.x - player.x) - Math.abs(b.x - player.x);
-      })[0];
+      .filter((e) => !e.dead && distToPlayer(e) <= SPIRIT_LATTICE.lockRange)
+      .sort((a, b) => distToPlayer(a) - distToPlayer(b))[0];
     const desiredX = target ? target.x : player.x + player.facing * SPIRIT_LATTICE.castDistance;
     const trapX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
-    addSkillEffect(state, skill, trapX, player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
+    addSkillEffect(state, skill, trapX, target ? target.lane : player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
     state.player.energy = clamp(state.player.energy + SPIRIT_LATTICE.energy, 0, 100);
     state.stats.shadowArtCharge += SPIRIT_LATTICE.energy;
     burst(state, trapX, groundY(player.lane) - 30, '#8be9e2', 14, 150);
@@ -2199,47 +2196,59 @@ function updateSkills(state: GameState, dt: number): void {
         state.shake = Math.max(state.shake, 6);
       }
     } else if (effect.kind === 'spiritLattice') {
-      // Frame 3 snaps the chains (12 + root + a thread); frame 9 shatters for 22
-      // plus 6 per Spirit Thread spent, then the smoke ring plays out.
+      // Frame 3 snaps the chains (freeze + a thread each); frame 9 shatters.
+      // Both phases share one damage pool across the frozen pack, closest
+      // first: the closest demon takes primaryShare (50%) of the pool and the
+      // rest split the remainder evenly — a lone target takes it all. The
+      // shatter pool is priced off the primary's threads (22 + 6/stack).
       const local = effect.time - effect.delay;
       const fps = SPIRIT_LATTICE.fps;
       const inTrap = (enemy: EnemyStateData) => !enemy.dead
         && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < SPIRIT_LATTICE.radius;
+      const frozenPack = () => state.enemies
+        .filter(inTrap)
+        .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
+          - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))
+        .slice(0, SPIRIT_LATTICE.maxTargets);
+      const splitShare = (pool: number, index: number, count: number) => (count <= 1
+        ? pool
+        : index === 0
+          ? pool * SPIRIT_LATTICE.primaryShare
+          : (pool * (1 - SPIRIT_LATTICE.primaryShare)) / (count - 1));
       if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_LATTICE.bindFrame / fps) {
         effect.damage = 1;
-        let bound = false;
-        state.enemies.forEach((enemy) => {
-          if (!inTrap(enemy)) return;
-          bound = true;
+        const pack = frozenPack();
+        pack.forEach((enemy, index) => {
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, SPIRIT_LATTICE.bindDamage, direction, false, 4);
+          damageEnemy(state, enemy, splitShare(SPIRIT_LATTICE.bindDamage, index, pack.length), direction, false, 4);
           if (enemy.dead) return;
           enemy.freeze = Math.max(enemy.freeze, SPIRIT_LATTICE.rootDuration);
           applySpiritThread(state, enemy, 1);
           burst(state, enemy.x, groundY(enemy.lane) - 50, '#8be9e2', 8, 130);
         });
-        if (bound) {
+        if (pack.length > 0) {
           floatText(state, effect.x, groundY(effect.lane) - 120, 'Rooted!', '#8be9e2');
           state.shake = Math.max(state.shake, 4);
         }
       }
       if ((effect.damage ?? 0) === 1 && local + dt >= SPIRIT_LATTICE.shatterFrame / fps) {
         effect.damage = 2;
-        let shattered = false;
-        state.enemies.forEach((enemy) => {
-          if (!inTrap(enemy)) return;
-          shattered = true;
-          const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          const stacks = spiritThreadStacks(enemy);
-          consumeSpiritThreads(enemy);
-          const damage = SPIRIT_LATTICE.shatterDamage + SPIRIT_THREAD.latticeShatterPerStack * stacks;
-          damageEnemy(state, enemy, damage, direction, false, SPIRIT_LATTICE.shatterKnockback);
-          if (stacks > 0 && !enemy.dead) {
-            floatText(state, enemy.x, groundY(enemy.lane) - 110, `Shatter x${stacks}!`, '#a7f3d0');
-          }
-          burst(state, enemy.x, groundY(enemy.lane) - 55, '#a7f3d0', 12, 170);
-        });
-        if (shattered) state.shake = Math.max(state.shake, 8);
+        const pack = frozenPack();
+        if (pack.length > 0) {
+          const pool = SPIRIT_LATTICE.shatterDamage
+            + SPIRIT_THREAD.latticeShatterPerStack * spiritThreadStacks(pack[0]);
+          pack.forEach((enemy, index) => {
+            const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+            const stacks = spiritThreadStacks(enemy);
+            consumeSpiritThreads(enemy);
+            damageEnemy(state, enemy, splitShare(pool, index, pack.length), direction, false, SPIRIT_LATTICE.shatterKnockback);
+            if (stacks > 0 && !enemy.dead) {
+              floatText(state, enemy.x, groundY(enemy.lane) - 110, `Shatter x${stacks}!`, '#a7f3d0');
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, '#a7f3d0', 12, 170);
+          });
+          state.shake = Math.max(state.shake, 8);
+        }
       }
     } else if (effect.kind === 'faerieWard') {
       // The dome rides with Lumi: shield + heal on frame 2, then the burst at the
