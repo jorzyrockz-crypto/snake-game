@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#13401c2",
+    "version": "#0623289",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo controls redesign: 3-column card under…",
+    "title": "Dojo PvP prep v1: summon cycling hero-clone…",
     "highlights": [
+      "Dojo PvP prep v1: summon cycling hero-clone opponents (+ Hero)",
       "Dojo controls redesign: 3-column card under the player plate",
       "Dojo bar: drop below HUD cards so it no longer covers the wave line",
-      "Update Zeko descriptions for both-ways barrage + skill-fed Momentum",
-      "Zeko Momentum aura: halo/arcs/sparks scale with stacks, flicker before decay"
+      "Update Zeko descriptions for both-ways barrage + skill-fed Momentum"
     ]
   },
   {

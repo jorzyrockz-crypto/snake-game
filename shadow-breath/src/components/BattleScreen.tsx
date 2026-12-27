@@ -127,6 +127,10 @@ export function BattleScreen({
   const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
   const [unlockOverlayDismissed, setUnlockOverlayDismissed] = useState(false);
   const [toast, setToast] = useState('');
+  // Dojo toggle buttons read runtime state during render, but onHud suppresses
+  // re-renders outside stage transitions — bump this on dojo clicks so the
+  // active (gold) highlight updates immediately instead of looking dead.
+  const [, setDojoTick] = useState(0);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -244,6 +248,7 @@ export function BattleScreen({
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
+    setDojoTick((tick) => tick + 1);
     canvas.focus();
     return () => {
       runtime.destroy();
@@ -597,9 +602,12 @@ export function BattleScreen({
                 onClick={(e) => {
                   e.stopPropagation();
                   runtimeRef.current?.dojoAction(action);
+                  setDojoTick((tick) => tick + 1);
                 }}
                 style={{
-                  padding: '5px 10px',
+                  padding: '8px 10px',
+                  minHeight: '38px',
+                  touchAction: 'manipulation',
                   borderRadius: '8px',
                   border: active ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
                   background: active ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
