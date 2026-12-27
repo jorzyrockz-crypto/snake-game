@@ -837,3 +837,54 @@
     transition: none;
   }
 }
+
+/* Short landscape phones: the layout editor bar must not cover the cluster
+   buttons being dragged underneath it. Collapse to a slim wrapping strip
+   (title/Done inline, hint hidden) and scroll internally if it wraps tall. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .touch-editor-bar {
+    top: max(6px, env(safe-area-inset-top, 0px));
+    width: min(96%, 560px);
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 10px;
+  }
+
+  .touch-editor-head {
+    display: contents;
+  }
+
+  .touch-editor-hint {
+    display: none;
+  }
+
+  .touch-editor-title {
+    font-size: 11px;
+  }
+
+  .touch-editor-done {
+    min-height: 32px;
+    margin-left: auto;
+  }
+
+  .touch-editor-pill {
+    min-height: 32px;
+  }
+
+  .touch-editor-mini {
+    min-height: 32px;
+  }
+
+  .touch-editor-slider input[type="range"] {
+    width: 64px;
+    height: 28px;
+  }
+
+  .touch-editor-actions {
+    gap: 4px;
+  }
+}
