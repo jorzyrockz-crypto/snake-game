@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a43593a",
+    "version": "#bdd4fe7",
     "date": "Dec 27, 2026",
-    "tag": "UI",
-    "title": "Pulsating NEW GAME button on title screen…",
+    "tag": "COMBAT",
+    "title": "Guarantee hero atlases in boot load: retry…",
     "highlights": [
+      "Guarantee hero atlases in boot load: retry failed downloads + decode before title lifts",
       "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
       "Title loading panel shows boot files one at a time, synced with progress bar",
-      "Stop pause screen hijacking the loading card: gate pause UI on userPaused, raise card z-index",
-      "Use the existing stage loading card: remove boot screen, show files one at a time"
+      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown"
     ]
   },
   {
