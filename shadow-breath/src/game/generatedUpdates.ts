@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#48040af",
+    "version": "#180425b",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "Combo presses survive the ult: re-anchor a…",
+    "tag": "UI",
+    "title": "Add Difficulty Unlock celebration overlay…",
     "highlights": [
-      "Combo presses survive the ult: re-anchor a deferred skill's deadline to the ult end",
-      "Fit menu Controls popover to mobile widths: revive 1-column keybind stack, pin width, allow flex shrink",
-      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume",
-      "Buffer the ultimate mid-swing (queuedUlt, top priority) and drop its discard toast"
+      "Add Difficulty Unlock celebration overlay (Normal & Hell crests) and update unlock curve",
+      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown",
+      "Use the existing stage loading card: remove boot screen, show files one at a time",
+      "List files being read on loading screens: boot screen at app start + stage card readout"
     ]
   },
   {

@@ -1,7 +1,7 @@
 {
-  "version": "b25ce316109e",
-  "totalFiles": 198,
-  "totalBytes": 229043383,
+  "version": "da845c2d6de2",
+  "totalFiles": 200,
+  "totalBytes": 229133211,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "2dfa00acca2d",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -177,6 +177,8 @@
     "./resources/theo-spirit-fist-barrage-atlas-v2.webp": "3b2d49c4d57f",
     "./resources/theo-spirit-fist-barrage-atlas.webp": "cbbc4930853a",
     "./resources/theo-spirit-fist-spritesheet-v2.webp": "d168c8a20f32",
+    "./resources/ui/crest-hell.webp": "53a9e83580ad",
+    "./resources/ui/crest-normal.webp": "1bd4a198a604",
     "./resources/ui/icon-dash.webp": "dd11f179cba4",
     "./resources/ui/icon-heavy.webp": "16bf09ad4913",
     "./resources/ui/icon-jump.webp": "55352c585e5d",

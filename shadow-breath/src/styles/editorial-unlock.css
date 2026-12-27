@@ -1,0 +1,584 @@
+/* ── Frameless Editorial Difficulty Unlock Celebration Overlay ──────────────
+ * Matches DESIGN.md & editorial-results.css: deep atmospheric veil, custom
+ * crest WebPs (crest-normal.webp / crest-hell.webp), hairline-flanked kickers,
+ * Georgia serif display typography, 3px silhouette tracks with spark tips,
+ * and zero-scroll landscape phone responsiveness.
+ */
+
+.dunlock-overlay {
+  --unlock-accent: #fbbf24;
+  --unlock-bright: #fde68a;
+  --unlock-deep: #c9932f;
+  --unlock-rgb: 251, 191, 36;
+  --unlock-veil-glow: rgba(212, 168, 87, 0.22);
+  --unlock-veil-edge: rgba(3, 6, 12, 0.96);
+
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #03060c;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: dunlockOverlayIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dunlock-overlay.is-hell {
+  --unlock-accent: #fb7185;
+  --unlock-bright: #ffe4e6;
+  --unlock-deep: #9f1239;
+  --unlock-rgb: 251, 113, 133;
+  --unlock-veil-glow: rgba(159, 18, 57, 0.34);
+  --unlock-veil-edge: rgba(5, 3, 7, 0.97);
+}
+
+.dunlock-backdrop-art {
+  position: fixed;
+  inset: -4%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(22px) saturate(0.55) brightness(0.32);
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
+.dunlock-overlay.is-hell .dunlock-backdrop-art {
+  filter: blur(22px) saturate(0.45) brightness(0.26) hue-rotate(-14deg);
+}
+
+.dunlock-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 48% at 50% 34%, var(--unlock-veil-glow), transparent 64%),
+    radial-gradient(ellipse 46% 36% at 16% 20%, rgba(141, 231, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, rgba(3, 6, 12, 0.78) 0%, rgba(3, 6, 12, 0.9) 52%, var(--unlock-veil-edge) 100%);
+}
+
+.dunlock-overlay.is-hell .dunlock-veil {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 34%, var(--unlock-veil-glow), transparent 64%),
+    radial-gradient(ellipse 48% 40% at 50% 96%, rgba(127, 29, 29, 0.24), transparent 62%),
+    linear-gradient(180deg, rgba(6, 3, 7, 0.8) 0%, rgba(5, 3, 8, 0.91) 52%, var(--unlock-veil-edge) 100%);
+}
+
+.dunlock-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.dunlock-overlay.is-hell .dunlock-particles {
+  filter: hue-rotate(-32deg) saturate(1.35);
+}
+
+.dunlock-pulse-ring {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  width: min(560px, 76vw);
+  height: min(560px, 76vw);
+  border-radius: 50%;
+  border: 1px solid rgba(var(--unlock-rgb), 0.45);
+  box-shadow: 0 0 60px rgba(var(--unlock-rgb), 0.16), inset 0 0 40px rgba(var(--unlock-rgb), 0.08);
+  transform: translate(-50%, -50%) scale(0.35);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  animation: dunlockShockRing 1.35s 0.08s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dunlock-scroll {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vh, 36px) clamp(20px, 4vw, 48px);
+}
+
+.dunlock-stage {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: clamp(10px, 1.8vh, 18px);
+}
+
+/* ── Hero Crest Artwork ─────────────────────────────────────────────────── */
+.dunlock-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.4vh, 14px);
+}
+
+.dunlock-crest-stage {
+  position: relative;
+  width: clamp(140px, 24vh, 200px);
+  height: clamp(140px, 24vh, 200px);
+  display: grid;
+  place-items: center;
+}
+
+.dunlock-orbit-ring {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--unlock-rgb), 0.32);
+  box-shadow: 0 0 28px rgba(var(--unlock-rgb), 0.14);
+  pointer-events: none;
+  animation: dunlockOrbitSpin 28s linear infinite;
+}
+
+.dunlock-orbit-ring::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: var(--unlock-bright);
+  box-shadow: 0 0 10px var(--unlock-accent);
+}
+
+.dunlock-crest-halo {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--unlock-rgb), 0.34), transparent 70%);
+  filter: blur(14px);
+  pointer-events: none;
+  animation: dunlockHaloBreath 3.4s ease-in-out infinite alternate;
+}
+
+.dunlock-crest-img {
+  position: relative;
+  z-index: 2;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 24px rgba(var(--unlock-rgb), 0.32));
+  animation: dunlockCrestEnter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Editorial Kicker, Serif Title & Subtitle ───────────────────────────── */
+.dunlock-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dunlock-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--unlock-bright);
+  animation: dunlockRise 0.5s 0.14s ease-out both;
+}
+
+.dunlock-kicker::before,
+.dunlock-kicker::after {
+  content: "";
+  width: 28px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(var(--unlock-rgb), 0.85));
+}
+
+.dunlock-kicker::after {
+  background: linear-gradient(90deg, rgba(var(--unlock-rgb), 0.85), transparent);
+}
+
+.dunlock-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(32px, 6vh, 58px);
+  line-height: 0.98;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fffaf0 6%, var(--unlock-bright) 42%, var(--unlock-deep) 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.7));
+  animation: dunlockRise 0.6s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dunlock-subtitle {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(13px, 1.9vh, 16px);
+  color: rgba(226, 232, 240, 0.82);
+  letter-spacing: 0.01em;
+  animation: dunlockRise 0.55s 0.28s ease-out both;
+}
+
+/* ── 3-Column Escalation Strip (Hairlines, Zero Boxes) ──────────────────── */
+.dunlock-metrics {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 3vw, 28px);
+  padding: clamp(12px, 2vh, 18px) 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  animation: dunlockRise 0.55s 0.36s ease-out both;
+}
+
+.dunlock-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+}
+
+.dunlock-metric-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.82);
+}
+
+.dunlock-metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dunlock-metric-value {
+  font-family: Georgia, serif;
+  font-size: clamp(17px, 2.5vh, 22px);
+  font-weight: 500;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+.dunlock-metric-delta {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--unlock-bright);
+  white-space: nowrap;
+}
+
+.dunlock-track {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.dunlock-track-fill {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(var(--unlock-rgb), 0.38), var(--unlock-accent));
+  box-shadow: 0 0 10px rgba(var(--unlock-rgb), 0.5);
+  animation: dunlockTrackFill 0.72s var(--dunlock-delay, 0.45s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dunlock-track-spark {
+  position: absolute;
+  top: 50%;
+  right: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: #fff;
+  box-shadow: 0 0 8px var(--unlock-bright);
+}
+
+/* ── Tier Progression Line (Easy · Normal · Hell) ───────────────────────── */
+.dunlock-tier-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.65);
+  animation: dunlockRise 0.5s 0.46s ease-out both;
+}
+
+.dunlock-tier-step.is-cleared {
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.dunlock-tier-step.is-unlocked {
+  color: var(--unlock-bright);
+  text-shadow: 0 0 14px rgba(var(--unlock-rgb), 0.55);
+}
+
+.dunlock-tier-step.is-locked {
+  opacity: 0.42;
+}
+
+.dunlock-tier-arrow {
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(var(--unlock-rgb), 0.7));
+}
+
+/* ── Footer Editorial Actions ───────────────────────────────────────────── */
+.dunlock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 3vw, 28px);
+  padding-top: 4px;
+  animation: dunlockRise 0.55s 0.52s ease-out both;
+}
+
+.dunlock-link {
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.26);
+  color: rgba(226, 232, 240, 0.86);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 8px 2px 6px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.dunlock-link:hover,
+.dunlock-link:focus-visible {
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.75);
+  outline: none;
+}
+
+.dunlock-cta {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--unlock-rgb), 0.75);
+  background: linear-gradient(135deg, rgba(var(--unlock-rgb), 0.28), rgba(var(--unlock-rgb), 0.12));
+  color: #fffaf0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgba(var(--unlock-rgb), 0.24);
+  transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.dunlock-cta:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(var(--unlock-rgb), 0.42), rgba(var(--unlock-rgb), 0.2));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--unlock-rgb), 0.38);
+}
+
+.dunlock-cta:focus-visible {
+  outline: 2px solid var(--unlock-bright);
+  outline-offset: 3px;
+}
+
+.dunlock-cta:active {
+  transform: translateY(0);
+}
+
+/* ── Keyframes ──────────────────────────────────────────────────────────── */
+@keyframes dunlockOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dunlockShockRing {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  22% { opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
+}
+
+@keyframes dunlockCrestEnter {
+  0% { opacity: 0; transform: scale(0.76) translateY(10px); }
+  65% { opacity: 1; transform: scale(1.04) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes dunlockHaloBreath {
+  from { opacity: 0.6; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes dunlockOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dunlockRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dunlockTrackFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(var(--dunlock-fill, 1)); }
+}
+
+/* ── Mobile Landscape Zero-Scroll Tiers (matches editorial-results.css) ── */
+@media (orientation: landscape) and (max-height: 560px) {
+  .dunlock-scroll {
+    padding: 10px 24px;
+  }
+
+  .dunlock-stage {
+    gap: 10px;
+    max-width: 780px;
+  }
+
+  .dunlock-hero {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    text-align: left;
+  }
+
+  .dunlock-crest-stage {
+    width: 112px;
+    height: 112px;
+    flex: 0 0 auto;
+  }
+
+  .dunlock-heading {
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .dunlock-kicker::before {
+    display: none;
+  }
+
+  .dunlock-title {
+    font-size: clamp(28px, 7vh, 42px);
+  }
+
+  .dunlock-subtitle {
+    font-size: 13px;
+  }
+
+  .dunlock-metrics {
+    padding: 10px 0;
+    gap: 18px;
+  }
+
+  .dunlock-metric-value {
+    font-size: 17px;
+  }
+
+  .dunlock-actions {
+    padding-top: 2px;
+  }
+
+  .dunlock-cta {
+    min-height: 44px;
+    padding: 9px 24px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 380px) {
+  .dunlock-scroll {
+    padding: 6px 18px;
+  }
+
+  .dunlock-stage {
+    gap: 7px;
+  }
+
+  .dunlock-crest-stage {
+    width: 82px;
+    height: 82px;
+  }
+
+  .dunlock-title {
+    font-size: clamp(22px, 6.6vh, 30px);
+  }
+
+  .dunlock-subtitle {
+    display: none;
+  }
+
+  .dunlock-metrics {
+    padding: 7px 0;
+    gap: 14px;
+  }
+
+  .dunlock-metric-value {
+    font-size: 15px;
+  }
+
+  .dunlock-tier-trail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dunlock-overlay,
+  .dunlock-pulse-ring,
+  .dunlock-orbit-ring,
+  .dunlock-crest-halo,
+  .dunlock-crest-img,
+  .dunlock-kicker,
+  .dunlock-title,
+  .dunlock-subtitle,
+  .dunlock-metrics,
+  .dunlock-track-fill,
+  .dunlock-tier-trail,
+  .dunlock-actions {
+    animation: none !important;
+  }
+
+  .dunlock-pulse-ring {
+    display: none;
+  }
+
+  .dunlock-track-fill {
+    transform: scaleX(var(--dunlock-fill, 1));
+  }
+}

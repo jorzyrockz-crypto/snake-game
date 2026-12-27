@@ -8,6 +8,7 @@ import './touch-controls.css';
 import './styles/hero-spotlight.css';
 import './styles/editorial-settings.css';
 import './styles/editorial-results.css';
+import './styles/editorial-unlock.css';
 import './styles/editorial-stage-loading.css';
 import './styles/touch-safeguards.css';
 import { registerGameServiceWorker } from './swRegister';

@@ -33,6 +33,8 @@ interface ResultsScreenProps {
   survivalBestWave?: number;
   /** Non-null when this clear unlocked a harder difficulty tier. */
   unlockedDifficulty?: DifficultyId | null;
+  /** Suppresses global Enter action while a higher-z modal (unlock overlay) is visible. */
+  suppressEnterShortcut?: boolean;
 }
 
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
@@ -422,7 +424,7 @@ const RANK_COPY: Readonly<Record<string, string>> = {
 
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, unlockedDifficulty = null,
+  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, unlockedDifficulty = null, suppressEnterShortcut = false,
 }: ResultsScreenProps) {
   const character = CHARACTERS[char];
   const stageContent = stageContentFor(stage);
@@ -441,6 +443,7 @@ export function ResultsScreen({
   }, [recordKey, stats.clearTime, victory]);
 
   useEffect(() => {
+    if (suppressEnterShortcut) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.repeat) return;
       if (onNextStage) onNextStage();
@@ -448,7 +451,7 @@ export function ResultsScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onNextStage, onReplay, victory]);
+  }, [onNextStage, onReplay, suppressEnterShortcut, victory]);
 
   const bossDefeated = stats.bossesSlain > 0;
   const bossTitle = stageContent.bossTitle ?? 'the Boss';

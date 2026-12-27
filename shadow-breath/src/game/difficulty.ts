@@ -62,7 +62,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     },
     survivalWaveCount: 3,
     requires: 'easy',
-    unlockHint: 'Earn ★★★ on all 6 Story chapters in Easy mode',
+    unlockHint: 'Clear all 6 Story chapters in Easy mode',
   },
   hell: {
     id: 'hell',
@@ -82,7 +82,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     },
     survivalWaveCount: 4,
     requires: 'normal',
-    unlockHint: 'Earn ★★★ on all 6 Story chapters in Normal mode',
+    unlockHint: 'Earn ★★★ on all 6 Story chapters in Easy & Normal',
   },
 };
 
@@ -113,6 +113,16 @@ export function sanitizeChapterStars(raw: unknown): ChapterStarsMap {
   return result;
 }
 
+export function clearedCountFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
+  if (!chapterStars) return 0;
+  const bucket = chapterStars[difficulty] ?? {};
+  let count = 0;
+  for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
+    if ((bucket[ch] ?? 0) >= 1) count += 1;
+  }
+  return count;
+}
+
 export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
   if (!chapterStars) return 0;
   const bucket = chapterStars[difficulty] ?? {};
@@ -124,10 +134,15 @@ export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, dif
 }
 
 export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): boolean {
-  const req = DIFFICULTY_CONFIG[difficulty].requires;
-  if (!req) return true;
-  if (threeStarCountFor(chapterStars, req) < STORY_CHAPTERS) return false;
-  return isDifficultyUnlocked(chapterStars, req);
+  if (difficulty === 'easy') return true;
+  if (difficulty === 'normal') {
+    return clearedCountFor(chapterStars, 'easy') >= STORY_CHAPTERS;
+  }
+  // Hell requires ★★★ mastery across ALL 6 Story chapters in both Easy AND Normal.
+  return (
+    threeStarCountFor(chapterStars, 'easy') >= STORY_CHAPTERS
+    && threeStarCountFor(chapterStars, 'normal') >= STORY_CHAPTERS
+  );
 }
 
 export function recordChapterStars(
