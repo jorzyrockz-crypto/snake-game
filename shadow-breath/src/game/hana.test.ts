@@ -22,6 +22,7 @@ describe('Hana — Sakura Arcanist', () => {
   it('is registered in CHARACTERS, ATLASES, and HERO_SKILL_IDS', () => {
     expect(CHARACTERS.hana.name).toBe('Hana');
     expect(CHARACTERS.hana.className).toBe('Sakura Arcanist');
+    expect(CHARACTERS.hana.range).toBe(200); // SB_B10 balance pass (340 -> 200)
     expect(ATLASES.hana.file).toBe('hana-sakura-arcanist-spritesheet-v2.webp');
     expect(HERO_SKILL_IDS.hana).toEqual(['blossomSnare', 'starfallRibbon', 'dreamstepBloom']);
     expect(HANA_BOLT_VFX_ATLAS.file).toBe('hana-basic-petal-bolt.webp');
@@ -35,11 +36,16 @@ describe('Hana — Sakura Arcanist', () => {
     const state = createGameState('hana', 'training', 'normal', false, 1);
     state.enemies = [];
     const enemy = spawnEnemy(state);
-    enemy.x = state.player.x + 360;
+    enemy.x = state.player.x + 240; // inside the SB_B10 light reach (range 200 + 80)
     enemy.lane = state.player.lane;
     const hpBefore = enemy.hp;
     basicHit(state, 1, 'light');
     expect(enemy.hp).toBeLessThan(hpBefore);
+    // Beyond the cut reach (280 light / 330 heavy) the bolt no longer connects.
+    enemy.x = state.player.x + 340;
+    const hpFar = enemy.hp;
+    basicHit(state, 1, 'light');
+    expect(enemy.hp).toBe(hpFar);
     expect(state.effects.find((e) => e.kind === 'petalBolt')?.delay).toBe(0);
 
     state.enemyProjectiles = [

@@ -5138,7 +5138,8 @@ function drawHanaSkillEffect(
   ctx.save();
   ctx.globalAlpha = alpha;
   if (effect.kind === 'petalBolt') {
-    const reach = 420;
+    // SB_B10: visual travel matches the sim's range-derived reach.
+    const reach = CHARACTERS.hana.range + 80;
     const bx = x + effect.facing * reach * t;
     const by = y - 62;
     const img = getImg('petalBolt');
