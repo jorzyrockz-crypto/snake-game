@@ -2267,23 +2267,22 @@ function updateSkills(state: GameState, dt: number): void {
         }
       }
     } else if (effect.kind === 'faerieWard') {
-      // The dome rides with Lumi: shield + heal on frame 2, then the burst at the
-      // end of the 3.5s hold (or early, if the shield was broken).
+      // The dome rides with Lumi. The knockback burst detonates the INSTANT the
+      // shield forms (frame 2) — demons are blasted back to bow range right
+      // away so she can heal and kite in peace, instead of sitting on her for
+      // the whole 3.5s hold and only shoving off when the ward expires.
       effect.x = state.player.x;
       effect.lane = state.player.lane;
       const local = effect.time - effect.delay;
       if (!effect.hit && local + dt >= FAERIE_WARD.shieldFrame / FAERIE_WARD.fps) {
         effect.hit = true;
+        effect.damage = 1; // burst spent (it fires now, not at the end of the hold)
         state.player.aegisShield = Math.max(state.player.aegisShield, FAERIE_WARD.shield);
         state.player.aegisTimer = FAERIE_WARD.shieldDuration;
         state.player.wardTimer = FAERIE_WARD.shieldDuration;
         const heal = Math.round(state.player.maxHp * FAERIE_WARD.healPct);
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
-      }
-      const burstAt = effect.duration - FAERIE_WARD.burstDuration - FAERIE_WARD.fadeDuration;
-      if ((effect.damage ?? 0) === 0 && local + dt >= burstAt) {
-        effect.damage = 1;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;

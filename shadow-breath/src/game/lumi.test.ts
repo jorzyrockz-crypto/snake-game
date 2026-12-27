@@ -395,7 +395,7 @@ describe('Lumi skill kit', () => {
     expect(capped).not.toContain(demons[5]);
   });
 
-  it('drops the Faerie Ward dome on Lumi: shield, heal and speed, then a knockback burst', () => {
+  it('drops the Faerie Ward dome on Lumi: shield, heal, speed — and an IMMEDIATE knockback burst', () => {
     const state = setup();
     const chaser = addEnemy(state, 1000, 430);
     state.player.hp = 40;
@@ -407,10 +407,15 @@ describe('Lumi skill kit', () => {
     expect(dome).toBeDefined();
 
     step(state, 0.15);
-    // Frame 2: shield, heal and the speed blessing land together.
+    // Frame 2: shield, heal and the speed blessing land together — and the
+    // knockback burst detonates RIGHT NOW (not at the end of the hold), so
+    // demons are blasted back to bow range while she heals in peace.
     expect(state.player.aegisShield).toBe(FAERIE_WARD.shield);
     expect(state.player.hp).toBe(40 + Math.round(maxHp * FAERIE_WARD.healPct));
     expect(state.player.wardTimer).toBeGreaterThan(3);
+    expect(chaser.hp).toBe(1000 - FAERIE_WARD.burstDamage);
+    expect(chaser.x).toBeGreaterThan(430); // shoved 140px away from her
+    const hpAfterBurst = chaser.hp;
 
     // The dome rides with Lumi instead of staying where she cast it.
     state.player.x = 500;
@@ -418,10 +423,9 @@ describe('Lumi skill kit', () => {
     expect(dome!.x).toBeCloseTo(500, 0);
     state.player.x = 300;
 
-    const hpBefore = chaser.hp;
+    // The end of the hold is quiet now: no second burst damage.
     step(state, FAERIE_WARD.duration);
-    expect(chaser.hp).toBe(hpBefore - FAERIE_WARD.burstDamage);
-    expect(chaser.x).toBeGreaterThan(430);
+    expect(chaser.hp).toBe(hpAfterBurst);
   });
 
   it('unleashes the Soul Weaver: four lance ticks then a sunburst that scales with threads', () => {

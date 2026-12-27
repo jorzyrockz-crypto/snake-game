@@ -847,20 +847,22 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
           ? Math.floor(local * 8) % 4
           : 4 + Math.min(11, Math.floor((local / effect.duration) * 12));
       } else if (effect.kind === 'faerieWard') {
-        // Held dome: rune 0-1, form 2-3, loop 4-7 while the shield burns, crack
-        // and burst 8-10, then the ripple fade 11-15.
+        // Held dome: rune 0-1, form 2-3, then the knockback burst frames 8-10
+        // play IMMEDIATELY (the burst detonates as the shield forms), loop 4-7
+        // while the shield burns, ripple fade 11-15 as the dome expires.
         const formEnd = FAERIE_WARD.startupDuration + FAERIE_WARD.formDuration;
-        const burstStart = effect.duration - FAERIE_WARD.burstDuration - FAERIE_WARD.fadeDuration;
+        const burstEnd = formEnd + FAERIE_WARD.burstDuration;
+        const fadeStart = effect.duration - FAERIE_WARD.fadeDuration;
         if (local < FAERIE_WARD.startupDuration) {
           frame = Math.min(1, Math.floor(local * FAERIE_WARD.fps));
         } else if (local < formEnd) {
           frame = 2 + Math.min(1, Math.floor((local - FAERIE_WARD.startupDuration) * FAERIE_WARD.fps));
-        } else if (local < burstStart) {
-          frame = 4 + (Math.floor((local - formEnd) * FAERIE_WARD.loopFps) % 4);
-        } else if (local < burstStart + FAERIE_WARD.burstDuration) {
-          frame = 8 + Math.min(2, Math.floor((local - burstStart) * FAERIE_WARD.fps));
+        } else if (local < burstEnd) {
+          frame = 8 + Math.min(2, Math.floor((local - formEnd) * FAERIE_WARD.fps));
+        } else if (local < fadeStart) {
+          frame = 4 + (Math.floor((local - burstEnd) * FAERIE_WARD.loopFps) % 4);
         } else {
-          const fadeLocal = local - burstStart - FAERIE_WARD.burstDuration;
+          const fadeLocal = local - fadeStart;
           frame = 11 + Math.min(4, Math.floor(fadeLocal * (5 / FAERIE_WARD.fadeDuration)));
         }
       } else if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'

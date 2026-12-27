@@ -438,7 +438,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   faerieWard: {
     name: 'Faerie Ward',
-    description: 'A faerie dome shields Lumi, absorbing hits and mending her wounds while it holds.',
+    description: 'A faerie dome shields Lumi and mends her wounds — and instantly blasts nearby demons back to bow range.',
     key: 'O / 3',
     cooldown: 11,
     castDuration: 0.16,
@@ -752,6 +752,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
+      'Faerie Ward burst now fires immediately on cast — demons are blasted back to bow range right away so Lumi can heal in peace (was: at the end of the hold)',
       'Spirit Lattice retargeted — now snares up to 5 of the closest demons (any direction) and freezes them all; its damage splits between them, the closest taking 50%',
       'Spirit Arrow reach extended — ~509px → ~902px (faster shaft, longer flight), the farthest reach in the roster; arrow damage 14 → 11 to compensate',
       'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
@@ -908,9 +909,11 @@ export const SPIRIT_LATTICE = {
 /**
  * Faerie Ward, played on its sheet with a held dome: frames 0-1 ignite the
  * floor rune, frame 2 locks the 35-point glyph shield (3.5s, +15% movement) and
- * heals 8% of Max HP, frames 4-7 loop while it holds (frame 5 flashes on an
- * absorb), frame 9 bursts for 16 damage and shoves demons back to bow range,
- * then 11-15 fade. The dome tracks Lumi and fires early if the shield breaks.
+ * heals 8% of Max HP — and the knockback burst detonates RIGHT THEN (sheet
+ * frames 8-10), blasting demons 140px back to bow range so Lumi heals in peace
+ * instead of being sat on for the whole hold. Frames 4-7 loop while it holds
+ * (frame 5 flashes on an absorb), 11-15 fade. The dome tracks Lumi; if the
+ * shield breaks early the dome fades early too.
  */
 export const FAERIE_WARD = {
   fps: 12,
