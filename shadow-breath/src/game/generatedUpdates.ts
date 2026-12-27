@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e499f98",
+    "version": "#bfb8b47",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Crackling Barrage symmetric: two arcs each…",
+    "title": "Zeko skill hits feed Momentum (speed/tempo…",
     "highlights": [
+      "Zeko skill hits feed Momentum (speed/tempo uptime through casts)",
       "Crackling Barrage symmetric: two arcs each side",
       "Crackling Barrage arcs stay on their side (no snap-back across Zeko)",
-      "Crackling Barrage arcs both directions (all-around strikes, same total damage)",
-      "Desktop chevron buttons for the Hero Updates horizontal stack"
+      "Crackling Barrage arcs both directions (all-around strikes, same total damage)"
     ]
   },
   {

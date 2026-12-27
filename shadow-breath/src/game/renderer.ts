@@ -1406,6 +1406,71 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   }
   ctx.restore();
 
+  // Zeko's Momentum aura: the in-world indicator for his speed/tempo buff.
+  // Halo radius and arc/spark density grow with stacks (1-6), arcs swing
+  // gold at the cap, and the whole aura flickers in the last 0.6s before
+  // decay — no HUD reading required mid-fight. Basics and skill hits both
+  // feed it; it follows him airborne via the same anchored y.
+  if (state.char === 'zeko' && player.momentum > 0) {
+    const stacks = Math.min(6, player.momentum);
+    const intensity = stacks / 6;
+    const expiring = player.momentumTimer <= 0.6;
+    const flicker = expiring ? 0.55 + 0.45 * Math.sin(state.elapsed * 36) : 1;
+    const cx = player.x;
+    const cy = y - size * 0.42;
+    const radius = size * (0.34 + 0.16 * intensity);
+    ctx.save();
+    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius * 1.5);
+    halo.addColorStop(0, `rgba(103, 232, 249, ${(0.1 + 0.22 * intensity) * flicker})`);
+    halo.addColorStop(0.55, `rgba(103, 232, 249, ${(0.05 + 0.1 * intensity) * flicker})`);
+    halo.addColorStop(1, 'rgba(103, 232, 249, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Crackling arcs radiating from his torso: 1 + floor((stacks-1)/2) of them.
+    ctx.globalAlpha = (0.45 + 0.45 * intensity) * flicker;
+    ctx.strokeStyle = stacks >= 6 ? '#fde68a' : '#a5f3fc';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = stacks >= 6 ? '#f6d58a' : '#67e8f9';
+    ctx.shadowBlur = 10;
+    const arcCount = 1 + Math.floor((stacks - 1) / 2);
+    for (let arcIndex = 0; arcIndex < arcCount; arcIndex += 1) {
+      const baseAngle = state.elapsed * (1.4 + intensity * 1.6) + (arcIndex * Math.PI * 2) / arcCount;
+      const length = radius * (0.95 + 0.18 * Math.sin(state.elapsed * 9 + arcIndex * 2.4));
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      for (let seg = 1; seg <= 4; seg += 1) {
+        const t = seg / 4;
+        const jitter = Math.sin(state.elapsed * 17 + arcIndex * 6.1 + seg * 2.7) * 10 * t;
+        ctx.lineTo(
+          cx + Math.cos(baseAngle) * length * t - Math.sin(baseAngle) * jitter,
+          cy + Math.sin(baseAngle) * length * t * 0.78 + Math.cos(baseAngle) * jitter * 0.4,
+        );
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // Orbiting sparks: two per stack, circling faster as momentum builds.
+    ctx.globalAlpha = (0.35 + 0.5 * intensity) * flicker;
+    ctx.fillStyle = stacks >= 6 ? '#fde68a' : '#67e8f9';
+    const sparkCount = stacks * 2;
+    for (let spark = 0; spark < sparkCount; spark += 1) {
+      const angle = state.elapsed * (2.2 + intensity * 1.8) + spark * 2.399963;
+      ctx.beginPath();
+      ctx.arc(
+        cx + Math.cos(angle) * radius * 1.12,
+        cy + Math.sin(angle) * radius * 0.82,
+        1.6 + 1.4 * intensity,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   let row = atlas.rowMap.idle;
   let frame = Math.floor(state.elapsed * 3) % atlas.columns;
   if (player.attack) {
