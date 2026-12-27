@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9ef6077",
+    "version": "#fd684e7",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo hero duels: stage fighters at opposite…",
+    "title": "Proper enemy hero plate:…",
     "highlights": [
+      "Proper enemy hero plate: portrait/name/HP/ULT above summoned hero clones",
       "Dojo hero duels: stage fighters at opposite ends + Street Fighter count-in",
       "Dojo card can be collapsed to a DOJO strip (toggle in card header)",
-      "Dojo: hide survival/wave objective pill + mobile stage readout in training (not needed there)",
-      "Hard reaction 0.15s -> 0.19s (human-range; aim-lead/punish/whiff carry Hard)"
+      "Dojo: hide survival/wave objective pill + mobile stage readout in training (not needed there)"
     ]
   },
   {
