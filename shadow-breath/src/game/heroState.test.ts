@@ -107,10 +107,9 @@ describe('hero pose overrides', () => {
 
 describe('state sheet wiring', () => {
   it('registers a sheet for the drawn heroes and none for the rest', () => {
-    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko']);
+    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren']);
     // Heroes without art must stay absent so the renderer keeps the base sheet.
     expect(STATE_ATLASES.yuki).toBeUndefined();
-    expect(STATE_ATLASES.ren).toBeUndefined();
   });
 
   it('keeps every state sheet well-formed and its base contract untouched', () => {

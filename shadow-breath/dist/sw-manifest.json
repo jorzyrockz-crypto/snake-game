@@ -1,7 +1,7 @@
 {
-  "version": "9d753e099e8a",
-  "totalFiles": 220,
-  "totalBytes": 153054547,
+  "version": "c295c8037da3",
+  "totalFiles": 221,
+  "totalBytes": 153661193,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -136,6 +136,7 @@
     "./resources/ren-flame-striker-spritesheet-v3.webp": "51809bf42bd9",
     "./resources/ren-flame-wheel-atlas.webp": "1c6065761645",
     "./resources/ren-solar-inferno-atlas.webp": "482365f0f2cf",
+    "./resources/ren-states.webp": "8cf87bdc96d6",
     "./resources/skills/hana-basic.webp": "03fbce6b5fd3",
     "./resources/skills/hana-skill1.webp": "c649e3758250",
     "./resources/skills/hana-skill2.webp": "2f4e6decc986",

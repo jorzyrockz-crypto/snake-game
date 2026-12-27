@@ -267,6 +267,19 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // sword dropped, and the storm going out of him.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  ren: {
+    asset: 'renStates',
+    file: 'ren-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: blade stance, hit and driven back, breathing hard
+    // critical idle (then down on one knee with the sword planted), and the
+    // fall — the blade leaving his hand as the cape settles over him.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
