@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5777c27",
+    "version": "#16e84e9",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Persistent Hero Updates button + panel to…",
+    "title": "Move Hero Updates to icon-only button in…",
     "highlights": [
+      "Move Hero Updates to icon-only button in the dossier (top bar stays clear)",
       "Persistent Hero Updates button + panel to re-open update callouts anytime",
       "Hero-select v2: skill descriptions in the dossier + updated-hero showcase with seen tracking",
-      "Scale touch clusters by frame height on short screens; gentler resize drags",
-      "Fix Controls popover column-wrap: nowrap so the panel scrolls vertically instead of wrapping outside the box"
+      "Scale touch clusters by frame height on short screens; gentler resize drags"
     ]
   },
   {
