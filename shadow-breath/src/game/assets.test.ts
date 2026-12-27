@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AssetLibrary } from './assets';
+import { AssetLibrary, type DownloadProgress } from './assets';
 import { DEMON_ATLASES, MINION_ATLASES } from './config';
 
 /**
@@ -166,5 +166,33 @@ describe('warmStageDisk (mobile background download)', () => {
     await library.warmStageDisk(1);
     const demonFile = Object.values(DEMON_ATLASES)[0].file;
     expect(fetchCalls.some((url) => url.includes(demonFile))).toBe(true);
+  });
+});
+
+describe('background download progress reporting', () => {
+  it('reports queued vs settled counts as background preload waves complete', async () => {
+    const library = new AssetLibrary();
+    const seen: DownloadProgress[] = [];
+    const unsubscribe = library.onDownloadProgress((progress) => seen.push(progress));
+    await library.startBackgroundPreload();
+    unsubscribe();
+
+    const last = seen[seen.length - 1];
+    expect(seen.some((progress) => progress.active)).toBe(true);
+    expect(last.active).toBe(false);
+    expect(last.total).toBeGreaterThan(0);
+    expect(last.done).toBe(last.total);
+  });
+
+  it('counts disk-warm fetches toward the same progress feed', async () => {
+    const library = new AssetLibrary();
+    const seen: DownloadProgress[] = [];
+    library.onDownloadProgress((progress) => seen.push(progress));
+    await library.warmStageDisk(4);
+
+    const last = seen[seen.length - 1];
+    expect(last.total).toBeGreaterThanOrEqual(3);
+    expect(last.done).toBe(last.total);
+    expect(last.active).toBe(false);
   });
 });

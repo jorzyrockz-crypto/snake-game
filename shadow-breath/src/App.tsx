@@ -4,6 +4,7 @@ import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusi
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
 import { BattleScreen } from './components/BattleScreen';
+import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
 import { MainMenu } from './components/MainMenu';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
@@ -452,6 +453,7 @@ export default function App() {
           />
         )}
       </main>
+      <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
       {editingTouchLayout && (
         <div
           className="battle-screen show-touch-overlay touch-layout-preview-modal"
