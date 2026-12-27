@@ -149,6 +149,7 @@ export function BattleScreen({
   const [paused, setPaused] = useState(false);
   const [pausePanel, setPausePanel] = useState<'none' | 'audio' | 'graphics' | 'controls'>('none');
   const [fps, setFps] = useState<number | null>(null);
+  const [frameCost, setFrameCost] = useState<{ simMs: number; drawMs: number } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
@@ -315,7 +316,10 @@ export function BattleScreen({
         onRunEnd(nextResult);
       },
       onToast: showToast,
-      onFps: setFps,
+      onFps: (value, detail) => {
+        setFps(value);
+        if (detail) setFrameCost(detail);
+      },
     }, difficulty, initialChapter);
     runtimeRef.current = runtime;
     runtime.setKeybindings(keybindings);
@@ -396,7 +400,10 @@ export function BattleScreen({
 
   useEffect(() => {
     runtimeRef.current?.setGraphicsSettings(graphicsSettings);
-    if (!graphicsSettings.showFps) setFps(null);
+    if (!graphicsSettings.showFps) {
+      setFps(null);
+      setFrameCost(null);
+    }
   }, [graphicsSettings]);
 
   useEffect(() => {
@@ -960,6 +967,11 @@ export function BattleScreen({
           <div className="battle-fps-badge" aria-live="off">
             <span>{fps}</span>
             <em>FPS</em>
+            {frameCost && (
+              <small>
+                draw {Math.round(frameCost.drawMs)}ms · sim {frameCost.simMs.toFixed(1)}ms
+              </small>
+            )}
           </div>
         )}
         <div id="pauseOverlay" className="overlay pause-editorial" hidden={!userPaused || !!result}>

@@ -125,6 +125,11 @@ describe('device default migration & adaptive governor', () => {
     expect(nextDegradeLevel(2, 16.7, 600)).toBe(2);
     // ...but glow (level 1) never re-enables mid-stage.
     expect(nextDegradeLevel(1, 16.7, 5000)).toBe(1);
+    // Level 4 is the resolution floor: a 20fps phone steps all the way down and
+    // then stays there instead of overflowing the ceiling.
+    expect(MAX_DEGRADE_LEVEL).toBe(4);
+    expect(nextDegradeLevel(3, 33, 500)).toBe(4);
+    expect(nextDegradeLevel(4, 16.7, 5000)).toBe(3);
     expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 40, 500)).toBe(MAX_DEGRADE_LEVEL);
   });
 });

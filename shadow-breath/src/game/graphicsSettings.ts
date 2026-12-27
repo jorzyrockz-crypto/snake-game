@@ -247,8 +247,11 @@ export function migrateGraphicsForDevice(
 
 /** Adaptive-quality governor ceiling. Levels: 0 = player settings →
  *  1 = glow off (kills the canvas shadow-blur pass + ctx.filter) →
- *  2 = + renderScale ×0.8 → 3 = + ambient particles off. */
-export const MAX_DEGRADE_LEVEL = 3;
+ *  2 = + renderScale ×0.8 → 3 = + ambient particles off →
+ *  4 = + renderScale ×0.65 (last resort: painting fewer pixels is the only dial
+ *  that helps when a device is fill-rate bound, which is what a hard 20fps
+ *  canvas almost always is). */
+export const MAX_DEGRADE_LEVEL = 4;
 
 /** Governor step: degrade one level when the smoothed frame time has stayed
  *  above ~26ms (≈38fps) for 90+ frames. Resolution/ambient levels RECOVER one

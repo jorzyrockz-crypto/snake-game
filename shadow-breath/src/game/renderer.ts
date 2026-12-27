@@ -127,6 +127,52 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
 }
 
 /**
+ * Pre-scaled stage backdrops, cached per destination size.
+ *
+ * The backdrop source is 2688×1512 and is painted once (sometimes twice) every
+ * frame. Resampling a 4-megapixel source down into a ~1-megapixel destination
+ * costs a full filtered read of the source each time — on software-raster
+ * canvas paths (several mobile browsers) that alone can eat most of a 16ms
+ * frame. The destination size only changes when the viewport does, so the
+ * scaled copy is rendered once and blitted 1:1 afterwards. Two slots cover the
+ * stage backdrop plus the letterbox "cover" fill without thrashing; anything
+ * else evicts FIFO.
+ */
+interface BackdropScratch {
+  key: string;
+  canvas: HTMLCanvasElement;
+}
+const backdropScratch: BackdropScratch[] = [];
+
+function scaledBackdrop(image: HTMLImageElement, width: number, height: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const key = `${(image as unknown as { src?: string }).src ?? 'img'}@${w}x${h}`;
+  for (let i = 0; i < backdropScratch.length; i += 1) {
+    if (backdropScratch[i].key === key) return backdropScratch[i].canvas;
+  }
+  const slot = backdropScratch.length >= 2
+    ? backdropScratch.shift() as BackdropScratch
+    : { key: '', canvas: document.createElement('canvas') };
+  slot.key = key;
+  if (slot.canvas.width !== w) slot.canvas.width = w;
+  if (slot.canvas.height !== h) slot.canvas.height = h;
+  const sctx = slot.canvas.getContext('2d');
+  if (!sctx) return null;
+  sctx.clearRect(0, 0, w, h);
+  sctx.imageSmoothingEnabled = true;
+  try {
+    sctx.imageSmoothingQuality = 'medium';
+  } catch {
+    // Older engines ignore the quality hint.
+  }
+  sctx.drawImage(image, 0, 0, w, h);
+  backdropScratch.push(slot);
+  return slot.canvas;
+}
+
+/**
  * Paints the active stage backdrop covering an arbitrary canvas viewport
  * (used for edge-to-edge full-screen fill on non-16:9 tablets & wide phones).
  */
@@ -151,9 +197,10 @@ export function drawBackdropCover(
   const image = usableImage(assets.get(background.asset), background.width, background.height);
   if (image) {
     const scale = Math.max(viewW / image.naturalWidth, viewH / image.naturalHeight);
-    const width = image.naturalWidth * scale;
-    const height = image.naturalHeight * scale;
-    ctx.drawImage(image, (viewW - width) / 2, (viewH - height) / 2, width, height);
+    const width = Math.round(image.naturalWidth * scale);
+    const height = Math.round(image.naturalHeight * scale);
+    const scaled = scaledBackdrop(image, width, height);
+    ctx.drawImage(scaled ?? image, (viewW - width) / 2, (viewH - height) / 2, width, height);
   } else {
     const gradient = ctx.createLinearGradient(0, 0, 0, viewH);
     gradient.addColorStop(0, '#263b55');
@@ -180,15 +227,17 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
     const baseScale = Math.max(activeViewWidth / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
     const minWidthForParallax = activeViewWidth + maxParallaxShift * 2 + 24;
     const widthScale = Math.max(baseScale, minWidthForParallax / image.naturalWidth);
-    const width = image.naturalWidth * widthScale;
-    const height = image.naturalHeight * widthScale;
+    const width = Math.round(image.naturalWidth * widthScale);
+    const height = Math.round(image.naturalHeight * widthScale);
     const shiftX = Math.max(-maxParallaxShift, Math.min(maxParallaxShift, cameraX * parallaxFactor));
     // Anchor vertical crop toward the courtyard floor (not dead center) so parallax overscale
     // never pushes the stone ground line below lanes 0–1 (keeps characters solidly grounded).
     // Leaves ~17px of bottom bleed for screen shake while keeping sky/moon framed cleanly.
     const anchorY = mode === 'lanternDefense' ? 0.94 : 0.86;
     const drawY = (GAME_HEIGHT - height) * anchorY;
-    ctx.drawImage(image, (activeViewWidth - width) / 2 - shiftX, drawY, width, height);
+    // Camera scroll only moves this blit; the scaled pixels themselves are cached.
+    const scaled = scaledBackdrop(image, width, height);
+    ctx.drawImage(scaled ?? image, (activeViewWidth - width) / 2 - shiftX, drawY, width, height);
   } else {
     const gradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
     gradient.addColorStop(0, '#263b55');
@@ -231,10 +280,13 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
   });
 
   if (enraged) {
-    const corruption = ctx.createRadialGradient(activeViewWidth / 2, GAME_HEIGHT * 0.45, 40, activeViewWidth / 2, GAME_HEIGHT * 0.45, 620);
-    corruption.addColorStop(0, 'rgba(76,20,105,.12)');
-    corruption.addColorStop(0.65, 'rgba(45,8,70,.28)');
-    corruption.addColorStop(1, 'rgba(12,3,25,.58)');
+    const corruption = cachedGradient(ctx, `bg-enraged-${Math.round(activeViewWidth)}`, () => {
+      const gradient = ctx.createRadialGradient(activeViewWidth / 2, GAME_HEIGHT * 0.45, 40, activeViewWidth / 2, GAME_HEIGHT * 0.45, 620);
+      gradient.addColorStop(0, 'rgba(76,20,105,.12)');
+      gradient.addColorStop(0.65, 'rgba(45,8,70,.28)');
+      gradient.addColorStop(1, 'rgba(12,3,25,.58)');
+      return gradient;
+    });
     ctx.fillStyle = corruption;
     ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
     for (let i = 0; i < 7; i += 1) {
@@ -5533,6 +5585,38 @@ function drawOffscreenEnemyIndicators(
  *  the filter must be skipped outright when glow is off. */
 let richEffectsEnabled = true;
 
+/** Context whose shadowBlur setter is currently neutered (glow off). Patching an
+ *  accessor on / off a native canvas context every single frame is a slow-path
+ *  property redefinition, so it is applied once and only reverted when the
+ *  player's settings turn glow back on. */
+let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
+
+function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): void {
+  if (disableGlow) {
+    if (shadowPatchedCtx === ctx) return;
+    try {
+      ctx.shadowBlur = 0;
+      Object.defineProperty(ctx, 'shadowBlur', {
+        configurable: true,
+        get: () => 0,
+        set: () => {},
+      });
+      shadowPatchedCtx = ctx;
+    } catch {
+      shadowPatchedCtx = null;
+    }
+    return;
+  }
+  if (shadowPatchedCtx === ctx) {
+    try {
+      delete (ctx as unknown as { shadowBlur?: number }).shadowBlur;
+    } catch {
+      // Leave the neutered accessor in place rather than risk a broken context.
+    }
+    shadowPatchedCtx = null;
+  }
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -5545,20 +5629,7 @@ export function drawGame(
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
   const disableGlow = !graphics.glowEnabled;
   richEffectsEnabled = graphics.glowEnabled;
-  let patchedShadow = false;
-  if (disableGlow) {
-    try {
-      ctx.shadowBlur = 0;
-      Object.defineProperty(ctx, 'shadowBlur', {
-        configurable: true,
-        get: () => 0,
-        set: () => {},
-      });
-      patchedShadow = true;
-    } catch {
-      patchedShadow = false;
-    }
-  }
+  applyShadowPatch(ctx, disableGlow);
 
   try {
     ctx.clearRect(0, 0, activeViewWidth, GAME_HEIGHT);
@@ -5654,13 +5725,8 @@ export function drawGame(
     }
     ctx.restore();
   } finally {
-    if (patchedShadow) {
-      try {
-        delete (ctx as unknown as { shadowBlur?: number }).shadowBlur;
-      } catch {
-        // safe fallback
-      }
-    }
+    // The shadowBlur neutering is applied once per context (see
+    // applyShadowPatch) instead of being defined and deleted on every frame.
   }
 }
 
