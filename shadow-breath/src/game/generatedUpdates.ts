@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4c123bd",
+    "version": "#f483a58",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Faerie Ward purification also cleanses…",
+    "title": "PvP prep v4: clones mark the player (Ren…",
     "highlights": [
+      "PvP prep v4: clones mark the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark) + Ward purifies all",
       "Faerie Ward purification also cleanses clone snares/roots/chills",
       "Lumi's Faerie Ward cleanses clone-Vexa Hex (elf purification)",
-      "Dojo PvP: show Vexa clone Hex stacks on the player (violet pips above hero)",
-      "PvP prep v3: Dojo clones cast their full kits + Shadow Burst ultimates"
+      "Dojo PvP: show Vexa clone Hex stacks on the player (violet pips above hero)"
     ]
   },
   {

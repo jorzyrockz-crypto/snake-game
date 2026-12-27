@@ -437,6 +437,11 @@ export interface EnemyStateData {
   /** PvP v3: Vexa clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
   cloneHexStacks?: number;
   cloneHexTimer?: number;
+  /** Behaviour tiers: rolling snapshots of the player this clone perceives (age in seconds). */
+  cloneReactHistory?: { x: number; lane: number; facing: number; age: number }[];
+  clonePrevAttacking?: boolean;
+  cloneSwingStartHp?: number;
+  cloneWhiffTimer?: number;
   bossPhase?: 1 | 2;
   bossTransition?: number;
   bossAttackIndex?: number;

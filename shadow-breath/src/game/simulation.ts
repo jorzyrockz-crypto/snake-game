@@ -5485,12 +5485,17 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.heroId = heroId;
   clone.minionId = undefined; // actual hero — no borrowed minion sheet/profile
   clone.heroCombo = 0;
-  clone.cloneSkillCd = 2.2;
-  // PvP v3: staggered full-kit cooldowns so the clone opens with its S1, then
-  // layers S2/S3 and its ultimate as the fight develops.
+  // Behaviour tiers: cooldowns are the copied hero's OWN — a clone never casts
+  // more often than the hero it mirrors. Openers stagger as fractions of each
+  // real cooldown (S1 → S2 → S3), and the ultimate charges in CLONE_ULT_CD.
   const kit = HERO_SKILL_IDS[heroId];
-  clone.cloneSkillCds = { [kit[0]]: 2.2, [kit[1]]: 4.2, [kit[2]]: 6.5 };
-  clone.cloneUltCd = 14;
+  const seedFactors = [0.35, 0.55, 0.75];
+  clone.cloneSkillCds = Object.fromEntries(
+    kit.map((skill, i) => [skill, SKILL_DEFINITIONS[skill].cooldown * seedFactors[i] * diff.skillCdMult]),
+  );
+  clone.cloneSkillCd = Math.min(...Object.values(clone.cloneSkillCds));
+  clone.cloneUltCd = CLONE_ULT_CD * diff.skillCdMult;
+  clone.cloneReactHistory = [];
   clone.cloneShield = 0;
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
@@ -6029,8 +6034,8 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
   enemy.heroCombo = (enemy.heroCombo ?? 0) + 1;
 }
 
-/** Base seconds between a clone's ultimates (scaled by difficulty skillCdMult). */
-const CLONE_ULT_CD = 28;
+/** Seconds for a clone's ultimate to charge — every tier (scaled by skillCdMult, always 1). */
+const CLONE_ULT_CD = 22;
 
 type CloneCast = SkillId | 'ultimate';
 
@@ -6038,20 +6043,69 @@ function cloneSkillReady(enemy: EnemyStateData, skill: SkillId): boolean {
   return (enemy.cloneSkillCds?.[skill] ?? 0) <= 0;
 }
 
+interface CloneTargetView {
+  x: number;
+  lane: number;
+  facing: number;
+  velX: number;
+}
+
 /**
- * PvP prep v3: a summoned hero clone casts its FULL kit — all three skills on
- * their real cooldowns plus its Shadow Burst ultimate — as hostile effects
- * aimed at the player (see the hostile branches in updateSkills). Picks the
- * ultimate first, then situational skills by range; one cast per beat.
+ * Ult discipline: 0 fires the moment the ultimate charges; higher values hold
+ * it for a punish window — the player mid-swing, out of energy, or weakened.
  */
-function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: number): CloneCast | undefined {
+function cloneUltWindow(state: GameState, discipline: number): boolean {
+  if (discipline <= 0) return true;
+  const player = state.player;
+  if (player.attack) return true;
+  if (player.energy < 50) return true;
+  return player.hp / player.maxHp < 1 - 0.6 * discipline;
+}
+
+/**
+ * Behaviour tiers: the clone perceives a delayed world. Each tick pushes a
+ * live player snapshot and returns the one `reactionTime` seconds old (with
+ * endpoint velocity for aim leading) — unless punishCommit spots the player
+ * mid-swing, in which case it reacts to the live player instantly.
+ */
+function cloneTargetView(state: GameState, enemy: EnemyStateData, dt: number): CloneTargetView {
+  const history = enemy.cloneReactHistory ?? (enemy.cloneReactHistory = []);
+  history.forEach((snap) => { snap.age += dt; });
+  while (history.length > 0 && history[0].age > 0.65) history.shift();
+  const live = state.player;
+  history.push({ x: live.x, lane: live.lane, facing: live.facing, age: 0 });
+  const diff = dojoHeroDifficultyOf(state);
+  let chosen = history[0];
+  if (diff.punishCommit && live.attack) {
+    chosen = history[history.length - 1];
+  } else {
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      if (history[i].age >= diff.reactionTime) { chosen = history[i]; break; }
+    }
+  }
+  const oldest = history[0];
+  const velX = oldest.age > 0.05 ? (live.x - oldest.x) / oldest.age : 0;
+  return { x: chosen.x, lane: chosen.lane, facing: chosen.facing, velX };
+}
+
+/**
+ * A summoned hero clone casts its FULL kit — all three skills on their real
+ * cooldowns plus its Shadow Burst ultimate — as hostile effects aimed at the
+ * player (see the hostile branches in updateSkills). Picks the ultimate first
+ * (gated by ult discipline), then situational skills by perceived range; one
+ * cast per beat. Conditions and aim points read the reaction-delayed target.
+ */
+function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: number, target: CloneTargetView): CloneCast | undefined {
   const player = state.player;
   const heroId = enemy.heroId!;
-  const distX = Math.abs(player.x - enemy.x);
-  const laneDiff = Math.abs(player.lane - enemy.lane);
-  const playerDist = Math.hypot(player.x - enemy.x, (player.lane - enemy.lane) * 85);
+  const diff = dojoHeroDifficultyOf(state);
+  // Conditions and aim points read the PERCEIVED player; damage still lands on the live one.
+  const distX = Math.abs(target.x - enemy.x);
+  const laneDiff = Math.abs(target.lane - enemy.lane);
+  const playerDist = Math.hypot(target.x - enemy.x, (target.lane - enemy.lane) * 85);
   const bounds = worldBoundsX(state);
-  const ultReady = (enemy.cloneUltCd ?? 0) <= 0;
+  const ultReady = (enemy.cloneUltCd ?? 0) <= 0 && cloneUltWindow(state, diff.ultDiscipline);
+  const leadX = (flightTime: number) => target.x + target.velX * diff.aimLead * flightTime;
   const hurt = (amount: number) => hurtPlayer(state, cloneScaledDamage(state, amount));
   const shout = (text: string, color: string) =>
     floatText(state, enemy.x, groundY(enemy.lane) - 155, text, color);
@@ -6115,7 +6169,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       return undefined;
     }
     case 'zeko': {
-      const frontDx = (player.x - enemy.x) * facing;
+      const frontDx = (target.x - enemy.x) * facing;
       if (ultReady && frontDx > -60 && frontDx < TEMPEST_FANG_OVERDRIVE.range && laneDiff <= 1.1) {
         addSkillEffect(state, 'tempestFangOverdrive', enemy.x + facing * 110, enemy.lane, facing, 1.1, 0, true, [], TEMPEST_FANG_OVERDRIVE.damage, undefined, undefined, true, enemy.id);
         const staticStacks = player.cloneStaticStacks ?? 0;
@@ -6167,14 +6221,14 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         return 'faerieWard';
       }
       if (cloneSkillReady(enemy, 'spiritLattice') && playerDist <= SPIRIT_LATTICE.lockRange) {
-        addSkillEffect(state, 'spiritLattice', clamp(player.x, bounds.min + 60, bounds.max - 60), player.lane, facing,
+        addSkillEffect(state, 'spiritLattice', clamp(leadX(0.25), bounds.min + 60, bounds.max - 60), target.lane, facing,
           SPIRIT_LATTICE.duration, 0, false, [], 0, undefined, undefined, true, enemy.id);
         shout('Spirit Lattice!', '#8be9e2');
         return 'spiritLattice';
       }
       if (cloneSkillReady(enemy, 'spiritBloomBarrage') && distX < 780 && laneDiff < 1.3) {
-        addSkillEffect(state, 'spiritBloomBarrage', clamp(player.x, bounds.min + 60, bounds.max - 60),
-          player.lane, facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0, undefined, undefined, true);
+        addSkillEffect(state, 'spiritBloomBarrage', clamp(leadX(0.57), bounds.min + 60, bounds.max - 60),
+          target.lane, facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0, undefined, undefined, true);
         shout('Spirit Bloom Barrage!', '#8be9e2');
         return 'spiritBloomBarrage';
       }
@@ -6253,8 +6307,8 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
           VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
           VEXA_DECOYS.blink.slowDuration, true, true, enemy.id);
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
-        enemy.x = clamp(player.x + (enemy.x >= player.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
-        enemy.lane = player.lane;
+        enemy.x = clamp(target.x + (enemy.x >= target.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
+        enemy.lane = target.lane;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
         hurt(VEXA_SKILLS.shadowBlink.damage);
         addSkillEffect(state, 'shadowBlink', startX, startLane, facing, 0.8, 0, true, [], undefined, undefined, undefined, true, enemy.id);
@@ -6288,7 +6342,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       }
       if (cloneSkillReady(enemy, 'starfallRibbon') && distX < 470 && laneDiff < 1.2) {
         addSkillEffect(state, 'starfallRibbon', enemy.x + facing * 45, 1, facing, 0.72, 0, true, [], undefined, undefined, undefined, true, enemy.id);
-        const frontDx = (player.x - enemy.x) * facing;
+        const frontDx = (target.x - enemy.x) * facing;
         if (frontDx >= -40 && frontDx <= 490) {
           hurt(HANA_SKILLS.starfallRibbon.damage);
           burst(state, player.x, groundY(player.lane) - 60, '#fde68a', 8, 130);
@@ -6297,7 +6351,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         return 'starfallRibbon';
       }
       if (cloneSkillReady(enemy, 'blossomSnare') && playerDist <= 520) {
-        const centerX = clamp(player.x, bounds.min + 60, bounds.max - 60);
+        const centerX = clamp(leadX(0.2), bounds.min + 60, bounds.max - 60);
         addSkillEffect(state, 'blossomSnare', centerX, player.lane, facing, 1.15, 0, true, [], undefined, undefined, undefined, true, enemy.id);
         hurt(HANA_SKILLS.blossomSnare.damage);
         player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, 2.0);
@@ -6320,10 +6374,15 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   const player = state.player;
   const heroId = enemy.heroId!;
   const hero = CHARACTERS[heroId];
-  const facing = player.x >= enemy.x ? 1 : -1;
-  const dx = player.x - enemy.x;
+  const diff = dojoHeroDifficultyOf(state);
+  // Behaviour tiers: decisions read delayed player data; contact still lands on the live player.
+  const target = cloneTargetView(state, enemy, dt);
+  const facing = target.x >= enemy.x ? 1 : -1;
+  const dx = target.x - enemy.x;
   const distX = Math.abs(dx);
-  const laneDiff = player.lane - enemy.lane;
+  const laneDiff = target.lane - enemy.lane;
+  const liveDistX = Math.abs(player.x - enemy.x);
+  const liveLaneDiff = Math.abs(player.lane - enemy.lane);
   const threadMult = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
   const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMult;
   const bounds = worldBoundsX(state);
@@ -6349,12 +6408,26 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     : 0;
   enemy.attackCd -= dt;
 
+  // Whiff response: a player swing that ends untouched invites pressure.
+  const playerAttacking = !!player.attack;
+  if (playerAttacking && !enemy.clonePrevAttacking) {
+    enemy.cloneSwingStartHp = enemy.hp;
+  }
+  if (!playerAttacking && enemy.clonePrevAttacking) {
+    if (enemy.cloneSwingStartHp !== undefined && enemy.hp >= enemy.cloneSwingStartHp) {
+      enemy.cloneWhiffTimer = Math.max(enemy.cloneWhiffTimer ?? 0, diff.whiffResponse * 0.9);
+    }
+    enemy.cloneSwingStartHp = undefined;
+  }
+  enemy.clonePrevAttacking = playerAttacking;
+  enemy.cloneWhiffTimer = Math.max(0, (enemy.cloneWhiffTimer ?? 0) - dt);
+
   // Signature dash (Ren lunge / Zeko volt dash): burst at the player, one pass-through hit.
   if ((enemy.cloneDashTimer ?? 0) > 0) {
     enemy.cloneDashTimer = (enemy.cloneDashTimer ?? 0) - dt;
     enemy.x = clamp(enemy.x + facing * 1250 * dt, bounds.min + 40, bounds.max - 40);
     enemy.lane += clamp(laneDiff, -dt * 3, dt * 3);
-    if (!enemy.cloneDashHitDone && distX < 72 && Math.abs(laneDiff) < 0.62) {
+    if (!enemy.cloneDashHitDone && liveDistX < 72 && liveLaneDiff < 0.62) {
       enemy.cloneDashHitDone = true;
       hurtPlayer(state, Math.max(1, Math.round(
         (heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage)
@@ -6377,7 +6450,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
         addSkillEffect(state, 'petalBolt', enemy.x + facing * 42, enemy.lane, facing, 0.42, 0, true);
       }
       const range = heroId === 'hana' ? 360 : 250;
-      if (distX <= range && Math.abs(laneDiff) < (heroId === 'hana' ? 1.1 : 0.7)) {
+      if (liveDistX <= range && liveLaneDiff < (heroId === 'hana' ? 1.1 : 0.7)) {
         hurtPlayer(state, Math.max(1, Math.round(
           (heroId === 'hana' ? 9 : THEO_SKILLS.spiritFistBarrage.damage) * dojoHeroDifficultyOf(state).dmgMult,
         )));
@@ -6403,7 +6476,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   }
   enemy.state = 'chase';
 
-  const cast = tryCastHeroClone(state, enemy, facing);
+  const cast = tryCastHeroClone(state, enemy, facing, target);
   if (cast) {
     const skillCdMult = dojoHeroDifficultyOf(state).skillCdMult;
     if (cast === 'ultimate') {
@@ -6435,12 +6508,25 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   const preferred = heroId === 'lumi' ? 430 : heroId === 'vexa' ? 290 : 235;
   const fireRange = heroId === 'lumi' ? 720 : heroId === 'vexa' ? 420 : 285;
   enemy.lane += clamp(laneDiff, -dt * 1.6, dt * 1.6);
-  if (distX > preferred + 40) {
+  // Kite discipline: hold the preferred band — retreat inside 0.8x, advance
+  // beyond 1.2x, and the drift-in stop line rises toward the full range as
+  // discipline grows (0 drifts into melee; 1 refuses to be cornered). A whiff
+  // window overrides spacing entirely: close in and punish.
+  const discipline = diff.kiteDiscipline;
+  if ((enemy.cloneWhiffTimer ?? 0) > 0) {
+    if (distX > 60) {
+      enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
+    }
+  } else if (distX > preferred * 1.2) {
     enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
-  } else if (distX < preferred - 60) {
-    enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * 0.7 * dt, bounds.min + 40, bounds.max - 40);
+  } else if (distX < preferred * 0.8) {
+    enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * (0.5 + 0.5 * discipline) * dt, bounds.min + 40, bounds.max - 40);
+  } else if (distX > preferred * (0.8 + 0.2 * discipline)) {
+    enemy.x = clamp(enemy.x + Math.sign(dx) * speed * dt, bounds.min + 40, bounds.max - 40);
   }
-  if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
+  // While whiff-punishing, close the distance first — basics resume once in the player's face.
+  if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0
+    && ((enemy.cloneWhiffTimer ?? 0) <= 0 || distX <= 70)) {
     enemy.state = 'windup';
     enemy.timer = 0.3;
     enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
