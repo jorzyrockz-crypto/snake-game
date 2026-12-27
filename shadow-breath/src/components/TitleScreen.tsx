@@ -130,7 +130,7 @@ export function TitleScreen({
           </div>
         ) : (
           <div className="title-actions">
-            <button className="title-primary" onClick={onNewGame}>NEW GAME <b>→</b></button>
+            <button className="title-primary cta-pulse" onClick={onNewGame}>NEW GAME <b>→</b></button>
             <button className="title-secondary" onClick={onContinue}>CONTINUE <b>↗</b></button>
             <button className="title-secondary" onClick={onSurvival}>ENDLESS SURVIVAL <b>↗</b></button>
           </div>

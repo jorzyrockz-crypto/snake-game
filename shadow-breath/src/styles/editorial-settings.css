@@ -467,6 +467,11 @@
   font-weight: 800;
 }
 
+.pause-link.is-accent {
+  color: #fde68a;
+  font-weight: 800;
+}
+
 .controls-overlay-link:hover {
   color: #fff;
   border-bottom-color: #fde68a;
@@ -485,6 +490,24 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 24px;
+}
+
+/* Narrow screens stack to one column. This must live in this file (loaded
+   last): the max-width:560px rule in styles.css sits *before* the
+   two-column rule above and was overridden by it, so the grid never
+   stacked inside the menu popover on mobile widths. */
+@media (max-width: 560px) {
+  .keybinds-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Flex/grid descendants must be allowed to shrink below their min-content
+   instead of overflowing the popover box (default min-width:auto). */
+.keybinds-panel,
+.keybinds-groups,
+.keybinds-group {
+  min-width: 0;
 }
 
 .keybinds-row {
@@ -538,6 +561,11 @@
 
 /* MainMenu Controls Popover — sleek dark veil matching dossier */
 .spotlight-controls-pop {
+  /* Own the width here (last stylesheet): styles.css sets min(500px, ...)
+     and hero-spotlight.css caps at 440px — pinning both in one place keeps
+     the popover inside the viewport at every width. */
+  width: min(440px, calc(100vw - 28px));
+  overflow-x: hidden;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
   background: rgba(5, 9, 17, 0.92);
@@ -549,6 +577,7 @@
 
 .spotlight-controls-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding-bottom: 10px;

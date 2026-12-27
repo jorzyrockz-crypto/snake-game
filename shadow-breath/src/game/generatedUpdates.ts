@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#bdd4fe7",
+    "version": "#c57dde5",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "Guarantee hero atlases in boot load: retry…",
+    "tag": "UI",
+    "title": "Fit menu Controls popover to mobile widths:…",
     "highlights": [
-      "Guarantee hero atlases in boot load: retry failed downloads + decode before title lifts",
-      "Pulsating NEW GAME button on title screen (glow + subtle scale, reduced-motion safe)",
-      "Title loading panel shows boot files one at a time, synced with progress bar",
-      "Zeko bossStun + B15 measurement, sticky session touch & Pause toggle, DesktopCanvasHUD pointerdown"
+      "Fit menu Controls popover to mobile widths: revive 1-column keybind stack, pin width, allow flex shrink",
+      "Expire stale buffered skills/ults: deadline = swing end + 0.4s grace, dropped at consume",
+      "Buffer the ultimate mid-swing (queuedUlt, top priority) and drop its discard toast",
+      "Input & telemetry fixes: buffer skills mid-swing, mount touch overlay on hybrid devices, fix negative stage quota corrupting results bars"
     ]
   },
   {

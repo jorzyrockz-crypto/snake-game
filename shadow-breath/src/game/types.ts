@@ -324,6 +324,13 @@ export interface PlayerState {
   moving: boolean;
   attack: AttackState | null;
   queued: boolean;
+  /** Skill pressed mid-swing, buffered to fire when the current attack ends. */
+  queuedSkill: SkillId | null;
+  /** Ult pressed mid-swing at full energy, buffered likewise (top priority). */
+  queuedUlt: boolean;
+  /** Game-clock deadlines after which the buffered skill/ult go stale and drop. */
+  queuedSkillExpiresAt: number;
+  queuedUltExpiresAt: number;
   combo: number;
   lastAttack: number;
   energy: number;
@@ -661,6 +668,8 @@ export interface HudSnapshot {
   skillCooldowns: Record<SkillId, number>;
   kills: number;
   goal: number;
+  /** Kills required by this stage incl. its boss (>= 1). Scales results bars/rank. */
+  stageGoal: number;
   score: number;
   elapsed: number;
   difficulty?: DifficultyId;

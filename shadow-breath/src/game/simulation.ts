@@ -219,6 +219,10 @@ export function createGameState(
       moving: false,
       attack: null,
       queued: false,
+      queuedSkill: null,
+      queuedUlt: false,
+      queuedSkillExpiresAt: 0,
+      queuedUltExpiresAt: 0,
       combo: 0,
       lastAttack: -99,
       energy: 0,
@@ -357,6 +361,13 @@ export function hudForState(state: GameState): HudSnapshot {
     },
     kills: state.kills,
     goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
+    // Per-stage kill quota incl. boss (results-bar scaling). In hard-wave
+    // mode `goal` above is already per-stage; the legacy cumulative
+    // goalForState must be differenced against the previous stage. Never
+    // mix the two — that produced negative quotas on later chapters.
+    stageGoal: state.hardWaveMode
+      ? (state.mode === 'bossRush' || state.mode === 'training' ? 1 : totalPreBossKills(plan) + 1)
+      : Math.max(1, goalForState(state) - (stage > 1 ? goalFor(state.mode, stage - 1) : 0)),
     score: state.score,
     elapsed: state.elapsed,
     difficulty,
@@ -513,8 +524,17 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana');
-  if (!belongsToCharacter || state.over || state.paused || player.attack) return false;
+  if (!belongsToCharacter || state.over || state.paused) return false;
   if (skillCooldown(state, skill) > 0) return false;
+  // Input buffering (mirrors light attacks): a skill pressed mid-swing is
+  // queued and fires the moment the current attack ends, instead of being
+  // discarded. Ownership/cooldown/pause blocks above stay genuine refusals
+  // and never queue.
+  if (player.attack) {
+    player.queuedSkill = skill;
+    player.queuedSkillExpiresAt = bufferedActionDeadline(state, player.attack);
+    return false;
+  }
   const definition = SKILL_DEFINITIONS[skill];
   setSkillCooldown(state, skill, definition.cooldown);
   state.stats.skillsCast += 1;
@@ -530,8 +550,17 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
 }
 
 export function startUltimate(state: GameState): boolean {
-  if (state.over || state.paused || state.player.attack || state.player.energy < 100) return false;
   const player = state.player;
+  if (state.over || state.paused || player.energy < 100) return false;
+  // Buffered like skills/light attacks: a mid-swing ultimate press at full
+  // energy is queued and fires when the current attack ends (consumed with
+  // top priority). Below 100 energy it can never become legal by waiting
+  // for the swing to end, so it is refused here and never queued.
+  if (player.attack) {
+    player.queuedUlt = true;
+    player.queuedUltExpiresAt = bufferedActionDeadline(state, player.attack);
+    return false;
+  }
   player.energy = 0;
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
@@ -2451,8 +2480,14 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     }
     floatText(state, player.x, groundY(player.lane) - 130, `${shieldName} cracked!`, state.char === 'lumi' ? '#f9a8d4' : '#6ee7b7');
   }
+  // Damage accounting: record the HP actually removed — the killing blow
+  // counts at the HP that remained, never more. Every player HP reduction
+  // in the game funnels through here (boss hazards included, via
+  // damagePlayerFromBoss), so the total stays exact. Damage absorbed by a
+  // shield never reaches HP and is not counted (see RunStats.damageTaken).
+  const hpBefore = player.hp;
   player.hp -= amount;
-  state.stats.damageTaken += Math.min(amount, player.hp + amount);
+  state.stats.damageTaken += Math.min(amount, Math.max(0, hpBefore));
   player.inv = 0.72;
   state.shake = 10;
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
@@ -2470,6 +2505,8 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
 export function finishRun(state: GameState, victory: boolean): void {
   if (state.over) return;
   state.over = true;
+  state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
   state.paused = false;
   state.victory = victory;
   state.bannerTime = 0;
@@ -5096,6 +5133,8 @@ export function spawnEnemy(
     state.player.webSnareTimer = 0;
     state.player.attack = null;
     state.player.queued = false;
+    state.player.queuedSkill = null;
+    state.player.queuedUlt = false;
     if (state.player.x > 460) {
       state.player.x = 340;
       state.player.facing = 1;
@@ -5118,6 +5157,56 @@ export function spawnEnemy(
     };
   }
   return enemy;
+}
+
+/**
+ * Staleness deadline for a buffered skill/ultimate: the end of the attack
+ * running when the action was pressed, plus a 0.4s grace (about one swing
+ * length). A press made during any swing/cast therefore survives until
+ * shortly after that swing's natural consume point, but a buffer stranded
+ * past it — the swing was interrupted and the player spent seconds
+ * repositioning — goes stale and is dropped in consumeBufferedAttack
+ * instead of firing haunted. Light attacks keep the legacy unbounded
+ * buffer (no cooldown to waste, and mash-chaining relies on it).
+ */
+const BUFFERED_ACTION_WINDOW_SECONDS = 0.4;
+
+function bufferedActionDeadline(state: GameState, attack: { time: number; duration: number }): number {
+  const attackEndAt = state.elapsed - attack.time + attack.duration;
+  return attackEndAt + BUFFERED_ACTION_WINDOW_SECONDS;
+}
+
+/**
+ * Fire whatever the player buffered during the swing that just ended.
+ * Priority: ultimate > skill > light attack; anything not taken stays
+ * queued for the next gap (subject to its staleness deadline). No-op while
+ * an attack is still running.
+ */
+function consumeBufferedAttack(state: GameState): void {
+  const player = state.player;
+  if (player.attack) return;
+  if (player.queuedUlt) {
+    player.queuedUlt = false;
+    if (state.elapsed <= player.queuedUltExpiresAt && startUltimate(state)) {
+      // A skill buffered behind the ult was pressed deliberately into this
+      // combo (ult+skill mashing is the reflex) — re-anchor its deadline to
+      // the ult's end so it survives the cast. Buffers that were never
+      // deferred by a consume still expire on their original schedule.
+      if (player.queuedSkill && player.attack) {
+        player.queuedSkillExpiresAt = bufferedActionDeadline(state, player.attack);
+      }
+      return;
+    }
+  }
+  if (player.queuedSkill) {
+    const queuedSkill = player.queuedSkill;
+    player.queuedSkill = null;
+    if (state.elapsed <= player.queuedSkillExpiresAt && startSkill(state, queuedSkill)) return;
+  }
+  if (player.queued) {
+    player.queued = false;
+    startAttack(state, 'light');
+  }
 }
 
 function updatePlayer(state: GameState, dt: number, input: InputState): void {
@@ -5227,14 +5316,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
     if (attack.time >= attack.duration) {
       player.attack = null;
-      if (player.queued) {
-        player.queued = false;
-        startAttack(state, 'light');
-      }
+      consumeBufferedAttack(state);
     }
-  } else if (player.queued) {
-    player.queued = false;
-    startAttack(state, 'light');
+  } else {
+    consumeBufferedAttack(state);
   }
 }
 
@@ -5571,6 +5656,8 @@ export function advanceStage(state: GameState): void {
   state.player.facing = 1;
   state.player.attack = null;
   state.player.queued = false;
+  state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
   state.player.inv = 0;
   state.player.jump = 0;
   state.player.jumpVy = 0;
@@ -5612,6 +5699,8 @@ export function restartStage(state: GameState): void {
   player.lane = 1;
   player.attack = null;
   player.queued = false;
+  player.queuedSkill = null;
+  player.queuedUlt = false;
   player.energy = 0;
   player.inv = 0;
   player.jump = 0;

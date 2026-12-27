@@ -10,6 +10,7 @@ import {
   KITSUNE_BOSS_ATLASES,
   ARACHNID_BOSS_ATLASES,
   ATLASES,
+  HUNTER_BACKDROPS,
   BACKGROUNDS,
   LANTERN_SHRINE_BACKGROUND,
   SURVIVAL_BACKGROUNDS,
@@ -22,6 +23,8 @@ import {
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
+  STORY_CHAPTERS,
+  backdropForStage,
   demonPoolForStage,
   stageContentFor,
 } from './config';
@@ -144,6 +147,7 @@ export class AssetLibrary {
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly manifest = new Map<string, AssetManifestEntry>();
   private readonly bootKeys: string[] = [];
+  private readonly bootDownloadKeys: string[] = [];
   private readonly stageAssetKeys = new Map<number, string[]>();
   private readonly backgroundWaves: string[][] = [];
   private readonly lowMemory: boolean;
@@ -276,12 +280,42 @@ export class AssetLibrary {
     if (!this.lowMemory && extraBackdrops.length) {
       this.backgroundWaves.push([...new Set(extraBackdrops)]);
     }
+
+    // Home-screen checklist (download tier): EVERYTHING the title/menu paints
+    // before the first battle is declared here and actually loaded (shown
+    // file-by-file on the title loading panel) before Home unlocks — skill
+    // icons, hunter menu backdrops, title splash, and chapter-select
+    // backdrops + boss previews. Battle art stays gated by the stage card.
+    const homeKeys = new Set<string>(this.bootKeys);
+    const addHomeKey = (key: string | undefined) => {
+      if (key && this.manifest.has(key) && !homeKeys.has(key)) {
+        homeKeys.add(key);
+        this.bootDownloadKeys.push(key);
+      }
+    };
+    const keyForFile = (file: string) =>
+      [...this.manifest.values()].find((entry) => entry.file === file)?.key;
+    // Skill-loadout icons are plain DOM <img> files (skills/{hero}-{slot}.webp);
+    // registering + preloading them puts them in cache before the menu paints.
+    for (const charId of Object.keys(ATLASES) as CharacterId[]) {
+      for (const slot of ['basic', 'skill1', 'skill2', 'skill3', 'ult'] as const) {
+        addHomeKey(register(`skillIcon_${charId}_${slot}`, `skills/${charId}-${slot}.webp`, 128, 128));
+      }
+    }
+    for (const file of Object.values(HUNTER_BACKDROPS)) {
+      addHomeKey(keyForFile(file));
+    }
+    for (let chapter = 1; chapter <= STORY_CHAPTERS; chapter += 1) {
+      addHomeKey(backdropForStage(chapter, 'story').asset);
+      addHomeKey(BOSS_ATLASES[stageContentFor(chapter).boss].asset);
+    }
+    addHomeKey(register('titleSplash', 'splash-screen.webp', 1920, 1080));
   }
 
   /** Report boot progress (loaded, total) as critical assets settle on the loading screen. */
   setProgressHandler(handler: AssetProgressHandler): void {
     this.progressHandler = handler;
-    handler(this.bootLoadedCount, this.bootKeys.length);
+    handler(this.bootLoadedCount, this.bootKeys.length + this.bootDownloadKeys.length);
   }
 
   /** Report per-file boot activity (reading/loaded) for the title loading panel. */
@@ -289,9 +323,9 @@ export class AssetLibrary {
     this.bootFileHandler = handler;
   }
 
-  /** Tier 1 boot asset keys, in load order. */
+  /** Full boot checklist keys (decode tier + home download tier), in load order. */
   getBootKeys(): readonly string[] {
-    return this.bootKeys;
+    return [...this.bootKeys, ...this.bootDownloadKeys];
   }
 
   /** Manifest filename for a key (falls back to the key itself). */
@@ -309,26 +343,34 @@ export class AssetLibrary {
    */
   loadBootAssets(): Promise<void> {
     if (!this.bootPromise) {
+      const decodeKeys = new Set(this.bootKeys);
+      const allKeys = [...this.bootKeys, ...this.bootDownloadKeys];
       this.bootPromise = Promise.all(
-        this.bootKeys.map(async (key) => {
+        allKeys.map(async (key) => {
           this.bootFileHandler?.(key, this.fileForKey(key), 'loading');
           for (let attempt = 0; attempt < 2 && !this.loaded.has(key); attempt += 1) {
             await this.ensureLoaded(key);
           }
-          const image = this.loaded.get(key);
-          if (image && image.decode) {
-            try {
-              await Promise.race([
-                image.decode(),
-                new Promise<void>((resolve) => window.setTimeout(resolve, IMAGE_DECODE_TIMEOUT_MS)),
-              ]);
-            } catch {
-              // Decode failures settle like load errors: never block the title.
+          // Decode tier (hero atlases) decodes before the title lifts so menu
+          // previews paint real sprites; download-tier files (icons, menu and
+          // chapter backdrops, boss previews, splash) are loaded into cache
+          // now and decode on first paint — the file is here before Home.
+          if (decodeKeys.has(key)) {
+            const image = this.loaded.get(key);
+            if (image && image.decode) {
+              try {
+                await Promise.race([
+                  image.decode(),
+                  new Promise<void>((resolve) => window.setTimeout(resolve, IMAGE_DECODE_TIMEOUT_MS)),
+                ]);
+              } catch {
+                // Decode failures settle like load errors: never block the title.
+              }
             }
           }
           this.bootFileHandler?.(key, this.fileForKey(key), 'done');
           this.bootLoadedCount += 1;
-          this.progressHandler?.(this.bootLoadedCount, this.bootKeys.length);
+          this.progressHandler?.(this.bootLoadedCount, allKeys.length);
         }),
       ).then(() => undefined);
     }
@@ -404,7 +446,7 @@ export class AssetLibrary {
    */
   releaseOtherStages(keepStage: number): void {
     if (!this.lowMemory) return;
-    const keep = new Set<string>([...this.bootKeys, ...(this.stageAssetKeys.get(keepStage) ?? [])]);
+    const keep = new Set<string>([...this.bootKeys, ...this.bootDownloadKeys, ...(this.stageAssetKeys.get(keepStage) ?? [])]);
     for (const [stage, keys] of this.stageAssetKeys.entries()) {
       if (stage === keepStage) continue;
       for (const key of keys) {

@@ -316,6 +316,17 @@ export function resolveTouchOverlay(mode: TouchOverlayMode, deviceHasTouch: bool
 }
 
 /**
+ * True when the device can produce touch input at all: a coarse primary
+ * pointer (phones/tablets) OR any touch points (fine-primary hybrids such
+ * as a phone with a Bluetooth keyboard, a tablet with a keyboard case, or
+ * a touchscreen laptop). This is what lets `auto` mount the overlay on
+ * hybrid devices instead of waiting for the first actual touch.
+ */
+export function touchCapableDevice(coarsePrimary: boolean, maxTouchPoints: number): boolean {
+  return coarsePrimary || maxTouchPoints > 0;
+}
+
+/**
  * Single source of truth for hero combat actions shared across Desktop HUD,
  * battle footer shortcuts, and the on-screen Touch Controls overlay.
  */

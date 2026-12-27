@@ -3,7 +3,7 @@ import type { AudioManager } from '../audio';
 import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import type { AudioSettings } from '../game/audioSettings';
-import { buildHeroControls, resolveTouchOverlay, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
+import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
@@ -41,6 +41,7 @@ interface BattleScreenProps {
   showTouchKeyHints: boolean;
   onChangeShowTouchKeyHints: (next: boolean) => void;
   touchLayout: TouchLayoutConfig;
+  touchLayoutVersion?: number;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
   onEditTouchLayout: () => void;
   survivalBestScore?: number;
@@ -61,10 +62,17 @@ let sessionTouchSeen = false;
 
 function hasTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  // Primary pointer only so touchscreen laptops (fine primary, maxTouchPoints > 0)
-  // boot in Desktop HUD when using keyboard + touchpad; once real touch occurs,
-  // sessionTouchSeen latches true so hybrid devices never lose touch controls.
-  return sessionTouchSeen || window.matchMedia('(pointer: coarse)').matches;
+  if (sessionTouchSeen) return true;
+  // Any touch capability counts, not just a coarse primary pointer: a phone
+  // with a Bluetooth keyboard or a touchscreen laptop reports a fine primary
+  // pointer, and must still mount the touch overlay under the default
+  // `auto` setting. Once real touch input occurs, sessionTouchSeen latches
+  // touch mode on for the rest of the session — mouse/keyboard never unset
+  // it, so the overlay cannot vanish mid-battle on hybrid devices.
+  return touchCapableDevice(
+    window.matchMedia('(pointer: coarse)').matches,
+    typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
+  );
 }
 
 function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: DifficultyId, initialChapter = 1): HudSnapshot {
@@ -90,6 +98,7 @@ export function BattleScreen({
   showTouchKeyHints,
   onChangeShowTouchKeyHints,
   touchLayout,
+  touchLayoutVersion = 0,
   onChangeTouchLayout,
   onEditTouchLayout,
   survivalBestScore = 0,
@@ -362,7 +371,7 @@ export function BattleScreen({
     if (recordedChapterRef.current === chapter) return;
     recordedChapterRef.current = chapter;
     const stats = clearedFinal && result ? result.stats : runtimeRef.current!.state.stats;
-    const { stars } = rankFor(stats, snapshot.goal || goalFor(mode, chapter), snapshot.maxHp);
+    const { stars } = rankFor(stats, snapshot.stageGoal || goalFor(mode, chapter), snapshot.maxHp);
     // Guarantee every Story Victory records at least 1 star so sequential chapter unlocking never softlocks
     const earnedStars = Math.max(1, stars);
     const unlocked = onStoryChapterClear(difficulty, chapter, earnedStars);
@@ -410,7 +419,11 @@ export function BattleScreen({
     runtime.advanceStage(false);
   };
 
-  const stageGoal = snapshot.goal - (snapshot.stage > 1 ? goalFor(mode, snapshot.stage - 1) : 0);
+  // Per-stage kill quota (incl. boss) from the HUD snapshot. NB: snapshot.goal
+  // is a per-stage pre-boss total in hard-wave mode but cumulative otherwise;
+  // differencing it against the previous cumulative goal (the old derivation)
+  // went negative on later chapters and corrupted Pace/Power/rank scaling.
+  const stageGoal = snapshot.stageGoal;
   const showTouchOverlay = resolveTouchOverlay(touchOverlay, touchMode);
   const heroControls = buildHeroControls(char, keybindings);
   const moveLeftKey = formatKeyLabel(keybindings.moveLeft);
@@ -457,6 +470,7 @@ export function BattleScreen({
           />
         )}
         <TouchControls
+          key={`battle-touch-controls-${touchLayoutVersion}`}
           char={char}
           active={showTouchOverlay}
           paused={paused}
@@ -687,6 +701,21 @@ export function BattleScreen({
                 >
                   {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
                 </button>
+                {touchMode && (
+                  <button
+                    id="pauseMoveResizeBtn"
+                    className="pause-link is-accent"
+                    type="button"
+                    data-sfx="toggle"
+                    onClick={() => {
+                      // Ensure gameplay is strictly paused before exposing the layout editor
+                      runtimeRef.current?.setPaused(true);
+                      onEditTouchLayout();
+                    }}
+                  >
+                    ✦ Move / Resize
+                  </button>
+                )}
                 <button
                   id="pauseTouchToggleBtn"
                   className={`pause-link${touchOverlay === 'on' ? ' is-active' : ''}`}
