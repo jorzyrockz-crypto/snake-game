@@ -6,6 +6,7 @@ import type {
   BossId,
   CharacterConfig,
   CharacterId,
+  DojoHeroDifficulty,
   DemonAsset,
   EffectAtlasDefinition,
   EnemyKind,
@@ -817,6 +818,24 @@ export function isHanaSkill(skill: SkillId): skill is HanaSkill {
 }
 
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
+/**
+ * Dojo sparring-clone difficulty (PvP prep tuning): how summoned heroes scale.
+ * Normal = the true hero (PvP preview defaults); Easy/Hard let the player tune
+ * how punishing the sparring partner is when test-driving balance changes.
+ */
+export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
+  hpMult: number;
+  /** Share of the hero's own speed (ranged clones run at 92% of this). */
+  speedMult: number;
+  dmgMult: number;
+  basicCdMult: number;
+  skillCdMult: number;
+}> = {
+  easy: { hpMult: 2, speedMult: 0.6, dmgMult: 0.6, basicCdMult: 1.35, skillCdMult: 1.6 },
+  normal: { hpMult: 4, speedMult: 0.78, dmgMult: 1, basicCdMult: 1, skillCdMult: 1 },
+  hard: { hpMult: 6, speedMult: 0.95, dmgMult: 1.3, basicCdMult: 0.75, skillCdMult: 0.55 },
+};
+
 export const SPIRIT_THREAD = {
   /** How long a thread lingers before it unravels, refreshed by every new stack. */
   duration: 5,

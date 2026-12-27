@@ -175,6 +175,8 @@ export type HanaEffectKind = HanaAtlasEffectKind | HanaBoltVfxKind;
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
+export type DojoHeroDifficulty = 'easy' | 'normal' | 'hard';
+
 export interface CharacterConfig {
   id: CharacterId;
   name: string;
@@ -626,6 +628,8 @@ export interface GameState {
   dojoFastCooldowns?: boolean;
   dojoBossIndex?: number;
   dojoHeroIndex?: number;
+  /** Dojo PvP prep: sparring-clone difficulty (Easy/Normal/Hard tuning). */
+  dojoHeroDifficulty?: DojoHeroDifficulty;
 }
 
 export interface DecoyState {

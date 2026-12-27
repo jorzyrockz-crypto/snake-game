@@ -12,6 +12,8 @@ import {
   dojoSpawnBoss,
   dojoSpawnHero,
   dojoChangeHero,
+  dojoSummonHero,
+  dojoSetHeroDifficulty,
   dojoSpawnCaster,
   dojoSpawnDummy,
   finishRun,
@@ -27,7 +29,7 @@ import {
   skillCooldown,
   updateGame,
 } from './simulation';
-import type { BossId, CharacterId, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+import type { BossId, CharacterId, DojoHeroDifficulty, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
 export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
@@ -159,6 +161,20 @@ export class GameRuntime {
     dojoChangeHero(this.state, charId);
     this.audio.click('toggle', 0.8);
     this.callbacks.onHud(hudForState(this.state));
+  }
+
+  /** Training Dojo: summon a specific hero opponent (PvP prep picker). */
+  dojoSummonHero(charId: CharacterId): void {
+    if (this.state.mode !== 'training') return;
+    dojoSummonHero(this.state, charId);
+    this.audio.click('toggle', 0.8);
+  }
+
+  /** Training Dojo: set sparring-clone difficulty (Easy/Normal/Hard tuning). */
+  dojoSetHeroDifficulty(level: DojoHeroDifficulty): void {
+    if (this.state.mode !== 'training') return;
+    dojoSetHeroDifficulty(this.state, level);
+    this.audio.click('toggle', 0.8);
   }
 
   /** Move to the next stage after the results screen's Next Stage button. */

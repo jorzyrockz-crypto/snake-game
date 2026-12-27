@@ -9,6 +9,8 @@ import {
   dojoSpawnDummy,
   dojoSpawnHero,
   dojoChangeHero,
+  dojoSummonHero,
+  dojoSetHeroDifficulty,
   hurtLantern,
   hurtPlayer,
   spawnEnemy,
@@ -149,6 +151,44 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     step(ranged, 3);
     expect(ranged.player.hp).toBeLessThan(hpBeforeArrow);
     expect(ranged.effects.some((effect) => effect.kind === 'spiritArrow' && effect.hostile)).toBe(true);
+  });
+
+  it('summons a SPECIFIC hero on demand; difficulty scales spawns and rescales live clones', () => {
+    const state = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoClearArena(state);
+    dojoSummonHero(state, 'lumi');
+    dojoSummonHero(state, 'lumi'); // duplicates allowed (picker tuning fodder)
+    const lumis = state.enemies.filter((e) => e.heroId === 'lumi');
+    expect(lumis.length).toBe(2);
+    expect(lumis[0].maxHp).toBe(328); // normal: 82 x 4
+
+    dojoSetHeroDifficulty(state, 'easy');
+    expect(lumis[0].maxHp).toBe(164); // rescaled live: 82 x 2
+    expect(lumis[0].speed).toBe(Math.round(235 * 0.6 * 0.92));
+
+    dojoSummonHero(state, 'ren');
+    const ren = state.enemies.find((e) => e.heroId === 'ren')!;
+    expect(ren.maxHp).toBe(230); // easy: 115 x 2
+
+    dojoSetHeroDifficulty(state, 'hard');
+    expect(lumis[0].maxHp).toBe(492); // hard: 82 x 6
+    expect(ren.speed).toBe(Math.round(240 * 0.95));
+
+    // Easy Lumi arrows carry the 0.6 damage multiplier.
+    const easy = createGameState('zeko', 'training', 'normal', false, 1);
+    dojoSetHeroDifficulty(easy, 'easy');
+    dojoSummonHero(easy, 'lumi');
+    const clone = easy.enemies.find((e) => e.heroId === 'lumi')!;
+    clone.x = easy.player.x + 600;
+    clone.lane = easy.player.lane;
+    for (let i = 0; i < 40; i++) updateGame(easy, 0.05, IDLE);
+    const arrow = easy.effects.find((e) => e.kind === 'spiritArrow' && e.hostile);
+    expect(arrow).toBeDefined();
+    expect(arrow!.damage).toBe(Math.round(11 * 0.6));
+
+    const story = createGameState('lumi', 'story', 'normal', false, 1);
+    dojoSetHeroDifficulty(story, 'hard');
+    expect(story.dojoHeroDifficulty).toBeUndefined(); // training-only
   });
 
   it('Training Dojo swaps the player’s hero mid-session without leaving the arena', () => {

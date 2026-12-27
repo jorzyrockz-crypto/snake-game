@@ -159,6 +159,7 @@ export function BattleScreen({
   // active (gold) highlight updates immediately instead of looking dead.
   const [, setDojoTick] = useState(0);
   const [dojoHeroPickerOpen, setDojoHeroPickerOpen] = useState(false);
+  const [dojoOpponentPickerOpen, setDojoOpponentPickerOpen] = useState(false);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -619,7 +620,6 @@ export function BattleScreen({
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
               ['boss', 'Boss 1–6', false],
-              ['hero', '+ Hero', false],
               ['energy', '∞ Energy', Boolean(runtimeRef.current?.state.dojoInfiniteEnergy)],
               ['cooldowns', 'Fast CD', Boolean(runtimeRef.current?.state.dojoFastCooldowns)],
               ['clear', 'Clear', false],
@@ -651,11 +651,112 @@ export function BattleScreen({
             ))}
             <button
               type="button"
+              aria-label="Summon a hero opponent"
+              aria-expanded={dojoOpponentPickerOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDojoOpponentPickerOpen((open) => !open);
+                setDojoHeroPickerOpen(false);
+              }}
+              style={{
+                padding: '8px 10px',
+                minHeight: '38px',
+                touchAction: 'manipulation',
+                borderRadius: '8px',
+                border: dojoOpponentPickerOpen ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                background: dojoOpponentPickerOpen ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                color: dojoOpponentPickerOpen ? '#fde68a' : '#f3f4f6',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              + Hero
+            </button>
+            {dojoOpponentPickerOpen && (
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', paddingTop: '2px' }}>
+                {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
+                  const hero = CHARACTERS[id];
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={`Summon ${hero.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runtimeRef.current?.dojoSummonHero(id);
+                        setDojoTick((tick) => tick + 1);
+                      }}
+                      style={{
+                        padding: '5px 10px',
+                        minHeight: '38px',
+                        touchAction: 'manipulation',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(255, 255, 255, 0.2)',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        color: '#f3f4f6',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <HeroFace id={id} assets={assets} />
+                      <span>{hero.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '6px', alignItems: 'center', paddingTop: '2px' }}>
+              <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(243,244,246,0.7)' }}>OPPONENT</span>
+              {(['easy', 'normal', 'hard'] as const).map((level) => {
+                const active = (runtimeRef.current?.state.dojoHeroDifficulty ?? 'normal') === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-label={`Opponent difficulty ${level}`}
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      runtimeRef.current?.dojoSetHeroDifficulty(level);
+                      setDojoTick((tick) => tick + 1);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '6px 8px',
+                      minHeight: '34px',
+                      touchAction: 'manipulation',
+                      borderRadius: '8px',
+                      border: active ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
+                      background: active ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                      color: active ? '#fde68a' : '#f3f4f6',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
               aria-label="Change hero"
               aria-expanded={dojoHeroPickerOpen}
               onClick={(e) => {
                 e.stopPropagation();
                 setDojoHeroPickerOpen((open) => !open);
+                setDojoOpponentPickerOpen(false);
               }}
               style={{
                 padding: '8px 10px',

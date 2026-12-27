@@ -30,6 +30,7 @@ import {
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
+  DOJO_HERO_DIFFICULTY,
   FAERIE_WARD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
@@ -90,6 +91,7 @@ import type {
   BossAttackState,
   BossHazard,
   CharacterId,
+  DojoHeroDifficulty,
   DecoyState,
   EnemyKind,
   EnemyStateData,
@@ -2079,7 +2081,7 @@ function updateSkills(state: GameState, dt: number): void {
       const pdx = (player.x - effect.x) * effect.facing;
       if (!effect.hit && pdx > -52 && pdx < 72 && Math.abs(player.lane - effect.lane) < 0.62) {
         effect.hit = true;
-        hurtPlayer(state, YUKI_SKILLS.frostCrescent.damage);
+        hurtPlayer(state, Math.max(1, Math.round(YUKI_SKILLS.frostCrescent.damage * dojoHeroDifficultyOf(state).dmgMult)));
         burst(state, player.x, groundY(player.lane) - 60, '#b9f4ff', 10, 140);
         effect.time = effect.duration;
       }
@@ -2233,7 +2235,7 @@ function updateSkills(state: GameState, dt: number): void {
         const due = SPIRIT_BLOOM_BARRAGE.tickFrames.filter((frame) => local + dt >= frame / fps).length;
         while (Math.floor(effect.pulse) < due) {
           effect.pulse += 1;
-          if (playerInZone) hurtPlayer(state, SPIRIT_BLOOM_BARRAGE.tickDamage);
+          if (playerInZone) hurtPlayer(state, Math.max(1, Math.round(SPIRIT_BLOOM_BARRAGE.tickDamage * dojoHeroDifficultyOf(state).dmgMult)));
         }
         if (!effect.hit && local + dt >= SPIRIT_BLOOM_BARRAGE.bloomFrame / fps) {
           effect.hit = true;
@@ -2242,7 +2244,7 @@ function updateSkills(state: GameState, dt: number): void {
         if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_BLOOM_BARRAGE.detonateFrame / fps) {
           effect.damage = 1;
           if (playerInZone) {
-            hurtPlayer(state, SPIRIT_BLOOM_BARRAGE.detonateDamage);
+            hurtPlayer(state, Math.max(1, Math.round(SPIRIT_BLOOM_BARRAGE.detonateDamage * dojoHeroDifficultyOf(state).dmgMult)));
             state.shake = Math.max(state.shake, 6);
           }
         }
@@ -5052,16 +5054,38 @@ export function dojoSpawnBoss(state: GameState): void {
   floatText(state, boss.x, groundY(boss.lane) - 140, `Boss ${idx} / 6`, '#fde68a');
 }
 
-export function dojoSpawnHero(state: GameState): void {
+function dojoHeroDifficultyOf(state: GameState) {
+  return DOJO_HERO_DIFFICULTY[state.dojoHeroDifficulty ?? 'normal'];
+}
+
+function dojoCloneSpeed(heroId: CharacterId, level: DojoHeroDifficulty): number {
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  return Math.round(CHARACTERS[heroId].speed * DOJO_HERO_DIFFICULTY[level].speedMult * (isRanged ? 0.92 : 1));
+}
+
+/** Set the sparring-clone difficulty; existing clones rescale live (HP pool + speed). */
+export function dojoSetHeroDifficulty(state: GameState, level: DojoHeroDifficulty): void {
   if (state.mode !== 'training') return;
-  // PvP prep v2: a hero-clone sparring opponent that fights as the ACTUAL hero
-  // (real basic formulas + signature skill, see updateHeroClone) — not an enemy
-  // wearing a hero skin. Cycles the roster per press (mirror matches included).
-  // Full 3-skill kits + ultimate await the PvP caster refactor (v3).
-  const order = Object.keys(CHARACTERS) as CharacterId[];
-  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
-  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  const previous = state.dojoHeroDifficulty ?? 'normal';
+  if (previous === level) return;
+  state.dojoHeroDifficulty = level;
+  const after = DOJO_HERO_DIFFICULTY[level];
+  state.enemies.forEach((enemy) => {
+    if (!enemy.heroId || enemy.dead) return;
+    const hero = CHARACTERS[enemy.heroId];
+    const ratio = enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 1;
+    enemy.maxHp = Math.round(hero.hp * after.hpMult);
+    enemy.hp = clamp(Math.round(enemy.maxHp * ratio), 1, enemy.maxHp);
+    enemy.speed = dojoCloneSpeed(enemy.heroId, level);
+  });
+}
+
+/** Summon a specific hero clone (PvP prep v2/v3 tuning: picker-driven). */
+export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
+  if (state.mode !== 'training') return;
   const hero = CHARACTERS[heroId];
+  if (!hero) return;
+  const diff = dojoHeroDifficultyOf(state);
   const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
   const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
   clone.heroId = heroId;
@@ -5070,15 +5094,24 @@ export function dojoSpawnHero(state: GameState): void {
   clone.cloneSkillCd = 2.2;
   clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
   clone.lane = state.player.lane;
-  clone.hp = hero.hp * 4;
-  clone.maxHp = hero.hp * 4;
-  clone.speed = Math.round(hero.speed * (isRanged ? 0.72 : 0.78));
+  clone.hp = Math.round(hero.hp * diff.hpMult);
+  clone.maxHp = clone.hp;
+  clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
   clone.damage = hero.damage;
   clone.xp = 0;
   clone.score = 150;
   clone.color = hero.color;
   clone.attackCd = 0.6;
   floatText(state, clone.x, groundY(clone.lane) - 110, `${hero.name} enters the Dojo`, hero.color);
+}
+
+/** Cycle-summon the next hero in roster order (legacy + Hero button fallback). */
+export function dojoSpawnHero(state: GameState): void {
+  if (state.mode !== 'training') return;
+  const order = Object.keys(CHARACTERS) as CharacterId[];
+  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
+  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  dojoSummonHero(state, heroId);
 }
 
 export function dojoChangeHero(state: GameState, charId: CharacterId): void {
@@ -5518,8 +5551,9 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
   const combo = (enemy.heroCombo ?? 0) % 4;
   const distX = Math.abs(player.x - enemy.x);
   const laneDiff = Math.abs(player.lane - enemy.lane);
+  const dmgMult = dojoHeroDifficultyOf(state).dmgMult;
   const strike = (damage: number, color: string) => {
-    hurtPlayer(state, damage);
+    hurtPlayer(state, Math.max(1, Math.round(damage * dmgMult)));
     burst(state, player.x, groundY(player.lane) - 60, color, 6, 120);
   };
   if (heroId === 'lumi') {
@@ -5527,12 +5561,12 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
     addSkillEffect(state, 'lumiArrowCast', originX, enemy.lane, facing,
       LUMI_ARROW_VFX_FRAMES.lumiArrowCast.duration, 0, true);
     addSkillEffect(state, 'spiritArrow', originX, enemy.lane, facing,
-      SPIRIT_ARROW.duration, 0, true, [], SPIRIT_ARROW.damage, 9, undefined, true);
+      SPIRIT_ARROW.duration, 0, true, [], Math.max(1, Math.round(SPIRIT_ARROW.damage * dmgMult)), 9, undefined, true);
   } else if (heroId === 'vexa') {
     addSkillEffect(state, 'hexBoltCast', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane,
       facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
     addSkillEffect(state, 'hexBolt', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane, facing,
-      HEX_BOLT.duration, 0, true, [], 14 + combo * 3, 9, undefined, true);
+      HEX_BOLT.duration, 0, true, [], Math.max(1, Math.round((14 + combo * 3) * dmgMult)), 9, undefined, true);
   } else if (heroId === 'hana') {
     addSkillEffect(state, 'petalBolt', enemy.x + facing * 42, enemy.lane, facing, 0.42, 0, true);
     const pdx = (player.x - enemy.x) * facing;
@@ -5596,7 +5630,7 @@ function castHeroCloneSignature(state: GameState, enemy: EnemyStateData, facing:
         enemy.x = clamp(player.x + (enemy.x >= player.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
         enemy.lane = player.lane;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
-        hurtPlayer(state, VEXA_SKILLS.shadowBlink.damage);
+        hurtPlayer(state, Math.max(1, Math.round(VEXA_SKILLS.shadowBlink.damage * dojoHeroDifficultyOf(state).dmgMult)));
         enemy.attackCd = Math.min(enemy.attackCd, 0.18);
         return true;
       }
@@ -5639,7 +5673,10 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     enemy.lane += clamp(laneDiff, -dt * 3, dt * 3);
     if (!enemy.cloneDashHitDone && distX < 72 && Math.abs(laneDiff) < 0.62) {
       enemy.cloneDashHitDone = true;
-      hurtPlayer(state, heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage);
+      hurtPlayer(state, Math.max(1, Math.round(
+        (heroId === 'ren' ? REN_SKILLS.blazingLunge.damage : ZEKO_SKILLS.voltDash.damage)
+        * dojoHeroDifficultyOf(state).dmgMult,
+      )));
     }
     burst(state, enemy.x, groundY(enemy.lane) - 45, hero.color, 2, 90);
     return;
@@ -5656,7 +5693,9 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
       }
       const range = heroId === 'hana' ? 360 : 250;
       if (distX <= range && Math.abs(laneDiff) < (heroId === 'hana' ? 1.1 : 0.7)) {
-        hurtPlayer(state, heroId === 'hana' ? 9 : THEO_SKILLS.spiritFistBarrage.damage);
+        hurtPlayer(state, Math.max(1, Math.round(
+          (heroId === 'hana' ? 9 : THEO_SKILLS.spiritFistBarrage.damage) * dojoHeroDifficultyOf(state).dmgMult,
+        )));
         burst(state, player.x, groundY(player.lane) - 55, hero.color, 5, 120);
       }
     }
@@ -5680,7 +5719,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   enemy.state = 'chase';
 
   if (enemy.cloneSkillCd <= 0 && castHeroCloneSignature(state, enemy, facing)) {
-    enemy.cloneSkillCd = CLONE_SKILL_CD[heroId];
+    enemy.cloneSkillCd = CLONE_SKILL_CD[heroId] * dojoHeroDifficultyOf(state).skillCdMult;
     return;
   }
 
@@ -5694,7 +5733,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     if (distX <= strikeRange + 18 && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
       enemy.state = 'windup';
       enemy.timer = heroId === 'zeko' ? 0.22 : 0.32;
-      enemy.attackCd = CLONE_BASIC_CD[heroId] ?? 0.5;
+      enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
     }
     return;
   }
@@ -5710,7 +5749,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   if (distX <= fireRange && Math.abs(laneDiff) < 0.6 && enemy.attackCd <= 0) {
     enemy.state = 'windup';
     enemy.timer = 0.3;
-    enemy.attackCd = CLONE_BASIC_CD[heroId] ?? 0.5;
+    enemy.attackCd = (CLONE_BASIC_CD[heroId] ?? 0.5) * dojoHeroDifficultyOf(state).basicCdMult;
   }
 }
 
