@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#acdf33a",
+    "version": "#bd9bad5",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Phone backdrop variants: 2/3-size WebPs cut…",
+    "title": "Re-encode lossless WebPs lossy q90 (111MB…",
     "highlights": [
+      "Re-encode lossless WebPs lossy q90 (111MB -> 40MB) + optimize script & guard",
       "Phone backdrop variants: 2/3-size WebPs cut decode RAM and load cost",
       "Smoothness pass: capped sprite particles, cached text/bg gradients, allocation-free passes",
-      "Dedicated Mobile graphics preset: hero-select sharpness, glow off",
-      "Governor: recover render resolution after sustained 60fps"
+      "Dedicated Mobile graphics preset: hero-select sharpness, glow off"
     ]
   },
   {
