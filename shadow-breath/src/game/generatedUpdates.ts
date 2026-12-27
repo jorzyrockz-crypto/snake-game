@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#0d8bfce",
+    "version": "#1a3f4e9",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo: hide survival/wave objective pill +…",
+    "title": "Dojo card can be collapsed to a DOJO strip…",
     "highlights": [
+      "Dojo card can be collapsed to a DOJO strip (toggle in card header)",
       "Dojo: hide survival/wave objective pill + mobile stage readout in training (not needed there)",
       "Hard reaction 0.15s -> 0.19s (human-range; aim-lead/punish/whiff carry Hard)",
-      "Dojo sparring tiers as behaviour: true-hero numbers, reaction/aim/kite/punish/ult/whiff knobs",
-      "PvP prep v4: clones mark the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark) + Ward purifies all"
+      "Dojo sparring tiers as behaviour: true-hero numbers, reaction/aim/kite/punish/ult/whiff knobs"
     ]
   },
   {

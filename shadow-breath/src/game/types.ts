@@ -662,6 +662,11 @@ export interface GameState {
   dojoHeroIndex?: number;
   /** Dojo PvP prep: sparring-clone difficulty (Easy/Normal/Hard tuning). */
   dojoHeroDifficulty?: DojoHeroDifficulty;
+  /** Dojo hero-duel count-in: seconds left while both fighters stay frozen
+   *  (ROUND 1 → 3 → 2 → 1) after a hero opponent is summoned. */
+  dojoCountdown?: number;
+  /** Brief FIGHT! flash (seconds left) after the count-in releases play. */
+  dojoFightFlash?: number;
 }
 
 export interface DecoyState {

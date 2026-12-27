@@ -862,6 +862,27 @@ export const DOJO_HERO_DIFFICULTY: Record<DojoHeroDifficulty, {
   },
 };
 
+/**
+ * Dojo hero-duel intro (Street Fighter style): summoning a hero opponent
+ * stages both fighters at opposite ends of the 960 core arena, frozen through
+ * ROUND 1 → 3 → 2 → 1, then FIGHT! flashes as control returns.
+ */
+export const DOJO_COUNTDOWN_TIME = 2.8;
+export const DOJO_FIGHT_FLASH_TIME = 0.6;
+/** Duel staging spots inside the 960 core arena (inset from each edge). */
+export const DOJO_DUEL_LEFT_X = 150;
+export const DOJO_DUEL_RIGHT_X = GAME_WIDTH - 150;
+
+/** Count-in phase for a remaining countdown: label + 0→1 progress through it
+ *  (the renderer uses progress for the settle-in punch scale). */
+export function dojoCountdownPhase(remaining: number): { label: 'ROUND 1' | '3' | '2' | '1'; progress: number } {
+  const elapsed = DOJO_COUNTDOWN_TIME - Math.max(0, remaining);
+  if (elapsed < 0.85) return { label: 'ROUND 1', progress: Math.max(0, elapsed / 0.85) };
+  if (elapsed < 1.5) return { label: '3', progress: (elapsed - 0.85) / 0.65 };
+  if (elapsed < 2.15) return { label: '2', progress: (elapsed - 1.5) / 0.65 };
+  return { label: '1', progress: Math.min(1, Math.max(0, (elapsed - 2.15) / 0.65)) };
+}
+
 export const SPIRIT_THREAD = {
   /** How long a thread lingers before it unravels, refreshed by every new stack. */
   duration: 5,

@@ -31,6 +31,11 @@ import {
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
   DOJO_HERO_DIFFICULTY,
+  DOJO_COUNTDOWN_TIME,
+  DOJO_DUEL_LEFT_X,
+  DOJO_DUEL_RIGHT_X,
+  DOJO_FIGHT_FLASH_TIME,
+  dojoCountdownPhase,
   FAERIE_WARD,
   STORY_CHAPTERS,
   STAGE_1_TUNING,
@@ -403,8 +408,13 @@ export function inputDirection(input: InputState): { x: number; y: number } {
   };
 }
 
+/** True while a Dojo hero-duel count-in freezes both fighters. */
+function dojoCountInActive(state: GameState): boolean {
+  return (state.dojoCountdown ?? 0) > 0;
+}
+
 export function startJump(state: GameState): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.jump > 0 || player.jumpVy !== 0) return false;
   player.jumpVy = 330;
@@ -412,7 +422,7 @@ export function startJump(state: GameState): boolean {
 }
 
 export function startDash(state: GameState, input: InputState): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.dashCd > 0 || player.dash > 0) return false;
   const direction = inputDirection(input);
@@ -429,7 +439,7 @@ export function startDash(state: GameState, input: InputState): boolean {
 }
 
 export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light'): boolean {
-  if (state.over || state.paused) return false;
+  if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
   if (player.attack) {
     if (kind === 'light') player.queued = true;
@@ -529,7 +539,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana');
-  if (!belongsToCharacter || state.over || state.paused) return false;
+  if (!belongsToCharacter || state.over || state.paused || dojoCountInActive(state)) return false;
   if (skillCooldown(state, skill) > 0) return false;
   // Input buffering (mirrors light attacks): a skill pressed mid-swing is
   // queued and fires the moment the current attack ends, instead of being
@@ -556,7 +566,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
 
 export function startUltimate(state: GameState): boolean {
   const player = state.player;
-  if (state.over || state.paused || player.energy < 100) return false;
+  if (state.over || state.paused || player.energy < 100 || dojoCountInActive(state)) return false;
   // Buffered like skills/light attacks: a mid-swing ultimate press at full
   // energy is queued and fires when the current attack ends (consumed with
   // top priority). Below 100 energy it can never become legal by waiting
@@ -5499,8 +5509,29 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   clone.cloneShield = 0;
   clone.cloneGuardTimer = 0;
   clone.cloneHexStacks = 0;
-  clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  // Duel staging (Street Fighter style): both fighters reset to opposite ends
+  // of the 960 core arena, facing each other in the player's lane, frozen
+  // until the ROUND 1 → 3 → 2 → 1 count-in releases (see updateGame).
+  const playerOnLeft = state.player.x < GAME_WIDTH / 2;
+  const petOffsetX = state.pet ? state.pet.x - state.player.x : 0;
+  state.player.x = playerOnLeft ? DOJO_DUEL_LEFT_X : DOJO_DUEL_RIGHT_X;
+  state.player.facing = playerOnLeft ? 1 : -1;
+  state.player.attack = null;
+  state.player.queued = false;
+  state.player.queuedSkill = null;
+  state.player.queuedUlt = false;
+  state.player.dash = 0;
+  state.player.jump = 0;
+  state.player.jumpVy = 0;
+  if (state.pet) {
+    state.pet.x = state.player.x + petOffsetX;
+    state.pet.lane = state.player.lane;
+  }
+  clone.x = playerOnLeft ? DOJO_DUEL_RIGHT_X : DOJO_DUEL_LEFT_X;
   clone.lane = state.player.lane;
+  // (enemy facing is derived from relative position — spots alone stage them)
+  state.dojoCountdown = DOJO_COUNTDOWN_TIME;
+  state.dojoFightFlash = 0;
   clone.hp = Math.round(hero.hp * diff.hpMult);
   clone.maxHp = clone.hp;
   clone.speed = dojoCloneSpeed(heroId, state.dojoHeroDifficulty ?? 'normal');
@@ -5546,6 +5577,8 @@ export function dojoChangeHero(state: GameState, charId: CharacterId): void {
 
 export function dojoClearArena(state: GameState): void {
   if (state.mode !== 'training') return;
+  state.dojoCountdown = 0; // clearing cancels any duel count-in
+  state.dojoFightFlash = 0;
   state.enemies = [];
   state.bossHazards = [];
   state.enemyProjectiles = [];
@@ -7081,6 +7114,8 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   }
   state.shake = Math.max(0, state.shake - step * 28);
   state.bannerTime = Math.max(0, state.bannerTime - step);
+  const fightFlashLeft = state.dojoFightFlash ?? 0;
+  if (fightFlashLeft > 0) state.dojoFightFlash = Math.max(0, fightFlashLeft - step);
 
   if (state.hitStop > 0) {
     state.hitStop = Math.max(0, state.hitStop - step);
@@ -7175,6 +7210,36 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     if (bi.timer >= bi.duration) {
       state.bossIntro = null;
       state.player.inv = Math.max(state.player.inv, 0.55);
+    }
+    return;
+  }
+
+  // Dojo hero-duel count-in (ROUND 1 → 3 → 2 → 1 → FIGHT!): both fighters
+  // stay frozen in their staged spots while effects drift and the camera
+  // frames the midpoint — mirrors the boss-intro freeze above. Player
+  // starters also refuse during the count (dojoCountInActive).
+  if (dojoCountInActive(state)) {
+    state.dojoCountdown = Math.max(0, (state.dojoCountdown ?? 0) - step);
+    const clone = state.enemies.find((enemy) => enemy.heroId && !enemy.dead);
+    const duelTitle = `${CHARACTERS[state.char].name} vs ${clone?.heroId ? CHARACTERS[clone.heroId].name : 'Opponent'}`;
+    if (state.dojoCountdown > 0) {
+      state.banner = dojoCountdownPhase(state.dojoCountdown).label;
+    } else {
+      state.banner = 'FIGHT!';
+      state.dojoFightFlash = DOJO_FIGHT_FLASH_TIME;
+      state.shake = Math.max(state.shake, 6);
+    }
+    state.bannerSub = duelTitle;
+    state.bannerTime = 0; // the big countdown text owns the screen (renderer)
+    updateEffects(state, step * 0.7);
+    if (clone) {
+      const bounds = worldBoundsX(state);
+      const mid = (state.player.x + clone.x) / 2;
+      const target = clamp(mid - GAME_WIDTH / 2, bounds.min, Math.max(bounds.min, bounds.max - GAME_WIDTH));
+      const current = state.cameraX ?? 0;
+      state.cameraX = current + (target - current) * Math.min(1, step * 6);
+    } else {
+      updateCamera(state, step);
     }
     return;
   }

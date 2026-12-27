@@ -57,6 +57,8 @@ import {
   MINION_VFX_ATLASES,
   GAME_HEIGHT,
   GAME_WIDTH,
+  DOJO_FIGHT_FLASH_TIME,
+  dojoCountdownPhase,
   HERO_RENDER_SIZE,
   SEISMIC_COUNTER,
   SPIRIT_FIST_BARRAGE,
@@ -4495,6 +4497,69 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
  *                        kanji watermark & Title Card (bossTitle + bossThreat + skip hint)
  *  - Act 3 (2.20–3.10s): Letterbox retract & crisp gold FIGHT! callout releasing live combat
  */
+/** Dojo hero-duel count-in: big center-screen ROUND 1 / 3 / 2 / 1 / FIGHT!
+ *  text (Street Fighter staging). Each phase punches in oversized and settles;
+ *  FIGHT! reads hotter (orange) and lingers briefly while play resumes.
+ *  Pure canvas text — no image asset needed. */
+function drawDojoCountdown(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const remaining = state.dojoCountdown ?? 0;
+  const flash = state.dojoFightFlash ?? 0;
+  if (remaining <= 0 && flash <= 0) return;
+  const isFight = remaining <= 0;
+  const label = remaining > 0 ? dojoCountdownPhase(remaining).label : 'FIGHT!';
+  const progress = remaining > 0
+    ? dojoCountdownPhase(remaining).progress
+    : 1 - flash / DOJO_FIGHT_FLASH_TIME;
+  const punch = 1 + (isFight ? 0.4 : 0.28) * Math.pow(1 - Math.max(0, Math.min(1, progress)), 2);
+  const cx = activeViewWidth / 2;
+  const cy = GAME_HEIGHT / 2 - 30;
+  ctx.save();
+  ctx.globalAlpha = isFight ? Math.min(1, flash * 3) : 1;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const scrim = ctx.createLinearGradient(cx - 340, cy, cx + 340, cy);
+  scrim.addColorStop(0, 'rgba(6,12,24,0)');
+  scrim.addColorStop(0.28, 'rgba(6,12,24,.42)');
+  scrim.addColorStop(0.5, 'rgba(6,12,24,.52)');
+  scrim.addColorStop(0.72, 'rgba(6,12,24,.42)');
+  scrim.addColorStop(1, 'rgba(6,12,24,0)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(cx - 340, cy - 60, 680, 120);
+
+  const rule = ctx.createLinearGradient(cx - 270, 0, cx + 270, 0);
+  rule.addColorStop(0, 'rgba(246,213,138,0)');
+  rule.addColorStop(0.32, 'rgba(246,213,138,.78)');
+  rule.addColorStop(0.5, 'rgba(141,231,255,.92)');
+  rule.addColorStop(0.68, 'rgba(246,213,138,.78)');
+  rule.addColorStop(1, 'rgba(246,213,138,0)');
+  ctx.fillStyle = rule;
+  ctx.fillRect(cx - 270, cy - 54, 540, 1.5);
+  ctx.fillRect(cx - 210, cy + 52, 420, 1);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(punch, punch);
+  ctx.shadowColor = isFight ? 'rgba(127,29,29,0.92)' : 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = isFight ? 18 : 12;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = isFight ? '#ffb03a' : '#f6d58a';
+  const fontPx = isFight ? 92 : label === 'ROUND 1' ? 56 : 88;
+  ctx.font = `bold ${fontPx}px Georgia`;
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
+
+  if (state.bannerSub) {
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#9ceeff';
+    ctx.font = '600 15px system-ui';
+    ctx.fillText(state.bannerSub, cx, cy + 68);
+  }
+  ctx.restore();
+}
+
 function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const bi = state.bossIntro;
   if (!bi) return;
@@ -5338,6 +5403,7 @@ export function drawGame(
     drawOffscreenEnemyIndicators(ctx, state, camX);
     drawBossIntroScene(ctx, state, assets);
     drawBossDeathScene(ctx, state, assets);
+    drawDojoCountdown(ctx, state);
 
   if (state.bannerTime > 0) {
     const alpha = Math.min(1, state.bannerTime * 2.2);
