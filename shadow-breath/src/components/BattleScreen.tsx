@@ -160,6 +160,9 @@ export function BattleScreen({
   const [, setDojoTick] = useState(0);
   const [dojoHeroPickerOpen, setDojoHeroPickerOpen] = useState(false);
   const [dojoOpponentPickerOpen, setDojoOpponentPickerOpen] = useState(false);
+  // Collapsed = header strip only (DOJO ▸), controls hidden — the full card
+  // covers a large chunk of the arena on small screens.
+  const [dojoCollapsed, setDojoCollapsed] = useState(false);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -605,17 +608,52 @@ export function BattleScreen({
               top: 'max(88px, calc(env(safe-area-inset-top) + 80px))',
               left: '16px',
               zIndex: 32,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '6px',
               padding: '8px',
               borderRadius: '14px',
               background: 'rgba(16, 12, 26, 0.82)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
               backdropFilter: 'blur(8px)',
-              width: 'min(264px, calc(100vw - 32px))',
+              width: dojoCollapsed ? 'auto' : 'min(264px, calc(100vw - 32px))',
+              minWidth: dojoCollapsed ? '132px' : undefined,
             }}
           >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.14em', color: '#fde68a' }}>DOJO</span>
+              <button
+                type="button"
+                aria-label={dojoCollapsed ? 'Expand Dojo controls' : 'Collapse Dojo controls'}
+                aria-expanded={!dojoCollapsed}
+                title={dojoCollapsed ? 'Expand Dojo controls' : 'Collapse Dojo controls'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!dojoCollapsed) {
+                    setDojoOpponentPickerOpen(false);
+                    setDojoHeroPickerOpen(false);
+                  }
+                  setDojoCollapsed((collapsed) => !collapsed);
+                  e.currentTarget.blur();
+                  restoreCanvasFocus();
+                }}
+                style={{
+                  padding: '4px 10px',
+                  minHeight: '38px',
+                  minWidth: '38px',
+                  touchAction: 'manipulation',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(212, 175, 55, 0.42)',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#fde68a',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  lineHeight: 1,
+                }}
+              >
+                {dojoCollapsed ? '▸' : '▾'}
+              </button>
+            </div>
+            {!dojoCollapsed && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginTop: '6px' }}>
             {([
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
@@ -816,6 +854,8 @@ export function BattleScreen({
                   );
                 })}
               </div>
+            )}
+            </div>
             )}
           </div>
         )}
