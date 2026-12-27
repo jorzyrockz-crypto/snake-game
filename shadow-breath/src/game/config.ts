@@ -418,7 +418,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
 export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   spiritBloomBarrage: {
     name: 'Spirit Bloom Barrage',
-    description: 'A volley of spirit arrows blooms outward, peppering demons at range.',
+    description: 'A volley of spirit arrows blooms outward, peppering demons at range — its detonation harvests their Spirit Flowers for bonus damage.',
     key: 'U / 1',
     cooldown: 5.5,
     castDuration: 0.32,
@@ -428,7 +428,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   spiritLattice: {
     name: 'Spirit Lattice',
-    description: 'Lumi weaves a lattice of spirit threads that snares demons in place.',
+    description: 'Lumi weaves a lattice that snares the closest demons — freezing up to five at once — splitting its damage between them, the closest taking half.',
     key: 'I / 2',
     cooldown: 8.5,
     castDuration: 0.28,
@@ -438,7 +438,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
   },
   faerieWard: {
     name: 'Faerie Ward',
-    description: 'A faerie dome shields Lumi, absorbing hits and mending her wounds while it holds.',
+    description: 'A faerie dome shields Lumi and mends her wounds — and instantly blasts nearby demons back to bow range.',
     key: 'O / 3',
     cooldown: 11,
     castDuration: 0.16,
@@ -730,7 +730,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
   zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
-  lumi: 'Spirit arrows loosed on a steady rhythm; presses buffer so no shot is ever dropped.',
+  lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster. Each hit plants a Spirit Flower (max 4); her skills harvest flowers for bonus damage. Presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
@@ -752,6 +752,10 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   lumi: {
     tag: 'Reworked',
     changes: [
+      'Flowers simplified: only Spirit Arrows plant Spirit Flowers now (max 4) — Barrage detonations and Ward bursts harvest them for +5 damage each, on top of Lattice shatter and her ult paying out stacks',
+      'Faerie Ward burst now fires immediately on cast — demons are blasted back to bow range right away so Lumi can heal in peace (was: at the end of the hold)',
+      'Spirit Lattice retargeted — now snares up to 5 of the closest demons (any direction) and freezes them all; its damage splits between them, the closest taking 50%',
+      'Spirit Arrow reach extended — ~509px → ~902px (faster shaft, longer flight), the farthest reach in the roster; arrow damage 14 → 11 to compensate',
       'Spirit Arrow rhythm reworked — steady fire, and buffered presses no longer drop shots',
       'Faerie Ward dome refined around the new rhythm',
     ],
@@ -811,6 +815,13 @@ export const SPIRIT_THREAD = {
   maxStacks: 4,
   /** Each stack drags movement: 5% per stack, so four stacks cost 20% speed. */
   slowPerStack: 0.05,
+  /**
+   * Payoff-hit harvest (Model B): only Spirit Arrows plant stacks now. When a
+   * skill's payoff hit lands — Barrage detonation, Ward burst — it consumes the
+   * demon's flowers for +5 damage each. Lattice shatter (+6/stack on the
+   * primary pool) and the Weaver sunburst (+25%/stack) keep their own payouts.
+   */
+  skillBonusPerStack: 5,
   /** Spirit Lattice's frame-9 shatter: +6 damage for every stack it consumes. */
   latticeShatterPerStack: 6,
   /** Celestial Soul Weaver's sunburst: +25% finisher damage per stack consumed. */
@@ -819,20 +830,22 @@ export const SPIRIT_THREAD = {
 
 /**
  * Lumi's basic arrows are true travelling projectiles: they loose from her bow,
- * pierce one extra demon down the lane and hit on contact out to ~509px, threading
- * every demon they touch.
+ * pierce one extra demon down the lane and hit on contact out to ~902px — by far
+ * the farthest reach in the roster, as befits a spiritual archer — threading
+ * every demon they touch. The extreme range is paid for with lighter damage
+ * (14 -> 11): she snipes demons long before they can reach her, at a softer sting.
  */
 export const SPIRIT_ARROW = {
   /** Seconds a new Spirit Arrow cannot be loosed after the previous one (anti-spam). */
   cooldown: 0.42,
-  speed: 640,
-  /** Flight time; 30 + 640 x 0.62 + 82 puts the reach at ~509px (spec 480-520). */
-  duration: 0.62,
+  speed: 760,
+  /** Flight time; 30 + 760 x 1.04 + 82 puts the reach at ~902px (archer spec 850-950). */
+  duration: 1.04,
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
-  /** SB_B10: 11 -> 14, the shipped equivalent of Lumi damage 16 -> 20 (+25%). */
-  damage: 14,
+  /** Traded down 14 -> 11 to pay for the ~902px archer reach (heavy arrows: 21 -> 17). */
+  damage: 11,
   /** Energy restored on every demon the arrow touches. */
   energyPerHit: 4,
   /** Demons struck beyond the first before the shaft dissolves. */
@@ -842,8 +855,10 @@ export const SPIRIT_ARROW = {
 /**
  * Spirit Bloom Barrage, phased to its supplied 4x4 sheet at 14fps (16 frames,
  * 1.143s): frames 0-1 charge (no hitbox yet), the fan rakes frames 2/4/5 for 9
- * each, the loose arrows bloom into lotuses on frames 6-7 (25% slow for 2s and
- * +2 Spirit Threads), then detonate on frames 8-9 for 18 in the lotus radius.
+ * each, the loose arrows bloom into lotuses on frames 6-7 (25% slow for 2s),
+ * then detonate on frames 8-9 for 18 in the lotus radius PLUS a +5-per-flower
+ * harvest of any Spirit Flowers the demon carries (flowers come only from
+ * basic arrows now).
  * Frames 10-15 are the shockwave/petal recovery and carry no hitbox.
  */
 export const SPIRIT_BLOOM_BARRAGE = {
@@ -864,24 +879,33 @@ export const SPIRIT_BLOOM_BARRAGE = {
   slowDuration: 2,
   /** The slow is 25%, softer than the generic hit-stun slow. */
   slowFactor: 0.75,
-  threadStacks: 2,
   energy: 10,
 } as const;
 
 /**
  * Spirit Lattice, phased to its sheet at 12fps (16 frames, 1.333s): frames 0-2
- * raise the ground rune and ribbons, frame 3 snaps the chains shut for 12
- * damage plus a 1.6s root and one Spirit Thread, frames 5-7 overcharge, frame 9
- * fractures the lattice for 22 + 6 per thread consumed, 11-15 is smoke.
+ * raise the ground rune and ribbons, frame 3 snaps the chains shut, frame 9
+ * fractures the lattice, 11-15 is smoke. Lumi is an archer — her weakness is
+ * close combat — so the lattice now hunts the CLOSEST demons to her (any
+ * direction, the pack breathing down her neck included), freezes up to five of
+ * them, and splits its damage between the frozen: the closest takes 50% of the
+ * pool and the rest share the other half. A lone demon still eats the whole
+ * pool. The pool stays the old single-target numbers: 12 on the bind, then
+ * 22 + 6 per Spirit Thread on the primary at the shatter.
  */
 export const SPIRIT_LATTICE = {
   fps: 12,
   duration: 16 / 12,
   /** Traps the cluster this far ahead of Lumi (long archer range, clamped to active world bounds). */
   castDistance: 380,
-  /** Maximum auto-lock distance when snapping Spirit Lattice onto an enemy ahead. */
+  /** Maximum distance from Lumi (any direction) for auto-targeting the closest demons. */
   lockRange: 540,
+  /** Drawn size of the lattice trap on the primary (the freeze itself targets by closeness to Lumi). */
   radius: 135,
+  /** Most demons one lattice can freeze at once — the closest ones win the slots. */
+  maxTargets: 5,
+  /** The closest frozen demon's share of the damage pool; the rest split the remainder. */
+  primaryShare: 0.5,
   bindFrame: 3,
   bindDamage: 12,
   rootDuration: 1.6,
@@ -894,9 +918,11 @@ export const SPIRIT_LATTICE = {
 /**
  * Faerie Ward, played on its sheet with a held dome: frames 0-1 ignite the
  * floor rune, frame 2 locks the 35-point glyph shield (3.5s, +15% movement) and
- * heals 8% of Max HP, frames 4-7 loop while it holds (frame 5 flashes on an
- * absorb), frame 9 bursts for 16 damage and shoves demons back to bow range,
- * then 11-15 fade. The dome tracks Lumi and fires early if the shield breaks.
+ * heals 8% of Max HP — and the knockback burst detonates RIGHT THEN (sheet
+ * frames 8-10), blasting demons 140px back to bow range so Lumi heals in peace
+ * instead of being sat on for the whole hold. Frames 4-7 loop while it holds
+ * (frame 5 flashes on an absorb), 11-15 fade. The dome tracks Lumi; if the
+ * shield breaks early the dome fades early too.
  */
 export const FAERIE_WARD = {
   fps: 12,

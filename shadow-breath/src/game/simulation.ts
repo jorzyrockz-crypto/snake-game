@@ -91,6 +91,7 @@ import type {
   CharacterId,
   DecoyState,
   EnemyKind,
+  MinionId,
   EnemyStateData,
   GameMode,
   FloatTextTier,
@@ -1474,6 +1475,31 @@ function addSkillEffect(
   state.effects.push({ kind, x, lane, facing, time: 0, duration, delay, hit, pulse: 0, hits, damage, knockback, threadedIds });
 }
 
+/** Spirit Lattice targeting: the closest living demon to Lumi, any direction. */
+export function spiritLatticePrimary(state: GameState): EnemyStateData | undefined {
+  const player = state.player;
+  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  return state.enemies
+    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
+    .sort((a, b) => dist(a) - dist(b))[0];
+}
+
+/**
+ * The pack the next lattice will freeze: the maxTargets closest living demons
+ * to LUMI within lockRange, closest first (pack[0] is the primary). Selection
+ * is by closeness to Lumi — NOT by distance to the primary — so demons on both
+ * sides of her (front and back) are caught together. The renderer draws its
+ * target indicator from this exact selection.
+ */
+export function spiritLatticePack(state: GameState): EnemyStateData[] {
+  const player = state.player;
+  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  return state.enemies
+    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
+    .sort((a, b) => dist(a) - dist(b))
+    .slice(0, SPIRIT_LATTICE.maxTargets);
+}
+
 function triggerSkill(state: GameState, skill: SkillId): void {
   const player = state.player;
   if (skill === 'voltDash') {
@@ -1580,20 +1606,14 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'spiritLattice') {
-    // Long-range spirit snare: auto-locks an enemy ahead up to 540px
-    // (or lands 380px ahead on open ground), clamped to active side-scrolling bounds.
+    // Close-combat insurance for an archer: the lattice hunts the CLOSEST demon
+    // to Lumi in any direction (behind her counts — that is the point), within
+    // lockRange; on open ground it still lands 380px ahead. Clamped to bounds.
     const bounds = worldBoundsX(state);
-    const target = state.enemies
-      .filter((e) => !e.dead && (e.x - player.x) * player.facing >= 100 && Math.abs(e.x - player.x) <= SPIRIT_LATTICE.lockRange)
-      .sort((a, b) => {
-        const laneDiffA = Math.abs(a.lane - player.lane);
-        const laneDiffB = Math.abs(b.lane - player.lane);
-        if (Math.abs(laneDiffA - laneDiffB) > 0.4) return laneDiffA - laneDiffB;
-        return Math.abs(a.x - player.x) - Math.abs(b.x - player.x);
-      })[0];
+    const target = spiritLatticePrimary(state);
     const desiredX = target ? target.x : player.x + player.facing * SPIRIT_LATTICE.castDistance;
     const trapX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
-    addSkillEffect(state, skill, trapX, player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
+    addSkillEffect(state, skill, trapX, target ? target.lane : player.lane, player.facing, SPIRIT_LATTICE.duration, 0, false, [], 0);
     state.player.energy = clamp(state.player.energy + SPIRIT_LATTICE.energy, 0, 100);
     state.stats.shadowArtCharge += SPIRIT_LATTICE.energy;
     burst(state, trapX, groundY(player.lane) - 30, '#8be9e2', 14, 150);
@@ -2155,8 +2175,8 @@ function updateSkills(state: GameState, dt: number): void {
           LUMI_ARROW_VFX_FRAMES.lumiArrowFade.duration, 0, true, [], 0);
       }
     } else if (effect.kind === 'spiritBloomBarrage') {
-      // Phased to the sheet at 14fps: ticks on frames 2/4/5, lotus bloom (slow +
-      // two threads) on frame 6, detonation on frame 8, then a hitbox-off tail.
+      // Phased to the sheet at 14fps: ticks on frames 2/4/5, lotus bloom (slow)
+      // on frame 6, detonation on frame 8, then a hitbox-off tail.
       // SB_B05 lane-pressure fix retained after the PR #14 merge: softened lane
       // falloff (62) + wider 175 radius across every phase, so the bloom answers
       // lane-wide boss pressure instead of hugging Lumi's lane.
@@ -2182,7 +2202,7 @@ function updateSkills(state: GameState, dt: number): void {
           if (!inBloomZone(enemy)) return;
           enemy.slow = Math.max(enemy.slow, SPIRIT_BLOOM_BARRAGE.slowDuration);
           enemy.slowFactor = SPIRIT_BLOOM_BARRAGE.slowFactor;
-          applySpiritThread(state, enemy, SPIRIT_BLOOM_BARRAGE.threadStacks);
+          // Flowers come only from basic arrows now — the bloom just slows.
           burst(state, enemy.x, groundY(enemy.lane) - 40, '#a7f3d0', 8, 120);
         });
       }
@@ -2192,77 +2212,86 @@ function updateSkills(state: GameState, dt: number): void {
           if (enemy.dead) return;
           if (!inBloomZone(enemy)) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, SPIRIT_BLOOM_BARRAGE.detonateDamage, direction, false, 10);
+          // Payoff hit: harvest the demon's flowers for +5 damage each.
+          const harvested = consumeSpiritThreads(enemy);
+          damageEnemy(state, enemy, SPIRIT_BLOOM_BARRAGE.detonateDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, 10);
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#fef3c7', 10, 150);
         });
         state.shake = Math.max(state.shake, 6);
       }
     } else if (effect.kind === 'spiritLattice') {
-      // Frame 3 snaps the chains (12 + root + a thread); frame 9 shatters for 22
-      // plus 6 per Spirit Thread spent, then the smoke ring plays out.
+      // Frame 3 snaps the chains (freeze each — flowers come only from arrows);
+      // frame 9 shatters.
+      // Both phases share one damage pool across the frozen pack, closest
+      // first: the closest demon takes primaryShare (50%) of the pool and the
+      // rest split the remainder evenly — a lone target takes it all. The
+      // shatter pool is priced off the primary's threads (22 + 6/stack).
       const local = effect.time - effect.delay;
       const fps = SPIRIT_LATTICE.fps;
-      const inTrap = (enemy: EnemyStateData) => !enemy.dead
-        && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < SPIRIT_LATTICE.radius;
+      const frozenPack = () => spiritLatticePack(state);
+      const splitShare = (pool: number, index: number, count: number) => (count <= 1
+        ? pool
+        : index === 0
+          ? pool * SPIRIT_LATTICE.primaryShare
+          : (pool * (1 - SPIRIT_LATTICE.primaryShare)) / (count - 1));
       if ((effect.damage ?? 0) === 0 && local + dt >= SPIRIT_LATTICE.bindFrame / fps) {
         effect.damage = 1;
-        let bound = false;
-        state.enemies.forEach((enemy) => {
-          if (!inTrap(enemy)) return;
-          bound = true;
+        const pack = frozenPack();
+        pack.forEach((enemy, index) => {
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, SPIRIT_LATTICE.bindDamage, direction, false, 4);
+          damageEnemy(state, enemy, splitShare(SPIRIT_LATTICE.bindDamage, index, pack.length), direction, false, 4);
           if (enemy.dead) return;
           enemy.freeze = Math.max(enemy.freeze, SPIRIT_LATTICE.rootDuration);
-          applySpiritThread(state, enemy, 1);
           burst(state, enemy.x, groundY(enemy.lane) - 50, '#8be9e2', 8, 130);
         });
-        if (bound) {
+        if (pack.length > 0) {
           floatText(state, effect.x, groundY(effect.lane) - 120, 'Rooted!', '#8be9e2');
           state.shake = Math.max(state.shake, 4);
         }
       }
       if ((effect.damage ?? 0) === 1 && local + dt >= SPIRIT_LATTICE.shatterFrame / fps) {
         effect.damage = 2;
-        let shattered = false;
-        state.enemies.forEach((enemy) => {
-          if (!inTrap(enemy)) return;
-          shattered = true;
-          const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          const stacks = spiritThreadStacks(enemy);
-          consumeSpiritThreads(enemy);
-          const damage = SPIRIT_LATTICE.shatterDamage + SPIRIT_THREAD.latticeShatterPerStack * stacks;
-          damageEnemy(state, enemy, damage, direction, false, SPIRIT_LATTICE.shatterKnockback);
-          if (stacks > 0 && !enemy.dead) {
-            floatText(state, enemy.x, groundY(enemy.lane) - 110, `Shatter x${stacks}!`, '#a7f3d0');
-          }
-          burst(state, enemy.x, groundY(enemy.lane) - 55, '#a7f3d0', 12, 170);
-        });
-        if (shattered) state.shake = Math.max(state.shake, 8);
+        const pack = frozenPack();
+        if (pack.length > 0) {
+          const pool = SPIRIT_LATTICE.shatterDamage
+            + SPIRIT_THREAD.latticeShatterPerStack * spiritThreadStacks(pack[0]);
+          pack.forEach((enemy, index) => {
+            const direction = Math.sign(enemy.x - effect.x) || effect.facing;
+            const stacks = spiritThreadStacks(enemy);
+            consumeSpiritThreads(enemy);
+            damageEnemy(state, enemy, splitShare(pool, index, pack.length), direction, false, SPIRIT_LATTICE.shatterKnockback);
+            if (stacks > 0 && !enemy.dead) {
+              floatText(state, enemy.x, groundY(enemy.lane) - 110, `Shatter x${stacks}!`, '#a7f3d0');
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, '#a7f3d0', 12, 170);
+          });
+          state.shake = Math.max(state.shake, 8);
+        }
       }
     } else if (effect.kind === 'faerieWard') {
-      // The dome rides with Lumi: shield + heal on frame 2, then the burst at the
-      // end of the 3.5s hold (or early, if the shield was broken).
+      // The dome rides with Lumi. The knockback burst detonates the INSTANT the
+      // shield forms (frame 2) — demons are blasted back to bow range right
+      // away so she can heal and kite in peace, instead of sitting on her for
+      // the whole 3.5s hold and only shoving off when the ward expires.
       effect.x = state.player.x;
       effect.lane = state.player.lane;
       const local = effect.time - effect.delay;
       if (!effect.hit && local + dt >= FAERIE_WARD.shieldFrame / FAERIE_WARD.fps) {
         effect.hit = true;
+        effect.damage = 1; // burst spent (it fires now, not at the end of the hold)
         state.player.aegisShield = Math.max(state.player.aegisShield, FAERIE_WARD.shield);
         state.player.aegisTimer = FAERIE_WARD.shieldDuration;
         state.player.wardTimer = FAERIE_WARD.shieldDuration;
         const heal = Math.round(state.player.maxHp * FAERIE_WARD.healPct);
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
-      }
-      const burstAt = effect.duration - FAERIE_WARD.burstDuration - FAERIE_WARD.fadeDuration;
-      if ((effect.damage ?? 0) === 0 && local + dt >= burstAt) {
-        effect.damage = 1;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
-          damageEnemy(state, enemy, FAERIE_WARD.burstDamage, direction, false, FAERIE_WARD.burstKnockback / 5);
+          // Payoff hit: the burst harvests the demon's flowers for +5 each.
+          const harvested = consumeSpiritThreads(enemy);
+          damageEnemy(state, enemy, FAERIE_WARD.burstDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, FAERIE_WARD.burstKnockback / 5);
           if (enemy.kind !== 'boss') {
             enemy.x = clamp(enemy.x + direction * FAERIE_WARD.knockback, 50, GAME_WIDTH - 50);
           }
@@ -4957,6 +4986,39 @@ export function dojoSpawnBoss(state: GameState): void {
   state.chapter = idx;
   const boss = spawnEnemy(state, { forceBoss: true });
   floatText(state, boss.x, groundY(boss.lane) - 140, `Boss ${idx} / 6`, '#fde68a');
+}
+
+export function dojoSpawnHero(state: GameState): void {
+  if (state.mode !== 'training') return;
+  // PvP prep v1: a hero-clone sparring opponent. Cycles the roster per press
+  // (mirror matches included), wears the hero's atlas, and fights with enemy
+  // AI: melee heroes chase and strike; ranged heroes keep spacing and fire
+  // projectiles via a borrowed caster-minion profile. Clone skills/ultimate
+  // are a later PvP step — movement + basics are the core.
+  const order = Object.keys(CHARACTERS) as CharacterId[];
+  const heroId = order[(state.dojoHeroIndex ?? 0) % order.length];
+  state.dojoHeroIndex = (state.dojoHeroIndex ?? 0) + 1;
+  const hero = CHARACTERS[heroId];
+  const rangedMinion: Partial<Record<CharacterId, MinionId>> = {
+    lumi: 'lanternKitsune',
+    vexa: 'webSpinnerWeaver',
+    hana: 'eclipseHerald',
+  };
+  const isRanged = heroId in rangedMinion;
+  const clone = spawnEnemy(state, { forceKind: isRanged ? 'demon' : 'fast' });
+  clone.heroId = heroId;
+  clone.minionId = isRanged ? rangedMinion[heroId] : undefined;
+  clone.x = clamp(state.player.x + state.player.facing * 320, -SIDE_SCROLL_PAD + 80, GAME_WIDTH + SIDE_SCROLL_PAD - 80);
+  clone.lane = state.player.lane;
+  clone.hp = hero.hp * 4;
+  clone.maxHp = hero.hp * 4;
+  clone.speed = Math.round(hero.speed * (isRanged ? 0.72 : 0.78));
+  clone.damage = isRanged ? hero.damage : Math.round(hero.damage * 0.75);
+  clone.xp = 0;
+  clone.score = 150;
+  clone.color = hero.color;
+  clone.attackCd = 0.6;
+  floatText(state, clone.x, groundY(clone.lane) - 110, `${hero.name} enters the Dojo`, hero.color);
 }
 
 export function dojoClearArena(state: GameState): void {

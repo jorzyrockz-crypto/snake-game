@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1d9445c",
+    "version": "#a9481f1",
     "date": "Dec 27, 2026",
-    "tag": "COMBAT",
-    "title": "Update Zeko descriptions for both-ways…",
+    "tag": "NEW",
+    "title": "Flowers Model B: only arrows plant stacks;…",
     "highlights": [
-      "Update Zeko descriptions for both-ways barrage + skill-fed Momentum",
-      "Zeko Momentum aura: halo/arcs/sparks scale with stacks, flicker before decay",
-      "Zeko skill hits feed Momentum (speed/tempo uptime through casts)",
-      "Crackling Barrage symmetric: two arcs each side"
+      "Flowers Model B: only arrows plant stacks; payoff hits harvest +5/flower; petals light per stack",
+      "Faerie Ward: knockback burst fires immediately on cast (heal in peace)",
+      "Spirit Lattice: freeze closest demons to LUMI on both sides (was: within radius of primary only)",
+      "Spirit Lattice area indicator: markers show exactly which demons will be frozen (gold = 50% primary)"
     ]
   },
   {

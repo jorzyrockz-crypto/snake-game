@@ -22,6 +22,8 @@ import {
   hasSpiritThread,
   skillCooldown,
   spawnEnemy,
+  spiritLatticePack,
+  spiritLatticePrimary,
   spiritThreadStacks,
   startAttack,
   startSkill,
@@ -114,13 +116,14 @@ describe('Lumi roster, sheets and figures', () => {
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowHit).toMatchObject({ first: 8, last: 11, fps: 14 });
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowFade).toMatchObject({ first: 12, last: 15, fps: 14 });
     // Damage framing from the spec sheet.
-    expect(SPIRIT_ARROW.damage).toBe(14); // SB_B10: 11 -> 14 (damage 16 -> 20)
+    expect(SPIRIT_ARROW.damage).toBe(11); // traded 14 -> 11 to pay for the ~902px archer reach
     expect(SPIRIT_ARROW.cooldown).toBe(0.42);
-    // 30 + 640 x 0.62 + 82 puts the arrow's reach inside the 480-520px band.
+    // 30 + 760 x 1.04 + 82 puts the arrow's reach at ~902px — archer spec 850-950,
+    // far beyond the old ~509px band and every melee/ranged rival in the roster.
     const reach = SPIRIT_ARROW.spawnOffset + SPIRIT_ARROW.speed * SPIRIT_ARROW.duration + SPIRIT_ARROW.contactAhead;
-    expect(reach).toBeGreaterThan(480);
-    expect(reach).toBeLessThan(520);
-    expect(SPIRIT_THREAD).toMatchObject({ maxStacks: 4, duration: 5, slowPerStack: 0.05, latticeShatterPerStack: 6, weaverBonusPerStack: 0.25 });
+    expect(reach).toBeGreaterThan(850);
+    expect(reach).toBeLessThan(950);
+    expect(SPIRIT_THREAD).toMatchObject({ maxStacks: 4, duration: 5, slowPerStack: 0.05, skillBonusPerStack: 5, latticeShatterPerStack: 6, weaverBonusPerStack: 0.25 });
     expect(LUMI_SKILLS.spiritBloomBarrage.cooldown).toBe(5.5);
     expect(LUMI_SKILLS.spiritLattice.cooldown).toBe(8.5);
     expect(LUMI_SKILLS.faerieWard.cooldown).toBe(11);
@@ -185,7 +188,7 @@ describe('Spirit Arrow basics', () => {
     expect(arrow!.x).toBeGreaterThan(arrowStartX + 90);
 
     const missState = setup();
-    addEnemy(missState, 1000, 900);
+    addEnemy(missState, 1000, 1350);
     basicHit(missState, 1, 'light');
     expect(missState.effects.some((effect) => effect.kind === 'spiritArrow')).toBe(true);
     expect(missState.player.basicAttackCount).toBe(0);
@@ -215,6 +218,25 @@ describe('Spirit Arrow basics', () => {
     expect(state.effects.some((effect) => effect.kind === 'lumiArrowHit')).toBe(true);
   });
 
+  it('reaches demons far beyond the old ~509px limit, but not past ~902px', () => {
+    // Player x=300: a demon at 1150 (850px out) was untouchable at the old reach.
+    const farState = setup();
+    const far = addEnemy(farState, 1000, 1150);
+    basicHit(farState, 1, 'light');
+    expect(farState.player.basicAttackCount).toBe(1);
+    step(farState, 1.1);
+    expect(far.hp).toBe(1000 - SPIRIT_ARROW.damage);
+    expect(spiritThreadStacks(far)).toBe(1);
+
+    // 1050px out: past the new reach even after approaching during the flight.
+    const beyondState = setup();
+    const beyond = addEnemy(beyondState, 1000, 1350);
+    basicHit(beyondState, 1, 'light');
+    expect(beyondState.player.basicAttackCount).toBe(0);
+    step(beyondState, SPIRIT_ARROW.duration + 0.1);
+    expect(beyond.hp).toBe(1000);
+  });
+
   it('enforces the 0.42s between-shot cooldown', () => {
     const state = setup();
     addEnemy(state, 1000, 400);
@@ -231,7 +253,7 @@ describe('Spirit Arrow basics', () => {
 });
 
 describe('Lumi skill kit', () => {
-  it('rains Spirit Bloom Barrage: three 9-damage ticks, a 2-stack slow, then an 18 lotus pop', () => {
+  it('rains Spirit Bloom Barrage: three 9-damage ticks, a slow, then an 18 lotus pop', () => {
     const state = setup();
     const enemy = addEnemy(state, 2000, 580);
     state.player.energy = 0;
@@ -250,10 +272,11 @@ describe('Lumi skill kit', () => {
     // Frames 4 and 5: three ticks down (27 total) before the bloom opens.
     expect(enemy.hp).toBe(2000 - SPIRIT_BLOOM_BARRAGE.tickDamage * 3);
     step(state, 0.16);
-    // Frame 6 blooms the lotus: a 25% slow for 2s plus two Spirit Threads.
+    // Frame 6 blooms the lotus: a 25% slow for 2s. Flowers come only from
+    // basic arrows now — the bloom plants none.
     expect(enemy.slow).toBeGreaterThan(1.5);
     expect(enemy.slowFactor).toBe(SPIRIT_BLOOM_BARRAGE.slowFactor);
-    expect(spiritThreadStacks(enemy)).toBe(SPIRIT_BLOOM_BARRAGE.threadStacks);
+    expect(spiritThreadStacks(enemy)).toBe(0);
 
     step(state, 0.25);
     // Frame 8: the lotus detonation takes the cast to 45 on a single demon.
@@ -263,23 +286,143 @@ describe('Lumi skill kit', () => {
   it('binds with Spirit Lattice, roots for 1.6s, then shatters for 6 per thread spent', () => {
     const state = setup();
     const enemy = addEnemy(state, 2000, 560);
-    applySpiritThread(state, enemy, 3); // +1 from the bind caps it at four
+    applySpiritThread(state, enemy, 3); // arrows-only flowers: the bind adds none, it stays 3
     expect(startSkill(state, 'spiritLattice')).toBe(true);
     expect(skillCooldown(state, 'spiritLattice')).toBe(8.5);
 
     step(state, 0.3);
-    // Frame 3 of the 12fps sheet: 12 bind damage, a thread and the root.
+    // Frame 3 of the 12fps sheet: 12 bind damage and the root (no flower planted).
     expect(enemy.hp).toBe(2000 - SPIRIT_LATTICE.bindDamage);
-    expect(spiritThreadStacks(enemy)).toBe(SPIRIT_THREAD.maxStacks);
+    expect(spiritThreadStacks(enemy)).toBe(3);
     expect(enemy.freeze).toBeGreaterThan(1.4);
 
     step(state, 0.55);
-    // Frame 9: 22 + 4 x 6 = 46, so the whole cast tops out at 58.
-    expect(enemy.hp).toBe(2000 - (SPIRIT_LATTICE.bindDamage + SPIRIT_LATTICE.shatterDamage + SPIRIT_THREAD.latticeShatterPerStack * 4));
+    // Frame 9: 22 + 3 x 6 = 40 (primary's flowers), so the whole cast tops out at 52.
+    expect(enemy.hp).toBe(2000 - (SPIRIT_LATTICE.bindDamage + SPIRIT_LATTICE.shatterDamage + SPIRIT_THREAD.latticeShatterPerStack * 3));
     expect(hasSpiritThread(enemy)).toBe(false);
   });
 
-  it('drops the Faerie Ward dome on Lumi: shield, heal and speed, then a knockback burst', () => {
+  it('targets the closest demon even behind Lumi — close combat is her weakness', () => {
+    const state = setup();
+    const behind = addEnemy(state, 1000, 220); // 80px behind her, previously ignored
+    const ahead = addEnemy(state, 1000, 520, 1);
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 0.1);
+    const trap = state.effects.find((effect) => effect.kind === 'spiritLattice');
+    expect(trap).toBeDefined();
+    expect(trap!.x).toBe(220); // snapped onto the closest demon, not the one ahead
+    step(state, 0.25);
+    // Both demons are in the pack (closest to Lumi wins slots, either side):
+    // the behind demon is primary (50% of 12), the ahead demon shares the rest.
+    expect(behind.hp).toBe(1000 - 6);
+    expect(behind.freeze).toBeGreaterThan(1.4);
+    // The bind plants no flowers — only basic arrows do.
+    expect(spiritThreadStacks(behind)).toBe(0);
+    expect(ahead.hp).toBe(1000 - 6);
+    expect(ahead.freeze).toBeGreaterThan(1.4);
+    expect(spiritThreadStacks(ahead)).toBe(0);
+  });
+
+  it('freezes demons on BOTH sides of Lumi at once (front and back pack)', () => {
+    const state = setup();
+    const back = addEnemy(state, 1000, 230, 1); // 70px behind her
+    const front = addEnemy(state, 1000, 380, 1); // 80px ahead of her
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 0.3);
+    expect(back.freeze).toBeGreaterThan(1.4);
+    expect(front.freeze).toBeGreaterThan(1.4);
+    expect(back.hp).toBeLessThan(1000);
+    expect(front.hp).toBeLessThan(1000);
+  });
+
+  it('freezes the closest pack and splits damage — closest takes 50%', () => {
+    const state = setup();
+    const primary = addEnemy(state, 1000, 380, 1);
+    applySpiritThread(state, primary, 2); // arrows-only flowers: still 2 at the shatter
+    const second = addEnemy(state, 1000, 420, 1);
+    const third = addEnemy(state, 1000, 460, 1);
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+
+    step(state, 0.3);
+    // Bind pool 12 split three ways: 6 / 3 / 3 — all three frozen and threaded.
+    expect(primary.hp).toBe(1000 - 6);
+    expect(second.hp).toBe(1000 - 3);
+    expect(third.hp).toBe(1000 - 3);
+    for (const enemy of [primary, second, third]) expect(enemy.freeze).toBeGreaterThan(1.4);
+    expect(spiritThreadStacks(primary)).toBe(2);
+    expect(spiritThreadStacks(second)).toBe(0);
+
+    step(state, 0.55);
+    // Shatter pool = 22 + 2 x 6 = 34 off the primary's flowers: 17 / 8.5 / 8.5.
+    expect(primary.hp).toBe(1000 - 6 - 17);
+    expect(second.hp).toBe(1000 - 3 - 8.5);
+    expect(third.hp).toBe(1000 - 3 - 8.5);
+    for (const enemy of [primary, second, third]) expect(hasSpiritThread(enemy)).toBe(false);
+  });
+
+  it('freezes at most five demons — the closest five win the slots', () => {
+    const state = setup();
+    const pack = [360, 380, 400, 420, 440, 460, 480].map((x) => addEnemy(state, 1000, x, 1));
+    expect(startSkill(state, 'spiritLattice')).toBe(true);
+    step(state, 1.0);
+    const frozen = pack.filter((enemy) => enemy.freeze > 0 || enemy.hp < 1000);
+    expect(frozen.length).toBe(SPIRIT_LATTICE.maxTargets);
+    // The two farthest demons walked away untouched by both phases.
+    expect(pack[5].hp).toBe(1000);
+    expect(pack[6].hp).toBe(1000);
+    expect(pack[5].freeze).toBe(0);
+    expect(pack[6].freeze).toBe(0);
+  });
+
+  it('indicator selection: primary is the closest demon; pack is capped and closest-first', () => {
+    const state = setup();
+    const farAhead = addEnemy(state, 1000, 700, 1);
+    const behind = addEnemy(state, 1000, 230, 1); // 70px behind Lumi
+    const beside = addEnemy(state, 1000, 320, 0); // near, but a lane away (inside the trap radius)
+    expect(spiritLatticePrimary(state)).toBe(behind);
+
+    // Pack = closest demons to Lumi on either side: all three are within
+    // lockRange, closest first, primary behind her.
+    const pack = spiritLatticePack(state);
+    expect(pack[0]).toBe(behind);
+    expect(pack).toContain(beside);
+    expect(pack).toContain(farAhead);
+    expect(pack.length).toBe(3);
+
+    const crowded = setup();
+    const demons = [360, 380, 400, 420, 440, 460, 480].map((x) => addEnemy(crowded, 1000, x, 1));
+    const capped = spiritLatticePack(crowded);
+    expect(capped.length).toBe(SPIRIT_LATTICE.maxTargets);
+    expect(capped[0]).toBe(demons[0]);
+    expect(capped).not.toContain(demons[5]);
+  });
+
+  it('Barrage detonation harvests flowers: +5 per stack, consumed on impact', () => {
+    const state = setup();
+    const enemy = addEnemy(state, 2000, 580);
+    applySpiritThread(state, enemy, 4); // as if four arrows already planted flowers
+    expect(startSkill(state, 'spiritBloomBarrage')).toBe(true);
+    step(state, 0.64);
+    // Bloom slowed it but did NOT consume or add flowers.
+    expect(spiritThreadStacks(enemy)).toBe(4);
+    step(state, 0.3);
+    // Frame 8 detonation: 18 base + 4 flowers x 5 = 38, flowers spent.
+    expect(enemy.hp).toBe(2000 - (SPIRIT_BLOOM_BARRAGE.tickDamage * 3 + SPIRIT_BLOOM_BARRAGE.detonateDamage + 4 * SPIRIT_THREAD.skillBonusPerStack));
+    expect(spiritThreadStacks(enemy)).toBe(0);
+  });
+
+  it('Ward burst harvests flowers: +5 per stack on the immediate blast', () => {
+    const state = setup();
+    const chaser = addEnemy(state, 1000, 430);
+    applySpiritThread(state, chaser, 4);
+    expect(startSkill(state, 'faerieWard')).toBe(true);
+    step(state, 0.25);
+    expect(chaser.hp).toBe(1000 - (FAERIE_WARD.burstDamage + 4 * SPIRIT_THREAD.skillBonusPerStack));
+    expect(spiritThreadStacks(chaser)).toBe(0);
+    expect(chaser.x).toBeGreaterThan(430); // still shoved to bow range
+  });
+
+  it('drops the Faerie Ward dome on Lumi: shield, heal, speed — and an IMMEDIATE knockback burst', () => {
     const state = setup();
     const chaser = addEnemy(state, 1000, 430);
     state.player.hp = 40;
@@ -291,10 +434,15 @@ describe('Lumi skill kit', () => {
     expect(dome).toBeDefined();
 
     step(state, 0.15);
-    // Frame 2: shield, heal and the speed blessing land together.
+    // Frame 2: shield, heal and the speed blessing land together — and the
+    // knockback burst detonates RIGHT NOW (not at the end of the hold), so
+    // demons are blasted back to bow range while she heals in peace.
     expect(state.player.aegisShield).toBe(FAERIE_WARD.shield);
     expect(state.player.hp).toBe(40 + Math.round(maxHp * FAERIE_WARD.healPct));
     expect(state.player.wardTimer).toBeGreaterThan(3);
+    expect(chaser.hp).toBe(1000 - FAERIE_WARD.burstDamage);
+    expect(chaser.x).toBeGreaterThan(430); // shoved 140px away from her
+    const hpAfterBurst = chaser.hp;
 
     // The dome rides with Lumi instead of staying where she cast it.
     state.player.x = 500;
@@ -302,10 +450,9 @@ describe('Lumi skill kit', () => {
     expect(dome!.x).toBeCloseTo(500, 0);
     state.player.x = 300;
 
-    const hpBefore = chaser.hp;
+    // The end of the hold is quiet now: no second burst damage.
     step(state, FAERIE_WARD.duration);
-    expect(chaser.hp).toBe(hpBefore - FAERIE_WARD.burstDamage);
-    expect(chaser.x).toBeGreaterThan(430);
+    expect(chaser.hp).toBe(hpAfterBurst);
   });
 
   it('unleashes the Soul Weaver: four lance ticks then a sunburst that scales with threads', () => {

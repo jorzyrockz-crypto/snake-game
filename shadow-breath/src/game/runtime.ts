@@ -10,6 +10,7 @@ import {
   createGameState,
   dojoClearArena,
   dojoSpawnBoss,
+  dojoSpawnHero,
   dojoSpawnCaster,
   dojoSpawnDummy,
   finishRun,
@@ -138,11 +139,12 @@ export class GameRuntime {
   }
 
   /** Training Dojo sandbox controls (no-op outside training mode). */
-  dojoAction(action: 'dummy' | 'caster' | 'boss' | 'clear' | 'energy' | 'cooldowns'): void {
+  dojoAction(action: 'dummy' | 'caster' | 'boss' | 'hero' | 'clear' | 'energy' | 'cooldowns'): void {
     if (this.state.mode !== 'training') return;
     if (action === 'dummy') dojoSpawnDummy(this.state);
     else if (action === 'caster') dojoSpawnCaster(this.state);
     else if (action === 'boss') dojoSpawnBoss(this.state);
+    else if (action === 'hero') dojoSpawnHero(this.state);
     else if (action === 'clear') dojoClearArena(this.state);
     else if (action === 'energy') this.state.dojoInfiniteEnergy = !this.state.dojoInfiniteEnergy;
     else if (action === 'cooldowns') this.state.dojoFastCooldowns = !this.state.dojoFastCooldowns;

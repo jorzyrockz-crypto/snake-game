@@ -64,6 +64,7 @@ import {
   GOLEM_AWAKENING,
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
+  SPIRIT_THREAD,
   CELESTIAL_SOUL_WEAVER,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
@@ -112,6 +113,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
+import { spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   return image && image.complete && image.naturalWidth === width && image.naturalHeight === height ? image : undefined;
@@ -846,20 +848,22 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
           ? Math.floor(local * 8) % 4
           : 4 + Math.min(11, Math.floor((local / effect.duration) * 12));
       } else if (effect.kind === 'faerieWard') {
-        // Held dome: rune 0-1, form 2-3, loop 4-7 while the shield burns, crack
-        // and burst 8-10, then the ripple fade 11-15.
+        // Held dome: rune 0-1, form 2-3, then the knockback burst frames 8-10
+        // play IMMEDIATELY (the burst detonates as the shield forms), loop 4-7
+        // while the shield burns, ripple fade 11-15 as the dome expires.
         const formEnd = FAERIE_WARD.startupDuration + FAERIE_WARD.formDuration;
-        const burstStart = effect.duration - FAERIE_WARD.burstDuration - FAERIE_WARD.fadeDuration;
+        const burstEnd = formEnd + FAERIE_WARD.burstDuration;
+        const fadeStart = effect.duration - FAERIE_WARD.fadeDuration;
         if (local < FAERIE_WARD.startupDuration) {
           frame = Math.min(1, Math.floor(local * FAERIE_WARD.fps));
         } else if (local < formEnd) {
           frame = 2 + Math.min(1, Math.floor((local - FAERIE_WARD.startupDuration) * FAERIE_WARD.fps));
-        } else if (local < burstStart) {
-          frame = 4 + (Math.floor((local - formEnd) * FAERIE_WARD.loopFps) % 4);
-        } else if (local < burstStart + FAERIE_WARD.burstDuration) {
-          frame = 8 + Math.min(2, Math.floor((local - burstStart) * FAERIE_WARD.fps));
+        } else if (local < burstEnd) {
+          frame = 8 + Math.min(2, Math.floor((local - formEnd) * FAERIE_WARD.fps));
+        } else if (local < fadeStart) {
+          frame = 4 + (Math.floor((local - burstEnd) * FAERIE_WARD.loopFps) % 4);
         } else {
-          const fadeLocal = local - burstStart - FAERIE_WARD.burstDuration;
+          const fadeLocal = local - fadeStart;
           frame = 11 + Math.min(4, Math.floor(fadeLocal * (5 / FAERIE_WARD.fadeDuration)));
         }
       } else if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice'
@@ -922,14 +926,20 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'grimmPounce' ? 165
                                             : effect.kind === 'grimmHexBurst' ? 150
                                             : effect.kind === 'grimmEmpower' ? 130 : 320;
-    // Lumi's supplied arrow sheet centres its shaft in the cell, so the arrow
-    // flies from her bow line with no extra lift (it follows her hover/jump).
+    // Lumi's arrow sheet centres its shaft in the cell (measured rows 258-260
+    // of 512), so the flight line is the effect centre. It must sit on her bow
+    // shaft: in the attack-row frames the bow line measures ~102px above the
+    // sprite anchor at HERO_RENDER_SIZE (frame 1: cell row 206), and the player
+    // anchor itself bobs with her hover — mirror both so the arrow looses from
+    // the bow instead of ~13px above it. Total drop from the lane line:
+    // 75 (base) + 30 (lift) = 105 above anchor+hover.
     const lumiArrowLift = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowCast'
-      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 55 : 0;
+      || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 30 : 0;
+    const lumiHover = state.char === 'lumi' ? 12 + Math.sin(state.elapsed * 3.2) * 3 : 0;
     const y = groundY(effect.lane)
       - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
-      - (lumiArrowLift ? state.player.jump : 0);
+      - (lumiArrowLift ? state.player.jump + lumiHover : 0);
     // Lumi's four sheets carry 6-10% empty padding under their ground rune, dome
     // and celestial ring, so anchoring by the cell bottom floated the art ~55-75px
     // above the lane (her dome's floor rune sat at chest height). These multipliers
@@ -1809,6 +1819,73 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+/**
+ * Spirit Lattice area indicator: marks the exact demons the next lattice will
+ * freeze (the shared spiritLatticePack selection). While the skill is ready it
+ * previews them faintly over the would-be primary's trap; during the cast the
+ * markers flare up with the trap ring on the ground, and the primary — the one
+ * taking 50% of the damage — wears the gold marker.
+ */
+function drawLatticeTargetIndicators(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.char !== 'lumi' || state.over) return;
+  const active = state.effects.find((effect) => effect.kind === 'spiritLattice');
+  const casting = active && (active.damage ?? 0) === 0;
+  const frozen = active && (active.damage ?? 0) >= 1;
+  if (!active && state.player.spiritLatticeCd > 0) return;
+  const pack = spiritLatticePack(state);
+  if (pack.length === 0) return;
+  const strength = casting ? 1 : frozen ? 0.35 : 0.55;
+  ctx.save();
+  // Area ring: Lumi's lattice reach on her lane line — every marked demon
+  // inside it is in the frozen pack (markers pinpoint the exact five).
+  const trapY = groundY(state.player.lane) + 3;
+  ctx.globalAlpha = (casting ? 0.4 : 0.14) * (0.8 + 0.2 * Math.sin(state.elapsed * 5));
+  ctx.strokeStyle = '#8be9e2';
+  ctx.lineWidth = casting ? 2 : 1.5;
+  ctx.setLineDash(casting ? [] : [9, 7]);
+  ctx.beginPath();
+  ctx.ellipse(state.player.x, trapY, SPIRIT_LATTICE.lockRange, SPIRIT_LATTICE.lockRange * 0.24, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  pack.forEach((enemy, index) => {
+    const isPrimary = index === 0;
+    const color = isPrimary ? '#fde68a' : '#8be9e2';
+    const pulse = 0.8 + 0.2 * Math.sin(state.elapsed * (casting ? 10 : 5) + index * 1.3);
+    const gy = groundY(enemy.lane);
+    ctx.globalAlpha = strength * pulse;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = casting ? 10 : 5;
+    // Ground ring under the demon.
+    ctx.lineWidth = isPrimary ? 2.5 : 1.8;
+    ctx.beginPath();
+    ctx.ellipse(enemy.x, gy + 3, isPrimary ? 36 : 29, isPrimary ? 10 : 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Thread strands from the marker down to the demon's shoulders.
+    const topY = gy - 122 - Math.sin(state.elapsed * 3 + index) * 2;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(enemy.x - 6, topY + 6);
+    ctx.lineTo(enemy.x - 15, gy - 66);
+    ctx.moveTo(enemy.x + 6, topY + 6);
+    ctx.lineTo(enemy.x + 15, gy - 66);
+    ctx.stroke();
+    // Rotating diamond marker above the head.
+    ctx.save();
+    ctx.translate(enemy.x, topY);
+    ctx.rotate(Math.PI / 4 + Math.sin(state.elapsed * 2.4 + index) * 0.35);
+    const r = isPrimary ? 10 : 8;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-r / Math.SQRT2, -r / Math.SQRT2, r * Math.SQRT2, r * Math.SQRT2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   });
   ctx.restore();
@@ -3582,26 +3659,46 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
   ctx.restore();
 }
 
-/** Lumi's Spirit Thread marker: a small pulsing blossom above a threaded demon. */
-function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
+/**
+ * Lumi's Spirit Flower marker: a small blossom above a flowered demon. Petals
+ * light up pink one per stack (1 hit = 1 pink petal … 3 hits = 3); at max
+ * stacks (4) the whole flower turns a subtle pulsating pink — the "careful,
+ * big payout ready" signal. Planted only by basic arrows; harvested by skills.
+ */
+function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, centerX: number, barY: number): void {
   if ((enemy.threadTimer ?? 0) <= 0) return;
-  const x = enemy.x;
-  const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0) - size * 0.92;
-  const pulse = 1 + Math.sin(state.elapsed * 6) * 0.15;
+  const stacks = enemy.threadStacks ?? 0;
+  if (stacks <= 0) return;
+  const maxed = stacks >= SPIRIT_THREAD.maxStacks;
+  // Seated just above the health bar (and its name tag), centered on the bar —
+  // the old sprite-relative height landed it on the bar line, tangled with the
+  // nameplate and horns. Clamped so it stays on screen when the bar hugs the top.
+  const x = centerX;
+  const y = Math.max(12, barY - 25);
+  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 9 : 6)) * (maxed ? 0.28 : 0.15);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pulse, pulse);
-  ctx.strokeStyle = '#8be9e2';
-  ctx.fillStyle = 'rgba(249,197,213,.75)';
-  ctx.shadowColor = '#8be9e2';
-  ctx.shadowBlur = 8;
+  ctx.strokeStyle = maxed ? '#f9a8c9' : '#8be9e2';
+  ctx.shadowColor = maxed ? '#f9a8c9' : '#8be9e2';
+  ctx.shadowBlur = maxed ? 14 : 8;
   ctx.lineWidth = 1.5;
   for (let i = 0; i < 5; i += 1) {
+    const lit = maxed || i < stacks;
+    ctx.fillStyle = lit ? 'rgba(249,168,201,.95)' : 'rgba(249,197,213,.18)';
     const angle = (i / 5) * Math.PI * 2 + state.elapsed * 0.8;
     ctx.beginPath();
     ctx.arc(Math.cos(angle) * 5, Math.sin(angle) * 5, 3.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  }
+  if (maxed) {
+    // Soft halo so the fully-flowered demon reads at a glance.
+    ctx.globalAlpha = 0.35 + 0.2 * Math.sin(state.elapsed * 9);
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#c9fbf5';
   ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
@@ -3812,19 +3909,21 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (enemy.kind === 'boss' && enemy.bossId === 'kitsune' && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 20 + Math.sin(state.elapsed * 2.6) * 6;
   }
-  const minionCfg = enemy.kind !== 'boss' && enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+  const minionCfg = enemy.kind !== 'boss' && !enemy.heroId && enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
   if (minionCfg?.aerial && enemy.freeze <= 0) {
     airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
   }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
-  const atlas = boss
-    ? BOSS_ATLASES[enemy.bossId ?? 'overlord']
-    : minionCfg
-      ? MINION_ATLASES[minionCfg.id]
-      : DEMON_ATLASES[config.atlas];
-  const size = boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  const atlas = enemy.heroId
+    ? ATLASES[enemy.heroId]
+    : boss
+      ? BOSS_ATLASES[enemy.bossId ?? 'overlord']
+      : minionCfg
+        ? MINION_ATLASES[minionCfg.id]
+        : DEMON_ATLASES[config.atlas];
+  const size = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -4040,7 +4139,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   drawFreeze(ctx, state, enemy, size);
   drawZekoStatus(ctx, state, enemy, size);
-  drawSpiritThreadStatus(ctx, state, enemy, size);
 
   const barWidth = boss ? 144 : enemy.kind === 'armored' ? 100 : 72;
   const barHeight = boss ? 8 : 7;
@@ -4109,6 +4207,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.fillText(tag, tagX, tagY);
   }
   ctx.restore();
+  drawSpiritThreadStatus(ctx, state, enemy, barCenterX, barY);
 }
 
 function drawEffects(
@@ -5123,6 +5222,7 @@ export function drawGame(
     drawSpiritLantern(ctx, state);
     drawEnemyProjectiles(ctx, state);
     drawSkillEffects(ctx, state, assets);
+    drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);
@@ -5444,7 +5544,10 @@ function drawPreviewSkillVfx(
       const row = Math.floor(idx / atlas.columns);
       const size = 128 * scale;
       const px = centerX + (14 + progress * 92) * scale;
-      const py = height - 102 * scale;
+      // Lumi's bow shaft sits ~138*scale above the preview sprite's bottom
+      // (cell row ~206 of 512 at 225*scale tall, bottom 5*scale above the
+      // canvas edge) — the shared 102 line loosed her arrow above the bow.
+      const py = characterId === 'lumi' ? height - 143 * scale : height - 102 * scale;
       const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
       ctx.save();
       ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';

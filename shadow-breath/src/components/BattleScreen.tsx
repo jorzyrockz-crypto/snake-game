@@ -127,6 +127,10 @@ export function BattleScreen({
   const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
   const [unlockOverlayDismissed, setUnlockOverlayDismissed] = useState(false);
   const [toast, setToast] = useState('');
+  // Dojo toggle buttons read runtime state during render, but onHud suppresses
+  // re-renders outside stage transitions — bump this on dojo clicks so the
+  // active (gold) highlight updates immediately instead of looking dead.
+  const [, setDojoTick] = useState(0);
   const [showLayoutHint, setShowLayoutHint] = useState(false);
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
@@ -244,6 +248,7 @@ export function BattleScreen({
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
+    setDojoTick((tick) => tick + 1);
     canvas.focus();
     return () => {
       runtime.destroy();
@@ -559,31 +564,34 @@ export function BattleScreen({
             Lantern {Math.ceil(runtimeRef.current.state.lanternHp)} / {runtimeRef.current.state.lanternMaxHp ?? 220} · W{snapshot.stage}
           </div>
         )}
+        {/* Dojo card: a 3-column grid parked under the player plate (left
+            inset matches the desktop HUD's 16px padding) in the empty sky
+            strip below the ~74px-tall HUD cards — as a centered strip at
+            54px it covered the center card's wave/enemy line. */}
         {mode === 'training' && !paused && !result && (
           <div
             aria-label="Training Dojo controls"
             style={{
               position: 'absolute',
-              top: 'max(54px, calc(env(safe-area-inset-top) + 46px))',
-              left: '50%',
-              transform: 'translateX(-50%)',
+              top: 'max(88px, calc(env(safe-area-inset-top) + 80px))',
+              left: '16px',
               zIndex: 32,
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
               gap: '6px',
-              padding: '6px 8px',
+              padding: '8px',
               borderRadius: '14px',
               background: 'rgba(16, 12, 26, 0.82)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
               backdropFilter: 'blur(8px)',
-              maxWidth: 'calc(100vw - 24px)',
+              width: 'min(264px, calc(100vw - 32px))',
             }}
           >
             {([
               ['dummy', '+ Dummy', false],
               ['caster', '+ Caster', false],
               ['boss', 'Boss 1–6', false],
+              ['hero', '+ Hero', false],
               ['energy', '∞ Energy', Boolean(runtimeRef.current?.state.dojoInfiniteEnergy)],
               ['cooldowns', 'Fast CD', Boolean(runtimeRef.current?.state.dojoFastCooldowns)],
               ['clear', 'Clear', false],
@@ -594,9 +602,12 @@ export function BattleScreen({
                 onClick={(e) => {
                   e.stopPropagation();
                   runtimeRef.current?.dojoAction(action);
+                  setDojoTick((tick) => tick + 1);
                 }}
                 style={{
-                  padding: '5px 10px',
+                  padding: '8px 10px',
+                  minHeight: '38px',
+                  touchAction: 'manipulation',
                   borderRadius: '8px',
                   border: active ? '1px solid rgba(251, 191, 36, 0.9)' : '1px solid rgba(255, 255, 255, 0.2)',
                   background: active ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 255, 255, 0.08)',
