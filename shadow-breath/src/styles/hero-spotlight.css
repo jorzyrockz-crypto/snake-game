@@ -125,6 +125,7 @@
 .spotlight-home-btn {
   display: inline-flex;
   align-items: center;
+  min-height: 40px;
   gap: 5px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
@@ -156,6 +157,9 @@
 }
 
 .spotlight-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   border: 0;
   background: transparent;
   padding: 0;
@@ -236,6 +240,9 @@
 }
 
 .spotlight-util-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   background: rgba(8, 13, 24, 0.64);
@@ -268,6 +275,8 @@
   right: 28px;
   z-index: 9;
   max-width: 440px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 7px 12px;
@@ -286,6 +295,29 @@
   color: #f1f5f9;
   font-weight: 800;
   margin-right: 3px;
+}
+
+.spotlight-controls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.spotlight-controls-close {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 /* Center Stage: Dossier + Parallax Live Showcase */
@@ -748,6 +780,10 @@
 }
 
 .spotlight-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   border: 1px solid color-mix(in srgb, var(--accent, #8de7ff) 78%, #ffffff);
   border-radius: 14px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #8de7ff) 76%, #ffffff), var(--accent, #8de7ff));
@@ -826,7 +862,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 36px;
+    min-height: 44px;
     padding: 7px 14px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -910,20 +946,22 @@
     max-width: 340px;
   }
   .spotlight-skill-chip {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 9px;
   }
   .spotlight-skill-chip.is-ult {
-    width: 42px;
-    height: 42px;
+    width: 48px;
+    height: 48px;
   }
   .spotlight-skill-detail {
-    min-height: 18px;
+    min-height: 28px;
     font-size: 10px;
-    white-space: nowrap;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .spotlight-canvas {
     height: min(60dvh, 225px);
@@ -946,7 +984,7 @@
     margin-bottom: 6px;
   }
   .spotlight-slot-name {
-    font-size: 8px;
+    font-size: 10px;
   }
   .spotlight-cta {
     padding: 10px 20px;
@@ -955,6 +993,12 @@
   }
   .spotlight-cta-sub {
     display: none;
+  }
+  /* Controls popover must fit short landscape screens (it scrolls). */
+  .spotlight-controls-pop {
+    right: 14px;
+    max-width: min(440px, calc(100vw - 28px));
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px));
   }
 }
 
@@ -965,7 +1009,7 @@
   z-index: 9999;
   display: grid;
   place-items: center;
-  padding: 28px;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) calc(28px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) calc(28px + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(circle at 50% 35%, rgba(141, 231, 255, 0.14), transparent 52%),
     linear-gradient(180deg, #050913 0%, #090f1d 100%);
@@ -1047,6 +1091,10 @@
 }
 
 .landscape-gate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   margin-top: 6px;
   width: 100%;
   border: 1px solid rgba(141, 231, 255, 0.65);
@@ -1059,6 +1107,10 @@
   letter-spacing: 0.6px;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.landscape-gate-btn.is-static {
+  cursor: default;
 }
 
 /* =========================================================================
@@ -1092,7 +1144,10 @@
 }
 
 .stage-back-link {
-  padding: 2px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 6px 2px 0;
   border: none;
   border-bottom: 1px solid transparent;
   background: transparent;
@@ -1151,6 +1206,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 40px;
   padding: 6px 0 9px;
   border: none;
   border-radius: 0;

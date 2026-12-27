@@ -327,6 +327,37 @@ in preview, compare in battle); Controls popover at 740×360 and 568×320
 iPad portrait 820×1180 gate behaviour; rotate mid-battle (gate grace);
 hybrid laptop single-tap (no mode flip).
 
+## Implementation — 2026-12-27 (all audit batches)
+
+All batches A–D implemented in one change set (279/279 tests, `tsc` clean,
+production build rebuilt). Status per finding:
+
+| ID | Status | What shipped |
+|---|---|---|
+| P0-1 | **Fixed** | Direction buttons are visual-only (`pointer-events:none`); the pad owns every joystick gesture incl. slides starting on a button |
+| P0-2 / N8 | **Fixed** | Touch frame unified to the full canvas shell with `env()` safe-area insets (battle == editor preview); `TOUCH_CLUSTER_BOUNDS` radius-aware clamps in sanitizer, editor drag, and save-load migration |
+| P0-3 / P2-6 | **Fixed** (P1 scope) | Gate exempts fine-primary-pointer devices, CTA feature-detected ("Rotate your device" where unsupported), 600ms grace before covering, safe-area padding |
+| P1-1 / N1 / N6 | **Fixed** | 40–44px floors: direction buttons, pause, editor pills/minis/Done/handle, keybind buttons/tabs/links, preset tabs, download pill, hero header controls, skill chips, mode button, CTA |
+| P1-2 | **Fixed** | Key hints default off for coarse-primary devices (`defaultShowTouchKeyHints`), stored preference always respected |
+| P1-3 / N3 | **Fixed** | Battle labels floored at 10px (hints 8px, smallest-tier HUD 9px) |
+| P1-4 | **Fixed** | `navigator.vibrate` ticks on skill/ult press and ult-ready transition (guarded; no-op on iOS) |
+| P1-5 | **Fixed** | MobileHUD + TouchControls loops idle while paused, unchanged text writes skipped, portrait redraw throttled to ~10fps (desktop HUD same idle/throttle) |
+| P1-6 | **Fixed** | Initial mode from primary pointer; touch switch needs sustained input (2 taps <1.5s), mouse switches back |
+| P1-7 | **Fixed** | `prefers-reduced-motion` block: ult pulse off (static ready glow remains), transitions shortened |
+| P2-1 / N5 | **Fixed** | Deleted dead generations: `styles.css` legacy touch grid + remnants, hybrid corner pads, portrait block, ≤300px block, ≤500px-width utility rule, ≤360px pad rules — live `.mobile-*` HUD rules kept |
+| P2-2 | **Fixed** (sizes/hint) | One-time first-pause hint chip → Controls; editor hint stays visible on small phones; ≥36px editor targets + slider thumbs. Per-action undo deferred (outside refined fix list) |
+| P2-3 | **Deferred — device A/B** | Utility default stays bottom-centre: moving it right collides with the combat arc on 568px frames at large scale (verified from radial geometry); needs on-device feel check before changing a shipped default |
+| P2-4 | **Fixed** | Coarse-pointer battle chrome blur 8px → 4px (move pad, utility medallion, HUD cards) |
+| P2-5 / N4 | **Fixed** | Viewport zoom lock now applies only in battle (menus allow pinch-zoom); `env()` padding added to title, stage-loading, settings backdrop, gate, editor bar |
+| N2 | **Fixed** | Skill detail clamps to 2 lines on phones |
+| N7 | **Device check pending** | Wide-view top-band HUD overlap — validate on the §5 matrix |
+
+Migration notes: saved %-layouts shift outward on >16:9 phones (frame is now
+the full viewport — the N8 intent) and radius clamps pull in any cluster that
+would extend off-frame on load. Default layouts are unaffected on 16:9-class
+frames except 1–2px sanitizer nudges on the smallest screens.
+
+---
 ---
 ## 1. What already works well
 

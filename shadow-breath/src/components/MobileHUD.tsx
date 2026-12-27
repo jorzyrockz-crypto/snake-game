@@ -27,6 +27,11 @@ function percent(value: number, total: number): number {
  * component reads it in an animation frame and writes only the fast-changing
  * values to the DOM instead of asking React to render sixty times a second.
  */
+function setTextContent(ref: RefObject<HTMLElement | null>, value: string): void {
+  const el = ref.current;
+  if (el && el.textContent !== value) el.textContent = value;
+}
+
 export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPause }: MobileHUDProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const portraitRef = useRef<HTMLCanvasElement>(null);
@@ -52,7 +57,9 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
   const xpPercent = percent(snapshot.xp, snapshot.nextXp);
 
   useEffect(() => {
+    if (paused) return undefined;
     let frame = 0;
+    let lastPortraitDraw = 0;
     const update = (timestamp: number) => {
       const state = runtimeRef.current?.state;
       const root = rootRef.current;
@@ -75,13 +82,11 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         const waveFrac = state.bossSpawned ? 1 : (wIdx + wKilled / Math.max(1, wGoal)) / totalW;
         root.style.setProperty('--wave-pct', `${Math.max(0, Math.min(100, waveFrac * 100))}%`);
         if (waveMapRef.current) waveMapRef.current.classList.toggle('is-boss', state.bossSpawned);
-        if (waveLabelRef.current) {
-          if (state.bossSpawned) {
-            waveLabelRef.current.textContent = 'BOSS ENCOUNTER';
-          } else {
-            const left = Math.max(0, wGoal - wKilled);
-            waveLabelRef.current.textContent = left > 0 ? `W${wIdx + 1}/${totalW} · ${left} LEFT` : `W${wIdx + 1}/${totalW} CLEAR`;
-          }
+        if (state.bossSpawned) {
+          setTextContent(waveLabelRef, 'BOSS ENCOUNTER');
+        } else {
+          const left = Math.max(0, wGoal - wKilled);
+          setTextContent(waveLabelRef, left > 0 ? `W${wIdx + 1}/${totalW} · ${left} LEFT` : `W${wIdx + 1}/${totalW} CLEAR`);
         }
         for (let i = 0; i < totalW; i += 1) {
           const node = waveNodeRefs.current[i];
@@ -98,25 +103,27 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         energyBarRef.current?.setAttribute('aria-valuenow', String(Math.floor(state.player.energy)));
         objectiveBarRef.current?.setAttribute('aria-valuenow', String(Math.min(state.kills, goal)));
 
-        if (levelRef.current) levelRef.current.textContent = `Lv. ${state.player.level}`;
-        if (hpTextRef.current) hpTextRef.current.textContent = `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`;
-        if (energyTextRef.current) energyTextRef.current.textContent = `${Math.floor(state.player.energy)}%`;
-        if (scoreTextRef.current) scoreTextRef.current.textContent = state.score.toLocaleString();
-        if (killsTextRef.current) killsTextRef.current.textContent = `${Math.min(state.kills, goal)} / ${goal}`;
+        setTextContent(levelRef, `Lv. ${state.player.level}`);
+        setTextContent(hpTextRef, `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`);
+        setTextContent(energyTextRef, `${Math.floor(state.player.energy)}%`);
+        setTextContent(scoreTextRef, state.score.toLocaleString());
+        setTextContent(killsTextRef, `${Math.min(state.kills, goal)} / ${goal}`);
 
         const combo = state.stats.comboChain ?? 0;
-        if (comboTextRef.current) comboTextRef.current.textContent = `${combo} COMBO!`;
+        setTextContent(comboTextRef, `${combo} COMBO!`);
         comboRef.current?.classList.toggle('visible', combo > 1);
 
-        const canvas = portraitRef.current;
-        const context = canvas?.getContext('2d');
-        if (context) drawCharacterPreview(context, state.char, assets, timestamp);
+        if (timestamp - lastPortraitDraw >= 100) {
+          lastPortraitDraw = timestamp;
+          const context = portraitRef.current?.getContext('2d');
+          if (context) drawCharacterPreview(context, state.char, assets, timestamp);
+        }
       }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [assets, runtimeRef, snapshot.char]);
+  }, [assets, paused, runtimeRef, snapshot.char]);
 
   const initialStyle = {
     '--hp-pct': `${hpPercent}%`,
