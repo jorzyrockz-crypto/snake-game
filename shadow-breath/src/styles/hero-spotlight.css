@@ -271,7 +271,10 @@
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   display: flex;
-  flex-wrap: wrap;
+  /* No flex-wrap here: styles.css lays this popover out as a column, and
+     wrap + column + max-height wraps the tall panel into a second column
+     *outside* the box on short landscape screens. */
+  flex-wrap: nowrap;
   gap: 7px 12px;
   padding: 13px 15px;
   border-radius: 14px;
