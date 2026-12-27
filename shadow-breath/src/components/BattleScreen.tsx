@@ -110,6 +110,11 @@ export function BattleScreen({
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
   const [pendingStage, setPendingStage] = useState<number | null>(initialChapter);
+  // The loading hold pauses the sim internally (runtime.setPaused) — that is
+  // NOT a user pause. The pause overlay sits at z-index 65, above the loading
+  // card's 60, so raw `paused` must never drive user-facing pause UI while
+  // the loading card is up or it covers (hijacks) the loading screen.
+  const userPaused = paused && pendingStage === null;
   const prevStageRef = useRef(initialChapter);
   const pendingRef = useRef(true);
   const prefetchedStageRef = useRef(0);
@@ -126,7 +131,7 @@ export function BattleScreen({
 
   // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
-    if (!paused || !touchMode) return;
+    if (!userPaused || !touchMode) return;
     let seen = false;
     try {
       seen = window.localStorage.getItem('sb.touchLayoutHintSeen') === '1';
@@ -143,7 +148,7 @@ export function BattleScreen({
     } catch {
       // Storage unavailable — hint simply reappears next pause.
     }
-  }, [paused, touchMode]);
+  }, [userPaused, touchMode]);
 
   useEffect(() => {
     const primaryPointer = window.matchMedia('(pointer: coarse)');
@@ -300,8 +305,8 @@ export function BattleScreen({
   }, [graphicsSettings]);
 
   useEffect(() => {
-    if (!paused) setPausePanel('none');
-  }, [paused]);
+    if (!userPaused) setPausePanel('none');
+  }, [userPaused]);
 
   const lastBossMusicRef = useRef<string>('off');
 
@@ -570,8 +575,8 @@ export function BattleScreen({
             <em>FPS</em>
           </div>
         )}
-        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!paused || !!result}>
-          {paused && !result && <TitleBackdropParticles mode={graphicsSettings.ambientParticles} />}
+        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!userPaused || !!result}>
+          {userPaused && !result && <TitleBackdropParticles mode={graphicsSettings.ambientParticles} />}
           <div className={`overlay-card pause-editorial-card${pausePanel !== 'none' ? ' has-keybinds' : ''}`}>
             <img
               src={assetUrl('ui/victory-emblem.webp')}
