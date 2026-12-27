@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
-import type { AudioSettings } from '../game/audioSettings';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
@@ -12,10 +11,8 @@ import { createGameState, hudForState, stageForState } from '../game/simulation'
 import { GameRuntime } from '../game/runtime';
 import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
-import { AudioSettingsPanel } from './AudioSettingsPanel';
+import { SettingsButton } from './SettingsButton';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
-import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
-import { KeybindingsPanel } from './KeybindingsPanel';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './DifficultyUnlockOverlay';
@@ -58,16 +55,13 @@ interface BattleScreenProps {
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
-  audioSettings: AudioSettings;
-  onChangeAudio: (next: AudioSettings) => void;
+  /** The app-wide settings dialog is open on top of this battle. */
+  settingsOpen: boolean;
+  onOpenSettings: (tab?: 'audio' | 'graphics' | 'controls') => void;
   graphicsSettings: GraphicsSettings;
-  onChangeGraphics: (next: GraphicsSettings) => void;
   keybindings: Keybindings;
-  onChangeKeybindings: (next: Keybindings) => void;
   touchOverlay: TouchOverlayMode;
-  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
   showTouchKeyHints: boolean;
-  onChangeShowTouchKeyHints: (next: boolean) => void;
   touchLayout: TouchLayoutConfig;
   touchLayoutVersion?: number;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
@@ -116,16 +110,12 @@ export function BattleScreen({
   assets,
   audio,
   muted,
-  audioSettings,
-  onChangeAudio,
+  settingsOpen,
+  onOpenSettings,
   graphicsSettings,
-  onChangeGraphics,
   keybindings,
-  onChangeKeybindings,
   touchOverlay,
-  onChangeTouchOverlay,
   showTouchKeyHints,
-  onChangeShowTouchKeyHints,
   touchLayout,
   touchLayoutVersion = 0,
   onChangeTouchLayout,
@@ -147,7 +137,6 @@ export function BattleScreen({
   const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(() => initialSnapshot(char, mode, difficulty, initialChapter));
   const [paused, setPaused] = useState(false);
-  const [pausePanel, setPausePanel] = useState<'none' | 'audio' | 'graphics' | 'controls'>('none');
   const [fps, setFps] = useState<number | null>(null);
   const [frameCost, setFrameCost] = useState<{ simMs: number; drawMs: number } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
@@ -405,10 +394,6 @@ export function BattleScreen({
       setFrameCost(null);
     }
   }, [graphicsSettings]);
-
-  useEffect(() => {
-    if (!userPaused) setPausePanel('none');
-  }, [userPaused]);
 
   const lastBossMusicRef = useRef<string>('off');
 
@@ -974,9 +959,20 @@ export function BattleScreen({
             )}
           </div>
         )}
-        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!userPaused || !!result}>
+        <SettingsButton
+          variant="battle"
+          /* Present once the fight is live and on the victory/defeat report
+             (players often want the audio tab after a run); parked during the
+             stage-loading splash, while paused, and under the dialog itself. */
+          hidden={settingsOpen || userPaused || pendingStage !== null}
+          onClick={() => {
+            runtimeRef.current?.setPaused(true);
+            onOpenSettings('audio');
+          }}
+        />
+        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!userPaused || !!result || settingsOpen}>
           {userPaused && !result && <TitleBackdropParticles mode={graphicsSettings.ambientParticles} />}
-          <div className={`overlay-card pause-editorial-card${pausePanel !== 'none' ? ' has-keybinds' : ''}`}>
+          <div className="overlay-card pause-editorial-card">
             <img
               src={assetUrl('ui/victory-emblem.webp')}
               alt=""
@@ -1004,52 +1000,14 @@ export function BattleScreen({
               </span>
             </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
-            {showLayoutHint && pausePanel === 'none' && (
+            {showLayoutHint && (
               <button
                 type="button"
                 className="pause-layout-hint"
-                onClick={() => setPausePanel('controls')}
+                onClick={() => onOpenSettings('controls')}
               >
-                Layout awkward? Tap Controls → ✦ Move / Resize to rearrange the buttons.
+                Layout awkward? Open Settings → Controls → ✦ Move / Resize to rearrange the buttons.
               </button>
-            )}
-            {pausePanel === 'audio' && (
-              <div className="pause-keybinds-wrap">
-                <AudioSettingsPanel
-                  settings={audioSettings}
-                  onChange={onChangeAudio}
-                  onPreviewSfx={(kind) => audio.previewSfx(kind)}
-                  compact
-                />
-              </div>
-            )}
-            {pausePanel === 'graphics' && (
-              <div className="pause-keybinds-wrap">
-                <GraphicsSettingsPanel
-                  settings={graphicsSettings}
-                  onChange={onChangeGraphics}
-                  compact
-                />
-              </div>
-            )}
-            {pausePanel === 'controls' && (
-              <div className="pause-keybinds-wrap">
-                <KeybindingsPanel
-                  keybindings={keybindings}
-                  onChange={onChangeKeybindings}
-                  touchOverlay={touchOverlay}
-                  onChangeTouchOverlay={onChangeTouchOverlay}
-                  showTouchKeyHints={showTouchKeyHints}
-                  onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-            onEditTouchLayout={() => {
-              // Ensure gameplay is strictly paused before exposing the layout editor
-              runtimeRef.current?.setPaused(true);
-              onEditTouchLayout();
-            }}
-                  onListeningChange={(listening) => runtimeRef.current?.setListeningForKeybind(listening)}
-                  compact
-                />
-              </div>
             )}
             <div className="pause-editorial-actions">
               <button id="resumeBtn" className="pause-cta" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>
@@ -1057,36 +1015,18 @@ export function BattleScreen({
               </button>
               <div className="pause-editorial-links">
                 <button
-                  id="pauseAudioBtn"
-                  className={`pause-link${pausePanel === 'audio' ? ' is-active' : ''}`}
+                  id="pauseSettingsBtn"
+                  className="pause-link is-accent"
                   type="button"
                   data-sfx="toggle"
-                  onClick={() => setPausePanel((p) => (p === 'audio' ? 'none' : 'audio'))}
+                  onClick={() => onOpenSettings('audio')}
                 >
-                  {pausePanel === 'audio' ? 'Hide Audio' : 'Audio'}
-                </button>
-                <button
-                  id="pauseGraphicsBtn"
-                  className={`pause-link${pausePanel === 'graphics' ? ' is-active' : ''}`}
-                  type="button"
-                  data-sfx="toggle"
-                  onClick={() => setPausePanel((p) => (p === 'graphics' ? 'none' : 'graphics'))}
-                >
-                  {pausePanel === 'graphics' ? 'Hide Graphics' : 'Graphics'}
-                </button>
-                <button
-                  id="pauseControlsBtn"
-                  className={`pause-link${pausePanel === 'controls' ? ' is-active' : ''}`}
-                  type="button"
-                  data-sfx="toggle"
-                  onClick={() => setPausePanel((p) => (p === 'controls' ? 'none' : 'controls'))}
-                >
-                  {pausePanel === 'controls' ? 'Hide Controls' : 'Controls'}
+                  Settings
                 </button>
                 {touchMode && (
                   <button
                     id="pauseMoveResizeBtn"
-                    className="pause-link is-accent"
+                    className="pause-link"
                     type="button"
                     data-sfx="toggle"
                     onClick={() => {
@@ -1098,18 +1038,6 @@ export function BattleScreen({
                     ✦ Move / Resize
                   </button>
                 )}
-                <button
-                  id="pauseTouchToggleBtn"
-                  className={`pause-link${touchOverlay === 'on' ? ' is-active' : ''}`}
-                  type="button"
-                  data-sfx="toggle"
-                  onClick={() => {
-                    const next = touchOverlay === 'auto' ? 'on' : touchOverlay === 'on' ? 'off' : 'auto';
-                    onChangeTouchOverlay(next);
-                  }}
-                >
-                  {`Touch: ${touchOverlay === 'on' ? 'On' : touchOverlay === 'off' ? 'Off' : 'Auto'}`}
-                </button>
                 <button
                   id="pauseMenuBtn"
                   className="pause-link is-quiet"

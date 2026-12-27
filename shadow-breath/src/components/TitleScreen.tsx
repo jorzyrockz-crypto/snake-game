@@ -1,18 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import type { MusicScene } from '../dungeonMusic';
+import { useEffect, useState } from 'react';
 import { assetUrl, type DownloadProgress } from '../game/assets';
-import type { AudioSettings } from '../game/audioSettings';
-import type { TouchOverlayMode } from '../game/controls';
-import type { GraphicsSettings } from '../game/graphicsSettings';
-import type { Keybindings } from '../game/keybindings';
 import { GAME_UPDATES } from '../game/updates';
 import type { SaveData } from '../game/types';
-import { AudioSettingsPanel } from './AudioSettingsPanel';
-import { GraphicsSettingsPanel } from './GraphicsSettingsPanel';
-import { KeybindingsPanel } from './KeybindingsPanel';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
-import { clearGameCaches, formatCacheBytes, getGameCacheSizeBytes, supportsGameCache } from '../swRegister';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -25,15 +16,6 @@ interface TitleScreenProps {
   onContinue: () => void;
   onSurvival: () => void;
   onToggleMute: () => void;
-  onChangeAudio: (next: AudioSettings) => void;
-  onChangeGraphics: (next: GraphicsSettings) => void;
-  onPreviewSfx: (kind: 'click' | 'slash') => void;
-  activePreviewScene: MusicScene | null;
-  onPreviewScene: (scene: MusicScene | null) => void;
-  onChangeKeybindings: (next: Keybindings) => void;
-  onChangeTouchOverlay: (next: TouchOverlayMode) => void;
-  onChangeShowTouchKeyHints: (next: boolean) => void;
-  onEditTouchLayout: () => void;
   onCredits: () => void;
 }
 
@@ -54,24 +36,11 @@ export function TitleScreen({
   onContinue,
   onSurvival,
   onToggleMute,
-  onChangeAudio,
-  onChangeGraphics,
-  onPreviewSfx,
-  activePreviewScene,
-  onPreviewScene,
-  onChangeKeybindings,
-  onChangeTouchOverlay,
-  onChangeShowTouchKeyHints,
-  onEditTouchLayout,
   onCredits,
 }: TitleScreenProps) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'audio' | 'graphics' | 'controls'>('audio');
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updatesHidden, setUpdatesHidden] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
-  const [cacheBytes, setCacheBytes] = useState<number | null>(null);
-  const [clearingCache, setClearingCache] = useState(false);
   const latestUpdate = GAME_UPDATES[0];
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
   const artPct = artProgress && artProgress.total > 0
@@ -90,33 +59,14 @@ export function TitleScreen({
   // Close Settings / Updates modal cleanly on in-app edge swipe or Android Back
   useEffect(() => {
     const onInAppBack = (event: Event) => {
-      if (settingsOpen) {
-        event.preventDefault();
-        setSettingsOpen(false);
-      } else if (updatesOpen) {
+      if (updatesOpen) {
         event.preventDefault();
         setUpdatesOpen(false);
       }
     };
     window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
-  }, [settingsOpen, updatesOpen]);
-
-  useEffect(() => {
-    if (!settingsOpen || !supportsGameCache()) return;
-    let active = true;
-    void getGameCacheSizeBytes().then((bytes) => {
-      if (active) setCacheBytes(bytes);
-    });
-    return () => { active = false; };
-  }, [settingsOpen]);
-
-  const handleClearCache = async () => {
-    setClearingCache(true);
-    await clearGameCaches();
-    setCacheBytes(0);
-    setClearingCache(false);
-  };
+  }, [updatesOpen]);
 
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
@@ -200,7 +150,6 @@ export function TitleScreen({
             >
               UPDATES
             </button>
-            <button onClick={() => setSettingsOpen(true)}>SETTINGS</button>
             <button onClick={onCredits}>CREDITS</button>
             <button data-sfx="custom" onClick={onToggleMute}>{save.muted ? 'SOUND OFF' : 'SOUND ON'}</button>
           </div>
@@ -250,133 +199,6 @@ export function TitleScreen({
 
             <p className="settings-foot-note">
               Compiled automatically from recent Shadow Breath milestones.
-            </p>
-          </section>
-        </div>
-      )}
-      {settingsOpen && !loading && (
-        <div
-          className="title-modal-backdrop"
-          role="presentation"
-          onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}
-        >
-          <section
-            className="title-modal title-modal-editorial"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Settings"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="settings-header">
-              <div>
-                <div className="settings-kicker">Game Options</div>
-                <h2>Settings</h2>
-              </div>
-              <button
-                className="settings-done-link"
-                type="button"
-                data-sfx="toggle"
-                onClick={() => { onPreviewScene(null); setSettingsOpen(false); }}
-              >
-                Done
-              </button>
-            </header>
-
-            <nav className="settings-tabs" role="tablist" aria-label="Settings sections">
-              <button
-                type="button"
-                role="tab"
-                data-sfx="toggle"
-                aria-selected={settingsTab === 'audio'}
-                className={`settings-tab${settingsTab === 'audio' ? ' active' : ''}`}
-                style={{ '--tab-accent': '#8de7ff' } as CSSProperties}
-                onClick={() => setSettingsTab('audio')}
-              >
-                Audio
-              </button>
-              <button
-                type="button"
-                role="tab"
-                data-sfx="toggle"
-                aria-selected={settingsTab === 'graphics'}
-                className={`settings-tab${settingsTab === 'graphics' ? ' active' : ''}`}
-                style={{ '--tab-accent': '#c4b5fd' } as CSSProperties}
-                onClick={() => setSettingsTab('graphics')}
-              >
-                Graphics
-              </button>
-              <button
-                type="button"
-                role="tab"
-                data-sfx="toggle"
-                aria-selected={settingsTab === 'controls'}
-                className={`settings-tab${settingsTab === 'controls' ? ' active' : ''}`}
-                style={{ '--tab-accent': '#fde68a' } as CSSProperties}
-                onClick={() => setSettingsTab('controls')}
-              >
-                Controls
-              </button>
-            </nav>
-
-            <div className="settings-body" key={settingsTab}>
-              {settingsTab === 'audio' ? (
-                <AudioSettingsPanel
-                  settings={save.audio}
-                  onChange={onChangeAudio}
-                  onPreviewSfx={onPreviewSfx}
-                  activePreviewScene={activePreviewScene}
-                  onPreviewScene={onPreviewScene}
-                  showTrackPreview
-                />
-              ) : settingsTab === 'graphics' ? (
-                <GraphicsSettingsPanel
-                  settings={save.graphics}
-                  onChange={onChangeGraphics}
-                />
-              ) : (
-                <KeybindingsPanel
-                  keybindings={save.keybindings}
-                  onChange={onChangeKeybindings}
-                  touchOverlay={save.touchOverlay}
-                  onChangeTouchOverlay={onChangeTouchOverlay}
-                  showTouchKeyHints={save.showTouchKeyHints}
-                  onChangeShowTouchKeyHints={onChangeShowTouchKeyHints}
-                  onEditTouchLayout={() => {
-                    setSettingsOpen(false);
-                    onEditTouchLayout();
-                  }}
-                />
-              )}
-            </div>
-
-            <p className="settings-foot-note">
-              Audio, graphics, touch layout, and keybindings save automatically on this device.
-              {supportsGameCache() && (
-                <>
-                  {' · '}
-                  <span>
-                    {cacheBytes !== null ? `Offline cache: ${formatCacheBytes(cacheBytes)}` : 'Offline cache active'}
-                  </span>
-                  {' · '}
-                  <button
-                    type="button"
-                    disabled={clearingCache}
-                    onClick={() => { void handleClearCache(); }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      color: '#fde68a',
-                      font: 'inherit',
-                      textDecoration: 'underline',
-                      cursor: clearingCache ? 'default' : 'pointer',
-                      opacity: clearingCache ? 0.6 : 0.9,
-                    }}
-                  >
-                    {clearingCache ? 'Clearing…' : 'Clear cache'}
-                  </button>
-                </>
-              )}
             </p>
           </section>
         </div>

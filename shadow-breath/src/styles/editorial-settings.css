@@ -1446,3 +1446,79 @@
     padding: 3px 0;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Shared settings entry point (one gear, every screen)
+   Rendered by App for the shell and by BattleScreen during a fight, so the
+   control is identical everywhere it appears.
+--------------------------------------------------------------------------- */
+.settings-gear {
+  position: fixed;
+  z-index: 90;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(212, 168, 87, 0.45);
+  border-radius: 999px;
+  background: rgba(6, 11, 20, 0.74);
+  color: #e8f2fa;
+  cursor: pointer;
+  /* No backdrop blur: in battle this sits over the animating canvas. */
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(246, 213, 138, 0.22);
+  transition: border-color 0.18s, background 0.18s, transform 0.18s;
+  touch-action: manipulation;
+}
+
+.settings-gear svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.settings-gear:hover,
+.settings-gear:focus-visible {
+  border-color: rgba(246, 213, 138, 0.85);
+  background: rgba(12, 20, 34, 0.92);
+}
+
+.settings-gear:active {
+  transform: scale(0.94);
+}
+
+/* In battle: sit just under the HUD rail so it can never overlap the pause
+   button, score box or objective pill. */
+.settings-gear-battle {
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px);
+}
+
+@media (max-width: 800px) {
+  .settings-gear {
+    width: 40px;
+    height: 40px;
+  }
+
+  .settings-gear svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .settings-gear-battle {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px);
+  }
+}
+
+/* Title screen prints a topline (AN ORIGINAL ACTION RPG / WISTERIA FRONTIER)
+   across the very top; drop the gear below it. */
+#app.app-screen-title .settings-gear {
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 34px);
+}
+
+/* One dialog on top of everything: results (z 80) and the battle HUD included. */
+.settings-overlay-backdrop.settings-overlay-backdrop {
+  z-index: 95;
+}

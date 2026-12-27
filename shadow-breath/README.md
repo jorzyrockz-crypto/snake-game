@@ -193,6 +193,7 @@ Demon atlases are mapped as follows: `demon` and `fast` use the forest sheet, `a
 ## Architecture
 
 - `src/App.tsx` — screen shell, local save/settings, asset loading.
+- `src/components/SettingsOverlay.tsx` / `SettingsButton.tsx` — the single settings surface: App renders one overlay + gear, BattleScreen renders the same gear next to the pause menu, so Audio/Graphics/Controls are reachable from every screen (title, menu, credits, in battle, on results).
 - `src/components/` — menu, character cards, HUD, battle screen, touch controls.
 - `src/game/config.ts` — character, enemy, atlas, and mode balance data.
 - `src/game/simulation.ts` — deterministic combat/progression model.
