@@ -388,6 +388,9 @@ export interface PlayerState {
   hexSpeedTimer: number;
   /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */
   webSnareTimer?: number;
+  /** Dojo PvP prep: Hex stacks a Vexa clone has banked on the player (shown above the hero). */
+  cloneHexStacks?: number;
+  cloneHexTimer?: number;
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;

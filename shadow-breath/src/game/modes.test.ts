@@ -338,16 +338,31 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const { st } = ultCase('lumi', (s) => s.player.x + 300, 1.6);
       expect(st.effects.some((e) => e.kind === 'celestialSoulWeaver' && e.hostile)).toBeDefined();
     }
+    // A Vexa clone's bolts brand the PLAYER visibly: stacks mirror onto the hero.
+    {
+      const st = createGameState('zeko', 'training', 'normal', false, 1);
+      dojoClearArena(st);
+      dojoSummonHero(st, 'vexa');
+      const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
+      clone.x = st.player.x + 300; clone.lane = st.player.lane;
+      clone.cloneSkillCds = { shadowBlink: 99, crescentSweep: 99, hallOfMirrors: 99 };
+      clone.cloneUltCd = 99;
+      step(st, 2.4);
+      expect(st.player.cloneHexStacks ?? 0).toBeGreaterThanOrEqual(1);
+      expect(clone.cloneHexStacks ?? 0).toBeGreaterThanOrEqual(1);
+    }
     // Vexa Phantom Eclipse spends banked Hex stacks (+30% each): 26 x 1.9 = 49.
     {
       const { st, clone, hp } = ultCase('vexa', (s) => s.player.x + 300, 0.2);
       clone.cloneHexStacks = 3;
+      st.player.cloneHexStacks = 3;
       clone.cloneUltCd = 0;
       st.player.hp = hp; // fresh target so the post-hit i-frames don't swallow the recast
       st.player.inv = 0;
       step(st, 0.05);
       expect(st.player.hp).toBe(hp - 49);
       expect(clone.cloneHexStacks).toBe(0);
+      expect(st.player.cloneHexStacks ?? 0).toBe(0); // brand spent with the detonation
     }
     // Hana Thousand-Petal Eclipse (94) + self-heal.
     {

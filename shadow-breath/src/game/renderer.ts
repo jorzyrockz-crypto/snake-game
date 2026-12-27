@@ -3871,6 +3871,54 @@ function drawArachnidPhaseAura(ctx: CanvasRenderingContext2D, size: number, elap
 }
 
 /** Faint sticky silk strands clinging to the hunter's boots while snared by Shadow-Silk. */
+/**
+ * Dojo PvP prep: the Hex a Vexa clone has banked on the PLAYER, drawn as violet
+ * diamond pips above the hero's head (mirroring Lumi's flower marker on demons)
+ * so the Phantom Eclipse setup is readable — 3 lit pips means full detonation.
+ */
+function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const stacks = state.player.cloneHexStacks ?? 0;
+  if (stacks <= 0) return;
+  const player = state.player;
+  const x = player.x;
+  const y = groundY(player.lane) - player.jump - 132;
+  const maxed = stacks >= 3;
+  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 10 : 6)) * (maxed ? 0.22 : 0.12);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(pulse, pulse);
+  ctx.strokeStyle = '#c084fc';
+  ctx.shadowColor = '#a855f7';
+  ctx.shadowBlur = maxed ? 14 : 9;
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 3; i += 1) {
+    const lit = i < stacks;
+    const px = (i - 1) * 15;
+    ctx.fillStyle = lit ? '#c084fc' : 'rgba(192,132,252,.16)';
+    ctx.beginPath();
+    ctx.moveTo(px, -6);
+    ctx.lineTo(px + 5, 0);
+    ctx.lineTo(px, 6);
+    ctx.lineTo(px - 5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (maxed) {
+    ctx.globalAlpha = 0.4 + 0.25 * Math.sin(state.elapsed * 10);
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.shadowBlur = 0;
+  ctx.font = 'bold 10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e9d5ff';
+  ctx.fillText('HEXED', 0, 20);
+  ctx.restore();
+}
+
 function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): void {
   if ((state.player.webSnareTimer ?? 0) <= 0) return;
   const x = state.player.x;
@@ -5226,6 +5274,7 @@ export function drawGame(
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);
+    drawPlayerCloneHex(ctx, state);
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
     drawHexMarks(ctx, state);

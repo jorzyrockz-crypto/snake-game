@@ -1843,6 +1843,9 @@ function addCloneHexStacks(state: GameState, ownerId?: number): void {
   if (!owner) return;
   owner.cloneHexStacks = Math.min(VEXA_HEX.maxStacks, (owner.cloneHexStacks ?? 0) + 1);
   owner.cloneHexTimer = VEXA_HEX.duration;
+  // Mirror onto the player so the brand they are fighting is visible on their hero.
+  state.player.cloneHexStacks = owner.cloneHexStacks;
+  state.player.cloneHexTimer = owner.cloneHexTimer;
 }
 
 function updateSkills(state: GameState, dt: number): void {
@@ -5755,6 +5758,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
+  if ((player.cloneHexTimer ?? 0) > 0) {
+    player.cloneHexTimer = Math.max(0, player.cloneHexTimer! - dt);
+    if (player.cloneHexTimer <= 0) player.cloneHexStacks = 0;
+  }
   player.laneCd = Math.max(0, player.laneCd - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -6054,6 +6061,8 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         const stacks = enemy.cloneHexStacks ?? 0;
         enemy.cloneHexStacks = 0;
         enemy.cloneHexTimer = 0;
+        player.cloneHexStacks = Math.max(0, (player.cloneHexStacks ?? 0) - stacks);
+        if (player.cloneHexStacks <= 0) player.cloneHexTimer = 0;
         addSkillEffect(state, 'phantomEclipse', enemy.x, enemy.lane, facing, 1.2, 0, true, [], PHANTOM_ECLIPSE.damage, undefined, undefined, true, enemy.id);
         hurt(Math.round(PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * stacks)));
         burst(state, enemy.x, groundY(enemy.lane) - 65, '#c084fc', 30, 240);
