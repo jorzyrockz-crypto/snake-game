@@ -991,9 +991,17 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     win.dojoCountdown = 0; win.dojoIntro = 0;
     win.player.attack = { time: 0.05, duration: 0.3, hitAt: 0.1, combo: 1, hit: true, kind: 'light' };
     const renClone = win.enemies.find((e) => e.heroId === 'ren')!;
+    damageEnemy(win, renClone, 50, 1); // a damage float-text goes up...
+    const floatFx = win.texts.find((t) => t.text === '-50')!;
     damageEnemy(win, renClone, renClone.hp + 999, 1);
     expect(win.dojoDuelResult).toBe('win');
-    for (let i = 0; i < 40; i++) updateGame(win, 0.05, IDLE);
+    for (let i = 0; i < 6; i++) updateGame(win, 0.05, IDLE); // ride out the KO hit-stop
+    const fxMidLife = floatFx.life;
+    for (let i = 0; i < 10; i++) updateGame(win, 0.05, IDLE);
+    // ...and effects keep playing at full speed behind the overlay
+    // (10 ticks × step of life burned), not the old slow drift (~0.12s).
+    expect(fxMidLife - floatFx.life).toBeGreaterThan(0.3);
+    for (let i = 0; i < 24; i++) updateGame(win, 0.05, IDLE);
     expect(win.player.attack).toBeNull();
 
     // Player falls with the clone mid-windup: the windup plays into recover.

@@ -7378,12 +7378,12 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
 
-  // Duel decided (YOU WIN / YOU LOSE): the fight stops — lingering effects
-  // drift, the winner's final swing plays out into idle, and the camera
-  // settles until the player rematches (summon a hero), clears the arena,
-  // or swaps hero.
+  // Duel decided (YOU WIN / YOU LOSE): the fight stops — but the winner's
+  // skills and lingering effects keep playing at full speed, their final
+  // swing settles into idle, and the camera settles until the player
+  // rematches (summon a hero), clears the arena, or swaps hero.
   if (state.dojoDuelResult) {
-    updateEffects(state, step * 0.35);
+    updateEffects(state, step);
     updateCamera(state, step);
     // The winner keeps moving: their last swing/windup plays out (visual
     // only — no hits land) and settles into the clock-driven idle loop

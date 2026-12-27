@@ -910,7 +910,7 @@ export function BattleScreen({
           >
             <div className="dojo-duel-result" style={{ textAlign: 'center', maxWidth: 'min(420px, 86vw)' }}>
               <img
-                src={assetUrl(snapshot.dojoDuelResult === 'win' ? 'duel-win.webp' : 'duel-lose.webp')}
+                src={assetUrl(snapshot.dojoDuelResult === 'win' ? 'duel-win-alpha.webp' : 'duel-lose-alpha.webp')}
                 alt=""
                 draggable={false}
                 style={{

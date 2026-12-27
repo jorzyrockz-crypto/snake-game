@@ -1,5 +1,5 @@
 {
-  "version": "222c50d5b779",
+  "version": "02469d29181f",
   "totalFiles": 202,
   "totalBytes": 229960123,
   "assets": {
@@ -61,8 +61,8 @@
     "./resources/demon-5-teal-reaper-atlas.webp": "28353e81a5c1",
     "./resources/demon-6-fire-armored-atlas.webp": "2624b1819fc5",
     "./resources/demon-overlord-atlas.webp": "5ac2942a7df6",
-    "./resources/duel-lose.webp": "25bad0d900d8",
-    "./resources/duel-win.webp": "c39f90839b0b",
+    "./resources/duel-lose-alpha.webp": "25bad0d900d8",
+    "./resources/duel-win-alpha.webp": "c39f90839b0b",
     "./resources/forest-demon-atlas.webp": "dab6b111b02a",
     "./resources/forest-stage.webp": "0c29d1677d56",
     "./resources/fortress-bg.webp": "7ecaec2c21dc",

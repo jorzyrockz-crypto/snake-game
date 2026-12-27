@@ -311,8 +311,8 @@ export class AssetLibrary {
     }
     addHomeKey(register('titleSplash', 'splash-screen.webp', 1920, 1080));
     // Dojo duel YOU WIN / YOU LOSE overlay emblems (generated art, 768px).
-    addHomeKey(register('duelWinArt', 'duel-win.webp', 768, 768));
-    addHomeKey(register('duelLoseArt', 'duel-lose.webp', 768, 768));
+    addHomeKey(register('duelWinArt', 'duel-win-alpha.webp', 768, 768));
+    addHomeKey(register('duelLoseArt', 'duel-lose-alpha.webp', 768, 768));
   }
 
   /** Report boot progress (loaded, total) as critical assets settle on the loading screen. */

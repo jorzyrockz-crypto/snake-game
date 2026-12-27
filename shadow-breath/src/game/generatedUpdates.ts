@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#387680b",
+    "version": "#796a3d3",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo duel polish: canvas-end staging, clean…",
+    "title": "Dojo duel staging moved to the full…",
     "highlights": [
+      "Dojo duel staging moved to the full roamable world-bounds extremes",
       "Dojo duel polish: canvas-end staging, clean stage before the pan, winner keeps animating, transparent emblems, duel stats",
       "Dojo duel intro: camera pan player to enemy and back, fighters pinned to screen edges, card closes at count-in",
-      "Dojo: summoning a new duel resets the player skill countdowns",
-      "Dojo duels end properly: generated YOU WIN / YOU LOSE overlays, fight stops on death"
+      "Dojo: summoning a new duel resets the player skill countdowns"
     ]
   },
   {
