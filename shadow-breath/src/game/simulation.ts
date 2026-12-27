@@ -5552,6 +5552,35 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   state.player.queuedSkill = null;
   state.player.queuedUlt = false;
   state.player.dash = 0;
+  // Fresh duel, fresh buttons: every skill countdown resets so the new
+  // fight starts with the full kit ready (dash / heavy / arrow / lane
+  // included), and transient combat state — self buffs, slows, and any
+  // clone marks left by the previous bout — clears with it.
+  for (const skill of Object.keys(SKILL_DEFINITIONS) as SkillId[]) setSkillCooldown(state, skill, 0);
+  state.player.dashCd = 0;
+  state.player.heavyCd = 0;
+  state.player.arrowCd = 0;
+  state.player.laneCd = 0;
+  state.player.guardTimer = 0;
+  state.player.aegisShield = 0;
+  state.player.aegisTimer = 0;
+  state.player.wardTimer = 0;
+  state.player.critBonusTimer = 0;
+  state.player.hexSpeedTimer = 0;
+  state.player.webSnareTimer = 0;
+  state.player.momentum = 0;
+  state.player.momentumTimer = 0;
+  state.player.cloneHexStacks = 0;
+  state.player.cloneHexTimer = 0;
+  state.player.cloneIgniteStacks = 0;
+  state.player.cloneIgniteTimer = 0;
+  state.player.cloneIgniteTickAcc = 0;
+  state.player.cloneStaticStacks = 0;
+  state.player.cloneStaticTimer = 0;
+  state.player.cloneThreadStacks = 0;
+  state.player.cloneThreadTimer = 0;
+  state.player.cloneEarthMarkTimer = 0;
+  state.player.cloneStunTimer = 0;
   state.player.jump = 0;
   state.player.jumpVy = 0;
   if (state.pet) {

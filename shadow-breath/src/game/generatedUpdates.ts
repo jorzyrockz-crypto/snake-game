@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6f1f3e4",
+    "version": "#e381854",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Dojo duel staging at the actual screen…",
+    "title": "Dojo duels end properly: generated YOU WIN…",
     "highlights": [
+      "Dojo duels end properly: generated YOU WIN / YOU LOSE overlays, fight stops on death",
       "Dojo duel staging at the actual screen edges (as far apart as the view allows)",
       "Dojo card expands to 4 columns (348px): fills rows, pickers go 4-across",
-      "Dojo HUD: pin score box to column 3; park Dojo card below measured hero plate",
-      "Loading screen tracks background battle-art download before Home lifts"
+      "Dojo HUD: pin score box to column 3; park Dojo card below measured hero plate"
     ]
   },
   {

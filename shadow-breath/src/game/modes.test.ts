@@ -14,6 +14,7 @@ import {
   hurtLantern,
   hudForState,
   hurtPlayer,
+  skillCooldown,
   spawnEnemy,
   startAttack,
   startSkill,
@@ -874,5 +875,27 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     hurtPlayer(st, 99999);
     expect(st.dojoDuelResult).toBeUndefined();
     expect(st.player.hp).toBe(st.player.maxHp);
+  });
+
+  it('Summoning a new duel resets the player skill countdowns', () => {
+    const st = createGameState('yuki', 'training', 'normal', false, 1);
+    dojoClearArena(st);
+    dojoSummonHero(st, 'ren');
+    st.dojoCountdown = 0;
+    // Burn the kit mid-duel: every countdown wound up, marks banked.
+    st.player.dashCd = 3;
+    st.player.heavyCd = 1;
+    st.player.frostCrescentCd = 5;
+    st.player.glacialSpireCd = 8;
+    st.player.blizzardTempestCd = 12;
+    st.player.cloneIgniteStacks = 2;
+    st.player.cloneStunTimer = 1;
+    // Start another fight: the full kit comes back ready.
+    dojoSummonHero(st, 'lumi');
+    for (const skill of HERO_SKILL_IDS.yuki) expect(skillCooldown(st, skill)).toBe(0);
+    expect(st.player.dashCd).toBe(0);
+    expect(st.player.heavyCd).toBe(0);
+    expect(st.player.cloneIgniteStacks).toBe(0);
+    expect(st.player.cloneStunTimer).toBe(0);
   });
 });
