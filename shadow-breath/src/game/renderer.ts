@@ -84,8 +84,12 @@ import {
   KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   ARACHNID_BOSS_ATLASES,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_PROJECTILE_ATLASES,
   ARACHNID_BOSS_SIZE,
   ARACHNID_BOSS_SKILLS,
+  KUROKAGE_BOSS_SIZE,
+  KUROKAGE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
@@ -117,6 +121,7 @@ import type {
   DragonOniBossAttackKind,
   BossAttackKind,
   SamuraiBossAttackKind,
+  KurokageBossAttackKind,
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
@@ -1180,7 +1185,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
@@ -3335,6 +3341,74 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
   ctx.restore();
 }
 
+
+/** Kurokage telegraphs: gold-seal ground markers for each of his seven skills. */
+function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  ctx.save();
+  const groundMarker = (x: number, lane: number, radius: number): void => {
+    const y = groundY(lane);
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.fillStyle = 'rgba(251,191,36,.14)';
+    ctx.fill();
+  };
+
+  if (attack.kind === 'twinFlameEdict') {
+    // Two flame orbs: mark the target lane and an adjacent lane.
+    groundMarker(attack.targetX, attack.targetLane, 60);
+    groundMarker(attack.targetX, (attack.targetLane + 1) % 3, 60);
+  } else if (attack.kind === 'tempestEclipse') {
+    // Sweeping shockwaves across all lanes.
+    for (let lane = 0; lane < 3; lane += 1) {
+      groundMarker(enemy.x, lane, 90);
+    }
+  } else if (attack.kind === 'mirageSilkSnare') {
+    // Silk webs on the player's lane and flanks.
+    groundMarker(attack.targetX - 160, attack.targetLane, 60);
+    groundMarker(attack.targetX, attack.targetLane, 60);
+    groundMarker(attack.targetX + 160, attack.targetLane, 60);
+  } else if (attack.kind === 'severingIaido') {
+    // Blink target: a dashed line to where Kurokage will appear.
+    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, groundY(enemy.lane) - 200);
+    ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    groundMarker(attack.targetX, attack.targetLane, 90);
+  } else if (attack.kind === 'sovereignsDecree') {
+    // Barrier aura around Kurokage.
+    groundMarker(enemy.x, enemy.lane, 130);
+  } else if (attack.kind === 'judgmentSixSeals') {
+    // Arena-wide beam: mark all lanes, with the safe lane fainter.
+    const safeLane = Math.floor(elapsed) % 3;
+    for (let lane = 0; lane < 3; lane += 1) {
+      ctx.globalAlpha = (0.2 + progress * 0.3) * (lane === safeLane ? 0.4 : 1);
+      ctx.strokeStyle = lane === safeLane ? '#86efac' : '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(GAME_WIDTH / 2, groundY(lane), 130, 32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (attack.kind === 'calamityConvergence') {
+    // Three-beat gauntlet: mark the three beat lanes sequentially.
+    for (let i = 0; i < 3; i += 1) {
+      groundMarker(attack.targetX, i, 100);
+    }
+  }
+  ctx.restore();
+}
+
 function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
@@ -3342,6 +3416,7 @@ function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameStat
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
     if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
+    if (enemy.bossId === 'kurokage') { drawKurokageTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'arachnid') { drawArachnidTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId !== 'samurai') return;
     const progress = clamp(attack.time / attack.windup, 0, 1);
@@ -3970,15 +4045,278 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
   });
 }
 
+
+/** Kurokage procedural attack VFX (no dedicated VFX sheets — effects are drawn
+ *  directly on canvas). Covers the seven skills: twin-flame orbs, tempest
+ *  shockwaves, silk webs, iaido slashes, the decree barrier aura, the six-seal
+ *  beam, and the calamity convergence bursts. */
+function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const phase3 = (enemy.kurokagePhase ?? 1) === 3;
+
+    // S2: Twin-Flame Edict — travelling flame orbs (drawn from enemyProjectiles).
+    // (The projectiles themselves are drawn by the standard projectile renderer.)
+
+    // S3: Tempest Eclipse — sweeping shockwave arcs on each lane.
+    if (attack.kind === 'tempestEclipse' && active >= 0.2) {
+      ctx.save();
+      const waveColors = ['#f97316', '#fbbf24', '#f43f5e'];
+      for (let lane = 0; lane < 3; lane += 1) {
+        const hy = groundY(lane);
+        const t = clamp((active - 0.2) / 0.7, 0, 1);
+        ctx.globalAlpha = 0.6 * (1 - t);
+        ctx.strokeStyle = waveColors[lane];
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(enemy.x, hy, 90 + t * 60, 30, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // S4: Mirage Silk Snare — web strands at the drop points.
+    if (attack.kind === 'mirageSilkSnare' && active >= 0.15) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i += 1) {
+        const wx = attack.targetX + i * 160;
+        const wy = groundY(attack.targetLane) - 30;
+        for (let s = 0; s < 5; s += 1) {
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + (s - 2) * 18, wy + 30);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // S1: Severing Iaido — slash arc bursts at each beat.
+    if (attack.kind === 'severingIaido' && active >= 0) {
+      ctx.save();
+      const beatIdx = Math.floor(active / 0.25);
+      if (beatIdx < 3 && active < beatIdx * 0.25 + 0.2) {
+        ctx.globalAlpha = 0.8 * (1 - (active - beatIdx * 0.25) / 0.2);
+        ctx.strokeStyle = phase3 ? '#fbbf24' : '#f43f5e';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        const sx = enemy.x + attack.facing * 50;
+        const sy = ground - 70;
+        ctx.arc(sx, sy, 60, attack.facing > 0 ? -Math.PI / 3 : Math.PI - Math.PI / 3, attack.facing > 0 ? Math.PI / 3 : Math.PI + Math.PI / 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // S5: Sovereign's Decree — gold barrier aura around Kurokage.
+    if (attack.kind === 'sovereignsDecree' && active >= 0) {
+      ctx.save();
+      const pulse = 0.5 + Math.sin(state.elapsed * 6) * 0.2;
+      ctx.globalAlpha = 0.35 * pulse;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 60, 120, 80, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.15 * pulse;
+      ctx.fillStyle = 'rgba(251,191,36,.15)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // S6: Judgment of the Six Seals — vertical celestial blade beams.
+    if (attack.kind === 'judgmentSixSeals' && active >= 0.4) {
+      ctx.save();
+      const safeLane = Math.floor(state.elapsed) % 3;
+      const beamColors = ['#f97316', '#fbbf24', '#f43f5e'];
+      for (let lane = 0; lane < 3; lane += 1) {
+        if (lane === safeLane) continue;
+        const hy = groundY(lane);
+        const t = clamp((active - 0.4) / 0.8, 0, 1);
+        ctx.globalAlpha = 0.7 * (1 - t * 0.5);
+        ctx.fillStyle = beamColors[lane];
+        ctx.fillRect(40, hy - 200, GAME_WIDTH - 80, 8);
+        ctx.globalAlpha = 0.3 * (1 - t * 0.5);
+        ctx.fillRect(40, hy - 200, GAME_WIDTH - 80, 40);
+      }
+      ctx.restore();
+    }
+
+    // S7: Calamity Convergence — three-colored burst rings per beat.
+    if (attack.kind === 'calamityConvergence' && active >= 0.3) {
+      ctx.save();
+      const beatTime = [0.5, 1.5, 2.5];
+      const beatColors = ['#f97316', '#a78bfa', '#f43f5e'];
+      for (let i = 0; i < beatTime.length; i += 1) {
+        const beatActive = active - beatTime[i];
+        if (beatActive >= 0 && beatActive < 0.5) {
+          const t = beatActive / 0.5;
+          ctx.globalAlpha = 0.7 * (1 - t);
+          ctx.strokeStyle = beatColors[i];
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.ellipse(attack.targetX, groundY(i), 110 + t * 40, 35, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Phase 3 shatter transition: expanding wing-halo ring.
+    if ((enemy.bossTransition ?? 0) > 0 && (enemy.kurokagePhase ?? 1) === 3) {
+      ctx.save();
+      const t = 1 - (enemy.bossTransition ?? 0) / 2.5;
+      ctx.globalAlpha = 0.5 * (1 - t);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 60, 140 + t * 100, 90 + t * 60, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Exhausted kneel: dim aura + kneel indicator.
+    if ((enemy.exhaustTimer ?? 0) > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.3 + Math.sin(state.elapsed * 8) * 0.1;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 30, 80, 50, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+/**
+ * Kurokage's skill VFX sheets (S1–S7), played over the procedural telegraphs.
+ * Each sheet is a 4×4 additive black-BG grid (16 frames) authored per the
+ * handoff §4 timing: F1–F4/F5 telegraph → F5–F11/F12 active → F12–F16/F13–F16
+ * dissipation. The frame index maps the attack's windup→active→fade window
+ * onto the sheet's 16 frames. When the art is not yet loaded, drawBossAtlasFrame
+ * returns early and the procedural VFX in drawKurokageAttackEffects serves as
+ * the fallback.
+ */
+function drawKurokageAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind: attack.kind, additive: true });
+
+    // Frame mapping: windup covers F1–F4 (frames 0–3), active covers F5–F11
+    // (frames 4–10), dissipation covers F12–F16 (frames 11–15).
+    const frame = active < 0
+      ? Math.floor(clamp(attack.time / Math.max(attack.windup, 0.001), 0, 0.999) * 4)
+      : 4 + Math.floor(clamp(active / Math.max(attack.duration - attack.windup, 0.001), 0, 0.999) * 12);
+    const telegraph = active < 0;
+
+    if (attack.kind === 'severingIaido') {
+      // S1: hilt glint → rift slash → gold snap. Anchored at the slash point.
+      place({
+        x: enemy.x + attack.facing * 50,
+        y: ground - 60,
+        size: 480,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        facing: attack.facing,
+        anchor: 0.72,
+      });
+    } else if (attack.kind === 'twinFlameEdict') {
+      // S2: magma crack → volcanic geyser → embers. Anchored at Kurokage's
+      // front, covering the twin-flame launch point.
+      place({
+        x: enemy.x + attack.facing * 40,
+        y: ground,
+        size: 520,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        facing: attack.facing,
+        anchor: 0.85,
+      });
+    } else if (attack.kind === 'tempestEclipse') {
+      // S3: floor seal → sky lightning → static fade. Arena-wide, anchored
+      // at Kurokage's position covering all lanes.
+      place({
+        x: enemy.x,
+        y: ground,
+        size: 720,
+        frame,
+        opacity: telegraph ? 0.45 : 0.9,
+        anchor: 0.92,
+      });
+    } else if (attack.kind === 'mirageSilkSnare') {
+      // S4: cyan wisps → slashes + web root → petals. Anchored at the snare
+      // drop point on the target lane.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 560,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        anchor: 0.8,
+      });
+    } else if (attack.kind === 'sovereignsDecree') {
+      // S5: hex shield → counter shockwave → rune shards. Anchored at
+      // Kurokage's position, the barrier surrounds him.
+      place({
+        x: enemy.x,
+        y: ground - 60,
+        size: 460,
+        frame,
+        opacity: telegraph ? 0.55 : 0.95,
+        anchor: 0.7,
+      });
+    } else if (attack.kind === 'judgmentSixSeals') {
+      // S6: prismatic seal circle → obsidian-gold blade beam → kanji sparks.
+      // Arena-wide celestial beam, anchored at screen centre on the target lane.
+      place({
+        x: GAME_WIDTH / 2,
+        y: groundY(attack.targetLane),
+        size: 820,
+        frame,
+        opacity: telegraph ? 0.5 : 0.95,
+        anchor: 0.95,
+        heightScale: 0.7,
+      });
+    } else if (attack.kind === 'calamityConvergence') {
+      // S7: eclipse charge → dual-blade X-detonation → exhausted kneel.
+      // Anchored at the convergence point on the target lane.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 760,
+        frame,
+        opacity: telegraph ? 0.5 : 0.96,
+        anchor: 0.9,
+      });
+    }
+  });
+}
+
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune' || enemy.bossId === 'arachnid') && enemy.bossAttack);
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune' || enemy.bossId === 'arachnid' || enemy.bossId === 'kurokage') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
   const isAsura = boss.bossId === 'inferno';
   const isDragonOni = boss.bossId === 'dragononi';
   const isDemonGod = boss.bossId === 'demongod';
   const isKitsune = boss.bossId === 'kitsune';
   const isArachnid = boss.bossId === 'arachnid';
-  const name = isArachnid
+  const isKurokage = boss.bossId === 'kurokage';
+  const name = isKurokage
+    ? KUROKAGE_BOSS_SKILLS[boss.bossAttack.kind as KurokageBossAttackKind].name
+    : isArachnid
     ? ARACHNID_BOSS_SKILLS[boss.bossAttack.kind as ArachnidBossAttackKind].name
     : isKitsune
     ? KITSUNE_BOSS_SKILLS[boss.bossAttack.kind as KitsuneBossAttackKind].name
@@ -3997,6 +4335,7 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
   if (isDemonGod) ctx.fillStyle = boss.bossPhase === 2 ? '#fecdd3' : '#ffe4e6';
   if (isKitsune) ctx.fillStyle = boss.bossPhase === 2 ? '#bae6fd' : '#e0f2fe';
   if (isArachnid) ctx.fillStyle = boss.bossPhase === 2 ? '#f5d0fe' : '#e879f9';
+  if (isKurokage) ctx.fillStyle = (boss.kurokagePhase ?? 1) === 3 ? '#fde68a' : boss.bossPhase === 2 ? '#fcd34d' : '#fbbf24';
   ctx.fillText(name.toUpperCase(), GAME_WIDTH / 2, 126);
   const hints: Partial<Record<BossAttackKind, string>> = {
     corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
@@ -4480,7 +4819,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const x = enemy.x;
   let airHeight = enemy.bossAttack?.airHeight ?? 0;
   // The Demon God hovers regally whenever he is not mid-attack.
-  if (enemy.kind === 'boss' && enemy.bossId === 'demongod' && !enemy.bossAttack && enemy.freeze <= 0) {
+  if (enemy.kind === 'boss' && (enemy.bossId === 'demongod' || enemy.bossId === 'kurokage') && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 16 + Math.sin(state.elapsed * 2.2) * 7;
   }
   // Kitsune glides on spirit mist whenever she is not mid-attack.
@@ -4501,7 +4840,17 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       : minionCfg
         ? MINION_ATLASES[minionCfg.id]
         : DEMON_ATLASES[config.atlas];
-  const size = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // Kurokage dual-sheet: in Phase 3 (Awakened Form), swap the body sheet to
+  // the phase3 atlas. The phase3 sheet shares the same 4×4 frame contract
+  // (dimensions/rowMap), so only the asset key differs — every downstream
+  // drawImage (frame/row/cellSize) carries over unchanged.
+  let bodyAtlas = atlas;
+  if (boss && enemy.bossId === 'kurokage' && enemy.kurokagePhase === 3 && atlas.phase3) {
+    bodyAtlas = { ...atlas, asset: atlas.phase3.asset, file: atlas.phase3.file };
+  }
+  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : boss && enemy.bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // Abyss Mode minified waves shrink their lord without touching the sprite sheet.
+  const size = baseSize * (enemy.renderScale ?? 1);
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -4594,7 +4943,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 2; }
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
-  const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height);
 
   ctx.save();
   ctx.translate(x, y);
@@ -4656,6 +5005,24 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       size,
       size,
     );
+    // Calamity Echo aura: a faint colored glow + outline so players immediately
+    // recognize minified bosses summoned by Kurokage.
+    if (enemy.calamityEcho && enemy.echoColor) {
+      ctx.save();
+      const echoPulse = 0.5 + Math.sin(state.elapsed * 4 + enemy.id) * 0.2;
+      ctx.globalAlpha = 0.35 * echoPulse;
+      ctx.strokeStyle = enemy.echoColor;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = enemy.echoColor;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(0, seat + size * 0.4, size * 0.42, size * 0.18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.18 * echoPulse;
+      ctx.fillStyle = enemy.echoColor;
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   } else if (boss && enemy.bossId === 'kitsune') {
     drawKitsuneFallback(ctx, size, facing, state.elapsed, (enemy.bossPhase ?? 1) === 2, enemy.flash > 0);
@@ -5847,7 +6214,7 @@ function drawSpiritLantern(ctx: CanvasRenderingContext2D, state: GameState): voi
   ctx.restore();
 }
 
-function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState): void {
+function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   // Subtle cast telegraph ring on winding-up ranged minions
   for (const enemy of state.enemies) {
     if (enemy.dead || enemy.state !== 'windup' || !enemy.minionId) continue;
@@ -5930,6 +6297,116 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState): 
       ctx.lineTo(-dir * p.radius * 0.85, -p.radius * 0.58);
       ctx.lineTo(-dir * p.radius * 0.4, 0);
       ctx.lineTo(-dir * p.radius * 0.85, p.radius * 0.58);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.style === 'crescent') {
+      // P1 Crimson-Gold Crescent Wave: atlas flight-loop frames while flying,
+      // impact-burst frames near end-of-life. Falls back to procedural crescent.
+      const crescentAtlas = KUROKAGE_PROJECTILE_ATLASES.crescent;
+      const crescentImg = usableImage(assets.get(crescentAtlas.asset), crescentAtlas.width, crescentAtlas.height);
+      if (crescentImg) {
+        const frameIdx = (p.life / p.maxLife) < 0.25
+          ? 8 + Math.floor(((1 - p.life / p.maxLife) * 8))
+          : Math.floor((state.elapsed * 10 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const sourceX = (fr % 4) * 512;
+        const sourceY = Math.floor(fr / 4) * 512;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.scale(dir, 1);
+        ctx.drawImage(crescentImg, sourceX, sourceY, 512, 512, -72, -72, 144, 144);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.rotate(dir * 0.1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.25, -Math.PI * 0.42, Math.PI * 0.42, false);
+      ctx.arc(0, 0, p.radius * 0.55, Math.PI * 0.42, -Math.PI * 0.42, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.75, -Math.PI * 0.35, Math.PI * 0.35, false);
+      ctx.arc(0, 0, p.radius * 0.3, Math.PI * 0.35, -Math.PI * 0.35, true);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.style === 'magatama') {
+      // P2 Six-Seal Magatama Orb: atlas flight-loop frames while flying.
+      const magatamaAtlas = KUROKAGE_PROJECTILE_ATLASES.magatama;
+      const magatamaImg = usableImage(assets.get(magatamaAtlas.asset), magatamaAtlas.width, magatamaAtlas.height);
+      if (magatamaImg) {
+        const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const sourceX = (fr % 4) * 512;
+        const sourceY = Math.floor(fr / 4) * 512;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.drawImage(magatamaImg, sourceX, sourceY, 512, 512, -56, -56, 112, 112);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.rotate(state.elapsed * 3 + p.id);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.arc(dir * p.radius * 0.3, 0, p.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      // Seal glyph line.
+      ctx.strokeStyle = p.coreColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-p.radius * 0.5, -p.radius * 0.3);
+      ctx.lineTo(p.radius * 0.5, p.radius * 0.3);
+      ctx.stroke();
+    } else if (p.style === 'counterLance') {
+      // P3 Sovereign's Counter Lance: atlas flight-loop frames while flying.
+      const lanceAtlas = KUROKAGE_PROJECTILE_ATLASES.counterLance;
+      const lanceImg = usableImage(assets.get(lanceAtlas.asset), lanceAtlas.width, lanceAtlas.height);
+      if (lanceImg) {
+        const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const sourceX = (fr % 4) * 512;
+        const sourceY = Math.floor(fr / 4) * 512;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.scale(dir, 1);
+        ctx.drawImage(lanceImg, sourceX, sourceY, 512, 512, -90, -30, 180, 60);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(dir * p.radius * 2.0, 0);
+      ctx.lineTo(-dir * p.radius * 0.6, -p.radius * 0.45);
+      ctx.lineTo(-dir * p.radius * 0.3, 0);
+      ctx.lineTo(-dir * p.radius * 0.6, p.radius * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.moveTo(dir * p.radius * 1.4, 0);
+      ctx.lineTo(-dir * p.radius * 0.3, -p.radius * 0.2);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-dir * p.radius * 0.3, p.radius * 0.2);
       ctx.closePath();
       ctx.fill();
     } else {
@@ -6070,6 +6547,8 @@ export function drawGame(
     drawDemonGodAttackAtlasEffects(ctx, state, assets);
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
+    drawKurokageAttackAtlasEffects(ctx, state, assets);
+    drawKurokageAttackEffects(ctx, state);
     drawStormSplash(ctx, state, assets);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
@@ -6081,7 +6560,7 @@ export function drawGame(
     });
     drawMinionVfxBursts(ctx, state, assets);
     drawSpiritLantern(ctx, state);
-    drawEnemyProjectiles(ctx, state);
+    drawEnemyProjectiles(ctx, state, assets);
     drawSkillEffects(ctx, state, assets);
     drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);

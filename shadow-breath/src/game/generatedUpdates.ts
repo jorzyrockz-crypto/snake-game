@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6814d7e",
+    "version": "#6a6bc18",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Boss Rush enters like Survival: the rail is…",
+    "title": "Drop the unused Survival copy alias",
     "highlights": [
+      "Drop the unused Survival copy alias",
       "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
       "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating",
-      "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale",
-      "Boss Rush selection: the entry boss stands where the hunter's figure was"
+      "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale"
     ]
   },
   {

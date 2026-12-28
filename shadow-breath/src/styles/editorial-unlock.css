@@ -35,6 +35,30 @@
   --unlock-veil-edge: rgba(5, 3, 7, 0.97);
 }
 
+.dunlock-overlay.is-abyss {
+  --unlock-accent: #fbbf24;
+  --unlock-bright: #fde68a;
+  --unlock-deep: #7c2d12;
+  --unlock-rgb: 251, 191, 36;
+  --unlock-veil-glow: rgba(124, 45, 18, 0.42);
+  --unlock-veil-edge: rgba(3, 6, 12, 0.97);
+}
+
+.dunlock-overlay.is-abyss .dunlock-backdrop-art {
+  filter: blur(22px) saturate(0.5) brightness(0.28) hue-rotate(-8deg);
+}
+
+.dunlock-overlay.is-abyss .dunlock-veil {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 34%, var(--unlock-veil-glow), transparent 64%),
+    radial-gradient(ellipse 48% 40% at 50% 96%, rgba(124, 45, 18, 0.28), transparent 62%),
+    linear-gradient(180deg, rgba(3, 6, 12, 0.8) 0%, rgba(3, 6, 12, 0.91) 52%, var(--unlock-veil-edge) 100%);
+}
+
+.dunlock-overlay.is-abyss .dunlock-particles {
+  filter: hue-rotate(-12deg) saturate(1.25);
+}
+
 .dunlock-backdrop-art {
   position: fixed;
   inset: -4%;

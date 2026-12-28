@@ -5,7 +5,7 @@ import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { ABYSS_WAVE_COUNT, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
@@ -16,6 +16,7 @@ import { DesktopCanvasHUD } from './DesktopCanvasHUD';
 import { MobileHUD } from './MobileHUD';
 import { TouchControls } from './TouchControls';
 import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './DifficultyUnlockOverlay';
+import { AbyssUnlockOverlay } from './AbyssUnlockOverlay';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
@@ -73,6 +74,7 @@ interface BattleScreenProps {
   onRunEnd: (result: RunResult) => void;
   onStoryChapterClear?: (difficulty: DifficultyId, chapter: number, stars: number) => DifficultyId | null;
   onEnterUnlockedDifficulty?: (difficulty: UnlockableDifficulty) => void;
+  onEnterAbyss?: () => void;
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
 }
 
@@ -137,6 +139,7 @@ export function BattleScreen({
   onRunEnd,
   onStoryChapterClear,
   onEnterUnlockedDifficulty,
+  onEnterAbyss,
   onBossMusicChange,
 }: BattleScreenProps) {
   const shellRef = useRef<HTMLDivElement>(null);
@@ -157,6 +160,10 @@ export function BattleScreen({
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
   const [unlockOverlayDismissed, setUnlockOverlayDismissed] = useState(false);
+  // Abyss unlocks simultaneously with Hell — its overlay shows after the Hell one is dismissed.
+  const [abyssOverlayVisible, setAbyssOverlayVisible] = useState(false);
+  const [abyssOverlayDismissed, setAbyssOverlayDismissed] = useState(false);
+  const abyssQueuedRef = useRef(false);
   const [toast, setToast] = useState('');
   // Dojo toggle buttons read runtime state during render, but onHud suppresses
   // re-renders outside stage transitions — bump this on dojo clicks so the
@@ -492,6 +499,9 @@ export function BattleScreen({
     setUnlockedDifficulty(null);
     setUnlockOverlayVisible(false);
     setUnlockOverlayDismissed(false);
+    setAbyssOverlayVisible(false);
+    setAbyssOverlayDismissed(false);
+    abyssQueuedRef.current = false;
   }, [char, mode, difficulty, initialChapter]);
 
   // Delay the celebration overlay briefly so the 3rd victory star stamps in cleanly first.
@@ -506,6 +516,31 @@ export function BattleScreen({
     const timer = window.setTimeout(() => setUnlockOverlayVisible(true), reduced ? 0 : 1550);
     return () => window.clearTimeout(timer);
   }, [unlockedDifficulty, unlockOverlayDismissed]);
+
+  // When Hell unlocks, Abyss unlocks simultaneously. Queue the Abyss overlay
+  // to appear once the Hell overlay is dismissed (or entered).
+  useEffect(() => {
+    if (unlockedDifficulty === 'hell') {
+      abyssQueuedRef.current = true;
+    }
+  }, [unlockedDifficulty]);
+
+  useEffect(() => {
+    if (!abyssQueuedRef.current || abyssOverlayDismissed) {
+      setAbyssOverlayVisible(false);
+      return;
+    }
+    // Only show after the Hell overlay has been dismissed or entered.
+    if (!unlockOverlayDismissed) {
+      setAbyssOverlayVisible(false);
+      return;
+    }
+    const reduced = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => setAbyssOverlayVisible(true), reduced ? 0 : 700);
+    return () => window.clearTimeout(timer);
+  }, [abyssQueuedRef, abyssOverlayDismissed, unlockOverlayDismissed]);
 
   // Record Story chapter star rating as soon as a chapter is cleared (mid-campaign
   // or final Victory) and capture any newly unlocked harder difficulty.
@@ -546,6 +581,9 @@ export function BattleScreen({
     setUnlockOverlayVisible(false);
     setUnlockOverlayDismissed(false);
     setUnlockedDifficulty(null);
+    setAbyssOverlayVisible(false);
+    setAbyssOverlayDismissed(false);
+    abyssQueuedRef.current = false;
     const runtime = runtimeRef.current;
     runtime?.restartStage();
     if (runtime) {
@@ -663,6 +701,31 @@ export function BattleScreen({
             }}
           >
             ⚔ Boss Rush · {snapshot.stage} / {STORY_CHAPTERS}
+          </div>
+        )}
+        {mode === 'abyss' && !paused && !result && (
+          <div
+            aria-label="Abyss progress"
+            style={{
+              position: 'absolute',
+              top: 'max(10px, env(safe-area-inset-top))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 28,
+              pointerEvents: 'none',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'rgba(30, 12, 48, 0.82)',
+              border: '1px solid rgba(192, 132, 252, 0.6)',
+              color: '#e9d5ff',
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            ⛓ Abyss · Wave {snapshot.stage} / {ABYSS_WAVE_COUNT}
           </div>
         )}
         {mode === 'lanternDefense' && !paused && !result && runtimeRef.current?.state.lanternHp !== undefined && (
@@ -1056,7 +1119,9 @@ export function BattleScreen({
                       ? `Lantern Defense · Wave ${snapshot.stage}`
                       : mode === 'training'
                         ? 'Training Dojo · Sandbox'
-                        : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
+                        : mode === 'abyss'
+                          ? `Abyss · Wave ${snapshot.stage} / ${ABYSS_WAVE_COUNT}`
+                          : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
               </span>
             </div>
             <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
@@ -1120,7 +1185,7 @@ export function BattleScreen({
             victory={result.victory}
             finalVictory={
               result.victory &&
-              ((mode === 'story' && snapshot.stage >= STORY_CHAPTERS) || mode === 'bossRush')
+              ((mode === 'story' && snapshot.stage >= STORY_CHAPTERS) || mode === 'bossRush' || mode === 'abyss')
             }
             stats={result.stats}
             level={result.level}
@@ -1176,6 +1241,21 @@ export function BattleScreen({
               onEnterDifficulty={(tier) => {
                 if (isFullscreen) void toggleFullscreen();
                 if (onEnterUnlockedDifficulty) onEnterUnlockedDifficulty(tier);
+                else onExit();
+              }}
+            />
+          )}
+        {abyssOverlayVisible
+          && !abyssOverlayDismissed
+          && unlockOverlayDismissed && (
+            <AbyssUnlockOverlay
+              stage={snapshot.stage}
+              audio={audio}
+              ambientParticles={graphicsSettings.ambientParticles}
+              onDismiss={() => setAbyssOverlayDismissed(true)}
+              onEnterAbyss={() => {
+                if (isFullscreen) void toggleFullscreen();
+                if (onEnterAbyss) onEnterAbyss();
                 else onExit();
               }}
             />

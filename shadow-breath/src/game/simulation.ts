@@ -58,6 +58,15 @@ import {
   ARACHNID_WEB_SLOW,
   ARACHNID_WEB_SLOW_DURATION,
   ARACHNID_WAVE_SPEED,
+  KUROKAGE_BOSS_SKILLS,
+  KUROKAGE_BOSS_SIZE,
+  KUROKAGE_MINI_BOSSES,
+  KUROKAGE_STORY_HP,
+  KUROKAGE_SUMMON_WAVES,
+  ABYSS_WAVES,
+  ABYSS_WAVE_COUNT,
+  KUROKAGE_TITLE,
+  KUROKAGE_THREAT,
   DRAGON_ONI_BOSS_SKILLS,
   DRAGON_ONI_STORY_HP,
   SAMURAI_BOSS_SKILLS,
@@ -103,6 +112,7 @@ import type {
   BossAttackState,
   BossHazard,
   BossHazardKind,
+  BossId,
   CharacterId,
   DojoHeroDifficulty,
   DecoyState,
@@ -120,6 +130,8 @@ import type {
   ArachnidBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
+  KurokageBossAttackKind,
+  MiniBossId,
   SkillEffectKind,
   SkillEffect,
   RunStats,
@@ -217,23 +229,27 @@ export function createGameState(
     banner:
       mode === 'bossRush'
         ? `Boss Rush · ${startChapter} / ${STORY_CHAPTERS}`
-        : mode === 'lanternDefense'
-          ? 'Lantern Defense · Wave 1'
-          : mode === 'training'
-            ? 'Training Dojo'
-            : mode === 'story'
-              ? `Chapter ${startChapter}`
-              : `Wave ${startWave}`,
+        : mode === 'abyss'
+          ? `Abyss · Wave 1 / ${ABYSS_WAVE_COUNT}`
+          : mode === 'lanternDefense'
+            ? 'Lantern Defense · Wave 1'
+            : mode === 'training'
+              ? 'Training Dojo'
+              : mode === 'story'
+                ? `Chapter ${startChapter}`
+                : `Wave ${startWave}`,
     bannerSub:
       mode === 'bossRush'
         ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} bosses ahead.`
-        : mode === 'lanternDefense'
-          ? 'Protect the Spirit Lantern from both flanks!'
-          : mode === 'training'
-            ? 'Infinite HP · Test skills, combos & touch layout.'
-            : mode === 'story'
-              ? `${stageContentFor(startChapter).name} · Survive the hunt.`
-              : `${survivalArenaNameFor(startWave)} · How long can you hold the line?`,
+        : mode === 'abyss'
+          ? 'Six minified lords as waves · then Sovereign Kurokage awaits.'
+          : mode === 'lanternDefense'
+            ? 'Protect the Spirit Lantern from both flanks!'
+            : mode === 'training'
+              ? 'Infinite HP · Test skills, combos & touch layout.'
+              : mode === 'story'
+                ? `${stageContentFor(startChapter).name} · Survive the hunt.`
+                : `${survivalArenaNameFor(startWave)} · How long can you hold the line?`,
     bannerTime: 2.2,
     over: false,
     paused: false,
@@ -820,6 +836,15 @@ function pushMinionVfx(
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
+  // Kurokage's Calamity Echoes dissolve in an elemental burst — no boss death
+  // scene, no bossDefeated flag (they are minions, not the stage boss).
+  if (enemy.calamityEcho) {
+    const color = enemy.echoColor ?? '#fbbf24';
+    burst(state, enemy.x, groundY(enemy.lane) - 50, color, 28, 220);
+    state.shake = Math.max(state.shake, 8);
+    floatText(state, enemy.x, groundY(enemy.lane) - 90, 'ECHO SEALRED', color);
+    return;
+  }
   // Dojo duel decided: dropping the summoned hero wins the bout (KO beat).
   if (enemy.heroId && state.mode === 'training' && !state.dojoDuelResult) {
     state.dojoDuelResult = 'win';
@@ -837,10 +862,12 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
       : bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE
       : bossId === 'kitsune' ? KITSUNE_BOSS_SIZE
       : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
+      : bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE
       : ENEMIES.boss.size;
     const rawFacing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
     const facing: 1 | -1 = rawFacing < 0 ? -1 : 1;
     const deathSpec = BOSS_DEATH_SPRITES[bossId];
+    // One source of truth for how a boss is named in its death scene (`config`).
     const bossNames = BOSS_NAMES;
     // Freeze the player safely and sweep away stray minions so the boss death
     // scene plays cleanly without unfair hits or clutter.
@@ -905,6 +932,34 @@ export function damageEnemy(
 ): void {
   if (enemy.dead || isArachnidSubmerged(enemy)) return;
   if (state.dojoDuelResult) return; // duel decided: skills play out visually only
+  // Kurokage S5 Sovereign's Decree (Phase 3 only): the counter barrier reflects
+  // the player's landed damage back at them as a Sovereign's Counter Lance
+  // instead of taking it. Negates the hit and answers with a reflected burst.
+  // In Phases 1–2 the barrier is a plain defense — it blocks but does not reflect.
+  if (isKurokageBoss(enemy) && enemy.decreeActive && kurokagePhase(enemy) === 3 && amount > 0) {
+    // P3 Sovereign's Counter Lance: a high-velocity piercing spear fired back
+    // at the hunter along the hit's inbound direction.
+    burst(state, enemy.x, groundY(enemy.lane) - 70, '#fbbf24', 18, 220);
+    const lanceFacing = state.player.x < enemy.x ? -1 : 1;
+    state.enemyProjectiles = state.enemyProjectiles ?? [];
+    state.enemyProjectiles.push({
+      id: state.nextEnemyId,
+      x: enemy.x + lanceFacing * 30,
+      lane: enemy.lane,
+      vx: lanceFacing * 560,
+      damage: Math.round(amount * 0.6),
+      radius: 14,
+      color: '#fbbf24',
+      coreColor: '#fef3c7',
+      style: 'counterLance',
+      life: 2.0,
+      maxLife: 2.0,
+      minionId: 'ashigaruBrute',
+    });
+    floatText(state, enemy.x, groundY(enemy.lane) - 150, 'COUNTER LANCE!', '#fbbf24');
+    state.shake = Math.max(state.shake, 10);
+    return;
+  }
   // PvP v3 clone defenses: Theo's Seismic Counter brace negates the next hit
   // and answers with a slam; his Earth-Spirit Aegis drinks damage like the
   // player's own shield pool.
@@ -984,7 +1039,7 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); }
+  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy); }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -4617,6 +4672,666 @@ function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number)
   }
 }
 
+// ----- Boss 7: Sovereign Kurokage, The Six-Seal Demon Lord (Abyss Mode / bossId 'kurokage') -----
+// Kurokage fights in three phases keyed to his HP. Phases 1–2 use the Sealed
+// Form (obsidian ō-yoroi, six magatama seal orbs, the Kuro-Maru nodachi);
+// Phase 3 awakens the demon-horn, wing-halo, dual-blade form after a 2.5s
+// invincible shatter transition. Seven skills (S1–S7) span the phases; P2
+// summons Imperial Seal-Guard minions, P3 is a pure duel.
+// Phase 1 kit: disciplined iaido (S1) + counter barrier (S5) — clean telegraphs.
+const KUROKAGE_PHASE_ONE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'sovereignsDecree'];
+// Phase 2 kit: adds the dual-boss echoes (S2–S4) and S6 judgment.
+const KUROKAGE_PHASE_TWO_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals'];
+// Phase 3 kit: full arsenal + exclusive S7 calamity convergence.
+const KUROKAGE_PHASE_THREE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals', 'calamityConvergence'];
+
+/** HP threshold (as a fraction of maxHp) at which Kurokage enters Phase 2. */
+const KUROKAGE_PHASE_TWO_THRESHOLD = 0.66;
+/** HP threshold (as a fraction of maxHp) at which Kurokage shatters into Phase 3. */
+const KUROKAGE_PHASE_THREE_THRESHOLD = 0.30;
+/** Duration of the Phase 3 shatter transition (Kurokage is invincible). */
+const KUROKAGE_SHATTER_DURATION = 2.5;
+/** Duration of the exhausted-knee punish window after Calamity Convergence. */
+const KUROKAGE_EXHAUST_DURATION = 2.5;
+/** Maximum active Calamity Echoes before a new summon wave is suppressed. */
+const KUROKAGE_ECHO_CAP = 2;
+/** Track which summon waves have already fired (persisted on the enemy). */
+const KUROKAGE_WAVE_FLAGS = ['waveA', 'waveB', 'waveC'] as const;
+type KurokageWaveFlag = (typeof KUROKAGE_WAVE_FLAGS)[number];
+
+function isKurokageBoss(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.bossId === 'kurokage';
+}
+
+function kurokagePhase(enemy: EnemyStateData): 1 | 2 | 3 {
+  return enemy.kurokagePhase ?? 1;
+}
+
+function checkKurokagePhase(state: GameState, enemy: EnemyStateData): void {
+  if (!isKurokageBoss(enemy) || enemy.dead) return;
+  const phase = kurokagePhase(enemy);
+  const hpFrac = enemy.hp / enemy.maxHp;
+  if (phase === 1 && hpFrac <= KUROKAGE_PHASE_TWO_THRESHOLD) {
+    enemy.kurokagePhase = 2;
+    enemy.bossTransition = 1.4;
+    enemy.bossAttack = undefined;
+    enemy.decreeActive = false;
+    enemy.decreeTimer = 0;
+    enemy.state = 'recover';
+    enemy.timer = 1.4;
+    state.bossHazards = [];
+    state.banner = 'Seal-Bound Ascension';
+    state.bannerSub = 'Kurokage · the six seals harden';
+    state.bannerTime = 2.2;
+    state.shake = 20;
+    burst(state, enemy.x, groundY(enemy.lane) - 90, '#fbbf24', 36, 230);
+    floatText(state, enemy.x, groundY(enemy.lane) - 195, 'SEAL-BOUND ASCENSION', '#fde68a');
+  } else if (phase === 2 && hpFrac <= KUROKAGE_PHASE_THREE_THRESHOLD) {
+    enemy.kurokagePhase = 3;
+    enemy.bossTransition = KUROKAGE_SHATTER_DURATION;
+    enemy.bossAttack = undefined;
+    enemy.decreeActive = false;
+    enemy.decreeTimer = 0;
+    enemy.exhaustTimer = 0;
+    enemy.state = 'recover';
+    enemy.timer = KUROKAGE_SHATTER_DURATION;
+    enemy.freeze = 0; // shatter is not a freeze — Kurokage is invulnerable, not stunned
+    state.bossHazards = [];
+    state.banner = 'Six-Seal Shatter';
+    state.bannerSub = 'Kurokage · the seventh seal breaks';
+    state.bannerTime = 2.6;
+    state.shake = 28;
+    burst(state, enemy.x, groundY(enemy.lane) - 90, '#f43f5e', 48, 280);
+    floatText(state, enemy.x, groundY(enemy.lane) - 195, 'SIX-SEAL SHATTER', '#fda4af');
+  }
+}
+
+function nextKurokageKind(enemy: EnemyStateData, distance: number): KurokageBossAttackKind {
+  const phase = kurokagePhase(enemy);
+  const pool = phase === 1 ? KUROKAGE_PHASE_ONE_POOL
+    : phase === 2 ? KUROKAGE_PHASE_TWO_POOL
+    : KUROKAGE_PHASE_THREE_POOL;
+  // Phase 1: range bands — close = iaido blink-strike, far = decree barrier.
+  if (phase === 1) {
+    const band = distance < 320 ? 0 : 1;
+    let kind = pool[band];
+    if (kind === enemy.bossLastKind) kind = pool[(band + 1) % pool.length];
+    return kind;
+  }
+  // Phases 2–3: rotation with anti-repeat.
+  let kind = pool[(enemy.bossAttackIndex ?? 0) % pool.length];
+  if (kind === enemy.bossLastKind) kind = pool[((enemy.bossAttackIndex ?? 0) + 1) % pool.length];
+  return kind;
+}
+
+export function startKurokageBossAttack(
+  state: GameState,
+  enemy: EnemyStateData,
+  requested?: KurokageBossAttackKind,
+): boolean {
+  if (state.over || state.paused || !isKurokageBoss(enemy) || enemy.dead || enemy.bossAttack || (enemy.bossTransition ?? 0) > 0) return false;
+  // Exhausted kneel: Kurokage cannot act during the post-Calamity punish window.
+  if ((enemy.exhaustTimer ?? 0) > 0) return false;
+  const phase = kurokagePhase(enemy);
+  let kind = requested;
+  if (!kind) {
+    kind = nextKurokageKind(enemy, Math.abs(state.player.x - enemy.x));
+    enemy.bossAttackIndex = (enemy.bossAttackIndex ?? 0) + 1;
+  }
+  if (!kind) return false;
+  const definition = KUROKAGE_BOSS_SKILLS[kind];
+  if (definition.phase > phase) return false;
+  if (kind === 'calamityConvergence') {
+    if (enemy.bossUltimateUsed) return false;
+    enemy.bossUltimateUsed = true;
+  }
+  enemy.bossLastKind = kind;
+  enemy.bossAttack = {
+    kind,
+    time: 0,
+    duration: definition.duration,
+    windup: definition.windup,
+    facing: state.player.x < enemy.x ? -1 : 1,
+    targetX: state.player.x,
+    targetLane: state.player.lane,
+    startX: enemy.x,
+    startLane: enemy.lane,
+    hit: false,
+    pulse: 0,
+    step: 0,
+    airHeight: 0,
+  };
+  enemy.state = 'windup';
+  enemy.timer = definition.windup;
+  if (kind === 'sovereignsDecree') {
+    enemy.decreeActive = true;
+    enemy.decreeTimer = definition.duration;
+  }
+  if (kind === 'calamityConvergence') {
+    state.bossHazards = [];
+    state.banner = definition.name;
+    state.bannerSub = 'Survive the three beats · punish the kneel';
+    state.bannerTime = 2.6;
+    state.shake = 16;
+  }
+  if (kind === 'judgmentSixSeals') {
+    state.banner = definition.name;
+    state.bannerSub = 'Jump the celestial blade · find the safe lane';
+    state.bannerTime = 2.2;
+  }
+  return true;
+}
+
+/**
+ * Spawn a minified Calamity Echo of a source boss. The echo reuses the
+ * source boss's 4×4 atlas at a reduced render scale, carries a low HP pool,
+ * and gets a 0.5s elemental summon-ring telegraph on spawn.
+ */
+function spawnKurokageEcho(state: GameState, enemy: EnemyStateData, miniBossId: MiniBossId): void {
+  const spec = KUROKAGE_MINI_BOSSES[miniBossId];
+  const fromLeft = state.player.x > GAME_WIDTH / 2;
+  const spawnX = fromLeft ? randomBetween(-110, -25) : randomBetween(GAME_WIDTH + 25, GAME_WIDTH + 110);
+  // Spawn a boss-class enemy reusing the source boss's atlas.
+  const echo = spawnEnemy(state, { forceKind: 'armored', forceBoss: true, forceBossId: spec.bossId });
+  // Reposition the echo to the spawn point and mark it as a calamity echo.
+  echo.x = spawnX;
+  echo.lane = enemy.lane;
+  echo.kind = 'boss';
+  echo.bossId = spec.bossId;
+  echo.minionId = undefined;
+  echo.calamityEcho = true;
+  echo.miniBossId = miniBossId;
+  echo.echoColor = spec.color;
+  // Reduced HP pool (2–4 hunter hits) and render scale.
+  echo.hp = spec.hp;
+  echo.maxHp = spec.hp;
+  echo.renderScale = spec.scale;
+  // Simplified echo AI: slow, aggressive, no phase transitions.
+  echo.speed = 52;
+  echo.attackCd = randomBetween(0.8, 1.6);
+  echo.bossPhase = undefined;
+  echo.bossTransition = 0;
+  echo.bossAttack = undefined;
+  echo.bossUltimateUsed = true;
+  echo.state = 'chase';
+  // Elemental summon-ring telegraph burst.
+  burst(state, spawnX, groundY(echo.lane) - 50, spec.color, 22, 200);
+  state.bossHazards.push({
+    kind: 'groundShockwave',
+    x: spawnX,
+    lane: echo.lane,
+    time: 0,
+    delay: 0,
+    duration: 0.5,
+    radius: 70,
+    damage: 0,
+    hit: true,
+  });
+}
+
+function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: BossAttackState, dt: number): void {
+  attack.time += dt;
+  const active = attack.time - attack.windup;
+  const def = KUROKAGE_BOSS_SKILLS[attack.kind as KurokageBossAttackKind];
+
+  // ---- S2: Twin-Flame Edict (Oni + Asura) ----
+  // Two flame orbs lance toward the player's lane and an adjacent lane.
+  if (attack.kind === 'twinFlameEdict') {
+    if (!attack.hit && active >= 0) {
+      attack.hit = true;
+      attack.step = 1;
+      const lanes = [attack.targetLane, (attack.targetLane + 1) % 3];
+      for (let i = 0; i < 2; i += 1) {
+        const lane = lanes[i];
+        state.enemyProjectiles = state.enemyProjectiles ?? [];
+        state.enemyProjectiles.push({
+          id: state.nextEnemyId + i,
+          x: enemy.x + attack.facing * 40,
+          lane,
+          vx: attack.facing * 320,
+          damage: def.damage,
+          radius: 16,
+          color: '#f97316',
+          coreColor: '#fef3c7',
+          style: 'orb',
+          life: 3.0,
+          maxLife: 3.0,
+          minionId: 'ashigaruBrute', // echo projectile uses a clan minion id for rendering
+        });
+      }
+      burst(state, enemy.x + attack.facing * 40, groundY(enemy.lane) - 50, '#f97316', 14, 160);
+    }
+  }
+
+  // ---- S3: Tempest Eclipse (Dragon-Oni + Demon God) ----
+  // Sweeping ground shockwaves ripple across lanes during the active window.
+  if (attack.kind === 'tempestEclipse') {
+    if (!attack.hit && active >= 0.2) {
+      attack.hit = true;
+      attack.step = 1;
+      for (let lane = 0; lane < 3; lane += 1) {
+        state.bossHazards.push({
+          kind: 'groundShockwave',
+          x: enemy.x,
+          lane,
+          time: 0,
+          delay: lane * 0.18,
+          duration: 0.7,
+          radius: 90,
+          damage: def.damage,
+          hit: false,
+          facing: attack.facing,
+          sourceX: enemy.x,
+        });
+      }
+      state.shake = Math.max(state.shake, 12);
+    }
+  }
+
+  // ---- S4: Mirage Silk Snare (Kitsune + Arachnid) ----
+  // Silk webs drop on the player's lane and flanks — grounded hunters are snare-locked.
+  if (attack.kind === 'mirageSilkSnare') {
+    if (!attack.hit && active >= 0.15) {
+      attack.hit = true;
+      attack.step = 1;
+      const lanes = [attack.targetLane, (attack.targetLane + 1) % 3, (attack.targetLane + 2) % 3];
+      for (let i = 0; i < lanes.length; i += 1) {
+        state.bossHazards.push({
+          kind: 'shadowWeb',
+          x: attack.targetX + (i - 1) * 160,
+          lane: lanes[i],
+          time: 0,
+          delay: i * 0.12,
+          duration: 2.0,
+          radius: 60,
+          damage: 6,
+          hit: false,
+        });
+      }
+    }
+  }
+
+  // ---- S1: Severing Iaido (P1+; P3 = 3-hit blink chain) ----
+  // P1/P2: a single disciplined iaido slash. P3: blink to the player and
+  // unleash three rapid slashes (the Awakened Form's blink-step warp).
+  if (attack.kind === 'severingIaido') {
+    const isP3 = kurokagePhase(enemy) === 3;
+    if (!attack.hit && active >= 0) {
+      attack.hit = true;
+      attack.step = 1;
+      if (isP3) {
+        // Blink adjacent to the player.
+        enemy.x = clamp(attack.targetX - attack.facing * 70, 60, GAME_WIDTH - 60);
+        enemy.lane = attack.targetLane;
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#f43f5e', 24, 220);
+        state.shake = Math.max(state.shake, 10);
+      } else {
+        // P1/P2: a single forward slash — no blink.
+        burst(state, enemy.x + attack.facing * 50, groundY(enemy.lane) - 70, '#fbbf24', 12, 180);
+        state.shake = Math.max(state.shake, 6);
+      }
+      // P1 Crescent Wave: a crimson-gold crescent projectile lances toward
+      // the player's lane. P3 fires a stacked high/low double wave.
+      state.enemyProjectiles = state.enemyProjectiles ?? [];
+      if (isP3) {
+        // P3: stacked high/low double crescent wave — two waves, staggered lanes.
+        for (let wi = 0; wi < 2; wi += 1) {
+          const wlane = (attack.targetLane + wi) % 3;
+          state.enemyProjectiles.push({
+            id: state.nextEnemyId + wi,
+            x: enemy.x + attack.facing * 50,
+            lane: wlane,
+            vx: attack.facing * 360,
+            damage: Math.round(def.damage * 0.6),
+            radius: 18,
+            color: '#fbbf24',
+            coreColor: '#fde68a',
+            style: 'crescent',
+            life: 2.8,
+            maxLife: 2.8,
+            minionId: 'ashigaruBrute',
+          });
+        }
+      } else {
+        // P1/P2: single crescent wave toward the player's lane.
+        state.enemyProjectiles.push({
+          id: state.nextEnemyId,
+          x: enemy.x + attack.facing * 50,
+          lane: attack.targetLane,
+          vx: attack.facing * 340,
+          damage: Math.round(def.damage * 0.5),
+          radius: 16,
+          color: '#fbbf24',
+          coreColor: '#fde68a',
+          style: 'crescent',
+          life: 2.6,
+          maxLife: 2.6,
+          minionId: 'ashigaruBrute',
+        });
+      }
+    }
+    if (isP3) {
+      // Three slash beats at 0.25s / 0.5s / 0.75s into the active window.
+      const beatTimes = [0.25, 0.5, 0.75];
+      const beatIdx = Math.floor(active / 0.25);
+      if (attack.step <= beatTimes.length && active >= beatTimes[attack.step - 1] && active < beatTimes[attack.step - 1] + 0.15) {
+        attack.step = Math.max(attack.step, beatIdx + 1);
+        const inRange = Math.abs(state.player.x - enemy.x) < 110 && Math.abs(state.player.lane - enemy.lane) < 0.8;
+        if (inRange && state.player.inv <= 0) {
+          damagePlayerFromBoss(state, def.damage);
+        }
+        burst(state, enemy.x + attack.facing * 50, groundY(enemy.lane) - 70, '#fbbf24', 10, 180);
+        state.bossHazards.push({
+          kind: 'groundShockwave',
+          x: enemy.x + attack.facing * 50,
+          lane: enemy.lane,
+          time: 0,
+          delay: 0,
+          duration: 0.3,
+          radius: 70,
+          damage: 0,
+          hit: true,
+          facing: attack.facing,
+          sourceX: enemy.x,
+        });
+      }
+    } else {
+      // P1/P2: single slash hit at 0.3s into the active window.
+      if (attack.step === 1 && active >= 0.3 && active < 0.45) {
+        attack.step = 2;
+        const inRange = Math.abs(state.player.x - enemy.x) < 120 && Math.abs(state.player.lane - enemy.lane) < 0.8;
+        if (inRange && state.player.inv <= 0) {
+          damagePlayerFromBoss(state, def.damage);
+        }
+        state.bossHazards.push({
+          kind: 'groundShockwave',
+          x: enemy.x + attack.facing * 50,
+          lane: enemy.lane,
+          time: 0,
+          delay: 0,
+          duration: 0.3,
+          radius: 70,
+          damage: 0,
+          hit: true,
+          facing: attack.facing,
+          sourceX: enemy.x,
+        });
+      }
+    }
+  }
+
+  // ---- S5: Sovereign's Decree (P1+; P3 reflects) — counter barrier ----
+  // The barrier is up for the duration. P3 reflection (Sovereign's Counter
+  // Lance) is handled in damageEnemy — only fires in Phase 3.
+  // No projectiles spawn here — Kurokage stands tall behind the barrier.
+  if (attack.kind === 'sovereignsDecree') {
+    // Barrier pulses visibly; damage handled via decreeActive in damageEnemy.
+    if (active > 0 && Math.floor(active * 4) % 2 === 0 && Math.random() < 0.3) {
+      burst(state, enemy.x, groundY(enemy.lane) - 70, '#fbbf24', 4, 120);
+    }
+  }
+
+  // ---- S6: Judgment of the Six Seals (P2+) — arena-wide celestial blade beam ----
+  // A full-width celestial blade sweeps the arena; the player must be in a safe lane.
+  if (attack.kind === 'judgmentSixSeals') {
+    if (!attack.hit && active >= 0.4) {
+      attack.hit = true;
+      attack.step = 1;
+      // Six seal beams across all lanes — one safe lane rotates each cast.
+      const safeLane = Math.floor(state.elapsed) % 3;
+      for (let lane = 0; lane < 3; lane += 1) {
+        state.bossHazards.push({
+          kind: 'groundShockwave',
+          x: GAME_WIDTH / 2,
+          lane,
+          time: 0,
+          delay: lane === safeLane ? 0.6 : 0,
+          duration: 1.2,
+          radius: lane === safeLane ? 0 : 130,
+          damage: lane === safeLane ? 0 : def.damage,
+          hit: false,
+          facing: 1,
+          sourceX: GAME_WIDTH / 2,
+        });
+      }
+      state.shake = Math.max(state.shake, 18);
+      floatText(state, GAME_WIDTH / 2, groundY(1) - 180, `SAFE LANE ${safeLane + 1}`, '#fde68a');
+      // P2 Magatama Orbs: fanned six-seal orbs launched from the seal halo
+      // toward the player's lane and both flanks. Slow but homing.
+      state.enemyProjectiles = state.enemyProjectiles ?? [];
+      const fanLanes = [attack.targetLane, (attack.targetLane + 1) % 3, (attack.targetLane + 2) % 3];
+      for (let fi = 0; fi < 3; fi += 1) {
+        state.enemyProjectiles.push({
+          id: state.nextEnemyId + fi,
+          x: enemy.x + attack.facing * 40,
+          lane: fanLanes[fi],
+          vx: attack.facing * 200,
+          damage: Math.round(def.damage * 0.5),
+          radius: 14,
+          color: '#c084fc',
+          coreColor: '#ede9fe',
+          style: 'magatama',
+          life: 4.0,
+          maxLife: 4.0,
+          minionId: 'ashigaruBrute',
+        });
+      }
+    }
+  }
+
+  // ---- S7: Calamity Convergence (P3-only) — 3-beat gauntlet + exhausted kneel ----
+  // Three sequential elemental bursts across lanes, then Kurokage kneels for 2.5s.
+  if (attack.kind === 'calamityConvergence') {
+    if (!attack.hit && active >= 0.3) {
+      attack.hit = true;
+      attack.step = 1;
+    }
+    // Three beats at 0.5s, 1.5s, 2.5s — each hits a different lane.
+    const beatLane = [0, 1, 2];
+    const beatTime = [0.5, 1.5, 2.5];
+    for (let i = 0; i < beatTime.length; i += 1) {
+      if (attack.step === i + 1 && active >= beatTime[i] && active < beatTime[i] + 0.2) {
+        attack.step = i + 2;
+        const lane = beatLane[i];
+        state.bossHazards.push({
+          kind: 'groundShockwave',
+          x: attack.targetX,
+          lane,
+          time: 0,
+          delay: 0,
+          duration: 0.6,
+          radius: 110,
+          damage: def.damage,
+          hit: false,
+          facing: attack.facing,
+          sourceX: attack.targetX,
+        });
+        state.shake = Math.max(state.shake, 14);
+        burst(state, attack.targetX, groundY(lane) - 50, ['#f97316', '#a78bfa', '#f43f5e'][i], 20, 220);
+      }
+    }
+    // After the third beat, Kurokage collapses into an exhausted kneel.
+    if (attack.step >= 4 && active >= 3.0 && (enemy.exhaustTimer ?? 0) <= 0) {
+      enemy.exhaustTimer = KUROKAGE_EXHAUST_DURATION;
+      enemy.state = 'recover';
+      enemy.timer = KUROKAGE_EXHAUST_DURATION;
+      state.banner = 'Exhausted';
+      state.bannerSub = 'Kurokage kneels · punish now';
+      state.bannerTime = 2.0;
+      burst(state, enemy.x, groundY(enemy.lane) - 50, '#94a3b8', 16, 120);
+    }
+  }
+
+  // ---- Sovereign's Decree timer decay (barrier expires) ----
+  if (attack.kind === 'sovereignsDecree' && (enemy.decreeTimer ?? 0) > 0) {
+    enemy.decreeTimer = Math.max(0, (enemy.decreeTimer ?? 0) - dt);
+    if (enemy.decreeTimer <= 0) enemy.decreeActive = false;
+  }
+
+  // Attack finishes: return to recover, set cooldown.
+  if (attack.time >= attack.duration) {
+    enemy.bossAttack = undefined;
+    enemy.state = 'recover';
+    enemy.timer = 0.7;
+    enemy.attackCd = 0.9;
+    // Clear S5 barrier if the attack ended.
+    if (attack.kind === 'sovereignsDecree') {
+      enemy.decreeActive = false;
+      enemy.decreeTimer = 0;
+    }
+  }
+}
+
+function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  // Phase 3 shatter transition: invincible, no action.
+  if ((enemy.bossTransition ?? 0) > 0) {
+    enemy.bossTransition = Math.max(0, (enemy.bossTransition ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.bossTransition;
+    // During the shatter, Kurokage is invulnerable — skip damage-phase checks.
+    return;
+  }
+
+  // Exhausted kneel: Kurokage cannot act; the player has a punish window.
+  if ((enemy.exhaustTimer ?? 0) > 0) {
+    enemy.exhaustTimer = Math.max(0, (enemy.exhaustTimer ?? 0) - dt);
+    enemy.state = 'recover';
+    enemy.timer = enemy.exhaustTimer;
+    if (enemy.exhaustTimer <= 0) {
+      state.banner = 'Sovereign Rises';
+      state.bannerSub = 'Kurokage recovers';
+      state.bannerTime = 1.4;
+    }
+    return;
+  }
+
+  if (enemy.bossAttack) {
+    updateKurokageAttack(state, enemy, enemy.bossAttack, dt);
+    return;
+  }
+
+  // Calamity Echo summon waves: HP-triggered, fire once per wave, suppressed
+  // while the echo cap is reached. Wave A (60% HP, Phase 2) → Wave B (42%, P2)
+  // → Wave C (20%, P3). Each wave spawns two minified bosses from opposite flanks.
+  const livingEchoes = state.enemies.filter((e) => !e.dead && e.calamityEcho).length;
+  if (livingEchoes < KUROKAGE_ECHO_CAP) {
+    const flags = enemy.kurokageWaveFlags ?? new Set<KurokageWaveFlag>();
+    for (let i = 0; i < KUROKAGE_SUMMON_WAVES.length; i += 1) {
+      const wave = KUROKAGE_SUMMON_WAVES[i];
+      const flag = KUROKAGE_WAVE_FLAGS[i];
+      if (flags.has(flag)) continue;
+      const phase = kurokagePhase(enemy);
+      if (wave.phase > phase) continue;
+      const hpFrac = enemy.hp / enemy.maxHp;
+      if (hpFrac > wave.hpTrigger) continue;
+      // Fire this wave: spawn both echoes from opposite sides.
+      flags.add(flag);
+      enemy.kurokageWaveFlags = flags;
+      spawnKurokageEcho(state, enemy, wave.miniBosses[0]);
+      spawnKurokageEcho(state, enemy, wave.miniBosses[1]);
+      state.banner = `Calamity Echo · Wave ${String.fromCharCode(65 + i)}`;
+      state.bannerSub = `Kurokage summons the ${wave.phase === 3 ? 'seventh-seal ' : ''}echoes`;
+      state.bannerTime = 2.0;
+      state.shake = Math.max(state.shake, 12);
+      break;
+    }
+  }
+
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+  const upcoming = nextKurokageKind(enemy, distance);
+  const needsClose = (upcoming === 'severingIaido' || upcoming === 'mirageSilkSnare') && distance > 360;
+  if (distance > 175 || needsClose) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    if (enemy.attackCd <= 0 && !needsClose) {
+      startKurokageBossAttack(state, enemy);
+    }
+  } else if (enemy.attackCd <= 0) {
+    startKurokageBossAttack(state, enemy);
+  }
+}
+
+
+/** Calamity Echoes are minified bosses summoned by Kurokage — they use a
+ *  simplified AI: chase the hunter, land a single signature attack, and
+ *  dissolve in an elemental burst on defeat. No phase transitions, no skills. */
+function isKurokageEcho(enemy: EnemyStateData): boolean {
+  return enemy.kind === 'boss' && enemy.calamityEcho === true;
+}
+
+function updateKurokageMiniBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
+  if (enemy.freeze > 0 || (enemy.stun ?? 0) > 0) return;
+
+  // Signature attack: a single forward lunge + slash when in range.
+  if (enemy.bossAttack) {
+    const attack = enemy.bossAttack;
+    attack.time += dt;
+    const active = attack.time - attack.windup;
+    if (!attack.hit && active >= 0) {
+      attack.hit = true;
+      const inRange = Math.abs(state.player.x - enemy.x) < 95 && Math.abs(state.player.lane - enemy.lane) < 0.8;
+      if (inRange && state.player.inv <= 0) {
+        damagePlayerFromBoss(state, 8);
+      }
+      const color = enemy.echoColor ?? '#fbbf24';
+      burst(state, enemy.x + attack.facing * 40, groundY(enemy.lane) - 50, color, 12, 180);
+    }
+    if (attack.time >= attack.duration) {
+      enemy.bossAttack = undefined;
+      enemy.state = 'recover';
+      enemy.timer = 0.5;
+    }
+    return;
+  }
+
+  if (enemy.state === 'recover') {
+    enemy.timer -= dt;
+    if (enemy.timer <= 0) enemy.state = 'chase';
+    return;
+  }
+
+  enemy.attackCd -= dt;
+  const dx = state.player.x - enemy.x;
+  const distance = Math.abs(dx);
+  const laneDifference = state.player.lane - enemy.lane;
+
+  if (distance > 80) {
+    enemy.state = 'chase';
+    enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
+    enemy.lane += clamp(laneDifference, -dt * 1.2, dt * 1.2);
+  } else if (enemy.attackCd <= 0) {
+    // Launch the single signature attack.
+    enemy.bossAttack = {
+      kind: 'severingIaido', // reuses the slash telegraph frame; echoes don't use skill kinds
+      time: 0,
+      duration: 0.8,
+      windup: 0.3,
+      facing: state.player.x < enemy.x ? -1 : 1,
+      targetX: state.player.x,
+      targetLane: state.player.lane,
+      startX: enemy.x,
+      startLane: enemy.lane,
+      hit: false,
+      pulse: 0,
+      step: 0,
+      airHeight: 0,
+    };
+    enemy.state = 'windup';
+    enemy.timer = 0.3;
+    enemy.attackCd = 1.8;
+  }
+}
+
 // ----- Boss 5: Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune') -----
 const KITSUNE_PHASE_ONE_BANDS: KitsuneBossAttackKind[] = ['spiritMistDash', 'phantomThrust', 'foxFireSpire'];
 const KITSUNE_PHASE_TWO_ROTATION: KitsuneBossAttackKind[] = ['mirageAmbush', 'wispBarrage', 'spiritMistDash', 'phantomThrust', 'foxFireSpire'];
@@ -5950,7 +6665,7 @@ export function dojoClearArena(state: GameState): void {
 
 export function spawnEnemy(
   state: GameState,
-  options?: { cinematicIntro?: boolean; forceBoss?: boolean; forceKind?: EnemyKind },
+  options?: { cinematicIntro?: boolean; forceBoss?: boolean; forceKind?: EnemyKind; forceBossId?: BossId },
 ): EnemyStateData {
   const stage = stageForState(state);
   let kind: EnemyKind = 'demon';
@@ -5981,7 +6696,7 @@ export function spawnEnemy(
     }
   }
   const definition = ENEMIES[kind];
-  const bossId = kind === 'boss' ? bossForStage(stage) : undefined;
+  const bossId = kind === 'boss' ? (options?.forceBossId ?? bossForStage(stage)) : undefined;
   const minionId = kind === 'boss' ? undefined : pickMinionForStage(stage, kind);
   const scale = 1 + (stage - 1) * 0.17;
   // Enemies enter from both left and right in Story and Endless Survival.
@@ -6025,7 +6740,7 @@ export function spawnEnemy(
   };
   const survivalBossScale = state.mode === 'survival' ? 1 + Math.floor((stage - 1) / 6) * 0.25 : 1;
   const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
-  if (kind === 'boss' && (isStage1Tuned(state) || (state.mode === 'survival' && bossId === 'samurai'))) {
+  if (kind === 'boss' && (isStage1Tuned(state) || (state.mode === 'survival' && bossId === 'samurai') || (state.mode === 'abyss' && bossId === 'samurai'))) {
     const hp = Math.round(STAGE_1_TUNING.bossHp * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;
@@ -6043,7 +6758,7 @@ export function spawnEnemy(
     enemy.bossUltimateUsed = false;
     enemy.bossStance = 'vanguard';
     enemy.speed = 54;
-    if (isAsuraTuned(state) || state.mode === 'survival') {
+    if (isAsuraTuned(state) || state.mode === 'survival' || state.mode === 'abyss') {
       const hp = Math.round(ASURA_STORY_HP * survivalBossScale);
       enemy.hp = hp;
       enemy.maxHp = hp;
@@ -6055,7 +6770,7 @@ export function spawnEnemy(
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 58;
-    if (isDragonOniTuned(state) || state.mode === 'survival') {
+    if (isDragonOniTuned(state) || state.mode === 'survival' || state.mode === 'abyss') {
       const hp = Math.round(DRAGON_ONI_STORY_HP * survivalBossScale);
       enemy.hp = hp;
       enemy.maxHp = hp;
@@ -6068,7 +6783,7 @@ export function spawnEnemy(
     enemy.bossUltimateUsed = false;
     enemy.bossStance = 'vanguard';
     enemy.speed = 52;
-    if (isDemonGodTuned(state) || state.mode === 'survival') {
+    if (isDemonGodTuned(state) || state.mode === 'survival' || state.mode === 'abyss') {
       const hp = Math.round(DEMON_GOD_STORY_HP * survivalBossScale);
       enemy.hp = hp;
       enemy.maxHp = hp;
@@ -6080,7 +6795,7 @@ export function spawnEnemy(
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 88; // fastest boss in the roster (SB_B05 modelled 95) — she lives on the glide
-    if (isKitsuneTuned(state) || state.mode === 'survival') {
+    if (isKitsuneTuned(state) || state.mode === 'survival' || state.mode === 'abyss') {
       const hp = Math.round(KITSUNE_STORY_HP * survivalBossScale);
       enemy.hp = hp;
       enemy.maxHp = hp;
@@ -6092,11 +6807,25 @@ export function spawnEnemy(
     enemy.bossAttackIndex = 0;
     enemy.bossUltimateUsed = false;
     enemy.speed = 74; // relentless skittering rushdown pressure
-    if (isArachnidTuned(state) || state.mode === 'survival') {
+    if (isArachnidTuned(state) || state.mode === 'survival' || state.mode === 'abyss') {
       const hp = Math.round(ARACHNID_STORY_HP * survivalBossScale);
       enemy.hp = hp;
       enemy.maxHp = hp;
     }
+  }
+  if (bossId === 'kurokage') {
+    enemy.kurokagePhase = 1;
+    enemy.bossTransition = 0;
+    enemy.bossAttackIndex = 0;
+    enemy.bossUltimateUsed = false;
+    enemy.decreeActive = false;
+    enemy.decreeTimer = 0;
+    enemy.exhaustTimer = 0;
+    enemy.kurokageWaveFlags = new Set();
+    enemy.speed = 60; // measured, relentless sovereign pressure
+    const hp = Math.round(KUROKAGE_STORY_HP * survivalBossScale);
+    enemy.hp = hp;
+    enemy.maxHp = hp;
   }
   // Apply difficulty scaling uniformly across all enemies & bosses
   if (kind === 'boss') {
@@ -6126,7 +6855,13 @@ export function spawnEnemy(
       : bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE
       : bossId === 'kitsune' ? KITSUNE_BOSS_SIZE
       : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
+      : bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE
       : ENEMIES.boss.size;
+    // Kurokage is the Abyss Mode finale — give it its own intro copy
+    // rather than the wrapped story-stage content.
+    const isKurokage = state.mode === 'abyss' && bossId === 'kurokage';
+    const introTitle = isKurokage ? KUROKAGE_TITLE.toUpperCase() : (content.bossTitle ?? 'DEMON BOSS').toUpperCase();
+    const introThreat = isKurokage ? KUROKAGE_THREAT : (content.bossThreat ?? 'Stand ready.');
     // Stage the boss cleanly on the center-right arena sigil facing the hunter
     enemy.x = 730;
     enemy.lane = 1;
@@ -6154,8 +6889,8 @@ export function spawnEnemy(
     state.shake = Math.max(state.shake, 10);
     state.bossIntro = {
       bossId,
-      title: (content.bossTitle ?? 'DEMON BOSS').toUpperCase(),
-      threat: content.bossThreat ?? 'Stand ready.',
+      title: introTitle,
+      threat: introThreat,
       label: state.mode === 'story' ? `CHAPTER ${stage} · BOSS` : `WAVE ${stage} · BOSS`,
       x: enemy.x,
       lane: enemy.lane,
@@ -6168,6 +6903,34 @@ export function spawnEnemy(
     };
   }
   return enemy;
+}
+
+/**
+ * Spawn one Abyss Mode wave: the wave's commander boss — minified (reduced
+ * HP + render size) for the 6 lord waves, full-power for Kurokage
+ * finale — plus its clan-minion escort. The boss intro cinematic plays via
+ * `cinematicIntro` (which also sweeps any lingering minions for a clean
+ * reveal), so the escort is spawned after the boss.
+ */
+export function spawnAbyssWave(state: GameState, wave: number): void {
+  const index = Math.max(1, Math.min(ABYSS_WAVE_COUNT, Math.floor(wave)));
+  const spec = ABYSS_WAVES[index - 1];
+  const boss = spawnEnemy(state, {
+    cinematicIntro: true,
+    forceBoss: true,
+    forceBossId: spec.boss,
+  });
+  // Minified lord waves: shrink the boss frame and trim its HP pool.
+  if (spec.sizeScale !== 1) {
+    boss.renderScale = spec.sizeScale;
+    const hp = Math.max(1, Math.round(boss.maxHp * spec.hpScale));
+    boss.hp = hp;
+    boss.maxHp = hp;
+  }
+  // Clan-minion escort for the 6 lord waves (the Lord finale is a pure duel).
+  for (let i = 0; i < spec.minions; i += 1) {
+    spawnEnemy(state);
+  }
 }
 
 /**
@@ -6981,6 +7744,13 @@ function updateEnemies(state: GameState, dt: number): void {
     // Frozen or Overload-stunned demons keep their current telegraph but cannot act.
     if (enemy.freeze > 0 || (enemy.stun ?? 0) > 0) return;
 
+    // Kurokage's Calamity Echoes use simplified minified-boss AI — intercept
+    // them before the full boss AI dispatch so they don't run phase logic.
+    if (isKurokageEcho(enemy)) {
+      updateKurokageMiniBoss(state, enemy, dt);
+      return;
+    }
+
     if (isSamuraiBoss(enemy)) {
       updateSamuraiBoss(state, enemy, dt);
       return;
@@ -7003,6 +7773,10 @@ function updateEnemies(state: GameState, dt: number): void {
     }
     if (isArachnidBoss(enemy)) {
       updateArachnidBoss(state, enemy, dt);
+      return;
+    }
+    if (isKurokageBoss(enemy)) {
+      updateKurokageBoss(state, enemy, dt);
       return;
     }
     if (enemy.heroId) {
@@ -7175,6 +7949,34 @@ function checkProgress(state: GameState): void {
     reducePlayerCooldowns(state.player, 999);
     state.banner = `Boss Rush · ${state.chapter} / ${STORY_CHAPTERS}`;
     state.bannerSub = `${stageContentFor(state.chapter).name} · +${healAmt} HP restored`;
+    state.bannerTime = 2.4;
+    return;
+  }
+  if (state.mode === 'abyss') {
+    // Abyss Mode advances strictly on boss defeat. Wave 7 is the Abyss
+    // Lord: falling there ends the run in victory.
+    if (state.chapter >= ABYSS_WAVE_COUNT) {
+      state.bossHazards = [];
+      finishRun(state, true);
+      return;
+    }
+    state.chapter += 1;
+    state.score += 500 * (state.chapter - 1);
+    state.enemies = [];
+    state.bossHazards = [];
+    state.enemyProjectiles = [];
+    state.minionVfxBursts = [];
+    state.bossIntro = null;
+    state.bossSpawned = false;
+    state.bossDefeated = false;
+    state.spawnIn = 0.85;
+    const healAmt = Math.round(state.player.maxHp * 0.45);
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
+    reducePlayerCooldowns(state.player, 999);
+    const nextSpec = ABYSS_WAVES[state.chapter - 1];
+    const nextName = nextSpec.boss === 'kurokage' ? 'Sovereign Kurokage' : stageContentFor(state.chapter).bossTitle ?? 'Demon Lord';
+    state.banner = `Abyss · Wave ${state.chapter} / ${ABYSS_WAVE_COUNT}`;
+    state.bannerSub = `${nextName} · +${healAmt} HP restored`;
     state.bannerTime = 2.4;
     return;
   }
@@ -7751,6 +8553,16 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     // Pure Demon Lord gauntlet — zero mob adds!
     if (!state.bossSpawned && state.spawnIn <= 0) {
       spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+    }
+    updateEffects(state, step);
+    return;
+  }
+  if (state.mode === 'abyss') {
+    // Abyss gauntlet: 6 minified lord waves (boss + clan-minion escort),
+    // then the Kurokage finale. Waves advance strictly on boss defeat
+    // (see checkProgress); this block only spawns the next wave.
+    if (!state.bossSpawned && state.spawnIn <= 0) {
+      spawnAbyssWave(state, state.chapter);
     }
     updateEffects(state, step);
     return;

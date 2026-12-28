@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { isAbyssUnlocked, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -311,6 +311,8 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
+    // Abyss Mode stays locked until every Hell Level is broken.
+    if (mode === 'abyss' && !isAbyssUnlocked(chapterStarsRef.current)) return;
     updateSave({ mode });
     audio.click('toggle');
   }, [audio, updateSave]);
@@ -344,6 +346,18 @@ export default function App() {
   const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {
     setSave((current) => {
       const next = { ...current, mode: 'story' as GameMode, difficulty };
+      persistSave(next);
+      return next;
+    });
+    setSelectedChapter(1);
+    music.setScene('menu', save.char);
+    audio.click('cta', 0.5);
+    setScreen('menu');
+  }, [audio, music, save.char]);
+
+  const enterAbyss = useCallback(() => {
+    setSave((current) => {
+      const next = { ...current, mode: 'abyss' as GameMode };
       persistSave(next);
       return next;
     });
@@ -464,6 +478,21 @@ export default function App() {
           return logged;
         }
         const next = { ...logged, lanternBestWave: result.stage };
+        persistSave(next);
+        return next;
+      }
+      if (result.mode === 'abyss') {
+        if (!result.victory) {
+          persistSave(logged);
+          return logged;
+        }
+        const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
+        const prev = logged.abyssBestTime ?? 0;
+        if (prev > 0 && sec >= prev) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, abyssBestTime: sec };
         persistSave(next);
         return next;
       }
@@ -683,6 +712,7 @@ export default function App() {
             onRunEnd={runEnded}
             onStoryChapterClear={handleStoryChapterClear}
             onEnterUnlockedDifficulty={enterUnlockedDifficulty}
+            onEnterAbyss={enterAbyss}
             onBossMusicChange={handleBossMusicChange}
           />
         )}

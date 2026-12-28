@@ -361,7 +361,9 @@ export function StageLoadingScreen({
         ? `Boss Rush · ${stage}`
         : mode === 'lanternDefense'
           ? `Wave ${stage} · Lantern Defense`
-          : 'Training Dojo';
+          : mode === 'abyss'
+            ? `Abyss · Wave ${stage}`
+            : 'Training Dojo';
 
   return (
     <div

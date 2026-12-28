@@ -9,6 +9,8 @@ import {
   DRAGON_ONI_BOSS_ATLASES,
   KITSUNE_BOSS_ATLASES,
   ARACHNID_BOSS_ATLASES,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_PROJECTILE_ATLASES,
   ATLASES,
   HUNTER_BACKDROPS,
   BACKGROUNDS,
@@ -119,7 +121,7 @@ const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
   hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse'],
 };
 
-const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid'];
+const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];
 
 function bossSkillAtlases(bossId: Exclude<BossId, 'overlord'>) {
   switch (bossId) {
@@ -129,6 +131,7 @@ function bossSkillAtlases(bossId: Exclude<BossId, 'overlord'>) {
     case 'demongod': return Object.values(DEMON_GOD_BOSS_ATLASES);
     case 'kitsune': return Object.values(KITSUNE_BOSS_ATLASES);
     case 'arachnid': return Object.values(ARACHNID_BOSS_ATLASES);
+    case 'kurokage': return [...Object.values(KUROKAGE_BOSS_ATLASES), ...Object.values(KUROKAGE_PROJECTILE_ATLASES)];
   }
 }
 
@@ -304,18 +307,27 @@ export class AssetLibrary {
     // Register all bosses, boss skills, and clan minions matched to their actual stage backdrop
     const bossWaves: string[][] = BOSS_ORDER.map((bossId, idx) => {
       const wave: string[] = [];
-      const storyBgDef = BACKGROUNDS[stageContentFor(idx + 1).backdrop];
+      // Kurokage is the Abyss Mode Stage 7 finale (not a story stage): its
+      // arena is the Throne of the Six Seals, with no survival backdrop.
+      const storyBgDef = bossId === 'kurokage'
+        ? BACKGROUNDS.throneOfSixSeals
+        : BACKGROUNDS[stageContentFor(idx + 1).backdrop];
       if (storyBgDef) {
         const bgKey = registerBackdrop(storyBgDef.asset, storyBgDef.file, storyBgDef.width, storyBgDef.height);
         if (!this.bootKeys.includes(bgKey)) wave.push(bgKey);
       }
-      const survivalBg = survivalBgKeys[idx];
+      const survivalBg = bossId === 'kurokage' ? undefined : survivalBgKeys[idx];
       if (survivalBg) wave.push(survivalBg);
 
       const bossAtlas = BOSS_ATLASES[bossId];
       if (bossAtlas) {
         const bossKey = register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height);
         if (!this.bootKeys.includes(bossKey)) wave.push(bossKey);
+        // Kurokage's dual sheets: the Awakened Form (phase3) atlas is a
+        // separate file — register it alongside the base sheet.
+        if (bossAtlas.phase3) {
+          wave.push(register(bossAtlas.phase3.asset, bossAtlas.phase3.file, bossAtlas.width, bossAtlas.height));
+        }
       }
       const deathSprite = BOSS_DEATH_SPRITES[bossId];
       if (deathSprite) {
