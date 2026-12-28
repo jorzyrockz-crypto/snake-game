@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b6dcf8b",
+    "version": "#37f1bbf",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Plan v2: the survival selection panel…",
+    "title": "Survival's arena ladder becomes its loading…",
     "highlights": [
+      "Survival's arena ladder becomes its loading screen: pill meter, decoder line, entrance screen retired",
       "Plan v2: the survival selection panel becomes the loading screen (entrance retires)",
       "Plan: entrance meter as a pill CTA, decoder moved into the description line",
-      "One start control per screen: the mode panels drop their duplicate start button",
-      "Boss Rush rail: bosses not lords, real boss names, wide cards on a horizontal rail"
+      "One start control per screen: the mode panels drop their duplicate start button"
     ]
   },
   {

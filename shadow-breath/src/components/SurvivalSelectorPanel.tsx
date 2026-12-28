@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import {
-  CHARACTERS,
   SURVIVAL_ARENA_BLURBS,
   SURVIVAL_ARENA_NAMES,
   backdropForStage,
@@ -11,8 +10,7 @@ import {
   survivalStartWaveForArena,
 } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
-import type { CharacterId } from '../game/types';
-import { HunterCanvas, stageDecodeEntries } from './StageLoadingScreen';
+import { stageDecodeEntries } from './StageLoadingScreen';
 
 /** Same hold and ceiling the entrance screen used: the menu now owns loading, so
  *  the timing contract has to come with it. */
@@ -28,7 +26,6 @@ interface SurvivalSelectorPanelProps {
   selectedWave: number;
   /** Deepest wave this save has reached, for the rail's progress mark. */
   bestWave?: number;
-  char: CharacterId;
   assets: AssetLibrary;
   onSelectWave: (wave: number) => void;
   onStartWave: (wave: number) => void;
@@ -89,14 +86,12 @@ export function SurvivalSelectorPanel({
   difficulty,
   selectedWave,
   bestWave = 0,
-  char,
   assets,
   onSelectWave,
   onStartWave,
   onBackToHunter,
 }: SurvivalSelectorPanelProps) {
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
-  const hunter = CHARACTERS[char];
   const startWave = survivalStartWaveForArena(selectedWave);
   const rewardMul = stageRewardScale('survival', startWave);
   // Enemy HP uses the same curve as the reward scale, so one number explains both.
@@ -223,7 +218,6 @@ export function SurvivalSelectorPanel({
   const reachedIndex = bestWave > 0 ? Math.min(ARENAS.length, ((bestWave - 1) % 6) + 1) : 0;
   const cycles = bestWave > 6 ? Math.floor((bestWave - 1) / 6) : 0;
   const arenaName = survivalArenaNameFor(startWave);
-  const backdrop = backdropForStage(startWave, 'survival');
 
   return (
     <div
@@ -232,14 +226,6 @@ export function SurvivalSelectorPanel({
       aria-label="Survival arena selector"
       style={{ '--sv-fill': `${progress}%` } as CSSProperties}
     >
-      {loading && (
-        <div
-          className="sv-load-wash"
-          aria-hidden="true"
-          style={{ backgroundImage: `url("${assetUrl(backdrop.file)}")` }}
-        />
-      )}
-
       <div className="stage-selector-kicker-row">
         <div className="spotlight-kicker stage-kicker">
           Endless Survival · {bestWave > 0 ? `Best Wave ${pad2(bestWave)}` : 'No run yet'}
@@ -263,14 +249,6 @@ export function SurvivalSelectorPanel({
       </div>
 
       <p className="sv-ladder-blurb">{survivalArenaBlurbFor(startWave)}</p>
-
-      {/* The hunter you are bringing, in the stance he is bringing. */}
-      {loading && (
-        <div className="sv-load-hero">
-          <HunterCanvas char={char} assets={assets} pose="battle" />
-          <span className="sv-load-hero-name">{hunter.name}</span>
-        </div>
-      )}
 
       {/* The ladder itself: one backdrop sliver per arena, wave numeral over it.
           Visible (but inert) while loading, so the choice stays legible. */}

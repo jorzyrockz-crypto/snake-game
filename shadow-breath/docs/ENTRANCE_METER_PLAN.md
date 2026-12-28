@@ -52,10 +52,10 @@ is lost — it is said on the screen you are already looking at.
 
 ### LOADING (new)
 
-- The chosen arena's backdrop washes the panel (the sliver you picked, full
-  bleed, dimmed under the type) — the cinematic part, without a second screen.
-- The hunter appears beside the arena title in battle pose (`HunterCanvas
-  pose="battle"`), because that is the wave he is walking into.
+- Nothing new is mounted behind the panel: no backdrop wash, no second hunter.
+  The ladder you just used stays exactly where it is — the loading state changes
+  the CTA and the line under it, and nothing else. (First cut mounted a full-bleed
+  backdrop and the hunter in battle pose; both were removed on sight.)
 - **The CTA is the meter.** Pill styled like `.spotlight-cta`: an accent fill
   grows inside it from the left while `ensureDecoded` runs, label
   `PREPARING THE ARENA`; when the gate opens the fill completes, the pill lights

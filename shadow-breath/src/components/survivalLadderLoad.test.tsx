@@ -20,13 +20,12 @@ const assets = { get: () => undefined } as unknown as AssetLibrary;
 const noop = () => {};
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
-function ladder(wave: number, char: 'zeko' | 'ren' = 'zeko') {
+function ladder(wave: number) {
   return renderToString(
     createElement(SurvivalSelectorPanel, {
       difficulty: 'easy',
       selectedWave: wave,
       bestWave: 9,
-      char,
       assets,
       onSelectWave: noop,
       onStartWave: noop,

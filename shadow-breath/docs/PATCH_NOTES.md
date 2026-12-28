@@ -59,8 +59,6 @@ ladder turns that panel into the loader:
   `Preparing the arena`, with a 96% cap until the decode finishes;
 - the line under it **is** the decoder — `Decoding zeko-atlas-v3.webp · 3/7`,
   then `Arena ready · 7/7`;
-- the chosen arena's backdrop washes in behind the panel and the hunter appears
-  in battle pose;
 - `← Cancel` / `Esc` returns to choosing without starting.
 
 Timings are unchanged (1800 ms hold, 650 ms auto-enter, 30 s ceiling), and they

@@ -2248,51 +2248,6 @@
   isolation: isolate;
 }
 
-/* The chosen arena, full bleed behind the panel, only while loading. */
-.sv-load-wash {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-size: cover;
-  background-position: center;
-  opacity: 0.34;
-  animation: sv-wash-in 0.5s ease-out both;
-  -webkit-mask-image: radial-gradient(120% 100% at 50% 40%, #000 30%, transparent 78%);
-  mask-image: radial-gradient(120% 100% at 50% 40%, #000 30%, transparent 78%);
-  pointer-events: none;
-}
-
-@keyframes sv-wash-in {
-  from { opacity: 0; transform: scale(1.04); }
-  to { opacity: 0.34; transform: scale(1); }
-}
-
-.sv-load-hero {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  margin: -4px 0 2px;
-  animation: sv-hero-in 0.42s cubic-bezier(0.16, 0.84, 0.3, 1) both;
-}
-
-.sv-load-hero canvas {
-  width: clamp(96px, 16vh, 148px);
-  height: clamp(96px, 16vh, 148px);
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.7));
-}
-
-.sv-load-hero-name {
-  font-size: 10px;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: rgba(226, 240, 255, 0.7);
-}
-
-@keyframes sv-hero-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 /* The CTA block: one pill, one line. */
 .sv-cta {
   display: grid;
@@ -2372,14 +2327,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sv-load-wash,
-  .sv-load-hero { animation: none; }
   .sv-pill,
   .sv-pill-fill { transition: none; }
 }
 
 @media (max-width: 760px), (max-height: 460px) {
   .sv-pill { min-height: 42px; font-size: 12px; padding: 10px 18px; }
-  .sv-load-hero canvas { width: 84px; height: 84px; }
-  .sv-load-hero { display: none; }
 }

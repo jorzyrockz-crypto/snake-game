@@ -19,7 +19,6 @@ describe('survival arena ladder', () => {
         difficulty="normal"
         selectedWave={wave}
         bestWave={bestWave}
-        char="zeko"
         assets={assets}
         onSelectWave={noop}
         onStartWave={noop}

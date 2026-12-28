@@ -737,7 +737,6 @@ export function MainMenu({
             difficulty={save.difficulty}
             selectedWave={selectedChapter}
             bestWave={save.survivalBestWave}
-            char={selectedChar.id}
             assets={assets}
             onSelectWave={onSelectChapter}
             onStartWave={(wave) => onStart(wave)}
