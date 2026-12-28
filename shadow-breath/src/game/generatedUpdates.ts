@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e70e521",
+    "version": "#ebd15f1",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Survival: meter hands off as 'Loading…",
+    "title": "Boss Rush: the gauntlet is themed by the…",
     "highlights": [
+      "Boss Rush: the gauntlet is themed by the boss, not the hunter",
       "Survival: meter hands off as 'Loading Survival Mode…', and the run no longer mounts paused",
       "Survival loading state: drop the mounted backdrop wash and the duplicate hunter",
-      "Survival's arena ladder becomes its loading screen: pill meter, decoder line, entrance screen retired",
-      "Plan v2: the survival selection panel becomes the loading screen (entrance retires)"
+      "Survival's arena ladder becomes its loading screen: pill meter, decoder line, entrance screen retired"
     ]
   },
   {

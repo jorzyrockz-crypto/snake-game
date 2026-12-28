@@ -222,6 +222,80 @@ describe('state sheets load on demand, never with the block', () => {
   });
 });
 
+describe('boot checklist and its failures', () => {
+  it('reports every boot key, in order, on the way to done', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => events.push([key, status]));
+
+    await library.loadBootAssets();
+
+    const keys = library.getBootKeys();
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(events.some(([eventKey, status]) => eventKey === key && status === 'done')).toBe(true);
+      expect(library.fileForKey(key)).toContain('.webp');
+    }
+    expect(library.getBootFailures()).toHaveLength(0);
+  });
+
+  it('reports a file that never arrived as failed instead of done', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    // Two attempts inside loadBootAssets — burn both.
+    failBudget.set(file.replace('.webp', ''), 2);
+    const statuses: string[] = [];
+    library.setBootFileHandler((eventKey, _file, status) => {
+      if (eventKey === key) statuses.push(status);
+    });
+
+    await library.loadBootAssets();
+
+    expect(statuses).toContain('failed');
+    expect(statuses).not.toContain('done');
+    expect(library.getBootFailures()).toContain(key);
+    // The failure is recorded, not hidden: the notice and the checklist both read it.
+    expect(library.errors.some((error) => error.includes(file))).toBe(true);
+  });
+
+  it('retries failed boot files and flips them to done, so the checklist can finish', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    failBudget.set(file.replace('.webp', ''), 2);
+    const statuses: string[] = [];
+    library.setBootFileHandler((eventKey, _file, status) => {
+      if (eventKey === key) statuses.push(status);
+    });
+
+    await library.loadBootAssets();
+    expect(library.getBootFailures()).toEqual([key]);
+
+    // Budget is spent: the retry pass goes through.
+    statuses.length = 0;
+    const pending = await library.retryBootFailures();
+
+    expect(pending).toHaveLength(0);
+    expect(library.getBootFailures()).toHaveLength(0);
+    expect(library.get(key)).toBeDefined();
+    expect(statuses).toEqual(['loading', 'done']);
+  });
+
+  it('keeps reporting a file that fails again on the retry', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    failBudget.set(file.replace('.webp', ''), 99);
+
+    await library.loadBootAssets();
+    const pending = await library.retryBootFailures();
+
+    expect(pending).toEqual([key]);
+    expect(library.getBootFailures()).toContain(key);
+  });
+});
+
 describe('background download progress reporting', () => {
   it('reports queued vs settled counts as background preload waves complete', async () => {
     const library = new AssetLibrary();
@@ -235,6 +309,9 @@ describe('background download progress reporting', () => {
     expect(last.active).toBe(false);
     expect(last.total).toBeGreaterThan(0);
     expect(last.done).toBe(last.total);
+    // Home is gated on the first wave, not on all of them.
+    expect(last.firstWaveDone).toBe(true);
+    expect(seen.some((progress) => progress.firstWaveDone && progress.active)).toBe(true);
   });
 
   it('counts disk-warm fetches toward the same progress feed', async () => {

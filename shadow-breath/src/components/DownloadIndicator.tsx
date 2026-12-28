@@ -27,7 +27,7 @@ interface DownloadIndicatorProps {
  * Hidden entirely during battle so it never distracts or invites a mid-run restart.
  */
 export function DownloadIndicator({ assets, inBattle }: DownloadIndicatorProps) {
-  const [progress, setProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0 });
+  const [progress, setProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0, firstWaveDone: false });
   const [justFinished, setJustFinished] = useState(false);
   const [updateFingerprint, setUpdateFingerprint] = useState<string | null>(null);
   const wasActiveRef = useRef(false);

@@ -50,6 +50,40 @@ Rush). Entry runs:
   can be analysed later instead of thrown away;
 - say so on the results screen: `Entry run · started at wave 3 · not a record`.
 
+### Boot: the checklist is back, failures are visible, and Home stops waiting for 110 MB
+
+Three things had drifted apart.
+
+**The checklist was gone.** `81a715c` deleted `BootLoadingScreen` + `LoadFileList`, and
+the boot readout became a single moving line (`✓ file.webp · 12/61 files`). With the
+boot at 61 files that line can't tell "one file is stuck" from "everything is fine".
+The list is back on the title panel: **every boot file is listed from the first frame**
+as `queued → reading… → loaded`, with `N/M ready` and its own scroll area (bounded, so
+61 rows never push the buttons off the screen). The bar is driven by the same reveal,
+so the name and the percentage can't disagree.
+
+**Failures were invisible *and* swallowed.** `loadBootAssets` gave up after two
+attempts and then reported `done` regardless — a file that never arrived looked
+identical to one that did (`ensureDecoded` must keep doing that mid-run; a stage has to
+start). Boot files now report **`failed`**: shown in the list with a ✕, counted in the
+header, and retried **twice automatically** while you're still on the title, then by
+hand via `Retry N failed`. `retryBootFailures()` flips each one to `loaded` in front of
+you, which is what lets a cold cache actually finish at 100 % instead of quietly
+starting a broken session.
+
+**Home was gated on the whole game.** `fdfc635` made the lift wait for `artSettled`,
+i.e. every background wave — **135 requests / 110.9 MB** on desktop-class hardware
+(87 % of the 124.6 MB manifest) — behind a bar that was already at 100 %. The gate is
+now `bootGateOpen()` (pure, tested): boot tier read **and shown**, plus the **first**
+preload wave. Stage 1 is in, Home appears, and waves 2–6 keep streaming behind the menu
+where the download pill already tracks them. The 15 s ceiling still exists and still
+finishes the checklist rather than jumping the bar.
+
+Also: `prefersLightPreload()` — `saveData` or a 2G/3G effective type — now caps the
+background waves to stage 1, same as a low-RAM device. Nothing about the desktop first
+launch changes: it still pulls the whole game down, it just stops making you watch a
+finished bar while it does.
+
 ### Boss Rush: the gauntlet is themed by the boss, not the hunter
 
 Pressing **Choose Gauntlet** used to open the rail *inside Ren's screen* — his
