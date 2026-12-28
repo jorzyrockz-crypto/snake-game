@@ -96,27 +96,25 @@ describe('Zeko Static mark', () => {
     expect(calls.some((c) => c.name === 'arc')).toBe(false);
     // The rim is a filled silhouette, never a hairline stroke - a 1px stroke on
     // a glyph this small is what made the row read as five slashes.
-    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(1); // the plate border, nothing else
+    // No stroked edges at all: the rim is a filled silhouette, so nothing in
+    // the mark can collapse into a hairline.
+    expect(calls.some((c) => c.name === 'stroke')).toBe(false);
     const fillWrites = writes.filter((w) => w.prop === 'fillStyle');
     expect(fillWrites.length).toBeGreaterThanOrEqual(paths);
     expect(fillWrites.some((w) => isInk(w.value))).toBe(true);
   });
 
-  it('gives the row its own plate so it survives a bright backdrop', () => {
+  it('floats free - no plate, no border, the rim carries the contrast', () => {
     const { ctx, calls, writes } = recordingCtx();
     drawZekoStaticPips(ctx, state, enemy(3), 100, 200);
-    // A rounded plate is drawn before any pip.
-    const plateIndex = calls.findIndex((c) => c.name === 'roundRect');
-    const firstPip = calls.findIndex((c) => c.name === 'moveTo');
-    expect(plateIndex).toBeGreaterThanOrEqual(0);
-    expect(plateIndex).toBeLessThan(firstPip);
-    const [x, y, w, h] = calls[plateIndex].args as number[];
-    expect(w).toBeGreaterThan(50);
-    expect(h).toBeGreaterThan(15);
-    expect(x).toBeLessThan(0);
-    expect(y).toBeLessThan(0);
-    // Dark fill under it, so the gold/cyan glyphs sit on contrast either way.
-    expect(writes.some((w2) => w2.prop === 'fillStyle' && isInk(w2.value))).toBe(true);
+    // Nothing is drawn behind or around the row any more.
+    expect(calls.some((c) => c.name === 'roundRect')).toBe(false);
+    expect(calls.some((c) => c.name === 'rect')).toBe(false);
+    expect(calls.some((c) => c.name === 'stroke')).toBe(false);
+    // ...so the glyphs still get an ink rim of their own.
+    expect(writes.some((w) => w.prop === 'fillStyle' && isInk(w.value))).toBe(true);
+    // And the first thing painted is a glyph, not a backing.
+    expect(calls.find((c) => c.name === 'moveTo' || c.name === 'fill')?.name).toBe('moveTo');
   });
 
   it('fills lit pips near-white — a mid-tone glyph has no contrast at this size', () => {

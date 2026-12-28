@@ -235,16 +235,16 @@ Full attribution lives in [`../CREDITS.md`](../CREDITS.md).
 - **Code:** © 2026 `jorzyrockz-crypto`. Runtime dependencies are React and React DOM only.
 
 ### Zeko's Static mark
-Static stacks are drawn as a five-slot row of **solid lightning bolts** on a dark
-rounded plate above the enemy health bar, in the same slot as Lumi's Spirit Threads.
-The row is fixed-size so a partial mark is countable; the plate gives the row its own
-contrast over a warm arena; the bolts are solid silhouettes with a filled ink rim
-behind them (a stroked outline at this size renders as a hairline and the row reads as
-five slashes); and the row turns gold with a chevron above it at 5/5 — the exact moment
-a heavy attack detonates (12 per stack, 1.5 s stun, chains to two neighbours).
+Static stacks are a five-slot row of **solid lightning bolts** floating above the enemy
+health bar, in the same slot as Lumi's Spirit Threads — no backing plate, no border. The
+row is fixed-size so a partial mark is countable, each bolt is a solid silhouette with a
+filled ink rim one size larger behind it (a stroked outline at this size renders as a
+hairline and the row reads as five slashes), and the row turns gold with a chevron above
+it at 5/5 — the exact moment a heavy attack detonates (12 per stack, 1.5 s stun, chains
+to two neighbours).
 
-The bolt is a vertex table (`ZEKO_BOLT_PATH`), not a drawing, so its shape and the
-rim scaling are asserted in tests rather than eyeballed. `docs/zeko-mark-options.png`
-keeps the four candidates: a rod collapses into a lowercase "i" at this size, a plain
-diamond reads as a marker rather than electricity, and a bolt inside a diamond muddies.
-`docs/zeko-static-mark.png` shows the shipped chip zoomed *and* at true phone size.
+The bolt is a vertex table (`ZEKO_BOLT_PATH`), not a drawing, so its shape, the rim
+scaling and the absence of any backing are asserted in tests rather than eyeballed.
+`docs/zeko-mark-options.png` keeps the four candidates (a rod collapses into a lowercase
+"i" at this size; a bolt inside a diamond muddies); `docs/zeko-static-mark.png` shows the
+shipped row zoomed *and* at true phone size.

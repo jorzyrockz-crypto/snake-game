@@ -3948,15 +3948,12 @@ export function zekoStaticPipView(
 export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
   [1.6, -6.0], [-3.2, 0.8], [-0.9, 0.8], [-2.0, 6.0], [3.2, -1.0], [0.7, -1.0],
 ];
-/** The glyph is a solid silhouette with an ink rim drawn *behind* it, not a
- *  stroked outline: a 1px stroke on a shape this small renders as a hairline
- *  and the row reads as five slashes. Fatter fill, fatter rim, no hairlines. */
-const ZEKO_BOLT_RIM = 1.3;
 
-/** Dark plate behind the pip row. A thin gold zigzag on a warm backdrop is
- *  invisible no matter how well drawn it is - the mark needs its own contrast,
- *  not a better silhouette. */
-const ZEKO_PIP_PLATE = { padX: 4, padY: 3, height: 18, radius: 3.5 } as const;
+
+/** Rim thickness, in multiples of the glyph. The mark carries no plate or
+ *  border, so the rim behind each bolt is the only thing separating it from the
+ *  backdrop - it is drawn as a filled silhouette one size up, never a stroke. */
+const ZEKO_BOLT_RIM = 1.45;
 
 /** Static pips, seated above the health bar in the same slot as Lumi's Spirit
  *  Threads. These used to be 3.5px dots floating at the enemy's head height —
@@ -3978,20 +3975,12 @@ export function drawZekoStaticPips(
   const spacing = 12;
   const half = (view.slots - 1) / 2;
   const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.06 : 1;
-  const plateW = (view.slots - 1) * spacing + ZEKO_PIP_PLATE.padX * 2 + 6;
   ctx.save();
   ctx.globalAlpha = view.alpha;
   ctx.translate(centerX, y);
   ctx.scale(pulse, pulse);
-  // Plate first: it is what makes the row readable over the shrine's lanterns,
-  // the ARMORED demon's red cloth, and everything else in a warm arena.
-  ctx.beginPath();
-  ctx.roundRect(-plateW / 2, -ZEKO_PIP_PLATE.height / 2, plateW, ZEKO_PIP_PLATE.height, ZEKO_PIP_PLATE.radius);
-  ctx.fillStyle = 'rgba(6,10,20,.72)';
-  ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = view.maxed ? 'rgba(253,230,138,.85)' : 'rgba(103,232,249,.45)';
-  ctx.stroke();
+  // No plate, no border: the row floats above the health bar and the ink rim
+  // behind each bolt does the contrast work on its own.
   const traceBolt = (px: number, scale: number): void => {
     // Bolts are already in the translated frame: the row origin is (centerX, y),
     // so every vertex is relative to that origin. Adding `y` again here (as the
@@ -4024,7 +4013,7 @@ export function drawZekoStaticPips(
   if (view.maxed) {
     // "Loaded": a chevron above the row, gold, so the detonate window is a
     // shape you can spot in peripheral vision rather than a colour shift.
-    const chevY = -ZEKO_PIP_PLATE.height / 2 - 2;
+    const chevY = -9;
     ctx.beginPath();
     ctx.moveTo(-5, chevY);
     ctx.lineTo(0, chevY - 5);

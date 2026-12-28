@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#17ca9b5",
+    "version": "#9c666df",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "the bolt rewrite drew the pip row off the…",
+    "title": "Static mark: solid bolts on a plate,…",
     "highlights": [
+      "Static mark: solid bolts on a plate, because hairlines vanish at this size",
       "the bolt rewrite drew the pip row off the enemy entirely",
       "Zeko's Static pips become lightning bolts",
-      "Zeko's Static mark was invisible: outlined pips, fixed row, gold when loaded",
-      "Zeko: Volt Dash 2.8s -> 2.0s, the cooldown is his survivability"
+      "Zeko's Static mark was invisible: outlined pips, fixed row, gold when loaded"
     ]
   },
   {
