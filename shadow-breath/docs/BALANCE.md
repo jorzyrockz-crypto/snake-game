@@ -126,3 +126,26 @@ from jump-immunity, which puts it back to **60 %**, i.e. no buff at all:
 15 seeds each, 240 s, human. The height is presentation, not power. Ground hazards
 still miss an airborne hunter below 34px, so the extra 0.29s of air is the only
 residual — inside noise at 15 seeds.
+
+## Stormbell Spin: lane-bound
+
+The authored `stormbell-spin` sheet draws a 280px disc, which reads as a floor-wide
+circle across all three lanes. The skill reaches 165px. Art promised hits the rule
+did not give, so the sheet is benched for this skill and the storm is drawn from
+the hit geometry instead:
+
+- a **lane band** — 165px along the lane, ±46px across it (half a lane) — gold
+  outer ring, cyan inner, hot core, with ground lightning running *along* the band
+- bolts drop from his airborne body into the band, and land on up to three demons
+  **actually standing in it**, with a splash where they hit
+
+The rule matches: the pulse test changed from `hypot(dx, laneΔ × 85) < 165` (a
+circle that quietly reached ±1.9 lanes) to **same lane, ±165px**. Pinned by test.
+
+| Stormbell hit test | dps | survive | hp left | kills | taken/kill |
+| --- | --- | --- | --- | --- | --- |
+| 165px circle (before) | 45.7 | 236.3 s | 60 % | 149 | 2.2 |
+| **lane band (now)** | 44.2 | 239.1 s | 73 % | 149 | 2.0 |
+
+15 seeds, 240 s, human. The cost is ~3 % damage output from no longer clipping
+neighbours in the next lane; survival and kills are unchanged inside noise.

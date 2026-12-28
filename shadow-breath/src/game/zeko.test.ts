@@ -484,4 +484,14 @@ describe('skill input buffering (mid-swing presses)', () => {
     // Airborne for the 0.9s spin, landing as it closes.
     expect(airtime).toBeGreaterThan(0.85);
   });
+
+  it('Stormbell Spin only strikes the lane he is standing in', () => {
+    const state = setup();
+    const sameLane = addEnemy(state, 1000, 420, 1); // 120px away, his lane
+    const nextLane = addEnemy(state, 1000, 420, 2); // same distance, one lane over
+    startSkill(state, 'stormbellSpin');
+    for (let i = 0; i < 20; i += 1) updateGame(state, 1 / 60, idleInput);
+    expect(sameLane.hp).toBeLessThan(1000);
+    expect(nextLane.hp).toBe(1000); // art and rule agree: the storm is in his lane
+  });
 });

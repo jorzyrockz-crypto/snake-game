@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#11b7e23",
+    "version": "#ce79200",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Spark Guard also swats boss bolts; measure…",
+    "title": "Stormbell Spin: he drops the storm from…",
     "highlights": [
+      "Stormbell Spin: he drops the storm from above, flipping",
       "Spark Guard also swats boss bolts; measure the Static window",
       "Spark Guard charges by projectile size",
-      "Zeko's orbiting sparks eat projectiles, paid for in Momentum",
-      "Zeko's Static no longer evaporates before he can cash it"
+      "Zeko's orbiting sparks eat projectiles, paid for in Momentum"
     ]
   },
   {
@@ -47,8 +47,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "highlights": [
       "Wire Theo's skills to keyboard, touch, and HUD",
       "Cache-bust fixed atlases: rename to -v2 filenames",
-      "Add hybrid mobile battle HUD",
-      "Fix grey matte boxes on Dragon-Oni, Theo, and Pebble atlases"
+      "Add hybrid mobile battle HUD"
     ]
   }
 ];

@@ -2089,8 +2089,9 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.22;
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
-            if (distance < 165) {
+            // Lane-bound on purpose: the storm lands in his lane, the same band
+            // the renderer draws. The old 165px circle quietly reached ±1.9 lanes.
+            if (Math.abs(enemy.lane - effect.lane) <= 0.5 && Math.abs(enemy.x - effect.x) <= 165) {
               const direction = Math.sign(enemy.x - effect.x) || effect.facing;
               damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
               if (!effect.momentumGranted) {
