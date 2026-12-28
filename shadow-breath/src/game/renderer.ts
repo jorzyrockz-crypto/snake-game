@@ -1622,102 +1622,88 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.restore();
   }
 
-  // Stormbell Spin: he is off the floor for the whole cast, so the storm has to
-  // come DOWN — but only in his own lane. The band's geometry IS the hit rule
-  // (165px along the lane, ±half a lane band across it), so what you see is what
-  // gets hit, and bolts land on the demons that are actually in it.
+  // Stormbell Spin: the bolts go into the DEMONS, not the floor. He is already
+  // off the ground for the cast, so the storm reads as lightning pouring out of
+  // him onto the bodies he is spinning over - no ground ring, no floor frame.
+  // Targets come from the same rule the damage uses: his lane, within 165px.
   const spinCast = state.char === 'zeko'
     ? state.effects.find((effect) => effect.kind === 'stormbellSpin' && !effect.hostile)
     : undefined;
   const spinProgress = spinCast ? Math.min(1, spinCast.time / spinCast.duration) : 0;
   if (spinCast) {
     const STORM_REACH = 165;
-    const STORM_BAND = 46; // half a lane and a little slack
-    const spread = 0.55 + 0.45 * spinProgress;
-    const floor = groundY(player.lane);
-    const reachX = STORM_REACH * spread * 0.82;
-    const reachY = STORM_BAND * spread;
-    ctx.save();
-    // the band itself: gold outer, cyan inside, hot core
-    ctx.globalAlpha = 0.3 + 0.4 * Math.sin(spinProgress * Math.PI);
-    ctx.strokeStyle = '#f6d58a';
-    ctx.shadowColor = '#f6d58a';
-    ctx.shadowBlur = 16;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(player.x, floor - 6, reachX, reachY, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#a5f3fc';
-    ctx.shadowColor = '#67e8f9';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(player.x, floor - 6, reachX * 0.68, reachY * 0.68, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha *= 0.5;
-    ctx.fillStyle = '#fde68a';
-    ctx.beginPath();
-    ctx.ellipse(player.x, floor - 6, reachX * 0.3, reachY * 0.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // ground lightning running ALONG the band, so it reads as a floor effect
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 12; i += 1) {
-      const angle = (i / 12) * Math.PI * 2 + state.elapsed * 3.2;
-      const x0 = player.x + Math.cos(angle) * reachX * 0.86;
-      const y0 = floor - 6 + Math.sin(angle) * reachY * 0.86;
-      const x1 = player.x + Math.cos(angle + 0.22) * reachX * 0.98;
-      const y1 = floor - 6 + Math.sin(angle + 0.22) * reachY * 0.98;
-      ctx.strokeStyle = i % 2 ? '#a5f3fc' : '#f6d58a';
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo((x0 + x1) / 2 + Math.sin(state.elapsed * 30 + i) * 5, (y0 + y1) / 2);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    }
-    // bolts from his body into the band — and onto whatever is standing in it
+    const sourceX = player.x;
     const sourceY = y - size * 0.42;
-    const targets = [
-      ...state.enemies
-        .filter((enemy) => !enemy.dead
-          && Math.abs(enemy.lane - player.lane) <= 0.5
-          && Math.abs(enemy.x - player.x) <= STORM_REACH)
-        .slice(0, 3)
-        .map((enemy) => ({ x: enemy.x, y: groundY(enemy.lane) - 6, heavy: true })),
-      ...[0, 1, 2].map((i) => {
-        const sweep = state.elapsed * 9 + (i * Math.PI * 2) / 3;
-        return {
-          x: player.x + Math.cos(sweep) * reachX * 0.85,
-          y: floor - 6 + Math.sin(sweep) * reachY * 0.85,
-          heavy: false,
-        };
-      }),
-    ];
+    const marks = state.enemies
+      .filter((enemy) => !enemy.dead
+        && Math.abs(enemy.lane - player.lane) <= 0.5
+        && Math.abs(enemy.x - player.x) <= STORM_REACH)
+      .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
+      .slice(0, 4);
+    ctx.save();
     ctx.lineCap = 'round';
-    targets.forEach((target, i) => {
-      const flicker = 0.55 + 0.45 * Math.sin(state.elapsed * 40 + i * 2.1);
-      ctx.strokeStyle = target.heavy ? '#fff3c4' : i % 2 ? '#a5f3fc' : '#f6d58a';
+    // Charge-up glow in his hands: the storm is still gathering, so it foreshadows
+    // the strike instead of drawing a shape on the ground.
+    ctx.globalAlpha = 0.35 + 0.35 * Math.sin(spinProgress * Math.PI);
+    ctx.fillStyle = '#fde68a';
+    ctx.shadowColor = '#f6d58a';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(sourceX, sourceY, 7 + 9 * spinProgress, 0, Math.PI * 2);
+    ctx.fill();
+    // The damage ticks every 0.22s; the bolt brightens on that beat so each hit
+    // on a demon is something you see land, not a constant hum.
+    const beatFlash = Math.min(1, Math.max(0, (spinCast.pulse - 0.15) / 0.07));
+    const strike = (targetX: number, targetY: number, index: number, heavy: boolean) => {
+      const flicker = 0.6 + 0.4 * Math.sin(state.elapsed * 52 + index * 2.1);
+      ctx.strokeStyle = heavy ? '#fff8dc' : index % 2 ? '#a5f3fc' : '#f6d58a';
       ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = target.heavy ? 18 : 12;
-      ctx.globalAlpha = 0.5 + 0.4 * flicker;
-      ctx.lineWidth = (target.heavy ? 3.4 : 2) + flicker * 1.4;
+      ctx.shadowBlur = heavy ? 20 : 12;
+      ctx.globalAlpha = 0.55 + 0.45 * flicker;
+      ctx.lineWidth = (heavy ? 3.6 : 2.4) + flicker * 1.6;
       ctx.beginPath();
-      ctx.moveTo(player.x, sourceY);
-      for (let seg = 1; seg <= 3; seg += 1) {
-        const t = seg / 3;
-        const jitter = Math.sin(state.elapsed * 34 + i * 3.3 + seg * 2.2) * 9 * t;
-        ctx.lineTo(player.x + (target.x - player.x) * t + jitter, sourceY + (target.y - sourceY) * t);
+      ctx.moveTo(sourceX, sourceY);
+      for (let seg = 1; seg <= 4; seg += 1) {
+        const t = seg / 4;
+        const jitter = Math.sin(state.elapsed * 44 + index * 3.3 + seg * 2.2) * (heavy ? 13 : 9) * t;
+        ctx.lineTo(
+          sourceX + (targetX - sourceX) * t + (seg < 4 ? jitter : 0),
+          sourceY + (targetY - sourceY) * t + (seg < 4 ? jitter * 0.4 : 0),
+        );
       }
       ctx.stroke();
-      if (target.heavy) {
-        // splash where it lands on a demon
-        ctx.globalAlpha = 0.5 * flicker;
-        ctx.fillStyle = '#fff3c4';
+      if (!heavy) return;
+      // Where it lands: a bright hit on the body, four short spokes off it.
+      ctx.globalAlpha = (0.5 + 0.5 * flicker) * (0.45 + 0.55 * beatFlash);
+      ctx.fillStyle = '#fffbe8';
+      ctx.beginPath();
+      ctx.arc(targetX, targetY, (9 + 4 * flicker) * (0.7 + 0.5 * beatFlash), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      for (let spoke = 0; spoke < 4; spoke += 1) {
+        const angle = (spoke / 4) * Math.PI * 2 + state.elapsed * 6;
         ctx.beginPath();
-        ctx.ellipse(target.x, target.y, 22, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(targetX + Math.cos(angle) * 10, targetY + Math.sin(angle) * 10);
+        ctx.lineTo(targetX + Math.cos(angle) * (20 + 8 * flicker), targetY + Math.sin(angle) * (20 + 8 * flicker));
+        ctx.stroke();
       }
+    };
+    marks.forEach((enemy, index) => {
+      // body height, not the floor: head/torso of whatever he is spinning over
+      strike(enemy.x, groundY(enemy.lane) - 62, index, true);
     });
+    if (marks.length === 0) {
+      // Nothing in reach: the storm still crackles around him while it waits.
+      for (let i = 0; i < 3; i += 1) {
+        const sweep = state.elapsed * 7 + (i * Math.PI * 2) / 3;
+        strike(
+          sourceX + Math.cos(sweep) * 46,
+          sourceY + 26 + Math.sin(sweep) * 18,
+          i,
+          false,
+        );
+      }
+    }
     ctx.restore();
   }
 

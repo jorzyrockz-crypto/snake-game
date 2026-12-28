@@ -134,10 +134,13 @@ circle across all three lanes. The skill reaches 165px. Art promised hits the ru
 did not give, so the sheet is benched for this skill and the storm is drawn from
 the hit geometry instead:
 
-- a **lane band** — 165px along the lane, ±46px across it (half a lane) — gold
-  outer ring, cyan inner, hot core, with ground lightning running *along* the band
-- bolts drop from his airborne body into the band, and land on up to three demons
-  **actually standing in it**, with a splash where they hit
+- **no ground shape at all**: the bolts go straight from his body into the demons
+  standing in his lane (up to four, nearest first), landing at chest height with a
+  bright hit and four spokes where they connect
+- each strike brightens on the skill's own 0.22s damage tick, so every bolt you
+  see is a hit that actually landed
+- nothing in reach: the storm still crackles around him instead of drawing a
+  waiting circle on the floor
 
 The rule matches: the pulse test changed from `hypot(dx, laneΔ × 85) < 165` (a
 circle that quietly reached ±1.9 lanes) to **same lane, ±165px**. Pinned by test.

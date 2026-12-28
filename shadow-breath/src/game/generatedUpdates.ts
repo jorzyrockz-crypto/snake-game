@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ce79200",
+    "version": "#f1d18cc",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Stormbell Spin: he drops the storm from…",
+    "title": "Stormbell Spin: the storm lands in his…",
     "highlights": [
+      "Stormbell Spin: the storm lands in his lane, not three of them",
       "Stormbell Spin: he drops the storm from above, flipping",
       "Spark Guard also swats boss bolts; measure the Static window",
-      "Spark Guard charges by projectile size",
-      "Zeko's orbiting sparks eat projectiles, paid for in Momentum"
+      "Spark Guard charges by projectile size"
     ]
   },
   {
@@ -46,8 +46,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Wire Theo's skills to keyboard, touch, and HUD",
     "highlights": [
       "Wire Theo's skills to keyboard, touch, and HUD",
-      "Cache-bust fixed atlases: rename to -v2 filenames",
-      "Add hybrid mobile battle HUD"
+      "Cache-bust fixed atlases: rename to -v2 filenames"
     ]
   }
 ];
