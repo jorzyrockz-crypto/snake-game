@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#00793df",
+    "version": "#04245de",
     "date": "Dec 28, 2026",
-    "tag": "COMBAT",
-    "title": "Stormbell Spin: lightning hits the demons,…",
+    "tag": "NEW",
+    "title": "Stormbell Spin: the big splash goes where…",
     "highlights": [
+      "Stormbell Spin: the big splash goes where the demons are",
       "Stormbell Spin: lightning hits the demons, not the floor",
       "Stormbell Spin: the storm lands in his lane, not three of them",
-      "Stormbell Spin: he drops the storm from above, flipping",
-      "Spark Guard also swats boss bolts; measure the Static window"
+      "Stormbell Spin: he drops the storm from above, flipping"
     ]
   },
   {
@@ -37,15 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
       "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
       "Update Lumi sprite to supplied v2 fairy-archer sheet"
-    ]
-  },
-  {
-    "version": "#dd15c1e",
-    "date": "Dec 25, 2026",
-    "tag": "UI",
-    "title": "Wire Theo's skills to keyboard, touch, and HUD",
-    "highlights": [
-      "Wire Theo's skills to keyboard, touch, and HUD"
     ]
   }
 ];

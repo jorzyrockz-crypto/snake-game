@@ -829,6 +829,9 @@ function drawTheoSkillEffect(
  * lane's perspective, and drawn BEFORE the enemies so they stand inside the blast
  * instead of being pasted over by it.
  */
+/** Vertical squash of the Stormbell splash. 1.0 = raw sheet, 0.6 = puddle. */
+const STORM_SPLASH_SQUASH = 0.82;
+
 function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   if (state.char !== 'zeko') return;
   const effect = state.effects.find((candidate) => candidate.kind === 'stormbellSpin' && !candidate.hostile);
@@ -856,10 +859,11 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   const size = 280;
   const fade = clamp(Math.min(local * 10, (effect.duration - local) * 6), 0, 1);
   ctx.save();
-  ctx.translate(centreX, groundY(lane));
+  ctx.translate(centreX, groundY(lane) - size * 0.1);
   // Lane perspective: a circle drawn flat on the floor covers three lanes, so the
-  // blast is squashed into the band the storm actually reaches.
-  ctx.scale(1, 0.6);
+  // blast is squashed into the band the storm actually reaches. 1.0 is the raw
+  // sheet (a full-blown circle), 0.6 read as a puddle. This is the dial.
+  ctx.scale(1, STORM_SPLASH_SQUASH);
   ctx.globalAlpha = fade * 0.9;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';

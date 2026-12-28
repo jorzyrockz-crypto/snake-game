@@ -135,7 +135,7 @@ did not give, so the sheet is benched for this skill and the storm is drawn from
 the hit geometry instead:
 
 - **the authored 280px burst is back**, but centred on the pack he is striking (mean
-  x of the demons in reach, their lane), squashed to 0.6 vertically so it sits in
+  x of the demons in reach, their lane), squashed to 0.82 vertically (the dial: `STORM_SPLASH_SQUASH`; 0.6 was a puddle, 1.0 is the raw sheet) so it sits in
   the lane band instead of covering three, and drawn *before* the enemies so they
   stand inside the blast rather than being pasted over by it. With no demons in
   reach it waits in his lane.
