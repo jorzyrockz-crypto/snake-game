@@ -467,4 +467,21 @@ describe('skill input buffering (mid-swing presses)', () => {
     expect(state.player.queuedUlt).toBe(false);
     expect(state.stats.ultimatesCast).toBe(0);
   });
+
+  it('Stormbell Spin lifts him clear off the floor for the whole cast', () => {
+    const state = setup();
+    expect(startSkill(state, 'stormbellSpin')).toBe(true);
+    let peak = 0;
+    let airtime = 0;
+    for (let i = 0; i < 90; i += 1) {
+      updateGame(state, 1 / 60, idleInput);
+      peak = Math.max(peak, state.player.jump);
+      if (state.player.jump > 0) airtime += 1 / 60;
+    }
+    // He is the storm's source now: the drop has to fall on the pack from
+    // above the lane, not boil around his boots.
+    expect(peak).toBeGreaterThan(90);
+    // Airborne for the 0.9s spin, landing as it closes.
+    expect(airtime).toBeGreaterThan(0.85);
+  });
 });

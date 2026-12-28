@@ -105,3 +105,24 @@ not the radius.
 and the 8 lapses per run all happen after **more than 20 s** of neglect — no
 plausible window rescues them. A longer window would be a change a player cannot
 measure. Shortening it, by contrast, does move the numbers.
+
+## Stormbell Spin: the drop
+
+He is the storm's source now, not a circle around his boots, so the cast throws
+him **103px** off the lane (jump velocity 430 against 900 gravity) for **0.96s** —
+he lands as the 0.9s spin closes. The renderer rolls his sprite through a full turn
+and runs six bolts from his body down into a drop ring on the floor.
+
+One rule had to bend: `hurtPlayer` ignores damage while `jump > 65` (the rule that
+lets anyone hop a ground attack). At 103px the spin would have collected that as a
+bonus — measured health left at 240s jumped **58 % → 93 %**. The cast is now exempt
+from jump-immunity, which puts it back to **60 %**, i.e. no buff at all:
+
+| Stormbell hop | survive | hp left | kills | taken/kill |
+| --- | --- | --- | --- | --- |
+| 300 (apex 50px, before) | 237.3 s | 59 % | 147 | 2.2 |
+| **430 (apex 103px, now)** | 236.3 s | 60 % | 149 | 2.2 |
+
+15 seeds each, 240 s, human. The height is presentation, not power. Ground hazards
+still miss an airborne hunter below 34px, so the extra 0.29s of air is the only
+residual — inside noise at 15 seeds.

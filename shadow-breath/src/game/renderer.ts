@@ -1619,6 +1619,66 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.restore();
   }
 
+  // Stormbell Spin: he is off the floor for the whole cast, so the storm has to
+  // come DOWN. The ring sits on the lane line, bolts run from his airborne body
+  // to that ring, and the whole thing widens as the spin picks up speed - the
+  // pack gets hit by something falling on it, not by a circle around his boots.
+  const spinCast = state.char === 'zeko'
+    ? state.effects.find((effect) => effect.kind === 'stormbellSpin' && !effect.hostile)
+    : undefined;
+  const spinProgress = spinCast ? Math.min(1, spinCast.time / spinCast.duration) : 0;
+  if (spinCast) {
+    const floor = groundY(player.lane);
+    const spread = 0.55 + 0.75 * spinProgress;
+    const ringX = size * 0.72 * spread;
+    const ringY = size * 0.22 * spread;
+    // widening drop ring on the floor
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.45 * Math.sin(spinProgress * Math.PI);
+    ctx.strokeStyle = '#f6d58a';
+    ctx.shadowColor = '#f6d58a';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(player.x, floor - 6, ringX, ringY, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha *= 0.6;
+    ctx.strokeStyle = '#a5f3fc';
+    ctx.shadowColor = '#67e8f9';
+    ctx.beginPath();
+    ctx.ellipse(player.x, floor - 6, ringX * 0.72, ringY * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    // bolts streaming from his body down into the ring
+    const sourceY = y - size * 0.42;
+    const boltCount = 6;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < boltCount; i += 1) {
+      const sweep = state.elapsed * 9 + (i * Math.PI * 2) / boltCount;
+      const targetX = player.x + Math.cos(sweep) * ringX * 0.85;
+      const targetY = floor - 6 + Math.sin(sweep) * ringY * 0.85;
+      const flicker = 0.55 + 0.45 * Math.sin(state.elapsed * 40 + i * 2.1);
+      ctx.strokeStyle = i % 2 ? '#a5f3fc' : '#f6d58a';
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+      ctx.globalAlpha = 0.5 + 0.4 * flicker;
+      ctx.lineWidth = 2 + flicker * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(player.x, sourceY);
+      for (let seg = 1; seg <= 3; seg += 1) {
+        const t = seg / 3;
+        const jitter = Math.sin(state.elapsed * 34 + i * 3.3 + seg * 2.2) * 9 * t;
+        ctx.lineTo(
+          player.x + (targetX - player.x) * t + jitter,
+          sourceY + (targetY - sourceY) * t,
+        );
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   let row = atlas.rowMap.idle;
   let frame = Math.floor(state.elapsed * 3) % atlas.columns;
   if (player.attack) {
@@ -1665,6 +1725,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
+    // middle, so mid-cast he is upside down and the storm underneath him is
+    // what hits the floor.
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
@@ -1685,6 +1753,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';

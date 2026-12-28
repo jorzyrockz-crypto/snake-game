@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#15c7bfb",
+    "version": "#11b7e23",
     "date": "Dec 28, 2026",
-    "tag": "NEW",
-    "title": "Spark Guard charges by projectile size",
+    "tag": "COMBAT",
+    "title": "Spark Guard also swats boss bolts; measure…",
     "highlights": [
+      "Spark Guard also swats boss bolts; measure the Static window",
       "Spark Guard charges by projectile size",
       "Zeko's orbiting sparks eat projectiles, paid for in Momentum",
-      "Zeko's Static no longer evaporates before he can cash it",
-      "Volt Dash refund goes silent"
+      "Zeko's Static no longer evaporates before he can cash it"
     ]
   },
   {

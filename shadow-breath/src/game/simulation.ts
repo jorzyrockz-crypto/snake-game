@@ -1677,8 +1677,12 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'stormbellSpin') {
+    // He leaves the floor for the whole cast: the storm drops out of his hands
+    // from above the lane, so it lands on the pack instead of boiling around his
+    // boots. Apex ~103px, air time ~0.96s against a 0.9s spin - he touches down
+    // as the storm closes. Gravity is 900, so this is the height, not a flag.
     addSkillEffect(state, skill, player.x, player.lane, player.facing, 1);
-    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 300;
+    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 430;
     player.inv = 0.25;
     burst(state, player.x, groundY(player.lane) - 60, '#f6d58a', 20, 180);
     floatText(state, player.x, groundY(player.lane) - 155, 'Stormbell Spin · evasion', '#a5f3fc');
@@ -3079,7 +3083,13 @@ function triggerSeismicCounter(state: GameState): void {
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
   if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
-  if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
+  // The 65px jump-immunity rule is for people hopping a ground attack. Stormbell
+  // Spin throws Zeko higher than that on purpose (he is the storm's source), so
+  // the cast is exempt or the flourish would hand out ~0.6s of free immunity
+  // every 5.5s. Measured: without this line his health left at 240s went 58% -> 93%.
+  const spinning = state.char === 'zeko'
+    && state.effects.some((effect) => effect.kind === 'stormbellSpin' && !effect.hostile);
+  if (player.inv > 0 || (!ignoreJump && !spinning && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
   // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
   if (state.char === 'theo' && player.guardTimer > 0) {
     triggerSeismicCounter(state);
