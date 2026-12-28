@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ATLASES,
   CHARACTERS,
+  STATE_ATLASES,
   SURVIVAL_ARENA_BLURBS,
   survivalArenaBlurbFor,
   survivalArenaNameFor,
@@ -16,6 +17,7 @@ import {
   battlePoseBeat,
   previewPoseForMode,
   CELEBRATE_FRAME_MS,
+  LOW_HP_FRAME_MS,
   RUN_FRAME_MS,
   drawCharacterPreview,
 } from './renderer';
@@ -93,9 +95,8 @@ describe('dossier pose per mode', () => {
     expect(previewPoseForMode('survival')).toBe('battle');
     expect(previewPoseForMode('bossRush')).toBe('running');
     expect(previewPoseForMode('lanternDefense')).toBe('celebrate');
-    (['story', 'training'] as const).forEach((mode) => {
-      expect(previewPoseForMode(mode)).toBe('spotlight');
-    });
+    expect(previewPoseForMode('training')).toBe('lowHp');
+    expect(previewPoseForMode('story')).toBe('spotlight');
   });
 
   it('draws the run row, cut at sprint cadence, for the running pose', () => {
@@ -121,6 +122,19 @@ describe('dossier pose per mode', () => {
     expect(at(CELEBRATE_FRAME_MS * 3).frame).toBe(3 % atlas.columns);
     // last authored frame, then the gesture reverses rather than wrapping
     expect(at(CELEBRATE_FRAME_MS * atlas.columns).frame).toBe(atlas.columns - 2);
+  });
+
+  it('draws the low-HP pose from the second state sheet, not the action atlas', () => {
+    const states = STATE_ATLASES[char];
+    expect(states).toBeDefined();
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), 0, 'full', undefined, 'lowHp');
+    expect(rowOf(drawn)).toBe(states!.rowMap.lowHp);
+    expect(atlas.rowMap.idle).not.toBe(states!.rowMap.lowHp);
+    // 512px cells, and the critical idle breathes rather than stepping
+    const { ctx: slow, drawn: slowDrawn } = recordingContext();
+    drawCharacterPreview(slow, char, fakeAssets(), LOW_HP_FRAME_MS * 2 / 3, 'full', undefined, 'lowHp');
+    expect(frameOf(slowDrawn)).toBe(0);
   });
 
   it('keeps the running pose off unless it is asked for', () => {

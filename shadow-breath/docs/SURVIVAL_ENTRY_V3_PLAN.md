@@ -190,10 +190,16 @@ place that decides which:
 
 | Mode | Pose | What it draws |
 | --- | --- | --- |
-| Story · Dojo | `spotlight` | the selection sway (unchanged default) |
+| Story | `spotlight` | the selection sway (unchanged default) |
 | Survival | `battle` | idle loop + attack-row flourish every 2.8s |
 | Boss Rush | `running` | run row (row 1), 110 ms steps, 5px bounce per two steps |
 | Lantern | `celebrate` | special row (row 3), frames ping-pong at 220 ms, 6px hop every 1.1s |
+| Dojo | `lowHp` | critical idle from the **second state sheet** (row 2), 380 ms breathing |
+
+`lowHp` is the one pose that does not come from the action atlas: no action row
+can fake a critical idle, so it reads `STATE_ATLASES[char].rowMap.lowHp` at the
+same 512px cell and ground baseline, and falls back to the normal idle if that
+sheet has not decoded.
 
 Scope: **the big dossier figure only.** The seven roster slots always draw the
 `bust` portrait, the same in every mode — `PortraitSlot` has no `pose` prop at
