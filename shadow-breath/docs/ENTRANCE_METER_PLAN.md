@@ -1,151 +1,152 @@
-# Entrance meter → pill, decoder → description (plan)
+# The selection screen becomes Survival's loading screen (plan v2)
 
-*Asked for:* "is it possible that the loading meter be transferred to the
-[button] and the decoder will be displayed in the description? this is for the
-entrance only"
+*Asked for:* "the loading meter be transferred to the [button] and the decoder
+displayed in the description — this is for the entrance only" · then "yes so the
+selection screen becomes the loading screen for survival".
 
-Reference: the screenshot is the menu CTA — the mint **SELECT CHAPTER →** pill with
-`Six chapters · seven hunters · ← → cycle · Enter next` under it. That pairing
-(one pill, one honest line beneath) is what the Survival entrance should use for
-its own loading state.
+v1 of this plan moved the meter and the decoder *inside* the full-screen entrance
+screen. That is now the wrong shape: if the selection screen is the loading
+screen, there is no second screen to move anything into.
 
 ---
 
-## 1. What the entrance does today
+## 1. Flow today
 
-`SurvivalEntryScreen` has two pieces of decode furniture, both pinned at the
-bottom in `.sv-foot`:
-
-- a **thin 2px bar** (`.sv-progress`) with a shimmer, `role="progressbar"`;
-- a **readout** above it (`.sv-readout`): `Reading <file>…` / `<file> · 3/7` /
-  `✓ Arena ready — entering`.
-
-The title, arena name, blurb and hunter are up top, and the camera pushes in
-behind them. So the loading UI is a *footer strip*, visually disconnected from
-everything else, and the one piece of text that tells you what the machine is
-doing is the smallest type on screen.
-
-## 2. The change
-
-Move both into the CTA language the rest of the game already speaks.
-
-### The meter becomes the pill
-
-One control, bottom centre, styled exactly like `.spotlight-cta`: accent-bordered
-pill, 14px radius, uppercase, `min-height: 44px`.
-
-- **While decoding** the pill is the meter: a bright fill grows inside it from the
-  left (`--sv-fill: 0–100%`), the label reads `PREPARING THE ARENA`, and the pill
-  sits in its *unlit* state (no glow, no hover lift) because pressing it does
-  nothing yet.
-- **When the gate opens** the fill completes, the pill snaps to the lit gradient,
-  and the label becomes `ENTER THE HUNT →`. Now it is a button: it starts the run.
-- The old 2px bar and shimmer are deleted. A filled pill reads as progress at a
-  glance without a second element shouting for attention.
-
-### The decoder becomes the description
-
-The line under the pill (`.spotlight-cta-sub` in the menu, `.sv-cta-sub` here)
-carries the real decode readout:
-
-| State | Pill | Description |
-| --- | --- | --- |
-| reading | `PREPARING THE ARENA` + fill | `Decoding zeko-thunder-spark-v3.webp · 3/7` |
-| settled | fill 100%, lit | `Arena ready · 7/7 · entering` |
-| entered | — | — |
-
-Same source as today: `ensureDecoded`'s per-file callback and `survivalDolly`'s
-`decoded` value. Nothing is invented to make the meter move — a warm cache that
-resolves in one frame shows `7/7` and the lit pill immediately, which is honest.
-
-### What does not change
-
-- The gate: `survivalEntryCanEnter(ready, elapsed)`, the 1800 ms hold, 650 ms
-  auto-enter, 30 s ceiling.
-- The camera: backdrop drift + hero scale to 1.14, origin at his feet.
-- The hero in battle pose from frame one.
-- `Esc` cancels, `Enter`/click starts — the whole screen stays a click target,
-  the pill is just the affordance that says so.
-- Title and blurb never fade.
-
-## 3. Markup
-
-```tsx
-<footer className="sv-cta">
-  {/* the meter IS the button */}
-  <button
-    type="button"
-    className={`sv-pill${canEnter ? ' is-ready' : ' is-loading'}`}
-    style={{ '--sv-fill': `${progress}%` }}
-    role="progressbar"           // while loading
-    aria-valuenow={progress}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-label={canEnter ? 'Enter the arena' : 'Preparing the arena'}
-    disabled={!canEnter}
-  >
-    <span className="sv-pill-fill" aria-hidden="true" />
-    <span className="sv-pill-label">{canEnter ? 'Enter the hunt →' : 'Preparing the arena'}</span>
-  </button>
-  <p className="sv-cta-sub" aria-live="polite">{readout}</p>
-</footer>
+```
+menu → [ Survival dossier ] → CTA "Choose Arena →"
+     → [ arena ladder panel ] → CTA "Enter at Wave 04 →"
+     → [ full-screen SurvivalEntryScreen ]   ← title, blurb, hero, camera,
+                                               1800ms hold, 650ms auto-enter
+     → [ arena ]
 ```
 
-`role` swaps from `progressbar` to `button` semantics once ready (a control cannot
-be both, and a disabled `progressbar` is a contradiction). `aria-live` stays on the
-description so the filenames are announced without the pill re-announcing itself
-every 140 ms.
+Two loading surfaces back to back: the panel is where you *choose*, the overlay is
+where it *loads*, and the thing that tells you what is loading is the smallest
+type on the second screen.
 
-## 4. Layout and edge cases
+## 2. Flow after
 
-- Pill: `width: min(360px, 72%)`, `min-height: 46px`; on `max-height: 460px` it
-  drops to 40px and the description is 9.5px.
-- Long filenames: description is one line, `text-overflow: ellipsis`; the pill
-  never reflows.
-- Reduced motion: fill uses `transition: none`, no shimmer, no snap animation.
-- The pill sits in the same pinned position as today's footer, so the camera can
-  never scale or soften it.
-- `--sv-accent` (difficulty colour) drives the fill and the lit border, so the
-  entrance reads in the mode's colour, not a new one.
+```
+menu → [ Survival dossier ] → CTA "Choose Arena →"
+     → [ arena ladder panel ]
+          · state SELECTING — six arenas, pick one
+          · CTA "Enter at Wave 04 →"
+          · press it ↓
+          · state LOADING — the panel becomes the loading screen
+          · CTA is the meter, filling; decoder in the line beneath it
+          · gate opens → CTA lights up → auto-enter
+     → [ arena ]
+```
 
-## 5. Scope
+One screen. The panel keeps its own chrome (kicker row, `← Hunter`, the arena
+title and its line) and gains a loading state, so nothing the entrance used to say
+is lost — it is said on the screen you are already looking at.
 
-**Survival entrance only**, as asked. `StageLoadingScreen` (Story / Boss Rush) has
-its own card and keeps its own progress line. Extending this to those cards is a
-follow-up — say so and I'll do it as its own change.
+## 3. The panel's two states
 
-## 6. Files, tests, size
+### SELECTING (today's panel, unchanged)
 
-| File | Change |
+- Arena title + blurb of the highlighted arena, six backdrop slivers.
+- CTA: `Enter at Wave 04 →`. Description: `Double-click an arena to start · entry
+  runs are logged but never set records · rewards ×1.51`.
+
+### LOADING (new)
+
+- The chosen arena's backdrop washes the panel (the sliver you picked, full
+  bleed, dimmed under the type) — the cinematic part, without a second screen.
+- The hunter appears beside the arena title in battle pose (`HunterCanvas
+  pose="battle"`), because that is the wave he is walking into.
+- **The CTA is the meter.** Pill styled like `.spotlight-cta`: an accent fill
+  grows inside it from the left while `ensureDecoded` runs, label
+  `PREPARING THE ARENA`; when the gate opens the fill completes, the pill lights
+  up, the label becomes `ENTER THE HUNT →` and the run starts.
+- **The description is the decoder.** The line under the pill carries the real
+  readout: `Decoding zeko-thunder-spark-v3.webp · 3/7` → `Arena ready · 7/7`.
+- `← Hunter` becomes `← Cancel` in this state; `Esc` returns to SELECTING without
+  starting.
+
+## 4. What this changes architecturally
+
+The decode gate currently lives in `BattleScreen`: it mounts
+`SurvivalEntryScreen` for the pending wave and only calls `onEnter` once the wave's
+art has decoded. If the panel loads, **the gate moves up into the menu**:
+
+- `SurvivalSelectorPanel` calls `assets.ensureDecoded(stageDecodeEntries(wave,
+  'survival'), onProgress, onFile)` on press, keeps the same "ready + 1800 ms
+  hold" rule, then calls `onStartWave(wave)`.
+- `MainMenu` owns the LOADING state so the panel can be unmounted cleanly on
+  cancel, and passes the decode progress down.
+- `BattleScreen` loses the survival branch entirely: it receives a ready wave and
+  starts. The battle never mounts behind a still-loading screen, which is the one
+  thing the current design guarantees and this one must keep.
+
+Timings carry over untouched: `MIN_DISPLAY_MS` 1800, `AUTO_ENTER_MS` 650, the 30 s
+ceiling, and the 96 % cap before ready, so the meter still cannot claim readiness
+it does not have.
+
+## 5. What dies
+
+| Thing | Fate |
 | --- | --- |
-| `src/components/SurvivalEntryScreen.tsx` | footer → pill CTA + description; keep every timing constant |
-| `src/styles/survival-entry.css` | delete `.sv-progress`/`.sv-readout`/shimmer; add `.sv-cta`/`.sv-pill`/`.sv-pill-fill` |
-| `src/components/survivalEntry.test.tsx` | 3 new: pill label per state, progressbar attrs, decoder line present and capped at 96% until ready |
+| `SurvivalEntryScreen.tsx` | **deleted** — the panel is the entrance now |
+| `src/styles/survival-entry.css` | **deleted** (its letterbox/camera rules have no owner left) |
+| `BattleScreen` survival branch + `pendingStage` survival path | **deleted** |
+| `survivalDolly`, camera push-in | **deleted** — a panel does not push a camera in |
+| `survivalEntry.test.tsx` | **migrated** — gate, decode set, arena/blurb, readout tests move to the panel |
 
-~90 lines net (mostly deleted CSS). One commit.
+Kept: `stageDecodeEntries`, `survivalArenaNameFor`, `SURVIVAL_ARENA_BLURBS`, the
+existing entrance timings, and the hunter's battle pose.
 
-Tests that must exist before it ships: pill reads `Preparing the arena` and 0–96 %
-while decoding; at the gate it reads `Enter the hunt` and 100 %; the description
-carries the real filename (`Decoding <file>`); no `sv-progress` element remains, so
-there is exactly one meter on screen.
+**This is the part I need a yes on.** Two days of work went into the full-screen
+cinematic entrance (title, blurb, letterbox, camera push, battle pose) and this
+plan deletes it. It is the honest consequence of "the selection screen becomes the
+loading screen" — there cannot be two — but it is the user-visible loss, not a
+refactor detail.
 
-## 7. Risk
+## 6. Layout
 
-The pill is a **button that is the meter**, which means its width is fixed by type
-and its fill is inside it — if a label ever grows (`Enter at Wave 04`), the fill
-reads oddly at small widths. Labels here are fixed strings, so this is safe; if the
-copy changes later, shorten the label, never the pill.
+```
+┌───────────────────────────────────────────────────────────┐
+│ Endless Survival · Best Wave 17            ← Cancel       │
+│                                                           │
+│   Frozen Abyss                    [ hunter, battle pose ] │
+│   The ice keeps what it kills.                            │
+│                       (arena backdrop wash)               │
+│  ┌──────┐ ┌──────┐ ┌──────┐                               │
+│  │ 01   │ │ 02   │ │ 03   │   … slivers stay visible,     │
+│  └──────┘ └──────┘ └──────┘     the chosen one is lit     │
+│                                                           │
+│        ┌──────────────────────────────┐                   │
+│        │ ▓▓▓▓▓▓▓░░░ PREPARING THE ARENA│  ← pill = meter  │
+│        └──────────────────────────────┘                   │
+│        Decoding zeko-atlas-v3.webp · 3/7                  │
+└───────────────────────────────────────────────────────────┘
+```
 
-## 8. The other reading of your message
+Pill: `width: min(420px, 82%)`, `min-height: 46px`; fill driven by `--sv-fill`.
+Description: one line, ellipsis, `aria-live="polite"`. Reduced motion: no fill
+transition, no shimmer.
 
-If you meant instead: *"keep the entrance's footer as is, but while the run is
-loading, put the meter on the menu's own SELECT CHAPTER button and its hint line"*
-— that can't work as drawn: the entrance is a full-screen overlay above the menu,
-so anything on the menu CTA is covered by it for exactly the duration it would be
-useful.
+## 7. Tests
 
-If what you want is the entrance to *hand off*: entrance shows only the title,
-blurb and hero, and the pill + decoder appear on the menu CTA the moment the
-overlay closes — that's a different (and buildable) design, but it delays the
-meter until the thing it measures is over. Say the word and I'll plan that one
-instead.
+- Panel in SELECTING renders six arenas, no meter, CTA `Enter at Wave 04`.
+- Press → LOADING: pill has `role="progressbar"`, value ≤ 96, description carries
+  a real filename from `stageDecodeEntries`.
+- Gate open → pill `100`, label `Enter the hunt →`, `onStartWave` fires once.
+- `Esc` during LOADING returns to SELECTING and never calls `onStartWave`.
+- Cold-cache guarantee: `onStartWave` cannot fire before `ensureDecoded` resolves
+  (mock a never-resolving decode, advance timers, assert not called).
+- `BattleScreen` no longer branches on survival.
+
+## 8. Scope
+
+Survival only, as asked. Story keeps `StageLoadingScreen`; Boss Rush keeps its
+gauntlet rail and its existing story-style loading card. If Survival proves out,
+the same pattern ports to Boss Rush cheaply.
+
+## 9. Risk
+
+The menu now performs asset loading, which it has never done — a slow decode keeps
+the player on the menu instead of a screen that *looks* like loading. Mitigation:
+the panel's own loading state is explicit (lit pill, real filenames), `Esc`
+always cancels, and the 30 s ceiling still forces the run to start.
