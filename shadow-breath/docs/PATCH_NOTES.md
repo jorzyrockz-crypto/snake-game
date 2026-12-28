@@ -50,6 +50,26 @@ Rush). Entry runs:
   can be analysed later instead of thrown away;
 - say so on the results screen: `Entry run · started at wave 3 · not a record`.
 
+### Survival: the arena ladder is the loading screen
+
+The full-screen Survival entrance is gone. Pressing `Enter at Wave 04 →` on the
+ladder turns that panel into the loader:
+
+- the CTA **is** the meter — an accent fill growing inside the pill, labelled
+  `Preparing the arena`, with a 96% cap until the decode finishes;
+- the line under it **is** the decoder — `Decoding zeko-atlas-v3.webp · 3/7`,
+  then `Arena ready · 7/7`;
+- the chosen arena's backdrop washes in behind the panel and the hunter appears
+  in battle pose;
+- `← Cancel` / `Esc` returns to choosing without starting.
+
+Timings are unchanged (1800 ms hold, 650 ms auto-enter, 30 s ceiling), and they
+moved with the gate: the menu now owns the decode, so `BattleScreen` no longer
+mounts a survival entrance and starts the run already loaded.
+`SurvivalEntryScreen`, `survival-entry.css` and their tests are deleted; the
+gate, decode-set and readout assertions moved to
+`survivalLadderLoad.test.tsx`.
+
 ### Copy
 
 - Boss Rush card: `+45% HP between bosses` → **`+45% HP healed between fights`**.

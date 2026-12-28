@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5576446",
+    "version": "#b6dcf8b",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Boss Rush rail: bosses not lords, real boss…",
+    "title": "Plan v2: the survival selection panel…",
     "highlights": [
-      "Boss Rush rail: bosses not lords, real boss names, wide cards on a horizontal rail",
-      "Survival arena ladder + Boss Rush gauntlet rail: per-mode entry selectors wired to the start point",
-      "Boss Rush follows its chapter (six lords, not six Samurai); entry runs: real start waves, reward curve, record gating, run log, one-shot record wipe",
-      "Plan: mode-specific stage selectors (survival arena ladder, boss rush gauntlet rail)"
+      "Plan v2: the survival selection panel becomes the loading screen (entrance retires)",
+      "Plan: entrance meter as a pill CTA, decoder moved into the description line",
+      "One start control per screen: the mode panels drop their duplicate start button",
+      "Boss Rush rail: bosses not lords, real boss names, wide cards on a horizontal rail"
     ]
   },
   {

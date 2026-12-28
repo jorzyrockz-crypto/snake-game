@@ -18,7 +18,6 @@ import { TouchControls } from './TouchControls';
 import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './DifficultyUnlockOverlay';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
-import { SurvivalEntryScreen } from './SurvivalEntryScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { useFullscreen } from '../useFullscreen';
 
@@ -163,7 +162,7 @@ export function BattleScreen({
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
-  const [pendingStage, setPendingStage] = useState<number | null>(initialChapter);
+  const [pendingStage, setPendingStage] = useState<number | null>(mode === 'survival' ? null : initialChapter);
   // The loading hold pauses the sim internally (runtime.setPaused) — that is
   // NOT a user pause. The pause overlay sits at z-index 65, above the loading
   // card's 60, so raw `paused` must never drive user-facing pause UI while
@@ -462,8 +461,8 @@ export function BattleScreen({
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
     recordedChapterRef.current = 0;
-    pendingRef.current = true;
-    setPendingStage(initialChapter);
+    pendingRef.current = mode !== 'survival';
+    setPendingStage(mode === 'survival' ? null : initialChapter);
     runtimeRef.current?.setPaused(true);
     setUnlockedDifficulty(null);
     setUnlockOverlayVisible(false);
@@ -1157,35 +1156,23 @@ export function BattleScreen({
             />
           )}
         {pendingStage !== null && (
-          // Survival gets its own entrance: it has an arena and an endless wave
-          // count, not a chapter and a boss portrait. Same decode gate, same
-          // timing contract, different promise.
-          mode === 'survival' ? (
-            <SurvivalEntryScreen
-              wave={pendingStage}
-              char={char}
-              difficulty={difficulty}
-              assets={assets}
-              audio={audio}
-              ambientParticles={graphicsSettings.ambientParticles}
-              onEnter={enterStage}
-              onCancel={() => onExit()}
-            />
-          ) : (
-            <StageLoadingScreen
-              stage={pendingStage}
-              mode={mode}
-              difficulty={difficulty}
-              char={char}
-              assets={assets}
-              audio={audio}
-              keybindings={keybindings}
-              touchMode={touchMode}
-              ambientParticles={graphicsSettings.ambientParticles}
-              onEnter={enterStage}
-              onCancel={() => onExit()}
-            />
-          )
+          // Story and Boss Rush pause between chapters/bosses behind this card.
+          // Survival has no entrance screen any more: the menu's arena ladder is
+          // its loading screen, and it only starts a run once that wave's art has
+          // decoded, so there is nothing left to wait for here.
+          <StageLoadingScreen
+            stage={pendingStage}
+            mode={mode}
+            difficulty={difficulty}
+            char={char}
+            assets={assets}
+            audio={audio}
+            keybindings={keybindings}
+            touchMode={touchMode}
+            ambientParticles={graphicsSettings.ambientParticles}
+            onEnter={enterStage}
+            onCancel={() => onExit()}
+          />
         )}
       </div>
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>

@@ -1,5 +1,9 @@
 # Survival Entrance v3 — title, blurb, live decode, camera push-in, battle pose
 
+> **Superseded.** Survival's entrance is no longer a separate screen: the arena
+> ladder in the menu is the loading screen (`docs/ENTRANCE_METER_PLAN.md`), and
+> `SurvivalEntryScreen` / `survival-entry.css` were deleted. Kept for history.
+
 ## Plan only — no code yet
 
 Your note names five things the current screen does not do. Restated as a spec:

@@ -737,6 +737,7 @@ export function MainMenu({
             difficulty={save.difficulty}
             selectedWave={selectedChapter}
             bestWave={save.survivalBestWave}
+            char={selectedChar.id}
             assets={assets}
             onSelectWave={onSelectChapter}
             onStartWave={(wave) => onStart(wave)}
@@ -961,7 +962,9 @@ export function MainMenu({
           ))}
         </div>
 
-        <div className="spotlight-cta-wrap">
+        {/* Survival's ladder carries its own CTA and its own loading meter, so the
+            menu's button would be a second start control on the same screen. */}
+        <div className={`spotlight-cta-wrap${selectingStage && save.mode === 'survival' ? ' is-hidden' : ''}`}>
           <button className="spotlight-cta cta-pulse" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
             {save.mode === 'story'
               ? selectingStage

@@ -19,6 +19,7 @@ describe('survival arena ladder', () => {
         difficulty="normal"
         selectedWave={wave}
         bestWave={bestWave}
+        char="zeko"
         assets={assets}
         onSelectWave={noop}
         onStartWave={noop}
@@ -39,9 +40,10 @@ describe('survival arena ladder', () => {
     const mul = stageRewardScale('survival', 4).toFixed(2);
     expect(has(html, `demons ×${mul} HP`)).toBe(true);
     expect(has(html, 'entry runs are logged but never set records')).toBe(true);
-    // one start control per screen: the menu CTA, never a second button in here
-    expect((html.match(/stage-start-btn/g) ?? []).length).toBe(0);
-    expect(has(html, 'Enter at Wave')).toBe(false);
+    // exactly one start control: this panel owns it (the menu hides its own CTA
+    // while the ladder is open), and it starts loading when pressed
+    expect((plain(html).match(/Enter at Wave/g) ?? []).length).toBe(1);
+    expect(has(html, 'Enter at Wave 04')).toBe(true);
   });
 
   it('marks the selected arena and reports the best wave', () => {

@@ -1,5 +1,9 @@
 # Survival entrance — shipped in `4d736c8`
 
+> **Superseded.** Survival's entrance is no longer a separate screen: the arena
+> ladder in the menu is the loading screen (`docs/ENTRANCE_METER_PLAN.md`), and
+> `SurvivalEntryScreen` / `survival-entry.css` were deleted. Kept for history.
+
 ## 1. What happens today (verified in source)
 
 | Fact | Where |

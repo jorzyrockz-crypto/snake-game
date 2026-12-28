@@ -1,5 +1,9 @@
 # Survival Entrance on the Hero-Spotlight design — plan (no code yet)
 
+> **Superseded.** Survival's entrance is no longer a separate screen: the arena
+> ladder in the menu is the loading screen (`docs/ENTRANCE_METER_PLAN.md`), and
+> `SurvivalEntryScreen` / `survival-entry.css` were deleted. Kept for history.
+
 Goal: the Survival entrance should read as **the same screen family as the per-hero
 selection**, not a separate cinematic. Same stage language, same dossier rhythm, same
 accent behaviour — with the arena swapped in for the mode chrome we already built.

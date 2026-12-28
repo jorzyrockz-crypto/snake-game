@@ -1081,6 +1081,11 @@
   box-shadow: 0 0 14px var(--slot-color, #8de7ff);
 }
 
+.spotlight-cta-wrap.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .spotlight-cta-wrap {
   display: flex;
   flex-direction: column;
@@ -2232,4 +2237,149 @@
   .br-node { width: 150px; padding: 10px 8px 12px; }
   .br-node-portrait canvas { max-height: 96px; }
   .br-link { width: 32px; }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Survival's ladder doubles as its loading screen. The CTA is the meter; the
+   line under it is the decoder. ─────────────────────────────────────────── */
+
+.sv-ladder-panel {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The chosen arena, full bleed behind the panel, only while loading. */
+.sv-load-wash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.34;
+  animation: sv-wash-in 0.5s ease-out both;
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 40%, #000 30%, transparent 78%);
+  mask-image: radial-gradient(120% 100% at 50% 40%, #000 30%, transparent 78%);
+  pointer-events: none;
+}
+
+@keyframes sv-wash-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 0.34; transform: scale(1); }
+}
+
+.sv-load-hero {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: -4px 0 2px;
+  animation: sv-hero-in 0.42s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+.sv-load-hero canvas {
+  width: clamp(96px, 16vh, 148px);
+  height: clamp(96px, 16vh, 148px);
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.7));
+}
+
+.sv-load-hero-name {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: rgba(226, 240, 255, 0.7);
+}
+
+@keyframes sv-hero-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* The CTA block: one pill, one line. */
+.sv-cta {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.sv-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(420px, 82%);
+  min-height: 46px;
+  padding: 12px 26px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent, #8de7ff) 78%, #ffffff);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #8de7ff) 76%, #ffffff), var(--accent, #8de7ff));
+  color: #06101b;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 26px color-mix(in srgb, var(--accent, #8de7ff) 36%, transparent);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.2s ease;
+}
+
+.sv-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+/* While loading the pill is the meter: unlit, hollow, with a fill inside it. */
+.sv-pill.is-meter {
+  background: rgba(8, 14, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: rgba(226, 240, 255, 0.86);
+  box-shadow: none;
+  cursor: progress;
+}
+
+.sv-pill.is-meter.is-ready {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #8de7ff) 76%, #ffffff), var(--accent, #8de7ff));
+  border-color: color-mix(in srgb, var(--accent, #8de7ff) 78%, #ffffff);
+  color: #06101b;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 26px color-mix(in srgb, var(--accent, #8de7ff) 36%, transparent);
+  cursor: pointer;
+}
+
+.sv-pill-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--sv-fill, 0%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #8de7ff) 40%, transparent), color-mix(in srgb, var(--accent, #8de7ff) 72%, transparent));
+  transition: width 0.24s ease-out;
+  pointer-events: none;
+}
+
+.sv-pill-label {
+  position: relative;
+  z-index: 1;
+}
+
+.sv-cta-sub {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(148, 163, 184, 0.9);
+  text-align: center;
+  max-width: min(460px, 92%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-load-wash,
+  .sv-load-hero { animation: none; }
+  .sv-pill,
+  .sv-pill-fill { transition: none; }
+}
+
+@media (max-width: 760px), (max-height: 460px) {
+  .sv-pill { min-height: 42px; font-size: 12px; padding: 10px 18px; }
+  .sv-load-hero canvas { width: 84px; height: 84px; }
+  .sv-load-hero { display: none; }
 }
