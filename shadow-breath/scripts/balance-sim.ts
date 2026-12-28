@@ -11,7 +11,7 @@
 //   survive seconds until death (or the budget)
 //   hp%     HP remaining at the end
 import { CHARACTERS, HERO_SKILL_IDS } from '../src/game/config';
-import type { CharacterId } from '../src/game/types';
+import type { CharacterId, Difficulty } from '../src/game/types';
 import type { InputState } from '../src/game/types';
 import { createGameState, updateGame, startAttack, startSkill, startUltimate } from '../src/game/simulation';
 
@@ -47,9 +47,9 @@ type Policy = 'tight' | 'human';
 
 const DT = 1 / 60;
 
-function runOnce(char: CharacterId, seconds: number, seed: number, policy: Policy): RunResult {
+function runOnce(char: CharacterId, seconds: number, seed: number, policy: Policy, difficulty: Difficulty): RunResult {
   seedRandom(seed);
-  const state = createGameState(char, 'survival', 'normal');
+  const state = createGameState(char, 'survival', difficulty);
   const input: InputState = { left: false, right: false, up: false, down: false };
   const skills = HERO_SKILL_IDS[char];
   let damageDealt = 0;
@@ -131,14 +131,17 @@ function main(): void {
   const seconds = Number(process.argv[3] ?? 120);
   const seeds = Number(process.argv[4] ?? 7);
   const policy = (process.argv[5] as Policy | undefined) ?? 'tight';
+  // Optional 6th arg: easy | normal | hard. The harness has always run normal;
+  // easy-mode checks are what players actually report back.
+  const difficulty = (process.argv[6] as Difficulty | undefined) ?? 'normal';
   const heroes = only ? [only] : HEROES;
 
-  console.log(`survival/normal · ${seconds}s budget · ${seeds} seeds · policy=${policy} · dt=${DT.toFixed(4)}\n`);
+  console.log(`survival/${difficulty} · ${seconds}s budget · ${seeds} seeds · policy=${policy} · dt=${DT.toFixed(4)}\n`);
   console.log('hero    dps    kpm   survive  hp%   kills  wave  taken/kill');
   const rows: { hero: string; dps: number }[] = [];
   for (const hero of heroes) {
     const runs: RunResult[] = [];
-    for (let s = 1; s <= seeds; s += 1) runs.push(runOnce(hero, seconds, s * 1013 + hero.length, policy));
+    for (let s = 1; s <= seeds; s += 1) runs.push(runOnce(hero, seconds, s * 1013 + hero.length, policy, difficulty));
     const dps = mean(runs.map((r) => r.dps));
     rows.push({ hero, dps });
     console.log(

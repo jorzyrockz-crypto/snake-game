@@ -7,6 +7,7 @@ differences are the kits and not the player.
 ```
 npx vite-node scripts/balance-sim.ts                      # all seven, 120s, 7 seeds, tight
 npx vite-node scripts/balance-sim.ts zeko 300 5 human      # one hero, 300s, 5 seeds
+npx vite-node scripts/balance-sim.ts "" 240 9 human easy   # difficulty is the 6th arg
 ```
 
 Two policies:
@@ -202,3 +203,18 @@ Each barrage hit sets `slow` for **2.5s**, and a slowed demon walks at **42%**
 speed (`slowFactor` default). It does not slow their attacks — the cadence is
 untouched — and it does not touch bosses at all: their movement reads `enemy.speed`
 directly, with no slow multiplier.
+
+## Easy mode, all seven (240s, 9 seeds, human)
+
+| hero | dps | kills | survive | hp% |
+| --- | --- | --- | --- | --- |
+| **zeko** | **39.5** | **157** | 240.0 | 95 |
+| lumi | 37.7 | 126 | 240.0 | 189 |
+| vexa | 35.3 | 110 | 240.0 | 168 |
+| ren | 33.0 | 123 | 240.0 | 137 |
+| hana | 31.0 | 130 | 240.0 | 196 |
+| yuki | 28.5 | 100 | 240.0 | 169 |
+| theo | 28.1 | 98 | 240.0 | 159 |
+
+Nobody dies on easy, and Zeko kills the most while ending with 95% health — the
+lowest margin in the row, which is the expected shape for the 105 HP glass cannon.

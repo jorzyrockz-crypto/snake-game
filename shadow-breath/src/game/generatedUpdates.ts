@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#757163b",
+    "version": "#cfdf0d3",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Crackling Barrage: arcs shove what they hit",
+    "title": "Crackling Barrage parries ranged shots",
     "highlights": [
+      "Crackling Barrage parries ranged shots",
       "Crackling Barrage: arcs shove what they hit",
       "Stormbell splash: 0.6 was a puddle, dial it to 0.82",
-      "Stormbell Spin: the big splash goes where the demons are",
-      "Stormbell Spin: lightning hits the demons, not the floor"
+      "Stormbell Spin: the big splash goes where the demons are"
     ]
   },
   {
