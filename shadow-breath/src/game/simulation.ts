@@ -2398,7 +2398,12 @@ function updateSkills(state: GameState, dt: number): void {
         if (target) {
           const direction = Math.sign(target.x - effect.x) || effect.facing;
           effect.hits.push(target.id);
-          damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, 8);
+          // The barrage shoves what it touches: a small push per arc, so a chain
+          // walks the pack back a step (4 arcs = ~48px) without being a launcher.
+          // Bosses and armored demons plant their feet - 3px is a shrug, not a
+          // shove, and they never get walked across the arena by a 7s skill.
+          const shove = target.kind === 'boss' || target.kind === 'armored' ? 3 : 12;
+          damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, shove);
           if (!effect.momentumGranted) {
             effect.momentumGranted = true;
             gainSkillMomentum(state);

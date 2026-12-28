@@ -157,3 +157,19 @@ circle that quietly reached ±1.9 lanes) to **same lane, ±165px**. Pinned by te
 
 15 seeds, 240 s, human. The cost is ~3 % damage output from no longer clipping
 neighbours in the next lane; survival and kills are unchanged inside noise.
+
+## Crackling Barrage: the push
+
+Each arc shoves what it lands on by **12px** (from 8px, which was the generic
+default and read as nothing). A full chain touches four demons, so one cast walks
+the pack back about a step without launching anything. Bosses and armored demons
+plant their feet: **3px** per hit, a shrug rather than a shove, so a 7s-cooldown
+skill can never walk a boss across the arena.
+
+| Crackling Barrage | dps | survive | kills |
+| --- | --- | --- | --- |
+| 8px (generic default) | 48.4 | 282.1 s | 181 |
+| **12px / bosses 3px** | 48.7 | 291.6 s | 191 |
+
+300 s, 9 seeds, human. The gain is spacing, not damage: arcs that leave a demon out
+of its own swing reach get to chain onto a fresh target.

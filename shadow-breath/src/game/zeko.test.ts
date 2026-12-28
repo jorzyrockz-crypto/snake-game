@@ -494,4 +494,25 @@ describe('skill input buffering (mid-swing presses)', () => {
     expect(sameLane.hp).toBeLessThan(1000);
     expect(nextLane.hp).toBe(1000); // art and rule agree: the storm is in his lane
   });
+
+  it('Crackling Barrage shoves what it arcs into, and plants bosses', () => {
+    const state = setup();
+    const demon = addEnemy(state, 1000, 460, 1);
+    startSkill(state, 'cracklingBarrage');
+    for (let i = 0; i < 30; i += 1) updateGame(state, 1 / 60, idleInput);
+    const shoved = demon.x - 460;
+    // 12px per arc that reaches it, so one or both forward arcs - never a launch.
+    expect(shoved).toBeGreaterThanOrEqual(12);
+    expect(shoved % 12).toBe(0);
+
+    const bossState = setup();
+    const armored = addEnemy(bossState, 1000, 460, 1);
+    armored.kind = 'armored';
+    startSkill(bossState, 'cracklingBarrage');
+    for (let i = 0; i < 30; i += 1) updateGame(bossState, 1 / 60, idleInput);
+    const nudged = armored.x - 460;
+    // 3px a hit: a shrug. A boss never gets walked across the arena by a 7s skill.
+    expect(nudged % 3).toBe(0);
+    expect(nudged).toBeLessThan(shoved);
+  });
 });

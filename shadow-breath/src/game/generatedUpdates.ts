@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#04245de",
+    "version": "#2803cce",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Stormbell Spin: the big splash goes where…",
+    "title": "Stormbell splash: 0.6 was a puddle, dial it…",
     "highlights": [
+      "Stormbell splash: 0.6 was a puddle, dial it to 0.82",
       "Stormbell Spin: the big splash goes where the demons are",
       "Stormbell Spin: lightning hits the demons, not the floor",
-      "Stormbell Spin: the storm lands in his lane, not three of them",
-      "Stormbell Spin: he drops the storm from above, flipping"
+      "Stormbell Spin: the storm lands in his lane, not three of them"
     ]
   },
   {
