@@ -1,4 +1,4 @@
-# Survival entrance — plan (no code yet)
+# Survival entrance — shipped in `4d736c8`
 
 ## 1. What happens today (verified in source)
 
@@ -82,7 +82,18 @@ Boss Rush, where the wait is real and the files are worth naming.
   (double-entering, or entering early on a cold cache). Mitigation: keep the gate's
   booleans identical, and assert "never enter before ready" in a test with fake timers.
 
-## 6. Open questions (need answers before I build)
+## 6. Decisions taken (built to these)
+
+1. **Decode readout: filenames dropped, gating kept.** The screen shows a thin
+   progress line and `Preparing the arena · 64%`, then `Ready — entering the arena`.
+   The gate itself is untouched: same weighted entries, 1500ms hold, 720ms
+   auto-enter, 30s ceiling.
+2. **Record line: not on the card.** The brief asked for a cinematic with the hero
+   portrait; personal best is a one-line addition later if wanted.
+3. **Option A shipped** — DOM screen, not an in-arena cinematic. No canvas cost on
+   entry beyond the hero preview the story card already drew.
+
+## 7. Original open questions (for the record)
 
 1. **Hide the decode readout in Survival?** My recommendation: yes — a cinematic
    entrance should not show filenames. It stays for Story/Boss Rush.
