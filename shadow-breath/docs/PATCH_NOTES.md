@@ -76,6 +76,29 @@ it for both sides, and the hero canvas draw loop re-attaches when the figure com
 back — otherwise returning from the rail would have brought the hunter back blank,
 the loop still animating a node that is no longer on screen.
 
+### Fixed: Kurokage's Awakened Form had no sheet to draw
+
+The phase-3 swap was wired — the renderer switches the body atlas the moment his HP
+crosses 30% — but nothing decoded the Awakened Form sheet. The entrance set carried
+one atlas per boss, so `lord1-phase3-atlas.webp` only ever arrived with a background
+wave, if at all. When the swap happened before those bytes landed, `usableImage`
+returned null and the boss simply was not drawn: shadow, telegraphs and health bar,
+no body.
+
+Two changes, one for the cause and one for the symptom:
+
+- `stageDecodeEntries` now decodes a boss's second form as part of that stage's
+  entry (weight 12), the same way it decodes the death sheet. Kurokage's finale
+  entry carries both sheets, and so will the next boss that gets one — the rule is
+  written generally and tested that way.
+- The renderer falls back to the sealed sheet when the awakened one is not usable
+  yet. A boss wearing the wrong form for a beat is a seam; a boss with no body is a
+  bug report.
+
+Still borrowed: Kurokage's defeat art is Samurai's sheet (`boss-1-samurai-death.webp`),
+tinted with his own colors. That is recorded as an art fallback in `config.ts`, and
+stays until a dedicated sheet is supplied.
+
 ### Development: Abyss Mode is open on this branch
 
 Abyss Mode is gated behind ★★★ on all six chapters in Easy *and* Normal, which is

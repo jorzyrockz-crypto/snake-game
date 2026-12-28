@@ -4943,7 +4943,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 2; }
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
-  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height);
+  // If the Awakened Form sheet has not landed yet, wear the sealed one rather
+  // than drawing nothing: a boss missing his body is indistinguishable from a
+  // bug, and the swap can happen mid-fight on a cold cache.
+  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height)
+    ?? (bodyAtlas === atlas ? null : usableImage(assets.get(atlas.asset), atlas.width, atlas.height));
 
   ctx.save();
   ctx.translate(x, y);

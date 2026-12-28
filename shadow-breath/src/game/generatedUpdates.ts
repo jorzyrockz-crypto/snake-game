@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#593566e",
+    "version": "#a3ae174",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Dev unlock: ?unlock=abyss opens Abyss Mode…",
+    "title": "Abyss Mode is open by default on this…",
     "highlights": [
+      "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
       "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
       "SW manifest: register Kurokage's projection and skill atlases from the merge",
-      "Drop the unused Survival copy alias",
-      "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader"
+      "Drop the unused Survival copy alias"
     ]
   },
   {
