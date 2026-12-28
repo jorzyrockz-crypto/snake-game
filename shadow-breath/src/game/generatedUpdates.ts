@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a3ae174",
+    "version": "#c8a941d",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Abyss Mode is open by default on this…",
+    "title": "Kurokage: decode the Awakened Form with the…",
     "highlights": [
+      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
       "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
       "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
-      "SW manifest: register Kurokage's projection and skill atlases from the merge",
-      "Drop the unused Survival copy alias"
+      "SW manifest: register Kurokage's projection and skill atlases from the merge"
     ]
   },
   {

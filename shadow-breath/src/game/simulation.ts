@@ -4678,12 +4678,22 @@ function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number)
 // Phase 3 awakens the demon-horn, wing-halo, dual-blade form after a 2.5s
 // invincible shatter transition. Seven skills (S1–S7) span the phases; P2
 // summons Imperial Seal-Guard minions, P3 is a pure duel.
-// Phase 1 kit: disciplined iaido (S1) + counter barrier (S5) — clean telegraphs.
-const KUROKAGE_PHASE_ONE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'sovereignsDecree'];
+// Phase 1 kit: disciplined iaido (S1) + the eclipse storm (S3) + counter barrier
+// (S5). The storm was phase 2 only; with one damaging attack in the opening third
+// the sovereign could not answer a player at all until two thirds of his bar were
+// gone.
+const KUROKAGE_PHASE_ONE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'tempestEclipse', 'sovereignsDecree'];
 // Phase 2 kit: adds the dual-boss echoes (S2–S4) and S6 judgment.
 const KUROKAGE_PHASE_TWO_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals'];
 // Phase 3 kit: full arsenal + exclusive S7 calamity convergence.
 const KUROKAGE_PHASE_THREE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals', 'calamityConvergence'];
+
+/** The kit a phase can draw from — exported so the balance can be asserted. */
+export function kurokageSkillPoolFor(phase: 1 | 2 | 3): readonly KurokageBossAttackKind[] {
+  return phase === 1 ? KUROKAGE_PHASE_ONE_POOL
+    : phase === 2 ? KUROKAGE_PHASE_TWO_POOL
+      : KUROKAGE_PHASE_THREE_POOL;
+}
 
 /** HP threshold (as a fraction of maxHp) at which Kurokage enters Phase 2. */
 const KUROKAGE_PHASE_TWO_THRESHOLD = 0.66;
@@ -4692,7 +4702,7 @@ const KUROKAGE_PHASE_THREE_THRESHOLD = 0.30;
 /** Duration of the Phase 3 shatter transition (Kurokage is invincible). */
 const KUROKAGE_SHATTER_DURATION = 2.5;
 /** Duration of the exhausted-knee punish window after Calamity Convergence. */
-const KUROKAGE_EXHAUST_DURATION = 2.5;
+export const KUROKAGE_EXHAUST_DURATION = 1.2;
 /** Maximum active Calamity Echoes before a new summon wave is suppressed. */
 const KUROKAGE_ECHO_CAP = 2;
 /** Track which summon waves have already fired (persisted on the enemy). */
@@ -4748,17 +4758,17 @@ function checkKurokagePhase(state: GameState, enemy: EnemyStateData): void {
 
 function nextKurokageKind(enemy: EnemyStateData, distance: number): KurokageBossAttackKind {
   const phase = kurokagePhase(enemy);
-  const pool = phase === 1 ? KUROKAGE_PHASE_ONE_POOL
-    : phase === 2 ? KUROKAGE_PHASE_TWO_POOL
-    : KUROKAGE_PHASE_THREE_POOL;
-  // Phase 1: range bands — close = iaido blink-strike, far = decree barrier.
+  // Phase 1: range bands — close is the iaido, distance is the storm or the
+  // counter barrier. The barrier is what makes a *distant* sovereign dangerous,
+  // so adding the storm to this pool must not quietly retire it.
   if (phase === 1) {
-    const band = distance < 320 ? 0 : 1;
-    let kind = pool[band];
-    if (kind === enemy.bossLastKind) kind = pool[(band + 1) % pool.length];
-    return kind;
+    const order: KurokageBossAttackKind[] = distance < 320
+      ? ['severingIaido', 'tempestEclipse']
+      : ['tempestEclipse', 'sovereignsDecree', 'severingIaido'];
+    return order.find((kind) => kind !== enemy.bossLastKind) ?? order[0];
   }
   // Phases 2–3: rotation with anti-repeat.
+  const pool = kurokageSkillPoolFor(phase);
   let kind = pool[(enemy.bossAttackIndex ?? 0) % pool.length];
   if (kind === enemy.bossLastKind) kind = pool[((enemy.bossAttackIndex ?? 0) + 1) % pool.length];
   return kind;
@@ -5168,12 +5178,13 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
     if (enemy.decreeTimer <= 0) enemy.decreeActive = false;
   }
 
-  // Attack finishes: return to recover, set cooldown.
+  // Attack finishes: return to recover, set cooldown. A sovereign does not
+  // pant between blows — 0.4s recover + 0.5s cooldown instead of 0.7 + 0.9.
   if (attack.time >= attack.duration) {
     enemy.bossAttack = undefined;
     enemy.state = 'recover';
-    enemy.timer = 0.7;
-    enemy.attackCd = 0.9;
+    enemy.timer = 0.4;
+    enemy.attackCd = 0.5;
     // Clear S5 barrier if the attack ended.
     if (attack.kind === 'sovereignsDecree') {
       enemy.decreeActive = false;

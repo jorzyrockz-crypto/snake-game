@@ -1312,14 +1312,15 @@ describe('Kurokage: the Six-Seal Demon Lord (Abyss Stage 7)', () => {
     expect(Object.keys(skills).sort()).toEqual(
       ['calamityConvergence', 'judgmentSixSeals', 'mirageSilkSnare', 'severingIaido', 'sovereignsDecree', 'tempestEclipse', 'twinFlameEdict'].sort(),
     );
-    // Phase gating (unlock phase): S1/S5 are Phase 1 (all phases); S2/S3/S4/S6
-    // are Phase 2; S7 is Phase 3-only.
+    // Phase gating (unlock phase): S1/S3/S5 are Phase 1 (all phases); S2/S4/S6
+    // are Phase 2; S7 is Phase 3-only. S3 was promoted to Phase 1 so the opening
+    // third of his bar has a second damaging answer in it.
     expect(skills.severingIaido.phase).toBe(1);
     expect(skills.sovereignsDecree.phase).toBe(1);
+    expect(skills.tempestEclipse.phase).toBe(1);
     expect(skills.calamityConvergence.phase).toBe(3);
     expect(skills.judgmentSixSeals.phase).toBe(2);
     expect(skills.twinFlameEdict.phase).toBe(2);
-    expect(skills.tempestEclipse.phase).toBe(2);
     expect(skills.mirageSilkSnare.phase).toBe(2);
   });
 

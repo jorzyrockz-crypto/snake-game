@@ -1924,26 +1924,34 @@ export const KUROKAGE_BOSS_SKILLS: Record<KurokageBossAttackKind, {
   damage: number;
 }> = {
   // S1 — P1+ (all phases): disciplined iaido slash. P3 upgrades to a 3-hit blink chain.
-  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.7, duration: 2.4, damage: 16 },
+  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.7, duration: 2.4, damage: 24 },
   // S2 — P2+: Oni + Asura flame-edict — twin flame bursts.
-  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.8, duration: 2.6, damage: 14 },
-  // S3 — P2+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm.
-  tempestEclipse: { name: 'Tempest Eclipse', phase: 2, windup: 0.95, duration: 3.2, damage: 16 },
+  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.8, duration: 2.6, damage: 20 },
+  // S3 — P1+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm. Promoted to
+  // phase 1: with only the iaido and a barrier in the first third of a 1800 HP bar,
+  // the sovereign spent 34% of his health as a training dummy.
+  tempestEclipse: { name: 'Tempest Eclipse', phase: 1, windup: 0.95, duration: 3.2, damage: 24 },
   // S4 — P2+: Kitsune + Arachnid mirage — silk snare webs the field.
-  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.85, duration: 2.8, damage: 14 },
+  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.85, duration: 2.8, damage: 18 },
   // S5 — P1+ (all phases): Sovereign's Decree counter barrier. P3 reflects projectiles.
   sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.6, duration: 3.0, damage: 0 },
-  // S6 — P2+: arena-wide celestial blade beam across the six seals.
-  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.5, duration: 4.0, damage: 18 },
-  // S7 — P3-only: 3-beat elemental gauntlet, then a 2.5s exhausted kneel.
-  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.4, duration: 5.5, damage: 18 },
+  // S6 — P2+: arena-wide celestial blade beam across the six seals. The hardest
+  // single hit in the game, and it belongs to the last boss.
+  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.5, duration: 4.0, damage: 32 },
+  // S7 — P3-only: 3-beat elemental gauntlet (one lane each), then a short kneel.
+  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.4, duration: 5.5, damage: 26 },
 };
 
 /** Kurokage is the largest boss in the game — ō-yoroi, halo, wing-blades. */
 export const KUROKAGE_BOSS_SIZE = 400;
 
-/** Kurokage HP anchor — the toughest boss; the seven-wave gauntlet is the fight. */
-export const KUROKAGE_STORY_HP = 1200;
+/**
+ * Kurokage HP anchor — the toughest boss, and the longest fight in the game: the
+ * six-wave gauntlet is the walk up, this is the fight. Raised from 1200 when the
+ * rest of his kit was brought up to his rank; bulk without threat made him long,
+ * not dangerous.
+ */
+export const KUROKAGE_STORY_HP = 1800;
 
 /** Abyss Mode wave count: the 6 minified lord waves + the Kurokage finale. */
 export const ABYSS_WAVE_COUNT = 7;
@@ -1969,13 +1977,18 @@ export interface KurokageMiniBossSpec {
   scale: number;
 }
 
+/**
+ * Echo HP was 60–80, i.e. two to four hunter hits: the sovereign's signature
+ * mechanic read as extra targets rather than pressure. Doubled, they cost the
+ * player real attention without outshining the boss they serve.
+ */
 export const KUROKAGE_MINI_BOSSES: Record<MiniBossId, KurokageMiniBossSpec> = {
-  oni_lord: { bossId: 'samurai', color: '#ef4444', hp: 60, scale: 0.48 },
-  asura: { bossId: 'inferno', color: '#f97316', hp: 70, scale: 0.48 },
-  dragon_oni: { bossId: 'dragononi', color: '#a78bfa', hp: 80, scale: 0.48 },
-  demon_god: { bossId: 'demongod', color: '#f43f5e', hp: 80, scale: 0.48 },
-  kitsune: { bossId: 'kitsune', color: '#38bdf8', hp: 70, scale: 0.45 },
-  arachnid: { bossId: 'arachnid', color: '#e879f9', hp: 70, scale: 0.48 },
+  oni_lord: { bossId: 'samurai', color: '#ef4444', hp: 120, scale: 0.48 },
+  asura: { bossId: 'inferno', color: '#f97316', hp: 130, scale: 0.48 },
+  dragon_oni: { bossId: 'dragononi', color: '#a78bfa', hp: 150, scale: 0.48 },
+  demon_god: { bossId: 'demongod', color: '#f43f5e', hp: 150, scale: 0.48 },
+  kitsune: { bossId: 'kitsune', color: '#38bdf8', hp: 130, scale: 0.45 },
+  arachnid: { bossId: 'arachnid', color: '#e879f9', hp: 130, scale: 0.48 },
 };
 
 /**
@@ -2061,14 +2074,18 @@ export interface AbyssWaveSpec {
  * Abyss Mode gauntlet: waves 1–6 are the six Demon Lords minified (reduced
  * HP + size, with a small clan-minion escort), wave 7 is Kurokage at
  * full power. The mode is long by design — seven full boss fights.
+ *
+ * `hpScale` climbs instead of sitting flat at 0.55: six waves at one HP value
+ * made the second half of the gauntlet a warm-up before the finale, and the ramp
+ * is what turns the walk up to the sovereign into a walk up. Wave 1 is unchanged.
  */
 export const ABYSS_WAVES: readonly AbyssWaveSpec[] = [
   { boss: 'samurai', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'inferno', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'dragononi', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'demongod', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'kitsune', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'arachnid', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'inferno', minions: 2, hpScale: 0.6, sizeScale: 0.7 },
+  { boss: 'dragononi', minions: 2, hpScale: 0.68, sizeScale: 0.7 },
+  { boss: 'demongod', minions: 2, hpScale: 0.78, sizeScale: 0.7 },
+  { boss: 'kitsune', minions: 2, hpScale: 0.88, sizeScale: 0.7 },
+  { boss: 'arachnid', minions: 2, hpScale: 0.98, sizeScale: 0.7 },
   { boss: 'kurokage', minions: 0, hpScale: 1, sizeScale: 1 },
 ];
 

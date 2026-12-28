@@ -76,6 +76,41 @@ it for both sides, and the hero canvas draw loop re-attaches when the figure com
 back — otherwise returning from the rail would have brought the hunter back blank,
 the loop still animating a node that is no longer on screen.
 
+### The sovereign was a weak lord: Kurokage brought up to his rank
+
+Read against the rest of the roster, the final boss was the least dangerous thing in
+the game. His biggest hit was 18 — the *average* hit of the six lords he stands on
+top of — on the longest attack cycle of any boss, and the first third of his bar held
+one damaging move and a counter barrier. He was long, not lethal: a 100 HP hunter
+needed six of his hits, and four of the Oni Lord's.
+
+He stayed a wall and became a threat:
+
+- **Hits that mean it.** Iaido 16→24, Twin-Flame 14→20, Tempest 16→24, Mirage Snare
+  14→18, Judgment of the Six Seals 18→**32** (the hardest single hit in the game),
+  Calamity Convergence 18→26 per beat.
+- **A phase 1 that fights.** The eclipse storm was promoted to phase 1 and into his
+  opening rotation. The counter barrier stays in it: the pool is a rotation with
+  range bands, so a distant sovereign still raises the barrier instead of quietly
+  losing his only defensive answer to the storm.
+- **No panting between blows.** 0.7 s recover + 0.9 s cooldown became 0.4 + 0.5, and
+  the kneel after Calamity Convergence went from 2.5 s to 1.2 s.
+- **Echoes that cost something.** The Calamity Echoes were 60–80 HP — two to four
+  hunter hits — so his signature mechanic read as extra targets. They are 120–150
+  now.
+- **Bulk to match.** 1200 → 1800 HP, because threat without a bar to spend it on is
+  just a longer fight.
+
+**The gauntlet ramps into him.** Six waves at one `hpScale` (0.55) made the back half
+of the Abyss a warm-up. It climbs now, wave 1 untouched: 330 → 390 → 442 → 468 → 616
+→ 882 → **1800** for the sovereign.
+
+`kurokageBalance.test.ts` pins the intent rather than the numbers being lucky: he owns
+the roster's hardest hit and beats its average, every phase pool holds at least two
+damaging skills, the barrier survives in phase 1, the kneel stays short, the HP scale
+strictly climbs, waves 4–6 are heavier than wave 1 by a third or more, and the echoes
+stay above 100 HP.
+
 ### Fixed: Kurokage's Awakened Form had no sheet to draw
 
 The phase-3 swap was wired — the renderer switches the body atlas the moment his HP
