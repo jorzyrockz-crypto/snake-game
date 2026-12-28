@@ -55,9 +55,16 @@ Rush). Entry runs:
 - Boss Rush card: `+45% HP between bosses` → **`+45% HP healed between fights`**.
   Nothing raises boss HP between fights; the 45% is the heal on advance.
 
-### Known gap
+### New: every mode picks where it starts
 
-The selection UI for entry runs is not built yet (see
-`docs/MODE_STAGE_SELECT_PLAN.md`). The plumbing accepts an entry point today —
-`createGameState(char, mode, difficulty, false, N)` starts Survival at wave `N`
-and Boss Rush at lord `N`.
+- **Survival — the arena ladder.** Six arena slivers, each numbered by the wave it
+  starts (arena *n* is wave *n*), the arena's own line underneath, and a tail that
+  reads `∞ · Then back to 01, harder`. The selected tile states the cost:
+  `Starts at Wave 04 · demons ×1.51 HP · bosses ×1.51`. CTA `Enter at Wave 04 →`.
+- **Boss Rush — the gauntlet rail.** Six lords chained by the real between-fight
+  heal (`+45% HP`), picking Lord IV crosses I–III out as *Skipped* and prints
+  `3 fights`. CTA `Begin at Lord IV →`.
+- Story keeps its chapter selector untouched; Lantern and Dojo start directly.
+
+Switching mode returns to the dossier and resets the entry point to the top, so a
+chapter number can never leak into a wave slot.

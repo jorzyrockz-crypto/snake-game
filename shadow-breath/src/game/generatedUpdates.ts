@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3143d92",
+    "version": "#224c5b8",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Plan: mode-specific stage selectors…",
+    "title": "Boss Rush follows its chapter (six lords,…",
     "highlights": [
+      "Boss Rush follows its chapter (six lords, not six Samurai); entry runs: real start waves, reward curve, record gating, run log, one-shot record wipe",
       "Plan: mode-specific stage selectors (survival arena ladder, boss rush gauntlet rail)",
       "Dojo jump: request the hero state sheet in the menu (never preloaded), release it when the pose stops needing it",
-      "Jump pose actually leaves the ground: the state cells are ground-locked, so the arc is drawn, not baked",
-      "Dojo dossier pose: the authored jump arc from the state sheet, 150ms steps"
+      "Jump pose actually leaves the ground: the state cells are ground-locked, so the arc is drawn, not baked"
     ]
   },
   {

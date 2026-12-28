@@ -109,7 +109,18 @@ already exists in `StageSelectorPanel`).
    panel, ← → cycles tiles, Enter starts (matches Story's keys already).
 6. **Copy fix.** `+45% HP between bosses` → what it actually is.
 
-## 5. Decisions I need
+## 5. Decisions — ANSWERED
+
+D1 = (a) real wave stats, **plus rewards scale** (implemented as
+`stageRewardScale`, survival only). D2 = (a) no records from entry runs, **and the
+entry stage is stored** (`save.runLog`). D3 = (a) everything open, **and the entry
+point doubles as a research instrument** (any entry wave accepted, so organic-12
+vs entry-12 can be compared from the log).
+
+`bossRushBestTime` is wiped once on upgrade (it was six Samurai); see
+`docs/PATCH_NOTES.md`.
+
+## 5b. Decisions (original ask)
 
 **D1 — Does starting at Wave 03 fight wave-3 demons?**
 `(a) Yes, real wave` — enemy HP ×1.34, and that is the point of picking a later

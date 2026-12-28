@@ -10,6 +10,8 @@ import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from 
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
+import { BossRushSelectorPanel } from './BossRushSelectorPanel';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -199,6 +201,12 @@ function AmbientParticles({ color }: { color: string }) {
   return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
 }
 
+const ROMAN_LORDS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+
+function pad2(value: number): string {
+  return String(Math.max(1, Math.floor(value))).padStart(2, '0');
+}
+
 const MODE_OPTIONS: Array<[GameMode, string]> = [
   ['story', 'Story'],
   ['survival', 'Survival'],
@@ -283,10 +291,14 @@ export function MainMenu({
     };
   }, [modeMenuOpen]);
 
-  // If user switches to Survival while stage selector is open, return to dossier
+  // Each mode reads `selectedChapter` as its own unit (chapter / wave / lord), so
+  // switching modes returns to the dossier and resets the entry to the top rather
+  // than carrying a chapter number into a wave slot.
   useEffect(() => {
-    if (save.mode !== 'story' && selectingStage) setSelectingStage(false);
-  }, [save.mode, selectingStage]);
+    setSelectingStage(false);
+    onSelectChapter(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save.mode]);
 
   // Clamp selectedChapter cleanly when switching difficulty tiers
   useEffect(() => {
@@ -326,13 +338,18 @@ export function MainMenu({
     el.scrollBy({ left: dir * step, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
+  // Story, Survival and Boss Rush each open their own selector before a run
+  // starts; Lantern and Dojo are single-entry and start straight away.
+  const hasSelector = save.mode === 'story' || save.mode === 'survival' || save.mode === 'bossRush';
   const handlePrimaryCta = () => {
-    if (save.mode === 'story' && !selectingStage) {
+    if (hasSelector && !selectingStage) {
       audio.click('toggle', 0.65);
       setSelectingStage(true);
       return;
     }
-    onStart(save.mode === 'story' ? selectedChapter : 1);
+    // `selectedChapter` doubles as the entry point: a chapter in story, a wave
+    // in Survival (the arena ladder), a lord index in Boss Rush.
+    onStart(hasSelector ? selectedChapter : 1);
   };
 
   // Track fullscreen state cleanly
@@ -570,7 +587,7 @@ export function MainMenu({
   return (
     <section
       ref={rootRef}
-      className={`screen spotlight-screen spotlight-fullscreen${selectingStage && save.mode === 'story' ? ' is-selecting-stage' : ''}`}
+      className={`screen spotlight-screen spotlight-fullscreen${selectingStage ? ' is-selecting-stage' : ''}`}
       id="menuScreen"
       style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
@@ -715,7 +732,27 @@ export function MainMenu({
 
       {/* Main Spotlight Stage */}
       <div className="spotlight-stage">
-        {selectingStage && save.mode === 'story' ? (
+        {selectingStage && save.mode === 'survival' ? (
+          <SurvivalSelectorPanel
+            difficulty={save.difficulty}
+            selectedWave={selectedChapter}
+            bestWave={save.survivalBestWave}
+            assets={assets}
+            onSelectWave={onSelectChapter}
+            onStartWave={(wave) => onStart(wave)}
+            onBackToHunter={() => setSelectingStage(false)}
+          />
+        ) : selectingStage && save.mode === 'bossRush' ? (
+          <BossRushSelectorPanel
+            difficulty={save.difficulty}
+            selectedLord={selectedChapter}
+            bestTime={save.bossRushBestTime}
+            assets={assets}
+            onSelectLord={onSelectChapter}
+            onStartLord={(lord) => onStart(lord)}
+            onBackToHunter={() => setSelectingStage(false)}
+          />
+        ) : selectingStage && save.mode === 'story' ? (
           <StageSelectorPanel
             difficulty={save.difficulty}
             chapterStars={save.chapterStars}
@@ -931,12 +968,16 @@ export function MainMenu({
                 ? `Start Chapter ${selectedChapter} →`
                 : 'Select Chapter →'
               : save.mode === 'bossRush'
-                ? 'Enter Boss Rush →'
+                ? selectingStage
+                  ? `Begin at Lord ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
+                  : 'Choose Gauntlet →'
                 : save.mode === 'lanternDefense'
                   ? 'Defend the Lantern →'
                   : save.mode === 'training'
                     ? 'Enter Dojo →'
-                    : 'Enter the hunt →'}
+                    : selectingStage
+                      ? `Enter at Wave ${pad2(selectedChapter)} →`
+                      : 'Choose Arena →'}
           </button>
           <span className="spotlight-cta-sub">
             {save.mode === 'story'
@@ -944,7 +985,9 @@ export function MainMenu({
                 ? 'Click portrait to view hunter · Esc back · Enter start'
                 : 'Six chapters · seven hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
-                ? '6 Demon Lords back-to-back · +45% HP healed between fights'
+                ? selectingStage
+                  ? 'Click a lord to choose the entry · Esc back · Enter start'
+                  : '6 Demon Lords back-to-back · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'
