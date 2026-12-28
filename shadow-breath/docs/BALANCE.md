@@ -227,17 +227,10 @@ nothing. Now:
 
 - sparks are **2.6-4.8px** with a white-hot core, a 14px glow and a **comet trail**,
   drawn at every stack count
-- the orbit itself is a **chain of lightning**: 14 discrete jagged links with gaps
-  between them, a fork sparking outward off every third link, and lit nodes at each
-  joint. The crackle clock re-rolls 14x a second, so it never settles into a circle
-- the chain **mixes blue and yellow per link** (28% gold at one stack, 70% at six)
-  and is drawn thin: 0.9px bright pass over a 2.1-2.9px under-glow, nodes at 0.75x
-  that width with a white core
-- a block sets `guardFlash` (0.26s): a hard cyan ring expands off Zeko with a body
-  glow, the spark spray at the point of death goes 14 → 26 particles plus a second
-  burst on Zeko, and shake goes 4 → 6/9
-- **no hitStop** on a block: six blocks in a row would freeze the game six times,
-  and it broke the "six shots then the seventh lands" test the moment it was added
+- the orbit is **one thin smooth ellipse** (cyan, gold at 6/6) with a gold highlight
+  sweeping around it: blue and yellow on the same line without breaking the shape.
+  The jagged 14-link chain was tried first and read as noise next to the orbs, which
+  are what actually carry the motion and the guard.
 
 Balance unmoved: 44.8 dps · 238.2s · 151 kills (15 seeds, 240s, human) against
 44.8 · 237.3 · 149 before.
