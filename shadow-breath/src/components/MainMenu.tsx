@@ -12,6 +12,7 @@ import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelectorPanel } from './BossRushSelectorPanel';
+import { bossRushEntryTheme, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -120,6 +121,38 @@ function PortraitSlot({
       {isUpdated && <span className="spotlight-slot-updated">Updated</span>}
     </button>
   );
+}
+
+/**
+ * Hold a theme swap until the new backdrop is actually paintable.
+ *
+ * The boss arenas are 300–730 KB. Flipping the screen over to one before it has
+ * decoded fades everything to black and then pops the art in; waiting for the
+ * decode lets the existing 0.6 s crossfade do the whole job. The hunter's
+ * backdrop stays underneath until this returns true.
+ */
+function useBackdropReady(file: string | null): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!file) {
+      setReady(false);
+      return;
+    }
+    let cancelled = false;
+    setReady(false);
+    const done = () => {
+      if (!cancelled) setReady(true);
+    };
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = done;
+    image.src = assetUrl(file);
+    if (image.complete && image.naturalWidth > 0) done();
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+  return ready;
 }
 
 function AmbientParticles({ color }: { color: string }) {
@@ -271,6 +304,48 @@ export function MainMenu({
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // ── The gauntlet rail is themed by the boss, not the hunter ───────────────
+  // Every other surface on this screen belongs to the hero. The one exception is
+  // Boss Rush with its rail open: at that point the boss you would enter on is
+  // the subject, so its accent and its own arena art take the screen over and
+  // `--accent` (CTA gradient, scrim, panel chrome) follows it.
+  const { accent: screenAccent, bossTheme: bossEntry } = menuScreenAccent({
+    mode: save.mode,
+    selectingStage,
+    entryBoss: selectedChapter,
+    heroAccent: selectedChar.color,
+  });
+  // Prefetch as soon as Boss Rush is the chosen mode — not when the rail opens —
+  // so the first "Choose Gauntlet" is already crossfading real art.
+  const entryBackdropFile = save.mode === 'bossRush'
+    ? bossRushEntryTheme(selectedChapter).backdropFile
+    : null;
+  const entryBackdropReady = useBackdropReady(entryBackdropFile);
+  // Two layers at most: the boss you just left stays mounted for the crossfade,
+  // and older arenas are dropped so six 2688px decodes never sit in memory.
+  const [bossBackdrops, setBossBackdrops] = useState<string[]>([]);
+  useEffect(() => {
+    if (!entryBackdropFile) {
+      setBossBackdrops([]);
+      return;
+    }
+    setBossBackdrops((previous) => (
+      previous[previous.length - 1] === entryBackdropFile
+        ? previous
+        : [...previous, entryBackdropFile].slice(-2)
+    ));
+  }, [entryBackdropFile]);
+  // Mounted on this render even before the effect above has run, otherwise the
+  // first frame of the rail would have no active backdrop at all.
+  const bossLayers = entryBackdropFile && !bossBackdrops.includes(entryBackdropFile)
+    ? [...bossBackdrops, entryBackdropFile]
+    : bossBackdrops;
+  const previousBossFile = bossLayers.length > 1 ? bossLayers[0] : null;
+  const bossBackdrop = bossEntry
+    ? (entryBackdropReady ? entryBackdropFile : previousBossFile)
+    : null;
+  const heroBackdropId = bossBackdrop ? null : selectedChar.id;
 
   // Mobile mode dropdown: close on outside tap / Escape
   useEffect(() => {
@@ -589,7 +664,7 @@ export function MainMenu({
       ref={rootRef}
       className={`screen spotlight-screen spotlight-fullscreen${selectingStage ? ' is-selecting-stage' : ''}`}
       id="menuScreen"
-      style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
+      style={{ '--accent': screenAccent, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onTouchStart={handleHeroTouchStart}
@@ -600,14 +675,25 @@ export function MainMenu({
         {HUNTER_ORDER.map((id) => (
           <div
             key={id}
-            className={`spotlight-backdrop${selectedChar.id === id ? ' active' : ''}`}
+            className={`spotlight-backdrop${heroBackdropId === id ? ' active' : ''}`}
             style={{ backgroundImage: `url("${assetUrl(HUNTER_BACKDROPS[id])}")` }}
+          />
+        ))}
+        {bossLayers.map((file) => (
+          <div
+            key={file}
+            className={`spotlight-backdrop is-boss${bossBackdrop === file ? ' active' : ''}`}
+            style={{ backgroundImage: `url("${assetUrl(file)}")` }}
           />
         ))}
       </div>
       <div className="spotlight-scrim" aria-hidden="true" />
-      <AmbientParticles color={selectedChar.color} />
-      <div key={`flash-${selectedChar.id}`} className="spotlight-flash" aria-hidden="true" />
+      <AmbientParticles color={screenAccent} />
+      <div
+        key={`flash-${bossEntry ? `boss-${bossEntry.bossIndex}` : selectedChar.id}`}
+        className="spotlight-flash"
+        aria-hidden="true"
+      />
 
       {/* Integrated full-screen top bar */}
       <header className="spotlight-top">
@@ -947,7 +1033,15 @@ export function MainMenu({
 
       {/* Bottom docked 6-portrait selector + primary CTA */}
       <div className="spotlight-dock">
-        <div className="spotlight-roster" id="roster" role="group" aria-label="Choose your hunter">
+        <div
+          className="spotlight-roster"
+          id="roster"
+          role="group"
+          aria-label="Choose your hunter"
+          // The dock is still the hunter's: keep its ribbons on the hero accent
+          // even while the screen above has been handed to a boss.
+          style={{ '--accent': selectedChar.color } as CSSProperties}
+        >
           {HUNTER_ORDER.map((id, idx) => (
             <PortraitSlot
               key={id}

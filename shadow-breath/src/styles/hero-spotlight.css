@@ -1,5 +1,16 @@
 /* Full-Screen Dynamic Fighting-Game Hero Spotlight + Landscape Gate */
 
+/* Declaring the menu accent as a real colour is what lets the screen change
+   owner: Boss Rush's gauntlet rail hands it from the hunter to the entry boss,
+   and a registered custom property interpolates, so the CTA gradient, the scrim
+   and the panel chrome travel instead of snapping. Every use in the app is
+   `var(--accent, #8de7ff)`, so the initial value matches the old fallback. */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8de7ff;
+}
+
 #app.is-spotlight-full {
   padding: 0;
   max-width: none;
@@ -26,6 +37,7 @@
   box-shadow: none;
   isolation: isolate;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  transition: --accent 0.45s ease;
 }
 
 /* Parallax wrapper shifting opposite cursor smoothly */
@@ -53,6 +65,14 @@
 
 .spotlight-backdrop.active {
   opacity: 1;
+}
+
+/* A boss arena, not a hunter's backdrop. Same treatment, held a touch darker:
+   these are the loudest images on the menu and the rail's portraits plus the CTA
+   have to stay the brightest things on the screen. */
+.spotlight-backdrop.is-boss {
+  filter: saturate(0.72) brightness(0.4);
+  background-position: center 44%;
 }
 
 @keyframes spotlightBreathe {
@@ -844,6 +864,10 @@
   .spotlight-slot-updated,
   .spotlight-update-card {
     animation: none;
+  }
+  /* Re-theming still happens, it just happens at once. */
+  #menuScreen.spotlight-screen.spotlight-fullscreen {
+    transition: none;
   }
 }
 

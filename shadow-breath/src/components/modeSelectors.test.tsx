@@ -77,8 +77,24 @@ describe('boss rush gauntlet rail', () => {
     names.forEach((name) => expect(has(html, name)).toBe(true));
     expect(new Set(names).size).toBe(6);
     expect((html.match(/data-boss=/g) ?? []).length).toBe(6);
-    // the chapter names must not be what the cards say
-    expect(has(html, 'Cherry Blossom Shrine')).toBe(false);
+    // Every card is labelled with its boss. The arena name is allowed on screen
+    // exactly once — as context for the header — never as a card label.
+    const cardNames = [...plain(html).matchAll(/class="br-node-name">([^<]*)</g)].map((match) => match[1]);
+    expect(cardNames).toEqual(names);
+    expect((plain(html).match(/Cherry Blossom Shrine/g) ?? []).length).toBe(1);
+  });
+
+  it('themes every card with its own boss accent, not the difficulty colour', () => {
+    const html = plain(render(1, 0));
+    const accents = [...html.matchAll(/--node-accent:\s*([^;"]+)/g)].map((match) => match[1].trim());
+    expect(accents).toEqual(STAGE_DEFINITIONS.slice(0, 6).map((stage) => stage.accent));
+  });
+
+  it('names the arena and the difficulty, because the cards no longer do', () => {
+    const html = plain(render(4));
+    expect(has(html, 'Boss Rush · Normal')).toBe(true);
+    expect(has(html, STAGE_DEFINITIONS[3].name)).toBe(true);
+    expect(has(html, 'Boss IV of VI · Blood Eclipse Citadel · 3 fights to the end')).toBe(true);
   });
 
   it('ranks them as bosses, not lords', () => {

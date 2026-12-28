@@ -50,6 +50,43 @@ Rush). Entry runs:
   can be analysed later instead of thrown away;
 - say so on the results screen: `Entry run · started at wave 3 · not a record`.
 
+### Boss Rush: the gauntlet is themed by the boss, not the hunter
+
+Pressing **Choose Gauntlet** used to open the rail *inside Ren's screen* — his
+backdrop behind it, his accent on the CTA, his particles drifting past six boss
+cards. The one screen in the game whose subject is a boss was still painted in
+the hunter's colours.
+
+Now the screen changes owner while the rail is open:
+
+- **Accent.** `--accent` becomes the entry boss's own colour (Oni Lord pink,
+  Asura orange, Dragon-Oni violet, Demon God crimson, Kitsune sky, Arachnid
+  magenta), so the CTA gradient, the scrim, the panel chrome and the ambient
+  particles all follow it. `--accent` is registered with `@property`, so it
+  *travels* to the new colour over 0.45 s instead of snapping — and back to the
+  hunter's when you press `← Hunter`.
+- **Backdrop.** The hunter's arena art crossfades to the arena that boss is
+  fought in. The image is fetched as soon as Boss Rush is the chosen mode, and
+  the flip waits for the decode: without that, a 300–730 KB arena fades the
+  screen to black and then pops in. The boss you just left stays mounted for the
+  crossfade; older arenas are dropped so six 2688px decodes never sit in memory.
+- **Copy.** Kicker says the mode and the difficulty; the headline is the boss;
+  the line under it is the rank, the arena and what is left
+  (`Boss IV of VI · Blood Eclipse Citadel · 3 fights to the end`). The best full
+  clear moved into the rail's note, where it is not competing with the arena name.
+- **Cards.** Each rail card now wears its *own* boss's accent instead of the
+  difficulty colour, so the rail reads as six bosses and the selected card
+  matches the screen behind it. Difficulty moved into the kicker to pay for it.
+
+What did **not** change: the seven hunter portraits keep their own colours (the
+dock is still the hunter's, and its `Updated` ribbons stay on the hero accent),
+the hero screens keep the hero's accent and backdrop in every mode, and Story and
+Survival selection are untouched. No start button was added — the menu CTA is
+still the only one.
+
+Two bosses still share an arena file: stage 3 (`artFallback`) uses the shrine art,
+so Boss I and Boss III differ by accent only. That is the art, not the theming.
+
 ### Survival: the arena ladder is the loading screen
 
 The full-screen Survival entrance is gone. Pressing `Enter at Wave 04 →` on the

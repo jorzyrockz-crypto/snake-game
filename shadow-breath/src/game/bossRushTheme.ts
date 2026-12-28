@@ -1,0 +1,85 @@
+import { BOSS_NAMES, STORY_CHAPTERS, backdropForStage, stageContentFor } from './config';
+import type { BossId, GameMode } from './types';
+
+/** The six bosses are ranked in Roman numerals — cards, header and CTA share them. */
+export const BOSS_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+
+export interface BossRushEntryTheme {
+  /** 1–6. */
+  bossIndex: number;
+  roman: string;
+  bossId: BossId;
+  /** The boss standing there (`Oni Lord`), not the chapter (`Cherry Blossom Shrine`). */
+  bossName: string;
+  bossTitle: string;
+  bossThreat: string;
+  /** The place the boss is fought in — context for the header, never a card label. */
+  arenaName: string;
+  accent: string;
+  backdropFile: string;
+  fightsLeft: number;
+}
+
+export function clampBossIndex(boss: number): number {
+  return Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(boss) || 1));
+}
+
+/**
+ * Everything the Boss Rush selection needs to be themed by the boss you would
+ * enter on: its accent, its own arena art, its arena, its rank.
+ *
+ * The values are not new — they are the ones the stage loading screen already
+ * uses (`stageContentFor` / `backdropForStage`), so the rail, the load card and
+ * the fight all describe the same boss the same way.
+ */
+export function bossRushEntryTheme(boss: number): BossRushEntryTheme {
+  const bossIndex = clampBossIndex(boss);
+  const content = stageContentFor(bossIndex);
+  return {
+    bossIndex,
+    roman: BOSS_ROMAN[bossIndex - 1],
+    bossId: content.boss,
+    bossName: BOSS_NAMES[content.boss],
+    bossTitle: content.bossTitle ?? 'Demon',
+    bossThreat: content.bossThreat ?? '',
+    arenaName: content.name,
+    accent: content.accent ?? '#fde68a',
+    backdropFile: backdropForStage(bossIndex, 'bossRush').file,
+    fightsLeft: STORY_CHAPTERS - bossIndex + 1,
+  };
+}
+
+/** The accent an individual rail card carries: its own boss's, not the difficulty's. */
+export function bossRushNodeAccent(boss: number): string {
+  return stageContentFor(boss).accent ?? '#fde68a';
+}
+
+/**
+ * Whose screen the menu is.
+ *
+ * The hunter's accent is the default, in every mode, on the dossier. While the
+ * gauntlet rail is open in Boss Rush the screen belongs to the boss you are about
+ * to enter on — that is the one place where the hero is no longer the subject, so
+ * its accent (and, in `MainMenu`, its arena backdrop) takes over. Nothing else in
+ * the app reads this.
+ */
+export function menuScreenAccent(args: {
+  mode: GameMode;
+  selectingStage: boolean;
+  entryBoss: number;
+  heroAccent: string;
+}): { accent: string; bossTheme: BossRushEntryTheme | null } {
+  const bossTheme = args.mode === 'bossRush' && args.selectingStage
+    ? bossRushEntryTheme(args.entryBoss)
+    : null;
+  return { accent: bossTheme?.accent ?? args.heroAccent, bossTheme };
+}
+
+/**
+ * The rail's header line: the rank, the arena you land in, and how much gauntlet
+ * is left. The rank stays in words because that is what the mode counts.
+ */
+export function bossRushHeaderLine(theme: BossRushEntryTheme): string {
+  const fights = `${theme.fightsLeft} fight${theme.fightsLeft === 1 ? '' : 's'} to the end`;
+  return `Boss ${theme.roman} of ${BOSS_ROMAN[STORY_CHAPTERS - 1]} · ${theme.arenaName} · ${fights}`;
+}

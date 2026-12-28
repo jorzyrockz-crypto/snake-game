@@ -1,6 +1,7 @@
 import { type AssetLibrary } from '../game/assets';
-import { BOSS_NAMES, STORY_CHAPTERS, STAGE_DEFINITIONS } from '../game/config';
+import { STORY_CHAPTERS } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
+import { bossRushEntryTheme, bossRushHeaderLine, bossRushNodeAccent } from '../game/bossRushTheme';
 import { BossPortrait } from './StageSelectorPanel';
 
 interface BossRushSelectorPanelProps {
@@ -15,7 +16,6 @@ interface BossRushSelectorPanelProps {
   onBackToHunter: () => void;
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 const BOSSES = Array.from({ length: STORY_CHAPTERS }, (_, i) => i + 1);
 /** The heal between fights, straight from simulation (`maxHp * 0.45`). */
 const BETWEEN_FIGHT_HEAL = 0.45;
@@ -38,15 +38,17 @@ export function BossRushSelectorPanel({
   onBackToHunter,
 }: BossRushSelectorPanelProps) {
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
-  const bossIndex = Math.max(1, Math.min(BOSSES.length, Math.floor(selectedBoss) || 1));
-  const bossName = BOSS_NAMES[STAGE_DEFINITIONS[bossIndex - 1].boss];
-  const fightsLeft = STORY_CHAPTERS - bossIndex + 1;
+  // One source for the whole panel: who you enter on, where, and what is left.
+  const entry = bossRushEntryTheme(selectedBoss);
+  const bossIndex = entry.bossIndex;
 
   return (
     <div className="stage-selector-panel spotlight-dossier-stage br-rail-panel" role="region" aria-label="Boss Rush boss selector">
       <div className="stage-selector-kicker-row">
+        {/* Difficulty lives here now: the cards carry each boss's own accent
+            instead of the difficulty colour, so this line has to say it. */}
         <div className="spotlight-kicker stage-kicker">
-          Boss Rush · {bestTime > 0 ? `Best ${formatTime(bestTime)} full clear` : 'Never cleared'}
+          Boss Rush · {diffCfg.label}
         </div>
         <button type="button" className="stage-back-link" data-sfx="toggle" onClick={onBackToHunter}>
           ← Hunter
@@ -54,16 +56,13 @@ export function BossRushSelectorPanel({
       </div>
 
       <div className="spotlight-title-group stage-title-group" key={`br-head-${bossIndex}`}>
-        <h1 className="stage-hero-title">{bossName}</h1>
-        <div className="stage-hero-subtitle">
-          Boss {ROMAN[bossIndex - 1]} of {ROMAN[STORY_CHAPTERS - 1]} · {fightsLeft} fight{fightsLeft === 1 ? '' : 's'} to the end
-        </div>
+        <h1 className="stage-hero-title">{entry.bossName}</h1>
+        <div className="stage-hero-subtitle">{bossRushHeaderLine(entry)}</div>
       </div>
 
       <div className="br-rail" role="listbox" aria-label="Gauntlet entry point">
         {BOSSES.map((index) => {
-          const content = STAGE_DEFINITIONS[index - 1];
-          const name = BOSS_NAMES[content.boss];
+          const node = bossRushEntryTheme(index);
           const isSelected = index === bossIndex;
           const isSkipped = index < bossIndex;
           return (
@@ -74,18 +73,20 @@ export function BossRushSelectorPanel({
                 aria-selected={isSelected}
                 data-boss={index}
                 data-sfx="toggle"
-                title={`Boss ${ROMAN[index - 1]} — ${name}, ${content.bossTitle ?? 'Demon'}`}
+                title={`Boss ${node.roman} — ${node.bossName}, ${node.bossTitle}`}
                 className={`br-node${isSelected ? ' is-selected' : ''}${isSkipped ? ' is-skipped' : ''}`}
-                style={{ '--node-accent': diffCfg.color } as React.CSSProperties}
+                // Each card wears its own boss's accent, so the rail reads as six
+                // bosses and the selected card matches the screen behind it.
+                style={{ '--node-accent': bossRushNodeAccent(index) } as React.CSSProperties}
                 onClick={() => onSelectBoss(index)}
                 onDoubleClick={() => onStartBoss(index)}
               >
-                <span className="br-node-roman">{ROMAN[index - 1]}</span>
+                <span className="br-node-roman">{node.roman}</span>
                 <span className="br-node-portrait">
-                  <BossPortrait bossId={content.boss} assets={assets} />
+                  <BossPortrait bossId={node.bossId} assets={assets} />
                 </span>
-                <span className="br-node-name">{name}</span>
-                <span className="br-node-title">{content.bossTitle ?? 'Demon'}</span>
+                <span className="br-node-name">{node.bossName}</span>
+                <span className="br-node-title">{node.bossTitle}</span>
                 {isSkipped && <span className="br-node-skip">Skipped</span>}
               </button>
               {index < BOSSES.length && (
@@ -103,7 +104,7 @@ export function BossRushSelectorPanel({
           run. One start control per screen. */}
       <div className="br-cta-row">
         <span className="br-cta-note">
-          Double-click a boss to start · {fightsLeft} of {STORY_CHAPTERS} bosses · entry runs never set records
+          Double-click a boss to start · {bestTime > 0 ? `Best ${formatTime(bestTime)} full clear` : 'Never cleared'} · entry runs never set records
         </span>
       </div>
     </div>

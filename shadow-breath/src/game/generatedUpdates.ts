@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d977fea",
+    "version": "#e70e521",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Survival loading state: drop the mounted…",
+    "title": "Survival: meter hands off as 'Loading…",
     "highlights": [
+      "Survival: meter hands off as 'Loading Survival Mode…', and the run no longer mounts paused",
       "Survival loading state: drop the mounted backdrop wash and the duplicate hunter",
       "Survival's arena ladder becomes its loading screen: pill meter, decoder line, entrance screen retired",
-      "Plan v2: the survival selection panel becomes the loading screen (entrance retires)",
-      "Plan: entrance meter as a pill CTA, decoder moved into the description line"
+      "Plan v2: the survival selection panel becomes the loading screen (entrance retires)"
     ]
   },
   {
