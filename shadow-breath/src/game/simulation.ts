@@ -133,6 +133,7 @@ function freshRunStats(): RunStats {
     damageDealt: 0,
     damageTaken: 0,
     maxCombo: 0,
+    barrageParries: 0,
     demonsSlain: 0,
     bossesSlain: 0,
     skillsCast: 0,
@@ -2383,6 +2384,20 @@ function updateSkills(state: GameState, dt: number): void {
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
+      // The arcs are live lightning: a ranged shot flying through one is burned
+      // out of the air. This is the proactive answer to shooters - 190px of
+      // reach and a 0.62s window, paid for with the 7s cooldown rather than with
+      // Momentum, so it and the spark guard answer different questions.
+      const shots = state.enemyProjectiles;
+      if (shots && shots.length > 0) {
+        state.enemyProjectiles = shots.filter((shot) => {
+          if (Math.abs(shot.lane - effect.lane) > 0.6) return true;
+          if (Math.abs(shot.x - effect.x) > 70) return true;
+          state.stats.barrageParries += 1;
+          burst(state, shot.x, groundY(shot.lane) - 52, '#a5f3fc', 8, 120);
+          return false;
+        });
+      }
       effect.pulse -= dt;
       if (effect.pulse <= 0 && effect.hits.length < 4) {
         // Each arc stays on its own side of Zeko: it only chains to demons

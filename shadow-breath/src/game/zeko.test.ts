@@ -515,4 +515,24 @@ describe('skill input buffering (mid-swing presses)', () => {
     expect(nudged % 3).toBe(0);
     expect(nudged).toBeLessThan(shoved);
   });
+
+  it('Crackling Barrage burns ranged shots out of the air', () => {
+    const state = setup();
+    // Parked in the air, 120px out: only the arcs can reach it, so an empty list
+    // proves the barrage ate it rather than the spark guard at contact range.
+    const list = state.enemyProjectiles ?? (state.enemyProjectiles = []);
+    list.push({
+      id: 1, x: 420, lane: 1, vx: 0, damage: 12, radius: 11,
+      color: '#38bdf8', coreColor: '#fef3c7', style: 'talisman',
+      life: 2.2, maxLife: 2.2, minionId: 'shrineAcolyte',
+    });
+    updateGame(state, 1 / 60, idleInput);
+    expect(state.enemyProjectiles ?? []).toHaveLength(1); // untouched without the skill
+
+    expect(state.stats.barrageParries).toBe(0);
+    startSkill(state, 'cracklingBarrage');
+    for (let i = 0; i < 40; i += 1) updateGame(state, 1 / 60, idleInput);
+    expect(state.enemyProjectiles ?? []).toHaveLength(0);
+    expect(state.stats.barrageParries).toBe(1);
+  });
 });

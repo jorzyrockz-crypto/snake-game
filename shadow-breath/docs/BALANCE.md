@@ -173,3 +173,32 @@ skill can never walk a boss across the arena.
 
 300 s, 9 seeds, human. The gain is spacing, not damage: arcs that leave a demon out
 of its own swing reach get to chain onto a fresh target.
+
+## Crackling Barrage: the parry
+
+The arcs are live lightning, so a ranged shot that flies through one is burned out
+of the air — ±70px around the arc, ±0.6 lane. Free in Momentum: the 7s cooldown is
+the price, which is what makes it the *proactive* answer. The spark guard still
+covers contact range and still costs a stack; the two now answer different
+questions (spend to absorb vs. spend a cooldown to sweep early).
+
+`scripts/barrage-parry-probe.ts`, 240s, 9 seeds, human:
+
+| | per run |
+| --- | --- |
+| ranged shots that leave the air | 40 |
+| **parried by the arcs** | **13** (exact, from `stats.barrageParries`) |
+| everything else (expiry, walls, spark guard) | 27 |
+
+So the barrage eats roughly **a third of all incoming fire**, about one shot every
+18 seconds. The balance harness cannot see it: once a parry fires, the particle
+bursts consume different RNG and the whole run diverges, so 30-seed means land
+inside the usual spread (44.8 vs 44.3 dps, 237.3 vs 239.7s). The mechanic's own
+counter is the honest number.
+
+### What the slow actually does
+
+Each barrage hit sets `slow` for **2.5s**, and a slowed demon walks at **42%**
+speed (`slowFactor` default). It does not slow their attacks — the cadence is
+untouched — and it does not touch bosses at all: their movement reads `enemy.speed`
+directly, with no slow multiplier.

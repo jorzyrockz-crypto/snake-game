@@ -216,6 +216,7 @@ describe('rankFor survival pace scaling', () => {
     damageDealt: 0,
     damageTaken: 0,
     maxCombo: 80,
+    barrageParries: 0,
     demonsSlain: 0,
     bossesSlain: 0,
     skillsCast: 0,

@@ -548,6 +548,8 @@ export interface RunStats {
   damageTaken: number;
   /** Highest number of hits landed within one 2.2s combo window. */
   maxCombo: number;
+  /** Ranged shots Zeko's Crackling Barrage arcs burned out of the air. */
+  barrageParries: number;
   /** Regular demon kills this stage (bosses excluded). */
   demonsSlain: number;
   /** Boss kills this stage. */
