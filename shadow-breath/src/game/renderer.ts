@@ -119,7 +119,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { spiritLatticePack } from './simulation';
+import { STATIC_CAP, spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -3896,9 +3896,8 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
 }
 
 function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
-  const stacks = enemy.staticStacks ?? 0;
   const stunned = (enemy.stun ?? 0) > 0;
-  if (!stacks && !stunned) return;
+  if (!stunned) return;
   const x = enemy.x;
   const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0);
   ctx.save();
@@ -3906,20 +3905,93 @@ function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: 
   ctx.fillStyle = '#a5f3fc';
   ctx.shadowColor = '#67e8f9';
   ctx.shadowBlur = 10;
-  if (stacks) {
-    for (let i = 0; i < stacks; i += 1) {
-      ctx.beginPath();
-      ctx.arc(x + (i - (stacks - 1) / 2) * 11, y - size * 0.92, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = 'bold 10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('STUN', x, y - size * 0.45 + 4);
+  ctx.restore();
+}
+
+/** What Zeko's Static mark should look like right now. Pulled out of the draw
+ *  call so the rules are testable without a canvas: five slots, lit pips for
+ *  live stacks, gold once a heavy attack would detonate, and a fade over the
+ *  last stretch of the 6s timer so a dying mark does not look permanent. */
+export interface ZekoStaticPipView {
+  slots: number;
+  lit: number;
+  maxed: boolean;
+  alpha: number;
+}
+
+export function zekoStaticPipView(
+  enemy: { staticStacks?: number; staticTimer?: number },
+): ZekoStaticPipView | null {
+  const stacks = Math.max(0, Math.min(STATIC_CAP, Math.round(enemy.staticStacks ?? 0)));
+  const timer = enemy.staticTimer ?? 0;
+  if (stacks <= 0 || timer <= 0) return null;
+  return {
+    slots: STATIC_CAP,
+    lit: stacks,
+    maxed: stacks >= STATIC_CAP,
+    // The last 1.2s of the timer drops to 45% instead of vanishing, so the
+    // player sees the mark about to lapse rather than losing it mid-read.
+    alpha: timer < 1.2 ? 0.45 + 0.55 * (timer / 1.2) : 1,
+  };
+}
+
+/** Static pips, seated above the health bar in the same slot as Lumi's Spirit
+ *  Threads. These used to be 3.5px dots floating at the enemy's head height —
+ *  they read as decoration, tangled with the nameplate, and the only thing
+ *  distinguishing them from a particle was a shadowBlur that mobile turns off.
+ *  Now they are outlined diamonds (legible with glow disabled), they light a
+ *  fixed five-slot row so a partial mark is countable at a glance, and they
+ *  flip to gold with a chevron when a heavy attack would detonate the stack. */
+export function drawZekoStaticPips(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  enemy: EnemyStateData,
+  centerX: number,
+  barY: number,
+): void {
+  const view = zekoStaticPipView(enemy);
+  if (!view) return;
+  const y = Math.max(12, barY - 24);
+  const spacing = 10;
+  const half = (view.slots - 1) / 2;
+  const color = view.maxed ? '#fde68a' : '#67e8f9';
+  const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.12 : 1;
+  ctx.save();
+  ctx.globalAlpha = view.alpha;
+  ctx.translate(centerX, y);
+  ctx.scale(pulse, pulse);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = 'rgba(5,9,18,.9)';
+  for (let i = 0; i < view.slots; i += 1) {
+    const px = (i - half) * spacing;
+    const lit = i < view.lit;
+    // Diamond, not a circle: a round dot at this size is a particle.
+    ctx.beginPath();
+    ctx.moveTo(px, -4);
+    ctx.lineTo(px + 3.4, 0);
+    ctx.lineTo(px, 4);
+    ctx.lineTo(px - 3.4, 0);
+    ctx.closePath();
+    ctx.fillStyle = lit ? color : 'rgba(103,232,249,.14)';
+    ctx.fill();
+    ctx.stroke();
   }
-  if (stunned) {
-    ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = 'bold 10px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('STUN', x, y - size * 0.45 + 4);
+  if (view.maxed) {
+    // "Loaded": a chevron above the row, gold, so the detonate window is a
+    // shape you can spot in peripheral vision rather than a colour shift.
+    ctx.beginPath();
+    ctx.moveTo(-4, -9);
+    ctx.lineTo(0, -13);
+    ctx.lineTo(4, -9);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fde68a';
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -4608,6 +4680,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   ctx.restore();
   }
   drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
+  drawZekoStaticPips(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
 /** Soft-disc sprite per particle colour: one 32px radial disc drawn with

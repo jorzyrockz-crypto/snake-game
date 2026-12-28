@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#26cda49",
+    "version": "#117c0f6",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Mobile frame-time pass: kill the per-frame…",
+    "title": "Zeko: Volt Dash 2.8s -> 2.0s, the cooldown…",
     "highlights": [
+      "Zeko: Volt Dash 2.8s -> 2.0s, the cooldown is his survivability",
       "Mobile frame-time pass: kill the per-frame allocation, cheap context hints"
     ]
   },

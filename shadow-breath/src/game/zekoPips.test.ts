@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { drawZekoStaticPips, zekoStaticPipView } from './renderer';
+import { STATIC_CAP } from './simulation';
+import type { EnemyStateData, GameState } from './types';
+
+interface Call { name: string; args: unknown[] }
+
+function recordingCtx(): { ctx: CanvasRenderingContext2D; calls: Call[]; props: Record<string, unknown> } {
+  const calls: Call[] = [];
+  const props: Record<string, unknown> = {};
+  const target: Record<string, unknown> = {};
+  const ctx = new Proxy(target, {
+    get(t, prop: string) {
+      if (prop in props) return props[prop];
+      if (prop in t) return t[prop];
+      return (...args: unknown[]) => { calls.push({ name: prop, args }); };
+    },
+    set(_t, prop: string, value) { props[prop] = value; return true; },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, calls, props };
+}
+
+const state = { elapsed: 0 } as GameState;
+const enemy = (stacks: number, timer = 5) => ({ staticStacks: stacks, staticTimer: timer } as unknown as EnemyStateData);
+
+describe('Zeko Static mark', () => {
+  it('shows nothing without stacks or with a lapsed timer', () => {
+    expect(zekoStaticPipView(enemy(0))).toBeNull();
+    expect(zekoStaticPipView({ staticStacks: 3, staticTimer: 0 })).toBeNull();
+  });
+
+  it('lights a fixed five-slot row so a partial mark is countable', () => {
+    const view = zekoStaticPipView(enemy(3));
+    expect(view).toEqual({ slots: STATIC_CAP, lit: 3, maxed: false, alpha: 1 });
+  });
+
+  it('marks the row as loaded exactly when a heavy attack would detonate', () => {
+    expect(zekoStaticPipView(enemy(4))?.maxed).toBe(false);
+    expect(zekoStaticPipView(enemy(5))?.maxed).toBe(true);
+    // Over-stacked input is clamped rather than drawing a sixth pip.
+    expect(zekoStaticPipView(enemy(9))).toEqual({ slots: 5, lit: 5, maxed: true, alpha: 1 });
+  });
+
+  it('fades over the last second of the timer instead of blinking out', () => {
+    const early = zekoStaticPipView(enemy(3, 1.3));
+    const late = zekoStaticPipView(enemy(3, 0.3));
+    expect(early?.alpha).toBe(1);
+    expect(late!.alpha).toBeLessThan(early!.alpha);
+    expect(late!.alpha).toBeGreaterThan(0.4);
+  });
+
+  it('draws diamonds with a dark outline, not floating dots', () => {
+    const { ctx, calls, props } = recordingCtx();
+    drawZekoStaticPips(ctx, state, enemy(3), 100, 200);
+    // Five slots, each a closed four-point path.
+    expect(calls.filter((c) => c.name === 'moveTo')).toHaveLength(5);
+    expect(calls.filter((c) => c.name === 'closePath')).toHaveLength(5);
+    // No arcs: a round dot at this size reads as a particle.
+    expect(calls.some((c) => c.name === 'arc')).toBe(false);
+    // Outline is painted from a dark ink so it survives with glows disabled.
+    expect(String(props.strokeStyle)).toContain('5,9,18');
+  });
+
+  it('turns gold with a chevron once the stack is loaded', () => {
+    const three = recordingCtx();
+    drawZekoStaticPips(three.ctx, state, enemy(3), 100, 200);
+    const five = recordingCtx();
+    drawZekoStaticPips(five.ctx, state, enemy(5), 100, 200);
+    // The chevron is the only extra path at full stacks.
+    expect(five.calls.filter((c) => c.name === 'moveTo').length)
+      .toBeGreaterThan(three.calls.filter((c) => c.name === 'moveTo').length);
+    expect(five.calls.some((c) => c.name === 'stroke')).toBe(true);
+  });
+
+  it('sits above the bar and never off the top of the screen', () => {
+    const high = recordingCtx();
+    drawZekoStaticPips(high.ctx, state, enemy(2), 100, 4);
+    const translate = high.calls.find((c) => c.name === 'translate');
+    expect(translate?.args[1]).toBe(12);
+    const low = recordingCtx();
+    drawZekoStaticPips(low.ctx, state, enemy(2), 100, 220);
+    expect(low.calls.find((c) => c.name === 'translate')?.args[1]).toBe(196);
+  });
+});

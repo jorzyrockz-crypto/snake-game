@@ -1024,8 +1024,8 @@ export function consumeSpiritThreads(enemy: EnemyStateData): number {
   return stacks;
 }
 
-const STATIC_CAP = 5;
-const STATIC_DURATION = 6;
+export const STATIC_CAP = 5;
+export const STATIC_DURATION = 6;
 const MOMENTUM_CAP = 6;
 const MOMENTUM_TIMEOUT = 2.5;
 
