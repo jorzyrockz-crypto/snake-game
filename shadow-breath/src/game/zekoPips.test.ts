@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawZekoStaticPips, zekoStaticPipView } from './renderer';
+import { ZEKO_BOLT_PATH, drawZekoStaticPips, zekoStaticPipView } from './renderer';
 import { STATIC_CAP } from './simulation';
 import type { EnemyStateData, GameState } from './types';
 
@@ -49,16 +49,30 @@ describe('Zeko Static mark', () => {
     expect(late!.alpha).toBeGreaterThan(0.4);
   });
 
-  it('draws diamonds with a dark outline, not floating dots', () => {
+  it('draws outlined bolts with a dark outline, not floating dots', () => {
     const { ctx, calls, props } = recordingCtx();
     drawZekoStaticPips(ctx, state, enemy(3), 100, 200);
-    // Five slots, each a closed four-point path.
+    // Five slots, each a closed path with one vertex per bolt point.
     expect(calls.filter((c) => c.name === 'moveTo')).toHaveLength(5);
     expect(calls.filter((c) => c.name === 'closePath')).toHaveLength(5);
+    expect(calls.filter((c) => c.name === 'lineTo')).toHaveLength(5 * (ZEKO_BOLT_PATH.length - 1));
     // No arcs: a round dot at this size reads as a particle.
     expect(calls.some((c) => c.name === 'arc')).toBe(false);
     // Outline is painted from a dark ink so it survives with glows disabled.
     expect(String(props.strokeStyle)).toContain('5,9,18');
+  });
+
+  it('is a bolt, not a rod and not a diamond', () => {
+    // Six vertices with the top tip off-centre and a low, wide base: a rod
+    // would be a straight vertical run, a diamond four symmetric points.
+    expect(ZEKO_BOLT_PATH).toHaveLength(6);
+    const xs = ZEKO_BOLT_PATH.map(([x]) => x);
+    const ys = ZEKO_BOLT_PATH.map(([, y]) => y);
+    expect(Math.min(...xs)).toBeLessThan(0);
+    expect(Math.max(...xs)).toBeGreaterThan(0);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(8);
+    // No single vertical line through the shape: every x is used by a turn.
+    expect(new Set(xs).size).toBeGreaterThan(3);
   });
 
   it('turns gold with a chevron once the stack is loaded', () => {

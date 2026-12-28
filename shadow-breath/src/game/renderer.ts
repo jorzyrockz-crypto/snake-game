@@ -3941,13 +3941,21 @@ export function zekoStaticPipView(
   };
 }
 
+/** A lightning bolt, in pips-per-entity units. It is a vertex table rather
+ *  than a drawing so the shape can be asserted: at this size a rod collapses
+ *  into a lowercase "i" and a round dot reads as a particle, but a bolt still
+ *  says electricity at 8px. Six points, traced clockwise from the top tip. */
+export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
+  [1.2, -4.2], [-2.0, 0.4], [-0.3, 0.4], [-1.4, 4.2], [2.2, -0.6], [0.4, -0.6],
+];
+
 /** Static pips, seated above the health bar in the same slot as Lumi's Spirit
  *  Threads. These used to be 3.5px dots floating at the enemy's head height —
  *  they read as decoration, tangled with the nameplate, and the only thing
  *  distinguishing them from a particle was a shadowBlur that mobile turns off.
- *  Now they are outlined diamonds (legible with glow disabled), they light a
- *  fixed five-slot row so a partial mark is countable at a glance, and they
- *  flip to gold with a chevron when a heavy attack would detonate the stack. */
+ *  Now they are outlined bolts (legible with glow disabled), they light a fixed
+ *  five-slot row so a partial mark is countable at a glance, and they flip to
+ *  gold with a chevron when a heavy attack would detonate the stack. */
 export function drawZekoStaticPips(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -3966,17 +3974,16 @@ export function drawZekoStaticPips(
   ctx.globalAlpha = view.alpha;
   ctx.translate(centerX, y);
   ctx.scale(pulse, pulse);
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.2;
   ctx.strokeStyle = 'rgba(5,9,18,.9)';
   for (let i = 0; i < view.slots; i += 1) {
     const px = (i - half) * spacing;
     const lit = i < view.lit;
-    // Diamond, not a circle: a round dot at this size is a particle.
     ctx.beginPath();
-    ctx.moveTo(px, -4);
-    ctx.lineTo(px + 3.4, 0);
-    ctx.lineTo(px, 4);
-    ctx.lineTo(px - 3.4, 0);
+    ZEKO_BOLT_PATH.forEach(([bx, by], point) => {
+      if (point === 0) ctx.moveTo(px + bx, y + by);
+      else ctx.lineTo(px + bx, y + by);
+    });
     ctx.closePath();
     ctx.fillStyle = lit ? color : 'rgba(103,232,249,.14)';
     ctx.fill();
