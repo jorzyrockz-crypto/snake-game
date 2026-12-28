@@ -672,6 +672,15 @@ export interface DojoDuelStats {
   taken: number;
 }
 
+/** A Kurokage Phase-3 blink-step afterimage, drawn behind him while it fades. */
+export interface BlinkGhost {
+  x: number;
+  lane: number;
+  facing: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -690,6 +699,8 @@ export interface GameState {
   decoys: DecoyState[];
   nextDecoyId: number;
   bossHazards: BossHazard[];
+  /** Kurokage Phase-3 blink-step afterimages (optional on older/test states). */
+  blinkGhosts?: BlinkGhost[];
   particles: Particle[];
   texts: FloatText[];
   spawnIn: number;

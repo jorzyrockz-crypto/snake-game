@@ -1946,6 +1946,25 @@ export const KUROKAGE_BOSS_SKILLS: Record<KurokageBossAttackKind, {
 export const KUROKAGE_BOSS_SIZE = 400;
 
 /**
+ * Fraction of incoming knockback the sovereign simply ignores. He is 400px of
+ * ō-yoroi on a throne of seals; a katana does not move him. Without this, a hunter
+ * mashing lights walked him across the arena and out of reach at the wall.
+ */
+export const KUROKAGE_KNOCKBACK_RESIST = 0.8;
+
+/**
+ * Phase-3 blink-step. Phases 1–2 keep the regal 124px/s stalk — he closes on you at
+ * his own pace. At <30% HP the Awakened Form stops conceding the arena: the moment
+ * the hunter opens more than `RANGE` px between attacks, he warps in to `LANDING`
+ * px, leaving a fading afterimage at the spot he left. A kite that worked for two
+ * phases stops working for the third.
+ */
+export const KUROKAGE_BLINK_RANGE = 220;
+export const KUROKAGE_BLINK_LANDING = 150;
+export const KUROKAGE_BLINK_COOLDOWN = 2.2;
+export const KUROKAGE_BLINK_GHOST_LIFE = 0.45;
+
+/**
  * Kurokage HP anchor — the toughest boss, and the longest fight in the game: the
  * six-wave gauntlet is the walk up, this is the fight.
  *
@@ -2363,6 +2382,48 @@ export const KUROKAGE_PROJECTILE_ATLASES = {
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 } as const;
+
+/**
+ * Rendered body size per lord in px. One square sheet cell is seated per frame, so
+ * this is also the width of the sprite on screen — the number the melee hurt box
+ * has to agree with, which is why it lives here instead of in the renderer.
+ * `overlord` is the generic boss without a dedicated sheet (ENEMIES.boss.size).
+ */
+export const BOSS_RENDER_SIZES: Record<BossId, number> = {
+  samurai: SAMURAI_BOSS_SIZE,
+  inferno: ASURA_BOSS_SIZE,
+  dragononi: DRAGON_ONI_BOSS_SIZE,
+  demongod: DEMON_GOD_BOSS_SIZE,
+  kitsune: KITSUNE_BOSS_SIZE,
+  arachnid: ARACHNID_BOSS_SIZE,
+  kurokage: KUROKAGE_BOSS_SIZE,
+  overlord: 230,
+};
+
+/**
+ * Half-width of a lord's *drawn body* as a fraction of his render size.
+ *
+ * Measured off the supplied sheets (per-frame alpha-column profile): the torso,
+ * ō-yoroi and cloak hold 0.54–0.58 of the cell on the idle row, while the slash
+ * arcs of the attack rows throw ink out to 0.9–1.0. Hitting to the outermost
+ * pixel would mean every swing connects from a body-length away, so the hurt box
+ * follows the torso: half of 0.56 ≈ 0.28. A 400px Kurokage therefore carries a
+ * 112px half-width, and a blade whose sprite overlaps his cloak lands.
+ */
+export const BOSS_HURTBOX_HALF_FRACTION = 0.28;
+
+/** Half-width (px) of a lord's hittable body, scaled by Abyss minification. */
+export function bossHurtboxHalfWidth(bossId: BossId | undefined, renderScale = 1): number {
+  if (!bossId) return 0;
+  return BOSS_RENDER_SIZES[bossId] * renderScale * BOSS_HURTBOX_HALF_FRACTION;
+}
+
+/**
+ * Padding from the left/right arena walls that boss knockback is clamped to. It is
+ * the same band the hunter is clamped to, so a lord shoved at the wall can never be
+ * pushed out of the hunter's reach and left unhittable.
+ */
+export const BOSS_WALL_PAD = 60;
 
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {

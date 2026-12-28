@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b2c4e45",
+    "version": "#6a26e3c",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Abyss follows Hell: the Story's last step…",
+    "title": "Kurokage: stop being a statue — he closes,…",
     "highlights": [
+      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
       "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
       "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
-      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
-      "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock"
+      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless"
     ]
   },
   {

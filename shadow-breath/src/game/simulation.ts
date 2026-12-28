@@ -58,8 +58,15 @@ import {
   ARACHNID_WEB_SLOW,
   ARACHNID_WEB_SLOW_DURATION,
   ARACHNID_WAVE_SPEED,
+  BOSS_WALL_PAD,
+  bossHurtboxHalfWidth,
+  KUROKAGE_BLINK_COOLDOWN,
+  KUROKAGE_BLINK_GHOST_LIFE,
+  KUROKAGE_BLINK_LANDING,
+  KUROKAGE_BLINK_RANGE,
   KUROKAGE_BOSS_SKILLS,
   KUROKAGE_BOSS_SIZE,
+  KUROKAGE_KNOCKBACK_RESIST,
   KUROKAGE_MINI_BOSSES,
   KUROKAGE_STORY_HP,
   KUROKAGE_SUMMON_WAVES,
@@ -922,6 +929,23 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
 }
 
+/**
+ * Half-width (px) of an enemy's hittable body.
+ *
+ * Every lord is drawn from one square sheet cell scaled to 310–400px, so his body
+ * on screen is hundreds of pixels wide while his `x` is a single point. Melee hit
+ * tests measured from that point alone left a dead zone *inside* a big lord: the
+ * hunter stood in Kurokage's cloak and hit nothing. Widening melee reach by this
+ * half-width makes the blade connect wherever the sprites overlap.
+ *
+ * Hero clones (dojo PvP) are hunter-sized and are drawn from the hero sheets, so
+ * they keep the point-style body; minions and demons have no boss sheet at all.
+ */
+export function enemyHurtboxHalfWidth(enemy: EnemyStateData): number {
+  if (enemy.kind !== 'boss' || enemy.heroId) return 0;
+  return bossHurtboxHalfWidth(enemy.bossId, enemy.renderScale ?? 1);
+}
+
 export function damageEnemy(
   state: GameState,
   enemy: EnemyStateData,
@@ -1033,7 +1057,22 @@ export function damageEnemy(
     state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
   }
   enemy.flash = 0.13;
-  enemy.x += direction * knockback;
+  // Knockback. Bosses are drawn huge and their `x` is their centre, so an
+  // unclamped shove walked a 400px lord into the wall and left him a few pixels
+  // outside the hunter's reach — unhittable while standing on top of him. Bosses
+  // are clamped to the same wall band the hunter is (`BOSS_WALL_PAD`), and the
+  // sovereign shrugs off 80% of it, with full super-armour while casting in his
+  // Awakened Form: a katana does not reposition the Supreme Demon Commander.
+  let push = knockback;
+  if (enemy.kind === 'boss') {
+    if (isKurokageBoss(enemy)) {
+      const superArmor = kurokagePhase(enemy) === 3 && Boolean(enemy.bossAttack);
+      push = superArmor ? 0 : knockback * (1 - KUROKAGE_KNOCKBACK_RESIST);
+    }
+    enemy.x = clamp(enemy.x + direction * push, BOSS_WALL_PAD, GAME_WIDTH - BOSS_WALL_PAD);
+  } else {
+    enemy.x += direction * push;
+  }
   if (gainEnergy) addEnergy(state, 9);
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
@@ -1280,7 +1319,8 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
     const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
-    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx <= -24 - body || dx >= range + body || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
     const wasMaxStatic = staticStackCount(enemy) >= STATIC_CAP;
     damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
     hitAny = true;
@@ -1333,7 +1373,8 @@ function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
-    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx <= -24 - body || dx >= range + body || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
     damageEnemy(state, enemy, damage, player.facing, true, echo ? 20 : kind === 'heavy' ? 14 : 9);
     hitAny = true;
     if (!enemy.dead && echo) {
@@ -1422,7 +1463,8 @@ function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
-    if (dx >= -35 && dx <= reach && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx >= -35 - body && dx <= reach + body && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
       damageEnemy(state, enemy, dmg, player.facing, isHeavy);
       hits += 1;
     }
@@ -1482,8 +1524,9 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
+    const body = enemyHurtboxHalfWidth(enemy);
     const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
-    if (dx > -24 && dx < range && Math.abs(enemy.lane - player.lane) < laneWindow) {
+    if (dx > -24 - body && dx < range + body && Math.abs(enemy.lane - player.lane) < laneWindow) {
       const wasBurning = enemy.burn > 0;
       damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
       if (state.char === 'yuki') enemy.slow = Math.max(enemy.slow, kind === 'heavy' ? 4 : 2.8);
@@ -5217,6 +5260,58 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
   }
 }
 
+/**
+ * Phase-3 blink-step: a shadow warp that closes the gap and leaves an afterimage.
+ *
+ * He lands `KUROKAGE_BLINK_LANDING` px from the hunter, on the side he came from, so
+ * the warp is always into threat range (a 400px lord's body plus the hunter's reach
+ * is ~245px) and never through the hunter to the other side of the arena. The lane
+ * snaps to the hunter's, because a blink that lands in the wrong lane is a dodge
+ * rather than a threat.
+ */
+function blinkKurokageStep(state: GameState, enemy: EnemyStateData): void {
+  const player = state.player;
+  const approach = player.x >= enemy.x ? 1 : -1;
+  const walled = (x: number) => clamp(x, BOSS_WALL_PAD, GAME_WIDTH - BOSS_WALL_PAD);
+  let landing = walled(player.x + approach * KUROKAGE_BLINK_LANDING);
+  // A hunter pinned against the wall would otherwise pull the landing spot out of
+  // the arena, and clamping it would drop him on top of (or behind) them. Come in
+  // from the other side instead: the warp always lands at threat range.
+  if (Math.abs(landing - player.x) < KUROKAGE_BLINK_LANDING * 0.5) {
+    landing = walled(player.x - approach * KUROKAGE_BLINK_LANDING);
+  }
+  const ghosts = state.blinkGhosts ?? (state.blinkGhosts = []);
+  ghosts.push({
+    x: enemy.x,
+    lane: enemy.lane,
+    facing: approach,
+    life: KUROKAGE_BLINK_GHOST_LIFE,
+    maxLife: KUROKAGE_BLINK_GHOST_LIFE,
+  });
+  burst(state, enemy.x, groundY(enemy.lane) - 60, '#fbbf24', 12, 150);
+  enemy.x = landing;
+  enemy.lane = player.lane;
+  enemy.blinkStepCd = KUROKAGE_BLINK_COOLDOWN;
+  state.shake = Math.max(state.shake, 7);
+  burst(state, landing, groundY(enemy.lane) - 60, '#f43f5e', 16, 170);
+}
+
+/** Age out Kurokage's blink afterimages. Runs every frame, even through hit-stop. */
+export function updateBlinkGhosts(state: GameState, dt: number): void {
+  const ghosts = state.blinkGhosts;
+  if (!ghosts || ghosts.length === 0) return;
+  let write = 0;
+  for (let i = 0; i < ghosts.length; i += 1) {
+    const ghost = ghosts[i];
+    ghost.life -= dt;
+    if (ghost.life > 0) {
+      ghosts[write] = ghost;
+      write += 1;
+    }
+  }
+  ghosts.length = write;
+}
+
 function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
   // Phase 3 shatter transition: invincible, no action.
   if ((enemy.bossTransition ?? 0) > 0) {
@@ -5243,6 +5338,19 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   if (enemy.bossAttack) {
     updateKurokageAttack(state, enemy, enemy.bossAttack, dt);
     return;
+  }
+
+  // ---- Phase 3 gap closer ----
+  // Phases 1–2 keep the regal 124px/s stalk: he closes at his own pace and a good
+  // kite is a real answer. At <30% HP the Awakened Form stops conceding the arena —
+  // the moment the hunter opens more than KUROKAGE_BLINK_RANGE px between attacks he
+  // warps in. This is the difference between "harder" and "unbeatable by running".
+  if (kurokagePhase(enemy) === 3) {
+    enemy.blinkStepCd = Math.max(0, (enemy.blinkStepCd ?? 0) - dt);
+    if (enemy.blinkStepCd <= 0 && Math.abs(state.player.x - enemy.x) > KUROKAGE_BLINK_RANGE) {
+      blinkKurokageStep(state, enemy);
+      return; // the warp is this beat's move; he acts on the next frame
+    }
   }
 
   // Calamity Echo summon waves: HP-triggered, fire once per wave, suppressed
@@ -8329,6 +8437,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   const step = clamp(dt, 0, 0.033);
   state.elapsed += step;
   state.stats.clearTime += step;
+  updateBlinkGhosts(state, step);
   if (state.stats.comboChain > 0) {
     state.stats.comboTimer -= step;
     if (state.stats.comboTimer <= 0) state.stats.comboChain = 0;

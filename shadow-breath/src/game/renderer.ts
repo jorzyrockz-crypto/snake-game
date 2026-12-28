@@ -73,28 +73,22 @@ import {
   SPIRIT_THREAD,
   CELESTIAL_SOUL_WEAVER,
   ASURA_BOSS_ATLASES,
-  ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
-  DRAGON_ONI_BOSS_SIZE,
   DRAGON_ONI_BOSS_SKILLS,
   DEMON_GOD_BOSS_ATLASES,
-  DEMON_GOD_BOSS_SIZE,
   DEMON_GOD_BOSS_SKILLS,
-  KITSUNE_BOSS_SIZE,
   KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   ARACHNID_BOSS_ATLASES,
   KUROKAGE_BOSS_ATLASES,
   KUROKAGE_PROJECTILE_ATLASES,
-  ARACHNID_BOSS_SIZE,
   ARACHNID_BOSS_SKILLS,
-  KUROKAGE_BOSS_SIZE,
+  BOSS_RENDER_SIZES,
   KUROKAGE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
-  SAMURAI_BOSS_SIZE,
   SKILL_ATLASES,
   backdropForStage,
   groundY,
@@ -4810,6 +4804,46 @@ function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): vo
   ctx.restore();
 }
 
+/**
+ * Kurokage's Phase-3 blink-step afterimages: the silhouette he left behind, cast in
+ * gold and fading over KUROKAGE_BLINK_GHOST_LIFE. Drawn behind the live body so the
+ * warp reads as "he was there, now he is here" instead of a teleport pop.
+ */
+function drawBlinkGhosts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const ghosts = state.blinkGhosts;
+  if (!ghosts || ghosts.length === 0) return;
+  const atlas = BOSS_ATLASES.kurokage;
+  const asset = atlas.phase3?.asset ?? atlas.asset;
+  const image = usableImage(assets.get(asset), atlas.width, atlas.height)
+    ?? usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  if (!image) return;
+  const size = BOSS_RENDER_SIZES.kurokage;
+  // Stride row, second frame: mid-step, the pose he was in when he left.
+  const sx = 2 * atlas.cellSize;
+  const sy = 1 * atlas.cellSize;
+  for (const ghost of ghosts) {
+    const t = clamp(ghost.life / Math.max(0.01, ghost.maxLife), 0, 1);
+    const y = groundY(ghost.lane);
+    ctx.save();
+    ctx.translate(ghost.x, y);
+    // Crimson penumbra that survives the silhouette fading out.
+    ctx.globalAlpha = 0.3 * t;
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.44, size * 0.24, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.scale(ghost.facing, 1);
+    ctx.globalAlpha = 0.5 * t;
+    // sepia + saturation is the cheapest way to gold-cast a provided sheet without
+    // repainting it; glow-less graphics settings fall back to a plain faint copy.
+    ctx.filter = richEffectsEnabled ? 'sepia(0.8) saturate(2.1) brightness(1.25)' : 'none';
+    ctx.drawImage(image, sx, sy, atlas.cellSize, atlas.cellSize, -size / 2, -size, size, size);
+    ctx.filter = 'none';
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, assets: AssetLibrary): void {
   const atkCheck = enemy.bossAttack;
   if (enemy.kind === 'boss' && enemy.bossId === 'arachnid' && atkCheck?.kind === 'subterraneanAmbush') {
@@ -4848,7 +4882,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (boss && enemy.bossId === 'kurokage' && enemy.kurokagePhase === 3 && atlas.phase3) {
     bodyAtlas = { ...atlas, asset: atlas.phase3.asset, file: atlas.phase3.file };
   }
-  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : boss && enemy.bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // One shared size table (config) so the melee hurt box and the drawn sprite can
+  // never disagree about how wide a lord is.
+  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss ? BOSS_RENDER_SIZES[enemy.bossId ?? 'overlord'] : minionCfg ? minionCfg.size : config.size;
   // Abyss Mode minified waves shrink their lord without touching the sprite sheet.
   const size = baseSize * (enemy.renderScale ?? 1);
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
@@ -6596,6 +6632,7 @@ export function drawGame(
     drawKurokageAttackAtlasEffects(ctx, state, assets);
     drawKurokageAttackEffects(ctx, state);
     drawStormSplash(ctx, state, assets);
+    drawBlinkGhosts(ctx, state, assets);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
     laneDrawOrder.sort(byLane);

@@ -13,6 +13,8 @@ import {
   DEMON_GOD_BOSS_SKILLS,
   DRAGON_ONI_BOSS_SKILLS,
   KITSUNE_BOSS_SKILLS,
+  KUROKAGE_BLINK_LANDING,
+  KUROKAGE_BLINK_RANGE,
   KUROKAGE_BOSS_SKILLS,
   KUROKAGE_MINI_BOSSES,
   KUROKAGE_STORY_HP,
@@ -178,5 +180,85 @@ describe('the sovereign does not stand still', () => {
 
   it('outlasts the walk up to him: 3x the Stage-6 anchor', () => {
     expect(KUROKAGE_STORY_HP).toBeGreaterThanOrEqual(ARACHNID_STORY_HP * 3);
+  });
+});
+
+/**
+ * The Awakened Form is the answer to kiting. Phases 1–2 keep the regal 124px/s
+ * stalk on purpose — a good kite is a real answer for two thirds of the fight — but
+ * at <30% HP he warps in whenever the hunter opens more than KUROKAGE_BLINK_RANGE,
+ * so the last third cannot be won by running away.
+ */
+describe('the Awakened Form does not walk to you', () => {
+  const dt = 1 / 60;
+
+  const finale = (phase: 1 | 2 | 3) => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 6);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.calamityEcho)!;
+    boss.kurokagePhase = phase;
+    boss.bossTransition = 0;
+    boss.bossAttack = undefined;
+    boss.blinkStepCd = 0;
+    boss.attackCd = 99; // isolate movement from his casts
+    boss.kurokageWaveFlags = new Set();
+    boss.x = 820;
+    state.player.x = 820 - 700;
+    state.player.lane = boss.lane;
+    return { state, boss };
+  };
+
+  it('blink-steps the gap shut when the hunter stays at long range', () => {
+    const { state, boss } = finale(3);
+    const gapBefore = Math.abs(state.player.x - boss.x);
+    const from = boss.x;
+    for (let frame = 0; frame < 6; frame += 1) updateGame(state, dt, IDLE);
+    const gapAfter = Math.abs(state.player.x - boss.x);
+    expect(gapAfter).toBeLessThan(gapBefore - 300);
+    expect(gapAfter).toBeLessThanOrEqual(KUROKAGE_BLINK_RANGE);
+    // He landed at his threat range, not on top of the hunter.
+    expect(Math.abs(gapAfter - KUROKAGE_BLINK_LANDING)).toBeLessThan(60);
+    // …and left an afterimage where he was standing.
+    expect(boss.blinkStepCd).toBeGreaterThan(0);
+    const ghosts = state.blinkGhosts ?? [];
+    expect(ghosts.length).toBeGreaterThan(0);
+    expect(Math.abs(ghosts[0].x - from)).toBeLessThan(1);
+  });
+
+  it('does not blink at all while the sealed form is on the throne (P1/P2)', () => {
+    ([1, 2] as const).forEach((phase) => {
+      const { state, boss } = finale(phase);
+      const startX = boss.x;
+      for (let frame = 0; frame < 60; frame += 1) updateGame(state, dt, IDLE);
+      expect(state.blinkGhosts ?? []).toHaveLength(0);
+      // He still closes — just at the measured 124px/s stalk, not a warp.
+      expect(boss.x).toBeLessThan(startX);
+      expect(startX - boss.x).toBeLessThanOrEqual(boss.speed + 1);
+    });
+  });
+
+  it('holds the warp inside its range gate: inside 220px he walks like a lord', () => {
+    const { state, boss } = finale(3);
+    boss.x = state.player.x + KUROKAGE_BLINK_RANGE - 40; // already in threat range
+    const startX = boss.x;
+    for (let frame = 0; frame < 30; frame += 1) updateGame(state, dt, IDLE);
+    expect(state.blinkGhosts ?? []).toHaveLength(0);
+    expect(startX - boss.x).toBeLessThan(KUROKAGE_BLINK_RANGE);
+  });
+
+  it('refuses to warp out of a cast: the blink only happens between attacks', () => {
+    const { state, boss } = finale(3);
+    boss.hp = Math.round(boss.maxHp * 0.9);
+    boss.bossAttack = {
+      kind: 'calamityConvergence', time: 0, duration: 4.4, windup: 1.2,
+      facing: 1, targetX: state.player.x, targetLane: state.player.lane,
+      startX: boss.x, startLane: boss.lane, hit: false, pulse: 0, step: 0, airHeight: 0,
+    };
+    boss.bossUltimateUsed = true;
+    for (let frame = 0; frame < 30; frame += 1) updateGame(state, dt, IDLE);
+    expect(state.blinkGhosts ?? []).toHaveLength(0);
   });
 });

@@ -1,5 +1,51 @@
 # Patch notes
 
+### The silhouette hurt box: no more swinging through a lord's cloak
+
+Every lord is drawn from one square sheet cell scaled to 310–400px, but his `x` is a
+single point. Melee range was measured from that point, so a 400px Kurokage carried a
+dead zone *inside his own body*: the hunter stood in the cloak, visibly overlapping
+the art, and hit nothing. A smaller katana reach made it worse — Yuki's window is
+~117px from his centre, against a body whose half-width is 112.
+
+The hurt box is now part of the drawn body:
+
+- **`BOSS_RENDER_SIZES` and `BOSS_HURTBOX_HALF_FRACTION` (0.28) live in config**, next
+  to the size table the renderer already used, so the sprite and the hit box can never
+  disagree. The 0.28 is measured, not guessed: the torso/cloak holds 0.54–0.58 of the
+  cell on the idle rows (alpha-column profile), while the slash arcs reach 0.9–1.0 —
+  hitting to the outermost pixel would connect from a body-length away.
+- **Melee reach now extends by that half-width** for every lord, in all five hero
+  basics (Yuki/Ren, Zeko, Theo, Hana). A blade that overlaps the body lands; a blade
+  past it still whiffs, so the box has an edge. Demons, minions and dojo hero clones
+  are unchanged: the fix is for oversized bosses only.
+- **Verified:** the Abyss finale now takes the same 38s of committed contact whether
+  the hunter stands 120px or 200px from his centre (at 200px every hit used to whiff),
+  and the Stage-6 Arachnid goes down in 10.1s at the same 200px where she was
+  previously untouchable.
+
+### Knocking a lord around (and why you no longer can)
+
+Boss knockback was unclamped: a few dozen light hits walked a lord into the wall and
+out past the hunter's own clamp, leaving him a few pixels out of reach — visibly on
+top of him, unhittable. Knockback for bosses is now clamped to the same
+`BOSS_WALL_PAD` band the hunter is, so a wall-pinned lord is always in reach.
+
+And the sovereign specifically: **80% knockback resistance** (`KUROKAGE_KNOCKBACK_RESIST`),
+rising to **full super-armour while he is casting in the Awakened Form**. He is 400px
+of ō-yoroi on a throne of seals; a katana does not reposition the Supreme Demon
+Commander.
+
+### The Awakened Form stops conceding the arena
+
+Phases 1–2 keep the regal 124px/s stalk — a good kite is a real answer for two thirds
+of the fight. At <30% HP he now **blink-steps**: the moment the hunter opens more than
+220px between attacks, he warps in to 150px, snapping to the hunter's lane and leaving
+a gold-cast afterimage of the silhouette he abandoned, on a 2.2s cooldown. If the
+hunter is pinned against a wall the warp comes in from the other side rather than
+landing on top of them. Measured over a 20-second pure kite: two warps, and he stays
+in threat range instead of being led around the arena.
+
 ### The sovereign was a statue: Kurokage now moves, and takes real work to kill
 
 "He seems too slow and don't even move" was measurable, and right on both counts.
