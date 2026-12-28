@@ -153,6 +153,19 @@ export const BOSS_PARTICLE_PROFILES: Record<ActiveBossProfile, StageParticleProf
     backSpecs: [{ kind: 'cavernSpore', count: 58 }],
     frontSpecs: [{ kind: 'venomDrop', count: 18 }],
   },
+  kurokage: {
+    // Throne of the Six Seals finale: drifting obsidian shards and gold seal motes over void mist.
+    backCount: 60,
+    frontCount: 18, // 23.1%
+    backSpecs: [
+      { kind: 'obsidianShard', count: 30 },
+      { kind: 'bloodMote', count: 30 },
+    ],
+    frontSpecs: [
+      { kind: 'voidMist', count: 10 },
+      { kind: 'staticSpark', count: 8 },
+    ],
+  },
 };
 
 function createEmptyParticle(): BackdropParticle {
@@ -198,7 +211,7 @@ export class BossBackdropParticles {
   private readonly pool: BackdropParticle[];
   private readonly rng: () => number;
   private currentStage: ActiveBossProfile = 'samurai';
-  private bossPhase: 1 | 2 = 1;
+  private bossPhase: 1 | 2 | 3 = 1;
   private backCount = 0;
   private frontCount = 0;
   private elapsed = 0;
@@ -223,7 +236,7 @@ export class BossBackdropParticles {
     return this.currentStage;
   }
 
-  get phase(): 1 | 2 {
+  get phase(): 1 | 2 | 3 {
     return this.bossPhase;
   }
 
@@ -279,7 +292,7 @@ export class BossBackdropParticles {
   }
 
   /** Escalate or reset ambient intensity based on boss HP phase. */
-  setBossPhase(phase: 1 | 2): void {
+  setBossPhase(phase: 1 | 2 | 3): void {
     this.bossPhase = phase;
   }
 
@@ -288,7 +301,7 @@ export class BossBackdropParticles {
     const dt = rawDt > 0 ? (rawDt > MAX_DT ? MAX_DT : rawDt) : 0;
     if (dt === 0) return;
     this.elapsed += dt;
-    const p2 = this.bossPhase === 2;
+    const p2 = this.bossPhase >= 2;
 
     // Periodic stage-specific flashes
     if (this.currentStage === 'dragononi') {
@@ -321,7 +334,7 @@ export class BossBackdropParticles {
 
     const total = this.backCount + this.frontCount;
     for (let i = 0; i < total; i += 1) {
-      this.stepParticle(this.pool[i], dt, p2);
+      this.stepParticle(this.pool[i], dt, this.bossPhase === 3 ? 2 : (p2 ? 1 : 0));
     }
   }
 
@@ -335,7 +348,7 @@ export class BossBackdropParticles {
     // are constant and only the pulse modulates it, so it is cached once and the
     // whole overlay is scaled by globalAlpha instead of rebuilt per frame.
     if (this.currentStage === 'inferno') {
-      const p2 = this.bossPhase === 2;
+      const p2 = this.bossPhase >= 2;
       const pulse = 0.08 + Math.sin(this.elapsed * (p2 ? 3.8 : 2.1)) * 0.025 + (p2 ? 0.04 : 0);
       const haze = cachedGradient(ctx, 'inferno-haze', () => {
         const gradient = ctx.createLinearGradient(0, GAME_HEIGHT - 170, 0, GAME_HEIGHT);
@@ -352,7 +365,7 @@ export class BossBackdropParticles {
     }
 
     // Subtle pulsing crimson eclipse atmosphere tint in Demon God Phase 2
-    if (this.currentStage === 'demongod' && this.bossPhase === 2) {
+    if (this.currentStage === 'demongod' && this.bossPhase >= 2) {
       const pulse = 0.08 + (Math.sin(this.elapsed * 2.4) * 0.5 + 0.5) * 0.07;
       const grad = ctx.createRadialGradient(
         GAME_WIDTH * 0.5,
@@ -365,6 +378,25 @@ export class BossBackdropParticles {
       grad.addColorStop(0, `rgba(225, 29, 72, ${(pulse * 0.55).toFixed(3)})`);
       grad.addColorStop(0.65, `rgba(159, 18, 57, ${(pulse * 0.8).toFixed(3)})`);
       grad.addColorStop(1, `rgba(40, 4, 18, ${(pulse * 1.15).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+
+    // Kurokage Phase 3: the Throne of the Six Seals fills with a deep abyssal
+    // crimson-gold glow as the sovereign's final seal fully activates.
+    if (this.currentStage === 'kurokage' && this.bossPhase === 3) {
+      const pulse = 0.10 + (Math.sin(this.elapsed * 3.2) * 0.5 + 0.5) * 0.09;
+      const grad = ctx.createRadialGradient(
+        GAME_WIDTH * 0.5,
+        GAME_HEIGHT * 0.42,
+        80,
+        GAME_WIDTH * 0.5,
+        GAME_HEIGHT * 0.5,
+        700,
+      );
+      grad.addColorStop(0, `rgba(251, 191, 36, ${(pulse * 0.35).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(220, 38, 38, ${(pulse * 0.5).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(40, 4, 18, ${(pulse * 0.8).toFixed(3)})`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     }
@@ -765,7 +797,8 @@ export class BossBackdropParticles {
     p.alpha = p.baseAlpha;
   }
 
-  private stepParticle(p: BackdropParticle, dt: number, p2: boolean): void {
+  private stepParticle(p: BackdropParticle, dt: number, level: number): void {
+    const p2 = level >= 1;
     p.phase += p.swayFreq * dt;
 
     switch (p.kind) {
@@ -937,7 +970,7 @@ export class BossBackdropParticles {
 
   private drawParticle(ctx: CanvasRenderingContext2D, p: BackdropParticle): void {
     ctx.globalAlpha = p.alpha;
-    const p2 = this.bossPhase === 2;
+    const p2 = this.bossPhase >= 2;
 
     switch (p.kind) {
       case 'ember':
@@ -1033,15 +1066,15 @@ export class BossBackdropParticles {
         ctx.lineTo(0, p.size2 * 0.55);
         ctx.lineTo(-p.size * 0.65, 0);
         ctx.closePath();
-        ctx.fillStyle = '#09090b';
+        ctx.fillStyle = this.bossPhase === 3 ? '#18181b' : '#09090b';
         ctx.fill();
-        ctx.strokeStyle = p2 ? '#fb7185' : '#e11d48';
-        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = p2 ? (this.bossPhase === 3 ? '#f9a8d4' : '#fb7185') : '#e11d48';
+        ctx.lineWidth = this.bossPhase === 3 ? 1.4 : 1.15;
         ctx.stroke();
         ctx.restore();
         break;
       case 'bloodMote':
-        ctx.fillStyle = p2 ? '#fb7185' : '#e11d48';
+        ctx.fillStyle = this.bossPhase === 3 ? '#fda4af' : (p2 ? '#fb7185' : '#e11d48');
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();

@@ -28,6 +28,8 @@ import type {
   ArachnidBossAttackKind,
   DragonOniBossAttackKind,
   SamuraiBossAttackKind,
+  KurokageBossAttackKind,
+  MiniBossId,
   YukiEffectKind,
   YukiSkill,
   LumiArrowVfxKind,
@@ -383,6 +385,7 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   // storage limit) — drop the converted webp at this path to swap it in.
   kitsuneShrine: { asset: 'kitsuneShrineBackground', file: 'boss-5-kitsune-shrine-backdrop.webp', width: 1920, height: 1080 },
   webbedCavern: { asset: 'webbedCavernBackground', file: 'boss-6-webbed-cavern-backdrop.webp', width: 2688, height: 1512 },
+  throneOfSixSeals: { asset: 'throneSixSealsBackground', file: 'lord-1-throne-six-seals-backdrop.webp', width: 2688, height: 1512 },
 };
 
 /**
@@ -1861,6 +1864,181 @@ export const ARACHNID_WEB_SLOW_DURATION = 1.9;
 /** Cruise speed (px/s) of Arachnid's intersecting Crimson-Violet crescent waves. */
 export const ARACHNID_WAVE_SPEED = 430;
 
+/**
+ * Boss 7 — Sovereign Kurokage, The Six-Seal Demon Lord (Abyss Mode finale,
+ * Stage 7: The Throne of the Six Seals). Accessible only after all six Hell
+ * Levels are broken. Kurokage fights in three phases keyed to his HP:
+ *  - Phase 1 (100–66%): Sealed Form — the obsidian-and-gold ō-yoroi shogun,
+ *    six magatama seal orbs, the Kuro-Maru nodachi. Fields the seal-clanned
+ *    edicts (Twin-Flame, Tempest, Mirage Silk).
+ *  - Phase 2 (66–30%): Sealed Form enraged — adds the arena-wide Judgment of
+ *    the Six Seals and summons Imperial Seal-Guard minions.
+ *  - Phase 3 (<30%): Awakened Form — demon horns, the seventh-seal wing-halo,
+ *    dual blades. Shatters into a 2.5s invincible transition, then unleashes
+ *    Severing Iaido, Sovereign's Decree (reflects projectiles), Judgment, and
+ *    the P3-only Calamity Convergence (3-beat gauntlet + 2.5s exhausted kneel).
+ *
+ * The `phase` field is the phase at which a skill unlocks; the AI gates on
+ * `phase <= currentPhase` and draws from explicit per-phase pools so each
+ * phase reads as a distinct kit.
+ */
+export const KUROKAGE_BOSS_SKILLS: Record<KurokageBossAttackKind, {
+  name: string;
+  /** Unlock phase: the skill is available in this phase and every later phase. */
+  phase: 1 | 2 | 3;
+  windup: number;
+  duration: number;
+  damage: number;
+}> = {
+  // S1 — P1+ (all phases): disciplined iaido slash. P3 upgrades to a 3-hit blink chain.
+  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.7, duration: 2.4, damage: 16 },
+  // S2 — P2+: Oni + Asura flame-edict — twin flame bursts.
+  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.8, duration: 2.6, damage: 14 },
+  // S3 — P2+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm.
+  tempestEclipse: { name: 'Tempest Eclipse', phase: 2, windup: 0.95, duration: 3.2, damage: 16 },
+  // S4 — P2+: Kitsune + Arachnid mirage — silk snare webs the field.
+  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.85, duration: 2.8, damage: 14 },
+  // S5 — P1+ (all phases): Sovereign's Decree counter barrier. P3 reflects projectiles.
+  sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.6, duration: 3.0, damage: 0 },
+  // S6 — P2+: arena-wide celestial blade beam across the six seals.
+  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.5, duration: 4.0, damage: 18 },
+  // S7 — P3-only: 3-beat elemental gauntlet, then a 2.5s exhausted kneel.
+  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.4, duration: 5.5, damage: 18 },
+};
+
+/** Kurokage is the largest boss in the game — ō-yoroi, halo, wing-blades. */
+export const KUROKAGE_BOSS_SIZE = 400;
+
+/** Kurokage HP anchor — the toughest boss; the seven-wave gauntlet is the fight. */
+export const KUROKAGE_STORY_HP = 1200;
+
+/** Abyss Mode wave count: the 6 minified lord waves + the Kurokage finale. */
+export const ABYSS_WAVE_COUNT = 7;
+
+/** Kurokage intro copy (Stage loading / boss intro banner). */
+export const KUROKAGE_TITLE = 'Sovereign Kurokage, The Six-Seal Demon Lord';
+export const KUROKAGE_THREAT = 'The six seals break. Face the sovereign.';
+
+/**
+ * Kurokage's Calamity Echoes: minified versions of Bosses 1–6, summoned during
+ * Phases 2 and 3. Each echo reuses its source boss's 4×4 sprite sheet at a
+ * reduced render scale (45–52%) so it never obscures Kurokage's telegraphs.
+ * The elemental color matches the source boss's monolith hue.
+ */
+export interface KurokageMiniBossSpec {
+  /** Source boss whose atlas the echo reuses. */
+  bossId: BossId;
+  /** Elemental color for the echo aura/outline. */
+  color: string;
+  /** Echo HP pool (2–4 hunter hits). */
+  hp: number;
+  /** Render-size scale relative to the source boss's full size. */
+  scale: number;
+}
+
+export const KUROKAGE_MINI_BOSSES: Record<MiniBossId, KurokageMiniBossSpec> = {
+  oni_lord: { bossId: 'samurai', color: '#ef4444', hp: 60, scale: 0.48 },
+  asura: { bossId: 'inferno', color: '#f97316', hp: 70, scale: 0.48 },
+  dragon_oni: { bossId: 'dragononi', color: '#a78bfa', hp: 80, scale: 0.48 },
+  demon_god: { bossId: 'demongod', color: '#f43f5e', hp: 80, scale: 0.48 },
+  kitsune: { bossId: 'kitsune', color: '#38bdf8', hp: 70, scale: 0.45 },
+  arachnid: { bossId: 'arachnid', color: '#e879f9', hp: 70, scale: 0.48 },
+};
+
+/**
+ * HP-triggered Calamity Echo summon waves. Each wave fires when Kurokage's HP
+ * drops to or below the trigger fraction. A new wave is suppressed while
+ * previous echoes are still alive (max 2 active at once).
+ */
+export interface KurokageSummonWave {
+  /** HP fraction (of maxHp) at or below which this wave triggers. */
+  hpTrigger: number;
+  /** Phase in which this wave is active. */
+  phase: 1 | 2 | 3;
+  /** The two minified bosses summoned by this wave. */
+  miniBosses: [MiniBossId, MiniBossId];
+}
+
+export const KUROKAGE_SUMMON_WAVES: readonly KurokageSummonWave[] = [
+  // Phase 2 — Wave A: Mini Oni Lord + Mini Asura.
+  { hpTrigger: 0.60, phase: 2, miniBosses: ['oni_lord', 'asura'] },
+  // Phase 2 — Wave B: Mini Dragon-Oni + Mini Demon God.
+  { hpTrigger: 0.42, phase: 2, miniBosses: ['dragon_oni', 'demon_god'] },
+  // Phase 3 — Wave C: Mini Kitsune + Mini Arachnid (optional pressure).
+  { hpTrigger: 0.20, phase: 3, miniBosses: ['kitsune', 'arachnid'] },
+];
+
+/**
+ * Kurokage skill VFX sheet blueprint (Phase 6 / low-priority).
+ *
+ * Each skill maps to a 4×4 additive black-BG atlas (16 frames, rendered with
+ * globalCompositeOperation = 'lighter'). The atlases are external art assets;
+ * when dropped into the VFX atlas registry, these filenames wire the sheets in.
+ * Until then, procedural VFX in renderer.ts drawKurokageAttackEffects serves as
+ * the visual fallback.
+ */
+export const KUROKAGE_VFX_SHEETS: Record<KurokageBossAttackKind, string> = {
+  severingIaido: 'lord1_s1_iaido.webp',
+  twinFlameEdict: 'lord1_s2_twinflame.webp',
+  tempestEclipse: 'lord1_s3_tempest.webp',
+  mirageSilkSnare: 'lord1_s4_miragesilk.webp',
+  sovereignsDecree: 'lord1_s5_decree.webp',
+  judgmentSixSeals: 'lord1_s6_judgment.webp',
+  calamityConvergence: 'lord1_s7_convergence.webp',
+};
+
+/** Kurokage projectile VFX sheet blueprint (external assets, Phase 6). */
+export const KUROKAGE_PROJECTILE_VFX_SHEETS = {
+  crescent: 'lord1_proj_crescent.webp',
+  magatama: 'lord1_proj_magatama.webp',
+  counterLance: 'lord1_proj_lance.webp',
+} as const;
+
+/**
+ * Kurokage music BPM crossfade blueprint (Phase 6 / low-priority).
+ * The arena music crossfades between three BPM layers as Kurokage escalates:
+ * 148 BPM (Phase 1) → 162 BPM (Phase 2) → 176 BPM (Phase 3), with a short
+ * transition SFX at each phase change. The audio engine crossfades the layers
+ * over ~1.2s when the phase transitions.
+ */
+export const KUROKAGE_MUSIC_BPM: Readonly<Record<1 | 2 | 3, number>> = {
+  1: 148,
+  2: 162,
+  3: 176,
+};
+
+/** Transition SFX filenames for Kurokage phase changes (Phase 6 / low-priority). */
+export const KUROKAGE_PHASE_TRANSITION_SFX: Readonly<Record<2 | 3, string>> = {
+  2: 'kurokage-phase2-shatter.wav',
+  3: 'kurokage-phase3-seal-break.wav',
+};
+
+export interface AbyssWaveSpec {
+  /** Boss commander of this wave. */
+  boss: Exclude<BossId, 'overlord'>;
+  /** Clan-minion escort count (0 for the pure finale wave). */
+  minions: number;
+  /** Boss HP scale for minified waves (the 6 lords are reduced, not full-strength). */
+  hpScale: number;
+  /** Boss render-size scale for minified waves. */
+  sizeScale: number;
+}
+
+/**
+ * Abyss Mode gauntlet: waves 1–6 are the six Demon Lords minified (reduced
+ * HP + size, with a small clan-minion escort), wave 7 is Kurokage at
+ * full power. The mode is long by design — seven full boss fights.
+ */
+export const ABYSS_WAVES: readonly AbyssWaveSpec[] = [
+  { boss: 'samurai', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'inferno', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'dragononi', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'demongod', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'kitsune', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'arachnid', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'kurokage', minions: 0, hpScale: 1, sizeScale: 1 },
+];
+
 export const ASURA_BOSS_ATLASES: Record<AsuraBossAttackKind, EffectAtlasDefinition> = {
   twinFlurry: {
     asset: 'boss2AsuraFlurry',
@@ -2059,6 +2237,79 @@ export const ARACHNID_BOSS_ATLASES: Record<ArachnidBossAttackKind, EffectAtlasDe
   },
 };
 
+/**
+ * Kurokage's skill VFX sheets (Section 4 of the handoff). Each is a 4×4
+ * uniform grid (16 frames) authored on #000000, rendered with additive
+ * ('lighter' / 'screen') blending. The frame timing maps:
+ *   F1–F4/F5  → telegraph (windup)
+ *   F5–F11/F12 → active (damage window)
+ *   F12–F16/F13–F16 → dissipation
+ * Until the actual .webp art is supplied, drawBossAtlasFrame returns early
+ * (image not loaded) and the procedural canvas VFX in drawKurokageAttackEffects
+ * serves as the visual fallback.
+ */
+export const KUROKAGE_BOSS_ATLASES: Record<KurokageBossAttackKind, EffectAtlasDefinition> = {
+  severingIaido: {
+    asset: 'kurokageS1Iaido',
+    file: 'lord1_s1_iaido.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  twinFlameEdict: {
+    asset: 'kurokageS2Twinflame',
+    file: 'lord1_s2_twinflame.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  tempestEclipse: {
+    asset: 'kurokageS3Tempest',
+    file: 'lord1_s3_tempest.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  mirageSilkSnare: {
+    asset: 'kurokageS4Miragesilk',
+    file: 'lord1_s4_miragesilk.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  sovereignsDecree: {
+    asset: 'kurokageS5Decree',
+    file: 'lord1_s5_decree.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  judgmentSixSeals: {
+    asset: 'kurokageS6Judgment',
+    file: 'lord1_s6_judgment.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  calamityConvergence: {
+    asset: 'kurokageS7Convergence',
+    file: 'lord1_s7_convergence.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+};
+
+/**
+ * Kurokage's projectile VFX sheets (Section 4 of the handoff). Each is a
+ * 4×4 grid: rows 1–2 (frames 0–7) = flight loop, rows 3–4 (frames 8–15) =
+ * impact burst. Rendered additively. Falls back to procedural canvas drawing
+ * when the art is not yet loaded.
+ */
+export const KUROKAGE_PROJECTILE_ATLASES = {
+  crescent: {
+    asset: 'kurokageProjCrescent',
+    file: 'lord1_proj_crescent.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  magatama: {
+    asset: 'kurokageProjMagatama',
+    file: 'lord1_proj_magatama.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+  counterLance: {
+    asset: 'kurokageProjLance',
+    file: 'lord1_proj_lance.webp',
+    width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+  },
+} as const;
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
@@ -2124,6 +2375,21 @@ export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  // Kurokage: dual 4×4 body sheets — Sealed Form (base) for Phases 1–2,
+  // Awakened Form (phase3) for Phase 3. The renderer swaps to the phase3
+  // sheet once kurokagePhase === 3; both sheets share the idle/run/attack/special
+  // row contract, so only the asset + file differ.
+  kurokage: {
+    asset: 'boss7Kurokage',
+    file: 'lord1-base-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+    phase3: { asset: 'boss7KurokagePhase3', file: 'lord1-phase3-atlas.webp' },
+  },
   // The original overlord remains the final boss and the safe fallback for unfinished stages.
   overlord: DEMON_ATLASES.overlord,
 };
@@ -2149,6 +2415,7 @@ export const BOSS_INTRO_SPECS: Record<BossId, BossIntroSpec> = {
   demongod: { arrival: 'descend', primaryColor: '#e11d48', secondaryColor: '#fda4af', kanji: '魔神' },
   kitsune: { arrival: 'mist', primaryColor: '#7dd3fc', secondaryColor: '#fb7185', kanji: '九尾' },
   arachnid: { arrival: 'emerge', primaryColor: '#d946ef', secondaryColor: '#fda4af', kanji: '蜘蛛姫' },
+  kurokage: { arrival: 'descend', primaryColor: '#7c2d12', secondaryColor: '#fbbf24', kanji: '六印' },
   overlord: { arrival: 'slam', primaryColor: '#ef4444', secondaryColor: '#fde047', kanji: '魔王' },
 };
 
@@ -2220,6 +2487,17 @@ export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
     primaryColor: '#e879f9',
     secondaryColor: '#fda4af',
     kanji: '蜘蛛砕',
+  },
+  kurokage: {
+    // Dedicated defeat art not yet supplied: reuse the Samurai death sprite
+    // as the safe fallback (artFallback), styled by Kurokage's own colors.
+    asset: 'boss1SamuraiDeath',
+    file: 'boss-1-samurai-death.webp',
+    width: 512,
+    height: 512,
+    primaryColor: '#7c2d12',
+    secondaryColor: '#fbbf24',
+    kanji: '六印砕',
   },
   overlord: {
     asset: 'boss1SamuraiDeath',
@@ -2314,6 +2592,22 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
       'During Abyssal Brood Cataclysm, move INTO the glowing center safe zone, then dash/i-frame the X-cleave.',
     ],
   },
+  {
+    stage: 7,
+    name: 'The Throne of the Six Seals',
+    backdrop: 'throneOfSixSeals',
+    boss: 'kurokage',
+    subtitle: 'The six seals break. Face the sovereign.',
+    bossTitle: 'Sovereign Kurokage, The Six-Seal Demon Lord',
+    bossThreat: 'The six seals break. Face the sovereign.',
+    accent: '#fbbf24',
+    tips: [
+      'Kurokage runs three phases: Phase 1 (Iaido + Counter Barrier), Phase 2 (Dual-Boss Echoes + Judgment), Phase 3 (Blink-Step + Calamity Convergence).',
+      'In Phase 2, defeat the minified boss echoes (Calamity Waves) to clear the pressure — max 2 active at once.',
+      'Phase 3 S5 reflects your damage as a Counter Lance projectile — don’t throw projectiles into the barrier.',
+      'S7 Calamity Convergence ends with a 2.5s Exhausted Kneel — that is your punish window for the final seal.',
+    ],
+  },
 ];
 
 export function stageContentFor(stage: number): StageDefinition {
@@ -2323,12 +2617,23 @@ export function stageContentFor(stage: number): StageDefinition {
 }
 
 export function bossForStage(stage: number): BossId {
-  return stageContentFor(stage).boss;
+  // Cycle through the 6 story stages: survival waves past 6 wrap to stage 1.
+  // Abyss Mode bypasses this entirely (spawnAbyssWave uses forceBossId).
+  const index = ((Math.max(1, Math.floor(stage)) - 1) % STORY_CHAPTERS);
+  return STAGE_DEFINITIONS[index].boss;
 }
 
 export function backdropForStage(stage: number, mode: GameMode = 'story'): BackgroundDefinition {
   if (mode === 'lanternDefense') {
     return LANTERN_SHRINE_BACKGROUND;
+  }
+  // Abyss Mode: waves 1–6 fight in the Webbed Abyss (the deepest arena, shared
+  // with Arachnid's realm); wave 7 — Kurokage's throne — uses the Throne of
+  // the Six Seals arena (cracked monoliths beneath an eclipsed sky).
+  if (mode === 'abyss') {
+    return stage >= ABYSS_WAVE_COUNT
+      ? BACKGROUNDS.throneOfSixSeals
+      : BACKGROUNDS.webbedCavern;
   }
   if (mode === 'survival') {
     const normalized = Math.max(1, Math.floor(stage));
@@ -2374,7 +2679,9 @@ export function demonPoolForStage(stage: number, mode: GameMode = 'story'): Enem
 }
 
 export function stageFor(mode: GameMode, chapter: number, wave: number): number {
-  return mode === 'story' ? chapter : wave;
+  // Abyss Mode advances by chapter (wave 1..7): the 6 minified lord waves
+  // plus the Kurokage finale.
+  return mode === 'story' || mode === 'abyss' ? chapter : wave;
 }
 
 export interface MinionConfig {
@@ -2508,6 +2815,9 @@ export const BOSS_MINION_ROSTER: Record<
   demongod: { scout: 'eclipseHerald', striker: 'bloodRiftReaver', elite: 'abyssalEclipseKnight' },
   kitsune: { scout: 'foxFirePhantom', striker: 'lanternKitsune', elite: 'warFanDancer' },
   arachnid: { scout: 'silkBroodling', striker: 'webSpinnerWeaver', elite: 'widowMatron' },
+  // Kurokage summons no clan minions — its Phase 2/3 pressure comes from
+  // Calamity Echoes (minified bosses), not clan escorts.
+  kurokage: { scout: 'shrineAcolyte', striker: 'ashigaruBrute', elite: 'crimsonBannerOni' },
 };
 
 export interface RangedMinionSpec {

@@ -1,4 +1,4 @@
-import { STORY_CHAPTERS } from './config';
+import { ABYSS_WAVE_COUNT, STORY_CHAPTERS } from './config';
 import type { GameMode, RunStats } from './types';
 
 export type DifficultyId = 'easy' | 'normal' | 'hell';
@@ -145,6 +145,15 @@ export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, 
   );
 }
 
+/**
+ * Abyss Mode is gated behind breaking every Hell Level: the mode (and the
+ * Kurokage) unlocks exactly when the Hell difficulty itself unlocks —
+ * ★★★ mastery across all 6 Story chapters in Easy AND Normal.
+ */
+export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
+  return isDifficultyUnlocked(chapterStars, 'hell');
+}
+
 export function recordChapterStars(
   chapterStars: ChapterStarsMap,
   difficulty: DifficultyId,
@@ -183,6 +192,11 @@ export function wavePlanFor(mode: GameMode, stage: number, difficulty: Difficult
   if (mode === 'story') {
     const storyIdx = ((clampedStage - 1) % STORY_CHAPTERS) + 1;
     return cfg.storyWaves[storyIdx] ?? cfg.storyWaves[1];
+  }
+  // Abyss Mode: 7 boss waves (6 minified lords + Kurokage). The sim
+  // drives its own spawns; this plan only feeds the HUD's wave counter.
+  if (mode === 'abyss') {
+    return Array.from({ length: ABYSS_WAVE_COUNT }, () => 1);
   }
   // Endless Survival: structured escalating sub-waves before each arena boss
   const count = cfg.survivalWaveCount;

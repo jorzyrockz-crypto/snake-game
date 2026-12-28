@@ -163,10 +163,12 @@ describe('verified sprite metadata', () => {
     expect(ENEMIES.boss.atlas).toBe('overlord');
   });
 
-  it('maps six stages to backdrops and stage-specific boss atlases', () => {
+  it('maps six story stages plus the Kurokage finale to backdrops and boss atlases', () => {
     expect(STORY_CHAPTERS).toBe(6);
-    expect(STAGE_DEFINITIONS).toHaveLength(6);
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(6);
+    // 6 story stages + 1 Kurokage finale (Stage 7 / Abyss Mode)
+    expect(STAGE_DEFINITIONS).toHaveLength(7);
+    expect(STAGE_DEFINITIONS[6].boss).toBe('kurokage');
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(7);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
