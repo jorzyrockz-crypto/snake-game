@@ -946,6 +946,22 @@ export function enemyHurtboxHalfWidth(enemy: EnemyStateData): number {
   return bossHurtboxHalfWidth(enemy.bossId, enemy.renderScale ?? 1);
 }
 
+/**
+ * Distance from a point (a skill origin, a projectile, the hunter) to the nearest
+ * edge of a target's drawn body, in the px units the skill radii already use.
+ *
+ * Skill hit tests measure to `enemy.x`, which is his centre — so every radius that
+ * was fine against a demon is short by half a lord's body against a 400px one, and
+ * a skill could pass visibly through the outer third of his cloak. Subtracting the
+ * body half-width here is what makes skills agree with basics about where he is.
+ * The lane axis uses the arena's 85px-per-lane scale.
+ */
+export function bodyGapFrom(enemy: EnemyStateData, x: number, lane?: number, laneScale = 85): number {
+  const edge = Math.max(0, Math.abs(enemy.x - x) - enemyHurtboxHalfWidth(enemy));
+  if (lane === undefined) return edge;
+  return Math.hypot(edge, (enemy.lane - lane) * laneScale);
+}
+
 export function damageEnemy(
   state: GameState,
   enemy: EnemyStateData,
@@ -1595,7 +1611,7 @@ function lumiUltimateHit(state: GameState): void {
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    if (Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85) > CELESTIAL_SOUL_WEAVER.radius) return;
+    if (bodyGapFrom(enemy, originX, originLane) > CELESTIAL_SOUL_WEAVER.radius) return;
     const direction = Math.sign(enemy.x - originX) || player.facing;
     const stacks = spiritThreadStacks(enemy);
     const finisher = Math.round(CELESTIAL_SOUL_WEAVER.burstDamage * (1 + SPIRIT_THREAD.weaverBonusPerStack * stacks));
@@ -1654,7 +1670,7 @@ function theoUltimateHit(state: GameState): void {
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85);
+    const distance = bodyGapFrom(enemy, originX, originLane);
     if (distance > GOLEM_AWAKENING.radius) return;
     const direction = Math.sign(enemy.x - originX) || player.facing;
     damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
@@ -1696,7 +1712,7 @@ export function ultimateHit(state: GameState): void {
   const radius = isYuki ? GLACIAL_NOVA.radius : SOLAR_INFERNO.radius;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    const distance = bodyGapFrom(enemy, player.x, player.lane);
     if (distance < radius) {
       const direction = isRen ? Math.sign(enemy.x - player.x) || player.facing : player.facing;
       damageEnemy(
@@ -1774,7 +1790,7 @@ function addSkillEffect(
 /** Spirit Lattice targeting: the closest living demon to Lumi, any direction. */
 export function spiritLatticePrimary(state: GameState): EnemyStateData | undefined {
   const player = state.player;
-  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
   return state.enemies
     .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
     .sort((a, b) => dist(a) - dist(b))[0];
@@ -1789,7 +1805,7 @@ export function spiritLatticePrimary(state: GameState): EnemyStateData | undefin
  */
 export function spiritLatticePack(state: GameState): EnemyStateData[] {
   const player = state.player;
-  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
   return state.enemies
     .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
     .sort((a, b) => dist(a) - dist(b))
@@ -1947,7 +1963,9 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const farX = Math.max(startX, player.x);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (enemy.x < nearX - 12 || enemy.x > farX + 12 || Math.abs(enemy.lane - startLane) >= 0.62) return;
+      const body = enemyHurtboxHalfWidth(enemy);
+      if (enemy.x < nearX - 12 - body || enemy.x > farX + 12 + body
+        || Math.abs(enemy.lane - startLane) >= 0.62) return;
       damageEnemy(state, enemy, VEXA_SKILLS.shadowBlink.damage, startFacing, false, 6);
       if (!enemy.dead) applyHex(state, enemy);
     });
@@ -1985,7 +2003,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'blossomSnare', centerX, centerLane, player.facing, 1.15, 0, true);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (Math.hypot(enemy.x - centerX, (enemy.lane - centerLane) * 85) <= 180) {
+      if (bodyGapFrom(enemy, centerX, centerLane) <= 180) {
         if (enemy.kind !== 'boss') {
           enemy.x += (centerX - enemy.x) * 0.45;
           enemy.lane = Math.round((enemy.lane + centerLane) / 2);
@@ -2005,7 +2023,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
       const dx = (enemy.x - player.x) * player.facing;
-      if (dx >= -40 && dx <= 490) {
+      const body = enemyHurtboxHalfWidth(enemy);
+      if (dx >= -40 - body && dx <= 490 + body) {
         damageEnemy(state, enemy, dmg, player.facing, true);
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#fde68a', 8, 130);
       }
@@ -2026,7 +2045,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'dreamstepBloom', originX, originLane, player.facing, 0.9, 0, true);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85) <= 155) {
+      if (bodyGapFrom(enemy, originX, originLane) <= 155) {
         damageEnemy(state, enemy, dmg, Math.sign(enemy.x - originX) || player.facing, true);
       }
     });
@@ -2172,7 +2191,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -60 - body && dx < 82 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           const hadStatic = staticStackCount(enemy) > 0;
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, ZEKO_SKILLS.voltDash.damage, effect.facing, false, 12);
@@ -2222,7 +2242,8 @@ function updateSkills(state: GameState, dt: number): void {
             if (enemy.dead) return;
             // Lane-bound on purpose: the storm lands in his lane, the same band
             // the renderer draws. The old 165px circle quietly reached ±1.9 lanes.
-            if (Math.abs(enemy.lane - effect.lane) <= 0.5 && Math.abs(enemy.x - effect.x) <= 165) {
+            if (Math.abs(enemy.lane - effect.lane) <= 0.5
+              && Math.abs(enemy.x - effect.x) <= 165 + enemyHurtboxHalfWidth(enemy)) {
               const direction = Math.sign(enemy.x - effect.x) || effect.facing;
               damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
               if (!effect.momentumGranted) {
@@ -2262,7 +2283,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || spent || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -HEX_BOLT.contactBehind || dx >= HEX_BOLT.contactAhead
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -HEX_BOLT.contactBehind - body || dx >= HEX_BOLT.contactAhead + body
           || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
@@ -2297,7 +2319,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -56 || dx >= 76 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -56 - body || dx >= 76 + body || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
         // Each blade that bites feeds Grimm's Auto-Sync gauge.
@@ -2330,7 +2353,8 @@ function updateSkills(state: GameState, dt: number): void {
       const frame = Math.min(15, Math.floor(effect.time * SPIRIT_FIST_BARRAGE.fps));
       const inCone = (enemy: EnemyStateData, range: number): boolean => {
         const dx = (enemy.x - player.x) * effect.facing;
-        return dx >= -SPIRIT_FIST_BARRAGE.backReach && dx <= range
+        const body = enemyHurtboxHalfWidth(enemy);
+        return dx >= -SPIRIT_FIST_BARRAGE.backReach - body && dx <= range + body
           && Math.abs(enemy.lane - effect.lane) < SPIRIT_FIST_BARRAGE.laneTolerance;
       };
       for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
@@ -2390,7 +2414,7 @@ function updateSkills(state: GameState, dt: number): void {
           // Frame 11: the fissured earth vents one last jade-lightning tick.
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+            const distance = bodyGapFrom(enemy, effect.x, effect.lane);
             if (distance > GOLEM_AWAKENING.radius) return;
             const direction = Math.sign(enemy.x - effect.x) || effect.facing;
             damageEnemy(state, enemy, GOLEM_AWAKENING.quakeTickDamage, direction, false, 4);
@@ -2459,7 +2483,8 @@ function updateSkills(state: GameState, dt: number): void {
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx < -SEISMIC_COUNTER.backReach || dx > SEISMIC_COUNTER.forwardReach) return;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx < -SEISMIC_COUNTER.backReach - body || dx > SEISMIC_COUNTER.forwardReach + body) return;
           if (Math.abs(enemy.lane - effect.lane) >= SEISMIC_COUNTER.laneTolerance) return;
           damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, effect.facing, false, 30);
           if (!enemy.dead) {
@@ -2477,7 +2502,8 @@ function updateSkills(state: GameState, dt: number): void {
         state.enemies.forEach((enemy) => {
           if (enemy.dead || effect.hit) return;
           const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx > -46 - body && dx < 56 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
             effect.hit = true;
             damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
             if (!enemy.dead) {
@@ -2581,7 +2607,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -52 && dx < 72 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -52 - body && dx < 72 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing);
           if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 4.5);
@@ -2604,7 +2631,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead || effect.hits.includes(enemy.id)) return;
-          if (Math.abs(enemy.x - effect.x) < 62 && Math.abs(enemy.lane - effect.lane) < 0.58) {
+          if (Math.abs(enemy.x - effect.x) < 62 + enemyHurtboxHalfWidth(enemy) && Math.abs(enemy.lane - effect.lane) < 0.58) {
             effect.hits.push(enemy.id);
             damageEnemy(state, enemy, YUKI_SKILLS.glacialSpire.damage, effect.facing);
             if (!enemy.dead) {
@@ -2641,7 +2668,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.pulse = 0.55;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+          const distance = bodyGapFrom(enemy, player.x, player.lane);
           if (distance < 155) {
             damageEnemy(state, enemy, YUKI_SKILLS.blizzardTempest.damage, Math.sign(enemy.x - player.x) || 1, false);
             if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 1.8);
@@ -2654,7 +2681,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -60 - body && dx < 82 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, SKILL_DEFINITIONS.blazingLunge.damage, effect.facing, false, 14);
           if (!enemy.dead) applyIgnite(enemy, 4.5, 1, true);
@@ -2688,7 +2716,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+          const distance = bodyGapFrom(enemy, effect.x, effect.lane);
           if (distance < 185) {
             const direction = Math.sign(enemy.x - effect.x) || effect.facing;
             damageEnemy(state, enemy, SKILL_DEFINITIONS.flameWheel.damage, direction, false, 28);
@@ -2704,7 +2732,7 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.3;
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            if (Math.abs(enemy.x - effect.x) < 115 && Math.abs(enemy.lane - effect.lane) < 0.75) {
+            if (Math.abs(enemy.x - effect.x) < 115 + enemyHurtboxHalfWidth(enemy) && Math.abs(enemy.lane - effect.lane) < 0.75) {
               damageEnemy(state, enemy, 6, Math.sign(enemy.x - effect.x) || 1, false, 5);
               if (!enemy.dead) applyIgnite(enemy, 2.5);
               burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
@@ -2741,7 +2769,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.length >= maxHits || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -SPIRIT_ARROW.contactBehind || dx >= SPIRIT_ARROW.contactAhead
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -SPIRIT_ARROW.contactBehind - body || dx >= SPIRIT_ARROW.contactAhead + body
           || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? SPIRIT_ARROW.damage, effect.facing, false, effect.knockback ?? 9);
@@ -2768,7 +2797,7 @@ function updateSkills(state: GameState, dt: number): void {
       const local = effect.time - effect.delay;
       const fps = SPIRIT_BLOOM_BARRAGE.fps;
       const inBloomZone = (enemy: EnemyStateData) => !enemy.dead
-        && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 62) < 175;
+        && bodyGapFrom(enemy, effect.x, effect.lane, 62) < 175;
       if (effect.hostile) {
         // Clone-cast barrage (Dojo PvP prep): same frame beats, aimed at the player.
         const playerInZone = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 62) < 175;
@@ -2966,7 +2995,7 @@ function updateSkills(state: GameState, dt: number): void {
         }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
+          if (bodyGapFrom(enemy, effect.x, effect.lane) >= FAERIE_WARD.burstRadius) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
           // Payoff hit: the burst harvests the demon's flowers for +5 each.
           const harvested = consumeSpiritThreads(enemy);
@@ -3109,7 +3138,7 @@ function detonateDecoy(state: GameState, decoy: DecoyState): void {
   }
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - decoy.x, (enemy.lane - decoy.lane) * 85);
+    const distance = bodyGapFrom(enemy, decoy.x, decoy.lane);
     if (distance > decoy.radius) return;
     const direction = Math.sign(enemy.x - decoy.x) || decoy.facing;
     damageEnemy(state, enemy, decoy.damage, direction, false, 14);
@@ -3173,7 +3202,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
       player.critBonusTimer = Math.max(player.critBonusTimer, ECLIPSE_HOWL.critBuffDuration);
       state.enemies.forEach((enemy) => {
         if (enemy.dead || !hasHex(enemy)) return;
-        if (Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) > ECLIPSE_HOWL.radius) return;
+        if (bodyGapFrom(enemy, player.x, player.lane) > ECLIPSE_HOWL.radius) return;
         const stacks = consumeHexStacks(state, enemy);
         damageEnemy(state, enemy, Math.round(CHARACTERS[state.char].damage * ECLIPSE_HOWL.hexDetonationPct * stacks),
           Math.sign(enemy.x - player.x) || player.facing, false, 6);

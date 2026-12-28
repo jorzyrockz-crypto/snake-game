@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6a26e3c",
+    "version": "#df48b7e",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Kurokage: stop being a statue — he closes,…",
+    "title": "Big bosses get a silhouette hurt box,…",
     "highlights": [
+      "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
       "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
       "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
-      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
-      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless"
+      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him"
     ]
   },
   {

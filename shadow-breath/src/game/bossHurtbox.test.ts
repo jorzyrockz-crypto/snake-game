@@ -18,11 +18,13 @@ import {
   bossHurtboxHalfWidth,
 } from './config';
 import {
+  bodyGapFrom,
   createGameState,
   enemyHurtboxHalfWidth,
   spawnEnemy,
   startAttack,
   startKurokageBossAttack,
+  startSkill,
   updateGame,
 } from './simulation';
 import type { EnemyStateData, GameState } from './types';
@@ -166,5 +168,94 @@ describe('knockback cannot shove a lord out of reach', () => {
       updateGame(state, dt, IDLE);
       expect(boss.x).toBe(startX);
     }
+  });
+});
+
+/**
+ * Basics were not the only thing measuring to a lord's centre — every skill radius
+ * did too, because a skill resolves against `enemy.x`. That made edge-of-cloak
+ * casts feel worse than edge-of-cloak swings: a spell visibly washing over the
+ * sovereign's ō-yoroi landed nothing. The three geometries below are the ones the
+ * skills actually use: a circle around the hunter (Stormbell Spin 165, Blizzard
+ * Tempest 155), a forward cone (Spirit Fist Barrage 260), and the shared
+ * `bodyGapFrom` conversion every radial test now goes through.
+ */
+describe('skills measure to the drawn body, not the centre', () => {
+  const dt = 1 / 60;
+  const KO = 400 * BOSS_HURTBOX_HALF_FRACTION;
+
+  /** Frozen sovereign parked at x=500, hunter `gap` px in front of his centre. */
+  const castAt = (hero: string, skill: string, gap: number, frames = 90): number => {
+    const state = createGameState(hero as never, 'abyss', 'normal', false, 10);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.calamityEcho)!;
+    boss.freeze = 9999;
+    boss.bossAttack = undefined;
+    boss.x = 500;
+    state.player.x = 500 - gap;
+    state.player.lane = boss.lane;
+    state.player.facing = 1;
+    state.player.hp = state.player.maxHp;
+    const before = boss.hp;
+    startSkill(state, skill as never);
+    for (let frame = 0; frame < frames; frame += 1) {
+      state.player.x = 500 - gap;
+      state.player.lane = boss.lane;
+      state.player.facing = 1;
+      state.player.hp = state.player.maxHp;
+      updateGame(state, dt, IDLE);
+    }
+    return before - boss.hp;
+  };
+
+  it('lets a radial skill bite the cloak it visibly overlaps', () => {
+    // Zeko's Stormbell Spin: a 165px circle around the hunter.
+    expect(castAt('zeko', 'stormbellSpin', 165 + KO - 10)).toBeGreaterThan(0);
+    expect(castAt('zeko', 'stormbellSpin', 165 + KO + 60)).toBe(0);
+  });
+
+  it('does the same for every hero that owns a radial skill', () => {
+    // Yuki's Blizzard Tempest: 155px, and the reason her storm no longer misses him.
+    expect(castAt('yuki', 'blizzardTempest', 155 + KO - 10)).toBeGreaterThan(0);
+    expect(castAt('yuki', 'blizzardTempest', 155 + KO + 60)).toBe(0);
+  });
+
+  it('extends a forward cone by the same body half-width', () => {
+    // Theo's Spirit Fist Barrage: 260px forward cone from the hunter.
+    expect(castAt('theo', 'spiritFistBarrage', 260 + KO - 10)).toBeGreaterThan(0);
+    expect(castAt('theo', 'spiritFistBarrage', 260 + KO + 80)).toBe(0);
+  });
+
+  it('does not hand ordinary demons the lord-sized body', () => {
+    // Same 267px gap, demon body = 0: the skill must still fall 102px short.
+    const state = createGameState('zeko', 'story', 'normal', false, 10);
+    state.spawnIn = 99;
+    const demon = spawnEnemy(state, { forceKind: 'demon' });
+    state.player.x = 300;
+    state.player.lane = demon.lane;
+    state.player.facing = 1;
+    demon.x = 300 + 165 + KO - 10;
+    demon.freeze = 9999;
+    const before = demon.hp;
+    startSkill(state, 'stormbellSpin' as never);
+    for (let frame = 0; frame < 90; frame += 1) {
+      state.player.x = 300;
+      state.player.facing = 1;
+      state.player.hp = state.player.maxHp;
+      updateGame(state, dt, IDLE);
+    }
+    expect(before - demon.hp).toBe(0);
+  });
+
+  it('reports zero gap once the point is inside the body', () => {
+    const { boss } = frozenKurokage();
+    const half = enemyHurtboxHalfWidth(boss);
+    expect(bodyGapFrom(boss, boss.x + half - 1)).toBe(0);
+    expect(bodyGapFrom(boss, boss.x + half + 40)).toBeCloseTo(40, 5);
+    // Lane distance is scaled at the arena's 85px per lane.
+    expect(bodyGapFrom(boss, boss.x, boss.lane + 1)).toBeCloseTo(85, 5);
   });
 });

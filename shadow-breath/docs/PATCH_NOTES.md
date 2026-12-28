@@ -1,5 +1,43 @@
 # Patch notes
 
+### Skills measure to the body too, not just basics
+
+The hurt box fixed swings; every **skill radius** still resolved against `enemy.x`,
+the lord's centre. So a spell could wash visibly over Kurokage's ō-yoroi and land
+nothing — edge-of-cloak casts felt worse than edge-of-cloak swings. All of them now
+go through one conversion, `bodyGapFrom()`, which measures from a point to the
+nearest edge of the drawn body (0 once the effect is inside it):
+
+- **Circles:** Yuki's Blizzard Tempest, Zeko's Stormbell Spin, Hana's Dreamstep
+  Bloom, Theo's Golem Awakening, Vexa's Eclipse Howl, the Faerie Ward burst, Lumi's
+  Spirit Bloom zone, the Yuki/Ren ultimate nova.
+- **Cones and dashes:** Theo's Spirit Fist Barrage, Vexa's Shadow Blink sweep,
+  Zeko's Volt Dash, Ren's Blazing Lunge, Pebble's assist.
+- **Travelling projectiles:** Vexa's Hex Bolt and Crescent Sweep, Lumi's Spirit
+  Arrow, Yuki's Frost Crescent — their contact windows extend by the body, so the
+  bolt touches the cloak instead of the centre.
+- **Fixed-target skills:** Yuki's Glacial Spire, Ren's Dragon's Breath ticks, Zeko's
+  Stormbell radius, and Spirit Lattice's target lock.
+
+Verified per option: Stormbell Spin (165px) now lands at 267px from his centre and
+still misses at 337; Blizzard Tempest (155) lands at 257 and misses at 327; Spirit
+Fist Barrage (260) lands at 362 and misses at 452. A demon at 267px is still missed
+by Stormbell Spin, so this is the body talking, not a global range buff.
+
+**A/B on what the fixes cost the earlier six lords** (level-6 Yuki, light attacks,
+120–130px, so the hurt box matters least here):
+
+| | Samurai | Asura | Dragon-Oni | Demon God | Kitsune | Arachnid |
+|---|---|---|---|---|---|---|
+| before `df48b7e` | 8.3s | 7.7s | 7.7s | 7.1s | 8.1s | 11.0s |
+| now | 6.8s | 7.4s | 7.4s | 6.8s | 7.8s | 10.1s |
+
+That is −4% to −8% for five of the six, −18% for the Samurai (a 320px body against
+the slowest lord, so contact time dominates). **No HP was changed**: the "bump them
+15–20% because nobody whiffs anymore" condition isn't met by measurement yet, and
+the honest instrument for it is a human Normal run, not a bot glued to the boss. The
+Samurai is the only one that clears the threshold, and he is the tutorial fight.
+
 ### The silhouette hurt box: no more swinging through a lord's cloak
 
 Every lord is drawn from one square sheet cell scaled to 310–400px, but his `x` is a
