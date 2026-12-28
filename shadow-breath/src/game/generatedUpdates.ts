@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f956519",
+    "version": "#3143d92",
     "date": "Dec 28, 2026",
-    "tag": "NEW",
-    "title": "Jump pose actually leaves the ground: the…",
+    "tag": "COMBAT",
+    "title": "Plan: mode-specific stage selectors…",
     "highlights": [
+      "Plan: mode-specific stage selectors (survival arena ladder, boss rush gauntlet rail)",
+      "Dojo jump: request the hero state sheet in the menu (never preloaded), release it when the pose stops needing it",
       "Jump pose actually leaves the ground: the state cells are ground-locked, so the arc is drawn, not baked",
-      "Dojo dossier pose: the authored jump arc from the state sheet, 150ms steps",
-      "Dojo dossier pose: critical low-HP idle from the second state sheet",
-      "Lantern dossier pose: special row pumped frame-ping-pong with a 1.1s hop"
+      "Dojo dossier pose: the authored jump arc from the state sheet, 150ms steps"
     ]
   },
   {

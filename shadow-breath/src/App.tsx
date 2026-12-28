@@ -14,12 +14,13 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
-import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
+import { isRecordEligible } from './game/simulation';
+import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
 import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
-import { loadSave, persistSave, resetSave } from './save';
+import { RUN_LOG_LIMIT, loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
@@ -359,39 +360,69 @@ export default function App() {
   const runEnded = useCallback((result: RunResult) => {
     // Training Dojo is a sandbox — never overwrite any records
     if (result.mode === 'training') return;
+    // A run that started at a later arena / lord is not a record: records only
+    // mean something if every qualifying run was played from the top. It is
+    // still logged with its entry stage, because an entry run is the cleanest
+    // evidence of whether depth comes from the demons or from attrition.
+    const eligible = isRecordEligible(result);
     setSave((current) => {
+      const logEntry: RunLogEntry = {
+        mode: result.mode,
+        entry: result.entryStage ?? 1,
+        stage: result.stage,
+        score: result.score,
+        seconds: Math.round(result.stats.clearTime || 0),
+        at: Date.now(),
+      };
+      const logged: SaveData = {
+        ...current,
+        runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
+      };
+      if (!eligible) {
+        persistSave(logged);
+        return logged;
+      }
       if (result.mode === 'survival') {
-        const nextBestScore = Math.max(current.survivalBestScore, result.score);
-        const nextBestWave = Math.max(current.survivalBestWave, result.stage);
-        if (nextBestScore === current.survivalBestScore && nextBestWave === current.survivalBestWave) {
-          return current;
+        const nextBestScore = Math.max(logged.survivalBestScore, result.score);
+        const nextBestWave = Math.max(logged.survivalBestWave, result.stage);
+        if (nextBestScore === logged.survivalBestScore && nextBestWave === logged.survivalBestWave) {
+          persistSave(logged);
+          return logged;
         }
-        const next = {
-          ...current,
-          survivalBestScore: nextBestScore,
-          survivalBestWave: nextBestWave,
-        };
+        const next = { ...logged, survivalBestScore: nextBestScore, survivalBestWave: nextBestWave };
         persistSave(next);
         return next;
       }
       if (result.mode === 'bossRush') {
-        if (!result.victory) return current;
+        if (!result.victory) {
+          persistSave(logged);
+          return logged;
+        }
         const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
-        const prev = current.bossRushBestTime ?? 0;
-        if (prev > 0 && sec >= prev) return current;
-        const next = { ...current, bossRushBestTime: sec };
+        const prev = logged.bossRushBestTime ?? 0;
+        if (prev > 0 && sec >= prev) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, bossRushBestTime: sec };
         persistSave(next);
         return next;
       }
       if (result.mode === 'lanternDefense') {
-        const prevWave = current.lanternBestWave ?? 0;
-        if (result.stage <= prevWave) return current;
-        const next = { ...current, lanternBestWave: result.stage };
+        const prevWave = logged.lanternBestWave ?? 0;
+        if (result.stage <= prevWave) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, lanternBestWave: result.stage };
         persistSave(next);
         return next;
       }
-      if (result.score <= current.best) return current;
-      const next = { ...current, best: result.score };
+      if (result.score <= logged.best) {
+        persistSave(logged);
+        return logged;
+      }
+      const next = { ...logged, best: result.score };
       persistSave(next);
       return next;
     });

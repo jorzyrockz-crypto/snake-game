@@ -15,7 +15,7 @@ import {
 } from './game/controls';
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
-import type { CharacterId, SaveData } from './game/types';
+import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
 /**
  * First-run default for keyboard keycap hints on the touch overlay:
@@ -36,6 +36,22 @@ function freshDefaultGraphics(): GraphicsSettings {
   return applyGraphicsPreset(detectRecommendedGraphicsPreset());
 }
 
+/** Cap on the analysis log; a phone only needs enough runs to compare entries. */
+export const RUN_LOG_LIMIT = 40;
+
+/**
+ * One-shot wipe of records that a fixed bug or a changed economy invalidated.
+ *
+ * `bossRushBestTime` was set against six identical Samurai (see `stageFor`), so
+ * no time recorded before the fix is comparable to one after it — keeping them
+ * would make the leaderboard a permanent record of the bug. `survivalBestScore`
+ * is wiped for the same reason: survival now pays along the stage curve
+ * (`stageRewardScale`), so old scores are on a different scale. `survivalBestWave`
+ * is deliberately kept — the wave *difficulty* did not change, and peak wave is
+ * the roster's ranking metric.
+ */
+const RECORD_RESET_KEY = 'shadowbreath-record-reset-v1';
+
 const GFX_MIGRATION_KEY_V1 = 'shadowbreath-gfx-default-migrated';
 const GFX_MIGRATION_KEY_V2 = 'shadowbreath-gfx-default-migrated-v2';
 
@@ -46,6 +62,7 @@ export const DEFAULT_SAVE: SaveData = {
   survivalBestWave: 0,
   bossRushBestTime: 0,
   lanternBestWave: 0,
+  runLog: [],
   char: 'yuki',
   mode: 'story',
   muted: false,
@@ -62,6 +79,22 @@ export const DEFAULT_SAVE: SaveData = {
 
 function nonNegativeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+function sanitizeRunLog(value: unknown): RunLogEntry[] {
+  if (!Array.isArray(value)) return [];
+  const modes: GameMode[] = ['story', 'survival', 'bossRush', 'lanternDefense', 'training'];
+  return value
+    .filter((entry): entry is RunLogEntry => Boolean(entry) && typeof entry === 'object')
+    .map((entry) => ({
+      mode: modes.includes(entry.mode) ? entry.mode : 'story',
+      entry: Math.max(1, Math.floor(nonNegativeNumber(entry.entry))),
+      stage: Math.max(1, Math.floor(nonNegativeNumber(entry.stage))),
+      score: nonNegativeNumber(entry.score),
+      seconds: nonNegativeNumber(entry.seconds),
+      at: nonNegativeNumber(entry.at),
+    }))
+    .slice(-RUN_LOG_LIMIT);
 }
 
 export function loadSave(): SaveData {
@@ -113,13 +146,16 @@ export function loadSave(): SaveData {
       raw.mode === 'survival' || raw.mode === 'bossRush' || raw.mode === 'training' || raw.mode === 'lanternDefense'
         ? raw.mode
         : 'story';
+    const invalidated = !localStorage.getItem(RECORD_RESET_KEY);
+    if (invalidated) localStorage.setItem(RECORD_RESET_KEY, '1');
     return {
       version: 1,
       best: nonNegativeNumber(raw.best),
-      survivalBestScore: nonNegativeNumber(raw.survivalBestScore),
+      survivalBestScore: invalidated ? 0 : nonNegativeNumber(raw.survivalBestScore),
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
-      bossRushBestTime: nonNegativeNumber(raw.bossRushBestTime),
+      bossRushBestTime: invalidated ? 0 : nonNegativeNumber(raw.bossRushBestTime),
       lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
+      runLog: sanitizeRunLog(raw.runLog),
       char,
       mode,
       muted: audio.muted,

@@ -1111,6 +1111,7 @@ export function BattleScreen({
             onReplay={replayStage}
             survivalBestScore={survivalBestScore}
             survivalBestWave={survivalBestWave}
+            entryStage={result.entryStage}
             unlockedDifficulty={unlockedDifficulty}
             suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
           />

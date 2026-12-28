@@ -92,6 +92,7 @@ import {
   groundY,
   stageContentFor,
   stageFor,
+  stageRewardScale,
   survivalArenaNameFor,
 } from './config';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
@@ -154,7 +155,18 @@ export function createGameState(
   initialChapter = 1,
 ): GameState {
   const character = CHARACTERS[char];
-  const startChapter = mode === 'story' ? Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(initialChapter || 1))) : 1;
+  // `initialChapter` is the run's entry point, and each mode reads it as its own
+  // unit: a chapter in story, a boss index in Boss Rush, a starting wave (the
+  // arena ladder, arena n = wave n) in Survival. Everything except story used to
+  // be clamped to 1, so the menu could pick a stage and the run ignored it.
+  const entry = Math.max(1, Math.floor(initialChapter || 1));
+  const startChapter =
+    mode === 'story' || mode === 'bossRush' ? Math.min(STORY_CHAPTERS, entry) : 1;
+  // The arena ladder offers waves 1-6, but the run itself accepts a deeper entry
+  // (capped so a typo cannot start a run at wave 10^9). That matters beyond the
+  // menu: starting at wave 12 versus surviving to wave 12 is the only direct test
+  // of whether depth cost is the demons or the attrition.
+  const startWave = mode === 'survival' ? Math.min(99, entry) : 1;
   // Bonded-pet passives: Pebble's Mossy Bulwark (+8% Max HP for Theo),
   // Grimm's Nightstalker's Guile (+6% speed for Vexa; crit lands in damageEnemy).
   const petCfg = char === 'theo' ? PET_CONFIGS.pebble : char === 'vexa' ? PET_CONFIGS.grimm : undefined;
@@ -169,7 +181,10 @@ export function createGameState(
     score: 0,
     stats: freshRunStats(),
     chapter: startChapter,
-    wave: 1,
+    // Boss Rush keeps wave in step with the lord index (see config.stageFor);
+    // it is a label here, never the progression counter.
+    wave: mode === 'bossRush' ? startChapter : startWave,
+    entryStage: mode === 'story' ? 1 : mode === 'survival' ? startWave : startChapter,
     enemies: [],
     effects: [],
     decoys: [],
@@ -200,24 +215,24 @@ export function createGameState(
     dojoBossIndex: 0,
     banner:
       mode === 'bossRush'
-        ? 'Boss Rush · 1 / 6'
+        ? `Boss Rush · ${startChapter} / ${STORY_CHAPTERS}`
         : mode === 'lanternDefense'
           ? 'Lantern Defense · Wave 1'
           : mode === 'training'
             ? 'Training Dojo'
             : mode === 'story'
               ? `Chapter ${startChapter}`
-              : 'Wave 1',
+              : `Wave ${startWave}`,
     bannerSub:
       mode === 'bossRush'
-        ? `${stageContentFor(1).name} · Defeat all 6 Demon Lords back-to-back.`
+        ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} Demon Lords ahead.`
         : mode === 'lanternDefense'
           ? 'Protect the Spirit Lantern from both flanks!'
           : mode === 'training'
             ? 'Infinite HP · Test skills, combos & touch layout.'
             : mode === 'story'
               ? `${stageContentFor(startChapter).name} · Survive the hunt.`
-              : `${survivalArenaNameFor(1)} · How long can you hold the line?`,
+              : `${survivalArenaNameFor(startWave)} · How long can you hold the line?`,
     bannerTime: 2.2,
     over: false,
     paused: false,
@@ -400,12 +415,26 @@ export function hudForState(state: GameState): HudSnapshot {
   };
 }
 
+/**
+ * Whether a finished run may write a record.
+ *
+ * Records are only comparable if every qualifying run was played from the top:
+ * "best wave 7" must mean seven waves survived, not five skipped and two fought.
+ * Peak wave is the metric the roster is ranked by (`docs/BALANCE.md`), so an
+ * entry run is kept out of it — but it is still logged with its entry stage, so
+ * entry runs can be analysed later instead of being thrown away.
+ */
+export function isRecordEligible(result: Pick<RunResult, 'entryStage'>): boolean {
+  return (result.entryStage ?? 1) <= 1;
+}
+
 export function resultForState(state: GameState): RunResult {
   return {
     score: state.score,
     kills: state.kills,
     level: state.player.level,
     stage: stageForState(state),
+    entryStage: state.entryStage ?? 1,
     victory: state.victory,
     mode: state.mode,
     stats: { ...state.stats },
@@ -860,11 +889,17 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   state.kills += 1;
   if (enemy.kind === 'boss') state.stats.bossesSlain += 1;
   else state.stats.demonsSlain += 1;
-  state.score += enemy.score;
-  state.stats.expGained += enemy.xp;
-  gainXp(state, enemy.xp);
+  // Survival pays along the same curve it makes you fight on (see
+  // stageRewardScale). Without this, entering at a later arena — or simply
+  // surviving to wave 12 — was the same payout for much heavier demons.
+  const rewardScale = stageRewardScale(state.mode, stageForState(state));
+  const scoreGain = Math.round(enemy.score * rewardScale);
+  const xpGain = Math.round(enemy.xp * rewardScale);
+  state.score += scoreGain;
+  state.stats.expGained += xpGain;
+  gainXp(state, xpGain);
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
-  floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${enemy.score}`, '#f6d58a');
+  floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
 }
 
 export function damageEnemy(
@@ -7130,6 +7165,9 @@ function checkProgress(state: GameState): void {
       return;
     }
     state.chapter += 1;
+    // Boss Rush stages are its chapters (config.stageFor); keep `wave` in step so
+    // nothing that reads the raw field sees a stale 1.
+    state.wave = state.chapter;
     state.score += 500 * (state.chapter - 1);
     state.enemies = [];
     state.bossHazards = [];

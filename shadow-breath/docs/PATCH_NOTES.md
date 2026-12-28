@@ -1,0 +1,63 @@
+# Patch notes
+
+## Unreleased — the Boss Rush fix, and the records it invalidated
+
+### Fixed: Boss Rush was six Samurai
+
+`stageFor()` read the **wave** for every non-story mode, but Boss Rush only ever
+advances **chapter**. Wave stayed `1` for the whole run, so all six fights
+resolved to stage 1 and spawned the same Samurai — with the banner counting
+`1 / 6 … 6 / 6` over them. Every per-fight scaling keyed to the stage was frozen
+with it.
+
+`stageFor()` now returns the chapter for Boss Rush (Survival and Lantern keep the
+wave, which is correct for them), and the mode keeps `wave` in step with the lord
+index so nothing reading the raw field sees a stale `1`. Verified: fight 1
+`samurai`, fight 2 `inferno`, and the six lords are distinct.
+
+If you ever formed an opinion about Boss Rush difficulty: throw it out. It was
+six Samurai.
+
+### Records wiped (once)
+
+- **`bossRushBestTime` reset.** A time set against six identical Samurai cannot
+  be compared to one set against six different lords. Keeping the old bests would
+  leave the leaderboard as a permanent record of the bug. The wipe runs once, on
+  first load of this build, and is marked in localStorage.
+- **`survivalBestScore` reset.** Survival rewards now scale with depth (below), so
+  pre-change scores sit on a different scale.
+- **`survivalBestWave` deliberately kept.** Wave *difficulty* did not change, and
+  peak wave is the metric the roster is ranked by (`docs/BALANCE.md`). Wiping it
+  would destroy the only balance instrument the project has.
+
+### Balance: survival pays along the curve it makes you fight
+
+Enemy HP has always grown `1 + (stage − 1) × 0.17`, while a kill paid flat score
+and XP. Depth was strictly more work for the same money — and entering at a later
+arena would have been the best farm in the game. `stageRewardScale()` is now the
+HP curve applied to score and XP, survival only: a wave-12 demon is worth 2.87×
+a wave-1 demon, exactly as tanky. Story and Boss Rush keep flat rewards; they are
+authored ladders, and changing their payouts would move the level curve.
+
+### New: entry runs
+
+A run can start at a later point (arena ladder in Survival, lord index in Boss
+Rush). Entry runs:
+
+- are **never records** — `Best wave` must mean waves survived, not waves skipped
+  (`isRecordEligible`);
+- are **logged** in `save.runLog` with the stage they began at, so entry-vs-organic
+  can be analysed later instead of thrown away;
+- say so on the results screen: `Entry run · started at wave 3 · not a record`.
+
+### Copy
+
+- Boss Rush card: `+45% HP between bosses` → **`+45% HP healed between fights`**.
+  Nothing raises boss HP between fights; the 45% is the heal on advance.
+
+### Known gap
+
+The selection UI for entry runs is not built yet (see
+`docs/MODE_STAGE_SELECT_PLAN.md`). The plumbing accepts an entry point today —
+`createGameState(char, mode, difficulty, false, N)` starts Survival at wave `N`
+and Boss Rush at lord `N`.

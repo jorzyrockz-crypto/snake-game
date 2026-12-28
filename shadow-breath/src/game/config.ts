@@ -2407,7 +2407,35 @@ export function demonPoolForStage(stage: number, mode: GameMode = 'story'): Enem
 }
 
 export function stageFor(mode: GameMode, chapter: number, wave: number): number {
-  return mode === 'story' ? chapter : wave;
+  // A mode's "stage" is whatever its progression counter is. Story and Boss Rush
+  // advance by chapter; Survival and Lantern advance by wave. Boss Rush used to
+  // read `wave` here while only ever advancing `chapter`, so every one of its six
+  // fights resolved to stage 1 and spawned the same Samurai — the counter said
+  // 1/6 ... 6/6 and the boss never changed.
+  return mode === 'story' || mode === 'bossRush' ? chapter : wave;
+}
+
+/**
+ * Reward per kill, relative to its base value, by stage.
+ *
+ * Enemy HP has always grown with the stage (`1 + (stage - 1) * 0.17`) while the
+ * score and XP a kill pays stayed flat, so depth paid the same as the shallow
+ * end for strictly more work. Survival now pays along the same curve it makes
+ * you fight: a wave-12 demon is worth 2.87x a wave-1 demon, exactly as tanky.
+ *
+ * Story and Boss Rush keep flat rewards — they are authored ladders, not
+ * endless ones, and changing their payouts would move the level curve.
+ */
+export const STAGE_REWARD_STEP = 0.17;
+
+export function stageRewardScale(mode: GameMode, stage: number): number {
+  if (mode !== 'survival') return 1;
+  return 1 + Math.max(0, stage - 1) * STAGE_REWARD_STEP;
+}
+
+/** Arena ladder: arena `n` of six is wave `n`, because arenas cycle every six waves. */
+export function survivalStartWaveForArena(arena: number): number {
+  return Math.max(1, Math.min(SURVIVAL_ARENA_NAMES.length, Math.floor(arena) || 1));
 }
 
 export interface MinionConfig {

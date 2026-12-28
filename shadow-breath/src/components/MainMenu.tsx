@@ -944,7 +944,7 @@ export function MainMenu({
                 ? 'Click portrait to view hunter · Esc back · Enter start'
                 : 'Six chapters · seven hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
-                ? '6 Demon Lords back-to-back · +45% HP between bosses'
+                ? '6 Demon Lords back-to-back · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'

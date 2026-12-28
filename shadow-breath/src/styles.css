@@ -851,3 +851,12 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 @keyframes dl-pill-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-height:520px) and (orientation:landscape){.dl-pill{bottom:calc(env(safe-area-inset-bottom,0px) + 78px);padding:6px 12px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.dl-pill{animation:none}}
+
+/* Results: entry runs are logged but not ranked. */
+.vres-entry-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(253, 230, 138, 0.78);
+}
