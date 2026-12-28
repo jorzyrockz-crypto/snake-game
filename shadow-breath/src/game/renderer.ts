@@ -822,6 +822,61 @@ function drawTheoSkillEffect(
   ctx.restore();
 }
 
+/**
+ * Stormbell Spin's big splash. The authored sheet is a 280px burst, and drawn at
+ * Zeko's feet it read as a floor disc spanning all three lanes. It belongs in the
+ * lane with the demons: centred on the pack he is striking, squashed into the
+ * lane's perspective, and drawn BEFORE the enemies so they stand inside the blast
+ * instead of being pasted over by it.
+ */
+function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  if (state.char !== 'zeko') return;
+  const effect = state.effects.find((candidate) => candidate.kind === 'stormbellSpin' && !candidate.hostile);
+  if (!effect) return;
+  const local = effect.time - effect.delay;
+  if (local < 0 || local >= effect.duration) return;
+  const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+  const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
+  if (!atlas || !image) return;
+
+  const reach = 165;
+  const struck = state.enemies.filter((enemy) => !enemy.dead
+    && Math.abs(enemy.lane - effect.lane) <= 0.5
+    && Math.abs(enemy.x - effect.x) <= reach);
+  // Centre on the pack, not on him. No pack: the blast waits in his lane so the
+  // skill still announces itself.
+  const centreX = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.x, 0) / struck.length
+    : effect.x;
+  const lane = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.lane, 0) / struck.length
+    : effect.lane;
+
+  const frame = Math.min(atlas.columns * atlas.rows - 1, Math.floor((local / effect.duration) * atlas.columns * atlas.rows));
+  const size = 280;
+  const fade = clamp(Math.min(local * 10, (effect.duration - local) * 6), 0, 1);
+  ctx.save();
+  ctx.translate(centreX, groundY(lane));
+  // Lane perspective: a circle drawn flat on the floor covers three lanes, so the
+  // blast is squashed into the band the storm actually reaches.
+  ctx.scale(1, 0.6);
+  ctx.globalAlpha = fade * 0.9;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    image,
+    (frame % atlas.columns) * atlas.cellSize,
+    Math.floor(frame / atlas.columns) * atlas.cellSize,
+    atlas.cellSize,
+    atlas.cellSize,
+    -size / 2,
+    -size * 0.39,
+    size,
+    size,
+  );
+  ctx.restore();
+}
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
@@ -5979,6 +6034,7 @@ export function drawGame(
     drawDemonGodAttackAtlasEffects(ctx, state, assets);
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
+    drawStormSplash(ctx, state, assets);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
     laneDrawOrder.sort(byLane);

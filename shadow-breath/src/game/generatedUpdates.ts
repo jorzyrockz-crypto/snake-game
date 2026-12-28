@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f1d18cc",
+    "version": "#00793df",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Stormbell Spin: the storm lands in his…",
+    "title": "Stormbell Spin: lightning hits the demons,…",
     "highlights": [
+      "Stormbell Spin: lightning hits the demons, not the floor",
       "Stormbell Spin: the storm lands in his lane, not three of them",
       "Stormbell Spin: he drops the storm from above, flipping",
-      "Spark Guard also swats boss bolts; measure the Static window",
-      "Spark Guard charges by projectile size"
+      "Spark Guard also swats boss bolts; measure the Static window"
     ]
   },
   {
@@ -45,8 +45,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "tag": "UI",
     "title": "Wire Theo's skills to keyboard, touch, and HUD",
     "highlights": [
-      "Wire Theo's skills to keyboard, touch, and HUD",
-      "Cache-bust fixed atlases: rename to -v2 filenames"
+      "Wire Theo's skills to keyboard, touch, and HUD"
     ]
   }
 ];

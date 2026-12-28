@@ -134,7 +134,12 @@ circle across all three lanes. The skill reaches 165px. Art promised hits the ru
 did not give, so the sheet is benched for this skill and the storm is drawn from
 the hit geometry instead:
 
-- **no ground shape at all**: the bolts go straight from his body into the demons
+- **the authored 280px burst is back**, but centred on the pack he is striking (mean
+  x of the demons in reach, their lane), squashed to 0.6 vertically so it sits in
+  the lane band instead of covering three, and drawn *before* the enemies so they
+  stand inside the blast rather than being pasted over by it. With no demons in
+  reach it waits in his lane.
+- the bolts go straight from his body into the demons
   standing in his lane (up to four, nearest first), landing at chest height with a
   bright hit and four spokes where they connect
 - each strike brightens on the skill's own 0.22s damage tick, so every bolt you
