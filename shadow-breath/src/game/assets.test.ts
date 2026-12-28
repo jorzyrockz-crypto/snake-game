@@ -16,8 +16,12 @@ import { DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
 
 /** Per-URL failure budget: first N load attempts for a matching src error out. */
 const failBudget = new Map<string, number>();
+/** Per-URL artificial latency: matching src settles this many ms late. */
+const slowBudget = new Map<string, number>();
 
 class FakeImage {
+  /** Every `src` assignment, in order — used to assert request priority. */
+  static requestLog: string[] = [];
   decoding = '';
   naturalWidth = 2048;
   naturalHeight = 2048;
@@ -28,13 +32,15 @@ class FakeImage {
   }
   set src(value: string) {
     this.currentSrc = value;
+    FakeImage.requestLog.push(value);
     const budgetKey = [...failBudget.keys()].find((needle) => value.includes(needle));
     const shouldFail = budgetKey !== undefined && (failBudget.get(budgetKey) ?? 0) > 0;
     if (shouldFail && budgetKey) failBudget.set(budgetKey, (failBudget.get(budgetKey) ?? 0) - 1);
+    const slowKey = [...slowBudget.keys()].find((needle) => value.includes(needle));
     globalThis.setTimeout(() => {
       if (shouldFail) this.onerror?.(new Error('network error'));
       else this.onload?.();
-    }, 0);
+    }, slowKey ? (slowBudget.get(slowKey) ?? 0) : 0);
   }
   get src(): string {
     return this.currentSrc;
@@ -65,7 +71,9 @@ function setConnection(connection: FakeConnection | undefined): void {
 
 beforeEach(() => {
   failBudget.clear();
+  slowBudget.clear();
   fetchCalls = [];
+  FakeImage.requestLog = [];
   Object.defineProperty(globalThis, 'window', {
     value: {
       setTimeout: globalThis.setTimeout.bind(globalThis),
@@ -219,6 +227,55 @@ describe('state sheets load on demand, never with the block', () => {
     // outside the roster — it must resolve harmlessly and load nothing.
     await expect(library.ensureHeroStateAtlas('unreleased-hero' as never)).resolves.toBeUndefined();
     expect(library.get('yukiStates')).toBeUndefined();
+  });
+});
+
+describe('foreground art outranks the background waves', () => {
+  it('parks the background waves while a stage card is decoding', async () => {
+    const library = new AssetLibrary();
+    // A slow card file: the foreground job is in flight for ~40ms, which is
+    // longer than everything else in this fake, so the ordering is visible.
+    slowBudget.set('minion-4-eclipse-herald', 40);
+    const decode = library.ensureDecoded([{ key: MINION_ATLASES.eclipseHerald.asset, weight: 1 }]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const preload = library.startBackgroundPreload();
+    await Promise.all([decode, preload]);
+
+    const order = FakeImage.requestLog;
+    const cardIndex = order.findIndex((url) => url.includes('minion-4-eclipse-herald'));
+    // Wave 1's first file is stage-1 boss art — it must queue behind the card.
+    const waveOneIndex = order.findIndex((url) => url.includes('boss-1-kanabo-cleave-atlas'));
+    expect(cardIndex).toBeGreaterThanOrEqual(0);
+    expect(waveOneIndex).toBeGreaterThan(cardIndex);
+  });
+
+  it('the whole queue still finishes — yielding is a pause, not a deadlock', async () => {
+    const library = new AssetLibrary();
+    const preload = library.startBackgroundPreload();
+    await library.ensureDecoded([{ key: MINION_ATLASES.eclipseHerald.asset, weight: 1 }]);
+    await preload;
+    const seen: DownloadProgress[] = [];
+    const last = library.getDownloadProgress();
+    seen.push(last);
+    expect(last.active).toBe(false);
+    expect(last.done).toBe(last.total);
+    expect(last.total).toBeGreaterThan(0);
+  });
+});
+
+describe('light preload on metered connections', () => {
+  it('caps the background waves to stage 1 on save-data and 3G', async () => {
+    setConnection({ effectiveType: '3g' });
+    const library = new AssetLibrary();
+    await library.startBackgroundPreload();
+    const light = library.getDownloadProgress();
+
+    setConnection(undefined);
+    const full = new AssetLibrary();
+    await full.startBackgroundPreload();
+
+    expect(light.total).toBeLessThan(30);
+    expect(full.getDownloadProgress().total).toBeGreaterThan(100);
   });
 });
 

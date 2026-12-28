@@ -203,6 +203,14 @@ export class AssetLibrary {
   private readonly downloadListeners = new Set<(progress: DownloadProgress) => void>();
   private bgJobs = 0;
   private firstWaveDone = false;
+  /**
+   * Foreground requests (the boot tier and a stage card's decode) outrank the
+   * background waves. Without this, opening a chapter on a cold cache means its
+   * eight-odd files race 135 background ones for the same pipe, hit the 12s
+   * timeout, and the fight starts with fallback slabs — which is exactly what a
+   * first load looks like when Home lifts early.
+   */
+  private foregroundJobs = 0;
   private bgTotal = 0;
   private bgDone = 0;
 
@@ -485,6 +493,13 @@ export class AssetLibrary {
     return this.loadBootAssets();
   }
 
+  /** Background work parks here while anything in the foreground is loading. */
+  private async waitForForeground(): Promise<void> {
+    while (this.foregroundJobs > 0) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+    }
+  }
+
   /**
    * Kick off silent, non-blocking background loading in priority wave order:
    * hero skill VFX/pets first, then Stage 1 combat, then Stages 2–6 sequentially.
@@ -498,7 +513,11 @@ export class AssetLibrary {
           for (const [index, wave] of this.backgroundWaves.entries()) {
             this.queueDownloads(wave.length);
             await Promise.all(
-              wave.map((key) => this.ensureLoaded(key).then(() => this.settleDownload())),
+              wave.map(async (key) => {
+                await this.waitForForeground();
+                await this.ensureLoaded(key);
+                this.settleDownload();
+              }),
             );
             // Home only needs the boot tier and this first wave. Report it
             // separately so the gate can lift while later waves keep streaming.
@@ -661,6 +680,7 @@ export class AssetLibrary {
       while (cursor < todo.length) {
         const key = todo[cursor];
         cursor += 1;
+        await this.waitForForeground();
         await this.warmKey(key);
         this.settleDownload();
       }
@@ -707,6 +727,22 @@ export class AssetLibrary {
       onProgress?.(100);
       return;
     }
+    this.foregroundJobs += 1;
+    try {
+      await this.decodeEntries(entries, total, onProgress, onEntry);
+    } finally {
+      this.foregroundJobs -= 1;
+    }
+    onProgress?.(100);
+  }
+
+  /** The decode pass itself; split out so `ensureDecoded` can bracket it. */
+  private async decodeEntries(
+    entries: Array<{ key: string; weight: number }>,
+    total: number,
+    onProgress?: (progress: number) => void,
+    onEntry?: AssetFileHandler,
+  ): Promise<void> {
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
       onEntry?.(entry.key, this.fileForKey(entry.key), 'loading');
@@ -731,7 +767,6 @@ export class AssetLibrary {
       done += Math.max(0, entry.weight);
       onProgress?.(Math.min(100, (done / total) * 100));
     }));
-    onProgress?.(100);
   }
 
   private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {

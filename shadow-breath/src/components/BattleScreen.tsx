@@ -373,6 +373,15 @@ export function BattleScreen({
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
   }, [onExit, pendingStage, result]);
 
+  // First frame of a run: the loading card can give up on a cold cache (two
+  // attempts, then it lets you in rather than stranding you), and a file that
+  // failed stays failed for the whole fight unless someone asks again. Ask now,
+  // in the first frame, so the fallback slabs are replaced as soon as the bytes
+  // land instead of lasting the chapter. On a warm cache this resolves instantly.
+  useEffect(() => {
+    void assets.ensureDecoded(stageDecodeEntries(initialChapter, mode));
+  }, [assets, initialChapter, mode]);
+
   // Stage loading screen: Story pauses between chapters and Boss Rush pauses
   // between bosses with the loading card (which decodes the next stage's
   // art); Endless Survival/Lantern waves transition seamlessly in-arena.

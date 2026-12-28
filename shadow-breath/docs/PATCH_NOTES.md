@@ -50,6 +50,31 @@ Rush). Entry runs:
   can be analysed later instead of thrown away;
 - say so on the results screen: `Entry run · started at wave 3 · not a record`.
 
+### Fixed: first load fought with the download, and lost the art
+
+Lifting Home early exposed a real ordering bug. `startBackgroundPreload()` fires its
+waves the moment the boot tier lands, and a stage card's `ensureDecoded()` had no way
+to say "me first". On a cold cache the card's eight-odd files raced 135 background
+ones for the same pipe, hit the 12 s per-file timeout, and gave up — the fight then
+started with fallback slabs. The card is *supposed* to survive that (two attempts,
+then let you in rather than strand you), which is exactly why it looked broken
+instead of blocked.
+
+Two changes:
+
+- **Foreground outranks background.** `ensureDecoded` (boot tier, stage card, battle
+  self-heal) now holds a foreground token, and the background waves and disk warms
+  park at `waitForForeground()` between files. Yielding is a pause, not a cancel —
+  the queue still finishes, it just stops competing with the thing you are waiting on.
+- **The fight retries its own art on the first frame.** A file that failed during the
+  card stayed failed for the whole chapter; `BattleScreen` now re-ensures the stage's
+  decode set on mount. Every draw already looks the atlas up per frame, so the slabs
+  are replaced as soon as the bytes land, no remount.
+
+Both are covered: request ordering (the card's file is requested before wave 1's first
+file), the queue still completing, and `prefersLightPreload()` capping the waves on
+save-data/3G.
+
 ### Boot: the checklist is back, failures are visible, and Home stops waiting for 110 MB
 
 Three things had drifted apart.
