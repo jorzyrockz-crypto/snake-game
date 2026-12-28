@@ -4943,6 +4943,48 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 2; }
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
+  // Kurokage's dual 4x4 sheets share the lords' idle/run/attack/special contract,
+  // and the sealed-to-Awakened swap only changes the asset — so the row map is the
+  // same for both forms. Without this block he fell through to the generic path
+  // and played the RUN cycle while standing still, then dropped back to it the
+  // instant a skill's windup ended: a sovereign who never looked like he was
+  // casting, and never looked like he was idle either.
+  if (boss && enemy.bossId === 'kurokage' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    const awakened = (enemy.kurokagePhase ?? 1) === 3;
+    if ((enemy.bossTransition ?? 0) > 0) {
+      // The seventh seal breaking: the Awakened sheet's first two special frames
+      // are the radiant burst, so the shatter flickers between exactly those.
+      row = 3;
+      frame = Math.floor(state.elapsed * 9) % 2;
+    } else if (atk) {
+      const atkActive = atk.time - atk.windup;
+      const windupFrame = Math.floor(clamp(atk.time / Math.max(0.01, atk.windup), 0, 0.99) * 2);
+      if (atk.kind === 'severingIaido') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.16 ? 1 : atkActive < 0.42 ? 2 : 3; }
+      else if (atk.kind === 'twinFlameEdict') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.3 ? 1 : 3; }
+      else if (atk.kind === 'tempestEclipse') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'mirageSilkSnare') { row = 3; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
+      else if (atk.kind === 'sovereignsDecree') { row = 3; frame = Math.floor(state.elapsed * 5) % 2; }
+      else if (atk.kind === 'judgmentSixSeals') { row = 3; frame = atkActive < 0 ? windupFrame : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'calamityConvergence') { row = 3; frame = atkActive < 0 ? 1 : atkActive < 3 ? 2 : 3; }
+    } else if ((enemy.exhaustTimer ?? 0) > 0) {
+      // Kneeling: the Awakened sheet's special row ends on an actual kneeling
+      // figure (frames 2–3), which is the pose the punish window deserves.
+      row = 3;
+      frame = 2;
+    } else if (enemy.state === 'recover') {
+      // Follow-through: the attack row's last frame is the settled slash.
+      row = 2; frame = 3;
+    } else if (Math.abs(state.player.x - enemy.x) > 170) {
+      // Closing (or stalking through a windup): the run row, at his stride.
+      row = 1;
+      frame = Math.floor(state.elapsed * 7) % 4;
+    } else {
+      // In reach and between blows: idle, breathing on the phase's cadence.
+      row = 0;
+      frame = [0, 1, 2, 3][Math.floor(state.elapsed * (awakened ? 2.8 : 2.2)) % 4];
+    }
+  }
   // If the Awakened Form sheet has not landed yet, wear the sealed one rather
   // than drawing nothing: a boss missing his body is indistinguishable from a
   // bug, and the swap can happen mid-fight on a cold cache.

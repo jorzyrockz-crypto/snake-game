@@ -8,6 +8,7 @@ import {
   ABYSS_WAVE_COUNT,
   ABYSS_WAVES,
   ARACHNID_BOSS_SKILLS,
+  ARACHNID_STORY_HP,
   ASURA_BOSS_SKILLS,
   DEMON_GOD_BOSS_SKILLS,
   DRAGON_ONI_BOSS_SKILLS,
@@ -18,7 +19,7 @@ import {
   SAMURAI_BOSS_SKILLS,
   STORY_CHAPTERS,
 } from './config';
-import { createGameState, KUROKAGE_EXHAUST_DURATION, kurokageSkillPoolFor, updateGame } from './simulation';
+import { createGameState, KUROKAGE_EXHAUST_DURATION, kurokageSkillPoolFor, spawnEnemy, updateGame } from './simulation';
 
 const IDLE = {
   left: false, right: false, up: false, down: false,
@@ -99,5 +100,83 @@ describe('the gauntlet ramps into him', () => {
     Object.values(KUROKAGE_MINI_BOSSES).forEach((echo) => {
       expect(echo.hp).toBeGreaterThanOrEqual(100);
     });
+  });
+});
+
+/**
+ * The sovereign's problem was never his numbers — it was that he stood still.
+ * Measured before the movement pass: in motion in 13% of frames (the six lords sit
+ * at 35–56%), one attack every 3.75s, and a 1800 HP bar that a level-6 hunter
+ * emptied in 22 seconds of contact — a shorter finale than the walk up to it.
+ * These tests pin the behaviour, not the constants: he has to close, keep moving,
+ * and outlast every other lord by a wide margin.
+ */
+describe('the sovereign does not stand still', () => {
+  const dt = 1 / 60;
+  const kite = (frame: number) => {
+    const phase = Math.floor(frame / 120) % 3;
+    return { ...(IDLE as object), left: phase === 0, right: phase === 2 } as never;
+  };
+
+  const abyssKurokage = () => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.calamityEcho);
+    if (!boss) throw new Error('the Abyss finale did not spawn');
+    return { state, boss };
+  };
+
+  it('closes on the hunter faster than any of the six lords below him', () => {
+    const { boss } = abyssKurokage();
+    const lordSpeeds = Array.from({ length: STORY_CHAPTERS }, (_, index) => {
+      const state = createGameState('yuki', 'story', 'normal', false, 1);
+      state.chapter = index + 1;
+      state.spawnIn = 99;
+      spawnEnemy(state, { forceBoss: true });
+      return state.enemies.find((enemy) => enemy.kind === 'boss')?.speed ?? 0;
+    });
+    expect(lordSpeeds.every((speed) => speed > 0)).toBe(true);
+    expect(boss.speed).toBeGreaterThan(Math.max(...lordSpeeds));
+  });
+
+  it('is in motion between blows instead of planting for the fight', () => {
+    const { state, boss } = abyssKurokage();
+    let attacks = 0;
+    let lastKind: string | undefined;
+    let frames = 0;
+    let moved = 0;
+    let travel = 0;
+    let lastX = boss.x;
+    let lastLane = boss.lane;
+    for (let frame = 0; frame < 60 * 30; frame += 1) {
+      updateGame(state, dt, kite(frame));
+      if (boss.dead) break;
+      const kind = boss.bossAttack?.kind;
+      if (kind && kind !== lastKind) attacks += 1;
+      lastKind = kind;
+      frames += 1;
+      const step = Math.abs(boss.x - lastX) + Math.abs(boss.lane - lastLane) * 85;
+      travel += step;
+      if (step > 0.5) moved += 1;
+      lastX = boss.x;
+      lastLane = boss.lane;
+    }
+    expect(attacks).toBeGreaterThanOrEqual(9);          // was 8 in 30s
+    expect(moved / frames).toBeGreaterThan(0.2);        // was 0.13
+    expect(travel).toBeGreaterThan(500);                // he crosses half the arena
+  });
+
+  it('never holds a single cast long enough to read as standing still', () => {
+    const cycles = Object.values(KUROKAGE_BOSS_SKILLS).map((skill) => skill.windup + skill.duration);
+    const mean = cycles.reduce((sum, value) => sum + value, 0) / cycles.length;
+    expect(mean).toBeLessThan(4);
+    expect(Math.max(...Object.values(KUROKAGE_BOSS_SKILLS).map((skill) => skill.windup))).toBeLessThanOrEqual(1.3);
+  });
+
+  it('outlasts the walk up to him: 3x the Stage-6 anchor', () => {
+    expect(KUROKAGE_STORY_HP).toBeGreaterThanOrEqual(ARACHNID_STORY_HP * 3);
   });
 });

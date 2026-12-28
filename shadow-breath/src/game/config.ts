@@ -1924,22 +1924,22 @@ export const KUROKAGE_BOSS_SKILLS: Record<KurokageBossAttackKind, {
   damage: number;
 }> = {
   // S1 — P1+ (all phases): disciplined iaido slash. P3 upgrades to a 3-hit blink chain.
-  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.7, duration: 2.4, damage: 24 },
+  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.6, duration: 1.9, damage: 24 },
   // S2 — P2+: Oni + Asura flame-edict — twin flame bursts.
-  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.8, duration: 2.6, damage: 20 },
+  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.7, duration: 2.0, damage: 20 },
   // S3 — P1+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm. Promoted to
   // phase 1: with only the iaido and a barrier in the first third of a 1800 HP bar,
   // the sovereign spent 34% of his health as a training dummy.
-  tempestEclipse: { name: 'Tempest Eclipse', phase: 1, windup: 0.95, duration: 3.2, damage: 24 },
+  tempestEclipse: { name: 'Tempest Eclipse', phase: 1, windup: 0.8, duration: 2.2, damage: 24 },
   // S4 — P2+: Kitsune + Arachnid mirage — silk snare webs the field.
-  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.85, duration: 2.8, damage: 18 },
+  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.75, duration: 2.2, damage: 18 },
   // S5 — P1+ (all phases): Sovereign's Decree counter barrier. P3 reflects projectiles.
-  sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.6, duration: 3.0, damage: 0 },
+  sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.5, duration: 2.2, damage: 0 },
   // S6 — P2+: arena-wide celestial blade beam across the six seals. The hardest
   // single hit in the game, and it belongs to the last boss.
-  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.5, duration: 4.0, damage: 32 },
+  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.3, duration: 3.2, damage: 32 },
   // S7 — P3-only: 3-beat elemental gauntlet (one lane each), then a short kneel.
-  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.4, duration: 5.5, damage: 26 },
+  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.2, duration: 4.4, damage: 26 },
 };
 
 /** Kurokage is the largest boss in the game — ō-yoroi, halo, wing-blades. */
@@ -1947,11 +1947,15 @@ export const KUROKAGE_BOSS_SIZE = 400;
 
 /**
  * Kurokage HP anchor — the toughest boss, and the longest fight in the game: the
- * six-wave gauntlet is the walk up, this is the fight. Raised from 1200 when the
- * rest of his kit was brought up to his rank; bulk without threat made him long,
- * not dangerous.
+ * six-wave gauntlet is the walk up, this is the fight.
+ *
+ * Raised 1200 → 1800 with the rank pass, then 1800 → 3200 once it was measured:
+ * a level-6 hunter lands ~82 damage/s in sustained contact, so 1800 HP was a
+ * 22-second finale — shorter than the walk up to it. 3200 sits at 3.5× the Stage-6
+ * Arachnid anchor (900), which is what "he is the last fight" has to mean in a
+ * game where every other lord dies in 7–11 seconds.
  */
-export const KUROKAGE_STORY_HP = 1800;
+export const KUROKAGE_STORY_HP = 3200;
 
 /** Abyss Mode wave count: the 6 minified lord waves + the Kurokage finale. */
 export const ABYSS_WAVE_COUNT = 7;

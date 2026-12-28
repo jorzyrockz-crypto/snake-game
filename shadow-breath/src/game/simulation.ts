@@ -4884,6 +4884,27 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
   const active = attack.time - attack.windup;
   const def = KUROKAGE_BOSS_SKILLS[attack.kind as KurokageBossAttackKind];
 
+  // ---- Stalk: he does not plant his feet to wind up ----
+  // Measured before this pass, the sovereign was in motion in 13% of frames —
+  // every windup, active window and recovery left him standing in place, and he
+  // read as a statue that happened to be damaging. The six lords below him sit at
+  // 37–56%. Close-range edicts now carry a half-speed stalk through the windup,
+  // so the gap closes while the telegraph is up and the slash lands where he is.
+  // Arena-wide casts (Judgment, Calamity, the Decree barrier) keep him planted:
+  // there the telegraph is the arena, not his body.
+  if (
+    active < 0
+    && attack.kind !== 'judgmentSixSeals'
+    && attack.kind !== 'calamityConvergence'
+    && attack.kind !== 'sovereignsDecree'
+  ) {
+    const stalkDx = state.player.x - enemy.x;
+    if (Math.abs(stalkDx) > 150) {
+      enemy.x = clamp(enemy.x + Math.sign(stalkDx) * enemy.speed * 0.55 * dt, 60, GAME_WIDTH - 60);
+    }
+    enemy.lane += clamp(state.player.lane - enemy.lane, -dt * 1.6, dt * 1.6);
+  }
+
   // ---- S2: Twin-Flame Edict (Oni + Asura) ----
   // Two flame orbs lance toward the player's lane and an adjacent lane.
   if (attack.kind === 'twinFlameEdict') {
@@ -5178,13 +5199,16 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
     if (enemy.decreeTimer <= 0) enemy.decreeActive = false;
   }
 
-  // Attack finishes: return to recover, set cooldown. A sovereign does not
-  // pant between blows — 0.4s recover + 0.5s cooldown instead of 0.7 + 0.9.
+  // Attack finishes: return to recover, set cooldown. The gap is deliberately
+  // not zero: it is the window where he *walks*, and a sovereign who is always
+  // mid-cast reads as a statue even when every cast is fast. 0.28 + 0.45 leaves
+  // ~0.7s of visible movement (≈90px at his stride) between blows while still
+  // beating the old 0.4 + 0.5, which measured at one attack every 3.75s.
   if (attack.time >= attack.duration) {
     enemy.bossAttack = undefined;
     enemy.state = 'recover';
-    enemy.timer = 0.4;
-    enemy.attackCd = 0.5;
+    enemy.timer = 0.28;
+    enemy.attackCd = 0.45;
     // Clear S5 barrier if the attack ended.
     if (attack.kind === 'sovereignsDecree') {
       enemy.decreeActive = false;
@@ -5263,7 +5287,7 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   if (distance > 175 || needsClose) {
     enemy.state = 'chase';
     enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
-    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    enemy.lane += clamp(laneDifference, -dt * 2.8, dt * 2.8);
     if (enemy.attackCd <= 0 && !needsClose) {
       startKurokageBossAttack(state, enemy);
     }
@@ -6833,7 +6857,7 @@ export function spawnEnemy(
     enemy.decreeTimer = 0;
     enemy.exhaustTimer = 0;
     enemy.kurokageWaveFlags = new Set();
-    enemy.speed = 60; // measured, relentless sovereign pressure
+    enemy.speed = 124; // measured, relentless sovereign pressure — closes at half the hunter's pace
     const hp = Math.round(KUROKAGE_STORY_HP * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;

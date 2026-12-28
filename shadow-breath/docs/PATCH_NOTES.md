@@ -1,5 +1,39 @@
 # Patch notes
 
+### The sovereign was a statue: Kurokage now moves, and takes real work to kill
+
+"He seems too slow and don't even move" was measurable, and right on both counts.
+
+- **He barely moved.** Over a 30-second kiting window he was in motion in **13%**
+  of frames; the six lords below him sit at **35–56%**. Every windup, every active
+  window and every recovery left him planted, so the arena read as a statue that
+  occasionally damaged you.
+- **He was squishy.** A level-6 hunter lands ~82 damage/s in sustained contact, so
+  the 1800 HP bar was a **22-second** finale — shorter than the walk up to it, in a
+  game where every other lord dies in 7–11 seconds.
+
+What changed:
+
+- **He closes.** Speed 60 → 124 px/s (half the hunter's), lane tracking 1.4 → 2.8
+  lanes/s, and every close-range edict now carries a **half-speed stalk through its
+  windup** — he walks you down while the telegraph is up, so the slash lands where
+  he is, not where he was. Arena-wide casts (Judgment, Calamity, the Decree
+  barrier) keep him planted on purpose: there the telegraph is the arena.
+- **He keeps a rhythm.** Windups trimmed (0.5–1.3s), dead air trimmed out of the
+  skill tails, and recover/cooldown cut 0.4 + 0.5 → **0.28 + 0.45** — deliberately
+  not zero, because the gap is the window where he *walks*: ~0.7s and ~90px of
+  visible movement between blows. 30 seconds now holds **11 attacks** and **28%**
+  motion frames, up from 8 and 13%.
+- **He is no longer squishy.** HP 1800 → **3200** (3.5× the Stage-6 Arachnid anchor).
+  Perfect-uptime kill time goes 22s → **38s**; a hunter who never dodges dies to him
+  in 29s with a third of his bar left.
+- **He has poses now.** The renderer had no Kurokage block at all — he fell through
+  to the generic path and played the RUN cycle while standing still, then dropped
+  back into it the instant a windup ended. Every other lord has a dedicated block;
+  he now has one too: idle / stride / per-skill attack frames / special, with the
+  kneel, the phase-3 shatter and the Decree barrier on the special row. The sealed
+  and Awakened sheets share that row contract, so the Phase-3 swap carries over.
+
 ## Unreleased — the Boss Rush fix, and the records it invalidated
 
 ### Fixed: Boss Rush was six Samurai
