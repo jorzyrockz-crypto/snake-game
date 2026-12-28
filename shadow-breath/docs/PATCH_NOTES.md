@@ -1,5 +1,27 @@
 # Patch notes
 
+### Kurokage's VFX stop drawing themselves twice
+
+`drawKurokageAttackEffects` painted its procedural layer on top of the loaded `.webp`
+sheets — the same slash arcs, shockwave rings, web strands, barrier aura, blade bars
+and beat rings the atlases already contain. Its own comment called it the fallback
+"until the actual .webp art is supplied"; the art has been supplied since `f26248f`.
+
+Each procedural branch is now gated on its sheet: `kurokageVfxSheetReady()` checks
+the atlas decoded at 2048² and the branch only paints when it did not. So a cold
+cache, a failed decode or a device that drops the file still gets the whole fight,
+and a normal run gets the art alone.
+
+What deliberately did **not** change: the ground telegraphs. `drawKurokageTelegraph`
+reads only the attack state, so the gold seal markers still mark every skill through
+its windup whatever the art does, and the live hazard zones from `drawBossHazards`
+still draw the danger through the active window. Readability never depended on a
+load.
+
+Pinned by `kurokageVfxFallback.test.ts`: with a decoded sheet, every skill paints
+zero canvas draws in its active window; without one, all but S2 (whose orbs are
+projectiles) paint; and the telegraph paints for all seven either way.
+
 ### Lord 1's VFX sheets were never missing
 
 The audit trail says Kurokage's `S1–S7` and `P1–P3` effect sheets still need to be

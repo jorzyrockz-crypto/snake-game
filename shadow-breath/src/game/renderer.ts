@@ -1151,6 +1151,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
   });
 }
 
+/** The slice of AssetLibrary the fallback layer needs: a keyed image lookup. */
+type VfxAtlasSource = Pick<AssetLibrary, 'get'>;
+
 interface BossAtlasPlacement {
   kind: BossAttackKind;
   x: number;
@@ -3337,7 +3340,7 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
 
 
 /** Kurokage telegraphs: gold-seal ground markers for each of his seven skills. */
-function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
   if (attack.time >= attack.windup) return;
   const progress = clamp(attack.time / attack.windup, 0, 1);
   ctx.save();
@@ -4040,11 +4043,34 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
 }
 
 
-/** Kurokage procedural attack VFX (no dedicated VFX sheets — effects are drawn
- *  directly on canvas). Covers the seven skills: twin-flame orbs, tempest
- *  shockwaves, silk webs, iaido slashes, the decree barrier aura, the six-seal
- *  beam, and the calamity convergence bursts. */
-function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+/**
+ * True when the supplied .webp VFX sheet for this skill is decoded and drawable.
+ *
+ * The ten Lord-1 sheets have been in the repo since the boss landed, so in practice
+ * this is normally `true` and the procedural layer below stays silent. It matters on
+ * a cold cache, a failed decode or a device that drops the file: the fight still has
+ * to read with shapes drawn straight to canvas.
+ */
+function kurokageVfxSheetReady(assets: VfxAtlasSource, kind: KurokageBossAttackKind): boolean {
+  const atlas = KUROKAGE_BOSS_ATLASES[kind];
+  return Boolean(usableImage(assets.get(atlas.asset), atlas.width, atlas.height));
+}
+
+/**
+ * Kurokage procedural attack VFX — the **fallback** layer.
+ *
+ * Every branch here duplicates something a supplied sheet already draws (S1 slash
+ * arcs, S3 shockwave rings, S4 web strands, S5 barrier aura, S6 blade bars, S7 beat
+ * rings), so each one only paints when its atlas is missing or not yet decoded.
+ * Ground telegraphs are NOT here: `drawKurokageTelegraph` draws those from the
+ * attack state alone and stays on regardless, as do the live hazard zones from
+ * `drawBossHazards` — readability never depends on the art loading.
+ */
+export function drawKurokageAttackEffects(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets: VfxAtlasSource,
+): void {
   state.enemies.forEach((enemy) => {
     if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
     const attack = enemy.bossAttack;
@@ -4052,12 +4078,14 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     const active = attack.time - attack.windup;
     const ground = groundY(enemy.lane);
     const phase3 = (enemy.kurokagePhase ?? 1) === 3;
+    // One lookup per attack: only the branch matching `attack.kind` can paint.
+    const fallback = !kurokageVfxSheetReady(assets, attack.kind as KurokageBossAttackKind);
 
     // S2: Twin-Flame Edict — travelling flame orbs (drawn from enemyProjectiles).
     // (The projectiles themselves are drawn by the standard projectile renderer.)
 
     // S3: Tempest Eclipse — sweeping shockwave arcs on each lane.
-    if (attack.kind === 'tempestEclipse' && active >= 0.2) {
+    if (fallback && attack.kind === 'tempestEclipse' && active >= 0.2) {
       ctx.save();
       const waveColors = ['#f97316', '#fbbf24', '#f43f5e'];
       for (let lane = 0; lane < 3; lane += 1) {
@@ -4074,7 +4102,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S4: Mirage Silk Snare — web strands at the drop points.
-    if (attack.kind === 'mirageSilkSnare' && active >= 0.15) {
+    if (fallback && attack.kind === 'mirageSilkSnare' && active >= 0.15) {
       ctx.save();
       ctx.globalAlpha = 0.5;
       ctx.strokeStyle = '#e9d5ff';
@@ -4093,7 +4121,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S1: Severing Iaido — slash arc bursts at each beat.
-    if (attack.kind === 'severingIaido' && active >= 0) {
+    if (fallback && attack.kind === 'severingIaido' && active >= 0) {
       ctx.save();
       const beatIdx = Math.floor(active / 0.25);
       if (beatIdx < 3 && active < beatIdx * 0.25 + 0.2) {
@@ -4110,7 +4138,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S5: Sovereign's Decree — gold barrier aura around Kurokage.
-    if (attack.kind === 'sovereignsDecree' && active >= 0) {
+    if (fallback && attack.kind === 'sovereignsDecree' && active >= 0) {
       ctx.save();
       const pulse = 0.5 + Math.sin(state.elapsed * 6) * 0.2;
       ctx.globalAlpha = 0.35 * pulse;
@@ -4126,7 +4154,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S6: Judgment of the Six Seals — vertical celestial blade beams.
-    if (attack.kind === 'judgmentSixSeals' && active >= 0.4) {
+    if (fallback && attack.kind === 'judgmentSixSeals' && active >= 0.4) {
       ctx.save();
       const safeLane = Math.floor(state.elapsed) % 3;
       const beamColors = ['#f97316', '#fbbf24', '#f43f5e'];
@@ -4144,7 +4172,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S7: Calamity Convergence — three-colored burst rings per beat.
-    if (attack.kind === 'calamityConvergence' && active >= 0.3) {
+    if (fallback && attack.kind === 'calamityConvergence' && active >= 0.3) {
       ctx.save();
       const beatTime = [0.5, 1.5, 2.5];
       const beatColors = ['#f97316', '#a78bfa', '#f43f5e'];
@@ -6630,7 +6658,7 @@ export function drawGame(
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
     drawKurokageAttackAtlasEffects(ctx, state, assets);
-    drawKurokageAttackEffects(ctx, state);
+    drawKurokageAttackEffects(ctx, state, assets);
     drawStormSplash(ctx, state, assets);
     drawBlinkGhosts(ctx, state, assets);
     laneDrawOrder.length = 0;

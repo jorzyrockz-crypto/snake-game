@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#8d2aee6",
+    "version": "#c358a96",
     "date": "Dec 28, 2026",
-    "tag": "NEW",
-    "title": "Skills and projectiles measure to the drawn…",
+    "tag": "COMBAT",
+    "title": "Write down Lord 1's VFX sheet contract, and…",
     "highlights": [
+      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
       "Skills and projectiles measure to the drawn body, not the centre",
       "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
-      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
-      "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so"
+      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill"
     ]
   },
   {
