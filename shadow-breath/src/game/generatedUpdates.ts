@@ -4,6 +4,18 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#53b1fd6",
+    "date": "Dec 28, 2026",
+    "tag": "NEW",
+    "title": "Momentum aura back to a clean orbit; the…",
+    "highlights": [
+      "Momentum aura back to a clean orbit; the orbs carry it",
+      "Momentum chain: blue and yellow mixed per link, and thinner",
+      "Momentum aura reads as chains of lightning, not a drawn circle",
+      "Momentum grace 2.5s -> 5.0s"
+    ]
+  },
+  {
     "version": "#200dfc3",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
@@ -25,18 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
       "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
       "Update Lumi sprite to supplied v2 fairy-archer sheet"
-    ]
-  },
-  {
-    "version": "#dd15c1e",
-    "date": "Dec 25, 2026",
-    "tag": "UI",
-    "title": "Wire Theo's skills to keyboard, touch, and HUD",
-    "highlights": [
-      "Wire Theo's skills to keyboard, touch, and HUD",
-      "Cache-bust fixed atlases: rename to -v2 filenames",
-      "Add hybrid mobile battle HUD",
-      "Fix grey matte boxes on Dragon-Oni, Theo, and Pebble atlases"
     ]
   }
 ];

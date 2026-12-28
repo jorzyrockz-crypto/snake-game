@@ -494,16 +494,21 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
 export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   voltDash: {
     name: 'Volt Dash',
-    description: 'Zeko dashes through demons trailing live static, shocking the path he cuts, building Static, and feeding his Momentum speed.',
+    description: 'Dashes through demons with 0.35s of invulnerability, cutting 24 down the line and slamming 2 Static on what it passes. Feeds Momentum; clipping a demon that is already marked refunds 30% of the dash.',
     key: 'U / 1',
-    cooldown: 2.8,
+    // 2.8 -> 2.0: the dash is his only defensive tool (0.35s of i-frames over a
+    // 0.3s body), so at 2.8s he was inside every enemy's reach with nothing to
+    // spend. Shortest reach in the roster + no sustain is why he was the only
+    // hunter who died in the balance harness; the answer was more uptime on the
+    // one tool that gets him out, not more HP.
+    cooldown: 2.0,
     castDuration: 0.48,
     hitAt: 0.06,
     damage: 24,
   },
   stormbellSpin: {
     name: 'Stormbell Spin',
-    description: 'A spinning storm around Zeko that strikes nearby demons, builds Static stacks, and feeds his Momentum.',
+    description: 'He leaves the floor and flips, dropping the storm into his own lane: 10 a pulse for 0.9s and +1 Static a hit, invulnerable throughout. Nothing under him is safe — nothing in the next lane is touched.',
     key: 'I / 2',
     cooldown: 5.5,
     castDuration: 0.9,
@@ -512,7 +517,7 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
   },
   cracklingBarrage: {
     name: 'Crackling Barrage',
-    description: 'Zeko unleashes a crackling storm of lightning all around him — arcs lance forward and crack backward alike, each strike building Static and Momentum.',
+    description: 'Four arcs lance out both ways and chain up to 4 demons each for 18. They burn enemy shots out of the air, shove demons back 12px, and slow them for 2.5s.',
     key: 'O / 3',
     cooldown: 7,
     castDuration: 0.62,
@@ -835,7 +840,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
 export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
-  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build).',
+  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build); it holds 5s without a hit, and at full Momentum his orbiting sparks burn incoming shots for a stack each.',
   lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster. Each hit plants a Spirit Flower (max 4); her skills harvest flowers for bonus damage. Presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
@@ -869,11 +874,14 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   zeko: {
     tag: 'Adjusted',
     changes: [
-      'Tempest Fang Overdrive: boss stun corrected to 0.6s',
-      'Skills and ultimate now buffer mid-swing instead of being discarded',
-      'Crackling Barrage arcs both ways at once — two strikes forward, two behind — and arcs no longer snap back across Zeko',
-      'Skill hits now feed Momentum, keeping Zeko’s speed up between basic attacks',
-      'Momentum now shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',
+      'Volt Dash cooldown 2.8s → 2.0s — more uptime on his only way out of a pack',
+      'Stormbell Spin reworked: he leaps 103px off the lane and flips, dropping the storm into his own lane (165px) instead of spinning a circle around his boots',
+      'Crackling Barrage now parries — its arcs burn enemy shots out of the air, about a third of all incoming fire — and shoves demons back 12px (bosses 3px)',
+      'Static marks last 9s and hold 5 stacks; a heavy on a full mark detonates for 12 a stack and stuns',
+      'Momentum grace extended — the aura (and the guard with it) now survives 5s without a hit, so dashing out and repositioning no longer drops your sparks',
+      'At full Momentum his orbiting sparks burn one projectile per stack — six shots per full charge, and blocking never refreshes the decay',
+      'Skill hits feed Momentum, so his speed holds up between basic attacks',
+      'Momentum shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',
     ],
   },
 };

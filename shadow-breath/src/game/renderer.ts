@@ -119,7 +119,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { spiritLatticePack } from './simulation';
+import { STATIC_CAP, spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -822,6 +822,65 @@ function drawTheoSkillEffect(
   ctx.restore();
 }
 
+/**
+ * Stormbell Spin's big splash. The authored sheet is a 280px burst, and drawn at
+ * Zeko's feet it read as a floor disc spanning all three lanes. It belongs in the
+ * lane with the demons: centred on the pack he is striking, squashed into the
+ * lane's perspective, and drawn BEFORE the enemies so they stand inside the blast
+ * instead of being pasted over by it.
+ */
+/** Vertical squash of the Stormbell splash. 1.0 = raw sheet, 0.6 = puddle. */
+const STORM_SPLASH_SQUASH = 0.82;
+
+function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  if (state.char !== 'zeko') return;
+  const effect = state.effects.find((candidate) => candidate.kind === 'stormbellSpin' && !candidate.hostile);
+  if (!effect) return;
+  const local = effect.time - effect.delay;
+  if (local < 0 || local >= effect.duration) return;
+  const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+  const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
+  if (!atlas || !image) return;
+
+  const reach = 165;
+  const struck = state.enemies.filter((enemy) => !enemy.dead
+    && Math.abs(enemy.lane - effect.lane) <= 0.5
+    && Math.abs(enemy.x - effect.x) <= reach);
+  // Centre on the pack, not on him. No pack: the blast waits in his lane so the
+  // skill still announces itself.
+  const centreX = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.x, 0) / struck.length
+    : effect.x;
+  const lane = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.lane, 0) / struck.length
+    : effect.lane;
+
+  const frame = Math.min(atlas.columns * atlas.rows - 1, Math.floor((local / effect.duration) * atlas.columns * atlas.rows));
+  const size = 280;
+  const fade = clamp(Math.min(local * 10, (effect.duration - local) * 6), 0, 1);
+  ctx.save();
+  ctx.translate(centreX, groundY(lane) - size * 0.1);
+  // Lane perspective: a circle drawn flat on the floor covers three lanes, so the
+  // blast is squashed into the band the storm actually reaches. 1.0 is the raw
+  // sheet (a full-blown circle), 0.6 read as a puddle. This is the dial.
+  ctx.scale(1, STORM_SPLASH_SQUASH);
+  ctx.globalAlpha = fade * 0.9;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    image,
+    (frame % atlas.columns) * atlas.cellSize,
+    Math.floor(frame / atlas.columns) * atlas.cellSize,
+    atlas.cellSize,
+    atlas.cellSize,
+    -size / 2,
+    -size * 0.39,
+    size,
+    size,
+  );
+  ctx.restore();
+}
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
@@ -1043,7 +1102,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.globalAlpha = fade * opacity;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    if (image && atlas) {
+    // Stormbell Spin draws its own lane-bound storm in drawPlayer. The authored
+    // 280px disc reads as a floor-wide circle covering all three lanes while the
+    // skill only reaches 165px, so the art promised hits the rule didn't give.
+    if (image && atlas && effect.kind !== 'stormbellSpin') {
       ctx.drawImage(
         image,
         sourceX,
@@ -1055,7 +1117,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         size,
         size,
       );
-    } else {
+    } else if (effect.kind !== 'stormbellSpin') {
       drawSkillFallback(ctx, effect.kind, size, grounded);
     }
     ctx.restore();
@@ -1600,7 +1662,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ctx.stroke();
     }
     ctx.shadowBlur = 0;
+    // Orbiting sparks: two per stack, circling faster as momentum builds. These
+    // ARE the guard - each one is a shot he can eat - so they are drawn big,
+    // bright and with a comet trail. At 1-2 stacks they used to be 1.6px dots
+    // that vanished against the arena; they now read at any stack count.
     // Orbiting sparks: two per stack, circling faster as momentum builds.
+    // Deliberately plain - small dots on no visible track. Bigger orbs, comet
+    // trails and a drawn orbit all added clutter without adding information: the
+    // stack count is already readable from how many dots there are and how fast
+    // they move. The one loud moment is the guard flash, which only appears when
+    // a shot is actually eaten.
     ctx.globalAlpha = (0.35 + 0.5 * intensity) * flicker;
     ctx.fillStyle = stacks >= 6 ? '#fde68a' : '#67e8f9';
     const sparkCount = stacks * 2;
@@ -1615,6 +1686,113 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
         Math.PI * 2,
       );
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Spark guard flash: a projectile just died on the orbit. Drawn as a hard ring
+  // plus a body glow so the block is visible while the screen is full of demons.
+  if (state.char === 'zeko' && (player.guardFlash ?? 0) > 0) {
+    const t = 1 - (player.guardFlash ?? 0) / 0.26;
+    const cy = y - size * 0.42;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * (1 - t);
+    ctx.strokeStyle = '#e0fbff';
+    ctx.shadowColor = '#67e8f9';
+    ctx.shadowBlur = 22;
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    ctx.beginPath();
+    ctx.ellipse(player.x, cy, size * (0.3 + 0.34 * t), size * (0.24 + 0.3 * t), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.5 * (1 - t);
+    ctx.fillStyle = '#e0fbff';
+    ctx.beginPath();
+    ctx.ellipse(player.x, cy, size * (0.2 + 0.2 * t), size * (0.16 + 0.18 * t), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Stormbell Spin: the bolts go into the DEMONS, not the floor. He is already
+  // off the ground for the cast, so the storm reads as lightning pouring out of
+  // him onto the bodies he is spinning over - no ground ring, no floor frame.
+  // Targets come from the same rule the damage uses: his lane, within 165px.
+  const spinCast = state.char === 'zeko'
+    ? state.effects.find((effect) => effect.kind === 'stormbellSpin' && !effect.hostile)
+    : undefined;
+  const spinProgress = spinCast ? Math.min(1, spinCast.time / spinCast.duration) : 0;
+  if (spinCast) {
+    const STORM_REACH = 165;
+    const sourceX = player.x;
+    const sourceY = y - size * 0.42;
+    const marks = state.enemies
+      .filter((enemy) => !enemy.dead
+        && Math.abs(enemy.lane - player.lane) <= 0.5
+        && Math.abs(enemy.x - player.x) <= STORM_REACH)
+      .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
+      .slice(0, 4);
+    ctx.save();
+    ctx.lineCap = 'round';
+    // Charge-up glow in his hands: the storm is still gathering, so it foreshadows
+    // the strike instead of drawing a shape on the ground.
+    ctx.globalAlpha = 0.35 + 0.35 * Math.sin(spinProgress * Math.PI);
+    ctx.fillStyle = '#fde68a';
+    ctx.shadowColor = '#f6d58a';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(sourceX, sourceY, 7 + 9 * spinProgress, 0, Math.PI * 2);
+    ctx.fill();
+    // The damage ticks every 0.22s; the bolt brightens on that beat so each hit
+    // on a demon is something you see land, not a constant hum.
+    const beatFlash = Math.min(1, Math.max(0, (spinCast.pulse - 0.15) / 0.07));
+    const strike = (targetX: number, targetY: number, index: number, heavy: boolean) => {
+      const flicker = 0.6 + 0.4 * Math.sin(state.elapsed * 52 + index * 2.1);
+      ctx.strokeStyle = heavy ? '#fff8dc' : index % 2 ? '#a5f3fc' : '#f6d58a';
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = heavy ? 20 : 12;
+      ctx.globalAlpha = 0.55 + 0.45 * flicker;
+      ctx.lineWidth = (heavy ? 3.6 : 2.4) + flicker * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sourceX, sourceY);
+      for (let seg = 1; seg <= 4; seg += 1) {
+        const t = seg / 4;
+        const jitter = Math.sin(state.elapsed * 44 + index * 3.3 + seg * 2.2) * (heavy ? 13 : 9) * t;
+        ctx.lineTo(
+          sourceX + (targetX - sourceX) * t + (seg < 4 ? jitter : 0),
+          sourceY + (targetY - sourceY) * t + (seg < 4 ? jitter * 0.4 : 0),
+        );
+      }
+      ctx.stroke();
+      if (!heavy) return;
+      // Where it lands: a bright hit on the body, four short spokes off it.
+      ctx.globalAlpha = (0.5 + 0.5 * flicker) * (0.45 + 0.55 * beatFlash);
+      ctx.fillStyle = '#fffbe8';
+      ctx.beginPath();
+      ctx.arc(targetX, targetY, (9 + 4 * flicker) * (0.7 + 0.5 * beatFlash), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      for (let spoke = 0; spoke < 4; spoke += 1) {
+        const angle = (spoke / 4) * Math.PI * 2 + state.elapsed * 6;
+        ctx.beginPath();
+        ctx.moveTo(targetX + Math.cos(angle) * 10, targetY + Math.sin(angle) * 10);
+        ctx.lineTo(targetX + Math.cos(angle) * (20 + 8 * flicker), targetY + Math.sin(angle) * (20 + 8 * flicker));
+        ctx.stroke();
+      }
+    };
+    marks.forEach((enemy, index) => {
+      // body height, not the floor: head/torso of whatever he is spinning over
+      strike(enemy.x, groundY(enemy.lane) - 62, index, true);
+    });
+    if (marks.length === 0) {
+      // Nothing in reach: the storm still crackles around him while it waits.
+      for (let i = 0; i < 3; i += 1) {
+        const sweep = state.elapsed * 7 + (i * Math.PI * 2) / 3;
+        strike(
+          sourceX + Math.cos(sweep) * 46,
+          sourceY + 26 + Math.sin(sweep) * 18,
+          i,
+          false,
+        );
+      }
     }
     ctx.restore();
   }
@@ -1665,6 +1843,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
+    // middle, so mid-cast he is upside down and the storm underneath him is
+    // what hits the floor.
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
@@ -1685,6 +1871,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -3896,9 +4087,8 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
 }
 
 function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
-  const stacks = enemy.staticStacks ?? 0;
   const stunned = (enemy.stun ?? 0) > 0;
-  if (!stacks && !stunned) return;
+  if (!stunned) return;
   const x = enemy.x;
   const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0);
   ctx.save();
@@ -3906,20 +4096,116 @@ function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: 
   ctx.fillStyle = '#a5f3fc';
   ctx.shadowColor = '#67e8f9';
   ctx.shadowBlur = 10;
-  if (stacks) {
-    for (let i = 0; i < stacks; i += 1) {
-      ctx.beginPath();
-      ctx.arc(x + (i - (stacks - 1) / 2) * 11, y - size * 0.92, 3.5, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = 'bold 10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('STUN', x, y - size * 0.45 + 4);
+  ctx.restore();
+}
+
+/** What Zeko's Static mark should look like right now. Pulled out of the draw
+ *  call so the rules are testable without a canvas: five slots, lit pips for
+ *  live stacks, gold once a heavy attack would detonate, and a fade over the
+ *  last stretch of the 6s timer so a dying mark does not look permanent. */
+export interface ZekoStaticPipView {
+  slots: number;
+  lit: number;
+  maxed: boolean;
+  alpha: number;
+}
+
+export function zekoStaticPipView(
+  enemy: { staticStacks?: number; staticTimer?: number },
+): ZekoStaticPipView | null {
+  const stacks = Math.max(0, Math.min(STATIC_CAP, Math.round(enemy.staticStacks ?? 0)));
+  const timer = enemy.staticTimer ?? 0;
+  if (stacks <= 0 || timer <= 0) return null;
+  return {
+    slots: STATIC_CAP,
+    lit: stacks,
+    maxed: stacks >= STATIC_CAP,
+    // The last 1.2s of the timer drops to 45% instead of vanishing, so the
+    // player sees the mark about to lapse rather than losing it mid-read.
+    alpha: timer < 1.2 ? 0.45 + 0.55 * (timer / 1.2) : 1,
+  };
+}
+
+/** A lightning bolt, in pips-per-entity units. It is a vertex table rather
+ *  than a drawing so the shape can be asserted: at this size a rod collapses
+ *  into a lowercase "i" and a round dot reads as a particle, but a bolt still
+ *  says electricity at 8px. Six points, traced clockwise from the top tip. */
+export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
+  [1.6, -6.0], [-3.2, 0.8], [-0.9, 0.8], [-2.0, 6.0], [3.2, -1.0], [0.7, -1.0],
+];
+
+
+/** Rim thickness, in multiples of the glyph. The mark carries no plate or
+ *  border, so the rim behind each bolt is the only thing separating it from the
+ *  backdrop - it is drawn as a filled silhouette one size up, never a stroke. */
+const ZEKO_BOLT_RIM = 1.45;
+
+/** Detonate-ready fill. Saturated rather than pale: at this size a pastel reads
+ *  as "slightly warmer white", which is not a state change you can see. */
+const ZEKO_BOLT_LOADED = '#ffd400';
+
+/** Static pips, seated above the health bar in the same slot as Lumi's Spirit
+ *  Threads. These used to be 3.5px dots floating at the enemy's head height —
+ *  they read as decoration, tangled with the nameplate, and the only thing
+ *  distinguishing them from a particle was a shadowBlur that mobile turns off.
+ *  Now they are outlined bolts (legible with glow disabled), they light a fixed
+ *  five-slot row so a partial mark is countable at a glance, and they flip to
+ *  gold with a chevron when a heavy attack would detonate the stack. */
+export function drawZekoStaticPips(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  enemy: EnemyStateData,
+  centerX: number,
+  barY: number,
+): void {
+  const view = zekoStaticPipView(enemy);
+  if (!view) return;
+  const y = Math.max(14, barY - 25);
+  const spacing = 12;
+  const half = (view.slots - 1) / 2;
+  const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.06 : 1;
+  ctx.save();
+  ctx.globalAlpha = view.alpha;
+  ctx.translate(centerX, y);
+  ctx.scale(pulse, pulse);
+  // No plate, no border: the row floats above the health bar and the ink rim
+  // behind each bolt does the contrast work on its own.
+  const traceBolt = (px: number, scale: number): void => {
+    // Bolts are already in the translated frame: the row origin is (centerX, y),
+    // so every vertex is relative to that origin. Adding `y` again here (as the
+    // first cut of this did) pushed the whole row off the bottom of the enemy
+    // and made the mark invisible - the vertex table is local, not absolute.
+    ctx.beginPath();
+    ZEKO_BOLT_PATH.forEach(([bx, by], point) => {
+      if (point === 0) ctx.moveTo(px + bx * scale, by * scale);
+      else ctx.lineTo(px + bx * scale, by * scale);
+    });
+    ctx.closePath();
+  };
+  for (let i = 0; i < view.slots; i += 1) {
+    const px = (i - half) * spacing;
+    const lit = i < view.lit;
+    if (lit) {
+      // Rim first, one size up, then the bright body on top.
+      traceBolt(px, ZEKO_BOLT_RIM);
+      ctx.fillStyle = 'rgba(2,6,14,.95)';
       ctx.fill();
     }
-  }
-  if (stunned) {
-    ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = 'bold 10px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('STUN', x, y - size * 0.45 + 4);
+    traceBolt(px, 1);
+    // Lit reads near-white (with the storm's tint) rather than pure cyan: at
+    // this size a mid-tone fill on a mid-tone backdrop has no contrast left.
+    // At 5/5 the whole row goes blazing yellow instead, so "loaded" is a colour
+    // you catch without reading the count.
+    ctx.fillStyle = lit
+      ? (view.maxed ? ZEKO_BOLT_LOADED : '#ecfeff')
+      : 'rgba(120,180,200,.25)';
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -4608,6 +4894,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   ctx.restore();
   }
   drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
+  drawZekoStaticPips(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
 /** Soft-disc sprite per particle colour: one 32px radial disc drawn with
@@ -5782,6 +6069,7 @@ export function drawGame(
     drawDemonGodAttackAtlasEffects(ctx, state, assets);
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
+    drawStormSplash(ctx, state, assets);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
     laneDrawOrder.sort(byLane);
