@@ -76,6 +76,21 @@ export function menuScreenAccent(args: {
 }
 
 /**
+ * Whose figure the menu's stage carries.
+ *
+ * The hunter stands in that column in every mode and every state — except while
+ * the Boss Rush gauntlet is open, where the boss you would enter on takes the
+ * column over. One figure there, never two: `MainMenu` renders the hunter only
+ * when this says so, and `BossRushSelection` renders the boss on the same terms.
+ */
+export function menuFigureOwner(args: {
+  mode: GameMode;
+  selectingStage: boolean;
+}): 'hunter' | 'boss' {
+  return args.mode === 'bossRush' && args.selectingStage ? 'boss' : 'hunter';
+}
+
+/**
  * The rail's header line: the rank, the arena you land in, and how much gauntlet
  * is left. The rank stays in words because that is what the mode counts.
  */

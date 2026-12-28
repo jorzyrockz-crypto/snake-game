@@ -69,6 +69,13 @@ in its two columns, exactly where the dossier and the figure sit on the hunter s
 Below 860 px (and in short landscape) the figure steps aside — the rail's own portrait
 cards already carry every boss, and the panel needs the width more.
 
+The hunter now steps out of that column while the gauntlet is open, which is the one
+state where it is not their screen: two figures there pushed one onto a second grid
+row, and the wrong one in the column told the wrong story. `menuFigureOwner` decides
+it for both sides, and the hero canvas draw loop re-attaches when the figure comes
+back — otherwise returning from the rail would have brought the hunter back blank,
+the loop still animating a node that is no longer on screen.
+
 ### Fixed: first load fought with the download, and lost the art
 
 Lifting Home early exposed a real ordering bug. `startBackgroundPreload()` fires its

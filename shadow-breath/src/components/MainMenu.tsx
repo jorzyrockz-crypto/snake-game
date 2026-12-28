@@ -12,7 +12,7 @@ import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
-import { bossRushEntryTheme, menuScreenAccent } from '../game/bossRushTheme';
+import { bossRushEntryTheme, menuFigureOwner, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -310,6 +310,9 @@ export function MainMenu({
   // Boss Rush with its rail open: at that point the boss you would enter on is
   // the subject, so its accent and its own arena art take the screen over and
   // `--accent` (CTA gradient, scrim, panel chrome) follows it.
+  // The hunter's figure keeps that column in every mode but one: the open
+  // gauntlet, where `BossRushSelection` puts the entry boss there instead.
+  const figureOwner = menuFigureOwner({ mode: save.mode, selectingStage });
   const { accent: screenAccent, bossTheme: bossEntry } = menuScreenAccent({
     mode: save.mode,
     selectingStage,
@@ -494,7 +497,10 @@ export function MainMenu({
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [assets, selectedChar.id, heroPose]);
+    // `figureOwner` is in the deps because closing the gauntlet remounts the
+    // canvas: without it the loop would still be running against the old,
+    // detached node and the hunter would come back blank.
+  }, [assets, selectedChar.id, heroPose, figureOwner]);
 
   const triggerSkillPreview = (slot: SlotKey) => {
     setActiveSlot(slot);
@@ -921,6 +927,7 @@ export function MainMenu({
         </div>
         )}
 
+        {figureOwner === 'hunter' && (
         <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
@@ -1031,6 +1038,7 @@ export function MainMenu({
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Bottom docked 6-portrait selector + primary CTA */}
