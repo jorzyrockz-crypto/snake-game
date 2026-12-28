@@ -17,7 +17,7 @@ import {
   battlePoseBeat,
   previewPoseForMode,
   CELEBRATE_FRAME_MS,
-  LOW_HP_FRAME_MS,
+  AIR_FRAME_MS,
   RUN_FRAME_MS,
   drawCharacterPreview,
 } from './renderer';
@@ -95,7 +95,7 @@ describe('dossier pose per mode', () => {
     expect(previewPoseForMode('survival')).toBe('battle');
     expect(previewPoseForMode('bossRush')).toBe('running');
     expect(previewPoseForMode('lanternDefense')).toBe('celebrate');
-    expect(previewPoseForMode('training')).toBe('lowHp');
+    expect(previewPoseForMode('training')).toBe('air');
     expect(previewPoseForMode('story')).toBe('spotlight');
   });
 
@@ -124,17 +124,27 @@ describe('dossier pose per mode', () => {
     expect(at(CELEBRATE_FRAME_MS * atlas.columns).frame).toBe(atlas.columns - 2);
   });
 
-  it('draws the low-HP pose from the second state sheet, not the action atlas', () => {
+  it('draws the jump from the second state sheet, not the action atlas', () => {
     const states = STATE_ATLASES[char];
     expect(states).toBeDefined();
     const { ctx, drawn } = recordingContext();
-    drawCharacterPreview(ctx, char, fakeAssets(), 0, 'full', undefined, 'lowHp');
-    expect(rowOf(drawn)).toBe(states!.rowMap.lowHp);
-    expect(atlas.rowMap.idle).not.toBe(states!.rowMap.lowHp);
-    // 512px cells, and the critical idle breathes rather than stepping
-    const { ctx: slow, drawn: slowDrawn } = recordingContext();
-    drawCharacterPreview(slow, char, fakeAssets(), LOW_HP_FRAME_MS * 2 / 3, 'full', undefined, 'lowHp');
-    expect(frameOf(slowDrawn)).toBe(0);
+    drawCharacterPreview(ctx, char, fakeAssets(), 0, 'full', undefined, 'air');
+    expect(rowOf(drawn)).toBe(states!.rowMap.air);
+    // Row 0 happens to be both the action sheet's idle and the state sheet's jump,
+    // so the cadence is what proves the state sheet is what got drawn: at 150 ms
+    // the jump has already stepped to frame 1, while an idle loop would still be
+    // on frame 0 (210 ms per frame).
+    const frameAt = (t: number) => {
+      const { ctx: c, drawn: d } = recordingContext();
+      drawCharacterPreview(c, char, fakeAssets(), t, 'full', undefined, 'air');
+      return frameOf(d);
+    };
+    expect(frameAt(AIR_FRAME_MS)).toBe(1 % states!.columns);
+    expect(frameAt(AIR_FRAME_MS * 2)).toBe(2 % states!.columns);
+    expect(frameAt(AIR_FRAME_MS * states!.columns)).toBe(0);
+    const idle = recordingContext();
+    drawCharacterPreview(idle.ctx, char, fakeAssets(), AIR_FRAME_MS, 'full');
+    expect(frameOf(idle.drawn)).toBe(0);
   });
 
   it('keeps the running pose off unless it is asked for', () => {

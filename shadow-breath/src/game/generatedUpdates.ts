@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#634ae79",
+    "version": "#c90a258",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Lantern dossier pose: special row pumped…",
+    "title": "Dojo dossier pose: critical low-HP idle…",
     "highlights": [
+      "Dojo dossier pose: critical low-HP idle from the second state sheet",
       "Lantern dossier pose: special row pumped frame-ping-pong with a 1.1s hop",
       "Roster slots keep their portraits in every mode; only the dossier figure takes the mode's pose",
-      "Boss Rush puts the dossier into a sprint (run row, 110ms steps, one bounce per two steps); roster slots leave the bust crop when a mode poses them",
-      "Survival selection puts the whole dossier in combat stance (big figure + all seven roster slots)"
+      "Boss Rush puts the dossier into a sprint (run row, 110ms steps, one bounce per two steps); roster slots leave the bust crop when a mode poses them"
     ]
   },
   {

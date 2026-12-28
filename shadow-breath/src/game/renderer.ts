@@ -6479,8 +6479,8 @@ function drawPreviewSkillVfx(
 
 /** What a preview figure is doing: the selection sway, a fight-ready loop, a full
  *  sprint (row 1 of every hunter atlas), a victory pump (row 3, the special), or
- *  the critical-low-HP idle from the second state sheet. */
-export type PreviewPose = 'spotlight' | 'battle' | 'running' | 'celebrate' | 'lowHp';
+ *  the authored jump from the second state sheet. */
+export type PreviewPose = 'spotlight' | 'battle' | 'running' | 'celebrate' | 'air';
 
 /** Run-loop cadence for the running pose. One step per frame at 110 ms reads as
  *  a sprint, not a jog. */
@@ -6492,9 +6492,10 @@ export const RUN_FRAME_MS = 110;
 export const CELEBRATE_FRAME_MS = 220;
 export const CELEBRATE_HOP_MS = 1100;
 
-/** Low-HP pose: the critical idle breathes slowly. Fast enough to be alive,
- *  slow enough to read as hurt rather than idle. */
-export const LOW_HP_FRAME_MS = 380;
+/** Jump pose: the authored arc (push-off -> rise -> apex -> fall) plays at this
+ *  step. The arc is baked into the art — the cells are ground-normalised, so the
+ *  sprite itself lifts — so no extra offset is added on top of it. */
+export const AIR_FRAME_MS = 150;
 
 /** Combat flourish cadence for the battle pose: a stance, not a twitch — one
  *  swing every 2.8s, 0.42s long, with a slow breath in between. */
@@ -6515,7 +6516,7 @@ export function previewPoseForMode(mode: GameMode): PreviewPose {
   if (mode === 'survival') return 'battle';
   if (mode === 'bossRush') return 'running';
   if (mode === 'lanternDefense') return 'celebrate';
-  if (mode === 'training') return 'lowHp';
+  if (mode === 'training') return 'air';
   return 'spotlight';
 }
 
@@ -6624,25 +6625,25 @@ export function drawCharacterPreview(
           ? atlas.rowMap.special
           : atlas.rowMap.idle;
 
-  // Low HP comes from the second state sheet, not the action atlas: row 2 is the
-  // authored critical idle (kneeling, breathing), which no action row can fake.
+  // Airborne comes from the second state sheet, not the action atlas: row 0 is
+  // the authored jump (push-off, rise, apex, fall), which no action row can fake.
   // Same 512px cell and ground baseline as the base sheet, so it swaps in place.
-  const lowHpAtlas = pose === 'lowHp' ? STATE_ATLASES[characterId] : undefined;
-  const lowHpImage = lowHpAtlas
-    ? usableImage(assets.get(lowHpAtlas.asset), lowHpAtlas.width, lowHpAtlas.height)
+  const airAtlas = pose === 'air' ? STATE_ATLASES[characterId] : undefined;
+  const airImage = airAtlas
+    ? usableImage(assets.get(airAtlas.asset), airAtlas.width, airAtlas.height)
     : undefined;
 
-  if (lowHpAtlas && lowHpImage) {
+  if (airAtlas && airImage) {
     const size = 225 * scale;
-    const lowHpFrame = Math.floor(timestamp / LOW_HP_FRAME_MS) % lowHpAtlas.columns;
+    const airFrame = Math.floor(timestamp / AIR_FRAME_MS) % airAtlas.columns;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
-      lowHpImage,
-      lowHpFrame * lowHpAtlas.cellSize,
-      lowHpAtlas.rowMap.lowHp * lowHpAtlas.cellSize,
-      lowHpAtlas.cellSize,
-      lowHpAtlas.cellSize,
+      airImage,
+      airFrame * airAtlas.cellSize,
+      airAtlas.rowMap.air * airAtlas.cellSize,
+      airAtlas.cellSize,
+      airAtlas.cellSize,
       width / 2 - size / 2 + lungeX,
       height - size - 5 * scale,
       size,
