@@ -1,5 +1,6 @@
 import { ABYSS_WAVE_COUNT, STORY_CHAPTERS } from './config';
 import type { GameMode, RunStats } from './types';
+import { isDevUnlocked } from './devUnlocks';
 
 export type DifficultyId = 'easy' | 'normal' | 'hell';
 
@@ -152,6 +153,16 @@ export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, 
  */
 export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
   return isDifficultyUnlocked(chapterStars, 'hell');
+}
+
+/**
+ * Whether the mode can be entered *now*: the real gate, or a development
+ * override (`?unlock=abyss`). Every surface asks this one rather than
+ * `isAbyssUnlocked`, so the menu tile, its CTA and the start point can never
+ * disagree about whether the mode is open.
+ */
+export function isAbyssPlayable(chapterStars: ChapterStarsMap | undefined): boolean {
+  return isAbyssUnlocked(chapterStars) || isDevUnlocked('abyss');
 }
 
 export function recordChapterStars(

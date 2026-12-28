@@ -12,6 +12,16 @@ import './styles/editorial-unlock.css';
 import './styles/editorial-stage-loading.css';
 import './styles/touch-safeguards.css';
 import { registerGameServiceWorker } from './swRegister';
+import { applyDevUnlockFromQuery } from './game/devUnlocks';
+
+// `?unlock=abyss` before the first render, so the menu never paints a locked mode
+// it is about to open. Cleared with `?unlock=none`.
+const devUnlock = applyDevUnlockFromQuery();
+if (devUnlock.unlocked.length > 0) {
+  console.info(`[dev] unlocked: ${devUnlock.unlocked.join(', ')} (clear with ?unlock=none)`);
+} else if (devUnlock.cleared) {
+  console.info('[dev] development unlocks cleared');
+}
 
 registerGameServiceWorker();
 

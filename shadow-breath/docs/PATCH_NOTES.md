@@ -76,6 +76,26 @@ it for both sides, and the hero canvas draw loop re-attaches when the figure com
 back — otherwise returning from the rail would have brought the hunter back blank,
 the loop still animating a node that is no longer on screen.
 
+### Development: Abyss Mode opens with `?unlock=abyss`
+
+Abyss Mode is gated behind ★★★ on all six chapters in Easy *and* Normal, which is
+hours of play between a developer and a single test run of Kurokage. There is now a
+door for working on it, and it is a runtime one because the built bundle is what
+gets tested:
+
+- Open the game once with `?unlock=abyss` — on the chooser page (which forwards the
+  flag to the game) or on the game's own URL. It persists in that browser, so one
+  visit is enough.
+- `?unlock=none` clears it. The console says which happened on boot.
+- The mode tile unlocks, the CTA reads `Enter the Abyss →`, and the hint line ends
+  with `· dev unlock` — an override is never mistakable for a broken gate.
+
+The real rule is untouched: `isAbyssUnlocked` still answers the rules question, and
+every surface asks `isAbyssPlayable`, which is that rule **or** the override. With
+no parameter and no stored key the gate behaves exactly as it did before, which is
+what both new suites assert — nine cases on the override itself, three on the
+rendered tile locked and open.
+
 ### Boss Rush enters the way Survival does
 
 Two modes, two different entrances: Survival's arena ladder had become its own

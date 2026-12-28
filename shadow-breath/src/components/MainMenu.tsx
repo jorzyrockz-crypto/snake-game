@@ -3,6 +3,7 @@ import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
+  isAbyssPlayable,
   isAbyssUnlocked,
   isChapterUnlocked,
   type DifficultyId,
@@ -271,8 +272,11 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
-  // Abyss Mode is gated behind breaking every Hell Level.
-  const abyssLocked = !isAbyssUnlocked(save.chapterStars);
+  // Abyss Mode is gated behind breaking every Hell Level — unless a development
+  // override is open (`?unlock=abyss`). The subtitle says so, so an unlocked mode
+  // is never mistaken for a broken gate.
+  const abyssLocked = !isAbyssPlayable(save.chapterStars);
+  const abyssDevUnlocked = !abyssLocked && !isAbyssUnlocked(save.chapterStars);
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
   // icon's unseen dot) only ever refer to this hero's own registry entry.
   // Other heroes' unseen updates stay flagged by their roster ribbons.
@@ -1139,7 +1143,9 @@ export function MainMenu({
                   : save.mode === 'training'
                     ? 'Infinite HP · Spawn enemies & bosses · Test combos'
                     : save.mode === 'abyss'
-                      ? (abyssLocked ? ABYSS_UNLOCK_HINT : '6 minified lords as waves · then Sovereign Kurokage · +45% HP between waves')
+                      ? (abyssLocked
+                        ? ABYSS_UNLOCK_HINT
+                        : `6 minified lords as waves · then Sovereign Kurokage · +45% HP between waves${abyssDevUnlocked ? ' · dev unlock' : ''}`)
                       : 'Endless waves · seven hunters · ← → cycle · Enter start'}
           </span>
         </div>

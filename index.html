@@ -40,5 +40,17 @@
       </a>
     </nav>
   </main>
+  <script>
+    // Development unlock passthrough: opening this page with ?unlock=abyss (and
+    // ?unlock=none to clear) hands the flag to the game's own URL, so it can be
+    // set from the page you land on instead of typing it into the game's address.
+    (function () {
+      var unlock = new URLSearchParams(location.search).get('unlock');
+      if (!unlock) return;
+      var link = document.querySelector('a[href^="./shadow-breath/dist/"]');
+      if (!link) return;
+      link.setAttribute('href', './shadow-breath/dist/index.html?unlock=' + encodeURIComponent(unlock));
+    })();
+  </script>
 </body>
 </html>

@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { isAbyssUnlocked, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -311,8 +311,9 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
-    // Abyss Mode stays locked until every Hell Level is broken.
-    if (mode === 'abyss' && !isAbyssUnlocked(chapterStarsRef.current)) return;
+    // Abyss Mode stays locked until every Hell Level is broken — or a development
+    // override is active (`?unlock=abyss`).
+    if (mode === 'abyss' && !isAbyssPlayable(chapterStarsRef.current)) return;
     updateSave({ mode });
     audio.click('toggle');
   }, [audio, updateSave]);
