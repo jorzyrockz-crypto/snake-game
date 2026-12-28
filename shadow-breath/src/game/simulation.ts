@@ -5410,6 +5410,17 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
     const hitX = Math.abs(player.x - p.x) < p.radius + 18;
     if (sameLane && hitX && player.jump <= 45) {
       if (player.inv <= 0) {
+        // Zeko's orbiting sparks swat ranged shots out of the air. It is paid
+        // for with Momentum - one stack per interception - so the guard comes
+        // out of the same charge that makes him fast: hit things to earn the
+        // shield, and spend the shield to keep hitting. The decay timer is
+        // deliberately NOT refreshed, so blocking can't sustain the aura.
+        if (state.char === 'zeko' && player.momentum > 0) {
+          player.momentum -= 1;
+          burst(state, p.x, groundY(p.lane) - 60, '#67e8f9', 14, 160);
+          state.shake = Math.max(state.shake, 4);
+          continue;
+        }
         hurtPlayer(state, p.damage);
         burst(state, p.x, groundY(p.lane) - 46, p.color, 12, 130);
         continue;

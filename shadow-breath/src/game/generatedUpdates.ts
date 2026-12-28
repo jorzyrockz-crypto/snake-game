@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b0364fd",
+    "version": "#4a2d86c",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Volt Dash refund goes silent",
+    "title": "Zeko's Static no longer evaporates before…",
     "highlights": [
+      "Zeko's Static no longer evaporates before he can cash it",
       "Volt Dash refund goes silent",
       "Static mark: blazing yellow at full, chevron gone",
-      "Static mark: drop the plate and border, let the bolts stand on their own",
-      "Static mark: solid bolts on a plate, because hairlines vanish at this size"
+      "Static mark: drop the plate and border, let the bolts stand on their own"
     ]
   },
   {
