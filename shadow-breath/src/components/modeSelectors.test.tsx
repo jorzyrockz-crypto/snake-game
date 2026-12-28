@@ -38,8 +38,10 @@ describe('survival arena ladder', () => {
     expect(has(html, 'Starts at Wave 04')).toBe(true);
     const mul = stageRewardScale('survival', 4).toFixed(2);
     expect(has(html, `demons ×${mul} HP`)).toBe(true);
-    expect(has(html, 'Enter at Wave 04')).toBe(true);
     expect(has(html, 'entry runs are logged but never set records')).toBe(true);
+    // one start control per screen: the menu CTA, never a second button in here
+    expect((html.match(/stage-start-btn/g) ?? []).length).toBe(0);
+    expect(has(html, 'Enter at Wave')).toBe(false);
   });
 
   it('marks the selected arena and reports the best wave', () => {
@@ -81,7 +83,6 @@ describe('boss rush gauntlet rail', () => {
   it('ranks them as bosses, not lords', () => {
     const html = render(3);
     expect(has(html, 'Boss III of VI')).toBe(true);
-    expect(has(html, 'Begin at Boss III')).toBe(true);
     // The rank vocabulary is bosses. "Oni Lord" and "Warlord" stay: those are
     // the characters' own names, not the mode counting its fights.
     expect(has(html, 'Begin at Lord')).toBe(false);
@@ -93,7 +94,8 @@ describe('boss rush gauntlet rail', () => {
     expect((html.match(/is-skipped/g) ?? []).length).toBeGreaterThan(0);
     expect(has(html, 'Skipped')).toBe(true);
     expect(has(html, '3 fights')).toBe(true);
-    expect(has(html, 'Begin at Boss IV')).toBe(true);
+    // the rail must not carry its own start button either
+    expect((html.match(/stage-start-btn/g) ?? []).length).toBe(0);
     // the connector number is the real heal, not a claim about boss HP
     expect(has(html, '+45% HP')).toBe(true);
   });

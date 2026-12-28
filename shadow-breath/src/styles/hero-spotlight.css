@@ -2076,27 +2076,6 @@
   margin-top: 4px;
 }
 
-/* The one button in the panel that starts a run. */
-.stage-start-btn {
-  padding: 10px 20px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent, #fde68a) 55%, transparent);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-}
-
-.stage-start-btn:hover {
-  transform: translateY(-1px);
-  border-color: var(--accent, #fde68a);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
-}
-
 .sv-ladder-cta-note,
 .br-cta-note {
   font-size: 10px;

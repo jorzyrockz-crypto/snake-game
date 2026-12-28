@@ -99,12 +99,11 @@ export function BossRushSelectorPanel({
         })}
       </div>
 
+      {/* Same rule as Survival: the menu CTA (`Begin at Boss IV →`) starts the
+          run. One start control per screen. */}
       <div className="br-cta-row">
-        <button type="button" className="stage-start-btn" data-sfx="custom" onClick={() => onStartBoss(bossIndex)}>
-          Begin at Boss {ROMAN[bossIndex - 1]} →
-        </button>
         <span className="br-cta-note">
-          {fightsLeft} of {STORY_CHAPTERS} bosses · entry runs never set records
+          Double-click a boss to start · {fightsLeft} of {STORY_CHAPTERS} bosses · entry runs never set records
         </span>
       </div>
     </div>

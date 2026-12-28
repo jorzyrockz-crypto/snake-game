@@ -97,6 +97,7 @@ export function SurvivalSelectorPanel({
                 '--tile-accent': diffCfg.color,
               } as React.CSSProperties}
               onClick={() => onSelectWave(wave)}
+              onDoubleClick={() => onStartWave(wave)}
             >
               <span className="sv-ladder-wave">{pad2(wave)}</span>
               <span className="sv-ladder-copy">
@@ -114,12 +115,12 @@ export function SurvivalSelectorPanel({
         </div>
       </div>
 
+      {/* No start button here on purpose: the menu's one CTA (which reads
+          `Enter at Wave 04 →` while this panel is open) is the single place a run
+          begins, exactly as the story chapter selector does it. */}
       <div className="sv-ladder-cta-row">
-        <button type="button" className="stage-start-btn" data-sfx="custom" onClick={() => onStartWave(startWave)}>
-          Enter at Wave {pad2(startWave)} →
-        </button>
         <span className="sv-ladder-cta-note">
-          Entry runs are logged but never set records · rewards ×{rewardMul.toFixed(2)}
+          Double-click an arena to start · entry runs are logged but never set records · rewards ×{rewardMul.toFixed(2)}
         </span>
       </div>
     </div>
