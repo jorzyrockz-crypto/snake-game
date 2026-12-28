@@ -1,0 +1,234 @@
+/* Survival's own entrance. Separate from the editorial story card on purpose:
+   an arena, an endless wave count and the hunter you brought — no chapter, no
+   boss portrait. Motion is transform/opacity only, and every animation is
+   neutralised under prefers-reduced-motion. */
+
+.survival-entry {
+  /* Same stacking as the story card it replaces, so it covers the battle canvas
+     and the pause/settings chrome above it. */
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #05070d;
+  cursor: default;
+  --sv-accent: #fde68a;
+}
+
+.survival-entry .sv-bg {
+  position: absolute;
+  inset: -4%;
+  background-size: cover;
+  background-position: center;
+  animation: sv-land 2.4s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.survival-entry .sv-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 12%, rgba(4, 6, 12, 0.28), rgba(4, 6, 12, 0.86) 68%),
+    linear-gradient(180deg, rgba(4, 6, 12, 0.72) 0%, rgba(4, 6, 12, 0.18) 46%, rgba(4, 6, 12, 0.9) 100%);
+}
+
+/* Letterbox bars: the cheapest way to say "this is a cinematic". */
+.survival-entry .sv-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6.5%;
+  background: #04060b;
+  z-index: 2;
+  animation: sv-bars 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.survival-entry .sv-bar-top { top: 0; }
+.survival-entry .sv-bar-bottom { bottom: 0; }
+
+.survival-entry .sv-inner {
+  position: relative;
+  z-index: 3;
+  width: min(760px, 92%);
+  display: grid;
+  gap: clamp(10px, 2.4vh, 26px);
+  justify-items: center;
+  text-align: center;
+}
+
+.sv-head {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.sv-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(10px, 1.5vw, 12px);
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: rgba(226, 240, 255, 0.82);
+  animation: sv-rise 0.5s ease-out 0.16s both;
+}
+
+.sv-kicker-word {
+  color: #fff;
+  font-weight: 700;
+}
+
+.sv-kicker-dot { opacity: 0.5; }
+
+/* Arena name sits over the wave numeral, so the number reads as a watermark
+   instead of a second heading competing with it. */
+.sv-arena {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 4px 12px 2px;
+}
+
+.sv-wave-numeral {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -54%);
+  font-size: clamp(72px, 15vw, 156px);
+  font-weight: 900;
+  line-height: 0.8;
+  color: rgba(255, 255, 255, 0.09);
+  letter-spacing: -0.03em;
+  pointer-events: none;
+  animation: sv-numeral 0.8s ease-out 0.3s both;
+}
+
+.sv-arena-name {
+  position: relative;
+  margin: 0;
+  font-size: clamp(26px, 5.2vw, 54px);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: 0.012em;
+  color: #fff;
+  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.85), 0 0 42px color-mix(in srgb, var(--sv-accent) 34%, transparent);
+  animation: sv-rise 0.62s cubic-bezier(0.16, 0.84, 0.3, 1) 0.42s both;
+}
+
+.sv-wave-line {
+  position: relative;
+  margin-top: 6px;
+  font-size: clamp(10px, 1.5vw, 12px);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--sv-accent);
+  animation: sv-rise 0.5s ease-out 0.58s both;
+}
+
+.sv-hunter {
+  animation: sv-step-in 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) 0.72s both;
+}
+
+.sv-figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.sv-figure canvas {
+  width: clamp(120px, 20vh, 176px);
+  height: clamp(120px, 20vh, 176px);
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.7));
+}
+
+.sv-name {
+  font-size: clamp(15px, 2.2vw, 19px);
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+
+.sv-sub {
+  font-size: clamp(10px, 1.4vw, 11.5px);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(214, 234, 255, 0.72);
+}
+
+.sv-foot {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  animation: sv-rise 0.5s ease-out 0.9s both;
+}
+
+.sv-progress {
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.sv-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sv-accent) 55%, #ffffff), var(--sv-accent));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--sv-accent) 70%, transparent);
+  transition: width 0.24s ease-out;
+}
+
+.sv-status {
+  font-size: 10.5px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgba(226, 240, 255, 0.7);
+}
+
+@keyframes sv-land {
+  from { transform: scale(1.16); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes sv-bars {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes sv-rise {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes sv-step-in {
+  from { transform: translateX(-26px) scale(0.96); opacity: 0; }
+  to { transform: translateX(0) scale(1); opacity: 1; }
+}
+
+@keyframes sv-numeral {
+  from { transform: translate(-50%, -54%) scale(0.82); opacity: 0; }
+  to { transform: translate(-50%, -54%) scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .survival-entry .sv-bg,
+  .survival-entry .sv-bar,
+  .sv-kicker,
+  .sv-arena-name,
+  .sv-wave-line,
+  .sv-wave-numeral,
+  .sv-hunter,
+  .sv-foot {
+    animation: none;
+  }
+}
+
+@media (max-height: 460px) {
+  .sv-wave-numeral { display: none; }
+  .sv-figure canvas { width: 108px; height: 108px; }
+}

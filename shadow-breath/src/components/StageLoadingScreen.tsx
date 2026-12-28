@@ -165,7 +165,8 @@ function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContent
   return <canvas ref={canvasRef} className="sload-boss-canvas" width={320} height={320} aria-hidden="true" />;
 }
 
-function HunterCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
+/** Animated hero portrait. Shared with the Survival entry screen. */
+export function HunterCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;

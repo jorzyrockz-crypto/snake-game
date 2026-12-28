@@ -18,6 +18,7 @@ import { TouchControls } from './TouchControls';
 import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './DifficultyUnlockOverlay';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
+import { SurvivalEntryScreen } from './SurvivalEntryScreen';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { useFullscreen } from '../useFullscreen';
 
@@ -1155,19 +1156,35 @@ export function BattleScreen({
             />
           )}
         {pendingStage !== null && (
-          <StageLoadingScreen
-            stage={pendingStage}
-            mode={mode}
-            difficulty={difficulty}
-            char={char}
-            assets={assets}
-            audio={audio}
-            keybindings={keybindings}
-            touchMode={touchMode}
-            ambientParticles={graphicsSettings.ambientParticles}
-            onEnter={enterStage}
-            onCancel={() => onExit()}
-          />
+          // Survival gets its own entrance: it has an arena and an endless wave
+          // count, not a chapter and a boss portrait. Same decode gate, same
+          // timing contract, different promise.
+          mode === 'survival' ? (
+            <SurvivalEntryScreen
+              wave={pendingStage}
+              char={char}
+              difficulty={difficulty}
+              assets={assets}
+              audio={audio}
+              ambientParticles={graphicsSettings.ambientParticles}
+              onEnter={enterStage}
+              onCancel={() => onExit()}
+            />
+          ) : (
+            <StageLoadingScreen
+              stage={pendingStage}
+              mode={mode}
+              difficulty={difficulty}
+              char={char}
+              assets={assets}
+              audio={audio}
+              keybindings={keybindings}
+              touchMode={touchMode}
+              ambientParticles={graphicsSettings.ambientParticles}
+              onEnter={enterStage}
+              onCancel={() => onExit()}
+            />
+          )
         )}
       </div>
       <div className={`battle-footer${char === 'zeko' ? ' zeko-battle-footer' : ''}`}>
