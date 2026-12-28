@@ -55,6 +55,12 @@ function isBright(color: string): boolean {
   return Math.min(r, g, b) > 220;
 }
 
+/** Blazing yellow: saturated, not a pastel that reads as warmed-up white. */
+function isBlazingYellow(color: string): boolean {
+  const [r, g, b] = channels(color);
+  return r >= 240 && g >= 180 && b <= 90;
+}
+
 const state = { elapsed: 0 } as GameState;
 const enemy = (stacks: number, timer = 5) => ({ staticStacks: stacks, staticTimer: timer } as unknown as EnemyStateData);
 
@@ -121,10 +127,16 @@ describe('Zeko Static mark', () => {
     const lit = recordingCtx();
     drawZekoStaticPips(lit.ctx, state, enemy(3), 100, 200);
     expect(lit.writes.some((w) => w.prop === 'fillStyle' && isBright(w.value))).toBe(true);
+  });
 
+  it('goes blazing yellow at full, with no chevron above the row', () => {
     const loaded = recordingCtx();
     drawZekoStaticPips(loaded.ctx, state, enemy(5), 100, 200);
-    expect(loaded.writes.some((w) => w.prop === 'fillStyle' && isBright(w.value))).toBe(true);
+    // Saturated yellow, not a pale gold: the state has to read as a colour jump.
+    expect(loaded.writes.some((w) => w.prop === 'fillStyle' && isBlazingYellow(w.value))).toBe(true);
+    // Only the pips are drawn - five slots plus a rim behind each of the five.
+    expect(loaded.calls.filter((c) => c.name === 'moveTo')).toHaveLength(10);
+    expect(loaded.calls.some((c) => c.name === 'lineTo' && Math.abs(Number(c.args[1])) > 9)).toBe(false);
   });
 
   it('is a bolt, not a rod and not a diamond', () => {
@@ -140,15 +152,16 @@ describe('Zeko Static mark', () => {
     expect(new Set(xs).size).toBeGreaterThan(3);
   });
 
-  it('turns gold with a chevron once the stack is loaded', () => {
+  it('keeps the same geometry loaded as unloaded — only the colour changes', () => {
     const three = recordingCtx();
     drawZekoStaticPips(three.ctx, state, enemy(3), 100, 200);
     const five = recordingCtx();
     drawZekoStaticPips(five.ctx, state, enemy(5), 100, 200);
-    // The chevron is the only extra path at full stacks.
-    expect(five.calls.filter((c) => c.name === 'moveTo').length)
-      .toBeGreaterThan(three.calls.filter((c) => c.name === 'moveTo').length);
-    expect(five.calls.some((c) => c.name === 'stroke')).toBe(true);
+    // Two more rims at full (5 lit vs 3 lit), and nothing else: no badge, no
+    // caret, no extra ornament competing with the row.
+    expect(five.calls.filter((c) => c.name === 'moveTo')).toHaveLength(
+      three.calls.filter((c) => c.name === 'moveTo').length + 2,
+    );
   });
 
   it('draws every vertex in the translated frame, not offset by the bar', () => {

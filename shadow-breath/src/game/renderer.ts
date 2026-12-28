@@ -3955,6 +3955,10 @@ export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
  *  backdrop - it is drawn as a filled silhouette one size up, never a stroke. */
 const ZEKO_BOLT_RIM = 1.45;
 
+/** Detonate-ready fill. Saturated rather than pale: at this size a pastel reads
+ *  as "slightly warmer white", which is not a state change you can see. */
+const ZEKO_BOLT_LOADED = '#ffd400';
+
 /** Static pips, seated above the health bar in the same slot as Lumi's Spirit
  *  Threads. These used to be 3.5px dots floating at the enemy's head height —
  *  they read as decoration, tangled with the nameplate, and the only thing
@@ -4005,27 +4009,12 @@ export function drawZekoStaticPips(
     traceBolt(px, 1);
     // Lit reads near-white (with the storm's tint) rather than pure cyan: at
     // this size a mid-tone fill on a mid-tone backdrop has no contrast left.
+    // At 5/5 the whole row goes blazing yellow instead, so "loaded" is a colour
+    // you catch without reading the count.
     ctx.fillStyle = lit
-      ? (view.maxed ? '#fffbe8' : '#ecfeff')
+      ? (view.maxed ? ZEKO_BOLT_LOADED : '#ecfeff')
       : 'rgba(120,180,200,.25)';
     ctx.fill();
-  }
-  if (view.maxed) {
-    // "Loaded": a chevron above the row, gold, so the detonate window is a
-    // shape you can spot in peripheral vision rather than a colour shift.
-    const chevY = -9;
-    ctx.beginPath();
-    ctx.moveTo(-5, chevY);
-    ctx.lineTo(0, chevY - 5);
-    ctx.lineTo(5, chevY);
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#2a2005';
-    ctx.stroke();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#ffe9a8';
-    ctx.stroke();
-    ctx.lineCap = 'butt';
   }
   ctx.restore();
 }
