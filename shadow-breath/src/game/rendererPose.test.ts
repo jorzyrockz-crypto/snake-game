@@ -15,6 +15,7 @@ import {
   BATTLE_FLOURISH_PERIOD_MS,
   battlePoseBeat,
   previewPoseForMode,
+  CELEBRATE_FRAME_MS,
   RUN_FRAME_MS,
   drawCharacterPreview,
 } from './renderer';
@@ -91,7 +92,8 @@ describe('dossier pose per mode', () => {
   it('gives each mode its own dossier pose', () => {
     expect(previewPoseForMode('survival')).toBe('battle');
     expect(previewPoseForMode('bossRush')).toBe('running');
-    (['story', 'lanternDefense', 'training'] as const).forEach((mode) => {
+    expect(previewPoseForMode('lanternDefense')).toBe('celebrate');
+    (['story', 'training'] as const).forEach((mode) => {
       expect(previewPoseForMode(mode)).toBe('spotlight');
     });
   });
@@ -106,6 +108,19 @@ describe('dossier pose per mode', () => {
     const { ctx: ctx2, drawn: drawn2 } = recordingContext();
     drawCharacterPreview(ctx2, char, fakeAssets(), RUN_FRAME_MS * 3, 'full', undefined, 'running');
     expect(frameOf(drawn2)).toBe(3 % atlas.columns);
+  });
+
+  it('celebrates on the special row, pumping the frames instead of snapping back', () => {
+    const at = (t: number) => {
+      const { ctx, drawn } = recordingContext();
+      drawCharacterPreview(ctx, char, fakeAssets(), t, 'full', undefined, 'celebrate');
+      return { row: rowOf(drawn), frame: frameOf(drawn) };
+    };
+    expect(at(0).row).toBe(atlas.rowMap.special);
+    expect(at(0).frame).toBe(0);
+    expect(at(CELEBRATE_FRAME_MS * 3).frame).toBe(3 % atlas.columns);
+    // last authored frame, then the gesture reverses rather than wrapping
+    expect(at(CELEBRATE_FRAME_MS * atlas.columns).frame).toBe(atlas.columns - 2);
   });
 
   it('keeps the running pose off unless it is asked for', () => {

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#883b1d7",
+    "version": "#e1b304e",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Boss Rush puts the dossier into a sprint…",
+    "title": "Roster slots keep their portraits in every…",
     "highlights": [
+      "Roster slots keep their portraits in every mode; only the dossier figure takes the mode's pose",
       "Boss Rush puts the dossier into a sprint (run row, 110ms steps, one bounce per two steps); roster slots leave the bust crop when a mode poses them",
       "Survival selection puts the whole dossier in combat stance (big figure + all seven roster slots)",
-      "Survival entrance v3.1: letterbox safe areas, layer-only camera (no type scaling), head never fades, battle pose from frame one",
-      "Survival entrance v3: arena title + blurb, live asset decode readout, camera push-in, battle-pose hero"
+      "Survival entrance v3.1: letterbox safe areas, layer-only camera (no type scaling), head never fades, battle pose from frame one"
     ]
   },
   {

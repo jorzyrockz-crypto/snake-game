@@ -182,3 +182,20 @@ Cadence and hold were retuned with the pose: flourish every **2.8 s** for
 160 ms), hold **1800 ms** (was 1500 ms) and auto-enter **650 ms** (was 720 ms) —
 the extra 300 ms is reading time for a title plus a one-line blurb that no
 longer disappears.
+
+## v3.2 — dossier poses per mode
+
+The battle pose is now one of four, and `previewPoseForMode(mode)` is the only
+place that decides which:
+
+| Mode | Pose | What it draws |
+| --- | --- | --- |
+| Story · Dojo | `spotlight` | the selection sway (unchanged default) |
+| Survival | `battle` | idle loop + attack-row flourish every 2.8s |
+| Boss Rush | `running` | run row (row 1), 110 ms steps, 5px bounce per two steps |
+| Lantern | `celebrate` | special row (row 3), frames ping-pong at 220 ms, 6px hop every 1.1s |
+
+Scope: **the big dossier figure only.** The seven roster slots always draw the
+`bust` portrait, the same in every mode — `PortraitSlot` has no `pose` prop at
+all, because the bust branch is a static crop authored against the idle cells
+and cannot follow a pose anyway.

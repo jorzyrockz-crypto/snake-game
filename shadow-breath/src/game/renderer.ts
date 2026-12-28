@@ -6477,13 +6477,19 @@ function drawPreviewSkillVfx(
   ctx.restore();
 }
 
-/** What a preview figure is doing: the selection sway, a fight-ready loop, or a
- *  full sprint (row 1 of every hunter atlas). */
-export type PreviewPose = 'spotlight' | 'battle' | 'running';
+/** What a preview figure is doing: the selection sway, a fight-ready loop, a full
+ *  sprint (row 1 of every hunter atlas), or a victory pump (row 3, the special). */
+export type PreviewPose = 'spotlight' | 'battle' | 'running' | 'celebrate';
 
 /** Run-loop cadence for the running pose. One step per frame at 110 ms reads as
  *  a sprint, not a jog. */
 export const RUN_FRAME_MS = 110;
+
+/** Celebrate: the special-row pose pumps back and forth on this cadence, and the
+ *  figure leaves the ground once per hop. Slower than the run on purpose — the
+ *  lantern is held, not chased. */
+export const CELEBRATE_FRAME_MS = 220;
+export const CELEBRATE_HOP_MS = 1100;
 
 /** Combat flourish cadence for the battle pose: a stance, not a twitch — one
  *  swing every 2.8s, 0.42s long, with a slow breath in between. */
@@ -6503,6 +6509,7 @@ export const BATTLE_FLOURISH_LENGTH_MS = 420;
 export function previewPoseForMode(mode: GameMode): PreviewPose {
   if (mode === 'survival') return 'battle';
   if (mode === 'bossRush') return 'running';
+  if (mode === 'lanternDefense') return 'celebrate';
   return 'spotlight';
 }
 
@@ -6586,18 +6593,30 @@ export function drawCharacterPreview(
   // two steps so the figure is leaving the ground rather than sliding.
   const running = !activeAction && pose === 'running';
   const runBob = running ? -Math.abs(Math.sin((timestamp * Math.PI) / (RUN_FRAME_MS * 2))) * 5 * scale : 0;
+  // Celebrate: the special pose held and pumped, with a hop off the floor. The
+  // frames ping-pong instead of looping so the pose never snaps back to its
+  // first frame mid-gesture.
+  const celebrating = !activeAction && pose === 'celebrate' && atlas.columns > 1;
+  const celebrateHop = celebrating ? -Math.abs(Math.sin((timestamp * Math.PI) / CELEBRATE_HOP_MS)) * 6 * scale : 0;
+  const celebrateSpan = atlas.columns * 2 - 2;
+  const celebrateStep = Math.floor(timestamp / CELEBRATE_FRAME_MS) % Math.max(1, celebrateSpan);
+  const celebrateFrame = celebrateStep < atlas.columns ? celebrateStep : celebrateSpan - celebrateStep;
   const frame = activeAction
     ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
     : battleBeat?.attacking
       ? Math.min(atlas.columns - 1, Math.floor(battleBeat.progress * atlas.columns))
-      : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
+      : celebrating
+        ? celebrateFrame
+        : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
     ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
     : battleBeat?.attacking
       ? atlas.rowMap.attack
       : running
         ? atlas.rowMap.run
-        : atlas.rowMap.idle;
+        : celebrating
+          ? atlas.rowMap.special
+          : atlas.rowMap.idle;
 
   if (image) {
     const size = 225 * scale;
@@ -6610,16 +6629,16 @@ export function drawCharacterPreview(
       atlas.cellSize,
       atlas.cellSize,
       width / 2 - size / 2 + lungeX + battleLunge,
-      height - size - 5 * scale + runBob,
+      height - size - 5 * scale + runBob + celebrateHop,
       size,
       size,
     );
   } else if (characterId === 'zeko') {
-    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob, 1, 180 * scale, frame, row);
+    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale, frame, row);
   } else if (characterId === 'vexa') {
-    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob, 1, 180 * scale);
+    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale);
   } else {
-    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob, character.color, 1, 180 * scale);
+    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, character.color, 1, 180 * scale);
   }
 
   if (activeAction) {
