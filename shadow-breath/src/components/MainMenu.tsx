@@ -6,7 +6,7 @@ import {
   isChapterUnlocked,
   type DifficultyId,
 } from '../game/difficulty';
-import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
+import { drawCharacterPreview, previewPoseForMode, type PreviewPose, type PreviewSkillSlot } from '../game/renderer';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
@@ -71,6 +71,7 @@ function PortraitSlot({
   selected,
   isUpdated,
   assets,
+  pose,
   onSelect,
   onHover,
 }: {
@@ -79,6 +80,8 @@ function PortraitSlot({
   /** Hero has an unseen update entry — show the UPDATED ribbon. */
   isUpdated?: boolean;
   assets: AssetLibrary;
+  /** Survival puts the whole roster in its combat stance. */
+  pose: PreviewPose;
   onSelect: (id: CharacterId) => void;
   onHover: () => void;
 }) {
@@ -90,12 +93,12 @@ function PortraitSlot({
     if (!canvas || !ctx) return;
     let frame = 0;
     const render = (ts: number) => {
-      drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
+      drawCharacterPreview(ctx, character.id, assets, ts, 'bust', undefined, pose);
       frame = requestAnimationFrame(render);
     };
     frame = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frame);
-  }, [assets, character.id]);
+  }, [assets, character.id, pose]);
 
   return (
     <button
@@ -231,6 +234,10 @@ export function MainMenu({
     selectedHeroUpdate && !save.seenHeroUpdates.includes(selectedChar.id),
   );
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
+  // Survival is a hunt, not a chapter: while it is the selected mode, every
+  // hunter in the dossier — the big figure and all seven roster slots — stands in
+  // his combat stance instead of the menu's selection sway.
+  const heroPose = previewPoseForMode(save.mode);
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const updateStackRef = useRef<HTMLDivElement>(null);
@@ -368,7 +375,7 @@ export function MainMenu({
         const elapsed = (ts - current.startedAt) / 1000;
         if (elapsed >= current.duration) {
           previewActionRef.current = null;
-          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
         } else {
           drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', {
             slot: current.slot,
@@ -377,13 +384,13 @@ export function MainMenu({
           });
         }
       } else {
-        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
       }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [assets, selectedChar.id]);
+  }, [assets, selectedChar.id, heroPose]);
 
   const triggerSkillPreview = (slot: SlotKey) => {
     setActiveSlot(slot);
@@ -899,6 +906,7 @@ export function MainMenu({
               selected={selectedChar.id === id}
               isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
               assets={assets}
+              pose={heroPose}
               onHover={() => audio.hover(0.1 + idx * 0.14)}
               onSelect={handleSelectHunter}
             />

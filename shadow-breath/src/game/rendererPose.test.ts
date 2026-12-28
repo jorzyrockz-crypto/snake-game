@@ -14,6 +14,7 @@ import {
   BATTLE_FLOURISH_LENGTH_MS,
   BATTLE_FLOURISH_PERIOD_MS,
   battlePoseBeat,
+  previewPoseForMode,
   drawCharacterPreview,
 } from './renderer';
 
@@ -78,6 +79,15 @@ describe('hero preview poses', () => {
     expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS + 1).attacking).toBe(false);
     expect(battlePoseBeat(BATTLE_FLOURISH_PERIOD_MS + 10).attacking).toBe(true); // next cycle
     expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS / 2).progress).toBeCloseTo(0.5, 2);
+  });
+});
+
+describe('dossier pose per mode', () => {
+  it('puts every hunter in the combat stance only while survival is selected', () => {
+    expect(previewPoseForMode('survival')).toBe('battle');
+    (['story', 'bossRush', 'lanternDefense', 'training'] as const).forEach((mode) => {
+      expect(previewPoseForMode(mode)).toBe('spotlight');
+    });
   });
 });
 

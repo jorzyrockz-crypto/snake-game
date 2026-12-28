@@ -108,6 +108,7 @@ import type {
   EnemyStateData,
   EnemyKind,
   SkillEffect,
+  GameMode,
   GameState,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
@@ -6489,6 +6490,15 @@ export const BATTLE_FLOURISH_LENGTH_MS = 420;
  * cadence can be asserted without a canvas: outside the flourish window the
  * figure idles, inside it the attack row plays 0 -> 1.
  */
+/**
+ * Which pose the dossier uses for a given mode. Survival is a hunt the player is
+ * already walking into, so every hunter in the roster shows his combat stance the
+ * moment that mode is selected; the story-side screens keep the selection sway.
+ */
+export function previewPoseForMode(mode: GameMode): PreviewPose {
+  return mode === 'survival' ? 'battle' : 'spotlight';
+}
+
 export function battlePoseBeat(timestamp: number): { attacking: boolean; progress: number } {
   const cycle = ((timestamp % BATTLE_FLOURISH_PERIOD_MS) + BATTLE_FLOURISH_PERIOD_MS) % BATTLE_FLOURISH_PERIOD_MS;
   if (cycle >= BATTLE_FLOURISH_LENGTH_MS) return { attacking: false, progress: 0 };
