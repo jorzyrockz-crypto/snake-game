@@ -225,12 +225,14 @@ The sparks ARE the guard — one shot per stack — but at 1-2 stacks they were 
 dots with no trail, and a block showed as a 14-particle puff. On a phone that is
 nothing. Now:
 
-- sparks are **2.6-4.8px** with a white-hot core, a 14px glow and a **comet trail**,
-  drawn at every stack count
-- the orbit is **one thin smooth ellipse** (cyan, gold at 6/6) with a gold highlight
-  sweeping around it: blue and yellow on the same line without breaking the shape.
-  The jagged 14-link chain was tried first and read as noise next to the orbs, which
-  are what actually carry the motion and the guard.
+- the orbs are back to their **original form**: plain 1.6-3.0px dots on no visible
+  track, two per stack, gold at 6/6. Bigger orbs, comet trails and a drawn orbit all
+  added clutter without adding information - the stack count reads from how many
+  dots there are and how fast they circle.
+- the loud moment is reserved for the block itself: `guardFlash` (0.26s) rings off
+  Zeko, the spray at the kill point is 26 particles plus a second burst on him, and
+  shake goes 6/9. No hitStop (six blocks in a row froze the game six times, and it
+  broke the six-shots-then-the-seventh-lands test).
 
 Balance unmoved: 44.8 dps · 238.2s · 151 kills (15 seeds, 240s, human) against
 44.8 · 237.3 · 149 before.

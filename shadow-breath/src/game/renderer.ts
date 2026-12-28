@@ -1666,56 +1666,25 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // ARE the guard - each one is a shot he can eat - so they are drawn big,
     // bright and with a comet trail. At 1-2 stacks they used to be 1.6px dots
     // that vanished against the arena; they now read at any stack count.
-    const sparkColor = stacks >= 6 ? '#fde68a' : '#67e8f9';
-    const sparkRim = stacks >= 6 ? '#fff3c4' : '#e0fbff';
-    // A clean orbit, then the sparks carry the motion. The jagged chain read as
-    // noise next to the orbs that are actually doing the work, so the ring is one
-    // thin smooth ellipse (cyan, gold at 6/6) with a gold highlight sweeping
-    // around it - blue and yellow on the same line without breaking the shape.
-    ctx.globalAlpha = (0.2 + 0.22 * intensity) * flicker;
-    ctx.strokeStyle = sparkColor;
-    ctx.lineWidth = 1.6 + 0.6 * intensity;
-    ctx.shadowColor = sparkColor;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, radius * 1.12, radius * 0.82, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // gold sweep: a lit arc chasing the same path
-    const sweepAngle = state.elapsed * (2.2 + intensity * 1.8);
-    ctx.globalAlpha = (0.55 + 0.35 * intensity) * flicker;
-    ctx.strokeStyle = '#f6d58a';
-    ctx.shadowColor = '#f6d58a';
-    ctx.lineWidth = 2.2 + 0.8 * intensity;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, radius * 1.12, radius * 0.82, 0, sweepAngle - 0.42, sweepAngle + 0.42);
-    ctx.stroke();
+    // Orbiting sparks: two per stack, circling faster as momentum builds.
+    // Deliberately plain - small dots on no visible track. Bigger orbs, comet
+    // trails and a drawn orbit all added clutter without adding information: the
+    // stack count is already readable from how many dots there are and how fast
+    // they move. The one loud moment is the guard flash, which only appears when
+    // a shot is actually eaten.
+    ctx.globalAlpha = (0.35 + 0.5 * intensity) * flicker;
+    ctx.fillStyle = stacks >= 6 ? '#fde68a' : '#67e8f9';
     const sparkCount = stacks * 2;
-    ctx.shadowColor = sparkColor;
     for (let spark = 0; spark < sparkCount; spark += 1) {
       const angle = state.elapsed * (2.2 + intensity * 1.8) + spark * 2.399963;
-      const sx = cx + Math.cos(angle) * radius * 1.12;
-      const sy = cy + Math.sin(angle) * radius * 0.82;
-      const core = 2.0 + 1.7 * intensity;
-      // comet trail behind the orbit
-      ctx.globalAlpha = (0.3 + 0.35 * intensity) * flicker;
-      ctx.strokeStyle = sparkColor;
-      ctx.lineWidth = 1.4 + 1.2 * intensity;
       ctx.beginPath();
-      for (let tail = 1; tail <= 3; tail += 1) {
-        const back = angle - tail * 0.16;
-        ctx.lineTo(cx + Math.cos(back) * radius * 1.12, cy + Math.sin(back) * radius * 0.82);
-      }
-      ctx.stroke();
-      // rim + white-hot core
-      ctx.globalAlpha = (0.75 + 0.25 * intensity) * flicker;
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = sparkColor;
-      ctx.beginPath();
-      ctx.arc(sx, sy, core, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = sparkRim;
-      ctx.beginPath();
-      ctx.arc(sx, sy, core * 0.45, 0, Math.PI * 2);
+      ctx.arc(
+        cx + Math.cos(angle) * radius * 1.12,
+        cy + Math.sin(angle) * radius * 0.82,
+        1.6 + 1.4 * intensity,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
     ctx.restore();

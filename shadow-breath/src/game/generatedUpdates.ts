@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#09eac99",
+    "version": "#53b1fd6",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Momentum chain: blue and yellow mixed per…",
+    "title": "Momentum aura back to a clean orbit; the…",
     "highlights": [
+      "Momentum aura back to a clean orbit; the orbs carry it",
       "Momentum chain: blue and yellow mixed per link, and thinner",
       "Momentum aura reads as chains of lightning, not a drawn circle",
-      "Momentum grace 2.5s -> 5.0s",
-      "Guard you can actually see"
+      "Momentum grace 2.5s -> 5.0s"
     ]
   },
   {
