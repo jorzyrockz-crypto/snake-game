@@ -1036,6 +1036,24 @@ export const STATIC_SPLASH_TARGETS = 2;
 const MOMENTUM_CAP = 6;
 const MOMENTUM_TIMEOUT = 2.5;
 
+/** What one interception costs, by projectile size. Momentum tops out at 6, so
+ *  the pool buys: 6 light shots, 3 medium, 2 heavy, or 1 siege bolt. The cost is
+ *  paid in full - a shot he cannot afford is not half-blocked, it lands. */
+const SPARK_GUARD_TIERS: ReadonlyArray<{ maxRadius: number; cost: number }> = [
+  { maxRadius: 13, cost: 1 },
+  { maxRadius: 26, cost: 2 },
+  { maxRadius: 40, cost: 3 },
+];
+/** Anything past the last tier is a siege-grade projectile: 4 of 6. */
+const SPARK_GUARD_MAX_COST = 4;
+
+export function sparkGuardCost(radius: number): number {
+  for (const tier of SPARK_GUARD_TIERS) {
+    if (radius <= tier.maxRadius) return tier.cost;
+  }
+  return SPARK_GUARD_MAX_COST;
+}
+
 function staticStackCount(enemy: EnemyStateData): number {
   return enemy.staticStacks ?? 0;
 }
@@ -5411,15 +5429,20 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
     if (sameLane && hitX && player.jump <= 45) {
       if (player.inv <= 0) {
         // Zeko's orbiting sparks swat ranged shots out of the air. It is paid
-        // for with Momentum - one stack per interception - so the guard comes
-        // out of the same charge that makes him fast: hit things to earn the
-        // shield, and spend the shield to keep hitting. The decay timer is
-        // deliberately NOT refreshed, so blocking can't sustain the aura.
+        // for with Momentum - the bigger the bolt, the more of the orbit it
+        // eats - so the guard comes out of the same charge that makes him fast:
+        // hit things to earn the shield, spend the shield to keep hitting. The
+        // decay timer is deliberately NOT refreshed, so blocking can't sustain
+        // the aura.
         if (state.char === 'zeko' && player.momentum > 0) {
-          player.momentum -= 1;
-          burst(state, p.x, groundY(p.lane) - 60, '#67e8f9', 14, 160);
-          state.shake = Math.max(state.shake, 4);
-          continue;
+          const guardCost = sparkGuardCost(p.radius);
+          if (player.momentum >= guardCost) {
+            player.momentum -= guardCost;
+            burst(state, p.x, groundY(p.lane) - 60, '#67e8f9', 14, 160);
+            state.shake = Math.max(state.shake, guardCost >= 2 ? 7 : 4);
+            continue;
+          }
+          // Too big to shrug off with what is left in the orbit: it lands.
         }
         hurtPlayer(state, p.damage);
         burst(state, p.x, groundY(p.lane) - 46, p.color, 12, 130);

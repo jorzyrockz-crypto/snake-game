@@ -46,3 +46,30 @@ cooldown alone.
 
 Remaining gap: he still dies first, 20 s before the next hero. Closing it would mean
 touching his reach or HP, which is a design call, not a tuning one.
+
+## Zeko's Spark Guard (Momentum buying projectile blocks)
+
+Momentum tops out at **6**. One interception is paid for **out of that pool**, and
+the price scales with the projectile's radius:
+
+| Projectile radius | Cost | Blocks on a full orbit |
+| --- | --- | --- |
+| ≤ 13 (every ranged minion shot in the roster: 11–12) | 1 | **6** |
+| 14–26 | 2 | **3** |
+| 27–40 | 3 | **2** |
+| > 40 | 4 | **1** |
+
+Rules that keep it honest:
+
+- **Paid in full or not at all.** A 2-stack bolt against 1 stack of momentum is not
+  half-blocked — it lands. There is no partial absorption.
+- **Blocking does not refresh the decay timer.** The aura still expires 2.5 s after
+  his last hit, so the guard cannot sustain itself.
+- **Zeko only**, keyed off the character rather than the momentum value.
+- Refill rate is his hit rate: +1 stack per landed hit (basic or skill), so he can
+  never block faster than he attacks.
+
+Today the tiers above 1 are dormant: every ranged minion fires radius 11–12. Boss
+attacks are `bossHazards` (telegraphs and bolts, radius ~48), a separate pipeline
+this guard does **not** touch — extending it to boss bolts at 3 stacks each is the
+obvious next step if boss pressure is where he still folds.

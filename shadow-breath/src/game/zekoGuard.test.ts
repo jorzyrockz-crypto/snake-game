@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGameState, updateGame } from './simulation';
+import { createGameState, sparkGuardCost, updateGame } from './simulation';
 import type { CharacterId, GameState, InputState } from './types';
 
 const INPUT: InputState = { left: false, right: false, up: false, down: false };
@@ -14,7 +14,7 @@ function stage(char: CharacterId): GameState {
   return state;
 }
 
-function volley(state: GameState, damage = 12): void {
+function volley(state: GameState, damage = 12, radius = 11): void {
   const list = state.enemyProjectiles ?? (state.enemyProjectiles = []);
   list.push({
     id: 9000 + list.length,
@@ -24,7 +24,7 @@ function volley(state: GameState, damage = 12): void {
     life: 1,
     maxLife: 1,
     damage,
-    radius: 8,
+    radius,
     color: '#f87171',
     coreColor: '#fee2e2',
     style: 'bolt',
@@ -66,6 +66,60 @@ describe("Zeko's orbiting sparks", () => {
     updateGame(state, 1 / 60, INPUT);
     expect(state.player.hp).toBeLessThan(hp);
     expect(state.player.momentum).toBe(3);
+  });
+
+  it('charges by projectile size, and pays in full or not at all', () => {
+    // Every ranged minion in the roster fires radius 11-12 today: one stack.
+    expect(sparkGuardCost(11)).toBe(1);
+    expect(sparkGuardCost(12)).toBe(1);
+    expect(sparkGuardCost(13)).toBe(1);
+    expect(sparkGuardCost(14)).toBe(2);
+    expect(sparkGuardCost(26)).toBe(2);
+    expect(sparkGuardCost(27)).toBe(3);
+    expect(sparkGuardCost(40)).toBe(3);
+    expect(sparkGuardCost(41)).toBe(4);
+    expect(sparkGuardCost(235)).toBe(4);
+  });
+
+  it('a shot he cannot afford is not half-blocked — it lands', () => {
+    const state = stage('zeko');
+    state.player.momentum = 1;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    volley(state, 12, 20); // 2-stack bolt against 1 stack
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBeLessThan(hp);
+    expect(state.player.momentum).toBe(1);
+    expect(state.enemyProjectiles ?? []).toHaveLength(0); // it flew through, not blocked
+  });
+
+  it('spends the exact size cost, leaving the rest of the orbit intact', () => {
+    const state = stage('zeko');
+    state.player.momentum = 5;
+    state.player.momentumTimer = 2.5;
+    volley(state, 20, 20); // 2-stack bolt
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.momentum).toBe(3);
+  });
+
+  it('the full orbit buys six light shots, three medium or two heavy', () => {
+    const light = stage('zeko');
+    light.player.momentum = 6;
+    for (let i = 0; i < 6; i += 1) volley(light, 12, 11);
+    updateGame(light, 1 / 60, INPUT);
+    expect(light.player.momentum).toBe(0);
+
+    const medium = stage('zeko');
+    medium.player.momentum = 6;
+    for (let i = 0; i < 3; i += 1) volley(medium, 12, 20);
+    updateGame(medium, 1 / 60, INPUT);
+    expect(medium.player.momentum).toBe(0);
+
+    const heavy = stage('zeko');
+    heavy.player.momentum = 6;
+    for (let i = 0; i < 2; i += 1) volley(heavy, 12, 30);
+    updateGame(heavy, 1 / 60, INPUT);
+    expect(heavy.player.momentum).toBe(0);
   });
 
   it('runs out: six stacks eat six shots, the seventh lands', () => {
