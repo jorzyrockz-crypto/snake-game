@@ -1,10 +1,12 @@
 // Abyss Mode is gated behind ★★★ on all six chapters in Easy and Normal, which is
-// hours of play between a developer and a test run of the mode. `?unlock=abyss` is
-// the door. These pin that the override is opt-in, persisted, clearable, and that
-// it can never widen the *real* rule — with no parameter and no stored key, the
-// gate must behave exactly as it did before.
+// hours of play between a developer and a test run of the mode. On this branch it
+// is open by default (`DEV_UNLOCK_DEFAULTS`); `?unlock=none` closes it in one
+// browser so the locked path can be exercised. These pin that a browser's explicit
+// choice always wins, that the choice is persisted, and that the override never
+// widens the *real* rule — `isAbyssUnlocked` still says no on a fresh save.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  DEV_UNLOCK_DEFAULTS,
   DEV_UNLOCK_KEY,
   applyDevUnlockFromQuery,
   clearDevUnlocks,
@@ -51,11 +53,32 @@ function allStars() {
 }
 
 describe('the development unlock', () => {
-  it('is off until something asks for it', () => {
+  it('is open on this branch before anyone asks', () => {
     mount(fakeWindow(''));
-    expect(readDevUnlocks()).toEqual([]);
-    expect(isDevUnlocked('abyss')).toBe(false);
+    expect(DEV_UNLOCK_DEFAULTS).toContain('abyss');
+    expect(readDevUnlocks()).toEqual(['abyss']);
+    expect(isDevUnlocked('abyss')).toBe(true);
+    // Nothing to announce: no parameter was applied.
     expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: false });
+  });
+
+  it('closes for one browser with `?unlock=none`, and stays closed', () => {
+    const win = mount(fakeWindow('?unlock=none'));
+    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: true });
+    expect(win.localStorage.getItem(DEV_UNLOCK_KEY)).toBe('none');
+    expect(isDevUnlocked('abyss')).toBe(false);
+    // A later load without the parameter must not silently reopen the default.
+    win.location.search = '';
+    expect(isDevUnlocked('abyss')).toBe(false);
+  });
+
+  it('hands the browser back to the branch defaults with `?unlock=reset`', () => {
+    const win = mount(fakeWindow('?unlock=none'));
+    applyDevUnlockFromQuery();
+    win.location.search = '?unlock=reset';
+    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: ['abyss'], cleared: true });
+    expect(win.localStorage.getItem(DEV_UNLOCK_KEY)).toBeNull();
+    expect(isDevUnlocked('abyss')).toBe(true);
   });
 
   it('opens Abyss from the query string and remembers it', () => {
@@ -91,52 +114,59 @@ describe('the development unlock', () => {
     expect(devQuerySources()).toEqual([]);
   });
 
-  it('clears with `?unlock=none`, and survives an unknown feature name', () => {
-    const win = mount(fakeWindow('?unlock=abyss'));
+  it('re-opens after a close, and ignores an unknown feature name', () => {
+    const win = mount(fakeWindow('?unlock=none'));
     applyDevUnlockFromQuery();
-    expect(isDevUnlocked('abyss')).toBe(true);
-
-    win.location.search = '?unlock=none';
-    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: true });
     expect(isDevUnlocked('abyss')).toBe(false);
+
+    win.location.search = '?unlock=abyss';
+    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: ['abyss'], cleared: false });
+    expect(isDevUnlocked('abyss')).toBe(true);
 
     win.location.search = '?unlock=everything';
     expect(applyDevUnlockFromQuery().unlocked).toEqual([]);
-    expect(isDevUnlocked('abyss')).toBe(false);
+    expect(isDevUnlocked('abyss')).toBe(true);
   });
 
-  it('forgets everything when storage is unavailable', () => {
+  it('falls back to the branch defaults when storage is unavailable', () => {
     (globalThis as unknown as { window: unknown }).window = {
-      location: { search: '?unlock=abyss' },
+      location: { search: '?unlock=none' },
       get localStorage(): never {
         throw new Error('blocked');
       },
     };
-    expect(readDevUnlocks()).toEqual([]);
+    // No choice can be recorded, so the branch default stands — and nothing throws.
+    expect(readDevUnlocks()).toEqual(['abyss']);
     expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: false });
     expect(() => clearDevUnlocks()).not.toThrow();
   });
 });
 
-describe('the real gate is unchanged', () => {
+describe('the real gate is unchanged underneath', () => {
   it('still needs ★★★ across all six chapters in Easy and Normal', () => {
     mount(fakeWindow(''));
+    // The branch override opens play; it does not change the answer to the rules
+    // question, which is what a shipped build would read.
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
-    expect(isAbyssPlayable(emptyChapterStars())).toBe(false);
     expect(isAbyssUnlocked(allStars())).toBe(true);
-    expect(isAbyssPlayable(allStars())).toBe(true);
   });
 
-  it('lets the override open the mode without touching the rule', () => {
-    mount(fakeWindow('?unlock=abyss'));
+  it('is what decides the mode once the override is closed', () => {
+    const win = mount(fakeWindow('?unlock=none'));
+    applyDevUnlockFromQuery();
+    expect(isAbyssPlayable(emptyChapterStars())).toBe(false);
+    expect(isAbyssPlayable(allStars())).toBe(true);
+
+    // Re-opening the override is enough to play; the rule still says no.
+    win.location.search = '?unlock=abyss';
     applyDevUnlockFromQuery();
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
     expect(isAbyssPlayable(emptyChapterStars())).toBe(true);
   });
 
   it('closes again the moment the override is cleared', () => {
-    const win = mount(fakeWindow('?unlock=abyss'));
-    applyDevUnlockFromQuery();
+    const win = mount(fakeWindow(''));
+    expect(isAbyssPlayable(emptyChapterStars())).toBe(true);
     clearDevUnlocks();
     win.location.search = '';
     expect(isAbyssPlayable(emptyChapterStars())).toBe(false);

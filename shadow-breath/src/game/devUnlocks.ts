@@ -2,28 +2,39 @@
  * Development unlocks.
  *
  * Abyss Mode sits behind ★★★ on all six chapters in both Easy and Normal, which is
- * hours of play between a developer and a test run of the mode. This is the door
- * for working on it: open the game once with `?unlock=abyss` and the override
- * sticks in this browser's localStorage until it is cleared with `?unlock=none`.
+ * hours of play between a developer and a test run of the mode. On this branch it
+ * is simply open (`DEV_UNLOCK_DEFAULTS`), so testing the mode needs no setup at
+ * all; `?unlock=none` closes it in one browser to test the locked path, and
+ * `?unlock=abyss` re-opens it.
  *
- * It is deliberately a *runtime* override rather than a build flag, because the
- * built bundle is what gets tested. Nothing here touches the real rules:
- * `isAbyssUnlocked` still answers the rules question, and the menu asks
- * `isAbyssPlayable`, which is that rule OR this override. Ship-safe: with no
- * query parameter and no stored key, every caller behaves exactly as before.
+ * Nothing here touches the real rules: `isAbyssUnlocked` still answers the rules
+ * question, and every surface asks `isAbyssPlayable`, which is that rule OR this
+ * override. Shipping this to players means emptying `DEV_UNLOCK_DEFAULTS` — the
+ * real gate is already correct underneath and the locked path is covered by tests.
  *
- * The game is normally framed by the chooser at the repository root, so the
- * parameter is read from this window first and then from the parent/top frame —
- * `index.html?unlock=abyss` works even though the parameter never reaches the
- * iframe's own URL.
+ * The game is normally reached through the chooser at the repository root, which
+ * forwards the parameter; the query is also read from a framing page, because a
+ * framed game never sees the parent's search string.
  */
 
-/** localStorage key holding the override. Delete it to be locked again. */
+/** localStorage key holding this browser's explicit choice. */
 export const DEV_UNLOCK_KEY = 'shadowbreath-dev-unlock-v1';
 
 export type DevUnlock = 'abyss';
 
 const KNOWN: readonly DevUnlock[] = ['abyss'];
+
+/**
+ * What this branch opens with, before anyone asks.
+ *
+ * Development-only: empty this array (or the whole file's callers revert with it)
+ * before the mode is handed to players. `?unlock=none` still closes it per
+ * browser, which is how the locked path gets exercised.
+ */
+export const DEV_UNLOCK_DEFAULTS: readonly DevUnlock[] = ['abyss'];
+
+/** Stored spelling of "closed on purpose", so the default cannot silently reopen it. */
+const CLOSED = 'none';
 
 function storage(): Storage | null {
   if (typeof window === 'undefined') return null;
@@ -35,18 +46,29 @@ function storage(): Storage | null {
   }
 }
 
-/** Every unlock currently held by this browser. */
-export function readDevUnlocks(): DevUnlock[] {
+/**
+ * This browser's explicit choice, or `null` when it has not made one — absent and
+ * unreadable storage both mean "no opinion", so the branch defaults apply.
+ */
+function readOverride(): string[] | null {
   const store = storage();
-  if (!store) return [];
+  if (!store) return null;
   try {
     const raw = store.getItem(DEV_UNLOCK_KEY);
-    if (!raw) return [];
+    if (!raw) return null;
     const held = raw.split(',').map((value) => value.trim()).filter(Boolean);
-    return KNOWN.filter((feature) => held.includes(feature));
+    if (held.includes(CLOSED) || held.includes('clear')) return [];
+    return held;
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** Every unlock currently held by this browser (branch defaults plus choice). */
+export function readDevUnlocks(): DevUnlock[] {
+  const override = readOverride();
+  if (override === null) return [...DEV_UNLOCK_DEFAULTS];
+  return KNOWN.filter((feature) => override.includes(feature));
 }
 
 export function isDevUnlocked(feature: DevUnlock): boolean {
@@ -74,7 +96,7 @@ export function devQuerySources(): string[] {
   return sources;
 }
 
-/** `?unlock=abyss` (comma-separated for more than one), `?unlock=none` to clear. */
+/** `?unlock=abyss` (comma-separated for more than one), `none` to close, `reset` to go back to defaults. */
 function parseUnlockParam(search: string): string[] | null {
   if (!search) return null;
   const params = new URLSearchParams(search);
@@ -94,8 +116,12 @@ export function applyDevUnlockFromQuery(): { unlocked: DevUnlock[]; cleared: boo
     const requested = parseUnlockParam(search);
     if (!requested) continue;
     try {
-      if (requested.includes('none') || requested.includes('clear')) {
+      if (requested.includes('reset')) {
         store.removeItem(DEV_UNLOCK_KEY);
+        return { unlocked: [...DEV_UNLOCK_DEFAULTS], cleared: true };
+      }
+      if (requested.includes('none') || requested.includes('clear')) {
+        store.setItem(DEV_UNLOCK_KEY, CLOSED);
         return { unlocked: [], cleared: true };
       }
       const granted = KNOWN.filter((feature) => requested.includes(feature));
@@ -110,11 +136,15 @@ export function applyDevUnlockFromQuery(): { unlocked: DevUnlock[]; cleared: boo
   return { unlocked: [], cleared: false };
 }
 
-/** Wipe the override (also reachable with `?unlock=none`). */
+/**
+ * Close every dev unlock in this browser, overriding the branch defaults (also
+ * reachable with `?unlock=none`). `?unlock=reset` hands the browser back to the
+ * branch defaults.
+ */
 export function clearDevUnlocks(): void {
   const store = storage();
   try {
-    store?.removeItem(DEV_UNLOCK_KEY);
+    store?.setItem(DEV_UNLOCK_KEY, CLOSED);
   } catch {
     // Nothing to do: storage was unavailable, so nothing was held.
   }

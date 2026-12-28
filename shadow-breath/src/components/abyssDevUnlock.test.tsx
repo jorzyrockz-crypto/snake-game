@@ -68,12 +68,24 @@ function abyssTile(html: string): string {
 }
 
 describe('the Abyss mode tile', () => {
-  it('is locked on a fresh save', () => {
+  it('is open on this branch with no setup at all', () => {
     mount('');
-    const tile = abyssTile(menu());
-    expect(tile).toContain('aria-disabled="true"');
-    expect(tile).toContain('locked');
-    expect(menu()).toContain('Abyss Locked');
+    const html = menu();
+    const tile = abyssTile(html);
+    expect(tile).toContain('aria-disabled="false"');
+    expect(tile).not.toContain('locked');
+    expect(html).toContain('Enter the Abyss →');
+    // Still an override, and still says so — the real gate has not been edited.
+    expect(html).toContain('dev unlock');
+  });
+
+  it('shows the real lock again with `?unlock=none`', () => {
+    mount('?unlock=none');
+    applyDevUnlockFromQuery();
+    const html = menu();
+    expect(abyssTile(html)).toContain('aria-disabled="true"');
+    expect(abyssTile(html)).toContain('locked');
+    expect(html).toContain('Abyss Locked');
   });
 
   it('opens with the development unlock, and says why', () => {
