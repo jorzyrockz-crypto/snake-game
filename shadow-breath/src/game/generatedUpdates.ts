@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f4b50ef",
+    "version": "#f956519",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Dojo dossier pose: the authored jump arc…",
+    "title": "Jump pose actually leaves the ground: the…",
     "highlights": [
+      "Jump pose actually leaves the ground: the state cells are ground-locked, so the arc is drawn, not baked",
       "Dojo dossier pose: the authored jump arc from the state sheet, 150ms steps",
       "Dojo dossier pose: critical low-HP idle from the second state sheet",
-      "Lantern dossier pose: special row pumped frame-ping-pong with a 1.1s hop",
-      "Roster slots keep their portraits in every mode; only the dossier figure takes the mode's pose"
+      "Lantern dossier pose: special row pumped frame-ping-pong with a 1.1s hop"
     ]
   },
   {

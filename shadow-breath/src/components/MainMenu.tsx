@@ -236,6 +236,20 @@ export function MainMenu({
   // Only the big dossier figure takes the mode's pose. The seven roster slots
   // stay portraits, the same in every mode (Story included).
   const heroPose = previewPoseForMode(save.mode);
+
+  // Some poses live on the second state sheet, and that sheet is deliberately
+  // never preloaded — a 2048² atlas is ~16.8 MB decoded, so the game only fetches
+  // the sheet of the hero actually being played. Without this the Dojo jump had
+  // no image to draw and silently fell back to the idle row: the pose was wired
+  // and the figure still stood still. Ask for it while the pose needs it, and
+  // hand the memory back when it does not.
+  const needsStateSheet = heroPose === 'air';
+  useEffect(() => {
+    if (!needsStateSheet) return;
+    const id = selectedChar.id;
+    void assets.ensureHeroStateAtlas(id);
+    return () => assets.releaseHeroStateAtlas(id);
+  }, [assets, needsStateSheet, selectedChar.id]);
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const updateStackRef = useRef<HTMLDivElement>(null);

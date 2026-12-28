@@ -171,6 +171,20 @@ describe('dossier pose per mode', () => {
     expect(liftOf(rise.drawn)!).toBeGreaterThan(groundY - AIR_LIFT_PX);
   });
 
+  it('falls back to the idle row when the state sheet is not loaded', () => {
+    // The sheet is never preloaded (16.8MB decoded per hero), so a caller that
+    // forgets to ask for it gets an idle hero, not a crash and not a blank.
+    const actionAtlasOnly = {
+      get: (key: string) =>
+        key === CHARACTERS[char].asset
+          ? { complete: true, naturalWidth: atlas.width, naturalHeight: atlas.height }
+          : undefined,
+    } as unknown as AssetLibrary;
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, actionAtlasOnly, 0, 'full', undefined, 'air');
+    expect(rowOf(drawn)).toBe(atlas.rowMap.idle);
+  });
+
   it('keeps the running pose off unless it is asked for', () => {
     const { ctx, drawn } = recordingContext();
     drawCharacterPreview(ctx, char, fakeAssets(), RUN_FRAME_MS * 3, 'full');

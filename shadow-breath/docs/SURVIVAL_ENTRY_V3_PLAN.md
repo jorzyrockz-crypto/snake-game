@@ -214,3 +214,18 @@ Scope: **the big dossier figure only.** The seven roster slots always draw the
 `bust` portrait, the same in every mode — `PortraitSlot` has no `pose` prop at
 all, because the bust branch is a static crop authored against the idle cells
 and cannot follow a pose anyway.
+
+### Why the Dojo jump showed no jump at all
+
+Not the renderer: the pose was wired and the arc was drawn, but the figure never
+left the floor in the menu because **state sheets are never preloaded**
+(`assets.ts` keeps all seven out of every preload wave — a 2048² atlas decodes to
+~16.8 MB, so the sheet is fetched only for the hero in the current battle). In
+the menu nothing asked for it, so `usableImage` returned undefined and the pose
+fell back to the idle row.
+
+`MainMenu` now requests the sheet while the selected mode needs it
+(`ensureHeroStateAtlas`) and releases it as soon as it does not
+(`releaseHeroStateAtlas`), so Dojo pays for exactly one sheet, and only while the
+menu is pointing at it. The renderer keeps the idle fallback on purpose — a
+missing sheet gives an idle hero, never a blank — and there is a test for it.
