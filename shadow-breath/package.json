@@ -10,7 +10,8 @@
     "updates:gen": "node scripts/generate-updates.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "optimize:assets": "python3 scripts/optimize-assets.py"
+    "optimize:assets": "python3 scripts/optimize-assets.py",
+    "verify:vfx": "python3 scripts/verify-vfx-sheets.py"
   },
   "dependencies": {
     "react": "^19.0.0",

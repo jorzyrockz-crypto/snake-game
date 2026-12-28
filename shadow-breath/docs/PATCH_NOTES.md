@@ -1,5 +1,26 @@
 # Patch notes
 
+### Lord 1's VFX sheets were never missing
+
+The audit trail says Kurokage's `S1–S7` and `P1–P3` effect sheets still need to be
+generated. They do not: all ten have been in the repo since the boss landed
+(`f26248f`), and `scripts/verify-vfx-sheets.py` now proves it — 2048², 4×4, opaque
+black matte, real 16-frame energy curves (dim telegraph row → impact → fade), wired
+to every skill and projectile.
+
+`docs/LORD1_VFX_SPEC.md` writes the contract down so a restyle drops straight in:
+filenames, `public/resources` location, black-matte + `screen`/`lighter` compositing,
+the frame timing per row, and the per-skill destination size/anchor/flip that the
+renderer has already hard-coded. Two things it catches that a fresh export would not:
+a replaced file at an existing name needs an `ASSET_CACHE_BUST` token or the service
+worker keeps serving the old sheet, and S3/S6 are authored full-bleed on purpose.
+
+Also noted, not changed: `drawKurokageAttackEffects` still draws its procedural
+kurokage layer on top of the loaded atlases — the comment above it says that layer is
+the fallback "until the actual .webp art is supplied", and the art is supplied. Left
+as-is deliberately: whether the effect reads better with or without the extra layer is
+a look-at-it judgement, and there is no browser in this environment to make it in.
+
 ### Skills measure to the body too, not just basics
 
 The hurt box fixed swings; every **skill radius** still resolved against `enemy.x`,
