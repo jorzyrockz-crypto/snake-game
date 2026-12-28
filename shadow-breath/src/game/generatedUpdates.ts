@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#615729f",
+    "version": "#06fc0e2",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "First load: foreground art outranks the…",
+    "title": "Boss Rush selection: the entry boss stands…",
     "highlights": [
+      "Boss Rush selection: the entry boss stands where the hunter's figure was",
       "First load: foreground art outranks the background waves, and a run retries its own art on the first frame",
       "Boot: restore the per-file checklist with visible failures and retries; lift Home after stage 1 instead of all 110 MB",
-      "Boss Rush: the gauntlet is themed by the boss, not the hunter",
-      "Survival: meter hands off as 'Loading Survival Mode…', and the run no longer mounts paused"
+      "Boss Rush: the gauntlet is themed by the boss, not the hunter"
     ]
   },
   {

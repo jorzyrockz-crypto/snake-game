@@ -2122,9 +2122,9 @@
 .br-figure {
   position: relative;
   display: grid;
+  /* Content-sized, so the aura and the pedestal sit on the boss's own feet
+     instead of on the bottom of a much taller grid row. */
   place-items: center;
-  height: 100%;
-  min-height: 0;
   justify-self: center;
   animation: brFigureEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   pointer-events: none;
@@ -2141,7 +2141,7 @@
   display: block;
   /* Sized against the hunter's figure (min(62dvh, 470px)) so the swap reads as
      the same screen changing subject, not as a smaller screen. */
-  width: clamp(220px, 36vh, 440px);
+  width: clamp(240px, 44vh, 460px);
   height: auto;
   aspect-ratio: 1;
   filter: drop-shadow(0 20px 38px rgba(0, 0, 0, 0.75));
@@ -2153,7 +2153,7 @@
 
 .br-figure-aura {
   position: absolute;
-  width: min(430px, 74%);
+  width: 124%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--br-boss-accent, #fde68a) 26%, transparent) 0%, transparent 68%);
@@ -2167,9 +2167,9 @@
 
 .br-figure-pedestal {
   position: absolute;
-  bottom: 6%;
-  width: min(360px, 78%);
-  height: 74px;
+  bottom: 4%;
+  width: 92%;
+  height: 12%;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, color-mix(in srgb, var(--br-boss-accent, #fde68a) 34%, transparent) 0%, transparent 72%);
 }
