@@ -496,7 +496,12 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
     name: 'Volt Dash',
     description: 'Zeko dashes through demons trailing live static, shocking the path he cuts, building Static, and feeding his Momentum speed.',
     key: 'U / 1',
-    cooldown: 2.8,
+    // 2.8 -> 2.0: the dash is his only defensive tool (0.35s of i-frames over a
+    // 0.3s body), so at 2.8s he was inside every enemy's reach with nothing to
+    // spend. Shortest reach in the roster + no sustain is why he was the only
+    // hunter who died in the balance harness; the answer was more uptime on the
+    // one tool that gets him out, not more HP.
+    cooldown: 2.0,
     castDuration: 0.48,
     hitAt: 0.06,
     damage: 24,

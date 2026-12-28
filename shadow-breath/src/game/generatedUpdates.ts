@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#26cda49",
+    "date": "Dec 28, 2026",
+    "tag": "NEW",
+    "title": "Mobile frame-time pass: kill the per-frame…",
+    "highlights": [
+      "Mobile frame-time pass: kill the per-frame allocation, cheap context hints"
+    ]
+  },
+  {
     "version": "#200dfc3",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
