@@ -15,6 +15,7 @@ import {
   BATTLE_FLOURISH_PERIOD_MS,
   battlePoseBeat,
   previewPoseForMode,
+  RUN_FRAME_MS,
   drawCharacterPreview,
 } from './renderer';
 
@@ -54,6 +55,10 @@ function rowOf(drawn: Array<{ sx: number; sy: number }>): number | undefined {
   return drawn.length ? Math.floor(drawn[0].sy / atlas.cellSize) : undefined;
 }
 
+function frameOf(drawn: Array<{ sx: number; sy: number }>): number | undefined {
+  return drawn.length ? Math.floor(drawn[0].sx / atlas.cellSize) : undefined;
+}
+
 describe('hero preview poses', () => {
   it('keeps the selection sway as the default pose', () => {
     const { ctx, drawn } = recordingContext();
@@ -83,11 +88,30 @@ describe('hero preview poses', () => {
 });
 
 describe('dossier pose per mode', () => {
-  it('puts every hunter in the combat stance only while survival is selected', () => {
+  it('gives each mode its own dossier pose', () => {
     expect(previewPoseForMode('survival')).toBe('battle');
-    (['story', 'bossRush', 'lanternDefense', 'training'] as const).forEach((mode) => {
+    expect(previewPoseForMode('bossRush')).toBe('running');
+    (['story', 'lanternDefense', 'training'] as const).forEach((mode) => {
       expect(previewPoseForMode(mode)).toBe('spotlight');
     });
+  });
+
+  it('draws the run row, cut at sprint cadence, for the running pose', () => {
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), 0, 'full', undefined, 'running');
+    expect(rowOf(drawn)).toBe(atlas.rowMap.run);
+    expect(atlas.rowMap.run).not.toBe(atlas.rowMap.idle);
+    // four steps inside one cycle, then it repeats
+    expect(frameOf(drawn)).toBe(0);
+    const { ctx: ctx2, drawn: drawn2 } = recordingContext();
+    drawCharacterPreview(ctx2, char, fakeAssets(), RUN_FRAME_MS * 3, 'full', undefined, 'running');
+    expect(frameOf(drawn2)).toBe(3 % atlas.columns);
+  });
+
+  it('keeps the running pose off unless it is asked for', () => {
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), RUN_FRAME_MS * 3, 'full');
+    expect(rowOf(drawn)).toBe(atlas.rowMap.idle);
   });
 });
 

@@ -93,7 +93,11 @@ function PortraitSlot({
     if (!canvas || !ctx) return;
     let frame = 0;
     const render = (ts: number) => {
-      drawCharacterPreview(ctx, character.id, assets, ts, 'bust', undefined, pose);
+      // The roster uses the head crop while the dossier is at rest. In a mode
+      // that poses the hunters — Survival's combat stance, Boss Rush's sprint —
+      // the slot switches to the full figure, because a bust is a static idle
+      // crop and would ignore the pose entirely.
+      drawCharacterPreview(ctx, character.id, assets, ts, pose === 'spotlight' ? 'bust' : 'full', undefined, pose);
       frame = requestAnimationFrame(render);
     };
     frame = requestAnimationFrame(render);

@@ -6477,8 +6477,13 @@ function drawPreviewSkillVfx(
   ctx.restore();
 }
 
-/** What a preview figure is doing: the selection sway, or a fight-ready loop. */
-export type PreviewPose = 'spotlight' | 'battle';
+/** What a preview figure is doing: the selection sway, a fight-ready loop, or a
+ *  full sprint (row 1 of every hunter atlas). */
+export type PreviewPose = 'spotlight' | 'battle' | 'running';
+
+/** Run-loop cadence for the running pose. One step per frame at 110 ms reads as
+ *  a sprint, not a jog. */
+export const RUN_FRAME_MS = 110;
 
 /** Combat flourish cadence for the battle pose: a stance, not a twitch — one
  *  swing every 2.8s, 0.42s long, with a slow breath in between. */
@@ -6496,7 +6501,9 @@ export const BATTLE_FLOURISH_LENGTH_MS = 420;
  * moment that mode is selected; the story-side screens keep the selection sway.
  */
 export function previewPoseForMode(mode: GameMode): PreviewPose {
-  return mode === 'survival' ? 'battle' : 'spotlight';
+  if (mode === 'survival') return 'battle';
+  if (mode === 'bossRush') return 'running';
+  return 'spotlight';
 }
 
 export function battlePoseBeat(timestamp: number): { attacking: boolean; progress: number } {
@@ -6531,6 +6538,9 @@ export function drawCharacterPreview(
   ctx.fillRect(0, 0, width, height);
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  // Bust is a fixed head crop authored against the idle cells: it has no frame
+  // cycle and cannot follow a pose. Callers that want a run or combat stance must
+  // ask for 'full' instead (the roster slots do exactly that).
   if (mode === 'bust') {
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[characterId];
@@ -6572,16 +6582,22 @@ export function drawCharacterPreview(
   // with a short lunge - the hero is already fighting when the camera settles.
   const battleBeat = !activeAction && pose === 'battle' ? battlePoseBeat(timestamp) : undefined;
   const battleLunge = battleBeat?.attacking ? Math.sin(battleBeat.progress * Math.PI) * 8 * scale : 0;
+  // Running pose: the atlas run row, cut at sprint cadence, with one bounce per
+  // two steps so the figure is leaving the ground rather than sliding.
+  const running = !activeAction && pose === 'running';
+  const runBob = running ? -Math.abs(Math.sin((timestamp * Math.PI) / (RUN_FRAME_MS * 2))) * 5 * scale : 0;
   const frame = activeAction
     ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
     : battleBeat?.attacking
       ? Math.min(atlas.columns - 1, Math.floor(battleBeat.progress * atlas.columns))
-      : Math.floor(timestamp / (pose === 'battle' ? 200 : 210)) % atlas.columns;
+      : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
     ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
     : battleBeat?.attacking
       ? atlas.rowMap.attack
-      : atlas.rowMap.idle;
+      : running
+        ? atlas.rowMap.run
+        : atlas.rowMap.idle;
 
   if (image) {
     const size = 225 * scale;
@@ -6594,16 +6610,16 @@ export function drawCharacterPreview(
       atlas.cellSize,
       atlas.cellSize,
       width / 2 - size / 2 + lungeX + battleLunge,
-      height - size - 5 * scale,
+      height - size - 5 * scale + runBob,
       size,
       size,
     );
   } else if (characterId === 'zeko') {
-    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale, frame, row);
+    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob, 1, 180 * scale, frame, row);
   } else if (characterId === 'vexa') {
-    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale);
+    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob, 1, 180 * scale);
   } else {
-    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale, character.color, 1, 180 * scale);
+    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob, character.color, 1, 180 * scale);
   }
 
   if (activeAction) {

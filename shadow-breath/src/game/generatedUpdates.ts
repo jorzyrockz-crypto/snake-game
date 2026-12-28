@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#76cc442",
+    "version": "#c289c0e",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Survival entrance v3.1: letterbox safe…",
+    "title": "Survival selection puts the whole dossier…",
     "highlights": [
+      "Survival selection puts the whole dossier in combat stance (big figure + all seven roster slots)",
       "Survival entrance v3.1: letterbox safe areas, layer-only camera (no type scaling), head never fades, battle pose from frame one",
       "Survival entrance v3: arena title + blurb, live asset decode readout, camera push-in, battle-pose hero",
-      "record the Survival entrance decisions in the plan",
-      "Survival gets its own cinematic entrance"
+      "record the Survival entrance decisions in the plan"
     ]
   },
   {
