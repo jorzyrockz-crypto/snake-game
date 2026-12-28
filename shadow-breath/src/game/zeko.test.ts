@@ -145,6 +145,9 @@ describe('Zeko lightning skill kit', () => {
     expect(enemy.staticStacks).toBe(3);
     expect(skillCooldown(state, 'voltDash')).toBeLessThan(ZEKO_SKILLS.voltDash.cooldown * 0.7);
     expect(state.player.x).toBeGreaterThan(300);
+    // The refund is a cooldown change, not an announcement: dashing into a
+    // charged demon every 1.5s used to fill the float feed with the same line.
+    expect(state.texts.some((text) => /refund/i.test(text.text))).toBe(false);
   });
 
   it('spins for repeated AoE hits, pushes light enemies, and grants evasion', () => {

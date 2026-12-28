@@ -1976,8 +1976,11 @@ function updateSkills(state: GameState, dt: number): void {
           if (!enemy.dead) applyStatic(state, enemy, 2);
           if (hadStatic && !effect.hit) {
             effect.hit = true;
+            // Silent on purpose. Dashing into an already-charged demon every
+            // 1.5s fired this line every 1.5s, so the feed was nothing but
+            // "cooldown refund" - noise louder than the 0.6s it refunds. The
+            // HUD cooldown sweep already shows the dash coming back early.
             player.voltDashCd *= 0.7;
-            floatText(state, enemy.x, groundY(enemy.lane) - 110, 'Volt Dash · 30% cooldown refund', '#a5f3fc');
           }
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#67e8f9', 10, 140);
         }
