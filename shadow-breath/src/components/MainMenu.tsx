@@ -12,7 +12,7 @@ import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
-import { bossRushEntryTheme, menuFigureOwner, menuScreenAccent } from '../game/bossRushTheme';
+import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -313,6 +313,9 @@ export function MainMenu({
   // The hunter's figure keeps that column in every mode but one: the open
   // gauntlet, where `BossRushSelection` puts the entry boss there instead.
   const figureOwner = menuFigureOwner({ mode: save.mode, selectingStage });
+  // Survival's ladder and Boss Rush's rail load the run themselves: their pill is
+  // the start control, so the menu's CTA (and the Enter shortcut) stands down.
+  const panelOwnsEntry = menuPanelOwnsEntry({ mode: save.mode, selectingStage });
   const { accent: screenAccent, bossTheme: bossEntry } = menuScreenAccent({
     mode: save.mode,
     selectingStage,
@@ -425,8 +428,10 @@ export function MainMenu({
       setSelectingStage(true);
       return;
     }
+    // The panel is already loading this run — its pill is the start control.
+    if (panelOwnsEntry) return;
     // `selectedChapter` doubles as the entry point: a chapter in story, a wave
-    // in Survival (the arena ladder), a lord index in Boss Rush.
+    // in Survival (the arena ladder), a boss index in Boss Rush.
     onStart(hasSelector ? selectedChapter : 1);
   };
 
@@ -1067,7 +1072,7 @@ export function MainMenu({
 
         {/* Survival's ladder carries its own CTA and its own loading meter, so the
             menu's button would be a second start control on the same screen. */}
-        <div className={`spotlight-cta-wrap${selectingStage && save.mode === 'survival' ? ' is-hidden' : ''}`}>
+        <div className={`spotlight-cta-wrap${panelOwnsEntry ? ' is-hidden' : ''}`}>
           <button className="spotlight-cta cta-pulse" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
             {save.mode === 'story'
               ? selectingStage

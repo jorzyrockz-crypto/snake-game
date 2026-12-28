@@ -2190,6 +2190,27 @@
 /* Wide cards you scroll through, because six bosses with portraits do not fit in
    a row of thumbnails. Cards keep a fixed width; the rail scrolls, snaps, and
    never stretches them to fit. */
+/* The gauntlet's pill and its readout stack the way Survival's do: same entry,
+   same shape, so the two modes do not feel like different games. */
+.br-cta-row {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+/* The decoder line is read, not scanned: no shouty tracking while it is naming
+   the file it is decoding. */
+.br-cta-readout {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: rgba(148, 163, 184, 0.9);
+  max-width: min(460px, 92%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .br-rail {
   display: flex;
   align-items: stretch;
@@ -2399,7 +2420,9 @@
 .sv-pill-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: var(--sv-fill, 0%);
+  /* `--entry-fill` is the shared name; `--sv-fill` is what Survival has always
+     set, kept so one mode's meter cannot break the other's. */
+  width: var(--entry-fill, var(--sv-fill, 0%));
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #8de7ff) 40%, transparent), color-mix(in srgb, var(--accent, #8de7ff) 72%, transparent));
   transition: width 0.24s ease-out;
   pointer-events: none;

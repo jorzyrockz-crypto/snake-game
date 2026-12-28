@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import {
   SURVIVAL_ARENA_BLURBS,
@@ -11,14 +11,52 @@ import {
 } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import { stageDecodeEntries } from './StageLoadingScreen';
+import {
+  MAX_DISPLAY_MS,
+  MIN_DISPLAY_MS,
+  entryDecoderLine,
+  entryLoadCanEnter,
+  entryLoadProgress,
+  entryMeterLabel,
+  useEntryLoader,
+  type EntryCopy,
+} from './entryLoader';
 
-/** Same hold and ceiling the entrance screen used: the menu now owns loading, so
- *  the timing contract has to come with it. */
-export const MIN_DISPLAY_MS = 1800;
-export const MAX_DISPLAY_MS = 30_000;
-export const AUTO_ENTER_MS = 650;
-/** Filenames are revealed one at a time, at this pace. */
-const FILE_REVEAL_MS = 140;
+// The timings and the gate live in `entryLoader` now, because Boss Rush enters
+// through its own panel too and the two must not drift. Re-exported here so the
+// Survival contract keeps its own name at the call site.
+export { MAX_DISPLAY_MS, MIN_DISPLAY_MS };
+export { AUTO_ENTER_MS } from './entryLoader';
+
+/** Survival's own words for the shared mechanism. */
+const SURVIVAL_COPY: EntryCopy = {
+  preparing: 'Preparing the arena',
+  loading: 'Loading Survival Mode…',
+  readyWord: 'Arena',
+  idleText: 'Reading arena files…',
+};
+
+// Aliases, not wrappers: the same function object, so "one gate" is literal.
+export const survivalLoadCanEnter = entryLoadCanEnter;
+export const survivalLoadProgress = entryLoadProgress;
+
+export function survivalMeterLabel(canEnter: boolean): string {
+  return entryMeterLabel(canEnter, SURVIVAL_COPY);
+}
+
+export function survivalDecoderLine(args: {
+  canEnter: boolean;
+  revealed: number;
+  total: number;
+  file?: string;
+  activeFile?: string | null;
+}): string {
+  return entryDecoderLine({ ...args, readyWord: SURVIVAL_COPY.readyWord, idleText: SURVIVAL_COPY.idleText });
+}
+
+/** Kept for the order the constants are asserted in, and for callers that want
+ *  the Survival wording rather than the mechanism. */
+export const SURVIVAL_ENTRY_COPY = SURVIVAL_COPY;
 
 interface SurvivalSelectorPanelProps {
   difficulty: DifficultyId;
@@ -34,47 +72,6 @@ interface SurvivalSelectorPanelProps {
 
 /** The six arenas, in the order the endless mode cycles them. */
 const ARENAS = SURVIVAL_ARENA_NAMES.map((_, index) => index + 1);
-
-/**
- * The gate, kept pure so it can be asserted without a DOM: the panel may only
- * hand off to the arena once this wave's art has decoded AND the panel has been
- * on screen long enough to read.
- */
-export function survivalLoadCanEnter(ready: boolean, elapsedMs: number): boolean {
-  return ready && elapsedMs >= MIN_DISPLAY_MS;
-}
-
-/**
- * The pill's label. At 100% it stops describing the decode and starts describing
- * the hand-off: the meter has done its job and the mode screen is next.
- */
-export function survivalMeterLabel(canEnter: boolean): string {
-  return canEnter ? 'Loading Survival Mode…' : 'Preparing the arena';
-}
-
-/** The pill's fill. Capped below 100 until the gate opens, so it cannot claim
- *  readiness the decode has not delivered. */
-export function survivalLoadProgress(canEnter: boolean, decoded: number): number {
-  return canEnter ? 100 : Math.min(96, Math.round(decoded * 100));
-}
-
-/**
- * The decoder line under the pill: which file is being resolved, and how far in
- * we are. Pure, because this is the one string that must never lie about what
- * the game is doing.
- */
-export function survivalDecoderLine(args: {
-  canEnter: boolean;
-  revealed: number;
-  total: number;
-  file?: string;
-  activeFile?: string | null;
-}): string {
-  if (args.canEnter) return `Arena ready · ${args.total}/${args.total}`;
-  if (args.file) return `Decoding ${args.file} · ${Math.min(args.revealed, args.total)}/${args.total}`;
-  if (args.activeFile) return `Decoding ${args.activeFile}…`;
-  return 'Reading arena files…';
-}
 
 function pad2(value: number): string {
   return String(Math.max(1, Math.floor(value))).padStart(2, '0');
@@ -105,123 +102,23 @@ export function SurvivalSelectorPanel({
   // Enemy HP uses the same curve as the reward scale, so one number explains both.
   const hpMul = rewardMul;
 
-  const [loading, setLoading] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [decoded, setDecoded] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [shownFiles, setShownFiles] = useState<string[]>([]);
-  const [activeFile, setActiveFile] = useState<string | null>(null);
-
-  const startRef = useRef(0);
-  const enteredRef = useRef(false);
-  const seenRef = useRef<Set<string>>(new Set());
-
   const entries = stageDecodeEntries(startWave, 'survival');
-  const total = new Set(entries.map((entry) => entry.key)).size;
+  const loader = useEntryLoader({
+    assets,
+    entries,
+    onEnter: () => onStartWave(startWave),
+  });
+  const { loading, canEnter, progress } = loader;
 
-  const enter = useCallback(() => {
-    if (enteredRef.current) return;
-    enteredRef.current = true;
-    onStartWave(startWave);
-  }, [onStartWave, startWave]);
-
-  const cancel = useCallback(() => {
-    setLoading(false);
-    setReady(false);
-    setDecoded(0);
-    setElapsed(0);
-    setShownFiles([]);
-    setActiveFile(null);
-    enteredRef.current = false;
-  }, []);
-
-  // The gate: decode this wave's art, hold the panel long enough to read it, then
-  // start. This used to live in BattleScreen's entrance screen; the panel is the
-  // loading screen now, so the promise and its timings come with it.
-  useEffect(() => {
-    if (!loading) return;
-    let cancelled = false;
-    startRef.current = Date.now();
-    enteredRef.current = false;
-    seenRef.current = new Set();
-    setReady(false);
-    setDecoded(0);
-    setElapsed(0);
-    setShownFiles([]);
-    setActiveFile(null);
-
-    void assets
-      .ensureDecoded(
-        entries,
-        (value) => {
-          if (!cancelled) setDecoded(value);
-        },
-        (key, file, status) => {
-          if (cancelled) return;
-          if (status === 'loading') {
-            setActiveFile(file);
-            return;
-          }
-          if (seenRef.current.has(key)) return;
-          seenRef.current.add(key);
-          setShownFiles((prev) => [...prev, file]);
-        },
-      )
-      .then(() => {
-        if (!cancelled) setReady(true);
-      });
-
-    const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 90);
-    // Never strand the player on the menu: the same 30s ceiling the entrance had.
-    const ceiling = window.setTimeout(() => {
-      if (!cancelled) enter();
-    }, MAX_DISPLAY_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(tick);
-      window.clearTimeout(ceiling);
-    };
-    // `entries` is derived from startWave, which cannot change while loading.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, startWave, assets, enter]);
-
-  // Reveal settled files one at a time: on a warm cache they all land in the same
-  // frame, and a decoder that does not tick is not a decoder.
-  const [revealed, setRevealed] = useState(0);
-  useEffect(() => {
-    if (revealed >= shownFiles.length) return;
-    const timer = window.setTimeout(() => setRevealed((count) => count + 1), FILE_REVEAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [shownFiles.length, revealed]);
-  useEffect(() => {
-    setRevealed(0);
-  }, [loading]);
-
-  const canEnter = survivalLoadCanEnter(ready, elapsed);
-  const progress = survivalLoadProgress(canEnter, decoded);
-
-  useEffect(() => {
-    if (!loading || !canEnter) return;
-    const timer = window.setTimeout(enter, AUTO_ENTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [loading, canEnter, enter]);
-
-  // Escape backs out of loading without starting; the menu's own handler (which
-  // closes the panel) must not also fire.
-  useEffect(() => {
-    if (!loading) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      cancel();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [loading, cancel]);
-
-  const shownFile = revealed > 0 ? shownFiles[revealed - 1] : undefined;
-  const readout = survivalDecoderLine({ canEnter, revealed, total, file: shownFile, activeFile });
+  const readout = entryDecoderLine({
+    canEnter,
+    revealed: loader.revealed,
+    total: loader.total,
+    file: loader.file,
+    activeFile: loader.activeFile,
+    readyWord: SURVIVAL_COPY.readyWord,
+    idleText: SURVIVAL_COPY.idleText,
+  });
 
   const reachedIndex = bestWave > 0 ? Math.min(ARENAS.length, ((bestWave - 1) % 6) + 1) : 0;
   const cycles = bestWave > 6 ? Math.floor((bestWave - 1) / 6) : 0;
@@ -243,7 +140,7 @@ export function SurvivalSelectorPanel({
           type="button"
           className="stage-back-link"
           data-sfx="toggle"
-          onClick={() => (loading ? cancel() : onBackToHunter())}
+          onClick={() => (loading ? loader.cancel() : onBackToHunter())}
         >
           {loading ? '← Cancel' : '← Hunter'}
         </button>
@@ -284,7 +181,7 @@ export function SurvivalSelectorPanel({
               } as CSSProperties}
               onClick={() => onSelectWave(wave)}
               onDoubleClick={() => {
-                if (!loading) setLoading(true);
+                if (!loading) loader.start();
               }}
             >
               <span className="sv-ladder-wave">{pad2(wave)}</span>
@@ -316,13 +213,13 @@ export function SurvivalSelectorPanel({
             aria-valuemax={canEnter ? undefined : 100}
             aria-label={canEnter ? 'Enter the arena' : 'Preparing the arena'}
             disabled={!canEnter}
-            onClick={enter}
+            onClick={loader.enter}
           >
             <span className="sv-pill-fill" aria-hidden="true" />
             <span className="sv-pill-label">{survivalMeterLabel(canEnter)}</span>
           </button>
         ) : (
-          <button type="button" className="sv-pill" data-sfx="custom" onClick={() => setLoading(true)}>
+          <button type="button" className="sv-pill" data-sfx="custom" onClick={loader.start}>
             Enter at Wave {pad2(startWave)} →
           </button>
         )}

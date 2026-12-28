@@ -76,6 +76,22 @@ export function menuScreenAccent(args: {
 }
 
 /**
+ * Whether a mode panel owns the act of starting the run.
+ *
+ * Story's chapter grid has no meter, so the menu's own CTA starts it. Survival's
+ * arena ladder and Boss Rush's gauntlet rail both *become* their loading screen,
+ * so the panel's pill is the start control and the menu's has to step aside —
+ * two start buttons on one screen, or an Enter key that skips the decode, would
+ * break the promise the meter makes.
+ */
+export function menuPanelOwnsEntry(args: {
+  mode: GameMode;
+  selectingStage: boolean;
+}): boolean {
+  return args.selectingStage && (args.mode === 'survival' || args.mode === 'bossRush');
+}
+
+/**
  * Whose figure the menu's stage carries.
  *
  * The hunter stands in that column in every mode and every state — except while

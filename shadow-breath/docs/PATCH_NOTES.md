@@ -76,6 +76,31 @@ it for both sides, and the hero canvas draw loop re-attaches when the figure com
 back — otherwise returning from the rail would have brought the hunter back blank,
 the loop still animating a node that is no longer on screen.
 
+### Boss Rush enters the way Survival does
+
+Two modes, two different entrances: Survival's arena ladder had become its own
+loading screen (press the pill, the pill turns into the meter, the arena opens when
+the art is decoded), while Boss Rush still handed you to a full-screen entrance card
+on the other side. Same game, same act, two different feelings — and Boss Rush's
+version asked you to wait twice.
+
+Both now go through one loader (`entryLoader`). The rail's pill is the start control
+*and* the meter, the line under it names the file the asset library is actually
+decoding, the gate opens only when that boss's art has decoded **and** the panel has
+been readable for 1.8 s, and there is the same 650 ms hand-off beat, the same 30 s
+ceiling so a cold cache can never strand you, and the same Escape-to-cancel (the
+back link turns into `← Cancel` while it runs).
+
+Because the panel holds the decode, Boss Rush no longer arrives behind an entrance
+card: `entryArrivesDecoded` marks the two modes that preload their own entry, and
+`BattleScreen` starts them unpaused, straight into the boss intro. Story is
+unchanged — its chapter grid has no meter, so the menu's own CTA still starts it,
+and the between-chapter card still decodes the next chapter.
+
+One start control per screen still holds: while either panel is open the menu's CTA
+steps aside (`menuPanelOwnsEntry`), and so does the Enter shortcut — which used to
+skip the ladder's decode entirely.
+
 ### Fixed: first load fought with the download, and lost the art
 
 Lifting Home early exposed a real ordering bug. `startBackgroundPreload()` fires its

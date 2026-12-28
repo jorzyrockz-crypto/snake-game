@@ -3,7 +3,13 @@ import { STORY_CHAPTERS } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import { bossRushEntryTheme, bossRushHeaderLine, bossRushNodeAccent } from '../game/bossRushTheme';
 import { BossPortrait } from './StageSelectorPanel';
-import { BossPreviewCanvas } from './StageLoadingScreen';
+import { BossPreviewCanvas, stageDecodeEntries } from './StageLoadingScreen';
+import {
+  entryDecoderLine,
+  entryMeterLabel,
+  useEntryLoader,
+  type EntryCopy,
+} from './entryLoader';
 
 interface BossRushSelectorPanelProps {
   difficulty: DifficultyId;
@@ -18,6 +24,18 @@ interface BossRushSelectorPanelProps {
 }
 
 const BOSSES = Array.from({ length: STORY_CHAPTERS }, (_, i) => i + 1);
+
+/**
+ * Boss Rush enters the same way Survival does — the panel is the loading screen
+ * and the pill is both the start control and the meter — so the mechanism is
+ * shared (`entryLoader`) and only the words are the mode's own.
+ */
+const BOSS_RUSH_COPY: EntryCopy = {
+  preparing: 'Preparing the gauntlet',
+  loading: 'Loading Boss Rush…',
+  readyWord: 'Boss',
+  idleText: 'Reading boss files…',
+};
 /** The heal between fights, straight from simulation (`maxHp * 0.45`). */
 const BETWEEN_FIGHT_HEAL = 0.45;
 
@@ -42,17 +60,44 @@ export function BossRushSelectorPanel({
   // One source for the whole panel: who you enter on, where, and what is left.
   const entry = bossRushEntryTheme(selectedBoss);
   const bossIndex = entry.bossIndex;
+  // This boss's real entry cost, decoded the way the fight will need it.
+  const entries = stageDecodeEntries(bossIndex, 'bossRush');
+  const loader = useEntryLoader({
+    assets,
+    entries,
+    onEnter: () => onStartBoss(bossIndex),
+  });
+  const { loading, canEnter, progress } = loader;
+  const readout = entryDecoderLine({
+    canEnter,
+    revealed: loader.revealed,
+    total: loader.total,
+    file: loader.file,
+    activeFile: loader.activeFile,
+    readyWord: BOSS_RUSH_COPY.readyWord,
+    idleText: BOSS_RUSH_COPY.idleText,
+  });
 
   return (
-    <div className="stage-selector-panel spotlight-dossier-stage br-rail-panel" role="region" aria-label="Boss Rush boss selector">
+    <div
+      className={`stage-selector-panel spotlight-dossier-stage br-rail-panel${loading ? ' is-loading' : ''}`}
+      role="region"
+      aria-label="Boss Rush boss selector"
+      style={{ '--entry-fill': `${progress}%` } as React.CSSProperties}
+    >
       <div className="stage-selector-kicker-row">
         {/* Difficulty lives here now: the cards carry each boss's own accent
             instead of the difficulty colour, so this line has to say it. */}
         <div className="spotlight-kicker stage-kicker">
           Boss Rush · {diffCfg.label}
         </div>
-        <button type="button" className="stage-back-link" data-sfx="toggle" onClick={onBackToHunter}>
-          ← Hunter
+        <button
+          type="button"
+          className="stage-back-link"
+          data-sfx="toggle"
+          onClick={() => (loading ? loader.cancel() : onBackToHunter())}
+        >
+          {loading ? '← Cancel' : '← Hunter'}
         </button>
       </div>
 
@@ -61,7 +106,8 @@ export function BossRushSelectorPanel({
         <div className="stage-hero-subtitle">{bossRushHeaderLine(entry)}</div>
       </div>
 
-      <div className="br-rail" role="listbox" aria-label="Gauntlet entry point">
+      {/* Visible but inert while loading, so the choice stays legible. */}
+      <div className="br-rail" role="listbox" aria-label="Gauntlet entry point" aria-busy={loading}>
         {BOSSES.map((index) => {
           const node = bossRushEntryTheme(index);
           const isSelected = index === bossIndex;
@@ -72,6 +118,7 @@ export function BossRushSelectorPanel({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
+                disabled={loading}
                 data-boss={index}
                 data-sfx="toggle"
                 title={`Boss ${node.roman} — ${node.bossName}, ${node.bossTitle}`}
@@ -80,7 +127,9 @@ export function BossRushSelectorPanel({
                 // bosses and the selected card matches the screen behind it.
                 style={{ '--node-accent': bossRushNodeAccent(index) } as React.CSSProperties}
                 onClick={() => onSelectBoss(index)}
-                onDoubleClick={() => onStartBoss(index)}
+                onDoubleClick={() => {
+                  if (!loading) loader.start();
+                }}
               >
                 <span className="br-node-roman">{node.roman}</span>
                 <span className="br-node-portrait">
@@ -101,11 +150,34 @@ export function BossRushSelectorPanel({
         })}
       </div>
 
-      {/* Same rule as Survival: the menu CTA (`Begin at Boss IV →`) starts the
-          run. One start control per screen. */}
+      {/* Same rule as Survival, and now the same mechanics: the pill is the one
+          start control on the screen, and pressing it turns the pill into the
+          meter. The menu's CTA steps aside while this panel is open. */}
       <div className="br-cta-row">
-        <span className="br-cta-note">
-          Double-click a boss to start · {bestTime > 0 ? `Best ${formatTime(bestTime)} full clear` : 'Never cleared'} · entry runs never set records
+        {loading ? (
+          <button
+            type="button"
+            className={`sv-pill is-meter${canEnter ? ' is-ready' : ''}`}
+            role={canEnter ? undefined : 'progressbar'}
+            aria-valuenow={canEnter ? undefined : progress}
+            aria-valuemin={canEnter ? undefined : 0}
+            aria-valuemax={canEnter ? undefined : 100}
+            aria-label={canEnter ? `Enter at Boss ${entry.roman}` : 'Preparing the gauntlet'}
+            disabled={!canEnter}
+            onClick={loader.enter}
+          >
+            <span className="sv-pill-fill" aria-hidden="true" />
+            <span className="sv-pill-label">{entryMeterLabel(canEnter, BOSS_RUSH_COPY)}</span>
+          </button>
+        ) : (
+          <button type="button" className="sv-pill" data-sfx="custom" onClick={loader.start}>
+            Enter at Boss {entry.roman} →
+          </button>
+        )}
+        <span className={`br-cta-note${loading ? ' br-cta-readout' : ''}`} aria-live="polite">
+          {loading
+            ? readout
+            : `Double-click a boss to start · ${bestTime > 0 ? `Best ${formatTime(bestTime)} full clear` : 'Never cleared'} · entry runs never set records`}
         </span>
       </div>
     </div>

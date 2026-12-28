@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9384ca1",
+    "version": "#5675c8f",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Boss figure: content-sized box so the…",
+    "title": "Boss Rush selection: the hunter steps out…",
     "highlights": [
+      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating",
       "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale",
       "Boss Rush selection: the entry boss stands where the hunter's figure was",
-      "First load: foreground art outranks the background waves, and a run retries its own art on the first frame",
-      "Boot: restore the per-file checklist with visible failures and retries; lift Home after stage 1 instead of all 110 MB"
+      "First load: foreground art outranks the background waves, and a run retries its own art on the first frame"
     ]
   },
   {

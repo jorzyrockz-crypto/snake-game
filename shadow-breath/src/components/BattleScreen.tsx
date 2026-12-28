@@ -102,6 +102,16 @@ function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: Difficul
   return hudForState(createGameState(char, mode, difficulty, true, initialChapter));
 }
 
+/**
+ * The modes that enter the game through their own menu panel — Survival's arena
+ * ladder and Boss Rush's gauntlet rail — hold that entry's decode before the run
+ * starts. They must therefore not then sit behind the entrance card, and must not
+ * start paused: the arena is already ready to play.
+ */
+export function entryArrivesDecoded(mode: GameMode): boolean {
+  return mode === 'survival' || mode === 'bossRush';
+}
+
 export function BattleScreen({
   char,
   mode,
@@ -162,7 +172,9 @@ export function BattleScreen({
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
-  const [pendingStage, setPendingStage] = useState<number | null>(mode === 'survival' ? null : initialChapter);
+  const [pendingStage, setPendingStage] = useState<number | null>(
+    entryArrivesDecoded(mode) ? null : initialChapter,
+  );
   // The loading hold pauses the sim internally (runtime.setPaused) — that is
   // NOT a user pause. The pause overlay sits at z-index 65, above the loading
   // card's 60, so raw `paused` must never drive user-facing pause UI while
@@ -470,12 +482,13 @@ export function BattleScreen({
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
     recordedChapterRef.current = 0;
-    pendingRef.current = mode !== 'survival';
-    setPendingStage(mode === 'survival' ? null : initialChapter);
-    // Survival arrives already loaded: the menu's arena ladder held the decode,
-    // so there is no loading card to sit behind and nothing to pause for. Pausing
-    // here raised the pause overlay over an arena that was ready to play.
-    runtimeRef.current?.setPaused(mode !== 'survival');
+    const preloaded = entryArrivesDecoded(mode);
+    pendingRef.current = !preloaded;
+    setPendingStage(preloaded ? null : initialChapter);
+    // Survival and Boss Rush arrive already loaded: their menu panel held the
+    // decode, so there is no loading card to sit behind and nothing to pause for.
+    // Pausing here raised the pause overlay over an arena that was ready to play.
+    runtimeRef.current?.setPaused(!preloaded);
     setUnlockedDifficulty(null);
     setUnlockOverlayVisible(false);
     setUnlockOverlayDismissed(false);
