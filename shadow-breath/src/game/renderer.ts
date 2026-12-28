@@ -1682,13 +1682,21 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       x: cx + Math.cos(angle) * radius * 1.12 * bulge,
       y: cy + Math.sin(angle) * radius * 0.82 * bulge,
     });
-    const strokeChain = (width: number, color: string, alpha: number) => {
+    // Blue and yellow live in the same chain: each link picks its own colour, and
+    // the mix leans gold as the aura fills, so the chain reads electric rather
+    // than tinted.
+    const goldChance = 0.28 + 0.42 * intensity;
+    const goldLink = '#f6d58a';
+    const cyanLink = '#67e8f9';
+    const linkColor = (link: number) => (hash(crackle + link * 3.7) < goldChance ? goldLink : cyanLink);
+    const strokeChain = (width: number, alpha: number) => {
       ctx.globalAlpha = alpha * flicker;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
       ctx.lineWidth = width;
       ctx.lineCap = 'round';
       for (let link = 0; link < links; link += 1) {
+        const color = linkColor(link);
+        ctx.strokeStyle = color;
+        ctx.shadowColor = color;
         // gap between links: that is what makes it read as a chain, not a loop
         const a0 = (link / links) * Math.PI * 2 + 0.07;
         const a1 = ((link + 1) / links) * Math.PI * 2 - 0.07;
@@ -1714,31 +1722,36 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
           ctx.stroke();
         }
       }
-      // bright nodes where each link begins - the chain's links, lit up
+      // lit nodes at every joint, in the link's own colour with a white core
       for (let link = 0; link < links; link += 1) {
         const point = linkPoint((link / links) * Math.PI * 2 + 0.07, 1);
+        ctx.fillStyle = linkColor(link);
         ctx.beginPath();
-        ctx.arc(point.x, point.y, width * 0.9, 0, Math.PI * 2);
+        ctx.arc(point.x, point.y, width * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, width * 0.34, 0, Math.PI * 2);
         ctx.fill();
       }
     };
-    ctx.shadowColor = sparkColor;
-    ctx.shadowBlur = 16;
-    // two passes: a soft under-glow and a hard bright core
-    strokeChain(3.4 + 1.6 * intensity, sparkColor, 0.3 + 0.25 * intensity);
-    ctx.shadowBlur = 10;
-    strokeChain(1.4, sparkRim, 0.65 + 0.3 * intensity);
+    ctx.shadowBlur = 12;
+    // two passes: a soft under-glow and a hard bright core, both thinner than the
+    // hoop they replaced
+    strokeChain(2.1 + 0.8 * intensity, 0.26 + 0.2 * intensity);
+    ctx.shadowBlur = 8;
+    strokeChain(0.9, 0.62 + 0.3 * intensity);
     const sparkCount = stacks * 2;
     ctx.shadowColor = sparkColor;
     for (let spark = 0; spark < sparkCount; spark += 1) {
       const angle = state.elapsed * (2.2 + intensity * 1.8) + spark * 2.399963;
       const sx = cx + Math.cos(angle) * radius * 1.12;
       const sy = cy + Math.sin(angle) * radius * 0.82;
-      const core = 2.6 + 2.2 * intensity;
+      const core = 2.0 + 1.7 * intensity;
       // comet trail behind the orbit
       ctx.globalAlpha = (0.3 + 0.35 * intensity) * flicker;
       ctx.strokeStyle = sparkColor;
-      ctx.lineWidth = 2 + 1.5 * intensity;
+      ctx.lineWidth = 1.4 + 1.2 * intensity;
       ctx.beginPath();
       for (let tail = 1; tail <= 3; tail += 1) {
         const back = angle - tail * 0.16;
@@ -1747,7 +1760,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ctx.stroke();
       // rim + white-hot core
       ctx.globalAlpha = (0.75 + 0.25 * intensity) * flicker;
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 10;
       ctx.fillStyle = sparkColor;
       ctx.beginPath();
       ctx.arc(sx, sy, core, 0, Math.PI * 2);

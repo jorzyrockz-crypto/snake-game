@@ -230,6 +230,9 @@ nothing. Now:
 - the orbit itself is a **chain of lightning**: 14 discrete jagged links with gaps
   between them, a fork sparking outward off every third link, and lit nodes at each
   joint. The crackle clock re-rolls 14x a second, so it never settles into a circle
+- the chain **mixes blue and yellow per link** (28% gold at one stack, 70% at six)
+  and is drawn thin: 0.9px bright pass over a 2.1-2.9px under-glow, nodes at 0.75x
+  that width with a white core
 - a block sets `guardFlash` (0.26s): a hard cyan ring expands off Zeko with a body
   glow, the spark spray at the point of death goes 14 → 26 particles plus a second
   burst on Zeko, and shake goes 4 → 6/9
