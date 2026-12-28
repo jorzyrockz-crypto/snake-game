@@ -109,6 +109,7 @@ import { clamp, randomBetween } from './random';
 import type {
   BossAttackState,
   BossHazard,
+  BossHazardKind,
   BossId,
   CharacterId,
   DojoHeroDifficulty,
@@ -144,6 +145,7 @@ function freshRunStats(): RunStats {
     damageDealt: 0,
     damageTaken: 0,
     maxCombo: 0,
+    barrageParries: 0,
     demonsSlain: 0,
     bossesSlain: 0,
     skillsCast: 0,
@@ -1079,21 +1081,96 @@ export function consumeSpiritThreads(enemy: EnemyStateData): number {
   return stacks;
 }
 
-const STATIC_CAP = 5;
-const STATIC_DURATION = 6;
+export const STATIC_CAP = 5;
+/** A stack has to survive a whole combo: build five, then land a heavy. At 6s
+ *  the window closed mid-setup on anything but a single target, so stacks were
+ *  being spent on the way to a detonation that never came. */
+export const STATIC_DURATION = 9;
+/** Skills and Chain Sparks jump to nearby demons: the charge spreads instead of
+ *  evaporating when the demon he opened on dies before the payoff. */
+export const STATIC_SPLASH_RADIUS = 110;
+export const STATIC_SPLASH_TARGETS = 2;
 const MOMENTUM_CAP = 6;
-const MOMENTUM_TIMEOUT = 2.5;
+// 2.5 -> 5.0: a five-second grace, chosen by playtest. The bot holds the aura
+// 235/240s either way (it never stops swinging), so this is a feel lever and not
+// a power one - what it buys is the human gap: dash out, change lane, come back
+// and land the next hit without the orbit dying and the guard going with it.
+const MOMENTUM_TIMEOUT = 5.0;
+
+/** What one interception costs, by projectile size. Momentum tops out at 6, so
+ *  the pool buys: 6 light shots, 3 medium, 2 heavy, or 1 siege bolt. The cost is
+ *  paid in full - a shot he cannot afford is not half-blocked, it lands. */
+const SPARK_GUARD_TIERS: ReadonlyArray<{ maxRadius: number; cost: number }> = [
+  { maxRadius: 13, cost: 1 },
+  { maxRadius: 26, cost: 2 },
+  { maxRadius: 40, cost: 3 },
+];
+/** Anything past the last tier is a siege-grade projectile: 4 of 6. */
+const SPARK_GUARD_MAX_COST = 4;
+
+export function sparkGuardCost(radius: number): number {
+  for (const tier of SPARK_GUARD_TIERS) {
+    if (radius <= tier.maxRadius) return tier.cost;
+  }
+  return SPARK_GUARD_MAX_COST;
+}
+
+/**
+ * The boss attacks the sparks can swat. Every one of these is an object in the
+ * air with a radius on it - a bolt, an orb, a wisp. Terrain is deliberately NOT
+ * on this list: a fire pillar, a shockwave, a magma geyser or an obsidian ring
+ * has nothing to intercept, and letting the orbit eat those would make him
+ * immune to half a boss kit rather than rewarded for earning Momentum.
+ */
+const SPARK_GUARD_BOSS_PROJECTILES: ReadonlySet<BossHazardKind> = new Set([
+  'soulWisp',
+  'stormOrb',
+  'eclipseBolt',
+  'bloodBolt',
+]);
+
+/** Same pool, same prices as minion fire - a 48px boss bolt is 4 of 6. */
+function trySparkGuardHazard(state: GameState, hazard: BossHazard): boolean {
+  if (state.char !== 'zeko') return false;
+  if (!SPARK_GUARD_BOSS_PROJECTILES.has(hazard.kind)) return false;
+  if (hazard.damage <= 0) return false;
+  const cost = sparkGuardCost(hazard.radius);
+  if (state.player.momentum < cost) return false;
+  state.player.momentum -= cost;
+  burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 52, '#67e8f9', 16, 180);
+  state.shake = Math.max(state.shake, 8);
+  return true;
+}
 
 function staticStackCount(enemy: EnemyStateData): number {
   return enemy.staticStacks ?? 0;
 }
 
 /** Add Static without allowing a skill to exceed the five-stack cap. */
-export function applyStatic(state: GameState, enemy: EnemyStateData, stacks = 1): void {
+export function applyStatic(
+  state: GameState,
+  enemy: EnemyStateData,
+  stacks = 1,
+  /** Arcs from skills and Chain Sparks jump one stack to nearby demons. Melee
+   *  does not: it already lands on everything in the swing, and splashing off
+   *  every light hit would charge the whole pack by accident. */
+  splash = false,
+): void {
   if (state.char !== 'zeko' || enemy.dead) return;
   const current = staticStackCount(enemy);
   enemy.staticStacks = Math.min(STATIC_CAP, current + Math.max(1, stacks));
   enemy.staticTimer = STATIC_DURATION;
+  if (!splash) return;
+  let spread = 0;
+  for (const other of state.enemies) {
+    if (spread >= STATIC_SPLASH_TARGETS) break;
+    if (other.dead || other.id === enemy.id) continue;
+    if (Math.abs(other.lane - enemy.lane) > 1) continue;
+    if (Math.hypot(other.x - enemy.x, (other.lane - enemy.lane) * 85) > STATIC_SPLASH_RADIUS) continue;
+    other.staticStacks = Math.min(STATIC_CAP, (other.staticStacks ?? 0) + 1);
+    other.staticTimer = STATIC_DURATION;
+    spread += 1;
+  }
 }
 
 /** Detonate Static, stun the survivor, and arc to at most two nearby demons. */
@@ -1136,13 +1213,13 @@ function releaseChainSpark(state: GameState, excludedIds: number[] = []): void {
   const player = state.player;
   const target = state.enemies
     .filter((enemy) => !enemy.dead && !excludedIds.includes(enemy.id)
-      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 280)
+      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 340)
     .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
       - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
   if (!target) return;
   const direction = Math.sign(target.x - player.x) || player.facing;
   damageEnemy(state, target, CHARACTERS.zeko.damage * 0.55, direction, false, 4);
-  if (!target.dead) applyStatic(state, target, 1);
+  if (!target.dead) applyStatic(state, target, 1, true);
   addSkillEffect(state, 'chainSpark', target.x, target.lane, direction, 0.35, 0, true);
   floatText(state, target.x, groundY(target.lane) - 100, 'Chain Spark!', '#a5f3fc');
 }
@@ -1660,8 +1737,12 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'stormbellSpin') {
+    // He leaves the floor for the whole cast: the storm drops out of his hands
+    // from above the lane, so it lands on the pack instead of boiling around his
+    // boots. Apex ~103px, air time ~0.96s against a 0.9s spin - he touches down
+    // as the storm closes. Gravity is 900, so this is the height, not a flag.
     addSkillEffect(state, skill, player.x, player.lane, player.facing, 1);
-    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 300;
+    if (player.jump <= 0 && player.jumpVy === 0) player.jumpVy = 430;
     player.inv = 0.25;
     burst(state, player.x, groundY(player.lane) - 60, '#f6d58a', 20, 180);
     floatText(state, player.x, groundY(player.lane) - 155, 'Stormbell Spin · evasion', '#a5f3fc');
@@ -2028,11 +2109,14 @@ function updateSkills(state: GameState, dt: number): void {
             effect.momentumGranted = true;
             gainSkillMomentum(state);
           }
-          if (!enemy.dead) applyStatic(state, enemy, 2);
+          if (!enemy.dead) applyStatic(state, enemy, 2, true);
           if (hadStatic && !effect.hit) {
             effect.hit = true;
+            // Silent on purpose. Dashing into an already-charged demon every
+            // 1.5s fired this line every 1.5s, so the feed was nothing but
+            // "cooldown refund" - noise louder than the 0.6s it refunds. The
+            // HUD cooldown sweep already shows the dash coming back early.
             player.voltDashCd *= 0.7;
-            floatText(state, enemy.x, groundY(enemy.lane) - 110, 'Volt Dash · 30% cooldown refund', '#a5f3fc');
           }
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#67e8f9', 10, 140);
         }
@@ -2065,8 +2149,9 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.22;
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
-            if (distance < 165) {
+            // Lane-bound on purpose: the storm lands in his lane, the same band
+            // the renderer draws. The old 165px circle quietly reached ±1.9 lanes.
+            if (Math.abs(enemy.lane - effect.lane) <= 0.5 && Math.abs(enemy.x - effect.x) <= 165) {
               const direction = Math.sign(enemy.x - effect.x) || effect.facing;
               damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
               if (!effect.momentumGranted) {
@@ -2074,7 +2159,7 @@ function updateSkills(state: GameState, dt: number): void {
                 gainSkillMomentum(state);
               }
               if (!enemy.dead) {
-                applyStatic(state, enemy, 1);
+                applyStatic(state, enemy, 1, true);
                 if (enemy.kind !== 'boss' && enemy.kind !== 'armored') {
                   enemy.x = clamp(enemy.x + direction * 24, 50, GAME_WIDTH - 50);
                 }
@@ -2358,6 +2443,20 @@ function updateSkills(state: GameState, dt: number): void {
     } else if (effect.kind === 'cracklingBarrage') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
+      // The arcs are live lightning: a ranged shot flying through one is burned
+      // out of the air. This is the proactive answer to shooters - 190px of
+      // reach and a 0.62s window, paid for with the 7s cooldown rather than with
+      // Momentum, so it and the spark guard answer different questions.
+      const shots = state.enemyProjectiles;
+      if (shots && shots.length > 0) {
+        state.enemyProjectiles = shots.filter((shot) => {
+          if (Math.abs(shot.lane - effect.lane) > 0.6) return true;
+          if (Math.abs(shot.x - effect.x) > 70) return true;
+          state.stats.barrageParries += 1;
+          burst(state, shot.x, groundY(shot.lane) - 52, '#a5f3fc', 8, 120);
+          return false;
+        });
+      }
       effect.pulse -= dt;
       if (effect.pulse <= 0 && effect.hits.length < 4) {
         // Each arc stays on its own side of Zeko: it only chains to demons
@@ -2373,13 +2472,18 @@ function updateSkills(state: GameState, dt: number): void {
         if (target) {
           const direction = Math.sign(target.x - effect.x) || effect.facing;
           effect.hits.push(target.id);
-          damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, 8);
+          // The barrage shoves what it touches: a small push per arc, so a chain
+          // walks the pack back a step (4 arcs = ~48px) without being a launcher.
+          // Bosses and armored demons plant their feet - 3px is a shrug, not a
+          // shove, and they never get walked across the arena by a 7s skill.
+          const shove = target.kind === 'boss' || target.kind === 'armored' ? 3 : 12;
+          damageEnemy(state, target, ZEKO_SKILLS.cracklingBarrage.damage, direction, false, shove);
           if (!effect.momentumGranted) {
             effect.momentumGranted = true;
             gainSkillMomentum(state);
           }
           if (!target.dead) {
-            applyStatic(state, target, 1);
+            applyStatic(state, target, 1, true);
             target.slow = Math.max(target.slow, 2.5);
           }
           effect.x = target.x;
@@ -3059,7 +3163,13 @@ function triggerSeismicCounter(state: GameState): void {
 export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
   if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
-  if (player.inv > 0 || (!ignoreJump && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
+  // The 65px jump-immunity rule is for people hopping a ground attack. Stormbell
+  // Spin throws Zeko higher than that on purpose (he is the storm's source), so
+  // the cast is exempt or the flourish would hand out ~0.6s of free immunity
+  // every 5.5s. Measured: without this line his health left at 240s went 58% -> 93%.
+  const spinning = state.char === 'zeko'
+    && state.effects.some((effect) => effect.kind === 'stormbellSpin' && !effect.hostile);
+  if (player.inv > 0 || (!ignoreJump && !spinning && player.jump > 65) || state.over || state.paused || state.stageCleared) return;
   // Theo's Seismic Counter brace: a blocked hit is negated and answered with a slam.
   if (state.char === 'theo' && player.guardTimer > 0) {
     triggerSeismicCounter(state);
@@ -6096,6 +6206,28 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
     const hitX = Math.abs(player.x - p.x) < p.radius + 18;
     if (sameLane && hitX && player.jump <= 45) {
       if (player.inv <= 0) {
+        // Zeko's orbiting sparks swat ranged shots out of the air. It is paid
+        // for with Momentum - the bigger the bolt, the more of the orbit it
+        // eats - so the guard comes out of the same charge that makes him fast:
+        // hit things to earn the shield, spend the shield to keep hitting. The
+        // decay timer is deliberately NOT refreshed, so blocking can't sustain
+        // the aura.
+        if (state.char === 'zeko' && player.momentum > 0) {
+          const guardCost = sparkGuardCost(p.radius);
+          if (player.momentum >= guardCost) {
+            player.momentum -= guardCost;
+            // The block has to be legible mid-fight: a bright ring on Zeko, a
+            // hard spark spray where the shot died, and a real shake. No float
+            // text - repeated per-hit messages were rejected before.
+            player.guardFlash = Math.max(player.guardFlash ?? 0, 0.26);
+            burst(state, p.x, groundY(p.lane) - 60, '#e0fbff', 26, 220);
+            burst(state, player.x, groundY(player.lane) - 62, '#67e8f9', 12, 150);
+            state.shake = Math.max(state.shake, guardCost >= 2 ? 9 : 6);
+            // No hitStop: six blocks in a row would freeze the game six times.
+            continue;
+          }
+          // Too big to shrug off with what is left in the orbit: it lands.
+        }
         hurtPlayer(state, p.damage);
         burst(state, p.x, groundY(p.lane) - 46, p.color, 12, 130);
         continue;
@@ -6126,8 +6258,11 @@ function updateBossHazards(state: GameState, dt: number): void {
         hazard.lane = clamp(hazard.lane + (hazard.vlane ?? 0) * dt, 0, 2);
         if (!hazard.hit && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.62) {
           hazard.hit = true;
-          damagePlayerFromBoss(state, hazard.damage);
-          burst(state, hazard.x, groundY(hazard.lane) - 52, '#7dd3fc', 12, 150);
+          const guarded = trySparkGuardHazard(state, hazard); // spark burst replaces the wisp burst
+          if (!guarded) {
+            damagePlayerFromBoss(state, hazard.damage);
+            burst(state, hazard.x, groundY(hazard.lane) - 52, '#7dd3fc', 12, 150);
+          }
           hazard.time = hazard.delay + hazard.duration; // spent on impact
         }
       }
@@ -6177,7 +6312,9 @@ function updateBossHazards(state: GameState, dt: number): void {
     if (!hazard.hit && hazard.damage > 0 && hazard.time >= hazard.delay) {
       hazard.hit = true;
       if (bossHazardHitsPlayer(state, hazard)) {
-        damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
+        if (!trySparkGuardHazard(state, hazard)) {
+          damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
+        }
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
         || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
@@ -6889,6 +7026,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
   }
   player.laneCd = Math.max(0, player.laneCd - dt);
+  player.guardFlash = Math.max(0, (player.guardFlash ?? 0) - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
     if (player.momentumTimer <= 0 && player.momentum > 0) {

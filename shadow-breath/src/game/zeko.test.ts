@@ -108,7 +108,10 @@ describe('Zeko roster and Spark Tempo', () => {
     }
     expect(state.player.momentum).toBe(6);
     expect(enemy.staticStacks).toBe(5);
+    // 5s grace: 3s of swinging at nothing no longer kills the aura, 5.5s does.
     step(state, 3);
+    expect(state.player.momentum).toBe(6);
+    step(state, 2.6);
     expect(state.player.momentum).toBe(0);
   });
 
@@ -119,9 +122,47 @@ describe('Zeko roster and Spark Tempo', () => {
     state.player.momentum = 5;
     state.player.basicAttackCount = 2;
     basicHit(state, 1, 'light');
-    expect(source.staticStacks).toBe(1);
+    // Melee charged the source; the spark arced to the other demon and its own
+    // splash arced one stack back - so the source ends on 2, not 1.
+    expect(source.staticStacks).toBe(2);
     expect(other.staticStacks).toBe(1);
     expect(state.effects.some((effect) => effect.kind === 'chainSpark' && effect.x === other.x)).toBe(true);
+  });
+
+  it('keeps a stack alive long enough to finish the combo', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    applyStatic(state, enemy, 1);
+    step(state, 8.4);
+    // A 6s window closed mid-setup; the whole point of 9s is that the heavy
+    // that cashes the stack is still reachable.
+    expect(enemy.staticStacks).toBe(1);
+    step(state, 1.2);
+    expect(enemy.staticStacks).toBe(0);
+  });
+
+  it('arcs a stack to neighbours from skills, but never from melee', () => {
+    const dashState = setup();
+    // Target in Zeko's lane, neighbour one lane over and close in x: the dash
+    // only strikes the target, so anything the neighbour gains came from the arc.
+    const target = addEnemy(dashState, 1000, 420, 1);
+    const beside = addEnemy(dashState, 1000, 470, 2);
+    dashState.player.lane = 1;
+    expect(startSkill(dashState, 'voltDash')).toBe(true);
+    step(dashState, 0.8);
+    expect(target.staticStacks).toBe(2);
+    expect(beside.staticStacks).toBe(1);
+
+    const meleeState = setup();
+    // Both inside his swing reach, 50px apart: if melee splashed they would
+    // charge each other.
+    const hitOne = addEnemy(meleeState, 1000, 380);
+    const nextTo = addEnemy(meleeState, 1000, 430);
+    basicHit(meleeState, 1, 'light');
+    expect(hitOne.staticStacks).toBe(1);
+    // Melee already lands on everything in the swing; splashing off it would
+    // charge the whole pack by accident.
+    expect(nextTo.staticStacks ?? 0).toBe(0);
   });
 
   it('uses Momentum to increase basic attack speed', () => {
@@ -145,6 +186,9 @@ describe('Zeko lightning skill kit', () => {
     expect(enemy.staticStacks).toBe(3);
     expect(skillCooldown(state, 'voltDash')).toBeLessThan(ZEKO_SKILLS.voltDash.cooldown * 0.7);
     expect(state.player.x).toBeGreaterThan(300);
+    // The refund is a cooldown change, not an announcement: dashing into a
+    // charged demon every 1.5s used to fill the float feed with the same line.
+    expect(state.texts.some((text) => /refund/i.test(text.text))).toBe(false);
   });
 
   it('spins for repeated AoE hits, pushes light enemies, and grants evasion', () => {
@@ -425,5 +469,73 @@ describe('skill input buffering (mid-swing presses)', () => {
     step(state, 0.05);
     expect(state.player.queuedUlt).toBe(false);
     expect(state.stats.ultimatesCast).toBe(0);
+  });
+
+  it('Stormbell Spin lifts him clear off the floor for the whole cast', () => {
+    const state = setup();
+    expect(startSkill(state, 'stormbellSpin')).toBe(true);
+    let peak = 0;
+    let airtime = 0;
+    for (let i = 0; i < 90; i += 1) {
+      updateGame(state, 1 / 60, idleInput);
+      peak = Math.max(peak, state.player.jump);
+      if (state.player.jump > 0) airtime += 1 / 60;
+    }
+    // He is the storm's source now: the drop has to fall on the pack from
+    // above the lane, not boil around his boots.
+    expect(peak).toBeGreaterThan(90);
+    // Airborne for the 0.9s spin, landing as it closes.
+    expect(airtime).toBeGreaterThan(0.85);
+  });
+
+  it('Stormbell Spin only strikes the lane he is standing in', () => {
+    const state = setup();
+    const sameLane = addEnemy(state, 1000, 420, 1); // 120px away, his lane
+    const nextLane = addEnemy(state, 1000, 420, 2); // same distance, one lane over
+    startSkill(state, 'stormbellSpin');
+    for (let i = 0; i < 20; i += 1) updateGame(state, 1 / 60, idleInput);
+    expect(sameLane.hp).toBeLessThan(1000);
+    expect(nextLane.hp).toBe(1000); // art and rule agree: the storm is in his lane
+  });
+
+  it('Crackling Barrage shoves what it arcs into, and plants bosses', () => {
+    const state = setup();
+    const demon = addEnemy(state, 1000, 460, 1);
+    startSkill(state, 'cracklingBarrage');
+    for (let i = 0; i < 30; i += 1) updateGame(state, 1 / 60, idleInput);
+    const shoved = demon.x - 460;
+    // 12px per arc that reaches it, so one or both forward arcs - never a launch.
+    expect(shoved).toBeGreaterThanOrEqual(12);
+    expect(shoved % 12).toBe(0);
+
+    const bossState = setup();
+    const armored = addEnemy(bossState, 1000, 460, 1);
+    armored.kind = 'armored';
+    startSkill(bossState, 'cracklingBarrage');
+    for (let i = 0; i < 30; i += 1) updateGame(bossState, 1 / 60, idleInput);
+    const nudged = armored.x - 460;
+    // 3px a hit: a shrug. A boss never gets walked across the arena by a 7s skill.
+    expect(nudged % 3).toBe(0);
+    expect(nudged).toBeLessThan(shoved);
+  });
+
+  it('Crackling Barrage burns ranged shots out of the air', () => {
+    const state = setup();
+    // Parked in the air, 120px out: only the arcs can reach it, so an empty list
+    // proves the barrage ate it rather than the spark guard at contact range.
+    const list = state.enemyProjectiles ?? (state.enemyProjectiles = []);
+    list.push({
+      id: 1, x: 420, lane: 1, vx: 0, damage: 12, radius: 11,
+      color: '#38bdf8', coreColor: '#fef3c7', style: 'talisman',
+      life: 2.2, maxLife: 2.2, minionId: 'shrineAcolyte',
+    });
+    updateGame(state, 1 / 60, idleInput);
+    expect(state.enemyProjectiles ?? []).toHaveLength(1); // untouched without the skill
+
+    expect(state.stats.barrageParries).toBe(0);
+    startSkill(state, 'cracklingBarrage');
+    for (let i = 0; i < 40; i += 1) updateGame(state, 1 / 60, idleInput);
+    expect(state.enemyProjectiles ?? []).toHaveLength(0);
+    expect(state.stats.barrageParries).toBe(1);
   });
 });

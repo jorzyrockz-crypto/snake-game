@@ -447,6 +447,9 @@ export interface PlayerState {
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
+  /** Seconds left on the spark-guard flash: a projectile was just burned out of
+   *  the air, drawn as a ring so the block is visible in a busy fight. */
+  guardFlash?: number;
   basicAttackCount: number;
   inv: number;
   laneCd: number;
@@ -594,6 +597,8 @@ export interface RunStats {
   damageTaken: number;
   /** Highest number of hits landed within one 2.2s combo window. */
   maxCombo: number;
+  /** Ranged shots Zeko's Crackling Barrage arcs burned out of the air. */
+  barrageParries: number;
   /** Regular demon kills this stage (bosses excluded). */
   demonsSlain: number;
   /** Boss kills this stage. */

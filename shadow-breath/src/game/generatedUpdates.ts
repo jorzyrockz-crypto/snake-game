@@ -4,15 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b258812",
+    "version": "#53b1fd6",
+    "date": "Dec 28, 2026",
+    "tag": "NEW",
+    "title": "Momentum aura back to a clean orbit; the…",
+    "highlights": [
+      "Momentum aura back to a clean orbit; the orbs carry it",
+      "Momentum chain: blue and yellow mixed per link, and thinner",
+      "Momentum aura reads as chains of lightning, not a drawn circle",
+      "Momentum grace 2.5s -> 5.0s"
+    ]
+  },
+  {
+    "version": "#200dfc3",
     "date": "Dec 27, 2026",
     "tag": "COMBAT",
-    "title": "Ren state sheet: sixth hero, one left",
+    "title": "Yuki state sheet: the roster is complete,…",
     "highlights": [
+      "Yuki state sheet: the roster is complete, all seven heroes",
       "Ren state sheet: sixth hero, one left",
       "Zeko state sheet: fifth hero, and the critical-idle row earns its keep",
-      "Theo state sheet: fourth hero, brace still wins",
-      "Vexa state sheet: third hero through the same two-minute path"
+      "Theo state sheet: fourth hero, brace still wins"
     ]
   },
   {
@@ -25,18 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
       "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
       "Update Lumi sprite to supplied v2 fairy-archer sheet"
-    ]
-  },
-  {
-    "version": "#dd15c1e",
-    "date": "Dec 25, 2026",
-    "tag": "UI",
-    "title": "Wire Theo's skills to keyboard, touch, and HUD",
-    "highlights": [
-      "Wire Theo's skills to keyboard, touch, and HUD",
-      "Cache-bust fixed atlases: rename to -v2 filenames",
-      "Add hybrid mobile battle HUD",
-      "Fix grey matte boxes on Dragon-Oni, Theo, and Pebble atlases"
     ]
   }
 ];

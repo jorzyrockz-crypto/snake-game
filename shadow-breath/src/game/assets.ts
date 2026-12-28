@@ -467,6 +467,22 @@ export class AssetLibrary {
     return atlas ? this.ensureLoaded(atlas.asset) : Promise.resolve();
   }
 
+  /**
+   * Drop one hero's state sheet when its battle screen goes away. A 2048x2048
+   * atlas is ~16.8 MB of decoded RGBA, and nothing else in the run reads it —
+   * holding all seven between battles would be ~118 MB of resident art on a
+   * phone for no gain. The next battle for that hero re-fetches the ~600 KB
+   * file from the service-worker cache and decodes it again.
+   */
+  releaseHeroStateAtlas(characterId: CharacterId): void {
+    const atlas = STATE_ATLASES[characterId];
+    if (!atlas) return;
+    const img = this.loaded.get(atlas.asset);
+    if (!img) return;
+    img.src = '';
+    this.loaded.delete(atlas.asset);
+  }
+
   /** Prioritize a specific hunter's skill VFX sheets right away (e.g. on Hero Select). */
   prioritizeHeroVfx(characterId: CharacterId): void {
     const keys = HERO_VFX_KEYS[characterId] ?? [];

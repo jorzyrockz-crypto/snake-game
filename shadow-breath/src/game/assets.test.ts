@@ -188,6 +188,23 @@ describe('state sheets load on demand, never with the block', () => {
     }
   });
 
+  it('releases a hero state sheet on unmount and can load it again', async () => {
+    const library = new AssetLibrary();
+    await library.ensureHeroStateAtlas('yuki');
+    const img = library.get('yukiStates');
+    expect(img?.naturalWidth).toBe(2048);
+
+    library.releaseHeroStateAtlas('yuki');
+    expect(library.get('yukiStates')).toBeUndefined();
+    // The bitmap is dropped, not just un-indexed: src cleared so the decoder's
+    // ~16.8 MB can be collected.
+    expect(img?.getAttribute?.('src') ?? img?.src).toBe('');
+
+    // A later battle for the same hero gets it back from disk/SW cache.
+    await library.ensureHeroStateAtlas('yuki');
+    expect(library.get('yukiStates')?.naturalWidth).toBe(2048);
+  });
+
   it('loads the requested hero on demand and no-ops when no sheet is registered', async () => {
     const library = new AssetLibrary();
     expect(library.get('lumiStates')).toBeUndefined();
