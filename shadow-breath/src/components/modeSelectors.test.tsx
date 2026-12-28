@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import type { AssetLibrary } from '../game/assets';
-import { STAGE_DEFINITIONS, SURVIVAL_ARENA_NAMES, stageRewardScale } from '../game/config';
+import { BOSS_NAMES, STAGE_DEFINITIONS, SURVIVAL_ARENA_NAMES, stageRewardScale } from '../game/config';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelectorPanel } from './BossRushSelectorPanel';
 
@@ -59,19 +59,33 @@ describe('boss rush gauntlet rail', () => {
     renderToString(
       <BossRushSelectorPanel
         difficulty="normal"
-        selectedLord={lord}
+        selectedBoss={lord}
         bestTime={bestTime}
         assets={assets}
-        onSelectLord={noop}
-        onStartLord={noop}
+        onSelectBoss={noop}
+        onStartBoss={noop}
         onBackToHunter={noop}
       />,
     );
 
-  it('lists all six Demon Lords in order', () => {
+  it('lists all six bosses by name, not by the place they are fought in', () => {
     const html = render(1);
-    STAGE_DEFINITIONS.slice(0, 6).forEach((stage) => expect(has(html, stage.name)).toBe(true));
-    expect((html.match(/data-lord=/g) ?? []).length).toBe(6);
+    const names = STAGE_DEFINITIONS.slice(0, 6).map((stage) => BOSS_NAMES[stage.boss]);
+    names.forEach((name) => expect(has(html, name)).toBe(true));
+    expect(new Set(names).size).toBe(6);
+    expect((html.match(/data-boss=/g) ?? []).length).toBe(6);
+    // the chapter names must not be what the cards say
+    expect(has(html, 'Cherry Blossom Shrine')).toBe(false);
+  });
+
+  it('ranks them as bosses, not lords', () => {
+    const html = render(3);
+    expect(has(html, 'Boss III of VI')).toBe(true);
+    expect(has(html, 'Begin at Boss III')).toBe(true);
+    // The rank vocabulary is bosses. "Oni Lord" and "Warlord" stay: those are
+    // the characters' own names, not the mode counting its fights.
+    expect(has(html, 'Begin at Lord')).toBe(false);
+    expect(/Boss (I|II|III|IV|V|VI) of VI/.test(plain(html))).toBe(true);
   });
 
   it('crosses out the lords an entry skips and counts what is left', () => {
@@ -79,7 +93,7 @@ describe('boss rush gauntlet rail', () => {
     expect((html.match(/is-skipped/g) ?? []).length).toBeGreaterThan(0);
     expect(has(html, 'Skipped')).toBe(true);
     expect(has(html, '3 fights')).toBe(true);
-    expect(has(html, 'Begin at Lord IV')).toBe(true);
+    expect(has(html, 'Begin at Boss IV')).toBe(true);
     // the connector number is the real heal, not a claim about boss HP
     expect(has(html, '+45% HP')).toBe(true);
   });

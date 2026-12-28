@@ -5,6 +5,7 @@ import {
   BOSS_INTRO_DURATION,
   BOSS_INTRO_FIGHT_AT,
   BOSS_INTRO_SPECS,
+  BOSS_NAMES,
   CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   bossForStage,
@@ -225,7 +226,7 @@ export function createGameState(
               : `Wave ${startWave}`,
     bannerSub:
       mode === 'bossRush'
-        ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} Demon Lords ahead.`
+        ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} bosses ahead.`
         : mode === 'lanternDefense'
           ? 'Protect the Spirit Lantern from both flanks!'
           : mode === 'training'
@@ -840,15 +841,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     const rawFacing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
     const facing: 1 | -1 = rawFacing < 0 ? -1 : 1;
     const deathSpec = BOSS_DEATH_SPRITES[bossId];
-    const bossNames: Record<typeof bossId, string> = {
-      samurai: 'Oni Lord',
-      inferno: 'Asura',
-      dragononi: 'Dragon-Oni',
-      demongod: 'Demon God',
-      kitsune: 'Kitsune',
-      arachnid: 'Arachnid',
-      overlord: 'Demon Overlord',
-    };
+    const bossNames = BOSS_NAMES;
     // Freeze the player safely and sweep away stray minions so the boss death
     // scene plays cleanly without unfair hits or clutter.
     state.player.inv = Math.max(state.player.inv, BOSS_DEATH_DURATION + 0.6);

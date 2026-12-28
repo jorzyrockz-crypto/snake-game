@@ -2355,6 +2355,21 @@ export function stageContentFor(stage: number): StageDefinition {
   return STAGE_DEFINITIONS[index];
 }
 
+/**
+ * The Demon Lords' own names, for UI that lists the bosses rather than the
+ * places they are fought in. `stageContentFor(n).name` is a chapter (Cherry
+ * Blossom Shrine); this is who is standing in it.
+ */
+export const BOSS_NAMES: Record<BossId, string> = {
+  samurai: 'Oni Lord',
+  inferno: 'Asura',
+  dragononi: 'Dragon-Oni',
+  demongod: 'Demon God',
+  kitsune: 'Kitsune',
+  arachnid: 'Arachnid',
+  overlord: 'Overlord',
+};
+
 export function bossForStage(stage: number): BossId {
   return stageContentFor(stage).boss;
 }

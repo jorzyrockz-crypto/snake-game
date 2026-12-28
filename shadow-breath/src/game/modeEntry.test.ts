@@ -36,7 +36,7 @@ describe('boss rush now follows its own chapter', () => {
     expect(state.wave).toBe(4);
     expect(stageForState(state)).toBe(4);
     expect(state.banner).toContain(`4 / ${STORY_CHAPTERS}`);
-    expect(state.bannerSub).toContain('3 Demon Lords ahead');
+    expect(state.bannerSub).toContain('3 bosses ahead');
   });
 });
 

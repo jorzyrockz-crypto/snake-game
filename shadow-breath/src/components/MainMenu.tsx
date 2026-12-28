@@ -551,7 +551,7 @@ export function MainMenu({
     : save.mode === 'bossRush'
       ? (save.bossRushBestTime && save.bossRushBestTime > 0
         ? `Best · ${save.bossRushBestTime}s`
-        : '6 Demon Lords')
+        : '6 bosses')
       : save.mode === 'lanternDefense'
         ? (save.lanternBestWave && save.lanternBestWave > 0
           ? `Best · Wave ${save.lanternBestWave}`
@@ -745,11 +745,11 @@ export function MainMenu({
         ) : selectingStage && save.mode === 'bossRush' ? (
           <BossRushSelectorPanel
             difficulty={save.difficulty}
-            selectedLord={selectedChapter}
+            selectedBoss={selectedChapter}
             bestTime={save.bossRushBestTime}
             assets={assets}
-            onSelectLord={onSelectChapter}
-            onStartLord={(lord) => onStart(lord)}
+            onSelectBoss={onSelectChapter}
+            onStartBoss={(boss) => onStart(boss)}
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : selectingStage && save.mode === 'story' ? (
@@ -969,7 +969,7 @@ export function MainMenu({
                 : 'Select Chapter →'
               : save.mode === 'bossRush'
                 ? selectingStage
-                  ? `Begin at Lord ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
+                  ? `Begin at Boss ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
                   : 'Choose Gauntlet →'
                 : save.mode === 'lanternDefense'
                   ? 'Defend the Lantern →'
@@ -986,8 +986,8 @@ export function MainMenu({
                 : 'Six chapters · seven hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
                 ? selectingStage
-                  ? 'Click a lord to choose the entry · Esc back · Enter start'
-                  : '6 Demon Lords back-to-back · +45% HP healed between fights'
+                  ? 'Click a boss to choose the entry · Esc back · Enter start'
+                  : '6 bosses back-to-back · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'
