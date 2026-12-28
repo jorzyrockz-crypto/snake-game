@@ -54,10 +54,6 @@ export function survivalDecoderLine(args: {
   return entryDecoderLine({ ...args, readyWord: SURVIVAL_COPY.readyWord, idleText: SURVIVAL_COPY.idleText });
 }
 
-/** Kept for the order the constants are asserted in, and for callers that want
- *  the Survival wording rather than the mechanism. */
-export const SURVIVAL_ENTRY_COPY = SURVIVAL_COPY;
-
 interface SurvivalSelectorPanelProps {
   difficulty: DifficultyId;
   /** Arena the run will enter at (arena n = wave n). */
