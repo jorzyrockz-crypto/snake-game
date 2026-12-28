@@ -51,7 +51,9 @@ describe("Zeko's orbiting sparks", () => {
   it('swats a ranged shot out of the air and spends a stack doing it', () => {
     const state = stage('zeko');
     state.player.momentum = 3;
-    state.player.momentumTimer = 2.5;
+    // One second left, not a full window: if blocking refreshed the aura this
+    // would jump back to the full Momentum timeout and the guard would feed itself.
+    state.player.momentumTimer = 1;
     const hp = state.player.hp;
     volley(state);
     updateGame(state, 1 / 60, INPUT);
@@ -59,7 +61,7 @@ describe("Zeko's orbiting sparks", () => {
     expect(state.player.momentum).toBe(2);
     expect(state.enemyProjectiles ?? []).toHaveLength(0);
     // Blocking must not refresh the aura, or the guard would feed itself.
-    expect(state.player.momentumTimer).toBeLessThanOrEqual(2.5);
+    expect(state.player.momentumTimer).toBeLessThanOrEqual(1);
   });
 
   it('cannot block with no momentum, and the shot lands', () => {

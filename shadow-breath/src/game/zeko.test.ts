@@ -108,7 +108,10 @@ describe('Zeko roster and Spark Tempo', () => {
     }
     expect(state.player.momentum).toBe(6);
     expect(enemy.staticStacks).toBe(5);
+    // 5s grace: 3s of swinging at nothing no longer kills the aura, 5.5s does.
     step(state, 3);
+    expect(state.player.momentum).toBe(6);
+    step(state, 2.6);
     expect(state.player.momentum).toBe(0);
   });
 

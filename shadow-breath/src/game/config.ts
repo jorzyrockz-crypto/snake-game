@@ -840,7 +840,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
 export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   yuki: 'Swift katana slashes that chain into a rising combo and charge Shadow Art on every hit.',
   ren: 'Ember slashes that stack Ignite on demons, setting up his dragon-fire finishers.',
-  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build), and at full Momentum his orbiting sparks burn incoming shots for a stack each.',
+  zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build); it holds 5s without a hit, and at full Momentum his orbiting sparks burn incoming shots for a stack each.',
   lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster. Each hit plants a Spirit Flower (max 4); her skills harvest flowers for bonus damage. Presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
@@ -878,6 +878,7 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
       'Stormbell Spin reworked: he leaps 103px off the lane and flips, dropping the storm into his own lane (165px) instead of spinning a circle around his boots',
       'Crackling Barrage now parries — its arcs burn enemy shots out of the air, about a third of all incoming fire — and shoves demons back 12px (bosses 3px)',
       'Static marks last 9s and hold 5 stacks; a heavy on a full mark detonates for 12 a stack and stuns',
+      'Momentum grace extended — the aura (and the guard with it) now survives 5s without a hit, so dashing out and repositioning no longer drops your sparks',
       'At full Momentum his orbiting sparks burn one projectile per stack — six shots per full charge, and blocking never refreshes the decay',
       'Skill hits feed Momentum, so his speed holds up between basic attacks',
       'Momentum shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',

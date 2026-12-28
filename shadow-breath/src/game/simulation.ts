@@ -1036,7 +1036,11 @@ export const STATIC_DURATION = 9;
 export const STATIC_SPLASH_RADIUS = 110;
 export const STATIC_SPLASH_TARGETS = 2;
 const MOMENTUM_CAP = 6;
-const MOMENTUM_TIMEOUT = 2.5;
+// 2.5 -> 5.0: a five-second grace, chosen by playtest. The bot holds the aura
+// 235/240s either way (it never stops swinging), so this is a feel lever and not
+// a power one - what it buys is the human gap: dash out, change lane, come back
+// and land the next hit without the orbit dying and the guard going with it.
+const MOMENTUM_TIMEOUT = 5.0;
 
 /** What one interception costs, by projectile size. Momentum tops out at 6, so
  *  the pool buys: 6 light shots, 3 medium, 2 heavy, or 1 siege bolt. The cost is

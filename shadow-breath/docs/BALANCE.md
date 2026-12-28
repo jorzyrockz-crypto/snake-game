@@ -236,3 +236,29 @@ nothing. Now:
 
 Balance unmoved: 44.8 dps · 238.2s · 151 kills (15 seeds, 240s, human) against
 44.8 · 237.3 · 149 before.
+
+## Momentum decay 2.5s -> 5.0s
+
+Measured before the change, 240s, 20 seeds, human:
+
+| MOMENTUM_TIMEOUT | dps | survive | hp% | kills |
+| --- | --- | --- | --- | --- |
+| 2.5 | 45.3 | 238.6 s | 74 | 150 |
+| 3.0 | 45.0 | 237.7 s | 67 | 149 |
+| 3.5 | 44.7 | 236.3 s | 67 | 150 |
+| 4.0 | 44.6 | 236.9 s | 69 | 152 |
+| **5.0** | **45.0** | **236.6 s** | **76** | **151** |
+
+Flat across every option: the scripted pilot never stops swinging, so it holds the
+aura 235/240s regardless. The harness cannot price this lever — it is a feel lever.
+`scripts/momentum-probe.ts` shows what actually moves:
+
+| | 2.5s | 3.5s | 5.0s |
+| --- | --- | --- | --- |
+| aura drops per run | 4 | 2 | 2 |
+| seconds holding 1+ | 235.4 | 237.0 | 237.9 |
+| seconds at 6/6 | 192.7 | 214.4 | 214.5 |
+
+Chosen by playtest at **5.0s**: the human gap it buys is a dash out, a lane change
+and a hit coming back without the orbit dying. Blocking still does **not** refresh
+the timer, so the guard cannot feed itself.
