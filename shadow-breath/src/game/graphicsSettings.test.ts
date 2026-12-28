@@ -119,7 +119,7 @@ describe('device default migration & adaptive governor', () => {
   it('wave 2: auto-medium saves adopt the dedicated Mobile preset', () => {
     const mobile = applyGraphicsPreset('mobile');
     expect(mobile.preset).toBe('mobile');
-    expect(mobile.dprCap).toBe(2.0);
+    expect(mobile.dprCap).toBe(1.5);
     expect(mobile.renderScale).toBe(1.0);
     expect(mobile.glowEnabled).toBe(false); // sharp without the CPU-rasterized effects
     expect(detectMatchingPreset(GRAPHICS_PRESETS.mobile)).toBe('mobile');

@@ -5711,6 +5711,14 @@ let richEffectsEnabled = true;
  *  player's settings turn glow back on. */
 let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 
+/** Scratch buffer + comparator for the per-frame lane sort. `enemies.slice()`
+ *  built a fresh array 30-60 times a second — a steady allocation stream in the
+ *  render loop is the classic source of GC hitches mid-fight, and the array was
+ *  thrown away immediately every time. Reused, refilled per frame, and never
+ *  handed to anything that could outlive the frame. */
+const laneDrawOrder: EnemyStateData[] = [];
+const byLane = (a: EnemyStateData, b: EnemyStateData): number => a.lane - b.lane;
+
 function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): void {
   if (disableGlow) {
     if (shadowPatchedCtx === ctx) return;
@@ -5774,7 +5782,10 @@ export function drawGame(
     drawDemonGodAttackAtlasEffects(ctx, state, assets);
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
-    state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => {
+    laneDrawOrder.length = 0;
+    for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
+    laneDrawOrder.sort(byLane);
+    laneDrawOrder.forEach((enemy) => {
       // Hide the boss during Act 1 omen/arrival so drawBossIntroScene animates their entrance
       if (enemy.kind === 'boss' && state.bossIntro && state.bossIntro.timer < BOSS_INTRO_FIGHT_AT) return;
       drawEnemy(ctx, state, enemy, assets);

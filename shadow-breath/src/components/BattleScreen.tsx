@@ -349,6 +349,15 @@ export function BattleScreen({
     };
   }, [assets, audio, char, difficulty, initialChapter, mode, onRunEnd, showToast]);
 
+  // The state sheet is ~16.8 MB of decoded RGBA and nothing outside this battle
+  // reads it, so it is held for exactly as long as this screen is mounted. Its
+  // own effect with only [assets, char] as dependencies: the creation effect
+  // above re-runs when its callbacks change identity, and releasing the art
+  // mid-fight would drop the hero back to the base sheet.
+  useEffect(() => () => {
+    assets.releaseHeroStateAtlas(char);
+  }, [assets, char]);
+
   // Edge swipe-right / Android Back toggles Pause safely instead of closing the run
   useEffect(() => {
     const onInAppBack = (event: Event) => {

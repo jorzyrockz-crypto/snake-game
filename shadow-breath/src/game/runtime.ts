@@ -114,7 +114,14 @@ export class GameRuntime {
     difficulty: DifficultyId = 'easy',
     initialChapter = 1,
   ) {
-    const context = canvas.getContext('2d');
+    // `alpha: false` drops per-pixel blending for the whole frame — the stage
+    // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
+    // browser skip compositor sync for a lower-latency touch loop; browsers that
+    // ignore it just return a normal context. Both are creation-time hints: the
+    // context object is never patched afterwards, so its shape stays stable.
+    const context =
+      canvas.getContext('2d', { alpha: false, desynchronized: true })
+      ?? canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D is not available in this browser.');
     this.canvas = canvas;
     this.context = context;
