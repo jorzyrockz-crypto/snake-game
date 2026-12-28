@@ -119,9 +119,47 @@ describe('Zeko roster and Spark Tempo', () => {
     state.player.momentum = 5;
     state.player.basicAttackCount = 2;
     basicHit(state, 1, 'light');
-    expect(source.staticStacks).toBe(1);
+    // Melee charged the source; the spark arced to the other demon and its own
+    // splash arced one stack back - so the source ends on 2, not 1.
+    expect(source.staticStacks).toBe(2);
     expect(other.staticStacks).toBe(1);
     expect(state.effects.some((effect) => effect.kind === 'chainSpark' && effect.x === other.x)).toBe(true);
+  });
+
+  it('keeps a stack alive long enough to finish the combo', () => {
+    const state = setup();
+    const enemy = addEnemy(state);
+    applyStatic(state, enemy, 1);
+    step(state, 8.4);
+    // A 6s window closed mid-setup; the whole point of 9s is that the heavy
+    // that cashes the stack is still reachable.
+    expect(enemy.staticStacks).toBe(1);
+    step(state, 1.2);
+    expect(enemy.staticStacks).toBe(0);
+  });
+
+  it('arcs a stack to neighbours from skills, but never from melee', () => {
+    const dashState = setup();
+    // Target in Zeko's lane, neighbour one lane over and close in x: the dash
+    // only strikes the target, so anything the neighbour gains came from the arc.
+    const target = addEnemy(dashState, 1000, 420, 1);
+    const beside = addEnemy(dashState, 1000, 470, 2);
+    dashState.player.lane = 1;
+    expect(startSkill(dashState, 'voltDash')).toBe(true);
+    step(dashState, 0.8);
+    expect(target.staticStacks).toBe(2);
+    expect(beside.staticStacks).toBe(1);
+
+    const meleeState = setup();
+    // Both inside his swing reach, 50px apart: if melee splashed they would
+    // charge each other.
+    const hitOne = addEnemy(meleeState, 1000, 380);
+    const nextTo = addEnemy(meleeState, 1000, 430);
+    basicHit(meleeState, 1, 'light');
+    expect(hitOne.staticStacks).toBe(1);
+    // Melee already lands on everything in the swing; splashing off it would
+    // charge the whole pack by accident.
+    expect(nextTo.staticStacks ?? 0).toBe(0);
   });
 
   it('uses Momentum to increase basic attack speed', () => {

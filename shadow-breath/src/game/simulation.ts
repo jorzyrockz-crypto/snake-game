@@ -1025,7 +1025,14 @@ export function consumeSpiritThreads(enemy: EnemyStateData): number {
 }
 
 export const STATIC_CAP = 5;
-export const STATIC_DURATION = 6;
+/** A stack has to survive a whole combo: build five, then land a heavy. At 6s
+ *  the window closed mid-setup on anything but a single target, so stacks were
+ *  being spent on the way to a detonation that never came. */
+export const STATIC_DURATION = 9;
+/** Skills and Chain Sparks jump to nearby demons: the charge spreads instead of
+ *  evaporating when the demon he opened on dies before the payoff. */
+export const STATIC_SPLASH_RADIUS = 110;
+export const STATIC_SPLASH_TARGETS = 2;
 const MOMENTUM_CAP = 6;
 const MOMENTUM_TIMEOUT = 2.5;
 
@@ -1034,11 +1041,30 @@ function staticStackCount(enemy: EnemyStateData): number {
 }
 
 /** Add Static without allowing a skill to exceed the five-stack cap. */
-export function applyStatic(state: GameState, enemy: EnemyStateData, stacks = 1): void {
+export function applyStatic(
+  state: GameState,
+  enemy: EnemyStateData,
+  stacks = 1,
+  /** Arcs from skills and Chain Sparks jump one stack to nearby demons. Melee
+   *  does not: it already lands on everything in the swing, and splashing off
+   *  every light hit would charge the whole pack by accident. */
+  splash = false,
+): void {
   if (state.char !== 'zeko' || enemy.dead) return;
   const current = staticStackCount(enemy);
   enemy.staticStacks = Math.min(STATIC_CAP, current + Math.max(1, stacks));
   enemy.staticTimer = STATIC_DURATION;
+  if (!splash) return;
+  let spread = 0;
+  for (const other of state.enemies) {
+    if (spread >= STATIC_SPLASH_TARGETS) break;
+    if (other.dead || other.id === enemy.id) continue;
+    if (Math.abs(other.lane - enemy.lane) > 1) continue;
+    if (Math.hypot(other.x - enemy.x, (other.lane - enemy.lane) * 85) > STATIC_SPLASH_RADIUS) continue;
+    other.staticStacks = Math.min(STATIC_CAP, (other.staticStacks ?? 0) + 1);
+    other.staticTimer = STATIC_DURATION;
+    spread += 1;
+  }
 }
 
 /** Detonate Static, stun the survivor, and arc to at most two nearby demons. */
@@ -1081,13 +1107,13 @@ function releaseChainSpark(state: GameState, excludedIds: number[] = []): void {
   const player = state.player;
   const target = state.enemies
     .filter((enemy) => !enemy.dead && !excludedIds.includes(enemy.id)
-      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 280)
+      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 340)
     .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
       - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
   if (!target) return;
   const direction = Math.sign(target.x - player.x) || player.facing;
   damageEnemy(state, target, CHARACTERS.zeko.damage * 0.55, direction, false, 4);
-  if (!target.dead) applyStatic(state, target, 1);
+  if (!target.dead) applyStatic(state, target, 1, true);
   addSkillEffect(state, 'chainSpark', target.x, target.lane, direction, 0.35, 0, true);
   floatText(state, target.x, groundY(target.lane) - 100, 'Chain Spark!', '#a5f3fc');
 }
@@ -1973,7 +1999,7 @@ function updateSkills(state: GameState, dt: number): void {
             effect.momentumGranted = true;
             gainSkillMomentum(state);
           }
-          if (!enemy.dead) applyStatic(state, enemy, 2);
+          if (!enemy.dead) applyStatic(state, enemy, 2, true);
           if (hadStatic && !effect.hit) {
             effect.hit = true;
             // Silent on purpose. Dashing into an already-charged demon every
@@ -2022,7 +2048,7 @@ function updateSkills(state: GameState, dt: number): void {
                 gainSkillMomentum(state);
               }
               if (!enemy.dead) {
-                applyStatic(state, enemy, 1);
+                applyStatic(state, enemy, 1, true);
                 if (enemy.kind !== 'boss' && enemy.kind !== 'armored') {
                   enemy.x = clamp(enemy.x + direction * 24, 50, GAME_WIDTH - 50);
                 }
@@ -2327,7 +2353,7 @@ function updateSkills(state: GameState, dt: number): void {
             gainSkillMomentum(state);
           }
           if (!target.dead) {
-            applyStatic(state, target, 1);
+            applyStatic(state, target, 1, true);
             target.slow = Math.max(target.slow, 2.5);
           }
           effect.x = target.x;
