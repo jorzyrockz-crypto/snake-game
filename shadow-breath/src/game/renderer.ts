@@ -3980,9 +3980,13 @@ export function drawZekoStaticPips(
     const px = (i - half) * spacing;
     const lit = i < view.lit;
     ctx.beginPath();
+    // Bolts are already in the translated frame: the row origin is (centerX, y),
+    // so every vertex is relative to that origin. Adding `y` again here (as the
+    // first cut of this did) pushed the whole row off the bottom of the enemy
+    // and made the mark invisible - the vertex table is local, not absolute.
     ZEKO_BOLT_PATH.forEach(([bx, by], point) => {
-      if (point === 0) ctx.moveTo(px + bx, y + by);
-      else ctx.lineTo(px + bx, y + by);
+      if (point === 0) ctx.moveTo(px + bx, by);
+      else ctx.lineTo(px + bx, by);
     });
     ctx.closePath();
     ctx.fillStyle = lit ? color : 'rgba(103,232,249,.14)';

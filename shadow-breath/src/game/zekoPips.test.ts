@@ -86,6 +86,23 @@ describe('Zeko Static mark', () => {
     expect(five.calls.some((c) => c.name === 'stroke')).toBe(true);
   });
 
+  it('draws every vertex in the translated frame, not offset by the bar', () => {
+    // Regression: the bolt rewrite added the row's absolute y to each vertex,
+    // double-applying the translate and pushing the whole mark out of sight.
+    const { ctx, calls } = recordingCtx();
+    drawZekoStaticPips(ctx, state, enemy(3), 100, 220);
+    const translated = calls.find((c) => c.name === 'translate');
+    const originY = Number(translated?.args[1]);
+    expect(originY).toBe(196);
+    const points = calls.filter((c) => c.name === 'moveTo' || c.name === 'lineTo');
+    expect(points.length).toBe(5 * ZEKO_BOLT_PATH.length);
+    for (const point of points) {
+      // Local coordinates: within a pip's reach of the origin, never near barY.
+      expect(Math.abs(Number(point.args[1]))).toBeLessThanOrEqual(14);
+      expect(Math.abs(Number(point.args[0]))).toBeLessThanOrEqual(30);
+    }
+  });
+
   it('sits above the bar and never off the top of the screen', () => {
     const high = recordingCtx();
     drawZekoStaticPips(high.ctx, state, enemy(2), 100, 4);
