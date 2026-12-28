@@ -76,6 +76,28 @@ it for both sides, and the hero canvas draw loop re-attaches when the figure com
 back — otherwise returning from the rail would have brought the hunter back blank,
 the loop still animating a node that is no longer on screen.
 
+### The Abyss is the Story's last step, not a mode beside it
+
+The Abyss opens with Hell unlocking — ★★★ on all six chapters in Easy and Normal —
+which made them siblings rather than steps: a hunter could walk into the sovereign's
+gauntlet having never fought a Hell chapter, while the unlock overlay announced
+"Hell Cleared · 6/6 Lords Broken".
+
+It sits next to Hell now, on the same ladder, after it:
+
+- **The gate is Hell *cleared*,** not Hell unlocked: all six Story chapters finished
+  on Hell, any star count. `hellChaptersCleared` is the story's progress counter, and
+  `isAbyssUnlocked` reads it.
+- **The overlay finally tells the truth.** It used to be queued when *Hell* unlocked;
+  it is now queued by the sixth Hell clear, via `chapterClearUnlocksAbyss` — which is
+  pure, so the "only that once" part is tested rather than assumed. Replaying an
+  already-cleared chapter cannot re-announce it, and no Easy/Normal clear can.
+- **The lock hint names the gate that exists:** "The Abyss follows Hell — clear all 6
+  Story chapters on Hell".
+
+This branch still opens the mode for development (`DEV_UNLOCK_DEFAULTS`), so the
+playtests are unaffected; `?unlock=none` is how the new gate gets exercised by hand.
+
 ### The sovereign was a weak lord: Kurokage brought up to his rank
 
 Read against the rest of the roster, the final boss was the least dangerous thing in

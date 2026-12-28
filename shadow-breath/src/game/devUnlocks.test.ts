@@ -41,8 +41,19 @@ afterEach(() => {
   delete (globalThis as unknown as { window?: FakeWindow }).window;
 });
 
-/** Every star on every chapter, in Easy and Normal — the real unlock. */
+/** Every star in Easy and Normal, then all six chapters cleared on Hell. */
 function allStars() {
+  let stars = emptyChapterStars();
+  for (const difficulty of ['easy', 'normal', 'hell'] as const) {
+    for (let chapter = 1; chapter <= 6; chapter += 1) {
+      stars = recordChapterStars(stars, difficulty, chapter, 3).next;
+    }
+  }
+  return stars;
+}
+
+/** Hell unlocked but never played: the Abyss's gate must still be shut. */
+function hellUnlockedOnly() {
   let stars = emptyChapterStars();
   for (const difficulty of ['easy', 'normal'] as const) {
     for (let chapter = 1; chapter <= 6; chapter += 1) {
@@ -143,11 +154,13 @@ describe('the development unlock', () => {
 });
 
 describe('the real gate is unchanged underneath', () => {
-  it('still needs ★★★ across all six chapters in Easy and Normal', () => {
+  it('still needs Hell cleared, chapter by chapter', () => {
     mount(fakeWindow(''));
     // The branch override opens play; it does not change the answer to the rules
     // question, which is what a shipped build would read.
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
+    // Unlocking Hell is not clearing it.
+    expect(isAbyssUnlocked(hellUnlockedOnly())).toBe(false);
     expect(isAbyssUnlocked(allStars())).toBe(true);
   });
 
@@ -155,6 +168,7 @@ describe('the real gate is unchanged underneath', () => {
     const win = mount(fakeWindow('?unlock=none'));
     applyDevUnlockFromQuery();
     expect(isAbyssPlayable(emptyChapterStars())).toBe(false);
+    expect(isAbyssPlayable(hellUnlockedOnly())).toBe(false);
     expect(isAbyssPlayable(allStars())).toBe(true);
 
     // Re-opening the override is enough to play; the rule still says no.

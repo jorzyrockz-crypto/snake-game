@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c8a941d",
+    "version": "#10b370e",
     "date": "Dec 28, 2026",
-    "tag": "COMBAT",
-    "title": "Kurokage: decode the Awakened Form with the…",
+    "tag": "NEW",
+    "title": "Kurokage: make the sovereign the hardest…",
     "highlights": [
+      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
       "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
       "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
-      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
-      "SW manifest: register Kurokage's projection and skill atlases from the merge"
+      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it"
     ]
   },
   {

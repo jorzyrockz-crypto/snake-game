@@ -147,12 +147,30 @@ export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, 
 }
 
 /**
- * Abyss Mode is gated behind breaking every Hell Level: the mode (and the
- * Kurokage) unlocks exactly when the Hell difficulty itself unlocks —
- * ★★★ mastery across all 6 Story chapters in Easy AND Normal.
+ * How many Story chapters have been cleared on Hell (any star count).
+ *
+ * Hell is a step, not a destination: the Abyss picks up where it ends, so this is
+ * the story's progress counter, not a mastery score.
+ */
+export function hellChaptersCleared(chapterStars: ChapterStarsMap | undefined): number {
+  const bucket = chapterStars?.hell ?? {};
+  let cleared = 0;
+  for (let chapter = 1; chapter <= STORY_CHAPTERS; chapter += 1) {
+    if ((bucket[chapter] ?? 0) > 0) cleared += 1;
+  }
+  return cleared;
+}
+
+/**
+ * Abyss Mode is the last step of the Story: it sits next to Hell and opens when
+ * Hell is *cleared*, not when it unlocks.
+ *
+ * It used to open with Hell itself, which made the two modes siblings instead of
+ * steps — a player could walk into the sovereign's gauntlet having never fought a
+ * Hell chapter, while the unlock overlay announced "Hell Cleared · 6/6".
  */
 export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
-  return isDifficultyUnlocked(chapterStars, 'hell');
+  return hellChaptersCleared(chapterStars) >= STORY_CHAPTERS;
 }
 
 /**
@@ -163,6 +181,20 @@ export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): bool
  */
 export function isAbyssPlayable(chapterStars: ChapterStarsMap | undefined): boolean {
   return isAbyssUnlocked(chapterStars) || isDevUnlocked('abyss');
+}
+
+/**
+ * Did this chapter clear open the Abyss?
+ *
+ * Kept pure because it is the one moment the mode should be announced: the sixth
+ * Hell clear, and only that one — replaying a already-cleared chapter must not
+ * fire the unlock overlay again.
+ */
+export function chapterClearUnlocksAbyss(
+  before: ChapterStarsMap | undefined,
+  after: ChapterStarsMap | undefined,
+): boolean {
+  return !isAbyssUnlocked(before) && isAbyssUnlocked(after);
 }
 
 export function recordChapterStars(

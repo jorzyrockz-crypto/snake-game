@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ABYSS_WAVE_COUNT, BOSS_ATLASES, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
-import { emptyChapterStars, isAbyssUnlocked, recordChapterStars } from './difficulty';
+import {
+  chapterClearUnlocksAbyss,
+  emptyChapterStars,
+  hellChaptersCleared,
+  isAbyssUnlocked,
+  isDifficultyUnlocked,
+  recordChapterStars,
+} from './difficulty';
 import {
   createGameState,
   damageEnemy,
@@ -1169,28 +1176,38 @@ describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
 });
 
 describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
-  it('is locked until every Hell Level is broken (Hell difficulty unlocked)', () => {
+  it('follows Hell: it opens when Hell is cleared, not when Hell unlocks', () => {
+    const threeStarsAll = () => {
+      let stars = emptyChapterStars();
+      for (const diff of ['easy', 'normal'] as const) {
+        for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, diff, ch, 3).next;
+      }
+      return stars;
+    };
     // No progress: locked.
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
-    // A Hell unlock requires ★★★ on all 6 chapters in Easy AND Normal.
+    // Hell unlocked is not Hell cleared — the mode is the step after it.
+    const hellUnlocked = threeStarsAll();
+    expect(isDifficultyUnlocked(hellUnlocked, 'hell')).toBe(true);
+    expect(isAbyssUnlocked(hellUnlocked)).toBe(false);
+    // Clearing Hell chapter by chapter opens it on the sixth.
+    let cleared = hellUnlocked;
+    for (let ch = 1; ch <= 5; ch += 1) {
+      cleared = recordChapterStars(cleared, 'hell', ch, 1).next;
+      expect(isAbyssUnlocked(cleared)).toBe(false);
+    }
+    expect(hellChaptersCleared(cleared)).toBe(5);
+    cleared = recordChapterStars(cleared, 'hell', 6, 1).next;
+    expect(hellChaptersCleared(cleared)).toBe(6);
+    expect(isAbyssUnlocked(cleared)).toBe(true);
+  });
+
+  it('counts any Hell clear, not only a three-star one', () => {
     let stars = emptyChapterStars();
-    for (const diff of ['easy', 'normal'] as const) {
-      for (let ch = 1; ch <= 6; ch += 1) {
-        const rec = recordChapterStars(stars, diff, ch, 3);
-        stars = rec.next;
-      }
-    }
+    for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'easy', ch, 3).next;
+    for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'normal', ch, 3).next;
+    for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'hell', ch, 1).next;
     expect(isAbyssUnlocked(stars)).toBe(true);
-    // One missing 3-star keeps it locked.
-    let incomplete = { ...emptyChapterStars() };
-    for (const diff of ['easy', 'normal'] as const) {
-      for (let ch = 1; ch <= 6; ch += 1) {
-        const rec = recordChapterStars(incomplete, diff, ch, 3);
-        incomplete = rec.next;
-      }
-    }
-    delete incomplete.normal[6];
-    expect(isAbyssUnlocked(incomplete)).toBe(false);
   });
 
   it('spawns minified lord waves (boss + escort), advances 1→7, victory on the Lord', () => {
@@ -1512,6 +1529,37 @@ describe('Kurokage: the Six-Seal Demon Lord (Abyss Stage 7)', () => {
       expect(atlas.rows).toBe(4);
       expect(atlas.cellSize).toBe(512);
       expect(atlas.file).toMatch(/^lord1_proj_/);
+    }
+  });
+});
+
+describe('the clear that is allowed to announce the Abyss', () => {
+  it('fires once, on the sixth Hell clear, and never again', () => {
+    let stars = emptyChapterStars();
+    for (const diff of ['easy', 'normal'] as const) {
+      for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, diff, ch, 3).next;
+    }
+    for (let ch = 1; ch <= 5; ch += 1) {
+      const before = stars;
+      stars = recordChapterStars(stars, 'hell', ch, 1).next;
+      expect(chapterClearUnlocksAbyss(before, stars)).toBe(false);
+    }
+    const beforeFinal = stars;
+    stars = recordChapterStars(stars, 'hell', 6, 1).next;
+    expect(chapterClearUnlocksAbyss(beforeFinal, stars)).toBe(true);
+    // Replaying it cannot re-announce: the mode was already open.
+    const afterFinal = recordChapterStars(stars, 'hell', 6, 3).next;
+    expect(chapterClearUnlocksAbyss(stars, afterFinal)).toBe(false);
+  });
+
+  it('is not fired by clearing Hell-adjacent difficulties', () => {
+    let stars = emptyChapterStars();
+    for (const diff of ['easy', 'normal'] as const) {
+      for (let ch = 1; ch <= 6; ch += 1) {
+        const before = stars;
+        stars = recordChapterStars(stars, diff, ch, 3).next;
+        expect(chapterClearUnlocksAbyss(before, stars)).toBe(false);
+      }
     }
   });
 });

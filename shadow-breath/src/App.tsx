@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { chapterClearUnlocksAbyss, isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -328,20 +328,29 @@ export default function App() {
     audio.click('toggle');
   }, [audio]);
 
-  const handleStoryChapterClear = useCallback((difficulty: DifficultyId, chapter: number, stars: number): DifficultyId | null => {
-    const recorded = recordChapterStars(chapterStarsRef.current, difficulty, chapter, stars);
-    if (recorded.improved) {
-      chapterStarsRef.current = recorded.next;
-      setSave((current) => {
-        const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
-        if (!nextRec.improved) return current;
-        const next = { ...current, chapterStars: nextRec.next };
-        persistSave(next);
-        chapterStarsRef.current = nextRec.next;
-        return next;
-      });
-    }
-    return recorded.unlocked;
+  const handleStoryChapterClear = useCallback((
+    difficulty: DifficultyId,
+    chapter: number,
+    stars: number,
+  ): { unlocked: DifficultyId | null; abyssUnlocked: boolean } => {
+    const before = chapterStarsRef.current;
+    const recorded = recordChapterStars(before, difficulty, chapter, stars);
+    if (!recorded.improved) return { unlocked: null, abyssUnlocked: false };
+    chapterStarsRef.current = recorded.next;
+    setSave((current) => {
+      const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
+      if (!nextRec.improved) return current;
+      const next = { ...current, chapterStars: nextRec.next };
+      persistSave(next);
+      chapterStarsRef.current = nextRec.next;
+      return next;
+    });
+    return {
+      unlocked: recorded.unlocked,
+      // The Abyss is the step after Hell: it opens on Hell's sixth clear, so the
+      // clear that unlocks it is the one worth announcing.
+      abyssUnlocked: chapterClearUnlocksAbyss(before, recorded.next),
+    };
   }, []);
 
   const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {

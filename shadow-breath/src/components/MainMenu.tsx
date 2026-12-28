@@ -252,7 +252,7 @@ const MODE_OPTIONS: Array<[GameMode, string]> = [
 ];
 
 /** Abyss Mode is locked until every Hell Level is broken (Hell difficulty unlocked). */
-const ABYSS_UNLOCK_HINT = 'Break every Hell Level (★★★ all 6 chapters in Easy & Normal)';
+const ABYSS_UNLOCK_HINT = 'The Abyss follows Hell — clear all 6 Story chapters on Hell';
 
 export function MainMenu({
   save,
