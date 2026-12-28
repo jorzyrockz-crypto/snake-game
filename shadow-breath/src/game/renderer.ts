@@ -3946,8 +3946,17 @@ export function zekoStaticPipView(
  *  into a lowercase "i" and a round dot reads as a particle, but a bolt still
  *  says electricity at 8px. Six points, traced clockwise from the top tip. */
 export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
-  [1.2, -4.2], [-2.0, 0.4], [-0.3, 0.4], [-1.4, 4.2], [2.2, -0.6], [0.4, -0.6],
+  [1.6, -6.0], [-3.2, 0.8], [-0.9, 0.8], [-2.0, 6.0], [3.2, -1.0], [0.7, -1.0],
 ];
+/** The glyph is a solid silhouette with an ink rim drawn *behind* it, not a
+ *  stroked outline: a 1px stroke on a shape this small renders as a hairline
+ *  and the row reads as five slashes. Fatter fill, fatter rim, no hairlines. */
+const ZEKO_BOLT_RIM = 1.3;
+
+/** Dark plate behind the pip row. A thin gold zigzag on a warm backdrop is
+ *  invisible no matter how well drawn it is - the mark needs its own contrast,
+ *  not a better silhouette. */
+const ZEKO_PIP_PLATE = { padX: 4, padY: 3, height: 18, radius: 3.5 } as const;
 
 /** Static pips, seated above the health bar in the same slot as Lumi's Spirit
  *  Threads. These used to be 3.5px dots floating at the enemy's head height —
@@ -3965,44 +3974,69 @@ export function drawZekoStaticPips(
 ): void {
   const view = zekoStaticPipView(enemy);
   if (!view) return;
-  const y = Math.max(12, barY - 24);
-  const spacing = 10;
+  const y = Math.max(14, barY - 25);
+  const spacing = 12;
   const half = (view.slots - 1) / 2;
-  const color = view.maxed ? '#fde68a' : '#67e8f9';
-  const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.12 : 1;
+  const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.06 : 1;
+  const plateW = (view.slots - 1) * spacing + ZEKO_PIP_PLATE.padX * 2 + 6;
   ctx.save();
   ctx.globalAlpha = view.alpha;
   ctx.translate(centerX, y);
   ctx.scale(pulse, pulse);
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = 'rgba(5,9,18,.9)';
-  for (let i = 0; i < view.slots; i += 1) {
-    const px = (i - half) * spacing;
-    const lit = i < view.lit;
-    ctx.beginPath();
+  // Plate first: it is what makes the row readable over the shrine's lanterns,
+  // the ARMORED demon's red cloth, and everything else in a warm arena.
+  ctx.beginPath();
+  ctx.roundRect(-plateW / 2, -ZEKO_PIP_PLATE.height / 2, plateW, ZEKO_PIP_PLATE.height, ZEKO_PIP_PLATE.radius);
+  ctx.fillStyle = 'rgba(6,10,20,.72)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = view.maxed ? 'rgba(253,230,138,.85)' : 'rgba(103,232,249,.45)';
+  ctx.stroke();
+  const traceBolt = (px: number, scale: number): void => {
     // Bolts are already in the translated frame: the row origin is (centerX, y),
     // so every vertex is relative to that origin. Adding `y` again here (as the
     // first cut of this did) pushed the whole row off the bottom of the enemy
     // and made the mark invisible - the vertex table is local, not absolute.
+    ctx.beginPath();
     ZEKO_BOLT_PATH.forEach(([bx, by], point) => {
-      if (point === 0) ctx.moveTo(px + bx, by);
-      else ctx.lineTo(px + bx, by);
+      if (point === 0) ctx.moveTo(px + bx * scale, by * scale);
+      else ctx.lineTo(px + bx * scale, by * scale);
     });
     ctx.closePath();
-    ctx.fillStyle = lit ? color : 'rgba(103,232,249,.14)';
+  };
+  for (let i = 0; i < view.slots; i += 1) {
+    const px = (i - half) * spacing;
+    const lit = i < view.lit;
+    if (lit) {
+      // Rim first, one size up, then the bright body on top.
+      traceBolt(px, ZEKO_BOLT_RIM);
+      ctx.fillStyle = 'rgba(2,6,14,.95)';
+      ctx.fill();
+    }
+    traceBolt(px, 1);
+    // Lit reads near-white (with the storm's tint) rather than pure cyan: at
+    // this size a mid-tone fill on a mid-tone backdrop has no contrast left.
+    ctx.fillStyle = lit
+      ? (view.maxed ? '#fffbe8' : '#ecfeff')
+      : 'rgba(120,180,200,.25)';
     ctx.fill();
-    ctx.stroke();
   }
   if (view.maxed) {
     // "Loaded": a chevron above the row, gold, so the detonate window is a
     // shape you can spot in peripheral vision rather than a colour shift.
+    const chevY = -ZEKO_PIP_PLATE.height / 2 - 2;
     ctx.beginPath();
-    ctx.moveTo(-4, -9);
-    ctx.lineTo(0, -13);
-    ctx.lineTo(4, -9);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#fde68a';
+    ctx.moveTo(-5, chevY);
+    ctx.lineTo(0, chevY - 5);
+    ctx.lineTo(5, chevY);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2a2005';
     ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#ffe9a8';
+    ctx.stroke();
+    ctx.lineCap = 'butt';
   }
   ctx.restore();
 }

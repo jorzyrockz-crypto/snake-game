@@ -5,9 +5,17 @@ import type { EnemyStateData, GameState } from './types';
 
 interface Call { name: string; args: unknown[] }
 
-function recordingCtx(): { ctx: CanvasRenderingContext2D; calls: Call[]; props: Record<string, unknown> } {
+interface Write { prop: string; value: string }
+
+function recordingCtx(): {
+  ctx: CanvasRenderingContext2D;
+  calls: Call[];
+  props: Record<string, unknown>;
+  writes: Write[];
+} {
   const calls: Call[] = [];
   const props: Record<string, unknown> = {};
+  const writes: Write[] = [];
   const target: Record<string, unknown> = {};
   const ctx = new Proxy(target, {
     get(t, prop: string) {
@@ -15,9 +23,36 @@ function recordingCtx(): { ctx: CanvasRenderingContext2D; calls: Call[]; props: 
       if (prop in t) return t[prop];
       return (...args: unknown[]) => { calls.push({ name: prop, args }); };
     },
-    set(_t, prop: string, value) { props[prop] = value; return true; },
+    set(_t, prop: string, value) {
+      props[prop] = value;
+      writes.push({ prop, value: String(value) });
+      return true;
+    },
   }) as unknown as CanvasRenderingContext2D;
-  return { ctx, calls, props };
+  return { ctx, calls, props, writes };
+}
+
+/** `#ecfeff` or `rgba(2,6,14,.95)` -> [r,g,b] */
+function channels(color: string): number[] {
+  const hex = color.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const value = parseInt(hex[1], 16);
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  }
+  const match = color.match(/-?\d+(\.\d+)?/g) ?? [];
+  return match.slice(0, 3).map(Number);
+}
+
+/** Is this an ink-dark colour, i.e. usable as an outline on any backdrop? */
+function isInk(color: string): boolean {
+  const [r, g, b] = channels(color);
+  return Math.max(r, g, b) < 40;
+}
+
+/** Is this a near-white, high-contrast fill? */
+function isBright(color: string): boolean {
+  const [r, g, b] = channels(color);
+  return Math.min(r, g, b) > 220;
 }
 
 const state = { elapsed: 0 } as GameState;
@@ -49,17 +84,49 @@ describe('Zeko Static mark', () => {
     expect(late!.alpha).toBeGreaterThan(0.4);
   });
 
-  it('draws outlined bolts with a dark outline, not floating dots', () => {
-    const { ctx, calls, props } = recordingCtx();
+  it('draws solid bolts with an ink rim behind them, not floating dots', () => {
+    const { ctx, calls, writes } = recordingCtx();
     drawZekoStaticPips(ctx, state, enemy(3), 100, 200);
-    // Five slots, each a closed path with one vertex per bolt point.
-    expect(calls.filter((c) => c.name === 'moveTo')).toHaveLength(5);
-    expect(calls.filter((c) => c.name === 'closePath')).toHaveLength(5);
-    expect(calls.filter((c) => c.name === 'lineTo')).toHaveLength(5 * (ZEKO_BOLT_PATH.length - 1));
+    // One path per slot, plus a second (rim) path behind every lit pip.
+    const paths = 5 + 3;
+    expect(calls.filter((c) => c.name === 'moveTo')).toHaveLength(paths);
+    expect(calls.filter((c) => c.name === 'closePath')).toHaveLength(paths);
+    expect(calls.filter((c) => c.name === 'lineTo')).toHaveLength(paths * (ZEKO_BOLT_PATH.length - 1));
     // No arcs: a round dot at this size reads as a particle.
     expect(calls.some((c) => c.name === 'arc')).toBe(false);
-    // Outline is painted from a dark ink so it survives with glows disabled.
-    expect(String(props.strokeStyle)).toContain('5,9,18');
+    // The rim is a filled silhouette, never a hairline stroke - a 1px stroke on
+    // a glyph this small is what made the row read as five slashes.
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(1); // the plate border, nothing else
+    const fillWrites = writes.filter((w) => w.prop === 'fillStyle');
+    expect(fillWrites.length).toBeGreaterThanOrEqual(paths);
+    expect(fillWrites.some((w) => isInk(w.value))).toBe(true);
+  });
+
+  it('gives the row its own plate so it survives a bright backdrop', () => {
+    const { ctx, calls, writes } = recordingCtx();
+    drawZekoStaticPips(ctx, state, enemy(3), 100, 200);
+    // A rounded plate is drawn before any pip.
+    const plateIndex = calls.findIndex((c) => c.name === 'roundRect');
+    const firstPip = calls.findIndex((c) => c.name === 'moveTo');
+    expect(plateIndex).toBeGreaterThanOrEqual(0);
+    expect(plateIndex).toBeLessThan(firstPip);
+    const [x, y, w, h] = calls[plateIndex].args as number[];
+    expect(w).toBeGreaterThan(50);
+    expect(h).toBeGreaterThan(15);
+    expect(x).toBeLessThan(0);
+    expect(y).toBeLessThan(0);
+    // Dark fill under it, so the gold/cyan glyphs sit on contrast either way.
+    expect(writes.some((w2) => w2.prop === 'fillStyle' && isInk(w2.value))).toBe(true);
+  });
+
+  it('fills lit pips near-white — a mid-tone glyph has no contrast at this size', () => {
+    const lit = recordingCtx();
+    drawZekoStaticPips(lit.ctx, state, enemy(3), 100, 200);
+    expect(lit.writes.some((w) => w.prop === 'fillStyle' && isBright(w.value))).toBe(true);
+
+    const loaded = recordingCtx();
+    drawZekoStaticPips(loaded.ctx, state, enemy(5), 100, 200);
+    expect(loaded.writes.some((w) => w.prop === 'fillStyle' && isBright(w.value))).toBe(true);
   });
 
   it('is a bolt, not a rod and not a diamond', () => {
@@ -93,9 +160,10 @@ describe('Zeko Static mark', () => {
     drawZekoStaticPips(ctx, state, enemy(3), 100, 220);
     const translated = calls.find((c) => c.name === 'translate');
     const originY = Number(translated?.args[1]);
-    expect(originY).toBe(196);
+    expect(originY).toBe(195);
+    const paths = calls.filter((c) => c.name === 'moveTo').length;
     const points = calls.filter((c) => c.name === 'moveTo' || c.name === 'lineTo');
-    expect(points.length).toBe(5 * ZEKO_BOLT_PATH.length);
+    expect(points.length).toBe(paths * ZEKO_BOLT_PATH.length);
     for (const point of points) {
       // Local coordinates: within a pip's reach of the origin, never near barY.
       expect(Math.abs(Number(point.args[1]))).toBeLessThanOrEqual(14);
@@ -107,9 +175,9 @@ describe('Zeko Static mark', () => {
     const high = recordingCtx();
     drawZekoStaticPips(high.ctx, state, enemy(2), 100, 4);
     const translate = high.calls.find((c) => c.name === 'translate');
-    expect(translate?.args[1]).toBe(12);
+    expect(translate?.args[1]).toBe(14);
     const low = recordingCtx();
     drawZekoStaticPips(low.ctx, state, enemy(2), 100, 220);
-    expect(low.calls.find((c) => c.name === 'translate')?.args[1]).toBe(196);
+    expect(low.calls.find((c) => c.name === 'translate')?.args[1]).toBe(195);
   });
 });

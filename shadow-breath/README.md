@@ -235,13 +235,16 @@ Full attribution lives in [`../CREDITS.md`](../CREDITS.md).
 - **Code:** © 2026 `jorzyrockz-crypto`. Runtime dependencies are React and React DOM only.
 
 ### Zeko's Static mark
-Static stacks are drawn as a five-slot row of outlined **lightning bolts** above the
-enemy health bar, in the same slot as Lumi's Spirit Threads. The row is fixed-size so a
-partial mark is countable, the bolts are outlined in dark ink so they read with glows
-disabled on mobile, and the row turns gold with a chevron above it at 5/5 — the exact
-moment a heavy attack would detonate (12 per stack, 1.5s stun, chains to two neighbours).
+Static stacks are drawn as a five-slot row of **solid lightning bolts** on a dark
+rounded plate above the enemy health bar, in the same slot as Lumi's Spirit Threads.
+The row is fixed-size so a partial mark is countable; the plate gives the row its own
+contrast over a warm arena; the bolts are solid silhouettes with a filled ink rim
+behind them (a stroked outline at this size renders as a hairline and the row reads as
+five slashes); and the row turns gold with a chevron above it at 5/5 — the exact moment
+a heavy attack detonates (12 per stack, 1.5 s stun, chains to two neighbours).
 
-The bolt is a vertex table (`ZEKO_BOLT_PATH`), not a drawing, so its shape can be
-asserted in tests. `docs/zeko-mark-options.png` shows the four candidates that were
-considered at true scale: a rod collapses into a lowercase "i" at 8px, a plain diamond
-reads as a marker rather than electricity, and a bolt inside a diamond turns to mud.
+The bolt is a vertex table (`ZEKO_BOLT_PATH`), not a drawing, so its shape and the
+rim scaling are asserted in tests rather than eyeballed. `docs/zeko-mark-options.png`
+keeps the four candidates: a rod collapses into a lowercase "i" at this size, a plain
+diamond reads as a marker rather than electricity, and a bolt inside a diamond muddies.
+`docs/zeko-static-mark.png` shows the shipped chip zoomed *and* at true phone size.
