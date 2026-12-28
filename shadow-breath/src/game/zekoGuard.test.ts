@@ -205,4 +205,17 @@ describe("Zeko's orbiting sparks", () => {
     updateGame(state, 1 / 60, INPUT);
     expect(state.player.hp).toBeLessThan(hp);
   });
+
+  it('a block leaves a visible flash on Zeko, and it fades', () => {
+    const state = stage('zeko');
+    state.player.momentum = 3;
+    state.player.momentumTimer = 2.5;
+    volley(state, 12, 11);
+    updateGame(state, 1 / 60, INPUT);
+    // The ring in the renderer reads this: without it the guard is invisible in a
+    // busy fight, which is exactly what "I can barely see it" was.
+    expect(state.player.guardFlash).toBeGreaterThan(0.2);
+    for (let i = 0; i < 30; i += 1) updateGame(state, 1 / 60, INPUT);
+    expect(state.player.guardFlash).toBe(0);
+  });
 });

@@ -218,3 +218,21 @@ directly, with no slow multiplier.
 
 Nobody dies on easy, and Zeko kills the most while ending with 95% health — the
 lowest margin in the row, which is the expected shape for the 105 HP glass cannon.
+
+## Making the guard visible
+
+The sparks ARE the guard — one shot per stack — but at 1-2 stacks they were 1.6px
+dots with no trail, and a block showed as a 14-particle puff. On a phone that is
+nothing. Now:
+
+- sparks are **2.6-4.8px** with a white-hot core, a 14px glow and a **comet trail**,
+  drawn at every stack count, over a faint orbit line so the ring is legible between
+  sparks
+- a block sets `guardFlash` (0.26s): a hard cyan ring expands off Zeko with a body
+  glow, the spark spray at the point of death goes 14 → 26 particles plus a second
+  burst on Zeko, and shake goes 4 → 6/9
+- **no hitStop** on a block: six blocks in a row would freeze the game six times,
+  and it broke the "six shots then the seventh lands" test the moment it was added
+
+Balance unmoved: 44.8 dps · 238.2s · 151 kills (15 seeds, 240s, human) against
+44.8 · 237.3 · 149 before.

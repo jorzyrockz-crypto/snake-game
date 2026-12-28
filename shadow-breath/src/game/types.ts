@@ -420,6 +420,9 @@ export interface PlayerState {
   /** Zeko's Spark Tempo: six consecutive-hit stacks, each with a short timeout. */
   momentum: number;
   momentumTimer: number;
+  /** Seconds left on the spark-guard flash: a projectile was just burned out of
+   *  the air, drawn as a ring so the block is visible in a busy fight. */
+  guardFlash?: number;
   basicAttackCount: number;
   inv: number;
   laneCd: number;

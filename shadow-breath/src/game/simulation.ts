@@ -5497,8 +5497,14 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
           const guardCost = sparkGuardCost(p.radius);
           if (player.momentum >= guardCost) {
             player.momentum -= guardCost;
-            burst(state, p.x, groundY(p.lane) - 60, '#67e8f9', 14, 160);
-            state.shake = Math.max(state.shake, guardCost >= 2 ? 7 : 4);
+            // The block has to be legible mid-fight: a bright ring on Zeko, a
+            // hard spark spray where the shot died, and a real shake. No float
+            // text - repeated per-hit messages were rejected before.
+            player.guardFlash = Math.max(player.guardFlash ?? 0, 0.26);
+            burst(state, p.x, groundY(p.lane) - 60, '#e0fbff', 26, 220);
+            burst(state, player.x, groundY(player.lane) - 62, '#67e8f9', 12, 150);
+            state.shake = Math.max(state.shake, guardCost >= 2 ? 9 : 6);
+            // No hitStop: six blocks in a row would freeze the game six times.
             continue;
           }
           // Too big to shrug off with what is left in the orbit: it lands.
@@ -6253,6 +6259,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
   }
   player.laneCd = Math.max(0, player.laneCd - dt);
+  player.guardFlash = Math.max(0, (player.guardFlash ?? 0) - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
     if (player.momentumTimer <= 0 && player.momentum > 0) {
