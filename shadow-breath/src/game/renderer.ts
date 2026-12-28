@@ -6493,9 +6493,20 @@ export const CELEBRATE_FRAME_MS = 220;
 export const CELEBRATE_HOP_MS = 1100;
 
 /** Jump pose: the authored arc (push-off -> rise -> apex -> fall) plays at this
- *  step. The arc is baked into the art — the cells are ground-normalised, so the
- *  sprite itself lifts — so no extra offset is added on top of it. */
+ *  step. */
 export const AIR_FRAME_MS = 150;
+
+/**
+ * How high the jump pose actually leaves the ground, per frame.
+ *
+ * The art does NOT carry the arc. Every state cell is normalised to one ground
+ * baseline, so frame for frame the feet sit within a few pixels of the same line
+ * (measured: hana 1px, theo 1px, ren 4px, zeko 8px across row 0). Without this
+ * the "jump" is a crouch-and-stand. Heights follow the authored beat: grounded
+ * push-off, rising, apex, falling.
+ */
+export const AIR_LIFT_BY_FRAME = [0, 0.55, 1, 0.55];
+export const AIR_LIFT_PX = 20;
 
 /** Combat flourish cadence for the battle pose: a stance, not a twitch — one
  *  swing every 2.8s, 0.42s long, with a slow breath in between. */
@@ -6636,6 +6647,10 @@ export function drawCharacterPreview(
   if (airAtlas && airImage) {
     const size = 225 * scale;
     const airFrame = Math.floor(timestamp / AIR_FRAME_MS) % airAtlas.columns;
+    // The lift is ours to draw: the cells are ground-normalised, so the pose
+    // alone never leaves the floor. The ground shadow above does not move with
+    // it, which is what sells the height.
+    const airLift = (AIR_LIFT_BY_FRAME[Math.min(airFrame, AIR_LIFT_BY_FRAME.length - 1)] ?? 0) * AIR_LIFT_PX * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
@@ -6645,7 +6660,7 @@ export function drawCharacterPreview(
       airAtlas.cellSize,
       airAtlas.cellSize,
       width / 2 - size / 2 + lungeX,
-      height - size - 5 * scale,
+      height - size - 5 * scale - airLift,
       size,
       size,
     );

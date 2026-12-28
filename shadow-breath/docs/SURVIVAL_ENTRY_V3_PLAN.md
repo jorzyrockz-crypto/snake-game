@@ -194,13 +194,21 @@ place that decides which:
 | Survival | `battle` | idle loop + attack-row flourish every 2.8s |
 | Boss Rush | `running` | run row (row 1), 110 ms steps, 5px bounce per two steps |
 | Lantern | `celebrate` | special row (row 3), frames ping-pong at 220 ms, 6px hop every 1.1s |
-| Dojo | `air` | the authored jump from the **second state sheet** (row 0), 150 ms steps |
+| Dojo | `air` | jump from the **second state sheet** (row 0), 150 ms steps + a drawn lift |
 
 `air` is the one pose that does not come from the action atlas: no action row
 carries a jump arc, so it reads `STATE_ATLASES[char].rowMap.air` (push-off, rise,
 apex, fall — 4 cells) at the same 512px cell and ground baseline, and falls back
-to the normal idle if that sheet has not decoded. The arc is baked into the art,
-so no extra y offset is layered on top of it.
+to the normal idle if that sheet has not decoded.
+
+**The arc is not in the art.** Measured across row 0, the feet stay on the same
+baseline in every frame (spread 1–15px per hero) because the state cells are
+ground-normalised. The first cut of this pose therefore crouched and stood up
+without ever leaving the floor — the user's verdict was "it never jumped". The
+renderer now draws the height itself: `AIR_LIFT_BY_FRAME = [0, 0.55, 1, 0.55]`
+× `AIR_LIFT_PX = 20`, so the push-off is grounded, the rise is half up, the apex
+is fully up, and the fall comes down. The ground shadow is not lifted with it,
+which is what sells the height.
 
 Scope: **the big dossier figure only.** The seven roster slots always draw the
 `bust` portrait, the same in every mode — `PortraitSlot` has no `pose` prop at

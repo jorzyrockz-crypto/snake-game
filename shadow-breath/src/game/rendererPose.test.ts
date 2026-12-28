@@ -18,6 +18,7 @@ import {
   previewPoseForMode,
   CELEBRATE_FRAME_MS,
   AIR_FRAME_MS,
+  AIR_LIFT_PX,
   RUN_FRAME_MS,
   drawCharacterPreview,
 } from './renderer';
@@ -27,7 +28,7 @@ const atlas = ATLASES[char];
 
 /** A just-enough 2d context that records which atlas cell was drawn. */
 function recordingContext() {
-  const drawn: Array<{ sx: number; sy: number }> = [];
+  const drawn: Array<{ sx: number; sy: number; dx: number; dy: number }> = [];
   const gradient = { addColorStop: () => {} };
   const ctx = {
     canvas: { width: 256, height: 256 },
@@ -39,7 +40,15 @@ function recordingContext() {
     fill: () => {},
     save: () => {},
     restore: () => {},
-    drawImage: (_img: unknown, sx: number, sy: number) => { drawn.push({ sx, sy }); },
+    drawImage: (
+      _img: unknown,
+      sx: number,
+      sy: number,
+      _sw: number,
+      _sh: number,
+      dx: number,
+      dy: number,
+    ) => { drawn.push({ sx, sy, dx, dy }); },
     globalAlpha: 1,
     fillStyle: '',
     imageSmoothingEnabled: false,
@@ -54,12 +63,16 @@ function fakeAssets(): AssetLibrary {
   return { get: () => image } as unknown as AssetLibrary;
 }
 
-function rowOf(drawn: Array<{ sx: number; sy: number }>): number | undefined {
+function rowOf(drawn: Array<{ sx: number; sy: number; dx: number; dy: number }>): number | undefined {
   return drawn.length ? Math.floor(drawn[0].sy / atlas.cellSize) : undefined;
 }
 
-function frameOf(drawn: Array<{ sx: number; sy: number }>): number | undefined {
+function frameOf(drawn: Array<{ sx: number; sy: number; dx: number; dy: number }>): number | undefined {
   return drawn.length ? Math.floor(drawn[0].sx / atlas.cellSize) : undefined;
+}
+
+function liftOf(drawn: Array<{ sx: number; sy: number; dx: number; dy: number }>): number | undefined {
+  return drawn.length ? drawn[0].dy : undefined;
 }
 
 describe('hero preview poses', () => {
@@ -145,6 +158,17 @@ describe('dossier pose per mode', () => {
     const idle = recordingContext();
     drawCharacterPreview(idle.ctx, char, fakeAssets(), AIR_FRAME_MS, 'full');
     expect(frameOf(idle.drawn)).toBe(0);
+    // ...and the arc is drawn, not baked: the cells are ground-locked, so the
+    // pose alone would stay on the floor.
+    const groundY = liftOf(idle.drawn)!;
+    expect(liftOf(drawn)).toBe(groundY); // push-off frame is grounded
+    const apex = recordingContext();
+    drawCharacterPreview(apex.ctx, char, fakeAssets(), AIR_FRAME_MS * 2, 'full', undefined, 'air');
+    expect(liftOf(apex.drawn)).toBe(groundY - AIR_LIFT_PX);
+    const rise = recordingContext();
+    drawCharacterPreview(rise.ctx, char, fakeAssets(), AIR_FRAME_MS, 'full', undefined, 'air');
+    expect(liftOf(rise.drawn)!).toBeLessThan(groundY);
+    expect(liftOf(rise.drawn)!).toBeGreaterThan(groundY - AIR_LIFT_PX);
   });
 
   it('keeps the running pose off unless it is asked for', () => {

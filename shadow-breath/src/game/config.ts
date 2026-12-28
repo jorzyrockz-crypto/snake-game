@@ -202,6 +202,11 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
  * to the base sheet's ground baseline (art bottom 18–21px above the cell edge,
  * art centred) so a state swap never makes the hero hop.
  *
+ * Consequence for row 0 (`air`): the cells are poses only, not travel. The jump
+ * is authored as crouch, rise, apex, fall, but every frame is ground-locked —
+ * measured foot positions across row 0 vary by 1–15px — so anyone drawing it as
+ * a jump has to supply the vertical arc themselves.
+ *
  * Lumi's rows, as authored: 0 jump (push-off → rise → apex → fall) · 1 knockback
  * (she is knocked down) · 2 low HP / critical idle · 3 death, where she fades
  * out and the spirit leaves.
