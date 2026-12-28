@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ae84e38",
+    "version": "#6027127",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Guard you can actually see",
+    "title": "Momentum grace 2.5s -> 5.0s",
     "highlights": [
+      "Momentum grace 2.5s -> 5.0s",
       "Guard you can actually see",
       "Zeko: skill text matches the kit, and the harness can run easy",
-      "Crackling Barrage parries ranged shots",
-      "Crackling Barrage: arcs shove what they hit"
+      "Crackling Barrage parries ranged shots"
     ]
   },
   {

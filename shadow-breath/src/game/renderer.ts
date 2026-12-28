@@ -1668,13 +1668,66 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // that vanished against the arena; they now read at any stack count.
     const sparkColor = stacks >= 6 ? '#fde68a' : '#67e8f9';
     const sparkRim = stacks >= 6 ? '#fff3c4' : '#e0fbff';
-    // faint orbit line so the ring is legible even between sparks
-    ctx.globalAlpha = (0.1 + 0.16 * intensity) * flicker;
-    ctx.strokeStyle = sparkColor;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, radius * 1.12, radius * 0.82, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // The orbit is a CHAIN of lightning, not a drawn circle: discrete links with
+    // gaps between them, each one a jagged three-point bolt, with the odd fork
+    // sparking off outward. The crackle clock re-rolls ~14 times a second so the
+    // chain never settles into a ring.
+    const links = 14;
+    const crackle = Math.floor(state.elapsed * 14);
+    const hash = (n: number) => {
+      const wobble = Math.sin(n * 12.9898) * 43758.5453;
+      return wobble - Math.floor(wobble);
+    };
+    const linkPoint = (angle: number, bulge: number) => ({
+      x: cx + Math.cos(angle) * radius * 1.12 * bulge,
+      y: cy + Math.sin(angle) * radius * 0.82 * bulge,
+    });
+    const strokeChain = (width: number, color: string, alpha: number) => {
+      ctx.globalAlpha = alpha * flicker;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      for (let link = 0; link < links; link += 1) {
+        // gap between links: that is what makes it read as a chain, not a loop
+        const a0 = (link / links) * Math.PI * 2 + 0.07;
+        const a1 = ((link + 1) / links) * Math.PI * 2 - 0.07;
+        const seed = crackle + link * 7.3;
+        const bulge = 1 + (hash(seed) - 0.5) * 0.14;
+        ctx.beginPath();
+        for (let step = 0; step <= 3; step += 1) {
+          const t = step / 3;
+          const angle = a0 + (a1 - a0) * t;
+          const kick = step === 0 || step === 3 ? 1 : 1 + (hash(seed + step) - 0.5) * 0.5;
+          const point = linkPoint(angle, bulge * kick);
+          if (step === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x, point.y);
+        }
+        ctx.stroke();
+        // every third link throws a fork outward
+        if (link % 3 === 0) {
+          const mid = linkPoint((a0 + a1) / 2, bulge);
+          const fork = linkPoint((a0 + a1) / 2, bulge * (1.28 + hash(seed + 9) * 0.22));
+          ctx.beginPath();
+          ctx.moveTo(mid.x, mid.y);
+          ctx.lineTo(fork.x, fork.y);
+          ctx.stroke();
+        }
+      }
+      // bright nodes where each link begins - the chain's links, lit up
+      for (let link = 0; link < links; link += 1) {
+        const point = linkPoint((link / links) * Math.PI * 2 + 0.07, 1);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, width * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    ctx.shadowColor = sparkColor;
+    ctx.shadowBlur = 16;
+    // two passes: a soft under-glow and a hard bright core
+    strokeChain(3.4 + 1.6 * intensity, sparkColor, 0.3 + 0.25 * intensity);
+    ctx.shadowBlur = 10;
+    strokeChain(1.4, sparkRim, 0.65 + 0.3 * intensity);
     const sparkCount = stacks * 2;
     ctx.shadowColor = sparkColor;
     for (let spark = 0; spark < sparkCount; spark += 1) {

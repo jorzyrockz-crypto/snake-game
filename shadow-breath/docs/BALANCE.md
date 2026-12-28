@@ -226,8 +226,10 @@ dots with no trail, and a block showed as a 14-particle puff. On a phone that is
 nothing. Now:
 
 - sparks are **2.6-4.8px** with a white-hot core, a 14px glow and a **comet trail**,
-  drawn at every stack count, over a faint orbit line so the ring is legible between
-  sparks
+  drawn at every stack count
+- the orbit itself is a **chain of lightning**: 14 discrete jagged links with gaps
+  between them, a fork sparking outward off every third link, and lit nodes at each
+  joint. The crackle clock re-rolls 14x a second, so it never settles into a circle
 - a block sets `guardFlash` (0.26s): a hard cyan ring expands off Zeko with a body
   glow, the spark spray at the point of death goes 14 → 26 particles plus a second
   burst on Zeko, and shake goes 4 → 6/9
