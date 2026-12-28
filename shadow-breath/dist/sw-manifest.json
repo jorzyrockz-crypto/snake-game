@@ -1,7 +1,7 @@
 {
-  "version": "78bbb71759fe",
-  "totalFiles": 222,
-  "totalBytes": 154307341,
+  "version": "1ab5728d0782",
+  "totalFiles": 226,
+  "totalBytes": 158963677,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -82,6 +82,10 @@
     "./resources/hana-states.webp": "98f2b3643147",
     "./resources/lantern-shrine-bg-mobile.webp": "643e95289918",
     "./resources/lantern-shrine-bg.webp": "f49156fc0034",
+    "./resources/lord-1-throne-six-seals-backdrop-mobile.webp": "09c7d3203759",
+    "./resources/lord-1-throne-six-seals-backdrop.webp": "16c7f65e1f88",
+    "./resources/lord1-base-atlas.webp": "938f7ba43df5",
+    "./resources/lord1-phase3-atlas.webp": "2808d4d592a5",
     "./resources/lumi-celestial-soul-weaver-atlas-v3.webp": "edcb48c5fc97",
     "./resources/lumi-faerie-ward-atlas-v3.webp": "50f4e38c2ffb",
     "./resources/lumi-spirit-arrow-atlas-v2.webp": "e8e265d49b74",

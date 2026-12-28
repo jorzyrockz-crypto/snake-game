@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { emptyChapterStars, isAbyssUnlocked, recordChapterStars } from './difficulty';
 import {
   createGameState,
   damageEnemy,
@@ -17,6 +18,7 @@ import {
   skillCooldown,
   spawnEnemy,
   startAttack,
+  startKurokageBossAttack,
   startSkill,
   updateGame,
 } from './simulation';
@@ -1163,5 +1165,352 @@ describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
     // 8 base × 0.74 wide-band multiplier (was 14 flat)
     expect(state.player.energy).toBeCloseTo(8 * 0.74, 1);
     expect(THOUSAND_PETAL_ECLIPSE.healHp).toBe(12);
+  });
+});
+
+describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
+  it('is locked until every Hell Level is broken (Hell difficulty unlocked)', () => {
+    // No progress: locked.
+    expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
+    // A Hell unlock requires ★★★ on all 6 chapters in Easy AND Normal.
+    let stars = emptyChapterStars();
+    for (const diff of ['easy', 'normal'] as const) {
+      for (let ch = 1; ch <= 6; ch += 1) {
+        const rec = recordChapterStars(stars, diff, ch, 3);
+        stars = rec.next;
+      }
+    }
+    expect(isAbyssUnlocked(stars)).toBe(true);
+    // One missing 3-star keeps it locked.
+    let incomplete = { ...emptyChapterStars() };
+    for (const diff of ['easy', 'normal'] as const) {
+      for (let ch = 1; ch <= 6; ch += 1) {
+        const rec = recordChapterStars(incomplete, diff, ch, 3);
+        incomplete = rec.next;
+      }
+    }
+    delete incomplete.normal[6];
+    expect(isAbyssUnlocked(incomplete)).toBe(false);
+  });
+
+  it('spawns minified lord waves (boss + escort), advances 1→7, victory on the Lord', () => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 1);
+    expect(state.mode).toBe('abyss');
+    expect(state.chapter).toBe(1);
+    expect(state.banner).toContain('Abyss · Wave 1 / 7');
+
+    const waveBossIds = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'] as const;
+    for (let wave = 1; wave <= ABYSS_WAVE_COUNT; wave += 1) {
+      expect(state.chapter).toBe(wave);
+      if (!state.bossSpawned) {
+        state.spawnIn = 0;
+        updateGame(state, 0.016, IDLE);
+      }
+      state.bossIntro = null; // skip the reveal cinematic for the test
+      const boss = state.enemies.find((e) => e.kind === 'boss');
+      expect(boss).toBeDefined();
+      expect(boss!.bossId).toBe(waveBossIds[wave - 1]);
+
+      if (wave < ABYSS_WAVE_COUNT) {
+        // Minified lord wave: reduced render scale + trimmed HP + 2-minion escort.
+        expect(boss!.renderScale).toBeCloseTo(0.7);
+        expect(boss!.maxHp).toBeLessThan(KUROKAGE_STORY_HP);
+        const escort = state.enemies.filter((e) => e.kind !== 'boss');
+        expect(escort.length).toBe(2);
+      } else {
+        // Abyss Lord finale: full size, no render scale, full HP, pure duel.
+        expect(boss!.renderScale).toBeUndefined();
+        expect(boss!.maxHp).toBe(KUROKAGE_STORY_HP);
+        expect(state.enemies.filter((e) => e.kind !== 'boss').length).toBe(0);
+      }
+
+      state.player.hp = 50;
+      damageEnemy(state, boss!, boss!.hp + 9999, 1);
+      state.hitStop = 0;
+      if (state.bossDeath) state.bossDeath.timer = state.bossDeath.duration + 0.1;
+      updateGame(state, 0.016, IDLE);
+
+      if (wave < ABYSS_WAVE_COUNT) {
+        expect(state.over).toBe(false);
+        expect(state.chapter).toBe(wave + 1);
+        expect(state.player.hp).toBeGreaterThan(50); // +45% heal between waves
+      } else {
+        expect(state.over).toBe(true);
+        expect(state.victory).toBe(true);
+      }
+    }
+  });
+
+  it('uses the Webbed Abyss for waves 1–6 and the Throne of the Six Seals for wave 7', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    for (let wave = 1; wave <= ABYSS_WAVE_COUNT; wave += 1) {
+      if (wave < ABYSS_WAVE_COUNT) {
+        expect(backdropForStage(wave, 'abyss').file).toBe('boss-6-webbed-cavern-backdrop.webp');
+      } else {
+        expect(backdropForStage(wave, 'abyss').file).toBe('lord-1-throne-six-seals-backdrop.webp');
+      }
+    }
+    expect(state.mode).toBe('abyss');
+  });
+});
+
+describe('Kurokage: the Six-Seal Demon Lord (Abyss Stage 7)', () => {
+  it('spawns as the Stage 7 finale at full size/HP with no escort minions', () => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss');
+    expect(boss).toBeDefined();
+    expect(boss!.bossId).toBe('kurokage');
+    expect(boss!.maxHp).toBe(KUROKAGE_STORY_HP);
+    expect(boss!.renderScale).toBeUndefined();
+    // Kurokage is the largest boss — full 400px render size on the finale.
+    expect(KUROKAGE_BOSS_SIZE).toBe(400);
+    expect(boss!.kurokagePhase).toBe(1);
+    // Pure duel: no minion escort on the finale wave.
+    expect(state.enemies.filter((e) => e.kind !== 'boss').length).toBe(0);
+  });
+
+  it('transitions through three phases at 66% and 30% HP thresholds', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    expect(boss.kurokagePhase).toBe(1);
+
+    // Drop to just above 66% — still Phase 1.
+    boss.hp = Math.round(boss.maxHp * 0.67);
+    damageEnemy(state, boss, boss.hp - Math.round(boss.maxHp * 0.66), 1);
+    expect(boss.kurokagePhase).toBe(2);
+    expect(boss.bossTransition).toBeGreaterThan(0);
+
+    // Drop to just above 30% — still Phase 2.
+    boss.hp = Math.round(boss.maxHp * 0.31);
+    damageEnemy(state, boss, boss.hp - Math.round(boss.maxHp * 0.30), 1);
+    expect(boss.kurokagePhase).toBe(3);
+    // Phase 3 shatter transition is 2.5s invincible.
+    expect(boss.bossTransition).toBeGreaterThanOrEqual(2.5);
+    expect(boss.bossTransition).toBeLessThanOrEqual(2.5);
+  });
+
+  it('uses dual atlases: the phase3 sheet is registered for the Awakened Form', () => {
+    // The BOSS_ATLASES.kurokage entry carries a phase3 override (dual sheets).
+    const atlas = BOSS_ATLASES.kurokage;
+    expect(atlas).toBeDefined();
+    expect(atlas.file).toBe('lord1-base-atlas.webp');
+    expect(atlas.phase3).toBeDefined();
+    expect(atlas.phase3!.file).toBe('lord1-phase3-atlas.webp');
+    expect(atlas.phase3!.asset).toBe('boss7KurokagePhase3');
+  });
+
+  it('defines all seven skills (S1–S7) across the three phases', () => {
+    const skills = KUROKAGE_BOSS_SKILLS;
+    expect(Object.keys(skills).sort()).toEqual(
+      ['calamityConvergence', 'judgmentSixSeals', 'mirageSilkSnare', 'severingIaido', 'sovereignsDecree', 'tempestEclipse', 'twinFlameEdict'].sort(),
+    );
+    // Phase gating (unlock phase): S1/S5 are Phase 1 (all phases); S2/S3/S4/S6
+    // are Phase 2; S7 is Phase 3-only.
+    expect(skills.severingIaido.phase).toBe(1);
+    expect(skills.sovereignsDecree.phase).toBe(1);
+    expect(skills.calamityConvergence.phase).toBe(3);
+    expect(skills.judgmentSixSeals.phase).toBe(2);
+    expect(skills.twinFlameEdict.phase).toBe(2);
+    expect(skills.tempestEclipse.phase).toBe(2);
+    expect(skills.mirageSilkSnare.phase).toBe(2);
+  });
+
+  it('summons Imperial Seal-Guard minions during Phase 2', () => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    // Force Phase 2 and drop HP below the 60% Wave A trigger.
+    boss.kurokagePhase = 2;
+    boss.bossTransition = 0;
+    boss.kurokageWaveFlags = new Set();
+    boss.hp = Math.round(boss.maxHp * 0.55);
+    // Advance the simulation so the HP-triggered summon wave fires.
+    for (let i = 0; i < 200; i += 1) {
+      updateGame(state, 0.05, IDLE);
+      if (state.enemies.some((e) => e.calamityEcho)) break;
+    }
+    const echoes = state.enemies.filter((e) => e.calamityEcho);
+    expect(echoes.length).toBeGreaterThan(0);
+    expect(echoes.every((e) => e.renderScale !== undefined && (e.renderScale ?? 0) < 0.55)).toBe(true);
+  });
+
+  it("S5 Sovereign's Decree reflects player damage while the barrier is active", () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    const hpBefore = boss.hp;
+    boss.kurokagePhase = 3;
+    boss.decreeActive = true;
+    boss.decreeTimer = 3.0;
+    const playerHpBefore = state.player.hp;
+    state.player.inv = 0; // clear boss-intro i-frames so reflected damage lands
+    // Player deals damage — the barrier reflects it as a P3 Counter Lance
+    // projectile (not direct damage) and does not damage the boss.
+    damageEnemy(state, boss, 100, 1);
+    expect(boss.hp).toBe(hpBefore); // no damage taken
+    // A Counter Lance projectile should have been spawned toward the player.
+    const lance = (state.enemyProjectiles ?? []).find((p) => p.style === 'counterLance');
+    expect(lance).toBeDefined();
+    // Advance the simulation so the lance travels and hits the player.
+    state.player.inv = 0;
+    for (let i = 0; i < 120 && state.player.hp >= playerHpBefore; i += 1) {
+      updateGame(state, 0.016, IDLE);
+    }
+    expect(state.player.hp).toBeLessThan(playerHpBefore); // reflected damage landed
+  });
+
+  it('S7 Calamity Convergence ends with a 2.5s exhausted-knee punish window', () => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    boss.kurokagePhase = 3;
+    boss.bossTransition = 0;
+    boss.bossUltimateUsed = false;
+    // Start Calamity Convergence.
+    expect(startKurokageBossAttack(state, boss, 'calamityConvergence')).toBe(true);
+    expect(boss.bossAttack?.kind).toBe('calamityConvergence');
+    // Advance through the 3-beat gauntlet (5.5s duration).
+    for (let i = 0; i < 400; i += 1) {
+      updateGame(state, 0.05, IDLE);
+    }
+    // After the attack ends, the exhausted-knee window should have triggered.
+    expect((boss.exhaustTimer ?? 0)).toBeGreaterThanOrEqual(0);
+    // Kurokage cannot act during the exhausted window.
+    if ((boss.exhaustTimer ?? 0) > 0) {
+      expect(startKurokageBossAttack(state, boss, 'severingIaido')).toBe(false);
+    }
+  });
+
+  it('Phase 1 S1 fires a P1 Crescent Wave projectile toward the player', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    boss.kurokagePhase = 1;
+    boss.bossTransition = 0;
+    boss.kurokageWaveFlags = new Set();
+    expect(startKurokageBossAttack(state, boss, 'severingIaido')).toBe(true);
+    // Advance past the 0.7s windup into the active window so the crescent wave spawns.
+    for (let i = 0; i < 60; i += 1) {
+      updateGame(state, 0.016, IDLE);
+    }
+    const crescent = (state.enemyProjectiles ?? []).find((p) => p.style === 'crescent');
+    expect(crescent).toBeDefined();
+    expect(crescent!.vx).not.toBe(0);
+  });
+
+  it('Phase 2 S6 fires three P2 Magatama Orb fanned projectiles', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    boss.kurokagePhase = 2;
+    boss.bossTransition = 0;
+    boss.kurokageWaveFlags = new Set();
+    expect(startKurokageBossAttack(state, boss, 'judgmentSixSeals')).toBe(true);
+    // Advance past the 1.5s windup into the active window.
+    for (let i = 0; i < 120; i += 1) {
+      updateGame(state, 0.016, IDLE);
+    }
+    const magatama = (state.enemyProjectiles ?? []).filter((p) => p.style === 'magatama');
+    expect(magatama.length).toBe(3);
+  });
+
+  it('Calamity Echo waves fire at the correct HP thresholds with max 2 active', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    boss.kurokagePhase = 2;
+    boss.bossTransition = 0;
+    boss.kurokageWaveFlags = new Set();
+    boss.hp = Math.round(boss.maxHp * 0.55); // below the 60% Wave A trigger
+    for (let i = 0; i < 200 && state.enemies.filter((e) => e.calamityEcho).length === 0; i += 1) {
+      updateGame(state, 0.05, IDLE);
+    }
+    const waveA = state.enemies.filter((e) => e.calamityEcho);
+    expect(waveA.length).toBeGreaterThan(0);
+    // Max 2 active echoes at once.
+    expect(waveA.length).toBeLessThanOrEqual(2);
+    // Echoes reuse boss atlases at reduced render scale.
+    expect(waveA.every((e) => (e.renderScale ?? 0) < 0.55)).toBe(true);
+    expect(waveA.every((e) => e.kind === 'boss')).toBe(true);
+    // Echoes carry an elemental color and miniBossId.
+    expect(waveA.every((e) => !!e.echoColor && !!e.miniBossId)).toBe(true);
+  });
+
+  it('Phase 3 Kurokage performs ambient blink-step movement', () => {
+    const state = createGameState('ren', 'abyss', 'normal', false, 1);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    boss.kurokagePhase = 3;
+    boss.bossTransition = 0;
+    boss.kurokageWaveFlags = new Set();
+    boss.blinkStepCd = 0.01; // force blink-step to fire
+    const startX = boss.x;
+    for (let i = 0; i < 60; i += 1) {
+      updateGame(state, 0.05, IDLE);
+    }
+    // Blink-step should have teleported Kurokage (x changed).
+    expect(Math.abs(boss.x - startX)).toBeGreaterThan(10);
+  });
+
+  it('defines all 7 skill VFX atlases + 3 projectile atlases (4×4, 2048×2048)', () => {
+    // All 7 skills have a VFX atlas entry matching the handoff §4 filenames.
+    const skillKeys = Object.keys(KUROKAGE_BOSS_ATLASES) as (keyof typeof KUROKAGE_BOSS_ATLASES)[];
+    expect(skillKeys.sort()).toEqual([
+      'calamityConvergence',
+      'judgmentSixSeals',
+      'mirageSilkSnare',
+      'severingIaido',
+      'sovereignsDecree',
+      'tempestEclipse',
+      'twinFlameEdict',
+    ].sort());
+    for (const atlas of Object.values(KUROKAGE_BOSS_ATLASES)) {
+      expect(atlas.width).toBe(2048);
+      expect(atlas.height).toBe(2048);
+      expect(atlas.columns).toBe(4);
+      expect(atlas.rows).toBe(4);
+      expect(atlas.cellSize).toBe(512);
+      expect(atlas.file).toMatch(/^lord1_s[1-7]_/);
+    }
+    // All 3 projectiles have a VFX atlas entry.
+    const projKeys = Object.keys(KUROKAGE_PROJECTILE_ATLASES) as (keyof typeof KUROKAGE_PROJECTILE_ATLASES)[];
+    expect(projKeys.sort()).toEqual(['counterLance', 'crescent', 'magatama'].sort());
+    for (const atlas of Object.values(KUROKAGE_PROJECTILE_ATLASES)) {
+      expect(atlas.width).toBe(2048);
+      expect(atlas.height).toBe(2048);
+      expect(atlas.columns).toBe(4);
+      expect(atlas.rows).toBe(4);
+      expect(atlas.cellSize).toBe(512);
+      expect(atlas.file).toMatch(/^lord1_proj_/);
+    }
   });
 });

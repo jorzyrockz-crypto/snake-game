@@ -1,8 +1,8 @@
 export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
-export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense';
+export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
-export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'overlord';
+export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'kurokage' | 'overlord';
 
 /** All 18 dedicated boss-clan minion archetypes across Sets 1–3 (6 clans × 3 tiers). */
 export type MinionId =
@@ -29,7 +29,8 @@ export type MinionId =
   // Boss 6 — Arachnid
   | 'silkBroodling'
   | 'webSpinnerWeaver'
-  | 'widowMatron';
+  | 'widowMatron'
+;
 
 export type MinionTier = 'scout' | 'striker' | 'elite';
 
@@ -44,7 +45,7 @@ export interface MinionVfxBurst {
   duration: number;
   size: number;
 }
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern';
+export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
@@ -88,13 +89,32 @@ export type ArachnidBossAttackKind =
   | 'shadowSilkSnare'
   | 'subterraneanAmbush'
   | 'abyssalBroodCataclysm';
+/** Kurokage: the Six-Seal Demon Lord's seven-skill kit. */
+export type KurokageBossAttackKind =
+  | 'severingIaido'
+  | 'twinFlameEdict'
+  | 'tempestEclipse'
+  | 'mirageSilkSnare'
+  | 'sovereignsDecree'
+  | 'judgmentSixSeals'
+  | 'calamityConvergence';
+
+/** Kurokage's minified boss echoes — reuses the existing boss atlases. */
+export type MiniBossId =
+  | 'oni_lord'
+  | 'asura'
+  | 'dragon_oni'
+  | 'demon_god'
+  | 'kitsune'
+  | 'arachnid';
 export type BossAttackKind =
   | SamuraiBossAttackKind
   | AsuraBossAttackKind
   | DragonOniBossAttackKind
   | DemonGodBossAttackKind
   | KitsuneBossAttackKind
-  | ArachnidBossAttackKind;
+  | ArachnidBossAttackKind
+  | KurokageBossAttackKind;
 export type BossHazardKind =
   | 'groundShockwave'
   | 'foxFirePillar'
@@ -219,6 +239,13 @@ export interface AtlasDefinition {
   rows: number;
   cellSize: number;
   rowMap: { idle: number; run: number; attack: number; special: number };
+  /**
+   * Optional alternate body sheet for a second encounter phase (e.g. Kurokage's
+   * Awakened Form). When present, the renderer swaps to this sheet whenever the
+   * boss is in its late phase. Shares the same frame contract (rows/columns) as
+   * the base sheet — only the artwork and asset key differ.
+   */
+  phase3?: { asset: string; file: string };
 }
 
 /** Optional second sheet carrying *states* rather than locomotion: the base
@@ -467,7 +494,24 @@ export interface EnemyStateData {
   cloneSwingStartHp?: number;
   cloneWhiffTimer?: number;
   bossPhase?: 1 | 2;
+  /** Kurokage: 1–2 Sealed Form, 3 Awakened Form. */
+  kurokagePhase?: 1 | 2 | 3;
+  /** Kurokage S5 Sovereign's Decree: counter barrier is active (reflects projectiles in Phase 3). */
+  decreeActive?: boolean;
+  decreeTimer?: number;
+  /** Kurokage S7 Calamity Convergence: exhausted kneel punish window. */
+  exhaustTimer?: number;
   bossTransition?: number;
+  /** Kurokage Calamity Echo: this enemy is a minified boss summoned by Kurokage. */
+  calamityEcho?: boolean;
+  /** Which mini-boss this echo represents (maps to a boss atlas + elemental color). */
+  miniBossId?: MiniBossId;
+  /** Elemental color for the echo's aura/outline. */
+  echoColor?: string;
+  /** Kurokage: set of Calamity Echo summon waves already fired (persisted). */
+  kurokageWaveFlags?: Set<'waveA' | 'waveB' | 'waveC'>;
+  /** Kurokage P3: ambient blink-step cooldown timer. */
+  blinkStepCd?: number;
   bossAttackIndex?: number;
   bossUltimateUsed?: boolean;
   /** Asura weapon stance (Boss 2); other bosses leave this unset. */
@@ -475,6 +519,8 @@ export interface EnemyStateData {
   /** Dragon-Oni's previous attack kind, for anti-repeat selection. */
   bossLastKind?: BossAttackKind;
   bossAttack?: BossAttackState;
+  /** Per-enemy render-size multiplier (Abyss Mode minified boss waves shrink their lord). */
+  renderScale?: number;
   x: number;
   lane: number;
   hp: number;
@@ -601,7 +647,7 @@ export interface BossDeathState {
   shatterTriggered: boolean;
 }
 
-export type EnemyProjectileStyle = 'talisman' | 'orb' | 'bolt' | 'wisp' | 'venom';
+export type EnemyProjectileStyle = 'talisman' | 'orb' | 'bolt' | 'wisp' | 'venom' | 'crescent' | 'magatama' | 'counterLance';
 
 export interface EnemyProjectile {
   id: number;
@@ -825,6 +871,8 @@ export interface SaveData {
   bossRushBestTime?: number;
   /** Highest wave reached in Lantern Defense mode. */
   lanternBestWave?: number;
+  /** Fastest full Abyss Mode clear time in seconds (0 = not cleared yet). */
+  abyssBestTime?: number;
   char: CharacterId;
   mode: GameMode;
   muted: boolean;
