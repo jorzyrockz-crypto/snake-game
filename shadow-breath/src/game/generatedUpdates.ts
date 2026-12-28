@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#37f1bbf",
+    "version": "#d977fea",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Survival's arena ladder becomes its loading…",
+    "title": "Survival loading state: drop the mounted…",
     "highlights": [
+      "Survival loading state: drop the mounted backdrop wash and the duplicate hunter",
       "Survival's arena ladder becomes its loading screen: pill meter, decoder line, entrance screen retired",
       "Plan v2: the survival selection panel becomes the loading screen (entrance retires)",
-      "Plan: entrance meter as a pill CTA, decoder moved into the description line",
-      "One start control per screen: the mode panels drop their duplicate start button"
+      "Plan: entrance meter as a pill CTA, decoder moved into the description line"
     ]
   },
   {

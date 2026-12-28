@@ -56,7 +56,8 @@ The full-screen Survival entrance is gone. Pressing `Enter at Wave 04 →` on th
 ladder turns that panel into the loader:
 
 - the CTA **is** the meter — an accent fill growing inside the pill, labelled
-  `Preparing the arena`, with a 96% cap until the decode finishes;
+  `Preparing the arena`, with a 96% cap until the decode finishes, then
+  `Loading Survival Mode…` for the 650 ms hand-off;
 - the line under it **is** the decoder — `Decoding zeko-atlas-v3.webp · 3/7`,
   then `Arena ready · 7/7`;
 - `← Cancel` / `Esc` returns to choosing without starting.
@@ -64,6 +65,10 @@ ladder turns that panel into the loader:
 Timings are unchanged (1800 ms hold, 650 ms auto-enter, 30 s ceiling), and they
 moved with the gate: the menu now owns the decode, so `BattleScreen` no longer
 mounts a survival entrance and starts the run already loaded.
+Survival also no longer mounts paused: the battle used to sit behind the loading
+card with the sim frozen, so removing the card exposed the pause overlay over an
+arena that was ready to play. `BattleScreen` now starts survival unpaused.
+
 `SurvivalEntryScreen`, `survival-entry.css` and their tests are deleted; the
 gate, decode-set and readout assertions moved to
 `survivalLadderLoad.test.tsx`.

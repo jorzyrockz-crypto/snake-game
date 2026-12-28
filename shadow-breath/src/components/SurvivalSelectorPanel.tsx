@@ -44,6 +44,14 @@ export function survivalLoadCanEnter(ready: boolean, elapsedMs: number): boolean
   return ready && elapsedMs >= MIN_DISPLAY_MS;
 }
 
+/**
+ * The pill's label. At 100% it stops describing the decode and starts describing
+ * the hand-off: the meter has done its job and the mode screen is next.
+ */
+export function survivalMeterLabel(canEnter: boolean): string {
+  return canEnter ? 'Loading Survival Mode…' : 'Preparing the arena';
+}
+
 /** The pill's fill. Capped below 100 until the gate opens, so it cannot claim
  *  readiness the decode has not delivered. */
 export function survivalLoadProgress(canEnter: boolean, decoded: number): number {
@@ -311,7 +319,7 @@ export function SurvivalSelectorPanel({
             onClick={enter}
           >
             <span className="sv-pill-fill" aria-hidden="true" />
-            <span className="sv-pill-label">{canEnter ? 'Enter the hunt →' : 'Preparing the arena'}</span>
+            <span className="sv-pill-label">{survivalMeterLabel(canEnter)}</span>
           </button>
         ) : (
           <button type="button" className="sv-pill" data-sfx="custom" onClick={() => setLoading(true)}>

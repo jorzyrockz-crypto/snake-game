@@ -463,7 +463,10 @@ export function BattleScreen({
     recordedChapterRef.current = 0;
     pendingRef.current = mode !== 'survival';
     setPendingStage(mode === 'survival' ? null : initialChapter);
-    runtimeRef.current?.setPaused(true);
+    // Survival arrives already loaded: the menu's arena ladder held the decode,
+    // so there is no loading card to sit behind and nothing to pause for. Pausing
+    // here raised the pause overlay over an arena that was ready to play.
+    runtimeRef.current?.setPaused(mode !== 'survival');
     setUnlockedDifficulty(null);
     setUnlockOverlayVisible(false);
     setUnlockOverlayDismissed(false);

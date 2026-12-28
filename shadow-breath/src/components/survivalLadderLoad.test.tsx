@@ -12,6 +12,7 @@ import {
   survivalDecoderLine,
   survivalLoadCanEnter,
   survivalLoadProgress,
+  survivalMeterLabel,
 } from './SurvivalSelectorPanel';
 import { stageDecodeEntries } from './StageLoadingScreen';
 import { SURVIVAL_ARENA_NAMES, backdropForStage, survivalArenaBlurbFor, survivalArenaNameFor } from '../game/config';
@@ -61,6 +62,11 @@ describe('survival ladder as loading screen', () => {
     expect(survivalLoadCanEnter(true, 400)).toBe(false); // decoded, nothing read yet
     expect(survivalLoadCanEnter(true, MIN_DISPLAY_MS - 1)).toBe(false);
     expect(survivalLoadCanEnter(true, MIN_DISPLAY_MS)).toBe(true);
+  });
+
+  it('hands off by name once the meter is full', () => {
+    expect(survivalMeterLabel(false)).toBe('Preparing the arena');
+    expect(survivalMeterLabel(true)).toBe('Loading Survival Mode…');
   });
 
   it('never claims readiness the decode has not delivered', () => {
