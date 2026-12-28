@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4139ff7",
+    "version": "#15c7bfb",
     "date": "Dec 28, 2026",
     "tag": "NEW",
-    "title": "Zeko's orbiting sparks eat projectiles,…",
+    "title": "Spark Guard charges by projectile size",
     "highlights": [
+      "Spark Guard charges by projectile size",
       "Zeko's orbiting sparks eat projectiles, paid for in Momentum",
       "Zeko's Static no longer evaporates before he can cash it",
-      "Volt Dash refund goes silent",
-      "Static mark: blazing yellow at full, chevron gone"
+      "Volt Dash refund goes silent"
     ]
   },
   {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGameState, sparkGuardCost, updateGame } from './simulation';
-import type { CharacterId, GameState, InputState } from './types';
+import type { BossHazardKind, CharacterId, GameState, InputState } from './types';
 
 const INPUT: InputState = { left: false, right: false, up: false, down: false };
 
@@ -29,6 +29,21 @@ function volley(state: GameState, damage = 12, radius = 11): void {
     coreColor: '#fee2e2',
     style: 'bolt',
     minionId: 'shrineAcolyte',
+  });
+}
+
+/** A boss hazard parked on the player, one tick from impact. */
+function hazard(state: GameState, kind: BossHazardKind, radius: number, damage = 22): void {
+  state.bossHazards.push({
+    kind,
+    x: state.player.x,
+    lane: state.player.lane,
+    time: 0,
+    delay: 0,
+    duration: 0.4,
+    radius,
+    damage,
+    hit: false,
   });
 }
 
@@ -132,6 +147,61 @@ describe("Zeko's orbiting sparks", () => {
     expect(state.player.momentum).toBe(0);
     expect(state.player.hp).toBe(hp);
     volley(state);
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBeLessThan(hp);
+  });
+
+  it('swats a boss bolt too: a 48px eclipse bolt costs 4 of 6', () => {
+    const state = stage('zeko');
+    state.player.momentum = 6;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    hazard(state, 'eclipseBolt', 48);
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBe(hp);
+    expect(state.player.momentum).toBe(2);
+  });
+
+  it('cannot afford the boss bolt, so it lands and the orbit is untouched', () => {
+    const state = stage('zeko');
+    state.player.momentum = 3;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    hazard(state, 'eclipseBolt', 48);
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBeLessThan(hp);
+    expect(state.player.momentum).toBe(3);
+  });
+
+  it('a homing wisp (40px) is 3 of 6, so two per orbit', () => {
+    const state = stage('zeko');
+    state.player.momentum = 6;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    hazard(state, 'soulWisp', 40);
+    hazard(state, 'soulWisp', 40);
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBe(hp);
+    expect(state.player.momentum).toBe(0);
+  });
+
+  it('terrain is not a projectile: a fire pillar lands through a full orbit', () => {
+    const state = stage('zeko');
+    state.player.momentum = 6;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    hazard(state, 'firePillar', 42);
+    updateGame(state, 1 / 60, INPUT);
+    expect(state.player.hp).toBeLessThan(hp);
+    expect(state.player.momentum).toBe(6);
+  });
+
+  it('only Zeko gets the guard', () => {
+    const state = stage('ren');
+    state.player.momentum = 6;
+    state.player.momentumTimer = 2.5;
+    const hp = state.player.hp;
+    hazard(state, 'eclipseBolt', 48);
     updateGame(state, 1 / 60, INPUT);
     expect(state.player.hp).toBeLessThan(hp);
   });

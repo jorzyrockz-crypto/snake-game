@@ -69,7 +69,39 @@ Rules that keep it honest:
 - Refill rate is his hit rate: +1 stack per landed hit (basic or skill), so he can
   never block faster than he attacks.
 
-Today the tiers above 1 are dormant: every ranged minion fires radius 11–12. Boss
-attacks are `bossHazards` (telegraphs and bolts, radius ~48), a separate pipeline
-this guard does **not** touch — extending it to boss bolts at 3 stacks each is the
-obvious next step if boss pressure is where he still folds.
+### Boss bolts
+
+Boss attacks live in a separate pipeline (`bossHazards`). Only the four that are
+actually objects in the air can be swatted — `soulWisp`, `stormOrb`, `eclipseBolt`,
+`bloodBolt`. Terrain is deliberately excluded: a fire pillar, a shockwave, a geyser
+or an obsidian ring has nothing to intercept, and eating those would make him
+immune to half a boss kit instead of paying for it.
+
+| Boss projectile | Radius | Cost | Blocks on a full orbit |
+| --- | --- | --- | --- |
+| storm orb | 38–40 | 3 | 2 |
+| homing soul wisp | 40–44 | 3 | 2 |
+| blood bolt | 46–48 | 4 | 1 |
+| eclipse bolt | 48 | 4 | 1 |
+
+Measured effect (240 s, 9 seeds, human): 235.5 s → **237.6 s** survival, HP left
+60 % → 58 %, taken/kill 2.4 → 2.2. Inside seed noise — at the moment a boss bolt
+lands he is usually holding fewer than 4 stacks, so the price is what limits it,
+not the radius.
+
+### Is a longer Static window worth anything? (measured, not felt)
+
+`scripts/static-window-probe.ts` counts the mark economy directly:
+
+| STATIC_DURATION | marks/run | lapsed | stacks wasted | seconds at cap |
+| --- | --- | --- | --- | --- |
+| **3 s** | 158 | — | — | run diverges (153 kills vs 148) |
+| **9 s (shipped)** | 158 | 8 (5.1 %) | 40 | 130.5 |
+| 12 s | 158 | 8 | 40 | 130.5 |
+| 20 s | 158 | 8 | 40 | 130.5 |
+
+**9, 12 and 20 seconds are identical to the decimal.** He re-marks every ~1.5 s
+(158 marks per 240 s), so the window only matters when a marked demon is abandoned,
+and the 8 lapses per run all happen after **more than 20 s** of neglect — no
+plausible window rescues them. A longer window would be a change a player cannot
+measure. Shortening it, by contrast, does move the numbers.

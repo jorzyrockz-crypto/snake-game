@@ -100,6 +100,7 @@ import { clamp, randomBetween } from './random';
 import type {
   BossAttackState,
   BossHazard,
+  BossHazardKind,
   CharacterId,
   DojoHeroDifficulty,
   DecoyState,
@@ -1052,6 +1053,33 @@ export function sparkGuardCost(radius: number): number {
     if (radius <= tier.maxRadius) return tier.cost;
   }
   return SPARK_GUARD_MAX_COST;
+}
+
+/**
+ * The boss attacks the sparks can swat. Every one of these is an object in the
+ * air with a radius on it - a bolt, an orb, a wisp. Terrain is deliberately NOT
+ * on this list: a fire pillar, a shockwave, a magma geyser or an obsidian ring
+ * has nothing to intercept, and letting the orbit eat those would make him
+ * immune to half a boss kit rather than rewarded for earning Momentum.
+ */
+const SPARK_GUARD_BOSS_PROJECTILES: ReadonlySet<BossHazardKind> = new Set([
+  'soulWisp',
+  'stormOrb',
+  'eclipseBolt',
+  'bloodBolt',
+]);
+
+/** Same pool, same prices as minion fire - a 48px boss bolt is 4 of 6. */
+function trySparkGuardHazard(state: GameState, hazard: BossHazard): boolean {
+  if (state.char !== 'zeko') return false;
+  if (!SPARK_GUARD_BOSS_PROJECTILES.has(hazard.kind)) return false;
+  if (hazard.damage <= 0) return false;
+  const cost = sparkGuardCost(hazard.radius);
+  if (state.player.momentum < cost) return false;
+  state.player.momentum -= cost;
+  burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 52, '#67e8f9', 16, 180);
+  state.shake = Math.max(state.shake, 8);
+  return true;
 }
 
 function staticStackCount(enemy: EnemyStateData): number {
@@ -5474,8 +5502,11 @@ function updateBossHazards(state: GameState, dt: number): void {
         hazard.lane = clamp(hazard.lane + (hazard.vlane ?? 0) * dt, 0, 2);
         if (!hazard.hit && Math.abs(player.x - hazard.x) <= hazard.radius && Math.abs(player.lane - hazard.lane) <= 0.62) {
           hazard.hit = true;
-          damagePlayerFromBoss(state, hazard.damage);
-          burst(state, hazard.x, groundY(hazard.lane) - 52, '#7dd3fc', 12, 150);
+          const guarded = trySparkGuardHazard(state, hazard); // spark burst replaces the wisp burst
+          if (!guarded) {
+            damagePlayerFromBoss(state, hazard.damage);
+            burst(state, hazard.x, groundY(hazard.lane) - 52, '#7dd3fc', 12, 150);
+          }
           hazard.time = hazard.delay + hazard.duration; // spent on impact
         }
       }
@@ -5525,7 +5556,9 @@ function updateBossHazards(state: GameState, dt: number): void {
     if (!hazard.hit && hazard.damage > 0 && hazard.time >= hazard.delay) {
       hazard.hit = true;
       if (bossHazardHitsPlayer(state, hazard)) {
-        damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
+        if (!trySparkGuardHazard(state, hazard)) {
+          damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
+        }
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
         || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
