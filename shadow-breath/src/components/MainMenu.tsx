@@ -6,7 +6,7 @@ import {
   isChapterUnlocked,
   type DifficultyId,
 } from '../game/difficulty';
-import { drawCharacterPreview, previewPoseForMode, type PreviewPose, type PreviewSkillSlot } from '../game/renderer';
+import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from '../game/renderer';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
@@ -71,7 +71,6 @@ function PortraitSlot({
   selected,
   isUpdated,
   assets,
-  pose,
   onSelect,
   onHover,
 }: {
@@ -80,8 +79,6 @@ function PortraitSlot({
   /** Hero has an unseen update entry — show the UPDATED ribbon. */
   isUpdated?: boolean;
   assets: AssetLibrary;
-  /** Survival puts the whole roster in its combat stance. */
-  pose: PreviewPose;
   onSelect: (id: CharacterId) => void;
   onHover: () => void;
 }) {
@@ -93,16 +90,14 @@ function PortraitSlot({
     if (!canvas || !ctx) return;
     let frame = 0;
     const render = (ts: number) => {
-      // The roster uses the head crop while the dossier is at rest. In a mode
-      // that poses the hunters — Survival's combat stance, Boss Rush's sprint —
-      // the slot switches to the full figure, because a bust is a static idle
-      // crop and would ignore the pose entirely.
-      drawCharacterPreview(ctx, character.id, assets, ts, pose === 'spotlight' ? 'bust' : 'full', undefined, pose);
+      // Selection always keeps its portrait, exactly as Story does. The pose a
+      // mode implies belongs to the big dossier figure only.
+      drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
       frame = requestAnimationFrame(render);
     };
     frame = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frame);
-  }, [assets, character.id, pose]);
+  }, [assets, character.id]);
 
   return (
     <button
@@ -238,9 +233,8 @@ export function MainMenu({
     selectedHeroUpdate && !save.seenHeroUpdates.includes(selectedChar.id),
   );
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
-  // Survival is a hunt, not a chapter: while it is the selected mode, every
-  // hunter in the dossier — the big figure and all seven roster slots — stands in
-  // his combat stance instead of the menu's selection sway.
+  // Only the big dossier figure takes the mode's pose. The seven roster slots
+  // stay portraits, the same in every mode (Story included).
   const heroPose = previewPoseForMode(save.mode);
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -910,7 +904,6 @@ export function MainMenu({
               selected={selectedChar.id === id}
               isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
               assets={assets}
-              pose={heroPose}
               onHover={() => audio.hover(0.1 + idx * 0.14)}
               onSelect={handleSelectHunter}
             />
