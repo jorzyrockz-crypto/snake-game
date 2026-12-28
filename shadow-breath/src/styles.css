@@ -302,6 +302,33 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 .title-loading-art-row strong{color:#fde68a;font-family:ui-monospace,monospace;font-size:clamp(9px,0.85vw,15px)}
 .title-loading-art-track{height:clamp(2px,0.26vw,4px);margin-top:6px;overflow:hidden;border-radius:99px;background:rgba(205,228,246,.14)}
 .title-loading-art-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#fbbf24,#fde68a);box-shadow:0 0 10px rgba(251,191,36,.55);transition:width .24s ease}
+
+/* Boot checklist: the whole job, one line per file, so the bar and the work
+   agree. Bounded height with its own scroll — 61 rows must never push the
+   title's buttons off the screen. Collapses to a shorter window on phones. */
+.load-files{display:grid;gap:4px;margin-top:clamp(8px,0.9vh,12px);padding:clamp(6px,0.7vw,10px) clamp(8px,0.8vw,12px);border:1px solid rgba(205,228,246,.1);border-radius:10px;background:rgba(4,9,17,.55);backdrop-filter:blur(6px)}
+.load-files-head{display:flex;justify-content:space-between;gap:10px;color:#7f9ab0;font-size:clamp(7.5px,0.68vw,12px);font-weight:900;letter-spacing:clamp(1.2px,0.14vw,2.2px);text-transform:uppercase}
+.load-files-count{color:#b9efff;font-family:ui-monospace,monospace;letter-spacing:.4px}
+.load-files-failed{color:#fca5a5}
+.load-files-list{max-height:clamp(74px,12vh,150px);margin:0;padding:0 2px 0 0;overflow-y:auto;list-style:none;scrollbar-width:thin}
+.load-file{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:8px;padding:1.5px 0;font-family:ui-monospace,monospace;font-size:clamp(8px,0.68vw,11.5px);color:#8fa8bd}
+.load-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.load-file-state{color:#54708a;letter-spacing:.6px;text-transform:uppercase;font-size:clamp(6.5px,0.58vw,9.5px)}
+.load-file.is-done{color:#c7e9f7}
+.load-file.is-done .load-file-status{color:#5eead4}
+.load-file.is-done .load-file-state{color:#3f7f74}
+.load-file.is-loading{color:#fde68a}
+.load-file.is-failed{color:#fca5a5}
+.load-file.is-failed .load-file-status{color:#f87171}
+.load-file.is-failed .load-file-state{color:#b91c1c}
+.load-file.is-queued .load-file-status{color:#33506a}
+.load-file-spinner{display:inline-block;width:8px;height:8px;border:1.5px solid rgba(253,230,138,.45);border-top-color:#fde68a;border-radius:50%;animation:loadFileSpin .7s linear infinite}
+@keyframes loadFileSpin{to{transform:rotate(360deg)}}
+.load-files-retry{justify-self:start;min-height:30px;margin-top:2px;padding:0 12px;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(127,29,29,.35);color:#fecaca;font-size:clamp(7.5px,0.68vw,11px);font-weight:900;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer}
+.load-files-retry:disabled{opacity:.55;cursor:default}
+.title-loading-failed{margin-top:6px;color:#fca5a5;font-size:clamp(7.5px,0.7vw,11.5px);letter-spacing:.4px}
+@media(max-height:520px) and (orientation:landscape){.load-files-list{max-height:clamp(48px,9vh,74px)}.load-files{padding:4px 8px}}
+@media(prefers-reduced-motion:reduce){.load-file-spinner{animation:none}}
 .dojo-duel-result{animation:duel-result-in .45s cubic-bezier(.2,1.35,.35,1) both}
 @keyframes duel-result-in{from{opacity:0;transform:scale(1.28)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.dojo-duel-result{animation:none}}
@@ -851,3 +878,12 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 @keyframes dl-pill-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-height:520px) and (orientation:landscape){.dl-pill{bottom:calc(env(safe-area-inset-bottom,0px) + 78px);padding:6px 12px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.dl-pill{animation:none}}
+
+/* Results: entry runs are logged but not ranked. */
+.vres-entry-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(253, 230, 138, 0.78);
+}

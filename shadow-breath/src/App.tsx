@@ -10,16 +10,19 @@ import { MainMenu } from './components/MainMenu';
 import { SettingsButton } from './components/SettingsButton';
 import { SettingsOverlay, type SettingsTab } from './components/SettingsOverlay';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
+import type { LoadFileEntry } from './components/LoadFileList';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
+import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { isAbyssUnlocked, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
-import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
+import { isRecordEligible } from './game/simulation';
+import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
 import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
-import { loadSave, persistSave, resetSave } from './save';
+import { RUN_LOG_LIMIT, loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
@@ -59,21 +62,25 @@ export default function App() {
   const assets = assetsRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;
-  // Boot file readout for the title loading panel: files queue as they settle
-  // and reveal one at a time, synced with the panel's progress bar.
-  const [bootReadFiles, setBootReadFiles] = useState<string[]>([]);
+  // Boot checklist for the title loading panel: every boot file is listed from
+  // the first frame (queued → reading → loaded / failed) and the bar is the
+  // parade of that same list, so the two can never disagree.
+  const bootEntriesRef = useRef<Map<string, LoadFileEntry>>(new Map());
+  const [bootFiles, setBootFiles] = useState<LoadFileEntry[]>([]);
+  const [bootSettled, setBootSettled] = useState(0);
+  const [bootRetrying, setBootRetrying] = useState(false);
+  const [bootFailureCount, setBootFailureCount] = useState(0);
   const [bootShown, setBootShown] = useState(0);
-  const [bootActiveFile, setBootActiveFile] = useState<string | null>(null);
-  const bootSeenRef = useRef<Set<string>>(new Set());
   const bootShownRef = useRef(0);
   const bootLoadedRef = useRef(false);
   const bootLiftedRef = useRef(false);
+  const bootFirstWaveRef = useRef(false);
   // Timestamp when the boot readout first reached 100% (completion-hold start).
   const bootCompleteAtRef = useRef(0);
   // Background battle-art download is tracked on the loading panel too:
   // Home lifts only once it settles (or the safety ceiling forces the lift
   // and the Home download pill takes over tracking from there).
-  const [bgArtProgress, setBgArtProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0 });
+  const [bgArtProgress, setBgArtProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0, firstWaveDone: false });
   const bgArtActiveRef = useRef(false);
   const bootSafetyForcedRef = useRef(false);
   const bootTotal = new Set(assets.getBootKeys()).size;
@@ -84,16 +91,26 @@ export default function App() {
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
     });
-    // Per-file boot readout (cache hits included) for the title loading panel.
+    // The checklist is seeded with every boot key before the first byte lands,
+    // so the player sees the whole job (61 files) instead of a line that fills in
+    // from nothing. From here each file walks queued → reading → loaded/failed.
+    bootEntriesRef.current = new Map(
+      assets.getBootKeys().map((key) => [key, { key, label: assets.fileForKey(key), status: 'queued' as const }]),
+    );
+    setBootFiles([...bootEntriesRef.current.values()]);
     assets.setBootFileHandler((key, file, status) => {
       if (!active) return;
-      if (status === 'loading') {
-        setBootActiveFile(file);
-        return;
-      }
-      if (bootSeenRef.current.has(key)) return;
-      bootSeenRef.current.add(key);
-      setBootReadFiles((prev) => [...prev, file]);
+      bootEntriesRef.current.set(key, { key, label: file, status });
+      const entries = [...bootEntriesRef.current.values()];
+      setBootFiles(entries);
+      let settled = 0;
+      let failed = 0;
+      entries.forEach((entry) => {
+        if (entry.status === 'done' || entry.status === 'failed') settled += 1;
+        if (entry.status === 'failed') failed += 1;
+      });
+      setBootSettled(settled);
+      setBootFailureCount(failed);
     });
     let safetyUnlock = 0;
     let watchdog = 0;
@@ -117,29 +134,50 @@ export default function App() {
       setLoadProgress(100);
       if (!bootCompleteAtRef.current) bootCompleteAtRef.current = performance.now();
     }, 15_000);
-    // Lift once every boot file has been read AND shown one at a time in the
-    // panel — but only after the 100% readout has held briefly (450ms), so
-    // the bar visibly finishes before Home swaps in instead of the last
-    // watchdog tick (<=80ms after 100%) replacing it almost instantly.
+    // Lift once the boot tier is in, its checklist has been shown filling to
+    // 100 %, and the first preload wave has settled — see `bootGate.ts`. Waves 2+
+    // keep streaming behind the menu; the pill tracks them from there.
     watchdog = window.setInterval(() => {
       if (!active) return;
-      const artSettled = !bgArtActiveRef.current || bootSafetyForcedRef.current;
-      if (bootLoadedRef.current && bootShownRef.current >= bootTotal && artSettled) {
-        const now = performance.now();
-        if (!bootCompleteAtRef.current) {
-          bootCompleteAtRef.current = now;
-        } else if (now - bootCompleteAtRef.current >= 450 && now - startedAt >= 650) {
-          liftBoot();
-        }
+      const ready = bootGateOpen({
+        filesLoaded: bootLoadedRef.current,
+        shown: bootShownRef.current,
+        total: bootTotal,
+        firstWaveDone: bootFirstWaveRef.current,
+        forced: bootSafetyForcedRef.current,
+      });
+      if (!ready) return;
+      const now = performance.now();
+      if (!bootCompleteAtRef.current) {
+        bootCompleteAtRef.current = now;
+      } else if (now - bootCompleteAtRef.current >= 450 && now - startedAt >= 650) {
+        liftBoot();
       }
     }, 80);
-    void assets.loadBootAssets().then(() => {
+    void assets.loadBootAssets().then(async () => {
       if (!active) return;
       bootLoadedRef.current = true;
       // Boot files are in: start the background battle-art waves now (they
       // used to start at lift) so the loading panel can track them too.
       void assets.startBackgroundPreload();
-      if (assets.errors.length) setAssetNotice('Some art could not load. The fallback renderer is active.');
+      // Anything that failed gets two more passes while the player is still on
+      // the title — that is what lets a cold cache actually finish at 100 %
+      // instead of reporting a failure the player can only live with.
+      for (let round = 0; round < 2 && active; round += 1) {
+        if (assets.getBootFailures().length === 0) break;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+        if (!active) return;
+        setBootRetrying(true);
+        await assets.retryBootFailures();
+        if (!active) return;
+        setBootRetrying(false);
+      }
+      if (!active) return;
+      if (assets.getBootFailures().length > 0) {
+        setAssetNotice(`${assets.getBootFailures().length} file(s) could not load — retry from the checklist.`);
+      } else if (assets.errors.length) {
+        setAssetNotice('Some art could not load. The fallback renderer is active.');
+      }
     });
     return () => {
       active = false;
@@ -151,13 +189,25 @@ export default function App() {
 
   useEffect(() => assets.onDownloadProgress((progress) => {
     bgArtActiveRef.current = progress.active;
+    bootFirstWaveRef.current = progress.firstWaveDone;
     setBgArtProgress(progress);
   }), [assets]);
 
-  // Reveal settled boot filenames one at a time at a readable pace; the
-  // panel's progress bar is driven by this count so name and bar stay in sync.
+  /** Manual retry, straight off the checklist. */
+  const retryBootFiles = useCallback(async () => {
+    setBootRetrying(true);
+    try {
+      const pending = await assets.retryBootFailures();
+      setAssetNotice(pending.length > 0 ? `${pending.length} file(s) still missing.` : '');
+    } finally {
+      setBootRetrying(false);
+    }
+  }, [assets]);
+
+  // Reveal the checklist one entry at a time at a readable pace; the panel's
+  // progress bar is driven by this count, so name and bar stay in sync.
   useEffect(() => {
-    if (bootShown >= bootReadFiles.length) return;
+    if (bootShown >= bootSettled) return;
     // Pace adapts to checklist size so the whole parade stays ~1.6s max.
     const delay = bootTotal > 0 ? Math.max(30, Math.min(110, Math.round(1600 / bootTotal))) : 110;
     const timer = window.setTimeout(() => {
@@ -165,22 +215,22 @@ export default function App() {
       setBootShown(bootShownRef.current);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [bootReadFiles.length, bootShown, bootTotal]);
+  }, [bootSettled, bootShown, bootTotal]);
 
   useEffect(() => {
     audio.applySettings(save.audio);
     music.applySettings(save.audio);
   }, [audio, music, save.audio]);
 
-  const bootShownFile = bootShown > 0 ? bootReadFiles[bootShown - 1] : null;
-  const bootLoadingLabel = bootTotal > 0 && bootShown >= bootTotal && !bgArtProgress.active
-    ? 'Entering the shrine…'
-    : bootShownFile
-      ? `✓ ${bootShownFile} · ${bootShown}/${bootTotal} files`
-      : bootActiveFile
-        ? `Reading ${bootActiveFile}…`
+  const bootActiveEntry = [...bootFiles].reverse().find((file) => file.status === 'loading');
+  const bootLoadingLabel = bootTotal > 0 && bootShown >= bootTotal && !bootFailureCount
+    ? (bootFirstWaveRef.current ? 'Entering the shrine…' : 'Loading battle art…')
+    : bootRetrying
+      ? `Retrying ${bootFailureCount} failed file${bootFailureCount === 1 ? '' : 's'}…`
+      : bootActiveEntry
+        ? `Reading ${bootActiveEntry.label}…`
         : null;
-  const bootDisplayProgress = bootTotal > 0 ? Math.round((bootShown / bootTotal) * 100) : loadProgress;
+  const bootDisplayProgress = bootProgressPct(bootShown, bootTotal, loadProgress);
 
   const handleBossMusicChange = useCallback((active: boolean, phase: 1 | 2) => {
     setBossMusic((current) => (current.active === active && current.phase === phase ? current : { active, phase }));
@@ -373,48 +423,84 @@ export default function App() {
   const runEnded = useCallback((result: RunResult) => {
     // Training Dojo is a sandbox — never overwrite any records
     if (result.mode === 'training') return;
+    // A run that started at a later arena / lord is not a record: records only
+    // mean something if every qualifying run was played from the top. It is
+    // still logged with its entry stage, because an entry run is the cleanest
+    // evidence of whether depth comes from the demons or from attrition.
+    const eligible = isRecordEligible(result);
     setSave((current) => {
+      const logEntry: RunLogEntry = {
+        mode: result.mode,
+        entry: result.entryStage ?? 1,
+        stage: result.stage,
+        score: result.score,
+        seconds: Math.round(result.stats.clearTime || 0),
+        at: Date.now(),
+      };
+      const logged: SaveData = {
+        ...current,
+        runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
+      };
+      if (!eligible) {
+        persistSave(logged);
+        return logged;
+      }
       if (result.mode === 'survival') {
-        const nextBestScore = Math.max(current.survivalBestScore, result.score);
-        const nextBestWave = Math.max(current.survivalBestWave, result.stage);
-        if (nextBestScore === current.survivalBestScore && nextBestWave === current.survivalBestWave) {
-          return current;
+        const nextBestScore = Math.max(logged.survivalBestScore, result.score);
+        const nextBestWave = Math.max(logged.survivalBestWave, result.stage);
+        if (nextBestScore === logged.survivalBestScore && nextBestWave === logged.survivalBestWave) {
+          persistSave(logged);
+          return logged;
         }
-        const next = {
-          ...current,
-          survivalBestScore: nextBestScore,
-          survivalBestWave: nextBestWave,
-        };
+        const next = { ...logged, survivalBestScore: nextBestScore, survivalBestWave: nextBestWave };
         persistSave(next);
         return next;
       }
       if (result.mode === 'bossRush') {
-        if (!result.victory) return current;
+        if (!result.victory) {
+          persistSave(logged);
+          return logged;
+        }
         const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
-        const prev = current.bossRushBestTime ?? 0;
-        if (prev > 0 && sec >= prev) return current;
-        const next = { ...current, bossRushBestTime: sec };
+        const prev = logged.bossRushBestTime ?? 0;
+        if (prev > 0 && sec >= prev) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, bossRushBestTime: sec };
         persistSave(next);
         return next;
       }
       if (result.mode === 'lanternDefense') {
-        const prevWave = current.lanternBestWave ?? 0;
-        if (result.stage <= prevWave) return current;
-        const next = { ...current, lanternBestWave: result.stage };
+        const prevWave = logged.lanternBestWave ?? 0;
+        if (result.stage <= prevWave) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, lanternBestWave: result.stage };
         persistSave(next);
         return next;
       }
       if (result.mode === 'abyss') {
-        if (!result.victory) return current;
+        if (!result.victory) {
+          persistSave(logged);
+          return logged;
+        }
         const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
-        const prev = current.abyssBestTime ?? 0;
-        if (prev > 0 && sec >= prev) return current;
-        const next = { ...current, abyssBestTime: sec };
+        const prev = logged.abyssBestTime ?? 0;
+        if (prev > 0 && sec >= prev) {
+          persistSave(logged);
+          return logged;
+        }
+        const next = { ...logged, abyssBestTime: sec };
         persistSave(next);
         return next;
       }
-      if (result.score <= current.best) return current;
-      const next = { ...current, best: result.score };
+      if (result.score <= logged.best) {
+        persistSave(logged);
+        return logged;
+      }
+      const next = { ...logged, best: result.score };
       persistSave(next);
       return next;
     });
@@ -531,6 +617,10 @@ export default function App() {
             progress={bootDisplayProgress}
             loadingLabel={bootLoadingLabel}
             artProgress={bgArtProgress}
+            bootFiles={bootFiles}
+            bootRetrying={bootRetrying}
+            bootFailures={bootFailureCount}
+            onRetryBoot={retryBootFiles}
             onNewGame={() => openMenu('story')}
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival')}

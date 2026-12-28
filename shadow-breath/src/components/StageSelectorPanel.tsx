@@ -60,7 +60,8 @@ function LockGlyph({ className }: { className?: string }) {
   );
 }
 
-function BossPortrait({ bossId, assets }: { bossId: BossId; assets: AssetLibrary }) {
+/** Boss idle portrait, shared with the Boss Rush gauntlet rail. */
+export function BossPortrait({ bossId, assets }: { bossId: BossId; assets: AssetLibrary }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#53b1fd6",
+    "version": "#6a6bc18",
     "date": "Dec 28, 2026",
-    "tag": "NEW",
-    "title": "Momentum aura back to a clean orbit; the…",
+    "tag": "COMBAT",
+    "title": "Drop the unused Survival copy alias",
     "highlights": [
-      "Momentum aura back to a clean orbit; the orbs carry it",
-      "Momentum chain: blue and yellow mixed per link, and thinner",
-      "Momentum aura reads as chains of lightning, not a drawn circle",
-      "Momentum grace 2.5s -> 5.0s"
+      "Drop the unused Survival copy alias",
+      "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
+      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating",
+      "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale"
     ]
   },
   {

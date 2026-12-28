@@ -104,6 +104,16 @@ function initialSnapshot(char: CharacterId, mode: GameMode, difficulty: Difficul
   return hudForState(createGameState(char, mode, difficulty, true, initialChapter));
 }
 
+/**
+ * The modes that enter the game through their own menu panel — Survival's arena
+ * ladder and Boss Rush's gauntlet rail — hold that entry's decode before the run
+ * starts. They must therefore not then sit behind the entrance card, and must not
+ * start paused: the arena is already ready to play.
+ */
+export function entryArrivesDecoded(mode: GameMode): boolean {
+  return mode === 'survival' || mode === 'bossRush';
+}
+
 export function BattleScreen({
   char,
   mode,
@@ -169,7 +179,9 @@ export function BattleScreen({
   const [touchMode, setTouchMode] = useState(hasTouchInput);
   const touchModeRef = useRef(touchMode);
   const snapshotRef = useRef(snapshot);
-  const [pendingStage, setPendingStage] = useState<number | null>(initialChapter);
+  const [pendingStage, setPendingStage] = useState<number | null>(
+    entryArrivesDecoded(mode) ? null : initialChapter,
+  );
   // The loading hold pauses the sim internally (runtime.setPaused) — that is
   // NOT a user pause. The pause overlay sits at z-index 65, above the loading
   // card's 60, so raw `paused` must never drive user-facing pause UI while
@@ -380,6 +392,15 @@ export function BattleScreen({
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
   }, [onExit, pendingStage, result]);
 
+  // First frame of a run: the loading card can give up on a cold cache (two
+  // attempts, then it lets you in rather than stranding you), and a file that
+  // failed stays failed for the whole fight unless someone asks again. Ask now,
+  // in the first frame, so the fallback slabs are replaced as soon as the bytes
+  // land instead of lasting the chapter. On a warm cache this resolves instantly.
+  useEffect(() => {
+    void assets.ensureDecoded(stageDecodeEntries(initialChapter, mode));
+  }, [assets, initialChapter, mode]);
+
   // Stage loading screen: Story pauses between chapters and Boss Rush pauses
   // between bosses with the loading card (which decodes the next stage's
   // art); Endless Survival/Lantern waves transition seamlessly in-arena.
@@ -468,9 +489,13 @@ export function BattleScreen({
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
     recordedChapterRef.current = 0;
-    pendingRef.current = true;
-    setPendingStage(initialChapter);
-    runtimeRef.current?.setPaused(true);
+    const preloaded = entryArrivesDecoded(mode);
+    pendingRef.current = !preloaded;
+    setPendingStage(preloaded ? null : initialChapter);
+    // Survival and Boss Rush arrive already loaded: their menu panel held the
+    // decode, so there is no loading card to sit behind and nothing to pause for.
+    // Pausing here raised the pause overlay over an arena that was ready to play.
+    runtimeRef.current?.setPaused(!preloaded);
     setUnlockedDifficulty(null);
     setUnlockOverlayVisible(false);
     setUnlockOverlayDismissed(false);
@@ -1175,6 +1200,7 @@ export function BattleScreen({
             onReplay={replayStage}
             survivalBestScore={survivalBestScore}
             survivalBestWave={survivalBestWave}
+            entryStage={result.entryStage}
             unlockedDifficulty={unlockedDifficulty}
             suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
           />
@@ -1235,6 +1261,10 @@ export function BattleScreen({
             />
           )}
         {pendingStage !== null && (
+          // Story and Boss Rush pause between chapters/bosses behind this card.
+          // Survival has no entrance screen any more: the menu's arena ladder is
+          // its loading screen, and it only starts a run once that wave's art has
+          // decoded, so there is nothing left to wait for here.
           <StageLoadingScreen
             stage={pendingStage}
             mode={mode}

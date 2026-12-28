@@ -204,6 +204,11 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
  * to the base sheet's ground baseline (art bottom 18–21px above the cell edge,
  * art centred) so a state swap never makes the hero hop.
  *
+ * Consequence for row 0 (`air`): the cells are poses only, not travel. The jump
+ * is authored as crouch, rise, apex, fall, but every frame is ground-locked —
+ * measured foot positions across row 0 vary by 1–15px — so anyone drawing it as
+ * a jump has to supply the vertical arc themselves.
+ *
  * Lumi's rows, as authored: 0 jump (push-off → rise → apex → fall) · 1 knockback
  * (she is knocked down) · 2 low HP / critical idle · 3 death, where she fades
  * out and the spirit leaves.
@@ -431,6 +436,26 @@ export const SURVIVAL_ARENA_NAMES: readonly string[] = [
 export function survivalArenaNameFor(wave: number): string {
   const normalized = Math.max(1, Math.floor(wave));
   return SURVIVAL_ARENA_NAMES[(normalized - 1) % SURVIVAL_ARENA_NAMES.length];
+}
+
+/**
+ * One line per arena, indexed the same way as the names. The story definitions'
+ * subtitles belong to chapters (Cherry Blossom Shrine), not to arenas, so the
+ * Survival entrance needs its own copy. Keep each line short enough to sit on one
+ * row at 360px landscape.
+ */
+export const SURVIVAL_ARENA_BLURBS: readonly string[] = [
+  'The ice keeps what it kills.',
+  'Cross it before the storm crosses you.',
+  'The crowd is quiet. The sand is not.',
+  'Something under the floor is counting your steps.',
+  'The ground here is a suggestion.',
+  'Last light. First blood.',
+];
+
+export function survivalArenaBlurbFor(wave: number): string {
+  const normalized = Math.max(1, Math.floor(wave));
+  return SURVIVAL_ARENA_BLURBS[(normalized - 1) % SURVIVAL_ARENA_BLURBS.length];
 }
 
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
@@ -2624,6 +2649,22 @@ export function stageContentFor(stage: number): StageDefinition {
   return STAGE_DEFINITIONS[index];
 }
 
+/**
+ * The Demon Lords' own names, for UI that lists the bosses rather than the
+ * places they are fought in. `stageContentFor(n).name` is a chapter (Cherry
+ * Blossom Shrine); this is who is standing in it.
+ */
+export const BOSS_NAMES: Record<BossId, string> = {
+  samurai: 'Oni Lord',
+  inferno: 'Asura',
+  dragononi: 'Dragon-Oni',
+  demongod: 'Demon God',
+  kitsune: 'Kitsune',
+  arachnid: 'Arachnid',
+  kurokage: 'Sovereign Kurokage',
+  overlord: 'Overlord',
+};
+
 export function bossForStage(stage: number): BossId {
   // Cycle through the 6 story stages: survival waves past 6 wrap to stage 1.
   // Abyss Mode bypasses this entirely (spawnAbyssWave uses forceBossId).
@@ -2687,9 +2728,35 @@ export function demonPoolForStage(stage: number, mode: GameMode = 'story'): Enem
 }
 
 export function stageFor(mode: GameMode, chapter: number, wave: number): number {
-  // Abyss Mode advances by chapter (wave 1..7): the 6 minified lord waves
-  // plus the Kurokage finale.
-  return mode === 'story' || mode === 'abyss' ? chapter : wave;
+  // A mode's "stage" is whatever its progression counter is. Story, Boss Rush
+  // and Abyss advance by chapter; Survival and Lantern advance by wave. Boss Rush
+  // used to read `wave` here while only ever advancing `chapter`, so every one of
+  // its six fights resolved to stage 1 and spawned the same Samurai — the counter
+  // said 1/6 ... 6/6 and the boss never changed.
+  return mode === 'story' || mode === 'bossRush' || mode === 'abyss' ? chapter : wave;
+}
+
+/**
+ * Reward per kill, relative to its base value, by stage.
+ *
+ * Enemy HP has always grown with the stage (`1 + (stage - 1) * 0.17`) while the
+ * score and XP a kill pays stayed flat, so depth paid the same as the shallow
+ * end for strictly more work. Survival now pays along the same curve it makes
+ * you fight: a wave-12 demon is worth 2.87x a wave-1 demon, exactly as tanky.
+ *
+ * Story, Boss Rush and Abyss keep flat rewards — they are authored ladders, not
+ * endless ones, and changing their payouts would move the level curve.
+ */
+export const STAGE_REWARD_STEP = 0.17;
+
+export function stageRewardScale(mode: GameMode, stage: number): number {
+  if (mode !== 'survival') return 1;
+  return 1 + Math.max(0, stage - 1) * STAGE_REWARD_STEP;
+}
+
+/** Arena ladder: arena `n` of six is wave `n`, because arenas cycle every six waves. */
+export function survivalStartWaveForArena(arena: number): number {
+  return Math.max(1, Math.min(SURVIVAL_ARENA_NAMES.length, Math.floor(arena) || 1));
 }
 
 export interface MinionConfig {

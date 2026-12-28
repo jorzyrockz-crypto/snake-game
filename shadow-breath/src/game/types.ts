@@ -682,6 +682,8 @@ export interface GameState {
   stats: RunStats;
   chapter: number;
   wave: number;
+  /** Where this run started: a wave in Survival, a lord index in Boss Rush. */
+  entryStage: number;
   enemies: EnemyStateData[];
   effects: SkillEffect[];
   /** Vexa's mirage decoys (dash/blink/mirror clones that taunt and detonate). */
@@ -850,6 +852,8 @@ export interface RunResult {
   kills: number;
   level: number;
   stage: number;
+  /** The wave / lord this run began at. 1 means it qualifies for records. */
+  entryStage: number;
   victory: boolean;
   mode: GameMode;
   /** Per-stage combat statistics for the results report. */
@@ -862,6 +866,22 @@ import type { TouchLayoutConfig, TouchOverlayMode } from './controls';
 import type { ChapterStarsMap, DifficultyId } from './difficulty';
 import type { Keybindings } from './keybindings';
 
+/**
+ * One finished run, kept for analysis rather than display.
+ *
+ * `entry` is what makes it useful: an entry run ("started at wave 5") is not a
+ * record, but it is the only direct evidence for whether wave difficulty comes
+ * from the demons or from attrition, so it is logged with the wave it began at.
+ */
+export interface RunLogEntry {
+  mode: GameMode;
+  entry: number;
+  stage: number;
+  score: number;
+  seconds: number;
+  at: number;
+}
+
 export interface SaveData {
   version: 1;
   best: number;
@@ -871,6 +891,8 @@ export interface SaveData {
   bossRushBestTime?: number;
   /** Highest wave reached in Lantern Defense mode. */
   lanternBestWave?: number;
+  /** Every finished run, newest last, capped at RUN_LOG_LIMIT. */
+  runLog?: RunLogEntry[];
   /** Fastest full Abyss Mode clear time in seconds (0 = not cleared yet). */
   abyssBestTime?: number;
   char: CharacterId;
