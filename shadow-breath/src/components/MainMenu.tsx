@@ -11,7 +11,7 @@ import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
-import { BossRushSelectorPanel } from './BossRushSelectorPanel';
+import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
@@ -829,7 +829,9 @@ export function MainMenu({
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : selectingStage && save.mode === 'bossRush' ? (
-          <BossRushSelectorPanel
+          // Two grid children inside: the rail keeps its column, the boss takes
+          // the half the hunter's figure would have used.
+          <BossRushSelection
             difficulty={save.difficulty}
             selectedBoss={selectedChapter}
             bestTime={save.bossRushBestTime}

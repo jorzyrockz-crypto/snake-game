@@ -2114,6 +2114,77 @@
   text-align: center;
 }
 
+/* ── Boss Rush: the boss standing where the hunter stood ───────────────────
+   The panel keeps the dossier column; this takes the other half, at the same
+   height the hunter's figure occupies, so opening the gauntlet swaps the subject
+   of the screen rather than emptying it. */
+
+.br-figure {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 0;
+  justify-self: center;
+  animation: brFigureEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+}
+
+@keyframes brFigureEnter {
+  from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.br-figure-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  /* Sized against the hunter's figure (min(62dvh, 470px)) so the swap reads as
+     the same screen changing subject, not as a smaller screen. */
+  width: clamp(220px, 36vh, 440px);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 20px 38px rgba(0, 0, 0, 0.75));
+  /* Same cursor parallax the hunter's figure has, on the art instead of the box
+     so it never fights the entrance animation. */
+  transform: translate3d(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 5px), 0);
+  transition: transform 0.2s ease-out;
+}
+
+.br-figure-aura {
+  position: absolute;
+  width: min(430px, 74%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--br-boss-accent, #fde68a) 26%, transparent) 0%, transparent 68%);
+  animation: brAuraPulse 4.2s ease-in-out infinite alternate;
+}
+
+@keyframes brAuraPulse {
+  from { opacity: 0.55; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+
+.br-figure-pedestal {
+  position: absolute;
+  bottom: 6%;
+  width: min(360px, 78%);
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--br-boss-accent, #fde68a) 34%, transparent) 0%, transparent 72%);
+}
+
+/* Phones and short landscape: the rail already carries every boss portrait, and
+   the panel needs the width more than the figure needs the room. */
+@media (max-width: 860px), (max-height: 520px) and (orientation: landscape) {
+  .br-figure { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-figure { animation: none; }
+  .br-figure-aura { animation: none; }
+}
+
 /* ── Boss Rush: the chain ─────────────────────────────────────────────────── */
 
 /* Wide cards you scroll through, because six bosses with portraits do not fit in

@@ -148,12 +148,23 @@ function buildTips(
   return [...dynamicStageTips, liveTips[0], liveTips[1]];
 }
 
-function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContentFor>['boss']; assets: AssetLibrary }) {
+/**
+ * Animated boss preview (idle, then an attack swing). Shared by the stage loading
+ * card and the Boss Rush gauntlet, so the boss you pick is the boss you meet.
+ */
+export function BossPreviewCanvas({ bossId, assets, className = 'sload-boss-canvas' }: {
+  bossId: ReturnType<typeof stageContentFor>['boss'];
+  assets: AssetLibrary;
+  className?: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
+    // The atlas may not be resident yet (cold cache, or a boss the boot tier
+    // skipped): ask for it, and keep drawing the glow until it lands.
+    void assets.ensureLoaded(BOSS_ATLASES[bossId].asset);
     let frame = 0;
     const draw = (timestamp: number) => {
       drawBossPreview(context, bossId, assets, timestamp);
@@ -162,7 +173,11 @@ function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContent
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [assets, bossId]);
-  return <canvas ref={canvasRef} className="sload-boss-canvas" width={320} height={320} aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={className} width={320} height={320} aria-hidden="true" />;
+}
+
+function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContentFor>['boss']; assets: AssetLibrary }) {
+  return <BossPreviewCanvas bossId={bossId} assets={assets} />;
 }
 
 /** Animated hero portrait. Shared with the Survival entry screen. */

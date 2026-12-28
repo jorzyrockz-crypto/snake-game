@@ -50,6 +50,25 @@ Rush). Entry runs:
   can be analysed later instead of thrown away;
 - say so on the results screen: `Entry run · started at wave 3 · not a record`.
 
+### Boss Rush selection: the boss actually stands there
+
+Re-theming the screen was only half of it. The dossier half of the menu — where the
+hunter's figure is— emptied out when the gauntlet opened, so the screen whose subject
+is a boss had no boss on it. `BossRushFigure` fills that column: the entry boss,
+animated from its own atlas (idle, then an attack swing) with the same preview the
+stage loading card already uses, an aura and pedestal in the boss's own accent, and
+the same cursor parallax the hunter's figure has.
+
+It is the same source of truth as everything else on that screen — `bossRushEntryTheme`
+— so the figure, the accent, the arena backdrop and the copy can't disagree. Picking
+Boss IV swaps the figure to Demon God in the same interaction that re-themes the
+screen.
+
+The rail and the figure are siblings, not a wrapper: the menu's stage grid places them
+in its two columns, exactly where the dossier and the figure sit on the hunter screen.
+Below 860 px (and in short landscape) the figure steps aside — the rail's own portrait
+cards already carry every boss, and the panel needs the width more.
+
 ### Fixed: first load fought with the download, and lost the art
 
 Lifting Home early exposed a real ordering bug. `startBackgroundPreload()` fires its

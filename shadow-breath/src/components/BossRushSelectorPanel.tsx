@@ -3,6 +3,7 @@ import { STORY_CHAPTERS } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import { bossRushEntryTheme, bossRushHeaderLine, bossRushNodeAccent } from '../game/bossRushTheme';
 import { BossPortrait } from './StageSelectorPanel';
+import { BossPreviewCanvas } from './StageLoadingScreen';
 
 interface BossRushSelectorPanelProps {
   difficulty: DifficultyId;
@@ -116,4 +117,43 @@ function formatTime(seconds: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * The boss standing where the hunter stood.
+ *
+ * The dossier side of the menu is the hero's; when the gauntlet rail opens, this
+ * is what fills the empty half — the boss you would enter on, animated from its
+ * own atlas (the same preview the stage loading card uses). The rail's cards
+ * already carry every boss's portrait, so this panel adds no new information: it
+ * is the scale the cards cannot give you.
+ */
+export function BossRushFigure({ bossIndex, assets }: { bossIndex: number; assets: AssetLibrary }) {
+  const entry = bossRushEntryTheme(bossIndex);
+  return (
+    <div
+      className="br-figure"
+      data-boss={entry.bossIndex}
+      style={{ '--br-boss-accent': entry.accent } as React.CSSProperties}
+      aria-hidden="true"
+    >
+      <div className="br-figure-aura" />
+      <div className="br-figure-pedestal" />
+      <BossPreviewCanvas bossId={entry.bossId} assets={assets} className="br-figure-canvas" />
+    </div>
+  );
+}
+
+/**
+ * The whole Boss Rush selection surface: the rail on the left, the boss on the
+ * right. Two siblings (not a wrapper) so the menu's two-column stage grid places
+ * them in its two columns — the same columns the hunter's dossier and figure use.
+ */
+export function BossRushSelection(props: BossRushSelectorPanelProps) {
+  return (
+    <>
+      <BossRushSelectorPanel {...props} />
+      <BossRushFigure bossIndex={props.selectedBoss} assets={props.assets} />
+    </>
+  );
 }
