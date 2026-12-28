@@ -10,13 +10,11 @@ import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 /** Same hold and ceiling as the story/boss-rush loading card — Survival is a
  *  different screen, not a different promise about when the fight is safe. */
-const MIN_DISPLAY_MS = 1500;
+export const MIN_DISPLAY_MS = 1800;
 const MAX_DISPLAY_MS = 30_000;
-const AUTO_ENTER_MS = 720;
+const AUTO_ENTER_MS = 650;
 /** Filenames are revealed one at a time, at this pace, like the story card. */
 const FILE_REVEAL_MS = 140;
-/** The camera arrives on the hero this far into the push-in. */
-const POSE_SWITCH_AT = 0.75;
 
 export interface SurvivalEntryScreenProps {
   wave: number;
@@ -218,7 +216,9 @@ export function SurvivalEntryScreen({
           </header>
 
           <figure className="sv-figure">
-            <HunterCanvas char={char} assets={assets} pose={dolly >= POSE_SWITCH_AT ? 'battle' : 'spotlight'} />
+            {/* He is walking into an arena, not posing for a menu: battle stance
+                from the first frame, so there is no pose pop mid-push-in. */}
+            <HunterCanvas char={char} assets={assets} pose="battle" />
             <figcaption>
               <div className="sv-name">{hunter.name}</div>
               <div className="sv-sub">{hunter.className}</div>

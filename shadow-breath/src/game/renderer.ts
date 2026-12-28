@@ -6479,9 +6479,10 @@ function drawPreviewSkillVfx(
 /** What a preview figure is doing: the selection sway, or a fight-ready loop. */
 export type PreviewPose = 'spotlight' | 'battle';
 
-/** Combat flourish cadence for the battle pose: one swing every 1.9s, 0.45s long. */
-export const BATTLE_FLOURISH_PERIOD_MS = 1900;
-export const BATTLE_FLOURISH_LENGTH_MS = 450;
+/** Combat flourish cadence for the battle pose: a stance, not a twitch — one
+ *  swing every 2.8s, 0.42s long, with a slow breath in between. */
+export const BATTLE_FLOURISH_PERIOD_MS = 2800;
+export const BATTLE_FLOURISH_LENGTH_MS = 420;
 
 /**
  * Where the battle-pose loop is at a given moment. Pure and exported so the
@@ -6560,12 +6561,12 @@ export function drawCharacterPreview(
   // Battle pose: faster idle loop, and every 1.9s the attack row sweeps through
   // with a short lunge - the hero is already fighting when the camera settles.
   const battleBeat = !activeAction && pose === 'battle' ? battlePoseBeat(timestamp) : undefined;
-  const battleLunge = battleBeat?.attacking ? Math.sin(battleBeat.progress * Math.PI) * 10 * scale : 0;
+  const battleLunge = battleBeat?.attacking ? Math.sin(battleBeat.progress * Math.PI) * 8 * scale : 0;
   const frame = activeAction
     ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
     : battleBeat?.attacking
       ? Math.min(atlas.columns - 1, Math.floor(battleBeat.progress * atlas.columns))
-      : Math.floor(timestamp / (pose === 'battle' ? 160 : 210)) % atlas.columns;
+      : Math.floor(timestamp / (pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
     ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
     : battleBeat?.attacking

@@ -151,3 +151,34 @@ Roughly 150 lines of component change, 60 of CSS, 40 of renderer.
    hero is the destination) or stay pinned for the whole entrance?
 3. **Battle pose**: looping combat idle with a flourish every 1.9s (my pick), or a single
    ready stance that lands exactly when the arena is ready, then holds?
+
+## v3.1 — the corrections after the first real-screen look
+
+The v3 build was judged "bad" on the real screen. Two defects were in the CSS,
+not in the direction:
+
+1. **Letterbox bands were not treated as safe area.** The top bar (6.5% of the
+   viewport) sat *over* the arena name and the pinned readout sat *inside* the
+   bottom bar (`bottom: 4.2vh` against a `6.5%` band), so the decode line was
+   half-swallowed by black. Bars are now a single `--sv-bar` variable and both
+   the plate padding and the foot offset are computed from it.
+2. **The whole screen was scaled.** `transform: scale(1 + 0.2·dolly)` on
+   `.sv-scene` moved the *type* through 20% of travel — soft glyphs and a
+   Ken Burns zoom rather than a camera. The camera now moves layers only:
+   backdrop `1 → 1.06`, hero canvas `1 → 1.14` from a bottom origin, and every
+   word stays at 1:1.
+
+Two arguments were also reversed:
+
+- **The head no longer fades.** v3 dissolved the title and blurb to 8% opacity
+  as the camera arrived, which re-created the "you hide everything" complaint.
+  They now hold full opacity and only lift 6px.
+- **The hero is in battle pose from the first frame.** The 0.75 pose switch
+  popped the idle row into the attack row mid-push-in. No pop now; the flourish
+  simply runs on its own cadence.
+
+Cadence and hold were retuned with the pose: flourish every **2.8 s** for
+**0.42 s** (was 1.9 s / 0.45 s), lunge 8px (was 10px), 200 ms idle loop (was
+160 ms), hold **1800 ms** (was 1500 ms) and auto-enter **650 ms** (was 720 ms) —
+the extra 300 ms is reading time for a title plus a one-line blurb that no
+longer disappears.

@@ -1,6 +1,17 @@
 /* Survival's own entrance: a scene the camera pushes into, plus a decode readout
-   pinned outside that transform. Motion is transform/opacity only and every
-   animation is neutralised under prefers-reduced-motion. */
+   pinned outside that transform.
+
+   Two rules learned the hard way:
+   1. The camera only moves *layers*, never the type. Scaling the whole screen
+      softens the title mid-travel and reads as a cheap zoom. The backdrop drifts
+      and the hero comes forward; every word stays at 1:1, crisp and fully
+      opaque for as long as the card is up.
+   2. The letterbox bands are safe area. Nothing sits under them: the head starts
+      below the top bar and the readout sits above the bottom bar, so the plate
+      never collides with the black.
+
+   Motion is transform/opacity only and every animation is neutralised under
+   prefers-reduced-motion. */
 
 .survival-entry {
   /* Same stacking as the story card it replaces, so it covers the battle canvas
@@ -13,28 +24,26 @@
   cursor: default;
   --sv-accent: #fde68a;
   --sv-dolly: 0;
+  /* One place to change the framing. */
+  --sv-bar: 4.5%;
   isolation: isolate;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-/* The camera: one transform on the scene, origin at the hero's feet. */
+/* Framing only — deliberately untransformed, so text can never blur or scale. */
 .sv-scene {
   position: absolute;
   inset: 0;
-  transform: scale(calc(1 + 0.2 * var(--sv-dolly)));
-  transform-origin: 50% 86%;
-  will-change: transform;
 }
 
+/* The far layer: drifts in slowly, so the camera has something to push past. */
 .sv-scene .sv-bg {
   position: absolute;
-  inset: -6%;
+  inset: -4%;
   background-size: cover;
   background-position: center;
-  /* backdrop settles backwards while the hero grows forward: depth, not zoom */
-  transform: scale(calc(1.14 - 0.14 * var(--sv-dolly)));
-  opacity: calc(1 - 0.18 * var(--sv-dolly));
-  will-change: transform, opacity;
+  transform: scale(calc(1 + 0.06 * var(--sv-dolly)));
+  will-change: transform;
   animation: sv-land 0.9s cubic-bezier(0.16, 0.84, 0.3, 1) both;
 }
 
@@ -50,9 +59,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 6.5%;
+  height: var(--sv-bar);
   background: #04060b;
-  z-index: 2;
+  z-index: 4;
   animation: sv-bars 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) both;
 }
 
@@ -65,21 +74,21 @@
   height: 100%;
   display: grid;
   grid-template-rows: auto 1fr;
-  align-content: center;
   justify-items: center;
-  padding: clamp(18px, 5vh, 48px) 16px clamp(56px, 12vh, 96px);
   text-align: center;
-  gap: clamp(6px, 1.4vh, 18px);
+  /* Top padding clears the top bar; bottom padding clears the bottom bar and
+     leaves the pinned readout its own lane. */
+  padding: calc(var(--sv-bar) + clamp(12px, 3vh, 26px)) 16px calc(var(--sv-bar) + 66px);
+  gap: clamp(8px, 1.8vh, 20px);
 }
 
-/* Words get out of the way as the camera arrives. */
+/* Words are information, not decoration: they do not fade out. A 6px lift is
+   all the motion they get, and it never touches their opacity. */
 .sv-head {
   display: grid;
   gap: 4px;
   justify-items: center;
-  opacity: calc(1 - 0.92 * var(--sv-dolly));
-  transform: translateY(calc(-8px * var(--sv-dolly)));
-  will-change: opacity, transform;
+  transform: translateY(calc(-6px * var(--sv-dolly)));
 }
 
 .sv-kicker {
@@ -139,9 +148,13 @@
   animation: sv-rise 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) 0.66s both;
 }
 
+/* The near layer: the hero himself grows forward off the drifting backdrop.
+   Only the canvas scales — the name plates under him stay at 1:1. */
 .sv-figure canvas {
   width: clamp(132px, 26vh, 232px);
   height: clamp(132px, 26vh, 232px);
+  transform: scale(calc(1 + 0.14 * var(--sv-dolly)));
+  transform-origin: 50% 100%;
   filter: drop-shadow(0 14px 34px rgba(0, 0, 0, 0.72));
 }
 
@@ -159,13 +172,14 @@
   color: rgba(214, 234, 255, 0.72);
 }
 
-/* Decode readout: pinned, never transformed, always readable. */
+/* Decode readout: pinned, never transformed, always readable, clear of the
+   bottom letterbox band. */
 .sv-foot {
   position: absolute;
   left: 50%;
-  bottom: clamp(20px, 4.2vh, 40px);
+  bottom: calc(var(--sv-bar) + clamp(10px, 2.2vh, 20px));
   transform: translateX(-50%);
-  z-index: 4;
+  z-index: 5;
   width: min(460px, 84%);
   display: grid;
   gap: 7px;
@@ -235,10 +249,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* No camera move: the scene sits at its final framing. */
-  .sv-scene { transform: none; }
-  .sv-scene .sv-bg { transform: none; opacity: 1; }
-  .sv-head { opacity: 1; transform: none; }
+  /* No camera move: the scene sits at its final framing, hero included. */
+  .sv-scene .sv-bg { transform: none; }
+  .sv-head { transform: none; }
+  .sv-figure canvas { transform: none; }
   .sv-bg,
   .sv-bar,
   .sv-kicker,
@@ -255,5 +269,5 @@
 @media (max-height: 460px) {
   .sv-blurb { display: none; }
   .sv-figure canvas { width: 112px; height: 112px; }
-  .sv-plate { padding-bottom: 46px; gap: 2px; }
+  .sv-plate { padding-bottom: calc(var(--sv-bar) + 44px); gap: 2px; }
 }

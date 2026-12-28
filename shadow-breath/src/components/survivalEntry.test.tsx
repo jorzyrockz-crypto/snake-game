@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
-import { SurvivalEntryScreen, survivalDolly, survivalEntryCanEnter } from './SurvivalEntryScreen';
+import { MIN_DISPLAY_MS, SurvivalEntryScreen, survivalDolly, survivalEntryCanEnter } from './SurvivalEntryScreen';
 import { stageDecodeEntries } from './StageLoadingScreen';
 import { CHARACTERS, SURVIVAL_ARENA_NAMES, backdropForStage, survivalArenaBlurbFor, survivalArenaNameFor } from '../game/config';
 
@@ -56,7 +56,8 @@ describe('survival entrance', () => {
   it('keeps the decode gate: no entry before the art is ready, or before the hold', () => {
     expect(survivalEntryCanEnter(false, 5000)).toBe(false); // cold cache, art still loading
     expect(survivalEntryCanEnter(true, 400)).toBe(false); // decoded, but nothing read yet
-    expect(survivalEntryCanEnter(true, 1500)).toBe(true);
+    expect(survivalEntryCanEnter(true, MIN_DISPLAY_MS - 1)).toBe(false);
+    expect(survivalEntryCanEnter(true, MIN_DISPLAY_MS)).toBe(true);
   });
 
   it('still decodes this wave arena art before the fight', () => {

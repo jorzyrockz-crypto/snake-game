@@ -72,7 +72,7 @@ describe('hero preview poses', () => {
     expect(rowOf(drawn)).toBe(atlas.rowMap.attack);
   });
 
-  it('flourishes once per period, 0.45s long', () => {
+  it('flourishes once per period, for the flourish length', () => {
     expect(battlePoseBeat(0).attacking).toBe(true);
     expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS - 1).attacking).toBe(true);
     expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS + 1).attacking).toBe(false);
