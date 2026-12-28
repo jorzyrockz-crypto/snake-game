@@ -430,6 +430,26 @@ export function survivalArenaNameFor(wave: number): string {
   return SURVIVAL_ARENA_NAMES[(normalized - 1) % SURVIVAL_ARENA_NAMES.length];
 }
 
+/**
+ * One line per arena, indexed the same way as the names. The story definitions'
+ * subtitles belong to chapters (Cherry Blossom Shrine), not to arenas, so the
+ * Survival entrance needs its own copy. Keep each line short enough to sit on one
+ * row at 360px landscape.
+ */
+export const SURVIVAL_ARENA_BLURBS: readonly string[] = [
+  'The ice keeps what it kills.',
+  'Cross it before the storm crosses you.',
+  'The crowd is quiet. The sand is not.',
+  'Something under the floor is counting your steps.',
+  'The ground here is a suggestion.',
+  'Last light. First blood.',
+];
+
+export function survivalArenaBlurbFor(wave: number): string {
+  const normalized = Math.max(1, Math.floor(wave));
+  return SURVIVAL_ARENA_BLURBS[(normalized - 1) % SURVIVAL_ARENA_BLURBS.length];
+}
+
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   frostCrescent: {
     name: 'Frost Crescent',

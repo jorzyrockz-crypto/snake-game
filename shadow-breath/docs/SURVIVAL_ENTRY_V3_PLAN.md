@@ -1,0 +1,153 @@
+# Survival Entrance v3 — title, blurb, live decode, camera push-in, battle pose
+
+## Plan only — no code yet
+
+Your note names five things the current screen does not do. Restated as a spec:
+
+1. **Title and description are missing.** The screen says `Frozen Abyss / WAVE 01` and
+   nothing else. A loading screen should tell you where you are going.
+2. **The decode animation is gone.** The story card shows files being read; mine shows
+   a static `PREPARING THE ARENA · 92%`. The decode is still real, it is just invisible.
+3. **No camera movement.** The frame is static while you wait.
+4. **The figure is in the selection pose**, the same idle sway you saw in the menu.
+5. Everything above has to happen **while the assets are checked** — the readout and the
+   push-in are two views of the same gate, not decoration on top of it.
+
+## 1. Layout
+
+```
+┌──────────────────────────────────────────────┐
+│  SURVIVAL · NORMAL                           │  kicker
+│  Frozen Abyss                                │  title (arena)
+│  The ice keeps what it kills.                │  NEW: arena blurb
+│                                              │
+│              [ hero figure ]                 │  portrait, battle pose
+│              Hana                            │
+│              Sakura Arcanist                 │
+│                                              │
+│  ▸ reading survival-5-frozen-abyss.webp  3/7 │  NEW: live decode line
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░                    │  progress track
+└──────────────────────────────────────────────┘
+```
+
+The readout and track are **pinned to the bottom edge, outside the camera transform**, so
+they stay legible at any zoom. Title, blurb and figure live *inside* it and move.
+
+## 2. Arena blurbs (new, six lines)
+
+The story definitions have subtitles (`'Petals fall. The guardian wakes.'`) but they
+belong to chapters, not arenas — Frozen Abyss is not Cherry Blossom Shrine. Add
+`SURVIVAL_ARENA_BLURBS` beside `SURVIVAL_ARENA_NAMES` in `config.ts`, indexed the same
+way (wave N → index `(N-1) % 6`):
+
+| Arena | Blurb |
+| --- | --- |
+| Frozen Abyss | The ice keeps what it kills. |
+| Tempest Bridge | Cross it before the storm crosses you. |
+| Ashen Colosseum | The crowd is quiet. The sand is not. |
+| Obsidian Bonefield | Something under the floor is counting your steps. |
+| Shattered Void Rift | The ground here is a suggestion. |
+| Eclipse Crucible | Last light. First blood. |
+
+Pure table, testable, one line each — no wrapping at 360px landscape.
+
+## 3. Live decode readout
+
+`assets.ensureDecoded(entries, onProgress, onFile)` already hands us exactly this; the
+current screen throws the `onFile` callback away. Restore it:
+
+- line: `Reading <file> · <shown>/<total>` — file names revealed one at a time at 140ms,
+  same pacing as the story card, so a warm cache still shows motion
+- a check `✓` replaces the spinner as each file settles
+- track: thin bar with a moving shimmer, filling with real decode progress
+- phase text swaps to `Arena ready — entering` at the gate, then auto-enters at 720ms
+
+This is not fake progress: every number comes from the decode callbacks that gate entry.
+
+## 4. Camera push-in, driven by the gate
+
+One custom property does the whole move:
+
+```
+--sv-dolly: 0 → 1     (dolly = max(decodedProgress, easedHold(elapsed)))
+```
+
+`easedHold` climbs across the 1500ms minimum hold, so a **fully cached** load still
+dollies instead of snapping — the camera is paced by the hold when the cache is warm and
+by real decode when it is cold. Whichever finishes last is the one that lands it.
+
+| Layer | Transform | Reads as |
+| --- | --- | --- |
+| `.sv-scene` (figure + title) | `scale(1 + 0.20·dolly)`, origin `50% 86%` | pushing in on the hero's feet |
+| `.sv-bg` (arena) | `scale(1.14 − 0.14·dolly)` | the arena settles behind while the hero grows → depth |
+| title + blurb | opacity `1 − 0.9·dolly`, `translateY(-6px·dolly)` | the words get out of the way as you arrive |
+| readout + track | **no transform** | stays readable the whole time |
+
+Transform and opacity only — no layout, no canvas re-render. Under
+`prefers-reduced-motion: reduce` the dolly is disabled and the fade is shortened.
+
+## 5. Battle pose
+
+`drawCharacterPreview()` (`renderer.ts:6479`) currently draws `atlas.rowMap.idle` with a
+210ms frame loop — that is the menu's selection sway. Add a `pose` argument:
+
+```ts
+drawCharacterPreview(ctx, char, assets, timestamp, 'full', undefined, 'battle')
+```
+
+- `'spotlight'` (default, unchanged) — what the menu and boss cards get today
+- `'battle'` — faster idle loop (160ms) with a small breathing offset, plus a **combat
+  flourish every 1.9s**: a 0.45s sweep through `atlas.rowMap.attack`, 10px lunge at the
+  peak, and a short arc in the hero colour on the beat
+
+The entrance uses `'battle'` from the moment the dolly passes **0.75** (or decode clears,
+whichever is first) and fires the one-shot `.spotlight-flash` slash on the switch, so the
+hero *draws* into stance as the camera arrives. Before that it stays `'spotlight'`, so
+you see the calm portrait first and the change reads as a beat.
+
+The default argument keeps `MainMenu` and every other caller on today's behaviour, and a
+test asserts the default is still the idle row.
+
+## 6. Files
+
+| File | Change |
+| --- | --- |
+| `config.ts` | `SURVIVAL_ARENA_BLURBS` + `survivalArenaBlurbFor(wave)` |
+| `renderer.ts` | `pose` argument on `drawCharacterPreview`; extract `battlePoseFrame(t)` pure helper |
+| `components/StageLoadingScreen.tsx` | `HunterCanvas` takes `pose` and passes it through |
+| `components/SurvivalEntryScreen.tsx` | blurb line, live decode readout, `--sv-dolly` plumbing, pose switch at 0.75 |
+| `styles/survival-entry.css` | scene/bg dolly, title fade, pinned readout, reduced-motion kill-switch |
+| `components/survivalEntry.test.tsx` | new assertions (below) |
+
+Roughly 150 lines of component change, 60 of CSS, 40 of renderer.
+
+## 7. Tests
+
+- `survivalArenaBlurbFor(wave)` — six lines, cycles, never empty, and wave 7 matches wave 1
+- `survivalDolly(decoded, elapsed)` — 0 at mount, 1 when decoded and the hold is spent,
+  monotonic in both arguments, never > 1
+- `battlePoseFrame(timestamp)` — returns the attack row inside the flourish window and
+  the idle row outside it; default `pose` still renders idle (guards the menu)
+- SSR: title, blurb, `Reading …`/`Preparing …` line and the progress `role="progressbar"`
+  are all present; the hunter and arena still resolve per wave
+
+## 8. Risks
+
+- **Text inside a scaling container** gets blurry on some Android GPUs. Mitigation: the
+  title fades out as it scales (it is never read at full zoom) and the readout sits
+  outside the transform entirely.
+- **Motion sickness / battery**: the dolly is one transform on two layers for ≤3s, and is
+  switched off under reduced-motion. No per-frame JS.
+- **Renderer signature change** touches every preview caller. Mitigation: optional
+  argument with today's behaviour as the default, plus the default assertion test.
+- **File names on screen**: you asked for the decode animation, so they come back. If the
+  names read as noise, swapping them for `Checking arena art · 3/7` is a one-line change.
+
+## 9. Open questions
+
+1. **Blurb voice** — the terse one-liners above (my pick), or should each line name the
+   threat the way story chapters do (`Parry the charge. Respect the slam.`)?
+2. **Do the words leave?** Title and blurb fade as the camera pushes in (my pick — the
+   hero is the destination) or stay pinned for the whole entrance?
+3. **Battle pose**: looping combat idle with a flourish every 1.9s (my pick), or a single
+   ready stance that lands exactly when the arena is ready, then holds?

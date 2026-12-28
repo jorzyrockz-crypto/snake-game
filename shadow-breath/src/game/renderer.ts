@@ -6476,6 +6476,24 @@ function drawPreviewSkillVfx(
   ctx.restore();
 }
 
+/** What a preview figure is doing: the selection sway, or a fight-ready loop. */
+export type PreviewPose = 'spotlight' | 'battle';
+
+/** Combat flourish cadence for the battle pose: one swing every 1.9s, 0.45s long. */
+export const BATTLE_FLOURISH_PERIOD_MS = 1900;
+export const BATTLE_FLOURISH_LENGTH_MS = 450;
+
+/**
+ * Where the battle-pose loop is at a given moment. Pure and exported so the
+ * cadence can be asserted without a canvas: outside the flourish window the
+ * figure idles, inside it the attack row plays 0 -> 1.
+ */
+export function battlePoseBeat(timestamp: number): { attacking: boolean; progress: number } {
+  const cycle = ((timestamp % BATTLE_FLOURISH_PERIOD_MS) + BATTLE_FLOURISH_PERIOD_MS) % BATTLE_FLOURISH_PERIOD_MS;
+  if (cycle >= BATTLE_FLOURISH_LENGTH_MS) return { attacking: false, progress: 0 };
+  return { attacking: true, progress: cycle / BATTLE_FLOURISH_LENGTH_MS };
+}
+
 export function drawCharacterPreview(
   ctx: CanvasRenderingContext2D,
   characterId: CharacterId,
@@ -6483,6 +6501,9 @@ export function drawCharacterPreview(
   timestamp: number,
   mode: 'full' | 'bust' = 'full',
   previewAction?: PreviewSkillAction,
+  /** 'spotlight' is the menu's selection sway (default). 'battle' loops a
+   *  fight-ready idle with a combat flourish every 1.9s. */
+  pose: PreviewPose = 'spotlight',
 ): void {
   activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
@@ -6533,13 +6554,23 @@ export function drawCharacterPreview(
 
   const activeAction = previewAction && previewAction.elapsed < previewAction.duration ? previewAction : undefined;
   const actionProgress = activeAction ? clamp(activeAction.elapsed / Math.max(0.01, activeAction.duration), 0, 0.999) : 0;
-  const lungeX = activeAction ? Math.sin(actionProgress * Math.PI) * (activeAction.slot === 'ult' ? 14 : 22) * scale : 0;
+  const lungeX = activeAction
+    ? Math.sin(actionProgress * Math.PI) * (activeAction.slot === 'ult' ? 14 : 22) * scale
+    : 0;
+  // Battle pose: faster idle loop, and every 1.9s the attack row sweeps through
+  // with a short lunge - the hero is already fighting when the camera settles.
+  const battleBeat = !activeAction && pose === 'battle' ? battlePoseBeat(timestamp) : undefined;
+  const battleLunge = battleBeat?.attacking ? Math.sin(battleBeat.progress * Math.PI) * 10 * scale : 0;
   const frame = activeAction
     ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
-    : Math.floor(timestamp / 210) % atlas.columns;
+    : battleBeat?.attacking
+      ? Math.min(atlas.columns - 1, Math.floor(battleBeat.progress * atlas.columns))
+      : Math.floor(timestamp / (pose === 'battle' ? 160 : 210)) % atlas.columns;
   const row = activeAction
     ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
-    : atlas.rowMap.idle;
+    : battleBeat?.attacking
+      ? atlas.rowMap.attack
+      : atlas.rowMap.idle;
 
   if (image) {
     const size = 225 * scale;
@@ -6551,7 +6582,7 @@ export function drawCharacterPreview(
       row * atlas.cellSize,
       atlas.cellSize,
       atlas.cellSize,
-      width / 2 - size / 2 + lungeX,
+      width / 2 - size / 2 + lungeX + battleLunge,
       height - size - 5 * scale,
       size,
       size,

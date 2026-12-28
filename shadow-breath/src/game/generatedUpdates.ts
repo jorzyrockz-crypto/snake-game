@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#7335b27",
+    "version": "#00ce834",
     "date": "Dec 28, 2026",
-    "tag": "NEW",
-    "title": "Momentum orbs back to their original form",
+    "tag": "COMBAT",
+    "title": "record the Survival entrance decisions in…",
     "highlights": [
+      "record the Survival entrance decisions in the plan",
+      "Survival gets its own cinematic entrance",
       "Momentum orbs back to their original form",
-      "Momentum aura back to a clean orbit; the orbs carry it",
-      "Momentum chain: blue and yellow mixed per link, and thinner",
-      "Momentum aura reads as chains of lightning, not a drawn circle"
+      "Momentum aura back to a clean orbit; the orbs carry it"
     ]
   },
   {

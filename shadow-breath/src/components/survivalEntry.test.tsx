@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
-import { SurvivalEntryScreen, survivalEntryCanEnter } from './SurvivalEntryScreen';
+import { SurvivalEntryScreen, survivalDolly, survivalEntryCanEnter } from './SurvivalEntryScreen';
 import { stageDecodeEntries } from './StageLoadingScreen';
-import { CHARACTERS, SURVIVAL_ARENA_NAMES, backdropForStage, survivalArenaNameFor } from '../game/config';
+import { CHARACTERS, SURVIVAL_ARENA_NAMES, backdropForStage, survivalArenaBlurbFor, survivalArenaNameFor } from '../game/config';
 
 const never = undefined as never;
 const noop = () => {};
@@ -65,5 +65,37 @@ describe('survival entrance', () => {
     expect(entries.some((item) => item.key === backdropKey)).toBe(true);
     // and the boss it will actually meet at that wave
     expect(entries.length).toBeGreaterThan(2);
+  });
+
+  it('says where you are going: the arena blurb sits under the title', () => {
+    expect(entry(1)).toContain(survivalArenaBlurbFor(1));
+    expect(entry(3)).toContain(survivalArenaBlurbFor(3));
+  });
+
+  it('shows the decode readout from the first frame, before any file settles', () => {
+    const html = entry(2);
+    expect(html).toContain('Preparing the arena');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-label="Preparing the arena"');
+  });
+
+  it('pushes the camera in as the gate fills, and never past the hero', () => {
+    // mount: wide
+    expect(survivalDolly(0, 0)).toBe(0);
+    // cold cache: decode progress drives it
+    expect(survivalDolly(0.5, 100)).toBeCloseTo(0.5, 5);
+    // warm cache: the hold still carries the move instead of snapping
+    expect(survivalDolly(1, 0)).toBeGreaterThan(0);
+    expect(survivalDolly(1, 2000)).toBe(1);
+    // monotonic in both inputs, clamped at both ends
+    let previous = -1;
+    for (let ms = 0; ms <= 2000; ms += 50) {
+      const value = survivalDolly(0.4, ms);
+      expect(value).toBeGreaterThanOrEqual(previous);
+      expect(value).toBeLessThanOrEqual(1);
+      previous = value;
+    }
+    expect(survivalDolly(2, 99999)).toBe(1);
+    expect(survivalDolly(-1, -500)).toBe(0);
   });
 });

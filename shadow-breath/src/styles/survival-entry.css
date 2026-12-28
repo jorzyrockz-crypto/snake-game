@@ -1,7 +1,6 @@
-/* Survival's own entrance. Separate from the editorial story card on purpose:
-   an arena, an endless wave count and the hunter you brought — no chapter, no
-   boss portrait. Motion is transform/opacity only, and every animation is
-   neutralised under prefers-reduced-motion. */
+/* Survival's own entrance: a scene the camera pushes into, plus a decode readout
+   pinned outside that transform. Motion is transform/opacity only and every
+   animation is neutralised under prefers-reduced-motion. */
 
 .survival-entry {
   /* Same stacking as the story card it replaces, so it covers the battle canvas
@@ -10,32 +9,44 @@
   inset: 0;
   z-index: 60;
   overflow: hidden;
-  display: grid;
-  place-items: center;
   background: #05070d;
   cursor: default;
   --sv-accent: #fde68a;
+  --sv-dolly: 0;
+  isolation: isolate;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-.survival-entry .sv-bg {
+/* The camera: one transform on the scene, origin at the hero's feet. */
+.sv-scene {
   position: absolute;
-  inset: -4%;
+  inset: 0;
+  transform: scale(calc(1 + 0.2 * var(--sv-dolly)));
+  transform-origin: 50% 86%;
+  will-change: transform;
+}
+
+.sv-scene .sv-bg {
+  position: absolute;
+  inset: -6%;
   background-size: cover;
   background-position: center;
-  animation: sv-land 2.4s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  /* backdrop settles backwards while the hero grows forward: depth, not zoom */
+  transform: scale(calc(1.14 - 0.14 * var(--sv-dolly)));
+  opacity: calc(1 - 0.18 * var(--sv-dolly));
   will-change: transform, opacity;
+  animation: sv-land 0.9s cubic-bezier(0.16, 0.84, 0.3, 1) both;
 }
 
-.survival-entry .sv-veil {
+.sv-scene .sv-veil {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(120% 80% at 50% 12%, rgba(4, 6, 12, 0.28), rgba(4, 6, 12, 0.86) 68%),
-    linear-gradient(180deg, rgba(4, 6, 12, 0.72) 0%, rgba(4, 6, 12, 0.18) 46%, rgba(4, 6, 12, 0.9) 100%);
+    radial-gradient(120% 80% at 50% 14%, rgba(4, 6, 12, 0.24), rgba(4, 6, 12, 0.84) 66%),
+    linear-gradient(180deg, rgba(4, 6, 12, 0.74) 0%, rgba(4, 6, 12, 0.14) 44%, rgba(4, 6, 12, 0.92) 100%);
 }
 
-/* Letterbox bars: the cheapest way to say "this is a cinematic". */
-.survival-entry .sv-bar {
+.sv-scene .sv-bar {
   position: absolute;
   left: 0;
   right: 0;
@@ -45,23 +56,30 @@
   animation: sv-bars 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) both;
 }
 
-.survival-entry .sv-bar-top { top: 0; }
-.survival-entry .sv-bar-bottom { bottom: 0; }
+.sv-scene .sv-bar-top { top: 0; }
+.sv-scene .sv-bar-bottom { bottom: 0; }
 
-.survival-entry .sv-inner {
+.sv-plate {
   position: relative;
   z-index: 3;
-  width: min(760px, 92%);
+  height: 100%;
   display: grid;
-  gap: clamp(10px, 2.4vh, 26px);
+  grid-template-rows: auto 1fr;
+  align-content: center;
   justify-items: center;
+  padding: clamp(18px, 5vh, 48px) 16px clamp(56px, 12vh, 96px);
   text-align: center;
+  gap: clamp(6px, 1.4vh, 18px);
 }
 
+/* Words get out of the way as the camera arrives. */
 .sv-head {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   justify-items: center;
+  opacity: calc(1 - 0.92 * var(--sv-dolly));
+  transform: translateY(calc(-8px * var(--sv-dolly)));
+  will-change: opacity, transform;
 }
 
 .sv-kicker {
@@ -82,33 +100,9 @@
 
 .sv-kicker-dot { opacity: 0.5; }
 
-/* Arena name sits over the wave numeral, so the number reads as a watermark
-   instead of a second heading competing with it. */
-.sv-arena {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  padding: 4px 12px 2px;
-}
-
-.sv-wave-numeral {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -54%);
-  font-size: clamp(72px, 15vw, 156px);
-  font-weight: 900;
-  line-height: 0.8;
-  color: rgba(255, 255, 255, 0.09);
-  letter-spacing: -0.03em;
-  pointer-events: none;
-  animation: sv-numeral 0.8s ease-out 0.3s both;
-}
-
 .sv-arena-name {
-  position: relative;
   margin: 0;
-  font-size: clamp(26px, 5.2vw, 54px);
+  font-size: clamp(26px, 5.2vw, 52px);
   line-height: 1.02;
   font-weight: 800;
   letter-spacing: 0.012em;
@@ -117,9 +111,18 @@
   animation: sv-rise 0.62s cubic-bezier(0.16, 0.84, 0.3, 1) 0.42s both;
 }
 
+.sv-blurb {
+  margin: 2px 0 0;
+  font-size: clamp(11.5px, 1.8vw, 15px);
+  line-height: 1.35;
+  font-style: italic;
+  color: rgba(226, 240, 255, 0.86);
+  max-width: 46ch;
+  animation: sv-rise 0.5s ease-out 0.5s both;
+}
+
 .sv-wave-line {
-  position: relative;
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: clamp(10px, 1.5vw, 12px);
   letter-spacing: 0.42em;
   text-transform: uppercase;
@@ -127,21 +130,19 @@
   animation: sv-rise 0.5s ease-out 0.58s both;
 }
 
-.sv-hunter {
-  animation: sv-step-in 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) 0.72s both;
-}
-
 .sv-figure {
   margin: 0;
+  align-self: end;
   display: grid;
   justify-items: center;
   gap: 4px;
+  animation: sv-rise 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) 0.66s both;
 }
 
 .sv-figure canvas {
-  width: clamp(120px, 20vh, 176px);
-  height: clamp(120px, 20vh, 176px);
-  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.7));
+  width: clamp(132px, 26vh, 232px);
+  height: clamp(132px, 26vh, 232px);
+  filter: drop-shadow(0 14px 34px rgba(0, 0, 0, 0.72));
 }
 
 .sv-name {
@@ -158,13 +159,32 @@
   color: rgba(214, 234, 255, 0.72);
 }
 
+/* Decode readout: pinned, never transformed, always readable. */
 .sv-foot {
-  width: min(420px, 100%);
+  position: absolute;
+  left: 50%;
+  bottom: clamp(20px, 4.2vh, 40px);
+  transform: translateX(-50%);
+  z-index: 4;
+  width: min(460px, 84%);
   display: grid;
   gap: 7px;
   justify-items: center;
   animation: sv-rise 0.5s ease-out 0.9s both;
 }
+
+.sv-readout {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(226, 240, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sv-readout .is-ready { color: var(--sv-accent); }
 
 .sv-progress {
   width: 100%;
@@ -172,6 +192,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
+  position: relative;
 }
 
 .sv-progress i {
@@ -183,16 +204,19 @@
   transition: width 0.24s ease-out;
 }
 
-.sv-status {
-  font-size: 10.5px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: rgba(226, 240, 255, 0.7);
+/* moving shimmer so the bar reads as work in progress, not a stuck meter */
+.sv-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: sv-shimmer 1.5s linear infinite;
 }
 
 @keyframes sv-land {
-  from { transform: scale(1.16); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes sv-bars {
@@ -205,30 +229,31 @@
   to { transform: translateY(0); opacity: 1; }
 }
 
-@keyframes sv-step-in {
-  from { transform: translateX(-26px) scale(0.96); opacity: 0; }
-  to { transform: translateX(0) scale(1); opacity: 1; }
-}
-
-@keyframes sv-numeral {
-  from { transform: translate(-50%, -54%) scale(0.82); opacity: 0; }
-  to { transform: translate(-50%, -54%) scale(1); opacity: 1; }
+@keyframes sv-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .survival-entry .sv-bg,
-  .survival-entry .sv-bar,
+  /* No camera move: the scene sits at its final framing. */
+  .sv-scene { transform: none; }
+  .sv-scene .sv-bg { transform: none; opacity: 1; }
+  .sv-head { opacity: 1; transform: none; }
+  .sv-bg,
+  .sv-bar,
   .sv-kicker,
   .sv-arena-name,
+  .sv-blurb,
   .sv-wave-line,
-  .sv-wave-numeral,
-  .sv-hunter,
-  .sv-foot {
+  .sv-figure,
+  .sv-foot,
+  .sv-progress::after {
     animation: none;
   }
 }
 
 @media (max-height: 460px) {
-  .sv-wave-numeral { display: none; }
-  .sv-figure canvas { width: 108px; height: 108px; }
+  .sv-blurb { display: none; }
+  .sv-figure canvas { width: 112px; height: 112px; }
+  .sv-plate { padding-bottom: 46px; gap: 2px; }
 }

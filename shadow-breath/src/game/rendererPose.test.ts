@@ -1,0 +1,100 @@
+// The battle pose is a renderer feature with one hard constraint: the DEFAULT must
+// stay the menu's selection sway. These tests drive drawCharacterPreview with a
+// recording context so the row it picks is observable without a canvas.
+import { describe, expect, it } from 'vitest';
+import {
+  ATLASES,
+  CHARACTERS,
+  SURVIVAL_ARENA_BLURBS,
+  survivalArenaBlurbFor,
+  survivalArenaNameFor,
+} from '../game/config';
+import type { AssetLibrary } from '../game/assets';
+import {
+  BATTLE_FLOURISH_LENGTH_MS,
+  BATTLE_FLOURISH_PERIOD_MS,
+  battlePoseBeat,
+  drawCharacterPreview,
+} from './renderer';
+
+const char = 'hana' as const;
+const atlas = ATLASES[char];
+
+/** A just-enough 2d context that records which atlas cell was drawn. */
+function recordingContext() {
+  const drawn: Array<{ sx: number; sy: number }> = [];
+  const gradient = { addColorStop: () => {} };
+  const ctx = {
+    canvas: { width: 256, height: 256 },
+    clearRect: () => {},
+    fillRect: () => {},
+    createRadialGradient: () => gradient,
+    beginPath: () => {},
+    ellipse: () => {},
+    fill: () => {},
+    save: () => {},
+    restore: () => {},
+    drawImage: (_img: unknown, sx: number, sy: number) => { drawn.push({ sx, sy }); },
+    globalAlpha: 1,
+    fillStyle: '',
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: 'low',
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, drawn };
+}
+
+/** Asset library whose hero atlas resolves to a complete image of the right size. */
+function fakeAssets(): AssetLibrary {
+  const image = { complete: true, naturalWidth: atlas.width, naturalHeight: atlas.height };
+  return { get: () => image } as unknown as AssetLibrary;
+}
+
+function rowOf(drawn: Array<{ sx: number; sy: number }>): number | undefined {
+  return drawn.length ? Math.floor(drawn[0].sy / atlas.cellSize) : undefined;
+}
+
+describe('hero preview poses', () => {
+  it('keeps the selection sway as the default pose', () => {
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), 1200);
+    expect(rowOf(drawn)).toBe(atlas.rowMap.idle);
+  });
+
+  it('stays idling in the battle pose between flourishes', () => {
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), BATTLE_FLOURISH_LENGTH_MS + 200, 'full', undefined, 'battle');
+    expect(rowOf(drawn)).toBe(atlas.rowMap.idle);
+  });
+
+  it('swings on the attack row inside the flourish window', () => {
+    const { ctx, drawn } = recordingContext();
+    drawCharacterPreview(ctx, char, fakeAssets(), Math.floor(BATTLE_FLOURISH_LENGTH_MS / 2), 'full', undefined, 'battle');
+    expect(rowOf(drawn)).toBe(atlas.rowMap.attack);
+  });
+
+  it('flourishes once per period, 0.45s long', () => {
+    expect(battlePoseBeat(0).attacking).toBe(true);
+    expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS - 1).attacking).toBe(true);
+    expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS + 1).attacking).toBe(false);
+    expect(battlePoseBeat(BATTLE_FLOURISH_PERIOD_MS + 10).attacking).toBe(true); // next cycle
+    expect(battlePoseBeat(BATTLE_FLOURISH_LENGTH_MS / 2).progress).toBeCloseTo(0.5, 2);
+  });
+});
+
+describe('survival arena copy', () => {
+  it('gives every arena a line, and cycles with the wave', () => {
+    expect(SURVIVAL_ARENA_BLURBS).toHaveLength(6);
+    SURVIVAL_ARENA_BLURBS.forEach((line) => expect(line.trim().length).toBeGreaterThan(8));
+    for (let wave = 1; wave <= 12; wave += 1) {
+      expect(survivalArenaBlurbFor(wave)).toBe(SURVIVAL_ARENA_BLURBS[(wave - 1) % 6]);
+    }
+    // wave 7 is the same arena as wave 1, so it must carry the same line
+    expect(survivalArenaBlurbFor(7)).toBe(survivalArenaBlurbFor(1));
+    expect(survivalArenaBlurbFor(7)).not.toBe(survivalArenaBlurbFor(2));
+  });
+
+  it('names and blurb stay in step with the hero roster config', () => {
+    expect(survivalArenaNameFor(1)).toBe('Frozen Abyss');
+    expect(CHARACTERS.hana.className.length).toBeGreaterThan(3);
+  });
+});

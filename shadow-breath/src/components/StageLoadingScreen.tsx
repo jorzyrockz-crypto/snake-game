@@ -17,7 +17,7 @@ import {
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { drawBossPreview, drawCharacterPreview, drawEnemyPreview } from '../game/renderer';
+import { drawBossPreview, drawCharacterPreview, drawEnemyPreview, type PreviewPose } from '../game/renderer';
 import type { CharacterId, EnemyKind, GameMode } from '../game/types';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 
@@ -166,7 +166,7 @@ function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContent
 }
 
 /** Animated hero portrait. Shared with the Survival entry screen. */
-export function HunterCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
+export function HunterCanvas({ char, assets, pose = 'spotlight' }: { char: CharacterId; assets: AssetLibrary; pose?: PreviewPose }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -174,12 +174,12 @@ export function HunterCanvas({ char, assets }: { char: CharacterId; assets: Asse
     if (!canvas || !context) return;
     let frame = 0;
     const draw = (timestamp: number) => {
-      drawCharacterPreview(context, char, assets, timestamp);
+      drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, pose);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [assets, char]);
+  }, [assets, char, pose]);
   return <canvas ref={canvasRef} className="sload-hunter-canvas" width={256} height={256} aria-hidden="true" />;
 }
 
