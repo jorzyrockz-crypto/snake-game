@@ -5,7 +5,7 @@ import { BOSS_NAMES, STAGE_DEFINITIONS, SURVIVAL_ARENA_NAMES, stageRewardScale }
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelectorPanel } from './BossRushSelectorPanel';
 
-const assets = { get: () => undefined } as unknown as AssetLibrary;
+const assets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as AssetLibrary;
 const noop = () => {};
 
 /** SSR interleaves `<!-- -->` between interpolations; strip before matching. */
