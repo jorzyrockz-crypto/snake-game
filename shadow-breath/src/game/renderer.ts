@@ -1213,7 +1213,10 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   if (placement.additive) ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  // 'high' bilinear smoothing is noticeably more expensive on large atlas
+  // draws (Stage 2's thousandArmCataclysm blits 940px). On mobile (glow
+  // off), drop to 'low' — the visual difference is imperceptible at speed.
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   const destHeight = size * (placement.heightScale ?? 1);
   ctx.drawImage(
     image,
@@ -2414,10 +2417,17 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
   } else if (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') {
     const height = (hazard.kind === 'magmaGeyser' ? 185 : 145) * (1 - progress * 0.25);
-    const flame = ctx.createLinearGradient(0, y, 0, y - height);
-    flame.addColorStop(0, 'rgba(255,237,210,.95)');
-    flame.addColorStop(0.35, 'rgba(251,146,60,.9)');
-    flame.addColorStop(1, 'rgba(168,85,247,0)');
+    // Cache the flame gradient: it has constant colour stops and only the
+    // height changes, which is handled by the path coordinates below. Building
+    // a fresh CanvasGradient per hazard per frame was the single biggest
+    // Stage 2 frame-time cost on mobile.
+    const flame = cachedGradient(ctx, `hazard-flame-${hazard.kind}`, () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -185);
+      g.addColorStop(0, 'rgba(255,237,210,.95)');
+      g.addColorStop(0.35, 'rgba(251,146,60,.9)');
+      g.addColorStop(1, 'rgba(168,85,247,0)');
+      return g;
+    });
     ctx.globalAlpha = 1 - progress * 0.65;
     ctx.fillStyle = flame;
     ctx.beginPath();
@@ -2467,12 +2477,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.beginPath(); ctx.ellipse(hazard.x, y - 3, hazard.radius * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,247,237,.85)';
     ctx.beginPath(); ctx.ellipse(hazard.x, y - 4, hazard.radius * 0.28, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#fdba74';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 5; i += 1) {
-      const bx = hazard.x + Math.sin(hazard.time * 2.4 + i * 2.1 + hazard.x) * hazard.radius * 0.55;
-      const br = 3 + Math.abs(Math.sin(hazard.time * 3.1 + i * 1.7)) * 4;
-      ctx.beginPath(); ctx.arc(bx, y - 4, br, 0, Math.PI * 2); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.strokeStyle = '#fdba74';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i += 1) {
+        const bx = hazard.x + Math.sin(hazard.time * 2.4 + i * 2.1 + hazard.x) * hazard.radius * 0.55;
+        const br = 3 + Math.abs(Math.sin(hazard.time * 3.1 + i * 1.7)) * 4;
+        ctx.beginPath(); ctx.arc(bx, y - 4, br, 0, Math.PI * 2); ctx.stroke();
+      }
     }
   } else if (hazard.kind === 'chainSnare') {
     const yChain = y - 54;
@@ -2486,14 +2498,16 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.quadraticCurveTo(hazard.x, yChain + 14, hazard.x + hazard.radius, yChain - 8);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#431407';
-    ctx.lineWidth = 2;
-    const links = Math.max(6, Math.floor((hazard.radius * 2) / 34));
-    for (let i = 0; i <= links; i += 1) {
-      const t = i / links;
-      const lx = hazard.x - hazard.radius + hazard.radius * 2 * t;
-      const ly = (1 - t) * (1 - t) * (yChain - 8) + 2 * (1 - t) * t * (yChain + 14) + t * t * (yChain - 8);
-      ctx.beginPath(); ctx.ellipse(lx, ly, 9, 5, t * 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#431407';
+      ctx.lineWidth = 2;
+      const links = Math.max(6, Math.floor((hazard.radius * 2) / 34));
+      for (let i = 0; i <= links; i += 1) {
+        const t = i / links;
+        const lx = hazard.x - hazard.radius + hazard.radius * 2 * t;
+        const ly = (1 - t) * (1 - t) * (yChain - 8) + 2 * (1 - t) * t * (yChain + 14) + t * t * (yChain - 8);
+        ctx.beginPath(); ctx.ellipse(lx, ly, 9, 5, t * 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
   } else if (hazard.kind === 'chainSpark') {
     ctx.globalAlpha = 1 - progress * 0.7;
@@ -3104,8 +3118,9 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#fdba74';
-    for (let i = 0; i < 7; i += 1) {
-      const t = i / 6;
+    const chainDotCount = richEffectsEnabled ? 7 : 3;
+    for (let i = 0; i < chainDotCount; i += 1) {
+      const t = i / (chainDotCount - 1);
       const x = startX + (endX - startX) * t;
       const sag = Math.sin(t * Math.PI) * 16;
       ctx.beginPath();
@@ -3114,8 +3129,9 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     }
   } else if (attack.kind === 'brazierVolley' && attack.time < attack.windup) {
     ctx.fillStyle = '#fb923c';
-    for (let i = 0; i <= 10; i += 1) {
-      const t = i / 10;
+    const arcCount = richEffectsEnabled ? 11 : 5;
+    for (let i = 0; i < arcCount; i += 1) {
+      const t = i / (arcCount - 1);
       const x = enemy.x + (attack.targetX - enemy.x) * t;
       const y = (ground - 120) + (groundY(attack.targetLane) - 8 - (ground - 120)) * t - Math.sin(t * Math.PI) * 64;
       ctx.globalAlpha = (0.25 + progress * 0.65) * (1 - t * 0.4);
@@ -3744,16 +3760,18 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
       } else if (active < 0.75) {
         place({ x: enemy.x + attack.facing * 50, y: ground - attack.airHeight - 105, size: 300, frame: bossAtlasFrame(active, 0.75, 3, 7), opacity: 0.92, facing: attack.facing, anchor: 0.55 }, 'brazierVolley');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'magmaSpear') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 155, frame: bossAtlasFrame(hazard.time, hazard.delay, 8, 10), opacity: 0.9, anchor: 0.88 }, 'brazierVolley');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 215, frame: bossAtlasFrame(local, hazard.duration, 11, 15), opacity: 0.95, anchor: 0.82 }, 'brazierVolley');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'magmaSpear') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 155, frame: bossAtlasFrame(hazard.time, hazard.delay, 8, 10), opacity: 0.9, anchor: 0.88 }, 'brazierVolley');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 215, frame: bossAtlasFrame(local, hazard.duration, 11, 15), opacity: 0.95, anchor: 0.82 }, 'brazierVolley');
+          }
+        });
+      }
     } else if (attack.kind === 'ashTempest') {
       if (active < 0) {
         place({ x: enemy.x, y: ground, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5, anchor: 0.7 }, 'ashTempest');
@@ -3764,16 +3782,18 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
       if (active < 0) {
         place({ x: enemy.x + attack.facing * 70, y: ground, size: 240, frame: 0, opacity: 0.5, facing: attack.facing, anchor: 0.75 }, 'titansShatter');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'magmaGeyser' || hazard.radius > 100) return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 5), opacity: 0.95, anchor: 0.55 }, 'titansShatter');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 240, frame: bossAtlasFrame(local, hazard.duration, 6, 15), opacity: 0.95, anchor: 0.9 }, 'titansShatter');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'magmaGeyser' || hazard.radius > 100) return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 5), opacity: 0.95, anchor: 0.55 }, 'titansShatter');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 240, frame: bossAtlasFrame(local, hazard.duration, 6, 15), opacity: 0.95, anchor: 0.9 }, 'titansShatter');
+          }
+        });
+      }
     } else if (attack.kind === 'thousandArmCataclysm') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 560, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.3 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.6 }, 'thousandArmCataclysm');
@@ -5493,7 +5513,7 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   for (let i = 0; i < bursts.length; i += 1) {
     const burst = bursts[i];
     const atlas = MINION_VFX_ATLASES[burst.minionId];
