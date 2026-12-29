@@ -69,6 +69,9 @@ import {
   KUROKAGE_BOSS_SIZE,
   KUROKAGE_KNOCKBACK_RESIST,
   KUROKAGE_MINI_BOSSES,
+  KUROKAGE_PHASE_THREE_DAMAGE_TAKEN,
+  KUROKAGE_PHASE_THREE_SPEED_MUL,
+  KUROKAGE_STALK_SPEED,
   KUROKAGE_STORY_HP,
   KUROKAGE_SUMMON_WAVES,
   ABYSS_WAVES,
@@ -1141,6 +1144,13 @@ export function damageEnemy(
       finalAmount *= 0.35;
       floatText(state, enemy.x, groundY(enemy.lane) - 155, 'Guarded!', '#fb923c');
     }
+  }
+  // Kurokage's Awakened Form: the ō-yoroi hardens as the seventh seal breaks, so a
+  // tenth of every hit is shrugged off. The exhausted kneel after Calamity
+  // Convergence is exempt — that 1.2s is the only window the phase hands out, and
+  // taxing it would undercut the one thing the fight asks the hunter to learn.
+  if (isKurokageBoss(enemy) && kurokagePhase(enemy) === 3 && (enemy.exhaustTimer ?? 0) <= 0) {
+    finalAmount *= KUROKAGE_PHASE_THREE_DAMAGE_TAKEN;
   }
   const duelHpBefore = enemy.hp;
   enemy.hp -= finalAmount;
@@ -5467,6 +5477,11 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   // the moment the hunter opens more than KUROKAGE_BLINK_RANGE px between attacks he
   // warps in. This is the difference between "harder" and "unbeatable by running".
   if (kurokagePhase(enemy) === 3) {
+    // The Awakened Form does not stalk: faster stride on top of the warp, so the
+    // gap the hunter opens between blinks closes on foot too. Synced from the
+    // phase rather than set once at the transition so a phase forced by a test (or
+    // a save restored mid-fight) reads the same as an earned one.
+    enemy.speed = Math.round(KUROKAGE_STALK_SPEED * KUROKAGE_PHASE_THREE_SPEED_MUL);
     enemy.blinkStepCd = Math.max(0, (enemy.blinkStepCd ?? 0) - dt);
     if (enemy.blinkStepCd <= 0 && Math.abs(state.player.x - enemy.x) > KUROKAGE_BLINK_RANGE) {
       blinkKurokageStep(state, enemy);
@@ -7086,7 +7101,7 @@ export function spawnEnemy(
     enemy.decreeTimer = 0;
     enemy.exhaustTimer = 0;
     enemy.kurokageWaveFlags = new Set();
-    enemy.speed = 124; // measured, relentless sovereign pressure — closes at half the hunter's pace
+    enemy.speed = KUROKAGE_STALK_SPEED; // regal stalk: half the hunter's pace
     const hp = Math.round(KUROKAGE_STORY_HP * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;

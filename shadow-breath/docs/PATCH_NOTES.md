@@ -1,5 +1,33 @@
 # Patch notes
 
+### The Awakened Form walks faster and shrugs off a tenth
+
+Phase 3 had one answer to a kite — the warp — and between warps he still shuffled
+at the sealed form's 124 px/s. Now the last third of the fight is not the same boss
+with a different mixer:
+
+- **Stride ×1.35** — 124 → **167 px/s** from the moment the seventh seal breaks, so
+  the gap you open during the warp's 2.2s cooldown closes on foot as well. Still
+  slower than the hunter: outrunning him is a real answer, it just stops being a
+  free one. The warp itself is unchanged (lands at 150 px, 220 px gate, same cooldown).
+- **Damage taken ×0.9** — his ō-yoroi hardens as the seals break, so **a tenth of
+  every hit is shrugged off**. Every path into `damageEnemy` goes through it: basics,
+  skills, ults, projectiles, Spirit Lattice, ignites.
+
+One deliberate exception: **the exhaustion window is not armoured.** The 1.2s kneel
+after Calamity Convergence is the only punish window the phase offers, and putting a
+10% tax on it would undercut the one thing P3 asks the hunter to learn. Land your
+burst inside the kneel and you get full value; trade into his guard outside it and
+you pay the 10%.
+
+Net effect on the finale: his effective P3 pool rises ~11% (the last third of the bar
+reads ~11% longer) and the footwork pressure rises ~35%, without touching his HP
+anchor, his skill damage or his telegraph timings.
+
+Pinned in `kurokageBalance.test.ts`: the stride ratio is measured frame-by-frame
+(1.343× measured against the 1.35 spec), a 100-damage hit deals exactly 90 in P3 and
+exactly 100 during the kneel, and the sealed form keeps its 124 px/s stalk.
+
 ### The Overlord stops borrowing a death too
 
 The last boss sharing defeat art was the Overlord — its collapse played with the Oni

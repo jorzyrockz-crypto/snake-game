@@ -1959,6 +1959,30 @@ export const KUROKAGE_KNOCKBACK_RESIST = 0.8;
  * px, leaving a fading afterimage at the spot he left. A kite that worked for two
  * phases stops working for the third.
  */
+/**
+ * His stride while stalking. 124px/s is about half the hunter's run: he closes at
+ * his own pace, which is what makes a good kite a real answer for two thirds of
+ * the fight. Phase 3 multiplies this (see `KUROKAGE_PHASE_THREE_SPEED_MUL`).
+ */
+export const KUROKAGE_STALK_SPEED = 124;
+
+/**
+ * Phase-3 stride multiplier. The Awakened Form stops walking you down at the
+ * regal pace: 124 → 167px/s, still slower than the hunter but no longer
+ * something a steady backpedal outruns between warps.
+ */
+export const KUROKAGE_PHASE_THREE_SPEED_MUL = 1.35;
+
+/**
+ * Fraction of incoming damage the Awakened Form still takes — his ō-yoroi hardens
+ * as the seals break, so a tenth of every hit is shrugged off.
+ *
+ * The exhausted kneel after Calamity Convergence is exempt (see `damageEnemy`):
+ * that 1.2s window is the one the fight asks the hunter to spend, and discounting
+ * it would tax the only reward the phase offers.
+ */
+export const KUROKAGE_PHASE_THREE_DAMAGE_TAKEN = 0.9;
+
 export const KUROKAGE_BLINK_RANGE = 220;
 export const KUROKAGE_BLINK_LANDING = 150;
 export const KUROKAGE_BLINK_COOLDOWN = 2.2;

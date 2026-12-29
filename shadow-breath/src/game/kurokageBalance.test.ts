@@ -17,11 +17,21 @@ import {
   KUROKAGE_BLINK_RANGE,
   KUROKAGE_BOSS_SKILLS,
   KUROKAGE_MINI_BOSSES,
+  KUROKAGE_PHASE_THREE_DAMAGE_TAKEN,
+  KUROKAGE_PHASE_THREE_SPEED_MUL,
+  KUROKAGE_STALK_SPEED,
   KUROKAGE_STORY_HP,
   SAMURAI_BOSS_SKILLS,
   STORY_CHAPTERS,
 } from './config';
-import { createGameState, KUROKAGE_EXHAUST_DURATION, kurokageSkillPoolFor, spawnEnemy, updateGame } from './simulation';
+import {
+  createGameState,
+  damageEnemy,
+  KUROKAGE_EXHAUST_DURATION,
+  kurokageSkillPoolFor,
+  spawnEnemy,
+  updateGame,
+} from './simulation';
 
 const IDLE = {
   left: false, right: false, up: false, down: false,
@@ -287,5 +297,80 @@ describe('the Awakened Form does not walk to you', () => {
     boss.bossUltimateUsed = true;
     for (let frame = 0; frame < 30; frame += 1) updateGame(state, dt, IDLE);
     expect(state.blinkGhosts ?? []).toHaveLength(0);
+  });
+});
+
+/**
+ * The Awakened Form's two body changes on top of the blink: he closes the gap on
+ * foot faster than the sealed form, and his ō-yoroi shrugs off a tenth of every
+ * hit — except through the exhausted kneel, which is the phase's whole reward.
+ */
+describe('the Awakened Form is faster and harder to hurt', () => {
+  const dt = 1 / 60;
+
+  const awakened = (phase: 1 | 2 | 3) => {
+    const state = createGameState('yuki', 'abyss', 'normal', false, 6);
+    state.chapter = ABYSS_WAVE_COUNT;
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    state.bossIntro = null;
+    const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.calamityEcho)!;
+    boss.kurokagePhase = phase;
+    boss.bossTransition = 0;
+    boss.bossAttack = undefined;
+    boss.blinkStepCd = 0;
+    boss.attackCd = 99; // isolate footwork from his casts
+    boss.kurokageWaveFlags = new Set();
+    boss.x = 820;
+    state.player.x = 820 - 180; // inside the warp gate: he has to walk
+    state.player.lane = boss.lane;
+    return { state, boss };
+  };
+
+  it('strides a third faster once the seventh seal breaks', () => {
+    const sealed = awakened(2);
+    const opened = awakened(3);
+    // Measured from 400px out with the warp held on cooldown: he stops to attack
+    // around 175px, so a shorter runway measures the stop rather than the stride —
+    // and both fighters are parked inside the arena, since an out-of-bounds `x`
+    // would spend the first frame being clamped instead of walking.
+    for (const run of [sealed, opened]) {
+      run.state.player.x = 500;
+      run.boss.x = 900;
+      run.boss.blinkStepCd = 999;
+    }
+    const fromSealed = sealed.boss.x;
+    const fromOpened = opened.boss.x;
+    for (let frame = 0; frame < 30; frame += 1) {
+      updateGame(sealed.state, dt, IDLE);
+      updateGame(opened.state, dt, IDLE);
+    }
+    const sealedStep = fromSealed - sealed.boss.x;
+    const openedStep = fromOpened - opened.boss.x;
+    expect(opened.boss.speed).toBe(Math.round(KUROKAGE_STALK_SPEED * KUROKAGE_PHASE_THREE_SPEED_MUL));
+    expect(sealed.boss.speed).toBe(KUROKAGE_STALK_SPEED);
+    expect(sealedStep).toBeGreaterThan(0); // both close the gap…
+    expect(openedStep / sealedStep).toBeCloseTo(KUROKAGE_PHASE_THREE_SPEED_MUL, 1);
+  });
+
+  it('takes exactly a tenth less damage than the sealed form', () => {
+    const sealed = awakened(2);
+    const opened = awakened(3);
+    const sealedHp = sealed.boss.hp;
+    const openedHp = opened.boss.hp;
+    damageEnemy(sealed.state, sealed.boss, 100);
+    damageEnemy(opened.state, opened.boss, 100);
+    const sealedLoss = sealedHp - sealed.boss.hp;
+    const openedLoss = openedHp - opened.boss.hp;
+    expect(sealedLoss).toBe(100);
+    expect(openedLoss).toBeCloseTo(100 * KUROKAGE_PHASE_THREE_DAMAGE_TAKEN, 5);
+  });
+
+  it('keeps the exhausted kneel unarmoured, so the punish window still pays', () => {
+    const { state, boss } = awakened(3);
+    boss.exhaustTimer = KUROKAGE_EXHAUST_DURATION;
+    const hp = boss.hp;
+    damageEnemy(state, boss, 100);
+    expect(hp - boss.hp).toBe(100);
   });
 });
