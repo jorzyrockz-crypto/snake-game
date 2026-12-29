@@ -114,7 +114,14 @@ export class GameRuntime {
     difficulty: DifficultyId = 'easy',
     initialChapter = 1,
   ) {
-    const context = canvas.getContext('2d');
+    // `alpha: false` drops per-pixel blending for the whole frame — the stage
+    // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
+    // browser skip compositor sync for a lower-latency touch loop; browsers that
+    // ignore it just return a normal context. Both are creation-time hints: the
+    // context object is never patched afterwards, so its shape stays stable.
+    const context =
+      canvas.getContext('2d', { alpha: false, desynchronized: true })
+      ?? canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D is not available in this browser.');
     this.canvas = canvas;
     this.context = context;
@@ -589,8 +596,12 @@ export class GameRuntime {
     }
     const activeBoss = this.state.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.dead);
     if (activeBoss) {
-      const escalated = activeBoss.hp < activeBoss.maxHp * 0.5 || (activeBoss.bossPhase ?? 1) === 2;
-      this.backdropParticles.setBossPhase(escalated ? 2 : 1);
+      // Kurokage runs a 3-phase arena: Phase 1 → 2 → 3 as its HP and phase
+      // transitions progress. Other bosses use the standard 2-phase escalation.
+      const isKurokage = activeBoss.bossId === 'kurokage';
+      const phaseNum = isKurokage ? (activeBoss.bossPhase ?? 1) : (activeBoss.bossPhase ?? 1);
+      const escalated = activeBoss.hp < activeBoss.maxHp * 0.5 || phaseNum >= 2;
+      this.backdropParticles.setBossPhase(isKurokage ? (Math.min(3, phaseNum) as 1 | 2 | 3) : (escalated ? 2 : 1));
     } else if (forceReset) {
       this.backdropParticles.setBossPhase(1);
     }

@@ -84,8 +84,12 @@ import {
   KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   ARACHNID_BOSS_ATLASES,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_PROJECTILE_ATLASES,
   ARACHNID_BOSS_SIZE,
   ARACHNID_BOSS_SKILLS,
+  KUROKAGE_BOSS_SIZE,
+  KUROKAGE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
@@ -116,17 +120,30 @@ import type {
   DragonOniBossAttackKind,
   BossAttackKind,
   SamuraiBossAttackKind,
+  KurokageBossAttackKind,
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { spiritLatticePack } from './simulation';
+import { STATIC_CAP, spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
-  // Accept the phone backdrop variant (exactly 2/3 the desktop dimensions,
-  // see registerBackdrop in assets.ts) alongside the full-size original.
-  const matches = (actual: number, expected: number) => actual === expected || actual === Math.round((expected * 2) / 3);
+  // Accept desktop full-size, phone backdrop variant (2/3), and mobile atlas
+  // variant (1/2) alongside the original. The 1/2 path lets 1024x1024 mobile
+  // atlas variants render through the same draw code as 2048x2048 originals.
+  const matches = (actual: number, expected: number) =>
+    actual === expected || actual === Math.round((expected * 2) / 3) || actual === Math.round(expected / 2);
   return matches(image.naturalWidth, width) && matches(image.naturalHeight, height) ? image : undefined;
+}
+
+/**
+ * Dynamic cell size: derive the source-rect cell dimension from the image's
+ * actual natural width and the atlas column count. This makes 1024x1024 mobile
+ * atlas variants render identically to 2048x2048 originals — the source rect
+ * always matches the loaded image's real cell size instead of a hardcoded 512.
+ */
+function cellOf(image: HTMLImageElement, columns: number): number {
+  return image.naturalWidth / columns;
 }
 
 /**
@@ -822,6 +839,65 @@ function drawTheoSkillEffect(
   ctx.restore();
 }
 
+/**
+ * Stormbell Spin's big splash. The authored sheet is a 280px burst, and drawn at
+ * Zeko's feet it read as a floor disc spanning all three lanes. It belongs in the
+ * lane with the demons: centred on the pack he is striking, squashed into the
+ * lane's perspective, and drawn BEFORE the enemies so they stand inside the blast
+ * instead of being pasted over by it.
+ */
+/** Vertical squash of the Stormbell splash. 1.0 = raw sheet, 0.6 = puddle. */
+const STORM_SPLASH_SQUASH = 0.82;
+
+function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  if (state.char !== 'zeko') return;
+  const effect = state.effects.find((candidate) => candidate.kind === 'stormbellSpin' && !candidate.hostile);
+  if (!effect) return;
+  const local = effect.time - effect.delay;
+  if (local < 0 || local >= effect.duration) return;
+  const atlas = SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
+  const image = atlas ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
+  if (!atlas || !image) return;
+
+  const reach = 165;
+  const struck = state.enemies.filter((enemy) => !enemy.dead
+    && Math.abs(enemy.lane - effect.lane) <= 0.5
+    && Math.abs(enemy.x - effect.x) <= reach);
+  // Centre on the pack, not on him. No pack: the blast waits in his lane so the
+  // skill still announces itself.
+  const centreX = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.x, 0) / struck.length
+    : effect.x;
+  const lane = struck.length
+    ? struck.reduce((sum, enemy) => sum + enemy.lane, 0) / struck.length
+    : effect.lane;
+
+  const frame = Math.min(atlas.columns * atlas.rows - 1, Math.floor((local / effect.duration) * atlas.columns * atlas.rows));
+  const size = 280;
+  const fade = clamp(Math.min(local * 10, (effect.duration - local) * 6), 0, 1);
+  ctx.save();
+  ctx.translate(centreX, groundY(lane) - size * 0.1);
+  // Lane perspective: a circle drawn flat on the floor covers three lanes, so the
+  // blast is squashed into the band the storm actually reaches. 1.0 is the raw
+  // sheet (a full-blown circle), 0.6 read as a puddle. This is the dial.
+  ctx.scale(1, STORM_SPLASH_SQUASH);
+  ctx.globalAlpha = fade * 0.9;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    image,
+    (frame % atlas.columns) * cellOf(image, atlas.columns),
+    Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    -size / 2,
+    -size * 0.39,
+    size,
+    size,
+  );
+  ctx.restore();
+}
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
@@ -944,8 +1020,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
     }
-    const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
-    const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
+    const sourceX = atlas && image ? (frame % atlas.columns) * cellOf(image, atlas.columns) : 0;
+    const sourceY = atlas && image ? Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns) : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
       || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice' || effect.kind === 'faerieWard';
     const size = effect.kind === 'frostCrescent' ? 200
@@ -1043,19 +1119,22 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.globalAlpha = fade * opacity;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    if (image && atlas) {
+    // Stormbell Spin draws its own lane-bound storm in drawPlayer. The authored
+    // 280px disc reads as a floor-wide circle covering all three lanes while the
+    // skill only reaches 165px, so the art promised hits the rule didn't give.
+    if (image && atlas && effect.kind !== 'stormbellSpin') {
       ctx.drawImage(
         image,
         sourceX,
         sourceY,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         atlasY,
         size,
         size,
       );
-    } else {
+    } else if (effect.kind !== 'stormbellSpin') {
       drawSkillFallback(ctx, effect.kind, size, grounded);
     }
     ctx.restore();
@@ -1117,14 +1196,15 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
     ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
+    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
   const frame = Math.max(0, Math.min(frameCount - 1, Math.floor(placement.frame)));
-  const sourceX = (frame % atlas.columns) * atlas.cellSize;
-  const sourceY = Math.floor(frame / atlas.columns) * atlas.cellSize;
+  const sourceX = (frame % atlas.columns) * cellOf(image, atlas.columns);
+  const sourceY = Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns);
   const size = placement.size;
   ctx.save();
   ctx.translate(placement.x, placement.y);
@@ -1138,8 +1218,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     image,
     sourceX,
     sourceY,
-    atlas.cellSize,
-    atlas.cellSize,
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     -size / 2,
     -destHeight * (placement.anchor ?? 0.76),
     size,
@@ -1600,7 +1680,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ctx.stroke();
     }
     ctx.shadowBlur = 0;
+    // Orbiting sparks: two per stack, circling faster as momentum builds. These
+    // ARE the guard - each one is a shot he can eat - so they are drawn big,
+    // bright and with a comet trail. At 1-2 stacks they used to be 1.6px dots
+    // that vanished against the arena; they now read at any stack count.
     // Orbiting sparks: two per stack, circling faster as momentum builds.
+    // Deliberately plain - small dots on no visible track. Bigger orbs, comet
+    // trails and a drawn orbit all added clutter without adding information: the
+    // stack count is already readable from how many dots there are and how fast
+    // they move. The one loud moment is the guard flash, which only appears when
+    // a shot is actually eaten.
     ctx.globalAlpha = (0.35 + 0.5 * intensity) * flicker;
     ctx.fillStyle = stacks >= 6 ? '#fde68a' : '#67e8f9';
     const sparkCount = stacks * 2;
@@ -1615,6 +1704,113 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
         Math.PI * 2,
       );
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Spark guard flash: a projectile just died on the orbit. Drawn as a hard ring
+  // plus a body glow so the block is visible while the screen is full of demons.
+  if (state.char === 'zeko' && (player.guardFlash ?? 0) > 0) {
+    const t = 1 - (player.guardFlash ?? 0) / 0.26;
+    const cy = y - size * 0.42;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * (1 - t);
+    ctx.strokeStyle = '#e0fbff';
+    ctx.shadowColor = '#67e8f9';
+    ctx.shadowBlur = 22;
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    ctx.beginPath();
+    ctx.ellipse(player.x, cy, size * (0.3 + 0.34 * t), size * (0.24 + 0.3 * t), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.5 * (1 - t);
+    ctx.fillStyle = '#e0fbff';
+    ctx.beginPath();
+    ctx.ellipse(player.x, cy, size * (0.2 + 0.2 * t), size * (0.16 + 0.18 * t), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Stormbell Spin: the bolts go into the DEMONS, not the floor. He is already
+  // off the ground for the cast, so the storm reads as lightning pouring out of
+  // him onto the bodies he is spinning over - no ground ring, no floor frame.
+  // Targets come from the same rule the damage uses: his lane, within 165px.
+  const spinCast = state.char === 'zeko'
+    ? state.effects.find((effect) => effect.kind === 'stormbellSpin' && !effect.hostile)
+    : undefined;
+  const spinProgress = spinCast ? Math.min(1, spinCast.time / spinCast.duration) : 0;
+  if (spinCast) {
+    const STORM_REACH = 165;
+    const sourceX = player.x;
+    const sourceY = y - size * 0.42;
+    const marks = state.enemies
+      .filter((enemy) => !enemy.dead
+        && Math.abs(enemy.lane - player.lane) <= 0.5
+        && Math.abs(enemy.x - player.x) <= STORM_REACH)
+      .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
+      .slice(0, 4);
+    ctx.save();
+    ctx.lineCap = 'round';
+    // Charge-up glow in his hands: the storm is still gathering, so it foreshadows
+    // the strike instead of drawing a shape on the ground.
+    ctx.globalAlpha = 0.35 + 0.35 * Math.sin(spinProgress * Math.PI);
+    ctx.fillStyle = '#fde68a';
+    ctx.shadowColor = '#f6d58a';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(sourceX, sourceY, 7 + 9 * spinProgress, 0, Math.PI * 2);
+    ctx.fill();
+    // The damage ticks every 0.22s; the bolt brightens on that beat so each hit
+    // on a demon is something you see land, not a constant hum.
+    const beatFlash = Math.min(1, Math.max(0, (spinCast.pulse - 0.15) / 0.07));
+    const strike = (targetX: number, targetY: number, index: number, heavy: boolean) => {
+      const flicker = 0.6 + 0.4 * Math.sin(state.elapsed * 52 + index * 2.1);
+      ctx.strokeStyle = heavy ? '#fff8dc' : index % 2 ? '#a5f3fc' : '#f6d58a';
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = heavy ? 20 : 12;
+      ctx.globalAlpha = 0.55 + 0.45 * flicker;
+      ctx.lineWidth = (heavy ? 3.6 : 2.4) + flicker * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sourceX, sourceY);
+      for (let seg = 1; seg <= 4; seg += 1) {
+        const t = seg / 4;
+        const jitter = Math.sin(state.elapsed * 44 + index * 3.3 + seg * 2.2) * (heavy ? 13 : 9) * t;
+        ctx.lineTo(
+          sourceX + (targetX - sourceX) * t + (seg < 4 ? jitter : 0),
+          sourceY + (targetY - sourceY) * t + (seg < 4 ? jitter * 0.4 : 0),
+        );
+      }
+      ctx.stroke();
+      if (!heavy) return;
+      // Where it lands: a bright hit on the body, four short spokes off it.
+      ctx.globalAlpha = (0.5 + 0.5 * flicker) * (0.45 + 0.55 * beatFlash);
+      ctx.fillStyle = '#fffbe8';
+      ctx.beginPath();
+      ctx.arc(targetX, targetY, (9 + 4 * flicker) * (0.7 + 0.5 * beatFlash), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      for (let spoke = 0; spoke < 4; spoke += 1) {
+        const angle = (spoke / 4) * Math.PI * 2 + state.elapsed * 6;
+        ctx.beginPath();
+        ctx.moveTo(targetX + Math.cos(angle) * 10, targetY + Math.sin(angle) * 10);
+        ctx.lineTo(targetX + Math.cos(angle) * (20 + 8 * flicker), targetY + Math.sin(angle) * (20 + 8 * flicker));
+        ctx.stroke();
+      }
+    };
+    marks.forEach((enemy, index) => {
+      // body height, not the floor: head/torso of whatever he is spinning over
+      strike(enemy.x, groundY(enemy.lane) - 62, index, true);
+    });
+    if (marks.length === 0) {
+      // Nothing in reach: the storm still crackles around him while it waits.
+      for (let i = 0; i < 3; i += 1) {
+        const sweep = state.elapsed * 7 + (i * Math.PI * 2) / 3;
+        strike(
+          sourceX + Math.cos(sweep) * 46,
+          sourceY + 26 + Math.sin(sweep) * 18,
+          i,
+          false,
+        );
+      }
     }
     ctx.restore();
   }
@@ -1665,6 +1861,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
+    // middle, so mid-cast he is upside down and the storm underneath him is
+    // what hits the floor.
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
@@ -1685,15 +1889,20 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(player.facing, 1);
+    if (spinCast) {
+      ctx.translate(0, -size * 0.5);
+      ctx.rotate(-spinProgress * Math.PI * 2);
+      ctx.translate(0, size * 0.5);
+    }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       -size,
       size,
@@ -1889,7 +2098,8 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   ctx.translate(pet.x, bottomY);
   ctx.scale(state.player.facing, 1);
   if (image) {
-    ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+    const petCell = image.naturalWidth / 4;
+    ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
   } else if (pet.id === 'grimm') {
     drawGrimmFallback(ctx, size, pet.state);
   } else {
@@ -1960,10 +2170,10 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         image,
-        frame * atlas.cellSize,
-        atlas.rowMap.idle * atlas.cellSize,
-        atlas.cellSize,
-        atlas.cellSize,
+        frame * cellOf(image, atlas.columns),
+        atlas.rowMap.idle * cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         -size,
         size,
@@ -3143,6 +3353,74 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
   ctx.restore();
 }
 
+
+/** Kurokage telegraphs: gold-seal ground markers for each of his seven skills. */
+function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  ctx.save();
+  const groundMarker = (x: number, lane: number, radius: number): void => {
+    const y = groundY(lane);
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.fillStyle = 'rgba(251,191,36,.14)';
+    ctx.fill();
+  };
+
+  if (attack.kind === 'twinFlameEdict') {
+    // Two flame orbs: mark the target lane and an adjacent lane.
+    groundMarker(attack.targetX, attack.targetLane, 60);
+    groundMarker(attack.targetX, (attack.targetLane + 1) % 3, 60);
+  } else if (attack.kind === 'tempestEclipse') {
+    // Sweeping shockwaves across all lanes.
+    for (let lane = 0; lane < 3; lane += 1) {
+      groundMarker(enemy.x, lane, 90);
+    }
+  } else if (attack.kind === 'mirageSilkSnare') {
+    // Silk webs on the player's lane and flanks.
+    groundMarker(attack.targetX - 160, attack.targetLane, 60);
+    groundMarker(attack.targetX, attack.targetLane, 60);
+    groundMarker(attack.targetX + 160, attack.targetLane, 60);
+  } else if (attack.kind === 'severingIaido') {
+    // Blink target: a dashed line to where Kurokage will appear.
+    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, groundY(enemy.lane) - 200);
+    ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    groundMarker(attack.targetX, attack.targetLane, 90);
+  } else if (attack.kind === 'sovereignsDecree') {
+    // Barrier aura around Kurokage.
+    groundMarker(enemy.x, enemy.lane, 130);
+  } else if (attack.kind === 'judgmentSixSeals') {
+    // Arena-wide beam: mark all lanes, with the safe lane fainter.
+    const safeLane = Math.floor(elapsed) % 3;
+    for (let lane = 0; lane < 3; lane += 1) {
+      ctx.globalAlpha = (0.2 + progress * 0.3) * (lane === safeLane ? 0.4 : 1);
+      ctx.strokeStyle = lane === safeLane ? '#86efac' : '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(GAME_WIDTH / 2, groundY(lane), 130, 32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (attack.kind === 'calamityConvergence') {
+    // Three-beat gauntlet: mark the three beat lanes sequentially.
+    for (let i = 0; i < 3; i += 1) {
+      groundMarker(attack.targetX, i, 100);
+    }
+  }
+  ctx.restore();
+}
+
 function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
@@ -3150,6 +3428,7 @@ function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameStat
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
     if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
+    if (enemy.bossId === 'kurokage') { drawKurokageTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'arachnid') { drawArachnidTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId !== 'samurai') return;
     const progress = clamp(attack.time / attack.windup, 0, 1);
@@ -3778,15 +4057,278 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
   });
 }
 
+
+/** Kurokage procedural attack VFX (no dedicated VFX sheets — effects are drawn
+ *  directly on canvas). Covers the seven skills: twin-flame orbs, tempest
+ *  shockwaves, silk webs, iaido slashes, the decree barrier aura, the six-seal
+ *  beam, and the calamity convergence bursts. */
+function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const phase3 = (enemy.kurokagePhase ?? 1) === 3;
+
+    // S2: Twin-Flame Edict — travelling flame orbs (drawn from enemyProjectiles).
+    // (The projectiles themselves are drawn by the standard projectile renderer.)
+
+    // S3: Tempest Eclipse — sweeping shockwave arcs on each lane.
+    if (attack.kind === 'tempestEclipse' && active >= 0.2) {
+      ctx.save();
+      const waveColors = ['#f97316', '#fbbf24', '#f43f5e'];
+      for (let lane = 0; lane < 3; lane += 1) {
+        const hy = groundY(lane);
+        const t = clamp((active - 0.2) / 0.7, 0, 1);
+        ctx.globalAlpha = 0.6 * (1 - t);
+        ctx.strokeStyle = waveColors[lane];
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(enemy.x, hy, 90 + t * 60, 30, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // S4: Mirage Silk Snare — web strands at the drop points.
+    if (attack.kind === 'mirageSilkSnare' && active >= 0.15) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i += 1) {
+        const wx = attack.targetX + i * 160;
+        const wy = groundY(attack.targetLane) - 30;
+        for (let s = 0; s < 5; s += 1) {
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + (s - 2) * 18, wy + 30);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // S1: Severing Iaido — slash arc bursts at each beat.
+    if (attack.kind === 'severingIaido' && active >= 0) {
+      ctx.save();
+      const beatIdx = Math.floor(active / 0.25);
+      if (beatIdx < 3 && active < beatIdx * 0.25 + 0.2) {
+        ctx.globalAlpha = 0.8 * (1 - (active - beatIdx * 0.25) / 0.2);
+        ctx.strokeStyle = phase3 ? '#fbbf24' : '#f43f5e';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        const sx = enemy.x + attack.facing * 50;
+        const sy = ground - 70;
+        ctx.arc(sx, sy, 60, attack.facing > 0 ? -Math.PI / 3 : Math.PI - Math.PI / 3, attack.facing > 0 ? Math.PI / 3 : Math.PI + Math.PI / 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // S5: Sovereign's Decree — gold barrier aura around Kurokage.
+    if (attack.kind === 'sovereignsDecree' && active >= 0) {
+      ctx.save();
+      const pulse = 0.5 + Math.sin(state.elapsed * 6) * 0.2;
+      ctx.globalAlpha = 0.35 * pulse;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 60, 120, 80, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.15 * pulse;
+      ctx.fillStyle = 'rgba(251,191,36,.15)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // S6: Judgment of the Six Seals — vertical celestial blade beams.
+    if (attack.kind === 'judgmentSixSeals' && active >= 0.4) {
+      ctx.save();
+      const safeLane = Math.floor(state.elapsed) % 3;
+      const beamColors = ['#f97316', '#fbbf24', '#f43f5e'];
+      for (let lane = 0; lane < 3; lane += 1) {
+        if (lane === safeLane) continue;
+        const hy = groundY(lane);
+        const t = clamp((active - 0.4) / 0.8, 0, 1);
+        ctx.globalAlpha = 0.7 * (1 - t * 0.5);
+        ctx.fillStyle = beamColors[lane];
+        ctx.fillRect(40, hy - 200, GAME_WIDTH - 80, 8);
+        ctx.globalAlpha = 0.3 * (1 - t * 0.5);
+        ctx.fillRect(40, hy - 200, GAME_WIDTH - 80, 40);
+      }
+      ctx.restore();
+    }
+
+    // S7: Calamity Convergence — three-colored burst rings per beat.
+    if (attack.kind === 'calamityConvergence' && active >= 0.3) {
+      ctx.save();
+      const beatTime = [0.5, 1.5, 2.5];
+      const beatColors = ['#f97316', '#a78bfa', '#f43f5e'];
+      for (let i = 0; i < beatTime.length; i += 1) {
+        const beatActive = active - beatTime[i];
+        if (beatActive >= 0 && beatActive < 0.5) {
+          const t = beatActive / 0.5;
+          ctx.globalAlpha = 0.7 * (1 - t);
+          ctx.strokeStyle = beatColors[i];
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.ellipse(attack.targetX, groundY(i), 110 + t * 40, 35, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Phase 3 shatter transition: expanding wing-halo ring.
+    if ((enemy.bossTransition ?? 0) > 0 && (enemy.kurokagePhase ?? 1) === 3) {
+      ctx.save();
+      const t = 1 - (enemy.bossTransition ?? 0) / 2.5;
+      ctx.globalAlpha = 0.5 * (1 - t);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 60, 140 + t * 100, 90 + t * 60, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Exhausted kneel: dim aura + kneel indicator.
+    if ((enemy.exhaustTimer ?? 0) > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.3 + Math.sin(state.elapsed * 8) * 0.1;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, ground - 30, 80, 50, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+/**
+ * Kurokage's skill VFX sheets (S1–S7), played over the procedural telegraphs.
+ * Each sheet is a 4×4 additive black-BG grid (16 frames) authored per the
+ * handoff §4 timing: F1–F4/F5 telegraph → F5–F11/F12 active → F12–F16/F13–F16
+ * dissipation. The frame index maps the attack's windup→active→fade window
+ * onto the sheet's 16 frames. When the art is not yet loaded, drawBossAtlasFrame
+ * returns early and the procedural VFX in drawKurokageAttackEffects serves as
+ * the fallback.
+ */
+function drawKurokageAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  state.enemies.forEach((enemy) => {
+    if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
+    const attack = enemy.bossAttack;
+    if (!attack) return;
+    const active = attack.time - attack.windup;
+    const ground = groundY(enemy.lane);
+    const place = (placement: Omit<BossAtlasPlacement, 'kind'>) =>
+      drawBossAtlasFrame(ctx, assets, { ...placement, kind: attack.kind, additive: true });
+
+    // Frame mapping: windup covers F1–F4 (frames 0–3), active covers F5–F11
+    // (frames 4–10), dissipation covers F12–F16 (frames 11–15).
+    const frame = active < 0
+      ? Math.floor(clamp(attack.time / Math.max(attack.windup, 0.001), 0, 0.999) * 4)
+      : 4 + Math.floor(clamp(active / Math.max(attack.duration - attack.windup, 0.001), 0, 0.999) * 12);
+    const telegraph = active < 0;
+
+    if (attack.kind === 'severingIaido') {
+      // S1: hilt glint → rift slash → gold snap. Anchored at the slash point.
+      place({
+        x: enemy.x + attack.facing * 50,
+        y: ground - 60,
+        size: 480,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        facing: attack.facing,
+        anchor: 0.72,
+      });
+    } else if (attack.kind === 'twinFlameEdict') {
+      // S2: magma crack → volcanic geyser → embers. Anchored at Kurokage's
+      // front, covering the twin-flame launch point.
+      place({
+        x: enemy.x + attack.facing * 40,
+        y: ground,
+        size: 520,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        facing: attack.facing,
+        anchor: 0.85,
+      });
+    } else if (attack.kind === 'tempestEclipse') {
+      // S3: floor seal → sky lightning → static fade. Arena-wide, anchored
+      // at Kurokage's position covering all lanes.
+      place({
+        x: enemy.x,
+        y: ground,
+        size: 720,
+        frame,
+        opacity: telegraph ? 0.45 : 0.9,
+        anchor: 0.92,
+      });
+    } else if (attack.kind === 'mirageSilkSnare') {
+      // S4: cyan wisps → slashes + web root → petals. Anchored at the snare
+      // drop point on the target lane.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 560,
+        frame,
+        opacity: telegraph ? 0.5 : 0.92,
+        anchor: 0.8,
+      });
+    } else if (attack.kind === 'sovereignsDecree') {
+      // S5: hex shield → counter shockwave → rune shards. Anchored at
+      // Kurokage's position, the barrier surrounds him.
+      place({
+        x: enemy.x,
+        y: ground - 60,
+        size: 460,
+        frame,
+        opacity: telegraph ? 0.55 : 0.95,
+        anchor: 0.7,
+      });
+    } else if (attack.kind === 'judgmentSixSeals') {
+      // S6: prismatic seal circle → obsidian-gold blade beam → kanji sparks.
+      // Arena-wide celestial beam, anchored at screen centre on the target lane.
+      place({
+        x: GAME_WIDTH / 2,
+        y: groundY(attack.targetLane),
+        size: 820,
+        frame,
+        opacity: telegraph ? 0.5 : 0.95,
+        anchor: 0.95,
+        heightScale: 0.7,
+      });
+    } else if (attack.kind === 'calamityConvergence') {
+      // S7: eclipse charge → dual-blade X-detonation → exhausted kneel.
+      // Anchored at the convergence point on the target lane.
+      place({
+        x: attack.targetX,
+        y: groundY(attack.targetLane),
+        size: 760,
+        frame,
+        opacity: telegraph ? 0.5 : 0.96,
+        anchor: 0.9,
+      });
+    }
+  });
+}
+
 function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): void {
-  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune' || enemy.bossId === 'arachnid') && enemy.bossAttack);
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi' || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune' || enemy.bossId === 'arachnid' || enemy.bossId === 'kurokage') && enemy.bossAttack);
   if (!boss?.bossAttack) return;
   const isAsura = boss.bossId === 'inferno';
   const isDragonOni = boss.bossId === 'dragononi';
   const isDemonGod = boss.bossId === 'demongod';
   const isKitsune = boss.bossId === 'kitsune';
   const isArachnid = boss.bossId === 'arachnid';
-  const name = isArachnid
+  const isKurokage = boss.bossId === 'kurokage';
+  const name = isKurokage
+    ? KUROKAGE_BOSS_SKILLS[boss.bossAttack.kind as KurokageBossAttackKind].name
+    : isArachnid
     ? ARACHNID_BOSS_SKILLS[boss.bossAttack.kind as ArachnidBossAttackKind].name
     : isKitsune
     ? KITSUNE_BOSS_SKILLS[boss.bossAttack.kind as KitsuneBossAttackKind].name
@@ -3805,6 +4347,7 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
   if (isDemonGod) ctx.fillStyle = boss.bossPhase === 2 ? '#fecdd3' : '#ffe4e6';
   if (isKitsune) ctx.fillStyle = boss.bossPhase === 2 ? '#bae6fd' : '#e0f2fe';
   if (isArachnid) ctx.fillStyle = boss.bossPhase === 2 ? '#f5d0fe' : '#e879f9';
+  if (isKurokage) ctx.fillStyle = (boss.kurokagePhase ?? 1) === 3 ? '#fde68a' : boss.bossPhase === 2 ? '#fcd34d' : '#fbbf24';
   ctx.fillText(name.toUpperCase(), GAME_WIDTH / 2, 126);
   const hints: Partial<Record<BossAttackKind, string>> = {
     corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
@@ -3896,9 +4439,8 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
 }
 
 function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, size: number): void {
-  const stacks = enemy.staticStacks ?? 0;
   const stunned = (enemy.stun ?? 0) > 0;
-  if (!stacks && !stunned) return;
+  if (!stunned) return;
   const x = enemy.x;
   const y = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0);
   ctx.save();
@@ -3906,20 +4448,116 @@ function drawZekoStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: 
   ctx.fillStyle = '#a5f3fc';
   ctx.shadowColor = '#67e8f9';
   ctx.shadowBlur = 10;
-  if (stacks) {
-    for (let i = 0; i < stacks; i += 1) {
-      ctx.beginPath();
-      ctx.arc(x + (i - (stacks - 1) / 2) * 11, y - size * 0.92, 3.5, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = 'bold 10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('STUN', x, y - size * 0.45 + 4);
+  ctx.restore();
+}
+
+/** What Zeko's Static mark should look like right now. Pulled out of the draw
+ *  call so the rules are testable without a canvas: five slots, lit pips for
+ *  live stacks, gold once a heavy attack would detonate, and a fade over the
+ *  last stretch of the 6s timer so a dying mark does not look permanent. */
+export interface ZekoStaticPipView {
+  slots: number;
+  lit: number;
+  maxed: boolean;
+  alpha: number;
+}
+
+export function zekoStaticPipView(
+  enemy: { staticStacks?: number; staticTimer?: number },
+): ZekoStaticPipView | null {
+  const stacks = Math.max(0, Math.min(STATIC_CAP, Math.round(enemy.staticStacks ?? 0)));
+  const timer = enemy.staticTimer ?? 0;
+  if (stacks <= 0 || timer <= 0) return null;
+  return {
+    slots: STATIC_CAP,
+    lit: stacks,
+    maxed: stacks >= STATIC_CAP,
+    // The last 1.2s of the timer drops to 45% instead of vanishing, so the
+    // player sees the mark about to lapse rather than losing it mid-read.
+    alpha: timer < 1.2 ? 0.45 + 0.55 * (timer / 1.2) : 1,
+  };
+}
+
+/** A lightning bolt, in pips-per-entity units. It is a vertex table rather
+ *  than a drawing so the shape can be asserted: at this size a rod collapses
+ *  into a lowercase "i" and a round dot reads as a particle, but a bolt still
+ *  says electricity at 8px. Six points, traced clockwise from the top tip. */
+export const ZEKO_BOLT_PATH: ReadonlyArray<readonly [number, number]> = [
+  [1.6, -6.0], [-3.2, 0.8], [-0.9, 0.8], [-2.0, 6.0], [3.2, -1.0], [0.7, -1.0],
+];
+
+
+/** Rim thickness, in multiples of the glyph. The mark carries no plate or
+ *  border, so the rim behind each bolt is the only thing separating it from the
+ *  backdrop - it is drawn as a filled silhouette one size up, never a stroke. */
+const ZEKO_BOLT_RIM = 1.45;
+
+/** Detonate-ready fill. Saturated rather than pale: at this size a pastel reads
+ *  as "slightly warmer white", which is not a state change you can see. */
+const ZEKO_BOLT_LOADED = '#ffd400';
+
+/** Static pips, seated above the health bar in the same slot as Lumi's Spirit
+ *  Threads. These used to be 3.5px dots floating at the enemy's head height —
+ *  they read as decoration, tangled with the nameplate, and the only thing
+ *  distinguishing them from a particle was a shadowBlur that mobile turns off.
+ *  Now they are outlined bolts (legible with glow disabled), they light a fixed
+ *  five-slot row so a partial mark is countable at a glance, and they flip to
+ *  gold with a chevron when a heavy attack would detonate the stack. */
+export function drawZekoStaticPips(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  enemy: EnemyStateData,
+  centerX: number,
+  barY: number,
+): void {
+  const view = zekoStaticPipView(enemy);
+  if (!view) return;
+  const y = Math.max(14, barY - 25);
+  const spacing = 12;
+  const half = (view.slots - 1) / 2;
+  const pulse = view.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.06 : 1;
+  ctx.save();
+  ctx.globalAlpha = view.alpha;
+  ctx.translate(centerX, y);
+  ctx.scale(pulse, pulse);
+  // No plate, no border: the row floats above the health bar and the ink rim
+  // behind each bolt does the contrast work on its own.
+  const traceBolt = (px: number, scale: number): void => {
+    // Bolts are already in the translated frame: the row origin is (centerX, y),
+    // so every vertex is relative to that origin. Adding `y` again here (as the
+    // first cut of this did) pushed the whole row off the bottom of the enemy
+    // and made the mark invisible - the vertex table is local, not absolute.
+    ctx.beginPath();
+    ZEKO_BOLT_PATH.forEach(([bx, by], point) => {
+      if (point === 0) ctx.moveTo(px + bx * scale, by * scale);
+      else ctx.lineTo(px + bx * scale, by * scale);
+    });
+    ctx.closePath();
+  };
+  for (let i = 0; i < view.slots; i += 1) {
+    const px = (i - half) * spacing;
+    const lit = i < view.lit;
+    if (lit) {
+      // Rim first, one size up, then the bright body on top.
+      traceBolt(px, ZEKO_BOLT_RIM);
+      ctx.fillStyle = 'rgba(2,6,14,.95)';
       ctx.fill();
     }
-  }
-  if (stunned) {
-    ctx.globalAlpha = 0.55 + Math.sin(state.elapsed * 18) * 0.2;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y - size * 0.45, size * 0.46, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = 'bold 10px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('STUN', x, y - size * 0.45 + 4);
+    traceBolt(px, 1);
+    // Lit reads near-white (with the storm's tint) rather than pure cyan: at
+    // this size a mid-tone fill on a mid-tone backdrop has no contrast left.
+    // At 5/5 the whole row goes blazing yellow instead, so "loaded" is a colour
+    // you catch without reading the count.
+    ctx.fillStyle = lit
+      ? (view.maxed ? ZEKO_BOLT_LOADED : '#ecfeff')
+      : 'rgba(120,180,200,.25)';
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -4193,7 +4831,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   const x = enemy.x;
   let airHeight = enemy.bossAttack?.airHeight ?? 0;
   // The Demon God hovers regally whenever he is not mid-attack.
-  if (enemy.kind === 'boss' && enemy.bossId === 'demongod' && !enemy.bossAttack && enemy.freeze <= 0) {
+  if (enemy.kind === 'boss' && (enemy.bossId === 'demongod' || enemy.bossId === 'kurokage') && !enemy.bossAttack && enemy.freeze <= 0) {
     airHeight = 16 + Math.sin(state.elapsed * 2.2) * 7;
   }
   // Kitsune glides on spirit mist whenever she is not mid-attack.
@@ -4214,7 +4852,17 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
       : minionCfg
         ? MINION_ATLASES[minionCfg.id]
         : DEMON_ATLASES[config.atlas];
-  const size = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // Kurokage dual-sheet: in Phase 3 (Awakened Form), swap the body sheet to
+  // the phase3 atlas. The phase3 sheet shares the same 4×4 frame contract
+  // (dimensions/rowMap), so only the asset key differs — every downstream
+  // drawImage (frame/row/cellSize) carries over unchanged.
+  let bodyAtlas = atlas;
+  if (boss && enemy.bossId === 'kurokage' && enemy.kurokagePhase === 3 && atlas.phase3) {
+    bodyAtlas = { ...atlas, asset: atlas.phase3.asset, file: atlas.phase3.file };
+  }
+  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : boss && enemy.bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // Abyss Mode minified waves shrink their lord without touching the sprite sheet.
+  const size = baseSize * (enemy.renderScale ?? 1);
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
   let row = enemy.freeze > 0 ? atlas.rowMap.idle : atlas.rowMap.run;
   let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % atlas.columns;
@@ -4307,7 +4955,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 2; }
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
-  const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height);
 
   ctx.save();
   ctx.translate(x, y);
@@ -4360,15 +5008,33 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     const seat = boss && enemy.bossId === 'kitsune' ? -size * 0.955 : -size;
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       seat,
       size,
       size,
     );
+    // Calamity Echo aura: a faint colored glow + outline so players immediately
+    // recognize minified bosses summoned by Kurokage.
+    if (enemy.calamityEcho && enemy.echoColor) {
+      ctx.save();
+      const echoPulse = 0.5 + Math.sin(state.elapsed * 4 + enemy.id) * 0.2;
+      ctx.globalAlpha = 0.35 * echoPulse;
+      ctx.strokeStyle = enemy.echoColor;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = enemy.echoColor;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(0, seat + size * 0.4, size * 0.42, size * 0.18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.18 * echoPulse;
+      ctx.fillStyle = enemy.echoColor;
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   } else if (boss && enemy.bossId === 'kitsune') {
     drawKitsuneFallback(ctx, size, facing, state.elapsed, (enemy.bossPhase ?? 1) === 2, enemy.flash > 0);
@@ -4478,7 +5144,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.clip();
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
-      ctx.drawImage(image, crop.x, atlas.rowMap.idle * atlas.cellSize + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
+      ctx.drawImage(image, crop.x, atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
     } else {
       ctx.fillStyle = heroCfg.color;
       ctx.fillRect(portX - portR, portY - portR, portR * 2, portR * 2);
@@ -4608,6 +5274,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   ctx.restore();
   }
   drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
+  drawZekoStaticPips(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
 /** Soft-disc sprite per particle colour: one 32px radial disc drawn with
@@ -4842,10 +5509,10 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
     ctx.globalAlpha = clamp(fade * 0.92, 0, 1);
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      burst.row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      burst.row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -burst.size * 0.5,
       -burst.size * 0.5,
       burst.size,
@@ -5063,8 +5730,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
       // Switch from idle (row 0) to intimidating special/roar pose (row 3) briefly after landing
       const row = ap < 0.8 ? atlas.rowMap.idle : atlas.rowMap.special;
       const frame = Math.floor(t * 6) % atlas.columns;
-      const sx = frame * atlas.cellSize;
-      const sy = row * atlas.cellSize;
+      const sx = frame * cellOf(image, atlas.columns);
+      const sy = row * cellOf(image, atlas.columns);
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -5074,8 +5741,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         image,
         sx,
         sy,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -bi.size / 2,
         -bi.size + 18,
         bi.size,
@@ -5088,8 +5755,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
           image,
           sx,
           sy,
-          atlas.cellSize,
-          atlas.cellSize,
+          cellOf(image, atlas.columns),
+          cellOf(image, atlas.columns),
           -bi.size / 2,
           -bi.size + 18,
           bi.size,
@@ -5559,7 +6226,7 @@ function drawSpiritLantern(ctx: CanvasRenderingContext2D, state: GameState): voi
   ctx.restore();
 }
 
-function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState): void {
+function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   // Subtle cast telegraph ring on winding-up ranged minions
   for (const enemy of state.enemies) {
     if (enemy.dead || enemy.state !== 'windup' || !enemy.minionId) continue;
@@ -5644,6 +6311,119 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState): 
       ctx.lineTo(-dir * p.radius * 0.85, p.radius * 0.58);
       ctx.closePath();
       ctx.fill();
+    } else if (p.style === 'crescent') {
+      // P1 Crimson-Gold Crescent Wave: atlas flight-loop frames while flying,
+      // impact-burst frames near end-of-life. Falls back to procedural crescent.
+      const crescentAtlas = KUROKAGE_PROJECTILE_ATLASES.crescent;
+      const crescentImg = usableImage(assets.get(crescentAtlas.asset), crescentAtlas.width, crescentAtlas.height);
+      if (crescentImg) {
+        const frameIdx = (p.life / p.maxLife) < 0.25
+          ? 8 + Math.floor(((1 - p.life / p.maxLife) * 8))
+          : Math.floor((state.elapsed * 10 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const crescentCell = crescentImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * crescentCell;
+        const sourceY = Math.floor(fr / 4) * crescentCell;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.scale(dir, 1);
+        ctx.drawImage(crescentImg, sourceX, sourceY, crescentCell, crescentCell, -72, -72, 144, 144);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.rotate(dir * 0.1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.25, -Math.PI * 0.42, Math.PI * 0.42, false);
+      ctx.arc(0, 0, p.radius * 0.55, Math.PI * 0.42, -Math.PI * 0.42, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 0.75, -Math.PI * 0.35, Math.PI * 0.35, false);
+      ctx.arc(0, 0, p.radius * 0.3, Math.PI * 0.35, -Math.PI * 0.35, true);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.style === 'magatama') {
+      // P2 Six-Seal Magatama Orb: atlas flight-loop frames while flying.
+      const magatamaAtlas = KUROKAGE_PROJECTILE_ATLASES.magatama;
+      const magatamaImg = usableImage(assets.get(magatamaAtlas.asset), magatamaAtlas.width, magatamaAtlas.height);
+      if (magatamaImg) {
+        const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const magatamaCell = magatamaImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * magatamaCell;
+        const sourceY = Math.floor(fr / 4) * magatamaCell;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.rotate(state.elapsed * 3 + p.id);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.arc(dir * p.radius * 0.3, 0, p.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      // Seal glyph line.
+      ctx.strokeStyle = p.coreColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-p.radius * 0.5, -p.radius * 0.3);
+      ctx.lineTo(p.radius * 0.5, p.radius * 0.3);
+      ctx.stroke();
+    } else if (p.style === 'counterLance') {
+      // P3 Sovereign's Counter Lance: atlas flight-loop frames while flying.
+      const lanceAtlas = KUROKAGE_PROJECTILE_ATLASES.counterLance;
+      const lanceImg = usableImage(assets.get(lanceAtlas.asset), lanceAtlas.width, lanceAtlas.height);
+      if (lanceImg) {
+        const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const lanceCell = lanceImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * lanceCell;
+        const sourceY = Math.floor(fr / 4) * lanceCell;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.9;
+        ctx.translate(p.x, y);
+        ctx.scale(dir, 1);
+        ctx.drawImage(lanceImg, sourceX, sourceY, lanceCell, lanceCell, -90, -30, 180, 60);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.translate(p.x, y);
+      }
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(dir * p.radius * 2.0, 0);
+      ctx.lineTo(-dir * p.radius * 0.6, -p.radius * 0.45);
+      ctx.lineTo(-dir * p.radius * 0.3, 0);
+      ctx.lineTo(-dir * p.radius * 0.6, p.radius * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.moveTo(dir * p.radius * 1.4, 0);
+      ctx.lineTo(-dir * p.radius * 0.3, -p.radius * 0.2);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-dir * p.radius * 0.3, p.radius * 0.2);
+      ctx.closePath();
+      ctx.fill();
     } else {
       ctx.fillStyle = p.coreColor;
       ctx.beginPath();
@@ -5711,6 +6491,14 @@ let richEffectsEnabled = true;
  *  player's settings turn glow back on. */
 let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 
+/** Scratch buffer + comparator for the per-frame lane sort. `enemies.slice()`
+ *  built a fresh array 30-60 times a second — a steady allocation stream in the
+ *  render loop is the classic source of GC hitches mid-fight, and the array was
+ *  thrown away immediately every time. Reused, refilled per frame, and never
+ *  handed to anything that could outlive the frame. */
+const laneDrawOrder: EnemyStateData[] = [];
+const byLane = (a: EnemyStateData, b: EnemyStateData): number => a.lane - b.lane;
+
 function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): void {
   if (disableGlow) {
     if (shadowPatchedCtx === ctx) return;
@@ -5774,14 +6562,20 @@ export function drawGame(
     drawDemonGodAttackAtlasEffects(ctx, state, assets);
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
-    state.enemies.slice().sort((a, b) => a.lane - b.lane).forEach((enemy) => {
+    drawKurokageAttackAtlasEffects(ctx, state, assets);
+    drawKurokageAttackEffects(ctx, state);
+    drawStormSplash(ctx, state, assets);
+    laneDrawOrder.length = 0;
+    for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
+    laneDrawOrder.sort(byLane);
+    laneDrawOrder.forEach((enemy) => {
       // Hide the boss during Act 1 omen/arrival so drawBossIntroScene animates their entrance
       if (enemy.kind === 'boss' && state.bossIntro && state.bossIntro.timer < BOSS_INTRO_FIGHT_AT) return;
       drawEnemy(ctx, state, enemy, assets);
     });
     drawMinionVfxBursts(ctx, state, assets);
     drawSpiritLantern(ctx, state);
-    drawEnemyProjectiles(ctx, state);
+    drawEnemyProjectiles(ctx, state, assets);
     drawSkillEffects(ctx, state, assets);
     drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
@@ -6112,7 +6906,7 @@ function drawPreviewSkillVfx(
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       if (characterId === 'hana') ctx.scale(-1, 1);
-      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, -size * 0.5, -size * 0.5, size, size);
+      ctx.drawImage(image, col * cellOf(image, atlas.columns), row * cellOf(image, atlas.columns), cellOf(image, atlas.columns), cellOf(image, atlas.columns), -size * 0.5, -size * 0.5, size, size);
       ctx.restore();
       return;
     }
@@ -6165,10 +6959,10 @@ function drawPreviewSkillVfx(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,
-    col * atlas.cellSize,
-    row * atlas.cellSize,
-    atlas.cellSize,
-    atlas.cellSize,
+    col * cellOf(image, atlas.columns),
+    row * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     centerX + offsetX - vfxSize * 0.5,
     height - vfxSize * 0.9 + offsetY,
     vfxSize,
@@ -6208,7 +7002,7 @@ export function drawCharacterPreview(
       ctx.drawImage(
         image,
         crop.x,
-        atlas.rowMap.idle * atlas.cellSize + crop.y,
+        atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y,
         crop.size,
         crop.size,
         0,
@@ -6248,10 +7042,10 @@ export function drawCharacterPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2 + lungeX,
       height - size - 5 * scale,
       size,
@@ -6303,10 +7097,10 @@ export function drawBossPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 4,
       size,
@@ -6349,10 +7143,10 @@ export function drawEnemyPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      atlas.rowMap.run * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      atlas.rowMap.run * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 3,
       size,

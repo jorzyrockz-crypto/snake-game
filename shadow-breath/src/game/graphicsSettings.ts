@@ -50,13 +50,16 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     frameCap: 60,
   },
-  // Dedicated touch preset: hero-selection sharpness (2x backing store) with
-  // the CPU-rasterized effects off — shadow blur + ctx.filter are what cost
-  // framerate on phones, not resolution itself. The adaptive governor still
-  // guards weaker devices (and weak hardware gets 'low' below instead).
+  // Dedicated touch preset: a 1.5x backing store with the CPU-rasterized
+  // effects off — shadow blur + ctx.filter are what cost framerate on phones,
+  // not resolution itself. On a DPR-3 phone a 2.0 cap meant a 4x backing store
+  // (fill cost scales with the square), and at 1.5 the art is still 1.5x
+  // supersampled against its display size, which is indistinguishable in
+  // motion. The adaptive governor still guards weaker devices (and weak
+  // hardware gets 'low' below instead).
   mobile: {
     renderScale: 1.0,
-    dprCap: 2.0,
+    dprCap: 1.5,
     ambientParticles: 'low',
     glowEnabled: false,
     shakeIntensity: 0.75,

@@ -45,6 +45,27 @@ export class AudioManager {
     this.settings = { ...settings };
   }
 
+  /**
+   * Explicitly unlock the AudioContext on the first user gesture. Mobile
+   * browsers (iOS Safari, Android Chrome) start the AudioContext in a
+   * 'suspended' state and require a user gesture to resume it. Call this
+   * from the first pointerdown/touchstart so SFX and music work immediately
+   * instead of silently failing until the user happens to trigger a sound.
+   * Safe to call multiple times; no-op once the context is running.
+   */
+  unlockAudio(): void {
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      if (!this.context) this.context = new AudioContextConstructor();
+      if (this.context.state === 'suspended') {
+        void this.context.resume().catch(() => undefined);
+      }
+    } catch {
+      // AudioContext unavailable — SFX will silently no-op, game continues.
+    }
+  }
+
   private gainFor(isUiClick: boolean): number {
     return effectiveSfxMultiplier(this.settings, isUiClick);
   }
@@ -639,6 +660,40 @@ export class AudioManager {
         this.tone(freq, 1.15, i < 2 ? 'triangle' : 'sine', 0.036 - i * 0.003, freq * 1.002, 0, true);
       }, i * 75);
     });
+  }
+
+  /**
+   * Abyss Mode unlock cue: a deep six-seal gong with a descending obsidian
+   * resonance, a rising crimson-gold shimmer, and a final shattering impact.
+   * Distinct from the Hell unlock so the Abyss reveal feels like its own
+   * grand cinematic moment rather than a repeat of the Hell gong.
+   */
+  playAbyssUnlock(): void {
+    // Deep obsidian gong — the six seals cracking open
+    this.tone(55, 1.8, 'sawtooth', 0.042, 51, 0, true);
+    this.tone(82.41, 1.6, 'triangle', 0.05, 78, 0.02, true);
+    this.noiseBurst(0.5, 620, 1.8, 0.04, 0, 240, true);
+    // Rising crimson-gold shimmer — the sovereign's power awakening
+    window.setTimeout(() => {
+      this.tone(110, 1.4, 'triangle', 0.044, 108, 0.03, true);
+      this.tone(164.81, 1.3, 'sine', 0.038, 162, 0.05, true);
+      this.tone(220, 1.2, 'sine', 0.03, 220, 0.07, true);
+    }, 120);
+    // Six-seal shimmer — six ascending notes, one per sealed lord
+    window.setTimeout(() => {
+      const sealNotes = [293.66, 349.23, 392, 440, 493.88, 587.33];
+      sealNotes.forEach((freq, i) => {
+        window.setTimeout(() => {
+          this.tone(freq, 0.9, 'sine', 0.026, freq * 1.002, 0, true);
+        }, i * 55);
+      });
+    }, 260);
+    // Final shattering impact + golden afterglow
+    window.setTimeout(() => {
+      this.tone(880, 1.4, 'sine', 0.024, 884, 0, true);
+      this.noiseBurst(0.35, 3800, 2.4, 0.014, 0, 2000, true);
+      this.tone(1318.51, 1.2, 'sine', 0.018, 1324, 0.04, true);
+    }, 620);
   }
 }
 

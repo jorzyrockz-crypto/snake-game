@@ -454,7 +454,7 @@ export function ResultsScreen({
   }, [onNextStage, onReplay, suppressEnterShortcut, victory]);
 
   const bossDefeated = stats.bossesSlain > 0;
-  const bossTitle = stageContent.bossTitle ?? 'the Boss';
+  const bossTitle = mode === 'abyss' ? 'Abyss Lord' : (stageContent.bossTitle ?? 'the Boss');
   const isNewSurvivalWave = mode === 'survival' && stage > survivalBestWave && stage >= 1;
   const bestSurvivalLabel = mode === 'survival'
     ? ` · ${isNewSurvivalWave ? `New Best W${stage}` : `Best W${Math.max(survivalBestWave, stage)}`}`
@@ -466,12 +466,16 @@ export function ResultsScreen({
   const subtitle = !victory
     ? mode === 'survival'
       ? `Endless Survival · Wave ${stage} · ${formatTime(stats.clearTime)}${bestSurvivalLabel}${bestScoreNote}`
-      : `Fallen at Chapter ${stage} · ${stageContent.name}`
-    : finalVictory
-      ? `Campaign Clear · ${bossTitle} Defeated`
-      : mode === 'story'
-        ? `Chapter ${stage} · ${stageContent.name}${bossDefeated ? ` — ${bossTitle} Defeated` : ' Cleared'}`
-        : `Wave ${stage} · ${stageContent.name} Cleared`;
+      : mode === 'abyss'
+        ? `Fallen at Wave ${stage} · Abyss Mode · ${formatTime(stats.clearTime)}`
+        : `Fallen at Chapter ${stage} · ${stageContent.name}`
+    : mode === 'abyss'
+      ? `Abyss Cleared · ${bossTitle} Defeated · ${formatTime(stats.clearTime)}`
+      : finalVictory
+        ? `Campaign Clear · ${bossTitle} Defeated`
+        : mode === 'story'
+          ? `Chapter ${stage} · ${stageContent.name}${bossDefeated ? ` — ${bossTitle} Defeated` : ' Cleared'}`
+          : `Wave ${stage} · ${stageContent.name} Cleared`;
 
   const parTime = 30 + stageGoal * 1.6;
   const damagePool = Math.max(1, maxHp * 6);

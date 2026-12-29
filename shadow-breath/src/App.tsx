@@ -13,7 +13,7 @@ import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { isAbyssUnlocked, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import type { CharacterId, GameMode, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
@@ -218,6 +218,26 @@ export default function App() {
     return () => music.dispose();
   }, [music]);
 
+  // Explicit AudioContext unlock on the first user gesture. Mobile browsers
+  // start AudioContext suspended and require a user gesture to resume; without
+  // this, SFX/music silently fail until the user happens to trigger audio.
+  useEffect(() => {
+    let unlocked = false;
+    const onFirstGesture = () => {
+      if (unlocked) return;
+      unlocked = true;
+      audioRef.current?.unlockAudio();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('touchstart', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('touchstart', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+  }, []);
+
   // Global delegated dynamic mouse click SFX across every screen & dialog.
   // Buttons carrying data-sfx="custom" or data-sfx="none" handle their own audio.
   useEffect(() => {
@@ -261,6 +281,8 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
+    // Abyss Mode stays locked until every Hell Level is broken.
+    if (mode === 'abyss' && !isAbyssUnlocked(chapterStarsRef.current)) return;
     updateSave({ mode });
     audio.click('toggle');
   }, [audio, updateSave]);
@@ -294,6 +316,18 @@ export default function App() {
   const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {
     setSave((current) => {
       const next = { ...current, mode: 'story' as GameMode, difficulty };
+      persistSave(next);
+      return next;
+    });
+    setSelectedChapter(1);
+    music.setScene('menu', save.char);
+    audio.click('cta', 0.5);
+    setScreen('menu');
+  }, [audio, music, save.char]);
+
+  const enterAbyss = useCallback(() => {
+    setSave((current) => {
+      const next = { ...current, mode: 'abyss' as GameMode };
       persistSave(next);
       return next;
     });
@@ -387,6 +421,15 @@ export default function App() {
         const prevWave = current.lanternBestWave ?? 0;
         if (result.stage <= prevWave) return current;
         const next = { ...current, lanternBestWave: result.stage };
+        persistSave(next);
+        return next;
+      }
+      if (result.mode === 'abyss') {
+        if (!result.victory) return current;
+        const sec = Math.max(1, Math.round(result.stats.clearTime || 0));
+        const prev = current.abyssBestTime ?? 0;
+        if (prev > 0 && sec >= prev) return current;
+        const next = { ...current, abyssBestTime: sec };
         persistSave(next);
         return next;
       }
@@ -599,6 +642,7 @@ export default function App() {
             onRunEnd={runEnded}
             onStoryChapterClear={handleStoryChapterClear}
             onEnterUnlockedDifficulty={enterUnlockedDifficulty}
+            onEnterAbyss={enterAbyss}
             onBossMusicChange={handleBossMusicChange}
           />
         )}

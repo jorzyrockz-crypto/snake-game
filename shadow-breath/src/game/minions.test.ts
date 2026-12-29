@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARACHNID_BOSS_SIZE,
   ASURA_BOSS_SIZE,
+  KUROKAGE_BOSS_SIZE,
   BOSS_MINION_ROSTER,
   DEMON_GOD_BOSS_SIZE,
   DRAGON_ONI_BOSS_SIZE,
@@ -24,6 +25,7 @@ const BOSS_SIZE_MAP: Record<Exclude<BossId, 'overlord'>, number> = {
   demongod: DEMON_GOD_BOSS_SIZE,
   kitsune: KITSUNE_BOSS_SIZE,
   arachnid: ARACHNID_BOSS_SIZE,
+  kurokage: KUROKAGE_BOSS_SIZE,
 };
 
 const NO_INPUT = { left: false, right: false, up: false, down: false };

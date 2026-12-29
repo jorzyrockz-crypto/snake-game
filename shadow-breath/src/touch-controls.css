@@ -902,3 +902,53 @@
     gap: 4px;
   }
 }
+
+/* =========================================================================
+   Touch Target Guards (48px minimum) — coarse-pointer devices only
+   WCAG 2.5.5 Target Size (AA). Desktop (fine pointer) is untouched.
+   ========================================================================= */
+@media (pointer: coarse) {
+  /* Directional pad buttons: 44px -> 48px. The pad surface owns the
+     gesture, but the buttons should still meet the minimum touch target
+     for visual consistency and accessibility. */
+  .battle-screen .touch-controls .move-pad button,
+  .touch-layout-preview-modal .touch-controls .move-pad button {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  /* Joystick knob: 44px -> 48px (visual only, but matches pad buttons) */
+  .battle-screen .touch-controls .joystick-knob,
+  .touch-layout-preview-modal .touch-controls .joystick-knob {
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+  }
+
+  /* Edit-mode resize handle: 36px -> 48px (real touch target) */
+  .touch-resize-handle {
+    width: 48px;
+    height: 48px;
+    right: -14px;
+    bottom: -14px;
+  }
+
+  /* Layout editor controls: 36px min-height -> 48px (real touch targets) */
+  .touch-editor-done,
+  .touch-editor-pill,
+  .touch-editor-mini {
+    min-height: 48px;
+  }
+
+  /* Editor slider thumb: 20px -> 24px for easier grabbing on touch */
+  .touch-editor-slider input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+  .touch-editor-slider input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
