@@ -268,6 +268,26 @@ export default function App() {
     return () => music.dispose();
   }, [music]);
 
+  // Explicit AudioContext unlock on the first user gesture. Mobile browsers
+  // start AudioContext suspended and require a user gesture to resume; without
+  // this, SFX/music silently fail until the user happens to trigger audio.
+  useEffect(() => {
+    let unlocked = false;
+    const onFirstGesture = () => {
+      if (unlocked) return;
+      unlocked = true;
+      audioRef.current?.unlockAudio();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('touchstart', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('touchstart', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+  }, []);
+
   // Global delegated dynamic mouse click SFX across every screen & dialog.
   // Buttons carrying data-sfx="custom" or data-sfx="none" handle their own audio.
   useEffect(() => {

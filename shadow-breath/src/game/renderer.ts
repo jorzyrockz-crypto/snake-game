@@ -129,10 +129,22 @@ import { STATIC_CAP, spiritLatticePack } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
-  // Accept the phone backdrop variant (exactly 2/3 the desktop dimensions,
-  // see registerBackdrop in assets.ts) alongside the full-size original.
-  const matches = (actual: number, expected: number) => actual === expected || actual === Math.round((expected * 2) / 3);
+  // Accept desktop full-size, phone backdrop variant (2/3), and mobile atlas
+  // variant (1/2) alongside the original. The 1/2 path lets 1024x1024 mobile
+  // atlas variants render through the same draw code as 2048x2048 originals.
+  const matches = (actual: number, expected: number) =>
+    actual === expected || actual === Math.round((expected * 2) / 3) || actual === Math.round(expected / 2);
   return matches(image.naturalWidth, width) && matches(image.naturalHeight, height) ? image : undefined;
+}
+
+/**
+ * Dynamic cell size: derive the source-rect cell dimension from the image's
+ * actual natural width and the atlas column count. This makes 1024x1024 mobile
+ * atlas variants render identically to 2048x2048 originals — the source rect
+ * always matches the loaded image's real cell size instead of a hardcoded 512.
+ */
+function cellOf(image: HTMLImageElement, columns: number): number {
+  return image.naturalWidth / columns;
 }
 
 /**
@@ -875,10 +887,10 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,
-    (frame % atlas.columns) * atlas.cellSize,
-    Math.floor(frame / atlas.columns) * atlas.cellSize,
-    atlas.cellSize,
-    atlas.cellSize,
+    (frame % atlas.columns) * cellOf(image, atlas.columns),
+    Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     -size / 2,
     -size * 0.39,
     size,
@@ -1009,8 +1021,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
     }
-    const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
-    const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
+    const sourceX = atlas && image ? (frame % atlas.columns) * cellOf(image, atlas.columns) : 0;
+    const sourceY = atlas && image ? Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns) : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
       || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice' || effect.kind === 'faerieWard';
     const size = effect.kind === 'frostCrescent' ? 200
@@ -1116,8 +1128,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         image,
         sourceX,
         sourceY,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         atlasY,
         size,
@@ -1192,8 +1204,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   if (!image) return;
   const frameCount = atlas.columns * atlas.rows;
   const frame = Math.max(0, Math.min(frameCount - 1, Math.floor(placement.frame)));
-  const sourceX = (frame % atlas.columns) * atlas.cellSize;
-  const sourceY = Math.floor(frame / atlas.columns) * atlas.cellSize;
+  const sourceX = (frame % atlas.columns) * cellOf(image, atlas.columns);
+  const sourceY = Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns);
   const size = placement.size;
   ctx.save();
   ctx.translate(placement.x, placement.y);
@@ -1207,8 +1219,8 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     image,
     sourceX,
     sourceY,
-    atlas.cellSize,
-    atlas.cellSize,
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     -size / 2,
     -destHeight * (placement.anchor ?? 0.76),
     size,
@@ -1888,10 +1900,10 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       -size,
       size,
@@ -2087,7 +2099,8 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   ctx.translate(pet.x, bottomY);
   ctx.scale(state.player.facing, 1);
   if (image) {
-    ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+    const petCell = image.naturalWidth / 4;
+    ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
   } else if (pet.id === 'grimm') {
     drawGrimmFallback(ctx, size, pet.state);
   } else {
@@ -2158,10 +2171,10 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         image,
-        frame * atlas.cellSize,
-        atlas.rowMap.idle * atlas.cellSize,
-        atlas.cellSize,
-        atlas.cellSize,
+        frame * cellOf(image, atlas.columns),
+        atlas.rowMap.idle * cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         -size,
         size,
@@ -4996,10 +5009,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     const seat = boss && enemy.bossId === 'kitsune' ? -size * 0.955 : -size;
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       seat,
       size,
@@ -5132,7 +5145,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.clip();
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
-      ctx.drawImage(image, crop.x, atlas.rowMap.idle * atlas.cellSize + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
+      ctx.drawImage(image, crop.x, atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
     } else {
       ctx.fillStyle = heroCfg.color;
       ctx.fillRect(portX - portR, portY - portR, portR * 2, portR * 2);
@@ -5497,10 +5510,10 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
     ctx.globalAlpha = clamp(fade * 0.92, 0, 1);
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      burst.row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      burst.row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -burst.size * 0.5,
       -burst.size * 0.5,
       burst.size,
@@ -5718,8 +5731,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
       // Switch from idle (row 0) to intimidating special/roar pose (row 3) briefly after landing
       const row = ap < 0.8 ? atlas.rowMap.idle : atlas.rowMap.special;
       const frame = Math.floor(t * 6) % atlas.columns;
-      const sx = frame * atlas.cellSize;
-      const sy = row * atlas.cellSize;
+      const sx = frame * cellOf(image, atlas.columns);
+      const sy = row * cellOf(image, atlas.columns);
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -5729,8 +5742,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         image,
         sx,
         sy,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -bi.size / 2,
         -bi.size + 18,
         bi.size,
@@ -5743,8 +5756,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
           image,
           sx,
           sy,
-          atlas.cellSize,
-          atlas.cellSize,
+          cellOf(image, atlas.columns),
+          cellOf(image, atlas.columns),
           -bi.size / 2,
           -bi.size + 18,
           bi.size,
@@ -6309,14 +6322,15 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
           ? 8 + Math.floor(((1 - p.life / p.maxLife) * 8))
           : Math.floor((state.elapsed * 10 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const crescentCell = crescentImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * crescentCell;
+        const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(crescentImg, sourceX, sourceY, 512, 512, -72, -72, 144, 144);
+        ctx.drawImage(crescentImg, sourceX, sourceY, crescentCell, crescentCell, -72, -72, 144, 144);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -6343,13 +6357,14 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
       if (magatamaImg) {
         const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const magatamaCell = magatamaImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * magatamaCell;
+        const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
-        ctx.drawImage(magatamaImg, sourceX, sourceY, 512, 512, -56, -56, 112, 112);
+        ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -6379,14 +6394,15 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
       if (lanceImg) {
         const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const lanceCell = lanceImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * lanceCell;
+        const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(lanceImg, sourceX, sourceY, 512, 512, -90, -30, 180, 60);
+        ctx.drawImage(lanceImg, sourceX, sourceY, lanceCell, lanceCell, -90, -30, 180, 60);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -6891,7 +6907,7 @@ function drawPreviewSkillVfx(
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       if (characterId === 'hana') ctx.scale(-1, 1);
-      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, -size * 0.5, -size * 0.5, size, size);
+      ctx.drawImage(image, col * cellOf(image, atlas.columns), row * cellOf(image, atlas.columns), cellOf(image, atlas.columns), cellOf(image, atlas.columns), -size * 0.5, -size * 0.5, size, size);
       ctx.restore();
       return;
     }
@@ -6944,10 +6960,10 @@ function drawPreviewSkillVfx(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,
-    col * atlas.cellSize,
-    row * atlas.cellSize,
-    atlas.cellSize,
-    atlas.cellSize,
+    col * cellOf(image, atlas.columns),
+    row * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     centerX + offsetX - vfxSize * 0.5,
     height - vfxSize * 0.9 + offsetY,
     vfxSize,
@@ -7053,7 +7069,7 @@ export function drawCharacterPreview(
       ctx.drawImage(
         image,
         crop.x,
-        atlas.rowMap.idle * atlas.cellSize + crop.y,
+        atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y,
         crop.size,
         crop.size,
         0,
@@ -7149,12 +7165,12 @@ export function drawCharacterPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2 + lungeX + battleLunge,
-      height - size - 5 * scale + runBob + celebrateHop,
+      height - size - 5 * scale,
       size,
       size,
     );
@@ -7204,10 +7220,10 @@ export function drawBossPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 4,
       size,
@@ -7250,10 +7266,10 @@ export function drawEnemyPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      atlas.rowMap.run * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      atlas.rowMap.run * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 3,
       size,
