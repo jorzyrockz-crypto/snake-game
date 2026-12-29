@@ -6668,7 +6668,7 @@ export function spawnEnemy(
   options?: { cinematicIntro?: boolean; forceBoss?: boolean; forceKind?: EnemyKind; forceBossId?: BossId },
 ): EnemyStateData {
   const stage = stageForState(state);
-  let kind: EnemyKind = 'demon';
+  let kind: EnemyKind;
   const bossDue = options?.forceKind
     ? false
     : options?.forceBoss
