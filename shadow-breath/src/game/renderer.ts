@@ -2346,10 +2346,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       // Homing wisps hang mid-air, swelling, before they curve after the hunter.
       const wy = y - 52;
       const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
-      const grad = ctx.createRadialGradient(hazard.x, wy, 1, hazard.x, wy, hazard.radius * swell);
-      grad.addColorStop(0, 'rgba(255,255,255,.95)');
-      grad.addColorStop(0.5, 'rgba(103,232,249,.8)');
-      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      const grad = cachedGradient(ctx, 'hazard-soul-wisp-telegraph', () => {
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, hazard.radius);
+        g.addColorStop(0, 'rgba(255,255,255,.95)');
+        g.addColorStop(0.5, 'rgba(103,232,249,.8)');
+        g.addColorStop(1, 'rgba(103,232,249,0)');
+        return g;
+      });
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
       return;
@@ -2543,8 +2546,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     });
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.fillStyle = flame;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 16;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 16;
+    }
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius * 0.75, y);
     ctx.lineTo(hazard.x - hazard.radius * 0.4, y - height * 0.5);
@@ -2562,8 +2567,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y - 62);
     ctx.scale(hazard.facing ?? 1, 1);
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+    }
     const grad = cachedGradient(ctx, 'hazard-phantom-thrust', () => {
       const g = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
       g.addColorStop(0, 'rgba(125,211,252,0)');
