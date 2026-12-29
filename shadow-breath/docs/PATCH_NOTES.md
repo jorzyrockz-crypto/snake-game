@@ -1,5 +1,54 @@
 # Patch notes
 
+### The Abyss gauntlet stops being lighter than the story it recaps
+
+A cleared Abyss run read as "every boss got nerfed" — the six lord waves died before
+they finished their intros. They were not tuned down recently. They were tuned down
+from the start, and a bug was hiding it.
+
+`ABYSS_WAVES[].hpScale` began at **0.55** and ramped to 0.98, i.e. wave 1 spawned a
+330 HP Samurai against the 600 HP Samurai the same difficulty fights in Story. What
+kept that from feeling like trash was the old hitbox: boss damage tested against
+`enemy.x` while the lords are drawn 300–400 px wide, so a hunter lost most of a
+point-blank combo. Once the hurt box started following the drawn body
+(`df48b7e`, `8d2aee6`), the whiffs stopped — an ~18 % free DPS increase on every
+boss in the game — and six 3–7 second wave fights were left with nothing padding
+them.
+
+The ramp is now `1 / 1.05 / 1.1 / 1.15 / 1.25 / 1.35` — each wave at least the full
+weight of its own Story incarnation, climbing to +35 % by the Arachnid, then the
+sovereign at his own anchor. Easy (×0.85) / Normal (×1.0) / Hell (×1.3) still
+multiply on top, so nothing here changes the difficulty knobs.
+
+| wave | boss | before (normal) | now (normal) |
+| --- | --- | --- | --- |
+| 1 | Samurai | 330 | 600 |
+| 2 | Inferno | 390 | 683 |
+| 3 | Dragononi | 442 | 715 |
+| 4 | Demon God | 468 | 690 |
+| 5 | Kitsune | 616 | 875 |
+| 6 | Arachnid | 882 | 1215 |
+| 7 | Kurokage | 3200 | 3200 |
+
+Gauntlet total rises 3128 → 4778 on Normal (+53 %); with the sovereign, a full Abyss
+run is 7978 HP of boss, against 5381 before.
+
+The 0.7 `sizeScale` on the six waves is untouched: they are still minified lords, so
+the silhouette contrast with the full-size finale survives. Two regression guards
+pin the intent — `climbs its HP scale` (the ramp stays monotone, the finale stays at
+his own anchor) and the new `never recaps a lord lighter than the story it recaps`
+(spawns each Story chapter's boss and asserts every Abyss wave is at least that
+heavy).
+
+Kurokage himself was wrapped up in the same report, but his numbers are the one part
+of the run the gauntlet ramp cannot explain: he is 3200 against a 1215 HP wave 6,
+four to five times the longest fight in the roster, and his specials are the only
+boss attacks in the game that do not scale with difficulty — which is why he still
+kills on Easy. If he still feels light after the waves are fixed, the levers are his
+HP anchor, a per-phase armour multiplier, or giving his specials a difficulty scale
+(that last one makes Easy *softer* and Hell much harsher, which is a design call, not
+a bug fix).
+
 ### Kurokage's VFX stop drawing themselves twice
 
 `drawKurokageAttackEffects` painted its procedural layer on top of the loaded `.webp`

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d1d7e6b",
+    "version": "#283f782",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Kurokage's procedural VFX only paint when…",
+    "title": "Regenerate the in-game changelog for the…",
     "highlights": [
+      "Regenerate the in-game changelog for the VFX fallback pass",
       "Kurokage's procedural VFX only paint when the supplied sheet is missing",
       "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
-      "Skills and projectiles measure to the drawn body, not the centre",
-      "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps"
+      "Skills and projectiles measure to the drawn body, not the centre"
     ]
   },
   {

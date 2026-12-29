@@ -2102,13 +2102,28 @@ export interface AbyssWaveSpec {
  * made the second half of the gauntlet a warm-up before the finale, and the ramp
  * is what turns the walk up to the sovereign into a walk up. Wave 1 is unchanged.
  */
+/**
+ * The Abyss gauntlet: the six lords minified into waves, then the sovereign.
+ *
+ * `hpScale` is a fraction of the same lord's Story HP, and the ramp used to start
+ * at 0.55 — which made the recap **lighter than the story it recaps** (wave 1 was
+ * a 281 HP Samurai against his own 510 on the same difficulty). That was priced
+ * against a hunter who missed: every boss hit test measured to `enemy.x` while the
+ * lords are drawn 300–400px wide, and a minified lord is a 0.7-scale sprite. Once
+ * the hurt box followed the drawn body, the missing stopped, and six waves of
+ * 3–7 second fights read as trash rather than lords.
+ *
+ * So each wave is now at least as heavy as its own Story incarnation and ramps
+ * into the finale: +0% → +35% across the six, then the sovereign himself at his own
+ * anchor (3200 HP). Easy ×0.85 / Normal ×1.0 / Hell ×1.3 still applies on top.
+ */
 export const ABYSS_WAVES: readonly AbyssWaveSpec[] = [
-  { boss: 'samurai', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'inferno', minions: 2, hpScale: 0.6, sizeScale: 0.7 },
-  { boss: 'dragononi', minions: 2, hpScale: 0.68, sizeScale: 0.7 },
-  { boss: 'demongod', minions: 2, hpScale: 0.78, sizeScale: 0.7 },
-  { boss: 'kitsune', minions: 2, hpScale: 0.88, sizeScale: 0.7 },
-  { boss: 'arachnid', minions: 2, hpScale: 0.98, sizeScale: 0.7 },
+  { boss: 'samurai', minions: 2, hpScale: 1, sizeScale: 0.7 },
+  { boss: 'inferno', minions: 2, hpScale: 1.05, sizeScale: 0.7 },
+  { boss: 'dragononi', minions: 2, hpScale: 1.1, sizeScale: 0.7 },
+  { boss: 'demongod', minions: 2, hpScale: 1.15, sizeScale: 0.7 },
+  { boss: 'kitsune', minions: 2, hpScale: 1.25, sizeScale: 0.7 },
+  { boss: 'arachnid', minions: 2, hpScale: 1.35, sizeScale: 0.7 },
   { boss: 'kurokage', minions: 0, hpScale: 1, sizeScale: 1 },
 ];
 

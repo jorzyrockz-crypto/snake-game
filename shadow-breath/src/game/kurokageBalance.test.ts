@@ -91,11 +91,38 @@ describe('the gauntlet ramps into him', () => {
       state.bossIntro = null;
       return state.enemies.find((enemy) => enemy.kind === 'boss')?.maxHp ?? 0;
     };
-    const early = hpFor(1);
-    expect(hpFor(4)).toBeGreaterThan(early * 1.3);
+    // Compared half-over-half rather than wave 1 × k, because the lords do not
+    // share a base HP: the Demon God (600) is lighter than the Dragononi (650),
+    // so an absolute climb through wave 4 would need a scale of 1.5 there and the
+    // spec table would stop being readable.
+    const front = hpFor(1) + hpFor(2) + hpFor(3);
+    const back = hpFor(STORY_CHAPTERS - 2) + hpFor(STORY_CHAPTERS - 1) + hpFor(STORY_CHAPTERS);
+    expect(back).toBeGreaterThan(front * 1.35);
     expect(hpFor(5)).toBeGreaterThan(hpFor(4));
     expect(hpFor(6)).toBeGreaterThan(hpFor(5));
     expect(hpFor(ABYSS_WAVE_COUNT)).toBe(KUROKAGE_STORY_HP);
+  });
+
+  it('never recaps a lord lighter than the story it recaps', () => {
+    // The failure mode this guards: wave 1 was a 0.55-scale Samurai (330 HP on
+    // Normal) against his own 600 in Story, and the only thing that padded that
+    // into a "fight" was the hunter whiffing on a point-sized hit box. With the
+    // hurt box following the drawn body, the gauntlet's weight has to come from
+    // the numbers.
+    for (let chapter = 1; chapter <= STORY_CHAPTERS; chapter += 1) {
+      const story = createGameState('yuki', 'story', 'normal', false, 1);
+      story.chapter = chapter;
+      story.spawnIn = 99;
+      spawnEnemy(story, { forceBoss: true });
+      const storyBoss = story.enemies.find((enemy) => enemy.kind === 'boss')!;
+      const abyss = createGameState('yuki', 'abyss', 'normal', false, 1);
+      abyss.chapter = chapter;
+      abyss.spawnIn = 0;
+      updateGame(abyss, 0.016, IDLE);
+      const wave = abyss.enemies.find((enemy) => enemy.kind === 'boss' && !enemy.calamityEcho)!;
+      expect({ chapter, wave: wave.bossId, atLeastStory: wave.maxHp >= storyBoss.maxHp })
+        .toEqual({ chapter, wave: wave.bossId, atLeastStory: true });
+    }
   });
 
   it('doubles the echoes so the signature mechanic costs something', () => {
