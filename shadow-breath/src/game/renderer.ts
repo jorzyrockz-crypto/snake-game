@@ -1877,12 +1877,17 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Derive cell size from the actual image dimensions: on mobile the atlas
+    // is registered at half dimensions (1024² vs 2048²), so the hardcoded
+    // cellSize (512) would grab a 512×512 region = 2×2 cells = all 4 frames
+    // at once instead of a single frame.
+    const stateCell = cellOf(stateImage, stateMeta.columns);
     ctx.drawImage(
       stateImage,
-      statePick.frame * stateMeta.cellSize,
-      stateMeta.rowMap[statePick.slot] * stateMeta.cellSize,
-      stateMeta.cellSize,
-      stateMeta.cellSize,
+      statePick.frame * stateCell,
+      stateMeta.rowMap[statePick.slot] * stateCell,
+      stateCell,
+      stateCell,
       -size / 2,
       -size,
       size,
@@ -7213,12 +7218,16 @@ export function drawCharacterPreview(
     const airLift = (AIR_LIFT_BY_FRAME[Math.min(airFrame, AIR_LIFT_BY_FRAME.length - 1)] ?? 0) * AIR_LIFT_PX * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Same cell-sizing fix as the in-battle state draw: on mobile the atlas
+    // is 1024², so use cellOf() to derive the real cell width instead of the
+    // hardcoded 512 (which would grab 2×2 cells = all 4 frames at once).
+    const airCell = cellOf(airImage, airAtlas.columns);
     ctx.drawImage(
       airImage,
-      airFrame * airAtlas.cellSize,
-      airAtlas.rowMap.air * airAtlas.cellSize,
-      airAtlas.cellSize,
-      airAtlas.cellSize,
+      airFrame * airCell,
+      airAtlas.rowMap.air * airCell,
+      airCell,
+      airCell,
       width / 2 - size / 2 + lungeX,
       height - size - 5 * scale - airLift,
       size,
