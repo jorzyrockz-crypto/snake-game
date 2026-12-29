@@ -6058,9 +6058,13 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         ctx.globalAlpha = spriteAlpha;
         ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
       } else {
-        // Horizontal feathered disintegration strips rising & fading apart
+        // Horizontal feathered disintegration strips rising & fading apart.
+        // Derive strip dimensions from the actual image, not the spec's hardcoded
+        // 512: on mobile the death sprite is 256×256, so spec.width/height (512)
+        // would make each source strip 2× too wide and out of bounds.
         const strips = 28;
-        const sh = spec.height / strips;
+        const sh = image.naturalHeight / strips;
+        const sw = image.naturalWidth;
         const dh = drawSize / strips;
         for (let i = 0; i < strips; i += 1) {
           const bandNorm = i / strips; // 0=top, 1=bottom
@@ -6074,7 +6078,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
             image,
             0,
             i * sh,
-            spec.width,
+            sw,
             sh,
             -drawSize / 2 + driftX,
             -drawSize + 10 + i * dh + liftY,
