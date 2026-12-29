@@ -1,3 +1,5 @@
+import { detectMobilePerfProfile } from './mobilePerf';
+
 export type GraphicsPresetId = 'low' | 'medium' | 'mobile' | 'high' | 'ultra';
 export type GraphicsPreset = GraphicsPresetId | 'custom';
 export type AmbientParticlesMode = 'off' | 'low' | 'full';
@@ -109,19 +111,15 @@ function roundStep(value: number, step = 0.05): number {
  * Recommends a first-time default preset based on device capability.
  * Capable touch devices get the dedicated 'mobile' preset (sharp 2x canvas,
  * glow off), constrained ones 'low', desktop browsers 'high'.
+ *
+ * Mobile/tablet Android is profiled separately (see mobilePerf.ts): GPU
+ * renderer tier, phone-vs-tablet form factor, Save-Data and reduced-motion
+ * all feed the recommendation. Desktop (fine pointer) always returns 'high'
+ * so the desktop experience is unchanged.
  */
 export function detectRecommendedGraphicsPreset(): GraphicsPresetId {
   if (typeof window === 'undefined') return 'high';
-  const isTouch =
-    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
-  if (!isTouch) return 'high';
-
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 4;
-  const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 4;
-  if (cores <= 4 || mem <= 3) return 'low';
-  return 'mobile';
+  return detectMobilePerfProfile().recommendedPreset;
 }
 
 export function applyGraphicsPreset(preset: GraphicsPresetId, keepShowFps?: boolean): GraphicsSettings {
@@ -261,6 +259,17 @@ export function migrateGraphicsForDevice(
   if (recommended === 'mobile' && detectMatchingPreset(settings) === 'medium') {
     return applyGraphicsPreset('mobile', settings.showFps);
   }
+  // Wave 3: devices reclassified DOWN to 'low' (e.g. Mali-G57 phones, proven
+  // at ~9fps on the mobile preset by a real-device report) move auto-defaulted
+  // mobile/medium saves to 'low' once. Deliberate high/ultra picks are
+  // untouched, and callers persist a wave marker so a player who manually
+  // re-picks Mobile afterwards keeps it.
+  if (recommended === 'low') {
+    const current = detectMatchingPreset(settings);
+    if (current === 'mobile' || current === 'medium') {
+      return applyGraphicsPreset('low', settings.showFps);
+    }
+  }
   return settings;
 }
 
@@ -270,14 +279,34 @@ export function migrateGraphicsForDevice(
  *  4 = + renderScale ×0.65 (last resort: painting fewer pixels is the only dial
  *  that helps when a device is fill-rate bound, which is what a hard 20fps
  *  canvas almost always is). */
-export const MAX_DEGRADE_LEVEL = 4;
+export const MAX_DEGRADE_LEVEL = 5;
 
 /** Governor step: degrade one level when the smoothed frame time has stayed
  *  above ~26ms (≈38fps) for 90+ frames. Resolution/ambient levels RECOVER one
  *  step after ~10s of solid 60fps (ema < 17.5ms) so a calm stretch turns sharp
  *  again — but glow (level 1) never re-enables mid-stage: it is the expensive
  *  effect that caused the drop, and toggling it would hitch every recovery.
- *  The runtime resets to level 0 on stage/settings change. */
+ *  The runtime resets to level 0 on stage/settings change.
+ *
+ * Mobile/tablet Android (`isMobile=true`) reacts twice as fast (45 frames to
+ * degrade, 300 to recover): a phone that is already at 38fps is thermally
+ * throttling, and waiting 1.5s per level × 4 levels = 6s of slideshow before
+ * reaching the floor is the difference between playable and unplayable.
+ * Desktop keeps the historical 90/600 cadence.
+ *
+ * Emergency floor (mobile only): the runtime clamps each frame sample at
+ * 50ms before the EMA, so a fully collapsed loop's EMA saturates just under
+ * 50ms. If it is still ≥44ms after 13+ frames without an adjustment, the
+ * loop is sustaining ≤~20fps — walking down one level per 45 frames would
+ * take ~15–20s of slideshow at 9fps to reach the floor, so jump straight to
+ * level 4. Level 5 is the last resort: if the EMA is STILL ≥44ms 30+ frames
+ * after reaching level 4, drop to the hard floor (0.5x scale — see the
+ * runtime for the exact dials). Recovery stays gradual (300 healthy frames
+ * per step), so neither emergency step can oscillate. NOTE: this bounds how
+ * long a collapse lasts; it cannot guarantee a frame rate on hardware whose
+ * minimum per-frame work (simulation + raster) exceeds the budget even at
+ * the floor/settings — reported on a real Mali-G57 phone at ~9fps despite
+ * the medium profile, which is why that GPU now profiles as low. */
 export function nextDegradeLevel(
   level: number,
   emaFrameMs: number,
@@ -286,10 +315,34 @@ export function nextDegradeLevel(
    *  default 60 this keeps the historical 26ms / 17.5ms thresholds; at a 30fps
    *  cap a healthy 33ms frame must not read as "the device is struggling". */
   targetFrameMs = 1000 / 60,
+  isMobile = false,
 ): number {
-  if (emaFrameMs > targetFrameMs * 1.56 && framesSinceAdjust > 90) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
-  if (level > 1 && emaFrameMs < targetFrameMs * 1.05 && framesSinceAdjust > 600) return level - 1;
+  const degradeAfter = isMobile ? 45 : 90;
+  const recoverAfter = isMobile ? 300 : 600;
+  // Emergency floor (see header comment): EMA ≥44ms sustained = loop collapse.
+  if (isMobile && emaFrameMs >= 44 && framesSinceAdjust > 12) {
+    if (level >= MAX_DEGRADE_LEVEL) return MAX_DEGRADE_LEVEL;
+    if (level >= 4) return framesSinceAdjust > 30 ? MAX_DEGRADE_LEVEL : 4;
+    return 4;
+  }
+  // Budget + 9.4ms (≈26ms at a 60fps budget, as before). The old ×1.56 form
+  // needed 52ms at a 30fps budget — unreachable when the runtime clamps EMA
+  // samples at 50ms, so the weakest phones on the low preset never degraded.
+  if (emaFrameMs > targetFrameMs + 9.4 && framesSinceAdjust > degradeAfter) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
+  if (level > 1 && emaFrameMs < targetFrameMs * 1.05 && framesSinceAdjust > recoverAfter) return level - 1;
   return level;
+}
+
+/**
+ * Effective frame cap after governor degradation. On mobile/tablet Android,
+ * degrade level ≥ 3 (resolution already at ×0.65, particles off) drops the
+ * loop to 30fps — halving fill-rate heat is the only remaining dial when a
+ * device is thermally throttled, and 30fps with sharp-enough pixels beats
+ * 60fps slideshow. Desktop never drops the cap automatically.
+ */
+export function effectiveFrameCap(settings: GraphicsSettings, degradeLevel: number, isMobile: boolean): FrameCap {
+  if (isMobile && degradeLevel >= 3) return 30;
+  return settings.frameCap;
 }
 
 export function ambientParticleDensity(mode: AmbientParticlesMode): number {
