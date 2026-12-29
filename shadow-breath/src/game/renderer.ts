@@ -2644,6 +2644,20 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid violet-pink wave shape, no gradient, no shadow.
+      ctx.fillStyle = 'rgba(192,38,211,.7)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.8, 0);
+      ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.75, hazard.radius * 0.6, -height);
+      ctx.quadraticCurveTo(hazard.radius * 0.1, -height * 0.4, hazard.radius * 0.2, -height * 0.12);
+      ctx.quadraticCurveTo(-hazard.radius * 0.3, -height * 0.2, -hazard.radius * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(30,10,40,.5)';
+      ctx.beginPath(); ctx.ellipse(0, 2, hazard.radius, 9, 0, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     const gradient = cachedGradient(ctx, 'hazard-shadow-wave', () => {
       const g = ctx.createLinearGradient(0, 0, 0, -95);
       g.addColorStop(0, 'rgba(190,24,93,.95)');
@@ -2665,6 +2679,21 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.3;
     ctx.translate(hazard.x, y - 48);
     ctx.scale(hazard.facing ?? 1, 1);
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid violet-magenta shape, no gradient, no shadow, no teeth.
+      ctx.fillStyle = 'rgba(192,38,211,.8)';
+      ctx.beginPath();
+      ctx.moveTo(-115, -6);
+      ctx.quadraticCurveTo(-20, -38, 62, -26);
+      ctx.quadraticCurveTo(96, -18, 98, -4);
+      ctx.lineTo(74, 2);
+      ctx.lineTo(94, 10);
+      ctx.quadraticCurveTo(70, 30, 10, 26);
+      ctx.quadraticCurveTo(-60, 20, -115, 8);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
     const body = cachedGradient(ctx, 'hazard-dragon-maw', () => {
       const g = ctx.createLinearGradient(-110, 0, 90, 0);
       g.addColorStop(0, 'rgba(76,29,149,0)');
@@ -2723,6 +2752,18 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   } else if (hazard.kind === 'abyssalVortex') {
     ctx.globalAlpha = 0.85;
     ctx.translate(hazard.x, y);
+    if (!richEffectsEnabled) {
+      // Simplified: a single violet-filled cone, no gradient, no shadow, no arms.
+      ctx.fillStyle = 'rgba(139,92,246,.6)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.8, 0);
+      ctx.lineTo(-26, -118);
+      ctx.lineTo(26, -118);
+      ctx.lineTo(hazard.radius * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
     const cone = cachedGradient(ctx, 'hazard-vortex-cone', () => {
       const g = ctx.createLinearGradient(0, 0, 0, -120);
       g.addColorStop(0, 'rgba(76,29,149,.75)');
@@ -2741,20 +2782,18 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.lineWidth = 3;
     ctx.shadowColor = '#a855f7';
     ctx.shadowBlur = 10;
-    if (richEffectsEnabled) {
-      for (let arm = 0; arm < 3; arm += 1) {
-        const spin = hazard.time * 7 + arm * ((Math.PI * 2) / 3);
-        ctx.beginPath();
-        for (let i = 0; i <= 10; i += 1) {
-          const t = i / 10;
-          const angle = spin + t * 4.2;
-          const rr = 8 + t * (hazard.radius * 0.62);
-          const px = Math.cos(angle) * rr;
-          const py = -8 - t * 96;
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
+    for (let arm = 0; arm < 3; arm += 1) {
+      const spin = hazard.time * 7 + arm * ((Math.PI * 2) / 3);
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i += 1) {
+        const t = i / 10;
+        const angle = spin + t * 4.2;
+        const rr = 8 + t * (hazard.radius * 0.62);
+        const px = Math.cos(angle) * rr;
+        const py = -8 - t * 96;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
+      ctx.stroke();
     }
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#fdf4ff';
@@ -2762,6 +2801,12 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   } else if (hazard.kind === 'stormOrb') {
     ctx.globalAlpha = 1 - progress * 0.35;
     ctx.translate(hazard.x, y - 56);
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid-violet circle, no gradient, no shadow, no arcs.
+      ctx.fillStyle = 'rgba(168,85,247,.7)';
+      ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     const halo = cachedGradient(ctx, 'hazard-storm-halo', () => {
       const g = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.5);
       g.addColorStop(0, 'rgba(253,244,255,.95)');
@@ -2773,20 +2818,20 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#e9d5ff';
     ctx.lineWidth = 2.5;
-    if (richEffectsEnabled) {
-      for (let arm = 0; arm < 2; arm += 1) {
-        const a0 = hazard.time * 8 + arm * Math.PI;
-        ctx.beginPath();
-        ctx.arc(0, 0, hazard.radius * 0.85, a0, a0 + 2.1);
-        ctx.stroke();
-      }
+    for (let arm = 0; arm < 2; arm += 1) {
+      const a0 = hazard.time * 8 + arm * Math.PI;
+      ctx.beginPath();
+      ctx.arc(0, 0, hazard.radius * 0.85, a0, a0 + 2.1);
+      ctx.stroke();
     }
   } else if (hazard.kind === 'obsidianRing') {
     ctx.globalAlpha = 1 - progress * 0.6;
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 6;
-    ctx.shadowColor = '#e11d48';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#e11d48';
+      ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
     ctx.ellipse(hazard.x, y, hazard.radius * (0.2 + progress * 0.8), 12 + progress * 18, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -2808,6 +2853,18 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.25;
     ctx.fillStyle = 'rgba(20,8,26,.9)';
     ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+    if (!richEffectsEnabled) {
+      // Simplified: a single dark-violet triangle spike, no stroke, no multi-spike.
+      const spikeH = 105 * rise;
+      ctx.fillStyle = '#4c1d95';
+      ctx.beginPath();
+      ctx.moveTo(hazard.x - 17, y);
+      ctx.lineTo(hazard.x, y - spikeH);
+      ctx.lineTo(hazard.x + 17, y);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
     ctx.fillStyle = '#1c1424';
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 2;
@@ -2836,6 +2893,15 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
     };
+    if (!richEffectsEnabled) {
+      // Simplified: a single violet line, no shadow, no white overlay.
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 9;
+      ctx.beginPath(); boltPath(); ctx.stroke();
+      ctx.fillStyle = 'rgba(192,132,252,.5)';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     ctx.strokeStyle = '#a855f7';
     ctx.lineWidth = 9;
     ctx.shadowColor = '#a855f7';
