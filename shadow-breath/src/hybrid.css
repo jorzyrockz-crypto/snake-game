@@ -1,7 +1,7 @@
 /* Hybrid mobile battle HUD: canvas keeps the game world; this layer owns only UI. */
 body.battle-touch-active{overflow:hidden}
 #app.battle-touch-mode{padding:0}
-.battle-screen.touch-mode{position:fixed;inset:0;z-index:30;display:block;width:100%;height:100vh;height:100dvh;padding:0;overflow:hidden;background:#07101b;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.battle-screen.touch-mode{position:fixed;inset:0;z-index:30;display:block;width:100%;height:100vh;height:100dvh;padding:0;overflow:hidden;background:#07101b;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .battle-screen.touch-mode>.hud{display:none}
 .battle-screen.touch-mode .canvas-shell{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;overflow:hidden}
 /* Canvas fills the shell; runtime height-fits scale and widens the logical view on >16:9 screens (no letterbox bars). */

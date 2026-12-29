@@ -15,6 +15,30 @@ const SWIPE_TRIGGER_PX = 76;
 const SWIPE_CANCEL_RATIO = 1.45;
 const HISTORY_SENTINEL = { sbGuard: true };
 
+type GestureMode = 'none' | 'back' | 'scroll';
+
+/** Classify a gesture only after it has moved far enough to have intent. */
+export function classifyTouchGesture(dx: number, dy: number): GestureMode {
+  if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return 'none';
+  if (dx > 8 && Math.abs(dx) > Math.abs(dy) * SWIPE_CANCEL_RATIO) return 'back';
+  return 'scroll';
+}
+
+/** True only when a vertical pan is at the edge that would cause overscroll. */
+export function isVerticalOverscroll(
+  stepDy: number,
+  scrollTop: number,
+  clientHeight: number,
+  scrollHeight: number,
+): boolean {
+  const pullingDown = stepDy > 0;
+  const pullingUp = stepDy < 0;
+  return (
+    (pullingDown && scrollTop <= 0)
+    || (pullingUp && scrollTop + clientHeight >= scrollHeight - 1)
+  );
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (target.closest('textarea, select, [contenteditable="true"]')) return true;
@@ -24,28 +48,51 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return type === 'text' || type === 'search' || type === 'email' || type === 'password' || type === 'number';
 }
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest(
+    'button, a, input, textarea, select, [role="button"], [role="slider"], [contenteditable="true"]',
+  ));
+}
+
 function isGameplayControl(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
-      '.touch-controls, .touch-layout-editor-bar, #game, input[type="range"], .stage-selector-map, .spotlight-rail-scroll',
+      '.touch-controls, .touch-editor-bar, .touch-layout-editor-bar, #game, input[type="range"], .stage-selector-map, .spotlight-rail-scroll, .spotlight-update-card',
     ),
   );
 }
 
-/** Finds the nearest vertically scrollable container (if any) containing the touch target. */
+/** Navigation swipes must never steal a gesture from a button or game control. */
+function canStartBackSwipe(target: EventTarget | null, screen: TouchSafeguardHostProps['screen']): boolean {
+  if (isInteractiveTarget(target)) return false;
+  if (isGameplayControl(target)) {
+    // The canvas is a navigation surface during battle, but the overlay above
+    // it (joystick, editor, buttons) is not.
+    return screen === 'battle' && target instanceof Element && Boolean(target.closest('#game'));
+  }
+  return true;
+}
+
+function isScrollableY(node: HTMLElement): boolean {
+  const style = window.getComputedStyle(node);
+  const overflowY = style.overflowY;
+  const canScroll = overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
+  const isDocumentScroller = node === document.scrollingElement;
+  return (canScroll || isDocumentScroller) && node.scrollHeight > node.clientHeight + 1;
+}
+
+/** Finds the nearest vertically scrollable container, including the document. */
 function findScrollableY(target: EventTarget | null): HTMLElement | null {
   let node: Element | null = target instanceof Element ? target : null;
-  while (node && node !== document.body && node !== document.documentElement) {
-    if (node instanceof HTMLElement) {
-      const style = window.getComputedStyle(node);
-      const oy = style.overflowY;
-      if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 1) {
-        return node;
-      }
-    }
+  while (node) {
+    if (node instanceof HTMLElement && isScrollableY(node)) return node;
+    if (node === document.body || node === document.documentElement) break;
     node = node.parentElement;
   }
+  const scrollingElement = document.scrollingElement;
+  if (scrollingElement instanceof HTMLElement && isScrollableY(scrollingElement)) return scrollingElement;
   return null;
 }
 
@@ -55,6 +102,9 @@ function findScrollableY(target: EventTarget | null): HTMLElement | null {
  *  - Blocks native left/right edge swipe-to-close / back gestures
  *  - Traps browser/system back button via a single history sentinel
  *  - Provides smooth in-app left-edge swipe-right back navigation with indicator pill
+ *
+ * Vertical panning always wins over navigation. In particular, touching a
+ * joystick or an editable button must not arm the edge-back gesture.
  */
 export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHostProps) {
   const indicatorRef = useRef<HTMLDivElement | null>(null);
@@ -110,7 +160,7 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
     let startY = 0;
     let currentDx = 0;
     let pointerId: number | null = null;
-    let gestureLocked: 'none' | 'back' | 'scroll' = 'none';
+    let gestureLocked: GestureMode = 'none';
     let lastTouchY = 0;
     let activeScrollEl: HTMLElement | null = null;
 
@@ -130,83 +180,119 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
       el.classList.toggle('is-armed', dx >= SWIPE_TRIGGER_PX);
     };
 
-    // Non-passive touchstart strictly on left/right edges blocks Chrome's native swipe-to-close
+    const resetGesture = () => {
+      tracking = false;
+      pointerId = null;
+      gestureLocked = 'none';
+      currentDx = 0;
+      updateIndicator(0, false);
+    };
+
+    // Non-passive touchstart strictly on left/right edges blocks Chrome's native swipe-to-close.
+    // Do not cancel the initial touch when a real scroll container is present: doing so would
+    // prevent the very vertical pan the player is trying to perform.
     const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || isEditableTarget(e.target)) return;
+      if (e.touches.length !== 1) {
+        resetGesture();
+        activeScrollEl = null;
+        return;
+      }
+      if (isEditableTarget(e.target)) {
+        resetGesture();
+        activeScrollEl = null;
+        return;
+      }
       const touch = e.touches[0];
       const vw = window.innerWidth;
       const nearLeftEdge = touch.clientX <= EDGE_GUARD_PX;
       const nearRightEdge = touch.clientX >= vw - EDGE_GUARD_PX;
       lastTouchY = touch.clientY;
       activeScrollEl = findScrollableY(e.target);
+      const gameplayControl = isGameplayControl(e.target);
+      const interactive = isInteractiveTarget(e.target);
 
-      if ((nearLeftEdge || nearRightEdge) && e.cancelable && !isGameplayControl(e.target)) {
+      if (
+        (nearLeftEdge || nearRightEdge)
+        && e.cancelable
+        && !gameplayControl
+        && !interactive
+        && !activeScrollEl
+      ) {
         e.preventDefault();
       }
 
-      // Start tracking in-app swipe-right navigation:
-      //  - During battle: strictly from far-left edge (0..26px) so gameplay touches are untouched
-      //  - On menus/title/credits: from left zone (0..84px) outside sliders/scroll rails
+      // Start tracking in-app swipe-right navigation only from a non-control surface.
+      // During battle the canvas is allowed; touch controls and editor chrome are not.
       const activeScreen = screenRef.current;
       const allowZone = activeScreen === 'battle' ? nearLeftEdge : touch.clientX <= SWIPE_START_ZONE_PX;
-      if (allowZone && (activeScreen === 'battle' || !isGameplayControl(e.target))) {
+      if (allowZone && canStartBackSwipe(e.target, activeScreen)) {
         tracking = true;
         startX = touch.clientX;
         startY = touch.clientY;
         currentDx = 0;
         pointerId = touch.identifier;
-        gestureLocked = nearLeftEdge ? 'back' : 'none';
+        // Always wait for direction. Arming immediately at the edge would cancel
+        // vertical scrolling before the browser can tell it was a pan.
+        gestureLocked = 'none';
       } else {
-        tracking = false;
-        pointerId = null;
+        resetGesture();
       }
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1) {
+        resetGesture();
+        activeScrollEl = null;
+        return;
+      }
       const touch = e.touches[0];
-
-      // Bulletproof anti-pull-to-refresh & overscroll bounce guard for Android Chrome
       const stepDy = touch.clientY - lastTouchY;
       lastTouchY = touch.clientY;
-      const pullingDown = stepDy > 0;
-      const pullingUp = stepDy < 0;
-      if (e.cancelable && !isEditableTarget(e.target) && !isGameplayControl(e.target)) {
-        if (!activeScrollEl) {
-          // Non-scrollable screen — block vertical pull-to-refresh / bounce completely
-          if (Math.abs(stepDy) > 0 && !tracking) {
-            e.preventDefault();
-          }
-        } else if (pullingDown && activeScrollEl.scrollTop <= 0) {
-          // Inner list/modal already at top — swallow downward pull so Chrome never refreshes
-          e.preventDefault();
-        } else if (
-          pullingUp &&
-          activeScrollEl.scrollTop + activeScrollEl.clientHeight >= activeScrollEl.scrollHeight - 1
-        ) {
+      const editable = isEditableTarget(e.target);
+      const gameplayControl = isGameplayControl(e.target);
+      const interactive = isInteractiveTarget(e.target);
+      const canGuardPan = e.cancelable && !editable && !gameplayControl && !interactive;
+
+      if (canGuardPan && activeScrollEl) {
+        // Let native scrolling run in the middle of a container. Only swallow
+        // the gesture at its top/bottom edge to prevent refresh/bounce chaining.
+        if (isVerticalOverscroll(
+          stepDy,
+          activeScrollEl.scrollTop,
+          activeScrollEl.clientHeight,
+          activeScrollEl.scrollHeight,
+        )) {
           e.preventDefault();
         }
+      } else if (canGuardPan && !activeScrollEl && !tracking && stepDy !== 0) {
+        // Non-scrollable screen: block vertical pull-to-refresh / bounce.
+        e.preventDefault();
       }
 
       if (!tracking) return;
-      if (pointerId !== null && touch.identifier !== pointerId) return;
+      if (pointerId !== null && touch.identifier !== pointerId) {
+        resetGesture();
+        return;
+      }
 
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
 
       if (gestureLocked === 'none') {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (dx > 8 && Math.abs(dx) > Math.abs(dy) * SWIPE_CANCEL_RATIO) {
-          gestureLocked = 'back';
-        } else {
-          gestureLocked = 'scroll';
-          tracking = false;
-          updateIndicator(0, false);
-          if (!activeScrollEl && e.cancelable && !isEditableTarget(e.target) && !isGameplayControl(e.target)) {
+        const mode = classifyTouchGesture(dx, dy);
+        if (mode === 'none') return;
+        if (mode === 'scroll') {
+          // The pan belongs to the browser/native scroll container. Do not
+          // preventDefault here when a scroll container exists; the touch may
+          // be the start of a swipe scroll. A genuinely non-scrollable screen
+          // still gets the pull-to-refresh guard.
+          if (!activeScrollEl && e.cancelable && !editable && !gameplayControl && !interactive) {
             e.preventDefault();
           }
+          resetGesture();
           return;
         }
+        gestureLocked = 'back';
       }
 
       if (gestureLocked === 'back') {
@@ -216,19 +302,29 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
       }
     };
 
-    const finishTouch = () => {
+    const finishTouch = (e: TouchEvent, allowBack = true) => {
+      if (
+        pointerId !== null
+        && !Array.from(e.changedTouches).some((touch) => touch.identifier === pointerId)
+      ) return;
+      // A remaining finger still owns the gesture; wait for the final touchend.
+      if (e.touches.length > 0) {
+        resetGesture();
+        return;
+      }
       activeScrollEl = null;
-      if (!tracking) return;
-      const shouldBack = gestureLocked === 'back' && currentDx >= SWIPE_TRIGGER_PX;
-      tracking = false;
-      pointerId = null;
-      gestureLocked = 'none';
-      currentDx = 0;
-      updateIndicator(0, false);
+      if (!tracking) {
+        resetGesture();
+        return;
+      }
+      const shouldBack = allowBack && gestureLocked === 'back' && currentDx >= SWIPE_TRIGGER_PX;
+      resetGesture();
       if (shouldBack) {
         dispatchBack();
       }
     };
+
+    const cancelTouch = (e: TouchEvent) => finishTouch(e, false);
 
     document.addEventListener('contextmenu', onContextMenu, { capture: true });
     document.addEventListener('selectstart', onSelectStart, { capture: true });
@@ -237,7 +333,7 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
     window.addEventListener('touchstart', onTouchStart, { passive: false });
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', finishTouch, { passive: true });
-    window.addEventListener('touchcancel', finishTouch, { passive: true });
+    window.addEventListener('touchcancel', cancelTouch, { passive: true });
 
     return () => {
       document.removeEventListener('contextmenu', onContextMenu, { capture: true });
@@ -247,7 +343,7 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', finishTouch);
-      window.removeEventListener('touchcancel', finishTouch);
+      window.removeEventListener('touchcancel', cancelTouch);
     };
   }, []);
 
