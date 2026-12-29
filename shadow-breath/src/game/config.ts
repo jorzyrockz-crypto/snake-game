@@ -2632,13 +2632,16 @@ export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
     kanji: '六印砕',
   },
   overlord: {
-    asset: 'boss1SamuraiDeath',
-    file: 'boss-1-samurai-death.webp',
+    // Dedicated defeat art: the warlord on one knee with his chest sigil cracked
+    // open. Same 512² cell / 480px content / bottom-edge baseline as the six
+    // lords, keyed by `scripts/key-death-sprite.py`.
+    asset: 'overlordDeath',
+    file: 'overlord-death.webp',
     width: 512,
     height: 512,
-    primaryColor: '#ef4444',
-    secondaryColor: '#fde047',
-    kanji: '討伐',
+    primaryColor: '#7f1d1d',
+    secondaryColor: '#f97316',
+    kanji: '覇滅',
   },
 };
 

@@ -43,6 +43,13 @@ describe("the Lord's defeat art", () => {
     expect(BOSS_DEATH_SPRITES.kurokage.primaryColor).not.toBe(BOSS_DEATH_SPRITES.samurai.primaryColor);
   });
 
+  it('gives the Overlord his own frame too, so no boss shares defeat art', () => {
+    expect(BOSS_DEATH_SPRITES.overlord.file).toBe('overlord-death.webp');
+    expect(BOSS_DEATH_SPRITES.overlord.kanji).toBe('覇滅');
+    const files = Object.values(BOSS_DEATH_SPRITES).map((spec) => spec.file);
+    expect(new Set(files).size).toBe(files.length);
+  });
+
   it('ships a 512² file for every lord that declares one', () => {
     for (const [bossId, spec] of Object.entries(BOSS_DEATH_SPRITES)) {
       const file = join(RESOURCES, spec.file);

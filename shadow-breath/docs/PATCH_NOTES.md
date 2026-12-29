@@ -1,5 +1,25 @@
 # Patch notes
 
+### The Overlord stops borrowing a death too
+
+The last boss sharing defeat art was the Overlord — its collapse played with the Oni
+Lord's kneeling frame recoloured. `overlord-death.webp` is now his own: down on one
+knee, clawed fist braced on the floor, the chest sigil cracked open and dimming, torn
+crimson cape dragged behind him, mane fallen forward.
+
+Same conventions as the seven lords (alpha cut-out, bottom-edge baseline, 480 px of
+the 512 cell, `scripts/key-death-sprite.py` for the key and fit), and his own styling
+in the scene — rust-on-black burst colours and the kanji 覇滅 instead of borrowing
+討伐.
+
+That makes the defeat-art set complete: **no two bosses share a death sprite**, which
+is now an assertion rather than a hope (`lordDeathArt.test.ts` checks the file names
+are unique, exist on disk, and decode to their declared 512²). `bossDeath.test.ts`
+was also lying by omission — its boss list skipped Kurokage entirely, so his borrowed
+sprite never tripped the naming rule. It now enumerates all eight and accepts the art
+families actually in use (`boss-<n>-…`, `lord1-…`, `overlord-…`) instead of demanding
+a story chapter number from every file.
+
 ### The Lord has his own defeat art
 
 Kurokage was the last lord borrowing a death sprite — the Oni Lord's, tinted with

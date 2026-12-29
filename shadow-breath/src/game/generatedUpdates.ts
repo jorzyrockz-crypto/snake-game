@@ -4,14 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#06d6ba4",
+    "version": "#a402130",
     "date": "Dec 29, 2026",
-    "tag": "COMBAT",
-    "title": "Open Normal/Hell through the dev-unlock path",
+    "tag": "NEW",
+    "title": "Add the Lord's defeat-art QC plate",
     "highlights": [
-      "Open Normal/Hell through the dev-unlock path",
-      "Log every lord fight: clock, damage, DPS, phase and level",
-      "Restore the Abyss gauntlet's weight now that hits land"
+      "Add the Lord's defeat-art QC plate",
+      "Keep the raw art plate out of the tree",
+      "Give the Lord his own defeat art",
+      "Open Normal/Hell through the dev-unlock path"
     ]
   },
   {
@@ -36,16 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Ren state sheet: sixth hero, one left",
       "Zeko state sheet: fifth hero, and the critical-idle row earns its keep",
       "Theo state sheet: fourth hero, brace still wins"
-    ]
-  },
-  {
-    "version": "#5317427",
-    "date": "Dec 26, 2026",
-    "tag": "COMBAT",
-    "title": "Fix softlock after defeating a story boss…",
-    "highlights": [
-      "Fix softlock after defeating a story boss (stage-clear HUD race)",
-      "Add mobile UI/UX audit with prioritized adjustment recommendations"
     ]
   }
 ];

@@ -26,10 +26,15 @@ function step(state: ReturnType<typeof createGameState>, seconds: number, dt = 0
 
 describe('Boss Death Scene & Dedicated Death Sprites', () => {
   it('registers valid 512x512 death sprites for every boss ID', () => {
-    const bossIds: BossId[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'overlord'];
+    // Kurokage and the Overlord are named by their art family (`lord1-…`,
+    // `overlord-…`) rather than by a story chapter number, so the rule that
+    // matters is the shape of the name, not `boss-<n>-`: every boss owns a
+    // `<something>-death.webp` of its own (see lordDeathArt.test.ts, which also
+    // proves the files exist and no two bosses share one).
+    const bossIds: BossId[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage', 'overlord'];
     for (const bossId of bossIds) {
       const spec = BOSS_DEATH_SPRITES[bossId];
-      expect(spec.file).toMatch(/^boss-\d+-.*-death\.webp$/);
+      expect(spec.file).toMatch(/^[a-z0-9-]+-death\.webp$/);
       expect(spec.width).toBe(512);
       expect(spec.height).toBe(512);
       expect(spec.asset.length).toBeGreaterThan(0);

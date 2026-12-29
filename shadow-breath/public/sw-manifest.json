@@ -1,7 +1,7 @@
 {
-  "version": "7ec2622f932d",
-  "totalFiles": 238,
-  "totalBytes": 163029977,
+  "version": "300526140679",
+  "totalFiles": 239,
+  "totalBytes": 163122783,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -145,6 +145,7 @@
     "./resources/music/menu.mp3": "686aef650881",
     "./resources/music/story.mp3": "e953dd7ab909",
     "./resources/music/survival.mp3": "30aeadac94ab",
+    "./resources/overlord-death.webp": "33105c6a211f",
     "./resources/pebble-skill-vfx-atlas.webp": "2788b450ce78",
     "./resources/ren-blazing-lunge-atlas.webp": "3f0fbd540cca",
     "./resources/ren-dragons-breath-atlas.webp": "9255077c560f",
