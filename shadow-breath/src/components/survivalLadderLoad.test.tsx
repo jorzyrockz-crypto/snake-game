@@ -17,7 +17,7 @@ import {
 import { stageDecodeEntries } from './StageLoadingScreen';
 import { SURVIVAL_ARENA_NAMES, backdropForStage, survivalArenaBlurbFor, survivalArenaNameFor } from '../game/config';
 
-const assets = { get: () => undefined } as unknown as AssetLibrary;
+const assets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as AssetLibrary;
 const noop = () => {};
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 

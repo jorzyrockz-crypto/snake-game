@@ -138,6 +138,26 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
 }
 
 /**
+ * Draw-site self-heal for art that the stage decode pass does not cover: boss
+ * skill VFX sheets and a boss's swapped body sheet ride the background preload
+ * waves only (which stop at Stage 1 on phones), so a cold cache or a timed-out
+ * wave leaves them un-requested and the renderer would draw procedural
+ * fallbacks for the whole fight. Ask for the bytes the first time a draw site
+ * notices the image is missing; the procedural fallback renders this frame and
+ * the real sprite lands once the request settles. On a warm cache every call
+ * is a no-op. The requested-set only gates these implicit draw-site requests —
+ * explicit retries (stage decode self-heal, boot retry) still go through
+ * ensureLoaded directly, and the set never clears so a genuinely missing file
+ * cannot trigger a per-frame re-request storm.
+ */
+const requestedArt = new Set<string>();
+function requestAtlasArt(assets: AssetLibrary, key: string): void {
+  if (requestedArt.has(key)) return;
+  requestedArt.add(key);
+  void assets.ensureLoaded(key);
+}
+
+/**
  * Dynamic cell size: derive the source-rect cell dimension from the image's
  * actual natural width and the atlas column count. This makes 1024x1024 mobile
  * atlas variants render identically to 2048x2048 originals — the source rect
@@ -1201,7 +1221,12 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
-  if (!image) return;
+  if (!image) {
+    // Skill sheets are not in the stage decode set — self-heal the request so
+    // the procedural fallback is replaced by the real sprite once it lands.
+    requestAtlasArt(assets, atlas.asset);
+    return;
+  }
   const frameCount = atlas.columns * atlas.rows;
   const frame = Math.max(0, Math.min(frameCount - 1, Math.floor(placement.frame)));
   const sourceX = (frame % atlas.columns) * cellOf(image, atlas.columns);
@@ -5159,6 +5184,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
   const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height);
+  if (!image) {
+    // A body sheet that never arrived (cold cache, timed-out wave, or the
+    // Kurokage phase-3 swap whose sheet is only in the background waves) would
+    // otherwise strand the boss as the procedural triangle for the whole fight.
+    // Self-heal the request; the fallback renders this frame, real art next.
+    requestAtlasArt(assets, bodyAtlas.asset);
+  }
 
   ctx.save();
   ctx.translate(x, y);

@@ -152,7 +152,7 @@ describe('Boss Death Scene & Dedicated Death Sprites', () => {
         },
       },
     ) as unknown as CanvasRenderingContext2D;
-    const noAssets = { get: () => undefined } as unknown as Parameters<typeof drawGame>[2];
+    const noAssets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as Parameters<typeof drawGame>[2];
     const renderStep = (gameState: ReturnType<typeof createGameState>, seconds: number) => {
       const frames = Math.ceil(seconds / (1 / 60));
       for (let i = 0; i < frames; i += 1) {
