@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { isAbyssUnlocked, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -331,8 +331,8 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
-    // Abyss Mode stays locked until every Hell Level is broken.
-    if (mode === 'abyss' && !isAbyssUnlocked(chapterStarsRef.current)) return;
+    // The Abyss is not a mode on the switch: it is Story Chapter VII, reached from
+    // the chapter grid (or the Chapter VI handoff), so its gate lives there.
     updateSave({ mode });
     audio.click('toggle');
   }, [audio, updateSave]);
@@ -347,20 +347,29 @@ export default function App() {
     audio.click('toggle');
   }, [audio]);
 
-  const handleStoryChapterClear = useCallback((difficulty: DifficultyId, chapter: number, stars: number): DifficultyId | null => {
-    const recorded = recordChapterStars(chapterStarsRef.current, difficulty, chapter, stars);
-    if (recorded.improved) {
-      chapterStarsRef.current = recorded.next;
-      setSave((current) => {
-        const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
-        if (!nextRec.improved) return current;
-        const next = { ...current, chapterStars: nextRec.next };
-        persistSave(next);
-        chapterStarsRef.current = nextRec.next;
-        return next;
-      });
-    }
-    return recorded.unlocked;
+  const handleStoryChapterClear = useCallback((
+    difficulty: DifficultyId,
+    chapter: number,
+    stars: number,
+  ): { unlocked: DifficultyId | null; abyssUnlocked: boolean } => {
+    const before = chapterStarsRef.current;
+    const recorded = recordChapterStars(before, difficulty, chapter, stars);
+    if (!recorded.improved) return { unlocked: null, abyssUnlocked: false };
+    chapterStarsRef.current = recorded.next;
+    setSave((current) => {
+      const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
+      if (!nextRec.improved) return current;
+      const next = { ...current, chapterStars: nextRec.next };
+      persistSave(next);
+      chapterStarsRef.current = nextRec.next;
+      return next;
+    });
+    return {
+      unlocked: recorded.unlocked,
+      // Finishing Chapter VI hands the hunter to that difficulty's Abyss: the clear
+      // that ends a Story run is the one worth acting on, on every tier.
+      abyssUnlocked: chapterClearOpensAbyss(before, recorded.next, difficulty),
+    };
   }, []);
 
   const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {
@@ -375,6 +384,9 @@ export default function App() {
     setScreen('menu');
   }, [audio, music, save.char]);
 
+  // Chapter VI ends a Story run on any tier by handing the hunter to that tier's
+  // Abyss. The unlock overlay's CTA teleports straight into wave 1 — going back
+  // to the menu first would make the "teleport" read as just another tile.
   const enterAbyss = useCallback(() => {
     setSave((current) => {
       const next = { ...current, mode: 'abyss' as GameMode };
@@ -382,10 +394,10 @@ export default function App() {
       return next;
     });
     setSelectedChapter(1);
-    music.setScene('menu', save.char);
-    audio.click('cta', 0.5);
-    setScreen('menu');
-  }, [audio, music, save.char]);
+    assets.prioritizeHeroVfx(save.char);
+    audio.startHunt();
+    setScreen('battle');
+  }, [assets, audio, save.char]);
 
   const updateKeybindings = useCallback((keybindings: Keybindings) => {
     updateSave({ keybindings });
@@ -569,8 +581,11 @@ export default function App() {
 
   const exit = useCallback(() => {
     audio.click('toggle', 0.2);
+    // The Abyss has no tile of its own: leaving it hands the dossier back to the
+    // Story, where Chapter VII is the one door into it.
+    if (save.mode === 'abyss') updateSave({ mode: 'story' as GameMode });
     setScreen('menu');
-  }, [audio]);
+  }, [audio, save.mode, updateSave]);
 
   const isFullSpotlight = screen === 'menu' && allArtReady;
   const isBattleFull = screen === 'battle';
@@ -663,6 +678,7 @@ export default function App() {
             onSelectDifficulty={selectDifficulty}
             onSelectChapter={setSelectedChapter}
             onStart={start}
+            onEnterAbyss={enterAbyss}
             onResetSave={reset}
           />
         ) : screen === 'credits' ? (

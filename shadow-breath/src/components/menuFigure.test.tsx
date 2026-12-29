@@ -35,6 +35,7 @@ const menu = (mode: GameMode) => plain(renderToString(
     onSelectDifficulty={() => {}}
     onSelectChapter={() => {}}
     onStart={() => {}}
+      onEnterAbyss={() => {}}
     onResetSave={() => {}}
   />,
 ));

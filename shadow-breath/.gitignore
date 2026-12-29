@@ -2,3 +2,7 @@ node_modules/
 .vite/
 *.log
 # dist/ is committed because GitHub Pages serves the static production build.
+
+# Raw generated art plates: intermediates for scripts/key-death-sprite.py, not
+# shipped assets (the keyed WebP in public/resources is the deliverable).
+art/

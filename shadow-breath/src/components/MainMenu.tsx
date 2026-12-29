@@ -3,7 +3,6 @@ import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
-  isAbyssUnlocked,
   isChapterUnlocked,
   type DifficultyId,
 } from '../game/difficulty';
@@ -11,6 +10,7 @@ import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from 
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import { BOSS_ROMAN, clampBossIndex } from '../game/bossRushTheme';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
@@ -32,6 +32,8 @@ interface MainMenuProps {
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
   onStart: (chapter?: number) => void;
+  /** Chapter VII in the Story grid: teleport into the selected tier's Abyss. */
+  onEnterAbyss: () => void;
   onResetSave: () => void;
 }
 
@@ -235,7 +237,6 @@ function AmbientParticles({ color }: { color: string }) {
   return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
 }
 
-const ROMAN_LORDS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 function pad2(value: number): string {
   return String(Math.max(1, Math.floor(value))).padStart(2, '0');
@@ -247,11 +248,7 @@ const MODE_OPTIONS: Array<[GameMode, string]> = [
   ['bossRush', 'Boss Rush'],
   ['lanternDefense', 'Lantern'],
   ['training', 'Dojo'],
-  ['abyss', 'Abyss'],
 ];
-
-/** Abyss Mode is locked until every Hell Level is broken (Hell difficulty unlocked). */
-const ABYSS_UNLOCK_HINT = 'Break every Hell Level (★★★ all 6 chapters in Easy & Normal)';
 
 export function MainMenu({
   save,
@@ -268,11 +265,10 @@ export function MainMenu({
   onSelectDifficulty,
   onSelectChapter,
   onStart,
+  onEnterAbyss,
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
-  // Abyss Mode is gated behind breaking every Hell Level.
-  const abyssLocked = !isAbyssUnlocked(save.chapterStars);
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
   // icon's unseen dot) only ever refer to this hero's own registry entry.
   // Other heroes' unseen updates stay flagged by their roster ribbons.
@@ -644,17 +640,13 @@ export function MainMenu({
     : save.mode === 'bossRush'
       ? (save.bossRushBestTime && save.bossRushBestTime > 0
         ? `Best · ${save.bossRushBestTime}s`
-        : '6 bosses')
+        : '7 bosses')
       : save.mode === 'lanternDefense'
         ? (save.lanternBestWave && save.lanternBestWave > 0
           ? `Best · Wave ${save.lanternBestWave}`
           : 'Guard the Shrine')
         : save.mode === 'training'
           ? 'Sandbox · ∞ HP'
-          : save.mode === 'abyss'
-            ? (save.abyssBestTime && save.abyssBestTime > 0
-              ? `Best · ${save.abyssBestTime}s`
-              : '7 waves · locked')
             : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
 
   const handleHeroTouchStart = (event: React.TouchEvent<HTMLElement>) => {
@@ -745,31 +737,19 @@ export function MainMenu({
         </div>
 
         <div className="spotlight-mode-pill" aria-label="Game mode">
-          {MODE_OPTIONS.map(([modeId, label]) => {
-            const locked = modeId === 'abyss' && abyssLocked;
-            return (
-              <button
-                key={modeId}
-                className={`spotlight-mode-btn${save.mode === modeId ? ' active' : ''}${locked ? ' locked' : ''}`}
-                type="button"
-                data-mode={modeId}
-                data-sfx="custom"
-                aria-pressed={save.mode === modeId}
-                aria-disabled={locked}
-                title={locked ? ABYSS_UNLOCK_HINT : undefined}
-                onClick={() => {
-                  if (locked) {
-                    audio.click('toggle', 0.5);
-                    return;
-                  }
-                  onSelectMode(modeId);
-                }}
-              >
-                {label}
-                {locked && <span className="mode-lock-icon" aria-hidden="true">⛓</span>}
-              </button>
-            );
-          })}
+          {MODE_OPTIONS.map(([modeId, label]) => (
+            <button
+              key={modeId}
+              className={`spotlight-mode-btn${save.mode === modeId ? ' active' : ''}`}
+              type="button"
+              data-mode={modeId}
+              data-sfx="custom"
+              aria-pressed={save.mode === modeId}
+              onClick={() => onSelectMode(modeId)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Mobile-only customized game-mode dropdown (pill above is desktop) */}
@@ -788,33 +768,23 @@ export function MainMenu({
           </button>
           {modeMenuOpen && (
             <div className="spotlight-mode-menu" role="listbox" aria-label="Game mode">
-              {MODE_OPTIONS.map(([modeId, label]) => {
-                const locked = modeId === 'abyss' && abyssLocked;
-                return (
-                  <button
-                    key={modeId}
-                    type="button"
-                    role="option"
-                    aria-selected={save.mode === modeId}
-                    aria-disabled={locked}
-                    className={`spotlight-mode-option${save.mode === modeId ? ' active' : ''}${locked ? ' locked' : ''}`}
-                    data-sfx="custom"
-                    title={locked ? ABYSS_UNLOCK_HINT : undefined}
-                    onClick={() => {
-                      if (locked) {
-                        audio.click('toggle', 0.5);
-                        return;
-                      }
-                      onSelectMode(modeId);
-                      setModeMenuOpen(false);
-                    }}
-                  >
-                    <span>{label}</span>
-                    {save.mode === modeId && <span aria-hidden="true">✓</span>}
-                    {locked && <span aria-hidden="true">⛓</span>}
-                  </button>
-                );
-              })}
+              {MODE_OPTIONS.map(([modeId, label]) => (
+                <button
+                  key={modeId}
+                  type="button"
+                  role="option"
+                  aria-selected={save.mode === modeId}
+                  className={`spotlight-mode-option${save.mode === modeId ? ' active' : ''}`}
+                  data-sfx="custom"
+                  onClick={() => {
+                    onSelectMode(modeId);
+                    setModeMenuOpen(false);
+                  }}
+                >
+                  <span>{label}</span>
+                  {save.mode === modeId && <span aria-hidden="true">✓</span>}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -893,6 +863,8 @@ export function MainMenu({
             onSelectDifficulty={onSelectDifficulty}
             onSelectChapter={onSelectChapter}
             onStartChapter={(ch) => onStart(ch)}
+            onEnterAbyss={onEnterAbyss}
+            abyssBestTime={save.abyssBestTime}
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : (
@@ -1113,14 +1085,12 @@ export function MainMenu({
                 : 'Select Chapter →'
               : save.mode === 'bossRush'
                 ? selectingStage
-                  ? `Begin at Boss ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
+                  ? `Begin at Boss ${BOSS_ROMAN[clampBossIndex(selectedChapter) - 1]} →`
                   : 'Choose Gauntlet →'
                 : save.mode === 'lanternDefense'
                   ? 'Defend the Lantern →'
                   : save.mode === 'training'
                     ? 'Enter Dojo →'
-                    : save.mode === 'abyss'
-                      ? (abyssLocked ? 'Abyss Locked' : 'Enter the Abyss →')
                       : selectingStage
                         ? `Enter at Wave ${pad2(selectedChapter)} →`
                         : 'Choose Arena →'}
@@ -1133,13 +1103,11 @@ export function MainMenu({
               : save.mode === 'bossRush'
                 ? selectingStage
                   ? 'Click a boss to choose the entry · Esc back · Enter start'
-                  : '6 bosses back-to-back · +45% HP healed between fights'
+                  : '6 lords, then the sovereign · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'
                     ? 'Infinite HP · Spawn enemies & bosses · Test combos'
-                    : save.mode === 'abyss'
-                      ? (abyssLocked ? ABYSS_UNLOCK_HINT : '6 minified lords as waves · then Sovereign Kurokage · +45% HP between waves')
                       : 'Endless waves · seven hunters · ← → cycle · Enter start'}
           </span>
         </div>

@@ -5,7 +5,7 @@ import { CHARACTERS, backdropForStage, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { drawCharacterPreview } from '../game/renderer';
-import type { CharacterId, GameMode, RunStats } from '../game/types';
+import type { BossFightRecord, CharacterId, GameMode, RunStats } from '../game/types';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 interface ResultsScreenProps {
@@ -390,6 +390,79 @@ function StatRow({
   );
 }
 
+/**
+ * The lord fight log: one row per lord faced, with the numbers a boss run
+ * actually raises — how long he lasted, how much of his pool the hunter took,
+ * the resulting DPS, the phase he reached and the level the hunter was when the
+ * fight ended.
+ *
+ * Collapsed by default on narrow screens, where the results page is already
+ * height-bound; the summary line still carries "felled" and the longest fight so
+ * nothing important sits behind the toggle.
+ */
+function LordFightLog({ records }: { records: BossFightRecord[] }) {
+  const [open, setOpen] = useState(() => (
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : window.matchMedia('(min-width: 900px)').matches
+  ));
+  if (records.length === 0) return null;
+  const felled = records.filter((record) => record.slain).length;
+  const longest = records.reduce(
+    (slowest, record) => (record.seconds > slowest.seconds ? record : slowest),
+    records[0],
+  );
+  return (
+    <div className={`vres-lords${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="vres-lords-head"
+        aria-expanded={open}
+        data-sfx="toggle"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>Lords Fought</span>
+        <em>
+          {felled}/{records.length} felled · longest {formatTime(longest.seconds)} ({longest.name})
+        </em>
+        <i className="vres-lords-caret" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="vres-lords-list">
+          {records.map((record) => {
+            const share = clamp01(record.damageDealt / Math.max(1, record.maxHp));
+            const dps = Math.round(record.damageDealt / Math.max(0.5, record.seconds));
+            return (
+              <li
+                key={`${record.enemyId}-${record.bossId}`}
+                className={`vres-lords-row${record.slain ? '' : ' is-standing'}`}
+              >
+                <span className="vres-lords-name">
+                  {record.name}
+                  {!record.slain && <span className="vres-lords-standing"> still standing</span>}
+                </span>
+                <span className="vres-lords-figures">
+                  <b>{formatTime(record.seconds)}</b>
+                  <span>{formatNumber(record.damageDealt)} dmg</span>
+                  <span>{formatNumber(dps)} dps</span>
+                  <span>P{record.phaseReached}/{record.totalPhases}</span>
+                  <span>Lv. {record.playerLevel}</span>
+                </span>
+                <span className="vres-lords-track" aria-hidden="true">
+                  <span
+                    className="vres-lords-fill"
+                    style={{ width: `${(share * 100).toFixed(1)}%` }}
+                  />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 interface RewardPlaceholder {
   name: string;
   amount: string;
@@ -674,6 +747,8 @@ export function ResultsScreen({
                   tone="violet"
                 />
               </div>
+
+              <LordFightLog records={stats.bossLog ?? []} />
             </section>
 
             {victory && (

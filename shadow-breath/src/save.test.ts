@@ -13,6 +13,13 @@ import { SAVE_KEY } from './game/config';
 /** Marker key that disables the one-shot record reset on first load. */
 const RECORD_RESET_KEY = 'shadowbreath-record-reset-v1';
 
+/**
+ * One-shot wipe of Boss Rush times recorded against a six-fight gauntlet. A
+ * six-fight clear is shorter than any honest seven-fight clear, so keeping the
+ * old record would leave a time nobody can beat.
+ */
+const BOSS_RUSH_RESET_KEY = 'shadowbreath-bossrush-reset-v1';
+
 // Vitest defaults to the node environment, which has no localStorage.
 // Install a minimal mock so save persistence can be tested.
 class LocalStorageMock {
@@ -122,11 +129,24 @@ describe('loadSave with migrations', () => {
   it('loads a v1 save and upgrades it to SAVE_VERSION', () => {
     const v1 = makeSave(1);
     localStorage.setItem(RECORD_RESET_KEY, '1');
+    localStorage.setItem(BOSS_RUSH_RESET_KEY, '1');
     localStorage.setItem(SAVE_KEY, JSON.stringify(v1));
     const result = loadSave();
     expect(result.version).toBe(SAVE_VERSION);
     expect(result.survivalBestWave).toBe(12);
     expect(result.bossRushBestTime).toBe(320);
+  });
+
+  it('wipes a six-fight Boss Rush record once, then keeps new ones', () => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(makeSave(1)));
+    const first = loadSave();
+    expect(first.bossRushBestTime).toBe(0);
+    // The wipe is one-shot: a time set after it survives the next load.
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...makeSave(1), bossRushBestTime: 511 }));
+    expect(loadSave().bossRushBestTime).toBe(511);
+    // Everything else in that same save is untouched by the wipe.
+    expect(first.best).toBe(1500);
+    expect(first.lanternBestWave).toBe(8);
   });
 
   it('loads a current-version save without modification', () => {

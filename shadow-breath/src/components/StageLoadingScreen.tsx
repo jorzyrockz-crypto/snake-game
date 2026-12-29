@@ -29,14 +29,25 @@ export interface StageDecodeEntry {
 /**
  * Weighted decode readiness for a stage entry: backdrop 34%, boss atlas 28%,
  * boss death sprite 8%, demon-pool & clan minion atlases share the remaining 30%.
+ *
+ * A boss with a second form carries both sheets: the renderer swaps the body atlas
+ * when that phase opens, so decoding only the sealed sheet left the Awakened Form
+ * with nothing to draw — the boss kept his shadow, his telegraphs and his health
+ * bar, and lost his body.
  */
 export function stageDecodeEntries(stage: number, mode: GameMode = 'story'): StageDecodeEntry[] {
   const definition = stageContentFor(stage);
+  const bossAtlas = BOSS_ATLASES[definition.boss];
   const entries: StageDecodeEntry[] = [
     { key: backdropForStage(stage, mode).asset, weight: 34 },
-    { key: BOSS_ATLASES[definition.boss].asset, weight: 28 },
+    { key: bossAtlas.asset, weight: 28 },
     { key: BOSS_DEATH_SPRITES[definition.boss].asset, weight: 8 },
   ];
+  // Second form (Kurokage's Awakened Form) — part of this fight, not a later
+  // stage's art, so it belongs in this entry's set.
+  if (bossAtlas.phase3) {
+    entries.push({ key: bossAtlas.phase3.asset, weight: 12 });
+  }
   const poolAssets = [...new Set(demonPoolForStage(stage).map((kind) => DEMON_ATLASES[ENEMIES[kind].atlas].asset))];
   const clan = definition.boss === 'overlord' ? undefined : BOSS_MINION_ROSTER[definition.boss];
   const minionAssets = clan

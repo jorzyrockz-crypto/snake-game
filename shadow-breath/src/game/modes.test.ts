@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ABYSS_WAVE_COUNT, BOSS_ATLASES, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
-import { emptyChapterStars, isAbyssUnlocked, recordChapterStars } from './difficulty';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import {
+  chapterClearOpensAbyss,
+  DIFFICULTY_ORDER,
+  emptyChapterStars,
+  isAbyssUnlocked,
+  isAbyssUnlockedFor,
+  isDifficultyUnlocked,
+  recordChapterStars,
+} from './difficulty';
 import {
   createGameState,
   damageEnemy,
@@ -29,11 +37,11 @@ const IDLE: InputState = { left: false, right: false, up: false, down: false };
 // summoning (they stage clone.x manually); the count-in has dedicated tests.
 
 describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
-  it('Boss Rush spawns bosses directly with zero mob adds and advances 1→6 to victory', () => {
+  it('Boss Rush spawns bosses directly with zero mob adds and runs all seven fights to victory', () => {
     const state = createGameState('vexa', 'bossRush', 'normal', false, 1);
     expect(state.mode).toBe('bossRush');
     expect(state.chapter).toBe(1);
-    expect(state.banner).toContain('Boss Rush · 1 / 6');
+    expect(state.banner).toContain('Boss Rush · 1 / 7');
 
     state.spawnIn = 0;
     updateGame(state, 0.016, IDLE);
@@ -42,22 +50,24 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(bosses.length).toBe(1);
     expect(mobs.length).toBe(0);
 
-    // Clear Boss 1 through Boss 6
-    for (let chapter = 1; chapter <= 6; chapter++) {
+    // Clear Boss I through Boss VII — the six lords, then the sovereign.
+    const faced: string[] = [];
+    for (let chapter = 1; chapter <= BOSS_RUSH_FIGHTS; chapter++) {
       expect(state.chapter).toBe(chapter);
       if (!state.bossSpawned) {
-        spawnEnemy(state, { forceBoss: true });
+        spawnEnemy(state, { forceBoss: true, forceBossId: bossForBossRush(chapter) });
       }
       state.bossIntro = null;
       state.player.hp = 50;
       const boss = state.enemies.find((e) => e.kind === 'boss')!;
       expect(boss).toBeDefined();
+      faced.push(String(boss.bossId));
       damageEnemy(state, boss, boss.hp + 9999, 1);
       // Fast-forward hitStop & boss death cinematic
       state.hitStop = 0;
       if (state.bossDeath) state.bossDeath.timer = state.bossDeath.duration + 0.1;
       updateGame(state, 0.016, IDLE);
-      if (chapter < 6) {
+      if (chapter < BOSS_RUSH_FIGHTS) {
         expect(state.over).toBe(false);
         expect(state.chapter).toBe(chapter + 1);
         expect(state.player.hp).toBeGreaterThan(50);
@@ -66,6 +76,40 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
         expect(state.victory).toBe(true);
       }
     }
+    expect(faced).toEqual([
+      'samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage',
+    ]);
+  });
+
+  it('ends the gauntlet on the sovereign, not on another lord', () => {
+    const state = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    expect(state.chapter).toBe(BOSS_RUSH_FIGHTS);
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    expect(boss.bossId).toBe('kurokage');
+    // The throne, not a wrapped chapter-1 arena.
+    expect(state.banner).toContain(`Boss Rush · ${BOSS_RUSH_FIGHTS} / ${BOSS_RUSH_FIGHTS}`);
+    expect(state.bannerSub).toContain('The Throne of the Six Seals');
+  });
+
+  it('gives the rush finale its own pool, not the gauntlet curve and not story HP', () => {
+    const rush = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    rush.spawnIn = 0;
+    updateGame(rush, 0.016, IDLE);
+    const rushBoss = rush.enemies.find((e) => e.kind === 'boss')!;
+    // His seals are HP-gated, so the curve's ~364 would skip Phase 1 entirely.
+    expect(rushBoss.maxHp).toBe(KUROKAGE_RUSH_HP);
+    // The six lords still fight on the rush curve — only the finale is authored.
+    const lordSix = createGameState('vexa', 'bossRush', 'normal', false, 6);
+    lordSix.spawnIn = 0;
+    updateGame(lordSix, 0.016, IDLE);
+    expect(lordSix.enemies.find((e) => e.kind === 'boss')!.maxHp).toBeCloseTo(333, 1);
+
+    // Abyss still fights him at his authored 3,200.
+    const abyss = createGameState('vexa', 'abyss', 'normal', false, ABYSS_WAVE_COUNT);
+    const abyssWave = spawnEnemy(abyss, { forceBoss: true, forceBossId: 'kurokage' });
+    expect(abyssWave.maxHp).toBe(3200);
   });
 
   it('Training Dojo grants infinite HP, energy/cooldown toggles, and sandbox spawners', () => {
@@ -1169,28 +1213,49 @@ describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
 });
 
 describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
-  it('is locked until every Hell Level is broken (Hell difficulty unlocked)', () => {
-    // No progress: locked.
+  it('opens per difficulty, on that tier\'s Chapter VI', () => {
+    // The Abyss is the Story's seventh step, not a sibling mode: each difficulty
+    // carries its own chain, so finishing Easy hands you to the Easy gauntlet.
+    for (const diff of DIFFICULTY_ORDER) {
+      expect(isAbyssUnlockedFor(emptyChapterStars(), diff)).toBe(false);
+    }
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
-    // A Hell unlock requires ★★★ on all 6 chapters in Easy AND Normal.
+
+    // Chapter by chapter on Easy: still locked until the sixth.
+    let stars = emptyChapterStars();
+    for (let ch = 1; ch <= 5; ch += 1) {
+      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      expect(isAbyssUnlockedFor(stars, 'easy')).toBe(false);
+    }
+    stars = recordChapterStars(stars, 'easy', 6, 1).next;
+    expect(isAbyssUnlockedFor(stars, 'easy')).toBe(true);
+    expect(isAbyssUnlocked(stars)).toBe(true); // "any tier" — what the menu tile reads
+    // …and only that tier opened.
+    expect(isAbyssUnlockedFor(stars, 'normal')).toBe(false);
+    expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
+  });
+
+  it('counts any clear on the tier, not only a three-star one', () => {
+    let stars = emptyChapterStars();
+    for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'hell', ch, 1).next;
+    expect(isAbyssUnlockedFor(stars, 'hell')).toBe(true);
+    expect(isAbyssUnlockedFor(stars, 'easy')).toBe(false);
+  });
+
+  it('keeps a tier\'s Abyss shut until that tier finishes its own campaign', () => {
+    // Three-star everything on Easy and Normal, with Hell merely *unlocked*.
     let stars = emptyChapterStars();
     for (const diff of ['easy', 'normal'] as const) {
-      for (let ch = 1; ch <= 6; ch += 1) {
-        const rec = recordChapterStars(stars, diff, ch, 3);
-        stars = rec.next;
-      }
+      for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, diff, ch, 3).next;
     }
-    expect(isAbyssUnlocked(stars)).toBe(true);
-    // One missing 3-star keeps it locked.
-    let incomplete = { ...emptyChapterStars() };
-    for (const diff of ['easy', 'normal'] as const) {
-      for (let ch = 1; ch <= 6; ch += 1) {
-        const rec = recordChapterStars(incomplete, diff, ch, 3);
-        incomplete = rec.next;
-      }
+    expect(isDifficultyUnlocked(stars, 'hell')).toBe(true);
+    expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
+    for (let ch = 1; ch <= 5; ch += 1) {
+      stars = recordChapterStars(stars, 'hell', ch, 1).next;
+      expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
     }
-    delete incomplete.normal[6];
-    expect(isAbyssUnlocked(incomplete)).toBe(false);
+    stars = recordChapterStars(stars, 'hell', 6, 1).next;
+    expect(isAbyssUnlockedFor(stars, 'hell')).toBe(true);
   });
 
   it('spawns minified lord waves (boss + escort), advances 1→7, victory on the Lord', () => {
@@ -1312,14 +1377,15 @@ describe('Kurokage: the Six-Seal Demon Lord (Abyss Stage 7)', () => {
     expect(Object.keys(skills).sort()).toEqual(
       ['calamityConvergence', 'judgmentSixSeals', 'mirageSilkSnare', 'severingIaido', 'sovereignsDecree', 'tempestEclipse', 'twinFlameEdict'].sort(),
     );
-    // Phase gating (unlock phase): S1/S5 are Phase 1 (all phases); S2/S3/S4/S6
-    // are Phase 2; S7 is Phase 3-only.
+    // Phase gating (unlock phase): S1/S3/S5 are Phase 1 (all phases); S2/S4/S6
+    // are Phase 2; S7 is Phase 3-only. S3 was promoted to Phase 1 so the opening
+    // third of his bar has a second damaging answer in it.
     expect(skills.severingIaido.phase).toBe(1);
     expect(skills.sovereignsDecree.phase).toBe(1);
+    expect(skills.tempestEclipse.phase).toBe(1);
     expect(skills.calamityConvergence.phase).toBe(3);
     expect(skills.judgmentSixSeals.phase).toBe(2);
     expect(skills.twinFlameEdict.phase).toBe(2);
-    expect(skills.tempestEclipse.phase).toBe(2);
     expect(skills.mirageSilkSnare.phase).toBe(2);
   });
 
@@ -1511,6 +1577,43 @@ describe('Kurokage: the Six-Seal Demon Lord (Abyss Stage 7)', () => {
       expect(atlas.rows).toBe(4);
       expect(atlas.cellSize).toBe(512);
       expect(atlas.file).toMatch(/^lord1_proj_/);
+    }
+  });
+});
+
+describe('the clear that hands the hunter to the Abyss', () => {
+  it('fires once per difficulty, on that difficulty\'s Chapter VI', () => {
+    let stars = emptyChapterStars();
+    for (let ch = 1; ch <= 5; ch += 1) {
+      const before = stars;
+      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(false);
+    }
+    const beforeFinal = stars;
+    stars = recordChapterStars(stars, 'easy', 6, 1).next;
+    expect(chapterClearOpensAbyss(beforeFinal, stars, 'easy')).toBe(true);
+    // Replaying it cannot re-teleport: the tier's Abyss was already open.
+    const afterFinal = recordChapterStars(stars, 'easy', 6, 3).next;
+    expect(chapterClearOpensAbyss(stars, afterFinal, 'easy')).toBe(false);
+    // …and it says nothing about the other two tiers.
+    expect(chapterClearOpensAbyss(stars, afterFinal, 'normal')).toBe(false);
+    expect(chapterClearOpensAbyss(stars, afterFinal, 'hell')).toBe(false);
+  });
+
+  it('fires on every tier independently, in whatever order they are finished', () => {
+    let stars = emptyChapterStars();
+    // Normal first: only Normal's handoff fires.
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const before = stars;
+      stars = recordChapterStars(stars, 'normal', ch, 1).next;
+      expect(chapterClearOpensAbyss(before, stars, 'normal')).toBe(ch === 6);
+      expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(false);
+    }
+    // Then Easy: its own handoff fires even though Normal already has one.
+    for (let ch = 1; ch <= 6; ch += 1) {
+      const before = stars;
+      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(ch === 6);
     }
   });
 });

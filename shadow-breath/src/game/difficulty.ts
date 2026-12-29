@@ -1,5 +1,6 @@
 import { ABYSS_WAVE_COUNT, STORY_CHAPTERS } from './config';
 import type { GameMode, RunStats } from './types';
+import { isDevUnlocked } from './devUnlocks';
 
 export type DifficultyId = 'easy' | 'normal' | 'hell';
 
@@ -135,6 +136,11 @@ export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, dif
 
 export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): boolean {
   if (difficulty === 'easy') return true;
+  // Branch-only override (`?unlock=normal` / `?unlock=hell`): the Abyss is tuned
+  // against Normal and Hell boss budgets, and reaching either honestly needs the
+  // whole Easy campaign (plus ★★★ in Easy and Normal for Hell). The real rules
+  // below are untouched — shipping means dropping those tokens from the query.
+  if (isDevUnlocked(difficulty)) return true;
   if (difficulty === 'normal') {
     return clearedCountFor(chapterStars, 'easy') >= STORY_CHAPTERS;
   }
@@ -146,12 +152,70 @@ export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, 
 }
 
 /**
- * Abyss Mode is gated behind breaking every Hell Level: the mode (and the
- * Kurokage) unlocks exactly when the Hell difficulty itself unlocks —
- * ★★★ mastery across all 6 Story chapters in Easy AND Normal.
+ * How many Story chapters have been cleared on Hell (any star count).
+ *
+ * Hell is a step, not a destination: the Abyss picks up where it ends, so this is
+ * the story's progress counter, not a mastery score.
  */
+export function hellChaptersCleared(chapterStars: ChapterStarsMap | undefined): number {
+  const bucket = chapterStars?.hell ?? {};
+  let cleared = 0;
+  for (let chapter = 1; chapter <= STORY_CHAPTERS; chapter += 1) {
+    if ((bucket[chapter] ?? 0) > 0) cleared += 1;
+  }
+  return cleared;
+}
+
+/**
+ * The Abyss is the Story's seventh step, **per difficulty**.
+ *
+ * It used to be a sibling mode gated on Hell being cleared outright, and it also
+ * had its own tile in the mode switch — two locks for one mode, sitting next to
+ * Boss Rush as if it were a fourth game type. Now there is exactly one gate and
+ * it is a chapter: each difficulty carries its own Abyss, and clearing Chapter VI
+ * on Easy hands you to the gauntlet on Easy, the same on Normal and on Hell. One
+ * chain of progress per tier, one door (Story VII), no mode to unlock separately.
+ */
+export function isAbyssUnlockedFor(
+  chapterStars: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+): boolean {
+  return clearedCountFor(chapterStars, difficulty) >= STORY_CHAPTERS;
+}
+
+/** Does *any* difficulty have its Abyss open? (Progress readout, not a gate.) */
 export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
-  return isDifficultyUnlocked(chapterStars, 'hell');
+  return DIFFICULTY_ORDER.some((difficulty) => isAbyssUnlockedFor(chapterStars, difficulty));
+}
+
+/**
+ * Whether the Abyss can be entered *now* on this difficulty: the real gate, or a
+ * development override (`?unlock=abyss`).
+ *
+ * Every surface asks this one — the Story's Chapter VII card, the Chapter VI
+ * handoff and the start point — so they can never disagree. There is no mode
+ * switch entry: the Abyss is the Story's seventh chapter, not a sibling mode.
+ */
+export function isAbyssPlayable(
+  chapterStars: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+): boolean {
+  return isAbyssUnlockedFor(chapterStars, difficulty) || isDevUnlocked('abyss');
+}
+
+/**
+ * Did this chapter clear finish a Story run and open that difficulty's Abyss?
+ *
+ * Kept pure because it is the one moment the handoff happens: the first Chapter VI
+ * clear on that difficulty, and only that one — replaying a cleared chapter must
+ * not teleport the hunter again.
+ */
+export function chapterClearOpensAbyss(
+  before: ChapterStarsMap | undefined,
+  after: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+): boolean {
+  return !isAbyssUnlockedFor(before, difficulty) && isAbyssUnlockedFor(after, difficulty);
 }
 
 export function recordChapterStars(

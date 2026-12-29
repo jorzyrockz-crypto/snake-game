@@ -7,6 +7,7 @@ import {
   BOSS_INTRO_SPECS,
   BOSS_NAMES,
   CELESTIAL_SOUL_WEAVER,
+  bossPhaseCount,
   CHARACTERS,
   bossForStage,
   demonPoolForStage,
@@ -54,13 +55,26 @@ import {
   KITSUNE_WISP_SPEED,
   ARACHNID_BOSS_SKILLS,
   ARACHNID_STORY_HP,
+  BOSS_RUSH_FIGHTS,
+  bossForBossRush,
   ARACHNID_WEB_DAMAGE,
   ARACHNID_WEB_SLOW,
   ARACHNID_WEB_SLOW_DURATION,
   ARACHNID_WAVE_SPEED,
+  BOSS_WALL_PAD,
+  bossHurtboxHalfWidth,
+  KUROKAGE_BLINK_COOLDOWN,
+  KUROKAGE_BLINK_GHOST_LIFE,
+  KUROKAGE_BLINK_LANDING,
+  KUROKAGE_BLINK_RANGE,
   KUROKAGE_BOSS_SKILLS,
   KUROKAGE_BOSS_SIZE,
+  KUROKAGE_KNOCKBACK_RESIST,
   KUROKAGE_MINI_BOSSES,
+  KUROKAGE_PHASE_THREE_DAMAGE_TAKEN,
+  KUROKAGE_PHASE_THREE_SPEED_MUL,
+  KUROKAGE_STALK_SPEED,
+  KUROKAGE_RUSH_HP,
   KUROKAGE_STORY_HP,
   KUROKAGE_SUMMON_WAVES,
   ABYSS_WAVES,
@@ -136,6 +150,7 @@ import type {
   SkillEffect,
   RunStats,
   SkillId,
+  BossFightRecord,
 } from './types';
 
 /** Seconds a hit chain stays alive before the combo counter resets. */
@@ -157,6 +172,7 @@ function freshRunStats(): RunStats {
     levelAtStart: 1,
     comboChain: 0,
     comboTimer: 0,
+    bossLog: [],
   };
 }
 
@@ -174,7 +190,9 @@ export function createGameState(
   // be clamped to 1, so the menu could pick a stage and the run ignored it.
   const entry = Math.max(1, Math.floor(initialChapter || 1));
   const startChapter =
-    mode === 'story' || mode === 'bossRush' ? Math.min(STORY_CHAPTERS, entry) : 1;
+    mode === 'story' ? Math.min(STORY_CHAPTERS, entry)
+      : mode === 'bossRush' ? Math.min(BOSS_RUSH_FIGHTS, entry)
+        : 1;
   // The arena ladder offers waves 1-6, but the run itself accepts a deeper entry
   // (capped so a typo cannot start a run at wave 10^9). That matters beyond the
   // menu: starting at wave 12 versus surviving to wave 12 is the only direct test
@@ -228,7 +246,7 @@ export function createGameState(
     dojoBossIndex: 0,
     banner:
       mode === 'bossRush'
-        ? `Boss Rush · ${startChapter} / ${STORY_CHAPTERS}`
+        ? `Boss Rush · ${startChapter} / ${BOSS_RUSH_FIGHTS}`
         : mode === 'abyss'
           ? `Abyss · Wave 1 / ${ABYSS_WAVE_COUNT}`
           : mode === 'lanternDefense'
@@ -240,7 +258,10 @@ export function createGameState(
                 : `Wave ${startWave}`,
     bannerSub:
       mode === 'bossRush'
-        ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} bosses ahead.`
+        ? (() => {
+          const ahead = BOSS_RUSH_FIGHTS - startChapter + 1;
+          return `${stageContentFor(startChapter).name} · ${ahead} boss${ahead === 1 ? '' : 'es'} ahead.`;
+        })()
         : mode === 'abyss'
           ? 'Six minified lords as waves · then Sovereign Kurokage awaits.'
           : mode === 'lanternDefense'
@@ -869,6 +890,15 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     const deathSpec = BOSS_DEATH_SPRITES[bossId];
     // One source of truth for how a boss is named in its death scene (`config`).
     const bossNames = BOSS_NAMES;
+    // Close his fight record before the death scene starts: the clock stops on the
+    // blow that landed, not on the banner that follows it.
+    const fightRecord = syncBossFightRecord(state, enemy);
+    if (fightRecord) {
+      fightRecord.seconds = Math.max(0, state.stats.clearTime - fightRecord.startedAt);
+      fightRecord.playerLevel = state.player.level;
+      fightRecord.slain = true;
+      fightRecord.damageDealt = Math.min(fightRecord.damageDealt, fightRecord.maxHp);
+    }
     // Freeze the player safely and sweep away stray minions so the boss death
     // scene plays cleanly without unfair hits or clutter.
     state.player.inv = Math.max(state.player.inv, BOSS_DEATH_DURATION + 0.6);
@@ -920,6 +950,102 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   gainXp(state, xpGain);
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+}
+
+/**
+ * The fight log: one record per lord, opened when he walks in and closed when he
+ * falls (or when the hunter does).
+ *
+ * Hero clones (Dojo PvP) and calamity echoes are bosses by `kind` but not lords by
+ * role — a clone duel is a mirror match and an echo is a repeat of a fight already
+ * in the log — so neither opens a record. Everything that reaches this function is
+ * a lord the hunter actually faced.
+ */
+function openBossFightRecord(state: GameState, enemy: EnemyStateData): void {
+  if (enemy.kind !== 'boss' || enemy.heroId || enemy.calamityEcho) return;
+  if (state.stats.bossLog.some((record) => record.enemyId === enemy.id)) return;
+  const bossId = enemy.bossId ?? bossForStage(stageForState(state));
+  state.stats.bossLog.push({
+    enemyId: enemy.id,
+    bossId,
+    name: BOSS_NAMES[bossId],
+    stage: stageForState(state),
+    maxHp: enemy.maxHp,
+    damageDealt: 0,
+    startedAt: state.stats.clearTime,
+    seconds: 0,
+    phaseReached: 1,
+    totalPhases: bossPhaseCount(bossId),
+    playerLevel: state.player.level,
+    slain: false,
+  });
+}
+
+/** The open or closed fight record for this lord, if he is a lord we log. */
+export function bossFightRecordFor(state: GameState, enemy: EnemyStateData): BossFightRecord | undefined {
+  for (let index = state.stats.bossLog.length - 1; index >= 0; index -= 1) {
+    if (state.stats.bossLog[index].enemyId === enemy.id) return state.stats.bossLog[index];
+  }
+  return undefined;
+}
+
+/** Highest phase he has shown so far (the sovereign's Awakened Form counts). */
+export function bossPhaseReached(enemy: EnemyStateData): number {
+  if (isKurokageBoss(enemy)) return kurokagePhase(enemy);
+  return enemy.bossPhase ?? 1;
+}
+
+/**
+ * Refresh the open record from the live enemy: wave scaling trims `maxHp` after the
+ * spawn (see `spawnAbyssWave`), so the pool is read from the lord rather than
+ * captured once at the door.
+ */
+function syncBossFightRecord(state: GameState, enemy: EnemyStateData): BossFightRecord | undefined {
+  const record = bossFightRecordFor(state, enemy);
+  if (!record) return undefined;
+  record.maxHp = enemy.maxHp;
+  record.phaseReached = Math.max(record.phaseReached, bossPhaseReached(enemy));
+  return record;
+}
+
+/** Seconds the hunter has been fighting this lord (live, for the fight HUD). */
+export function bossFightSeconds(state: GameState, enemy: EnemyStateData): number {
+  const record = bossFightRecordFor(state, enemy);
+  if (!record) return 0;
+  return Math.max(0, state.stats.clearTime - record.startedAt);
+}
+
+/**
+ * Half-width (px) of an enemy's hittable body.
+ *
+ * Every lord is drawn from one square sheet cell scaled to 310–400px, so his body
+ * on screen is hundreds of pixels wide while his `x` is a single point. Melee hit
+ * tests measured from that point alone left a dead zone *inside* a big lord: the
+ * hunter stood in Kurokage's cloak and hit nothing. Widening melee reach by this
+ * half-width makes the blade connect wherever the sprites overlap.
+ *
+ * Hero clones (dojo PvP) are hunter-sized and are drawn from the hero sheets, so
+ * they keep the point-style body; minions and demons have no boss sheet at all.
+ */
+export function enemyHurtboxHalfWidth(enemy: EnemyStateData): number {
+  if (enemy.kind !== 'boss' || enemy.heroId) return 0;
+  return bossHurtboxHalfWidth(enemy.bossId, enemy.renderScale ?? 1);
+}
+
+/**
+ * Distance from a point (a skill origin, a projectile, the hunter) to the nearest
+ * edge of a target's drawn body, in the px units the skill radii already use.
+ *
+ * Skill hit tests measure to `enemy.x`, which is his centre — so every radius that
+ * was fine against a demon is short by half a lord's body against a 400px one, and
+ * a skill could pass visibly through the outer third of his cloak. Subtracting the
+ * body half-width here is what makes skills agree with basics about where he is.
+ * The lane axis uses the arena's 85px-per-lane scale.
+ */
+export function bodyGapFrom(enemy: EnemyStateData, x: number, lane?: number, laneScale = 85): number {
+  const edge = Math.max(0, Math.abs(enemy.x - x) - enemyHurtboxHalfWidth(enemy));
+  if (lane === undefined) return edge;
+  return Math.hypot(edge, (enemy.lane - lane) * laneScale);
 }
 
 export function damageEnemy(
@@ -1027,19 +1153,50 @@ export function damageEnemy(
       floatText(state, enemy.x, groundY(enemy.lane) - 155, 'Guarded!', '#fb923c');
     }
   }
+  // Kurokage's Awakened Form: the ō-yoroi hardens as the seventh seal breaks, so a
+  // tenth of every hit is shrugged off. The exhausted kneel after Calamity
+  // Convergence is exempt — that 1.2s is the only window the phase hands out, and
+  // taxing it would undercut the one thing the fight asks the hunter to learn.
+  if (isKurokageBoss(enemy) && kurokagePhase(enemy) === 3 && (enemy.exhaustTimer ?? 0) <= 0) {
+    finalAmount *= KUROKAGE_PHASE_THREE_DAMAGE_TAKEN;
+  }
   const duelHpBefore = enemy.hp;
   enemy.hp -= finalAmount;
   if (enemy.heroId && state.dojoDuelDealt !== undefined && !state.dojoDuelResult) {
     state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
   }
+  // Fight-log attribution: only health actually removed counts, so the killing
+  // blow's overkill never inflates the lord's recorded damage.
+  const fightLog = bossFightRecordFor(state, enemy);
+  if (fightLog) {
+    fightLog.damageDealt += Math.min(Math.max(0, finalAmount), Math.max(0, duelHpBefore));
+  }
   enemy.flash = 0.13;
-  enemy.x += direction * knockback;
+  // Knockback. Bosses are drawn huge and their `x` is their centre, so an
+  // unclamped shove walked a 400px lord into the wall and left him a few pixels
+  // outside the hunter's reach — unhittable while standing on top of him. Bosses
+  // are clamped to the same wall band the hunter is (`BOSS_WALL_PAD`), and the
+  // sovereign shrugs off 80% of it, with full super-armour while casting in his
+  // Awakened Form: a katana does not reposition the Supreme Demon Commander.
+  let push = knockback;
+  if (enemy.kind === 'boss') {
+    if (isKurokageBoss(enemy)) {
+      const superArmor = kurokagePhase(enemy) === 3 && Boolean(enemy.bossAttack);
+      push = superArmor ? 0 : knockback * (1 - KUROKAGE_KNOCKBACK_RESIST);
+    }
+    enemy.x = clamp(enemy.x + direction * push, BOSS_WALL_PAD, GAME_WIDTH - BOSS_WALL_PAD);
+  } else {
+    enemy.x += direction * push;
+  }
   if (gainEnergy) addEnergy(state, 9);
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy); }
+  else {
+    checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy);
+    syncBossFightRecord(state, enemy);
+  }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -1280,7 +1437,8 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
     const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
-    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx <= -24 - body || dx >= range + body || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
     const wasMaxStatic = staticStackCount(enemy) >= STATIC_CAP;
     damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
     hitAny = true;
@@ -1333,7 +1491,8 @@ function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
-    if (dx <= -24 || dx >= range || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx <= -24 - body || dx >= range + body || Math.abs(enemy.lane - player.lane) >= laneWindow) return;
     damageEnemy(state, enemy, damage, player.facing, true, echo ? 20 : kind === 'heavy' ? 14 : 9);
     hitAny = true;
     if (!enemy.dead && echo) {
@@ -1422,7 +1581,8 @@ function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
-    if (dx >= -35 && dx <= reach && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
+    const body = enemyHurtboxHalfWidth(enemy);
+    if (dx >= -35 - body && dx <= reach + body && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
       damageEnemy(state, enemy, dmg, player.facing, isHeavy);
       hits += 1;
     }
@@ -1482,8 +1642,9 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
+    const body = enemyHurtboxHalfWidth(enemy);
     const laneWindow = kind === 'heavy' ? 0.82 : 0.68;
-    if (dx > -24 && dx < range && Math.abs(enemy.lane - player.lane) < laneWindow) {
+    if (dx > -24 - body && dx < range + body && Math.abs(enemy.lane - player.lane) < laneWindow) {
       const wasBurning = enemy.burn > 0;
       damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
       if (state.char === 'yuki') enemy.slow = Math.max(enemy.slow, kind === 'heavy' ? 4 : 2.8);
@@ -1552,7 +1713,7 @@ function lumiUltimateHit(state: GameState): void {
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    if (Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85) > CELESTIAL_SOUL_WEAVER.radius) return;
+    if (bodyGapFrom(enemy, originX, originLane) > CELESTIAL_SOUL_WEAVER.radius) return;
     const direction = Math.sign(enemy.x - originX) || player.facing;
     const stacks = spiritThreadStacks(enemy);
     const finisher = Math.round(CELESTIAL_SOUL_WEAVER.burstDamage * (1 + SPIRIT_THREAD.weaverBonusPerStack * stacks));
@@ -1611,7 +1772,7 @@ function theoUltimateHit(state: GameState): void {
   const originLane = effect?.lane ?? player.lane;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85);
+    const distance = bodyGapFrom(enemy, originX, originLane);
     if (distance > GOLEM_AWAKENING.radius) return;
     const direction = Math.sign(enemy.x - originX) || player.facing;
     damageEnemy(state, enemy, GOLEM_AWAKENING.damage, direction, false, 34);
@@ -1653,7 +1814,7 @@ export function ultimateHit(state: GameState): void {
   const radius = isYuki ? GLACIAL_NOVA.radius : SOLAR_INFERNO.radius;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+    const distance = bodyGapFrom(enemy, player.x, player.lane);
     if (distance < radius) {
       const direction = isRen ? Math.sign(enemy.x - player.x) || player.facing : player.facing;
       damageEnemy(
@@ -1731,7 +1892,7 @@ function addSkillEffect(
 /** Spirit Lattice targeting: the closest living demon to Lumi, any direction. */
 export function spiritLatticePrimary(state: GameState): EnemyStateData | undefined {
   const player = state.player;
-  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
   return state.enemies
     .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
     .sort((a, b) => dist(a) - dist(b))[0];
@@ -1746,7 +1907,7 @@ export function spiritLatticePrimary(state: GameState): EnemyStateData | undefin
  */
 export function spiritLatticePack(state: GameState): EnemyStateData[] {
   const player = state.player;
-  const dist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 85);
+  const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
   return state.enemies
     .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
     .sort((a, b) => dist(a) - dist(b))
@@ -1904,7 +2065,9 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const farX = Math.max(startX, player.x);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (enemy.x < nearX - 12 || enemy.x > farX + 12 || Math.abs(enemy.lane - startLane) >= 0.62) return;
+      const body = enemyHurtboxHalfWidth(enemy);
+      if (enemy.x < nearX - 12 - body || enemy.x > farX + 12 + body
+        || Math.abs(enemy.lane - startLane) >= 0.62) return;
       damageEnemy(state, enemy, VEXA_SKILLS.shadowBlink.damage, startFacing, false, 6);
       if (!enemy.dead) applyHex(state, enemy);
     });
@@ -1942,7 +2105,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'blossomSnare', centerX, centerLane, player.facing, 1.15, 0, true);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (Math.hypot(enemy.x - centerX, (enemy.lane - centerLane) * 85) <= 180) {
+      if (bodyGapFrom(enemy, centerX, centerLane) <= 180) {
         if (enemy.kind !== 'boss') {
           enemy.x += (centerX - enemy.x) * 0.45;
           enemy.lane = Math.round((enemy.lane + centerLane) / 2);
@@ -1962,7 +2125,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
       const dx = (enemy.x - player.x) * player.facing;
-      if (dx >= -40 && dx <= 490) {
+      const body = enemyHurtboxHalfWidth(enemy);
+      if (dx >= -40 - body && dx <= 490 + body) {
         damageEnemy(state, enemy, dmg, player.facing, true);
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#fde68a', 8, 130);
       }
@@ -1983,7 +2147,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'dreamstepBloom', originX, originLane, player.facing, 0.9, 0, true);
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
-      if (Math.hypot(enemy.x - originX, (enemy.lane - originLane) * 85) <= 155) {
+      if (bodyGapFrom(enemy, originX, originLane) <= 155) {
         damageEnemy(state, enemy, dmg, Math.sign(enemy.x - originX) || player.facing, true);
       }
     });
@@ -2129,7 +2293,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -60 - body && dx < 82 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           const hadStatic = staticStackCount(enemy) > 0;
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, ZEKO_SKILLS.voltDash.damage, effect.facing, false, 12);
@@ -2179,7 +2344,8 @@ function updateSkills(state: GameState, dt: number): void {
             if (enemy.dead) return;
             // Lane-bound on purpose: the storm lands in his lane, the same band
             // the renderer draws. The old 165px circle quietly reached ±1.9 lanes.
-            if (Math.abs(enemy.lane - effect.lane) <= 0.5 && Math.abs(enemy.x - effect.x) <= 165) {
+            if (Math.abs(enemy.lane - effect.lane) <= 0.5
+              && Math.abs(enemy.x - effect.x) <= 165 + enemyHurtboxHalfWidth(enemy)) {
               const direction = Math.sign(enemy.x - effect.x) || effect.facing;
               damageEnemy(state, enemy, ZEKO_SKILLS.stormbellSpin.damage, direction, false, 18);
               if (!effect.momentumGranted) {
@@ -2219,7 +2385,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || spent || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -HEX_BOLT.contactBehind || dx >= HEX_BOLT.contactAhead
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -HEX_BOLT.contactBehind - body || dx >= HEX_BOLT.contactAhead + body
           || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
@@ -2254,7 +2421,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -56 || dx >= 76 || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -56 - body || dx >= 76 + body || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
         // Each blade that bites feeds Grimm's Auto-Sync gauge.
@@ -2287,7 +2455,8 @@ function updateSkills(state: GameState, dt: number): void {
       const frame = Math.min(15, Math.floor(effect.time * SPIRIT_FIST_BARRAGE.fps));
       const inCone = (enemy: EnemyStateData, range: number): boolean => {
         const dx = (enemy.x - player.x) * effect.facing;
-        return dx >= -SPIRIT_FIST_BARRAGE.backReach && dx <= range
+        const body = enemyHurtboxHalfWidth(enemy);
+        return dx >= -SPIRIT_FIST_BARRAGE.backReach - body && dx <= range + body
           && Math.abs(enemy.lane - effect.lane) < SPIRIT_FIST_BARRAGE.laneTolerance;
       };
       for (let beat = effect.pulse + 1; beat <= frame; beat += 1) {
@@ -2347,7 +2516,7 @@ function updateSkills(state: GameState, dt: number): void {
           // Frame 11: the fissured earth vents one last jade-lightning tick.
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+            const distance = bodyGapFrom(enemy, effect.x, effect.lane);
             if (distance > GOLEM_AWAKENING.radius) return;
             const direction = Math.sign(enemy.x - effect.x) || effect.facing;
             damageEnemy(state, enemy, GOLEM_AWAKENING.quakeTickDamage, direction, false, 4);
@@ -2416,7 +2585,8 @@ function updateSkills(state: GameState, dt: number): void {
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx < -SEISMIC_COUNTER.backReach || dx > SEISMIC_COUNTER.forwardReach) return;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx < -SEISMIC_COUNTER.backReach - body || dx > SEISMIC_COUNTER.forwardReach + body) return;
           if (Math.abs(enemy.lane - effect.lane) >= SEISMIC_COUNTER.laneTolerance) return;
           damageEnemy(state, enemy, THEO_SKILLS.seismicCounter.damage, effect.facing, false, 30);
           if (!enemy.dead) {
@@ -2434,7 +2604,8 @@ function updateSkills(state: GameState, dt: number): void {
         state.enemies.forEach((enemy) => {
           if (enemy.dead || effect.hit) return;
           const dx = (enemy.x - effect.x) * effect.facing;
-          if (dx > -46 && dx < 56 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx > -46 - body && dx < 56 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
             effect.hit = true;
             damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
             if (!enemy.dead) {
@@ -2538,7 +2709,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -52 && dx < 72 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -52 - body && dx < 72 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing);
           if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 4.5);
@@ -2561,7 +2733,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead || effect.hits.includes(enemy.id)) return;
-          if (Math.abs(enemy.x - effect.x) < 62 && Math.abs(enemy.lane - effect.lane) < 0.58) {
+          if (Math.abs(enemy.x - effect.x) < 62 + enemyHurtboxHalfWidth(enemy) && Math.abs(enemy.lane - effect.lane) < 0.58) {
             effect.hits.push(enemy.id);
             damageEnemy(state, enemy, YUKI_SKILLS.glacialSpire.damage, effect.facing);
             if (!enemy.dead) {
@@ -2598,7 +2770,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.pulse = 0.55;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          const distance = Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+          const distance = bodyGapFrom(enemy, player.x, player.lane);
           if (distance < 155) {
             damageEnemy(state, enemy, YUKI_SKILLS.blizzardTempest.damage, Math.sign(enemy.x - player.x) || 1, false);
             if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 1.8);
@@ -2611,7 +2783,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx > -60 && dx < 82 && Math.abs(enemy.lane - effect.lane) < 0.62) {
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -60 - body && dx < 82 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
           damageEnemy(state, enemy, SKILL_DEFINITIONS.blazingLunge.damage, effect.facing, false, 14);
           if (!enemy.dead) applyIgnite(enemy, 4.5, 1, true);
@@ -2645,7 +2818,7 @@ function updateSkills(state: GameState, dt: number): void {
         effect.hit = true;
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          const distance = Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+          const distance = bodyGapFrom(enemy, effect.x, effect.lane);
           if (distance < 185) {
             const direction = Math.sign(enemy.x - effect.x) || effect.facing;
             damageEnemy(state, enemy, SKILL_DEFINITIONS.flameWheel.damage, direction, false, 28);
@@ -2661,7 +2834,7 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.3;
           state.enemies.forEach((enemy) => {
             if (enemy.dead) return;
-            if (Math.abs(enemy.x - effect.x) < 115 && Math.abs(enemy.lane - effect.lane) < 0.75) {
+            if (Math.abs(enemy.x - effect.x) < 115 + enemyHurtboxHalfWidth(enemy) && Math.abs(enemy.lane - effect.lane) < 0.75) {
               damageEnemy(state, enemy, 6, Math.sign(enemy.x - effect.x) || 1, false, 5);
               if (!enemy.dead) applyIgnite(enemy, 2.5);
               burst(state, effect.x, groundY(effect.lane) - 8, '#ff7a32', 7, 90);
@@ -2698,7 +2871,8 @@ function updateSkills(state: GameState, dt: number): void {
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.length >= maxHits || effect.hits.includes(enemy.id)) return;
         const dx = (enemy.x - effect.x) * effect.facing;
-        if (dx <= -SPIRIT_ARROW.contactBehind || dx >= SPIRIT_ARROW.contactAhead
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx <= -SPIRIT_ARROW.contactBehind - body || dx >= SPIRIT_ARROW.contactAhead + body
           || Math.abs(enemy.lane - effect.lane) >= laneWindow) return;
         effect.hits.push(enemy.id);
         damageEnemy(state, enemy, effect.damage ?? SPIRIT_ARROW.damage, effect.facing, false, effect.knockback ?? 9);
@@ -2725,7 +2899,7 @@ function updateSkills(state: GameState, dt: number): void {
       const local = effect.time - effect.delay;
       const fps = SPIRIT_BLOOM_BARRAGE.fps;
       const inBloomZone = (enemy: EnemyStateData) => !enemy.dead
-        && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 62) < 175;
+        && bodyGapFrom(enemy, effect.x, effect.lane, 62) < 175;
       if (effect.hostile) {
         // Clone-cast barrage (Dojo PvP prep): same frame beats, aimed at the player.
         const playerInZone = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 62) < 175;
@@ -2923,7 +3097,7 @@ function updateSkills(state: GameState, dt: number): void {
         }
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
-          if (Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) >= FAERIE_WARD.burstRadius) return;
+          if (bodyGapFrom(enemy, effect.x, effect.lane) >= FAERIE_WARD.burstRadius) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
           // Payoff hit: the burst harvests the demon's flowers for +5 each.
           const harvested = consumeSpiritThreads(enemy);
@@ -3066,7 +3240,7 @@ function detonateDecoy(state: GameState, decoy: DecoyState): void {
   }
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    const distance = Math.hypot(enemy.x - decoy.x, (enemy.lane - decoy.lane) * 85);
+    const distance = bodyGapFrom(enemy, decoy.x, decoy.lane);
     if (distance > decoy.radius) return;
     const direction = Math.sign(enemy.x - decoy.x) || decoy.facing;
     damageEnemy(state, enemy, decoy.damage, direction, false, 14);
@@ -3130,7 +3304,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
       player.critBonusTimer = Math.max(player.critBonusTimer, ECLIPSE_HOWL.critBuffDuration);
       state.enemies.forEach((enemy) => {
         if (enemy.dead || !hasHex(enemy)) return;
-        if (Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) > ECLIPSE_HOWL.radius) return;
+        if (bodyGapFrom(enemy, player.x, player.lane) > ECLIPSE_HOWL.radius) return;
         const stacks = consumeHexStacks(state, enemy);
         damageEnemy(state, enemy, Math.round(CHARACTERS[state.char].damage * ECLIPSE_HOWL.hexDetonationPct * stacks),
           Math.sign(enemy.x - player.x) || player.facing, false, 6);
@@ -3287,6 +3461,14 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
 
 export function finishRun(state: GameState, victory: boolean): void {
   if (state.over) return;
+  // A lord still standing when the hunter falls is part of the story of the run:
+  // log him as "standing" with the seconds the fight lasted, so a Game Over still
+  // shows who stopped the run and how close it was.
+  for (const record of state.stats.bossLog) {
+    if (record.slain || record.seconds > 0) continue;
+    record.seconds = Math.max(0, state.stats.clearTime - record.startedAt);
+    record.playerLevel = state.player.level;
+  }
   state.over = true;
   state.player.queuedSkill = null;
   state.player.queuedUlt = false;
@@ -4678,12 +4860,22 @@ function updateDemonGodBoss(state: GameState, enemy: EnemyStateData, dt: number)
 // Phase 3 awakens the demon-horn, wing-halo, dual-blade form after a 2.5s
 // invincible shatter transition. Seven skills (S1–S7) span the phases; P2
 // summons Imperial Seal-Guard minions, P3 is a pure duel.
-// Phase 1 kit: disciplined iaido (S1) + counter barrier (S5) — clean telegraphs.
-const KUROKAGE_PHASE_ONE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'sovereignsDecree'];
+// Phase 1 kit: disciplined iaido (S1) + the eclipse storm (S3) + counter barrier
+// (S5). The storm was phase 2 only; with one damaging attack in the opening third
+// the sovereign could not answer a player at all until two thirds of his bar were
+// gone.
+const KUROKAGE_PHASE_ONE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'tempestEclipse', 'sovereignsDecree'];
 // Phase 2 kit: adds the dual-boss echoes (S2–S4) and S6 judgment.
 const KUROKAGE_PHASE_TWO_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals'];
 // Phase 3 kit: full arsenal + exclusive S7 calamity convergence.
 const KUROKAGE_PHASE_THREE_POOL: KurokageBossAttackKind[] = ['severingIaido', 'twinFlameEdict', 'tempestEclipse', 'mirageSilkSnare', 'sovereignsDecree', 'judgmentSixSeals', 'calamityConvergence'];
+
+/** The kit a phase can draw from — exported so the balance can be asserted. */
+export function kurokageSkillPoolFor(phase: 1 | 2 | 3): readonly KurokageBossAttackKind[] {
+  return phase === 1 ? KUROKAGE_PHASE_ONE_POOL
+    : phase === 2 ? KUROKAGE_PHASE_TWO_POOL
+      : KUROKAGE_PHASE_THREE_POOL;
+}
 
 /** HP threshold (as a fraction of maxHp) at which Kurokage enters Phase 2. */
 const KUROKAGE_PHASE_TWO_THRESHOLD = 0.66;
@@ -4692,7 +4884,7 @@ const KUROKAGE_PHASE_THREE_THRESHOLD = 0.30;
 /** Duration of the Phase 3 shatter transition (Kurokage is invincible). */
 const KUROKAGE_SHATTER_DURATION = 2.5;
 /** Duration of the exhausted-knee punish window after Calamity Convergence. */
-const KUROKAGE_EXHAUST_DURATION = 2.5;
+export const KUROKAGE_EXHAUST_DURATION = 1.2;
 /** Maximum active Calamity Echoes before a new summon wave is suppressed. */
 const KUROKAGE_ECHO_CAP = 2;
 /** Track which summon waves have already fired (persisted on the enemy). */
@@ -4748,17 +4940,17 @@ function checkKurokagePhase(state: GameState, enemy: EnemyStateData): void {
 
 function nextKurokageKind(enemy: EnemyStateData, distance: number): KurokageBossAttackKind {
   const phase = kurokagePhase(enemy);
-  const pool = phase === 1 ? KUROKAGE_PHASE_ONE_POOL
-    : phase === 2 ? KUROKAGE_PHASE_TWO_POOL
-    : KUROKAGE_PHASE_THREE_POOL;
-  // Phase 1: range bands — close = iaido blink-strike, far = decree barrier.
+  // Phase 1: range bands — close is the iaido, distance is the storm or the
+  // counter barrier. The barrier is what makes a *distant* sovereign dangerous,
+  // so adding the storm to this pool must not quietly retire it.
   if (phase === 1) {
-    const band = distance < 320 ? 0 : 1;
-    let kind = pool[band];
-    if (kind === enemy.bossLastKind) kind = pool[(band + 1) % pool.length];
-    return kind;
+    const order: KurokageBossAttackKind[] = distance < 320
+      ? ['severingIaido', 'tempestEclipse']
+      : ['tempestEclipse', 'sovereignsDecree', 'severingIaido'];
+    return order.find((kind) => kind !== enemy.bossLastKind) ?? order[0];
   }
   // Phases 2–3: rotation with anti-repeat.
+  const pool = kurokageSkillPoolFor(phase);
   let kind = pool[(enemy.bossAttackIndex ?? 0) % pool.length];
   if (kind === enemy.bossLastKind) kind = pool[((enemy.bossAttackIndex ?? 0) + 1) % pool.length];
   return kind;
@@ -4873,6 +5065,27 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
   attack.time += dt;
   const active = attack.time - attack.windup;
   const def = KUROKAGE_BOSS_SKILLS[attack.kind as KurokageBossAttackKind];
+
+  // ---- Stalk: he does not plant his feet to wind up ----
+  // Measured before this pass, the sovereign was in motion in 13% of frames —
+  // every windup, active window and recovery left him standing in place, and he
+  // read as a statue that happened to be damaging. The six lords below him sit at
+  // 37–56%. Close-range edicts now carry a half-speed stalk through the windup,
+  // so the gap closes while the telegraph is up and the slash lands where he is.
+  // Arena-wide casts (Judgment, Calamity, the Decree barrier) keep him planted:
+  // there the telegraph is the arena, not his body.
+  if (
+    active < 0
+    && attack.kind !== 'judgmentSixSeals'
+    && attack.kind !== 'calamityConvergence'
+    && attack.kind !== 'sovereignsDecree'
+  ) {
+    const stalkDx = state.player.x - enemy.x;
+    if (Math.abs(stalkDx) > 150) {
+      enemy.x = clamp(enemy.x + Math.sign(stalkDx) * enemy.speed * 0.55 * dt, 60, GAME_WIDTH - 60);
+    }
+    enemy.lane += clamp(state.player.lane - enemy.lane, -dt * 1.6, dt * 1.6);
+  }
 
   // ---- S2: Twin-Flame Edict (Oni + Asura) ----
   // Two flame orbs lance toward the player's lane and an adjacent lane.
@@ -5168,18 +5381,74 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
     if (enemy.decreeTimer <= 0) enemy.decreeActive = false;
   }
 
-  // Attack finishes: return to recover, set cooldown.
+  // Attack finishes: return to recover, set cooldown. The gap is deliberately
+  // not zero: it is the window where he *walks*, and a sovereign who is always
+  // mid-cast reads as a statue even when every cast is fast. 0.28 + 0.45 leaves
+  // ~0.7s of visible movement (≈90px at his stride) between blows while still
+  // beating the old 0.4 + 0.5, which measured at one attack every 3.75s.
   if (attack.time >= attack.duration) {
     enemy.bossAttack = undefined;
     enemy.state = 'recover';
-    enemy.timer = 0.7;
-    enemy.attackCd = 0.9;
+    enemy.timer = 0.28;
+    enemy.attackCd = 0.45;
     // Clear S5 barrier if the attack ended.
     if (attack.kind === 'sovereignsDecree') {
       enemy.decreeActive = false;
       enemy.decreeTimer = 0;
     }
   }
+}
+
+/**
+ * Phase-3 blink-step: a shadow warp that closes the gap and leaves an afterimage.
+ *
+ * He lands `KUROKAGE_BLINK_LANDING` px from the hunter, on the side he came from, so
+ * the warp is always into threat range (a 400px lord's body plus the hunter's reach
+ * is ~245px) and never through the hunter to the other side of the arena. The lane
+ * snaps to the hunter's, because a blink that lands in the wrong lane is a dodge
+ * rather than a threat.
+ */
+function blinkKurokageStep(state: GameState, enemy: EnemyStateData): void {
+  const player = state.player;
+  const approach = player.x >= enemy.x ? 1 : -1;
+  const walled = (x: number) => clamp(x, BOSS_WALL_PAD, GAME_WIDTH - BOSS_WALL_PAD);
+  let landing = walled(player.x + approach * KUROKAGE_BLINK_LANDING);
+  // A hunter pinned against the wall would otherwise pull the landing spot out of
+  // the arena, and clamping it would drop him on top of (or behind) them. Come in
+  // from the other side instead: the warp always lands at threat range.
+  if (Math.abs(landing - player.x) < KUROKAGE_BLINK_LANDING * 0.5) {
+    landing = walled(player.x - approach * KUROKAGE_BLINK_LANDING);
+  }
+  const ghosts = state.blinkGhosts ?? (state.blinkGhosts = []);
+  ghosts.push({
+    x: enemy.x,
+    lane: enemy.lane,
+    facing: approach,
+    life: KUROKAGE_BLINK_GHOST_LIFE,
+    maxLife: KUROKAGE_BLINK_GHOST_LIFE,
+  });
+  burst(state, enemy.x, groundY(enemy.lane) - 60, '#fbbf24', 12, 150);
+  enemy.x = landing;
+  enemy.lane = player.lane;
+  enemy.blinkStepCd = KUROKAGE_BLINK_COOLDOWN;
+  state.shake = Math.max(state.shake, 7);
+  burst(state, landing, groundY(enemy.lane) - 60, '#f43f5e', 16, 170);
+}
+
+/** Age out Kurokage's blink afterimages. Runs every frame, even through hit-stop. */
+export function updateBlinkGhosts(state: GameState, dt: number): void {
+  const ghosts = state.blinkGhosts;
+  if (!ghosts || ghosts.length === 0) return;
+  let write = 0;
+  for (let i = 0; i < ghosts.length; i += 1) {
+    const ghost = ghosts[i];
+    ghost.life -= dt;
+    if (ghost.life > 0) {
+      ghosts[write] = ghost;
+      write += 1;
+    }
+  }
+  ghosts.length = write;
 }
 
 function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number): void {
@@ -5208,6 +5477,24 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   if (enemy.bossAttack) {
     updateKurokageAttack(state, enemy, enemy.bossAttack, dt);
     return;
+  }
+
+  // ---- Phase 3 gap closer ----
+  // Phases 1–2 keep the regal 124px/s stalk: he closes at his own pace and a good
+  // kite is a real answer. At <30% HP the Awakened Form stops conceding the arena —
+  // the moment the hunter opens more than KUROKAGE_BLINK_RANGE px between attacks he
+  // warps in. This is the difference between "harder" and "unbeatable by running".
+  if (kurokagePhase(enemy) === 3) {
+    // The Awakened Form does not stalk: faster stride on top of the warp, so the
+    // gap the hunter opens between blinks closes on foot too. Synced from the
+    // phase rather than set once at the transition so a phase forced by a test (or
+    // a save restored mid-fight) reads the same as an earned one.
+    enemy.speed = Math.round(KUROKAGE_STALK_SPEED * KUROKAGE_PHASE_THREE_SPEED_MUL);
+    enemy.blinkStepCd = Math.max(0, (enemy.blinkStepCd ?? 0) - dt);
+    if (enemy.blinkStepCd <= 0 && Math.abs(state.player.x - enemy.x) > KUROKAGE_BLINK_RANGE) {
+      blinkKurokageStep(state, enemy);
+      return; // the warp is this beat's move; he acts on the next frame
+    }
   }
 
   // Calamity Echo summon waves: HP-triggered, fire once per wave, suppressed
@@ -5252,7 +5539,7 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   if (distance > 175 || needsClose) {
     enemy.state = 'chase';
     enemy.x = clamp(enemy.x + Math.sign(dx) * enemy.speed * dt, 60, GAME_WIDTH - 60);
-    enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
+    enemy.lane += clamp(laneDifference, -dt * 2.8, dt * 2.8);
     if (enemy.attackCd <= 0 && !needsClose) {
       startKurokageBossAttack(state, enemy);
     }
@@ -6822,8 +7109,12 @@ export function spawnEnemy(
     enemy.decreeTimer = 0;
     enemy.exhaustTimer = 0;
     enemy.kurokageWaveFlags = new Set();
-    enemy.speed = 60; // measured, relentless sovereign pressure
-    const hp = Math.round(KUROKAGE_STORY_HP * survivalBossScale);
+    enemy.speed = KUROKAGE_STALK_SPEED; // regal stalk: half the hunter's pace
+    // Boss Rush is a speedrun chain: its lords fight at `ENEMIES.boss.hp` scaled
+    // by the fight index, not at story HP (which would drop a 3,200 HP wall at the
+    // end of a ~1.5k HP gauntlet). His seals are HP-gated, though, so the curve's
+    // ~364 would end Phase 1 before it lands — the rush gives him his own pool.
+    const hp = Math.round((state.mode === 'bossRush' ? KUROKAGE_RUSH_HP : KUROKAGE_STORY_HP) * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;
   }
@@ -6857,9 +7148,9 @@ export function spawnEnemy(
       : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
       : bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE
       : ENEMIES.boss.size;
-    // Kurokage is the Abyss Mode finale — give it its own intro copy
-    // rather than the wrapped story-stage content.
-    const isKurokage = state.mode === 'abyss' && bossId === 'kurokage';
+    // Kurokage closes both ladders that reach him — Abyss wave 7 and Boss Rush
+    // fight VII — so his omen copy follows the boss, not the mode.
+    const isKurokage = bossId === 'kurokage';
     const introTitle = isKurokage ? KUROKAGE_TITLE.toUpperCase() : (content.bossTitle ?? 'DEMON BOSS').toUpperCase();
     const introThreat = isKurokage ? KUROKAGE_THREAT : (content.bossThreat ?? 'Stand ready.');
     // Stage the boss cleanly on the center-right arena sigil facing the hunter
@@ -6891,7 +7182,11 @@ export function spawnEnemy(
       bossId,
       title: introTitle,
       threat: introThreat,
-      label: state.mode === 'story' ? `CHAPTER ${stage} · BOSS` : `WAVE ${stage} · BOSS`,
+      label: state.mode === 'story'
+        ? `CHAPTER ${stage} · BOSS`
+        : state.mode === 'bossRush'
+          ? `GAUNTLET ${stage} / ${BOSS_RUSH_FIGHTS} · BOSS`
+          : `WAVE ${stage} · BOSS`,
       x: enemy.x,
       lane: enemy.lane,
       size: bossSize,
@@ -6902,6 +7197,7 @@ export function spawnEnemy(
       fightTriggered: false,
     };
   }
+  openBossFightRecord(state, enemy);
   return enemy;
 }
 
@@ -6926,6 +7222,7 @@ export function spawnAbyssWave(state: GameState, wave: number): void {
     const hp = Math.max(1, Math.round(boss.maxHp * spec.hpScale));
     boss.hp = hp;
     boss.maxHp = hp;
+    syncBossFightRecord(state, boss);
   }
   // Clan-minion escort for the 6 lord waves (the Lord finale is a pure duel).
   for (let i = 0; i < spec.minions; i += 1) {
@@ -7926,7 +8223,8 @@ function checkProgress(state: GameState): void {
   }
   state.bossDeath = null;
   if (state.mode === 'bossRush') {
-    if (state.chapter >= STORY_CHAPTERS) {
+    // Seven fights: the six lords, then Sovereign Kurokage on the throne.
+    if (state.chapter >= BOSS_RUSH_FIGHTS) {
       state.bossHazards = [];
       finishRun(state, true);
       return;
@@ -7947,7 +8245,7 @@ function checkProgress(state: GameState): void {
     const healAmt = Math.round(state.player.maxHp * 0.45);
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
     reducePlayerCooldowns(state.player, 999);
-    state.banner = `Boss Rush · ${state.chapter} / ${STORY_CHAPTERS}`;
+    state.banner = `Boss Rush · ${state.chapter} / ${BOSS_RUSH_FIGHTS}`;
     state.bannerSub = `${stageContentFor(state.chapter).name} · +${healAmt} HP restored`;
     state.bannerTime = 2.4;
     return;
@@ -8294,6 +8592,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   const step = clamp(dt, 0, 0.033);
   state.elapsed += step;
   state.stats.clearTime += step;
+  updateBlinkGhosts(state, step);
   if (state.stats.comboChain > 0) {
     state.stats.comboTimer -= step;
     if (state.stats.comboTimer <= 0) state.stats.comboChain = 0;
@@ -8550,9 +8849,16 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
   if (state.mode === 'bossRush') {
-    // Pure Demon Lord gauntlet — zero mob adds!
+    // Pure Demon Lord gauntlet — no mob waves, only the lord of the fight (and
+    // whatever his own kit summons: the sovereign's Phase 2 echoes).
+    // `bossForBossRush` is explicit because the seventh fight is the throne —
+    // `bossForStage` wraps at six for Survival and would re-summon the Samurai.
     if (!state.bossSpawned && state.spawnIn <= 0) {
-      spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+      spawnEnemy(state, {
+        cinematicIntro: true,
+        forceBoss: true,
+        forceBossId: bossForBossRush(state.chapter),
+      });
     }
     updateEffects(state, step);
     return;

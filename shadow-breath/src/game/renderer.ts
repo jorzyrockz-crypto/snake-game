@@ -73,34 +73,29 @@ import {
   SPIRIT_THREAD,
   CELESTIAL_SOUL_WEAVER,
   ASURA_BOSS_ATLASES,
-  ASURA_BOSS_SIZE,
   ASURA_BOSS_SKILLS,
-  DRAGON_ONI_BOSS_SIZE,
   DRAGON_ONI_BOSS_SKILLS,
   DEMON_GOD_BOSS_ATLASES,
-  DEMON_GOD_BOSS_SIZE,
   DEMON_GOD_BOSS_SKILLS,
-  KITSUNE_BOSS_SIZE,
   KITSUNE_CLONE_OFFSET,
   KITSUNE_BOSS_SKILLS,
   ARACHNID_BOSS_ATLASES,
   KUROKAGE_BOSS_ATLASES,
   KUROKAGE_PROJECTILE_ATLASES,
-  ARACHNID_BOSS_SIZE,
   ARACHNID_BOSS_SKILLS,
-  KUROKAGE_BOSS_SIZE,
+  BOSS_RENDER_SIZES,
   KUROKAGE_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
   KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
-  SAMURAI_BOSS_SIZE,
   SKILL_ATLASES,
   backdropForStage,
   groundY,
   stageFor,
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
+  bossPhaseCount,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -125,7 +120,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -1188,6 +1183,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     }
   });
 }
+
+/** The slice of AssetLibrary the fallback layer needs: a keyed image lookup. */
+type VfxAtlasSource = Pick<AssetLibrary, 'get'>;
 
 interface BossAtlasPlacement {
   kind: BossAttackKind;
@@ -3574,7 +3572,7 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
 
 
 /** Kurokage telegraphs: gold-seal ground markers for each of his seven skills. */
-function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
+export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
   if (attack.time >= attack.windup) return;
   const progress = clamp(attack.time / attack.windup, 0, 1);
   ctx.save();
@@ -4286,11 +4284,34 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
 }
 
 
-/** Kurokage procedural attack VFX (no dedicated VFX sheets — effects are drawn
- *  directly on canvas). Covers the seven skills: twin-flame orbs, tempest
- *  shockwaves, silk webs, iaido slashes, the decree barrier aura, the six-seal
- *  beam, and the calamity convergence bursts. */
-function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameState): void {
+/**
+ * True when the supplied .webp VFX sheet for this skill is decoded and drawable.
+ *
+ * The ten Lord-1 sheets have been in the repo since the boss landed, so in practice
+ * this is normally `true` and the procedural layer below stays silent. It matters on
+ * a cold cache, a failed decode or a device that drops the file: the fight still has
+ * to read with shapes drawn straight to canvas.
+ */
+function kurokageVfxSheetReady(assets: VfxAtlasSource, kind: KurokageBossAttackKind): boolean {
+  const atlas = KUROKAGE_BOSS_ATLASES[kind];
+  return Boolean(usableImage(assets.get(atlas.asset), atlas.width, atlas.height));
+}
+
+/**
+ * Kurokage procedural attack VFX — the **fallback** layer.
+ *
+ * Every branch here duplicates something a supplied sheet already draws (S1 slash
+ * arcs, S3 shockwave rings, S4 web strands, S5 barrier aura, S6 blade bars, S7 beat
+ * rings), so each one only paints when its atlas is missing or not yet decoded.
+ * Ground telegraphs are NOT here: `drawKurokageTelegraph` draws those from the
+ * attack state alone and stays on regardless, as do the live hazard zones from
+ * `drawBossHazards` — readability never depends on the art loading.
+ */
+export function drawKurokageAttackEffects(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets: VfxAtlasSource,
+): void {
   state.enemies.forEach((enemy) => {
     if (enemy.kind !== 'boss' || enemy.bossId !== 'kurokage' || enemy.dead) return;
     const attack = enemy.bossAttack;
@@ -4298,12 +4319,14 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     const active = attack.time - attack.windup;
     const ground = groundY(enemy.lane);
     const phase3 = (enemy.kurokagePhase ?? 1) === 3;
+    // One lookup per attack: only the branch matching `attack.kind` can paint.
+    const fallback = !kurokageVfxSheetReady(assets, attack.kind as KurokageBossAttackKind);
 
     // S2: Twin-Flame Edict — travelling flame orbs (drawn from enemyProjectiles).
     // (The projectiles themselves are drawn by the standard projectile renderer.)
 
     // S3: Tempest Eclipse — sweeping shockwave arcs on each lane.
-    if (attack.kind === 'tempestEclipse' && active >= 0.2) {
+    if (fallback && attack.kind === 'tempestEclipse' && active >= 0.2) {
       ctx.save();
       const waveColors = ['#f97316', '#fbbf24', '#f43f5e'];
       for (let lane = 0; lane < 3; lane += 1) {
@@ -4320,7 +4343,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S4: Mirage Silk Snare — web strands at the drop points.
-    if (attack.kind === 'mirageSilkSnare' && active >= 0.15) {
+    if (fallback && attack.kind === 'mirageSilkSnare' && active >= 0.15) {
       ctx.save();
       ctx.globalAlpha = 0.5;
       ctx.strokeStyle = '#e9d5ff';
@@ -4339,7 +4362,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S1: Severing Iaido — slash arc bursts at each beat.
-    if (attack.kind === 'severingIaido' && active >= 0) {
+    if (fallback && attack.kind === 'severingIaido' && active >= 0) {
       ctx.save();
       const beatIdx = Math.floor(active / 0.25);
       if (beatIdx < 3 && active < beatIdx * 0.25 + 0.2) {
@@ -4356,7 +4379,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S5: Sovereign's Decree — gold barrier aura around Kurokage.
-    if (attack.kind === 'sovereignsDecree' && active >= 0) {
+    if (fallback && attack.kind === 'sovereignsDecree' && active >= 0) {
       ctx.save();
       const pulse = 0.5 + Math.sin(state.elapsed * 6) * 0.2;
       ctx.globalAlpha = 0.35 * pulse;
@@ -4372,7 +4395,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S6: Judgment of the Six Seals — vertical celestial blade beams.
-    if (attack.kind === 'judgmentSixSeals' && active >= 0.4) {
+    if (fallback && attack.kind === 'judgmentSixSeals' && active >= 0.4) {
       ctx.save();
       const safeLane = Math.floor(state.elapsed) % 3;
       const beamColors = ['#f97316', '#fbbf24', '#f43f5e'];
@@ -4390,7 +4413,7 @@ function drawKurokageAttackEffects(ctx: CanvasRenderingContext2D, state: GameSta
     }
 
     // S7: Calamity Convergence — three-colored burst rings per beat.
-    if (attack.kind === 'calamityConvergence' && active >= 0.3) {
+    if (fallback && attack.kind === 'calamityConvergence' && active >= 0.3) {
       ctx.save();
       const beatTime = [0.5, 1.5, 2.5];
       const beatColors = ['#f97316', '#a78bfa', '#f43f5e'];
@@ -5050,6 +5073,46 @@ function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): vo
   ctx.restore();
 }
 
+/**
+ * Kurokage's Phase-3 blink-step afterimages: the silhouette he left behind, cast in
+ * gold and fading over KUROKAGE_BLINK_GHOST_LIFE. Drawn behind the live body so the
+ * warp reads as "he was there, now he is here" instead of a teleport pop.
+ */
+function drawBlinkGhosts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const ghosts = state.blinkGhosts;
+  if (!ghosts || ghosts.length === 0) return;
+  const atlas = BOSS_ATLASES.kurokage;
+  const asset = atlas.phase3?.asset ?? atlas.asset;
+  const image = usableImage(assets.get(asset), atlas.width, atlas.height)
+    ?? usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  if (!image) return;
+  const size = BOSS_RENDER_SIZES.kurokage;
+  // Stride row, second frame: mid-step, the pose he was in when he left.
+  const sx = 2 * atlas.cellSize;
+  const sy = 1 * atlas.cellSize;
+  for (const ghost of ghosts) {
+    const t = clamp(ghost.life / Math.max(0.01, ghost.maxLife), 0, 1);
+    const y = groundY(ghost.lane);
+    ctx.save();
+    ctx.translate(ghost.x, y);
+    // Crimson penumbra that survives the silhouette fading out.
+    ctx.globalAlpha = 0.3 * t;
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.44, size * 0.24, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.scale(ghost.facing, 1);
+    ctx.globalAlpha = 0.5 * t;
+    // sepia + saturation is the cheapest way to gold-cast a provided sheet without
+    // repainting it; glow-less graphics settings fall back to a plain faint copy.
+    ctx.filter = richEffectsEnabled ? 'sepia(0.8) saturate(2.1) brightness(1.25)' : 'none';
+    ctx.drawImage(image, sx, sy, atlas.cellSize, atlas.cellSize, -size / 2, -size, size, size);
+    ctx.filter = 'none';
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, assets: AssetLibrary): void {
   const atkCheck = enemy.bossAttack;
   if (enemy.kind === 'boss' && enemy.bossId === 'arachnid' && atkCheck?.kind === 'subterraneanAmbush') {
@@ -5088,7 +5151,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (boss && enemy.bossId === 'kurokage' && enemy.kurokagePhase === 3 && atlas.phase3) {
     bodyAtlas = { ...atlas, asset: atlas.phase3.asset, file: atlas.phase3.file };
   }
-  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss && enemy.bossId === 'samurai' ? SAMURAI_BOSS_SIZE : boss && enemy.bossId === 'inferno' ? ASURA_BOSS_SIZE : boss && enemy.bossId === 'dragononi' ? DRAGON_ONI_BOSS_SIZE : boss && enemy.bossId === 'demongod' ? DEMON_GOD_BOSS_SIZE : boss && enemy.bossId === 'kitsune' ? KITSUNE_BOSS_SIZE : boss && enemy.bossId === 'arachnid' ? ARACHNID_BOSS_SIZE : boss && enemy.bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE : minionCfg ? minionCfg.size : config.size;
+  // One shared size table (config) so the melee hurt box and the drawn sprite can
+  // never disagree about how wide a lord is.
+  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss ? BOSS_RENDER_SIZES[enemy.bossId ?? 'overlord'] : minionCfg ? minionCfg.size : config.size;
   // Abyss Mode minified waves shrink their lord without touching the sprite sheet.
   const size = baseSize * (enemy.renderScale ?? 1);
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
@@ -5183,7 +5248,53 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     else if (enemy.state === 'windup') { row = 0; frame = 2; }
     else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
   }
-  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height);
+  // Kurokage's dual 4x4 sheets share the lords' idle/run/attack/special contract,
+  // and the sealed-to-Awakened swap only changes the asset — so the row map is the
+  // same for both forms. Without this block he fell through to the generic path
+  // and played the RUN cycle while standing still, then dropped back to it the
+  // instant a skill's windup ended: a sovereign who never looked like he was
+  // casting, and never looked like he was idle either.
+  if (boss && enemy.bossId === 'kurokage' && enemy.freeze <= 0) {
+    const atk = enemy.bossAttack;
+    const awakened = (enemy.kurokagePhase ?? 1) === 3;
+    if ((enemy.bossTransition ?? 0) > 0) {
+      // The seventh seal breaking: the Awakened sheet's first two special frames
+      // are the radiant burst, so the shatter flickers between exactly those.
+      row = 3;
+      frame = Math.floor(state.elapsed * 9) % 2;
+    } else if (atk) {
+      const atkActive = atk.time - atk.windup;
+      const windupFrame = Math.floor(clamp(atk.time / Math.max(0.01, atk.windup), 0, 0.99) * 2);
+      if (atk.kind === 'severingIaido') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.16 ? 1 : atkActive < 0.42 ? 2 : 3; }
+      else if (atk.kind === 'twinFlameEdict') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.3 ? 1 : 3; }
+      else if (atk.kind === 'tempestEclipse') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'mirageSilkSnare') { row = 3; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
+      else if (atk.kind === 'sovereignsDecree') { row = 3; frame = Math.floor(state.elapsed * 5) % 2; }
+      else if (atk.kind === 'judgmentSixSeals') { row = 3; frame = atkActive < 0 ? windupFrame : atkActive < 0.5 ? 2 : 3; }
+      else if (atk.kind === 'calamityConvergence') { row = 3; frame = atkActive < 0 ? 1 : atkActive < 3 ? 2 : 3; }
+    } else if ((enemy.exhaustTimer ?? 0) > 0) {
+      // Kneeling: the Awakened sheet's special row ends on an actual kneeling
+      // figure (frames 2–3), which is the pose the punish window deserves.
+      row = 3;
+      frame = 2;
+    } else if (enemy.state === 'recover') {
+      // Follow-through: the attack row's last frame is the settled slash.
+      row = 2; frame = 3;
+    } else if (Math.abs(state.player.x - enemy.x) > 170) {
+      // Closing (or stalking through a windup): the run row, at his stride.
+      row = 1;
+      frame = Math.floor(state.elapsed * 7) % 4;
+    } else {
+      // In reach and between blows: idle, breathing on the phase's cadence.
+      row = 0;
+      frame = [0, 1, 2, 3][Math.floor(state.elapsed * (awakened ? 2.8 : 2.2)) % 4];
+    }
+  }
+  // If the Awakened Form sheet has not landed yet, wear the sealed one rather
+  // than drawing nothing: a boss missing his body is indistinguishable from a
+  // bug, and the swap can happen mid-fight on a cold cache.
+  const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height)
+    ?? (bodyAtlas === atlas ? null : usableImage(assets.get(atlas.asset), atlas.width, atlas.height));
   if (!image) {
     // A body sheet that never arrived (cold cache, timed-out wave, or the
     // Kurokage phase-3 swap whose sheet is only in the background waves) would
@@ -5496,8 +5607,19 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.strokeText('PHASE 2', barCenterX, Math.max(12, barY - 6));
     ctx.fillText('PHASE 2', barCenterX, Math.max(12, barY - 6));
   } else if (boss || enemy.kind === 'armored') {
+    // Boss plate: name, the live fight clock and the phase he is in. The clock is
+    // the number a lord fight actually asks for — "how long is this taking" — and
+    // the phase count tells you whether the 3200 HP pool has even opened its
+    // second half. Armored trash keeps its plain label.
+    const name = enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS';
+    // Calamity echoes and any boss-class enemy the fight log does not track keep
+    // the old static plate; a logged lord gets the clock and his phase count.
+    const fight = bossFightRecordFor(state, enemy);
+    const phases = enemy.bossId ? bossPhaseCount(enemy.bossId) : 2;
     const tag = boss
-      ? `${enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS'} · Lv. ${state.player.level}`
+      ? fight
+        ? `${name} · ${formatFightClock(bossFightSeconds(state, enemy))} · P${bossPhaseReached(enemy)}/${phases}`
+        : `${name} · Lv. ${state.player.level}`
       : `ARMORED · Lv. ${state.player.level}`;
     ctx.font = 'bold 9px system-ui';
     ctx.textAlign = 'center';
@@ -5543,6 +5665,13 @@ function particleSprite(color: string): HTMLCanvasElement | null {
   } catch {
     return null; // exotic canvas impls: caller falls back to arc paths
   }
+}
+
+/** `m:ss` for the live boss fight clock. Zero-padded seconds keep the tag from
+ *  jittering in width as the fight runs past ten seconds. */
+function formatFightClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 /** Per-context gradient cache: several gradients (backdrop shade, crit/ult
@@ -6806,8 +6935,9 @@ export function drawGame(
     drawKitsuneAttackAtlasEffects(ctx, state, assets);
     drawArachnidAttackAtlasEffects(ctx, state, assets);
     drawKurokageAttackAtlasEffects(ctx, state, assets);
-    drawKurokageAttackEffects(ctx, state);
+    drawKurokageAttackEffects(ctx, state, assets);
     drawStormSplash(ctx, state, assets);
+    drawBlinkGhosts(ctx, state, assets);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
     laneDrawOrder.sort(byLane);

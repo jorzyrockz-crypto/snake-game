@@ -106,6 +106,16 @@ export function migrateSave(raw: Record<string, unknown>): Record<string, unknow
  */
 const RECORD_RESET_KEY = 'shadowbreath-record-reset-v1';
 
+/**
+ * Boss Rush best time, wiped when the gauntlet grew a seventh fight.
+ *
+ * A six-fight clear is shorter than any honest seven-fight clear, so keeping
+ * those times would leave a record nobody can beat and a leaderboard that says
+ * the finale does not cost anything. Nothing else is touched: the six lords'
+ * half of the gauntlet is unchanged.
+ */
+const BOSS_RUSH_RESET_KEY = 'shadowbreath-bossrush-reset-v1';
+
 const GFX_MIGRATION_KEY_V1 = 'shadowbreath-gfx-default-migrated';
 const GFX_MIGRATION_KEY_V2 = 'shadowbreath-gfx-default-migrated-v2';
 
@@ -205,12 +215,14 @@ export function loadSave(): SaveData {
         : 'story';
     const invalidated = !localStorage.getItem(RECORD_RESET_KEY);
     if (invalidated) localStorage.setItem(RECORD_RESET_KEY, '1');
+    const rushInvalidated = !localStorage.getItem(BOSS_RUSH_RESET_KEY);
+    if (rushInvalidated) localStorage.setItem(BOSS_RUSH_RESET_KEY, '1');
     return {
       version: SAVE_VERSION,
       best: nonNegativeNumber(raw.best),
       survivalBestScore: invalidated ? 0 : nonNegativeNumber(raw.survivalBestScore),
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
-      bossRushBestTime: invalidated ? 0 : nonNegativeNumber(raw.bossRushBestTime),
+      bossRushBestTime: invalidated || rushInvalidated ? 0 : nonNegativeNumber(raw.bossRushBestTime),
       lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
       runLog: sanitizeRunLog(raw.runLog),
       char,

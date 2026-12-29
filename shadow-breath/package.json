@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "optimize:assets": "python3 scripts/optimize-assets.py",
+    "verify:vfx": "python3 scripts/verify-vfx-sheets.py",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "typecheck": "tsc --noEmit",

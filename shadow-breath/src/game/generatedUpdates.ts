@@ -4,15 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6a6bc18",
+    "version": "#6fd0cce",
+    "date": "Dec 29, 2026",
+    "tag": "COMBAT",
+    "title": "self-heal missing boss skill/body atlas art…",
+    "highlights": [
+      "self-heal missing boss skill/body atlas art at draw sites",
+      "Show the Abyss record on Chapter VII",
+      "One gate for the Abyss: Story VII, no mode tile",
+      "simplify Stage 2 Asura hazard rendering on mobile (richEffectsEnabled off)"
+    ]
+  },
+  {
+    "version": "#283f782",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",
-    "title": "Drop the unused Survival copy alias",
+    "title": "Regenerate the in-game changelog for the…",
     "highlights": [
-      "Drop the unused Survival copy alias",
-      "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
-      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating",
-      "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale"
+      "Regenerate the in-game changelog for the VFX fallback pass",
+      "Kurokage's procedural VFX only paint when the supplied sheet is missing",
+      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
+      "Skills and projectiles measure to the drawn body, not the centre"
     ]
   },
   {
@@ -25,18 +37,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Ren state sheet: sixth hero, one left",
       "Zeko state sheet: fifth hero, and the critical-idle row earns its keep",
       "Theo state sheet: fourth hero, brace still wins"
-    ]
-  },
-  {
-    "version": "#5317427",
-    "date": "Dec 26, 2026",
-    "tag": "COMBAT",
-    "title": "Fix softlock after defeating a story boss…",
-    "highlights": [
-      "Fix softlock after defeating a story boss (stage-clear HUD race)",
-      "Add mobile UI/UX audit with prioritized adjustment recommendations",
-      "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
-      "Update Lumi sprite to supplied v2 fairy-archer sheet"
     ]
   }
 ];

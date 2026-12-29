@@ -1924,26 +1924,99 @@ export const KUROKAGE_BOSS_SKILLS: Record<KurokageBossAttackKind, {
   damage: number;
 }> = {
   // S1 — P1+ (all phases): disciplined iaido slash. P3 upgrades to a 3-hit blink chain.
-  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.7, duration: 2.4, damage: 16 },
+  severingIaido: { name: 'Severing Iaido', phase: 1, windup: 0.6, duration: 1.9, damage: 24 },
   // S2 — P2+: Oni + Asura flame-edict — twin flame bursts.
-  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.8, duration: 2.6, damage: 14 },
-  // S3 — P2+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm.
-  tempestEclipse: { name: 'Tempest Eclipse', phase: 2, windup: 0.95, duration: 3.2, damage: 16 },
+  twinFlameEdict: { name: 'Twin-Flame Edict', phase: 2, windup: 0.7, duration: 2.0, damage: 20 },
+  // S3 — P1+: Dragon-Oni + Demon God tempest — a sweeping eclipse storm. Promoted to
+  // phase 1: with only the iaido and a barrier in the first third of a 1800 HP bar,
+  // the sovereign spent 34% of his health as a training dummy.
+  tempestEclipse: { name: 'Tempest Eclipse', phase: 1, windup: 0.8, duration: 2.2, damage: 24 },
   // S4 — P2+: Kitsune + Arachnid mirage — silk snare webs the field.
-  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.85, duration: 2.8, damage: 14 },
+  mirageSilkSnare: { name: 'Mirage Silk Snare', phase: 2, windup: 0.75, duration: 2.2, damage: 18 },
   // S5 — P1+ (all phases): Sovereign's Decree counter barrier. P3 reflects projectiles.
-  sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.6, duration: 3.0, damage: 0 },
-  // S6 — P2+: arena-wide celestial blade beam across the six seals.
-  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.5, duration: 4.0, damage: 18 },
-  // S7 — P3-only: 3-beat elemental gauntlet, then a 2.5s exhausted kneel.
-  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.4, duration: 5.5, damage: 18 },
+  sovereignsDecree: { name: "Sovereign's Decree", phase: 1, windup: 0.5, duration: 2.2, damage: 0 },
+  // S6 — P2+: arena-wide celestial blade beam across the six seals. The hardest
+  // single hit in the game, and it belongs to the last boss.
+  judgmentSixSeals: { name: 'Judgment of the Six Seals', phase: 2, windup: 1.3, duration: 3.2, damage: 32 },
+  // S7 — P3-only: 3-beat elemental gauntlet (one lane each), then a short kneel.
+  calamityConvergence: { name: 'Calamity Convergence', phase: 3, windup: 1.2, duration: 4.4, damage: 26 },
 };
 
 /** Kurokage is the largest boss in the game — ō-yoroi, halo, wing-blades. */
 export const KUROKAGE_BOSS_SIZE = 400;
 
-/** Kurokage HP anchor — the toughest boss; the seven-wave gauntlet is the fight. */
-export const KUROKAGE_STORY_HP = 1200;
+/**
+ * Fraction of incoming knockback the sovereign simply ignores. He is 400px of
+ * ō-yoroi on a throne of seals; a katana does not move him. Without this, a hunter
+ * mashing lights walked him across the arena and out of reach at the wall.
+ */
+export const KUROKAGE_KNOCKBACK_RESIST = 0.8;
+
+/**
+ * Phase-3 blink-step. Phases 1–2 keep the regal 124px/s stalk — he closes on you at
+ * his own pace. At <30% HP the Awakened Form stops conceding the arena: the moment
+ * the hunter opens more than `RANGE` px between attacks, he warps in to `LANDING`
+ * px, leaving a fading afterimage at the spot he left. A kite that worked for two
+ * phases stops working for the third.
+ */
+/**
+ * His stride while stalking. 124px/s is about half the hunter's run: he closes at
+ * his own pace, which is what makes a good kite a real answer for two thirds of
+ * the fight. Phase 3 multiplies this (see `KUROKAGE_PHASE_THREE_SPEED_MUL`).
+ */
+export const KUROKAGE_STALK_SPEED = 124;
+
+/**
+ * Phase-3 stride multiplier. The Awakened Form stops walking you down at the
+ * regal pace: 124 → 167px/s, still slower than the hunter but no longer
+ * something a steady backpedal outruns between warps.
+ */
+export const KUROKAGE_PHASE_THREE_SPEED_MUL = 1.35;
+
+/**
+ * Fraction of incoming damage the Awakened Form still takes — his ō-yoroi hardens
+ * as the seals break, so a tenth of every hit is shrugged off.
+ *
+ * The exhausted kneel after Calamity Convergence is exempt (see `damageEnemy`):
+ * that 1.2s window is the one the fight asks the hunter to spend, and discounting
+ * it would tax the only reward the phase offers.
+ */
+export const KUROKAGE_PHASE_THREE_DAMAGE_TAKEN = 0.9;
+
+export const KUROKAGE_BLINK_RANGE = 220;
+export const KUROKAGE_BLINK_LANDING = 150;
+/**
+ * Warp cadence. The blink only exists in Phase 3 (`updateKurokageBoss` gates it on
+ * the phase), so this is a P3 knob by construction — there is no sealed-form value
+ * to keep in sync. 2.2 → 1.7s: the cadence is what actually pressures a kite, since
+ * the 175–220px band where his 167px/s stride would matter is only 45px wide.
+ */
+export const KUROKAGE_BLINK_COOLDOWN = 1.7;
+export const KUROKAGE_BLINK_GHOST_LIFE = 0.45;
+
+/**
+ * Kurokage HP anchor — the toughest boss, and the longest fight in the game: the
+ * six-wave gauntlet is the walk up, this is the fight.
+ *
+ * Raised 1200 → 1800 with the rank pass, then 1800 → 3200 once it was measured:
+ * a level-6 hunter lands ~82 damage/s in sustained contact, so 1800 HP was a
+ * 22-second finale — shorter than the walk up to it. 3200 sits at 3.5× the Stage-6
+ * Arachnid anchor (900), which is what "he is the last fight" has to mean in a
+ * game where every other lord dies in 7–11 seconds.
+ */
+export const KUROKAGE_STORY_HP = 3200;
+
+/**
+ * Kurokage's pool when Boss Rush fight VII reaches the throne.
+ *
+ * The rush is a chain of short fights (the six lords sit on 180–333 HP on its own
+ * curve), but his three seals are HP-gated — at the curve's ~364 HP a hunter with
+ * contact damage blows through Phase 1 before the iaido lands, and the Awakened
+ * Form never arrives. 900 is ~2.5× the curve and ~28% of his story pool: enough
+ * bar for all three phases to breathe, still a gauntlet fight rather than a
+ * campaign finale.
+ */
+export const KUROKAGE_RUSH_HP = 900;
 
 /** Abyss Mode wave count: the 6 minified lord waves + the Kurokage finale. */
 export const ABYSS_WAVE_COUNT = 7;
@@ -1969,13 +2042,18 @@ export interface KurokageMiniBossSpec {
   scale: number;
 }
 
+/**
+ * Echo HP was 60–80, i.e. two to four hunter hits: the sovereign's signature
+ * mechanic read as extra targets rather than pressure. Doubled, they cost the
+ * player real attention without outshining the boss they serve.
+ */
 export const KUROKAGE_MINI_BOSSES: Record<MiniBossId, KurokageMiniBossSpec> = {
-  oni_lord: { bossId: 'samurai', color: '#ef4444', hp: 60, scale: 0.48 },
-  asura: { bossId: 'inferno', color: '#f97316', hp: 70, scale: 0.48 },
-  dragon_oni: { bossId: 'dragononi', color: '#a78bfa', hp: 80, scale: 0.48 },
-  demon_god: { bossId: 'demongod', color: '#f43f5e', hp: 80, scale: 0.48 },
-  kitsune: { bossId: 'kitsune', color: '#38bdf8', hp: 70, scale: 0.45 },
-  arachnid: { bossId: 'arachnid', color: '#e879f9', hp: 70, scale: 0.48 },
+  oni_lord: { bossId: 'samurai', color: '#ef4444', hp: 120, scale: 0.48 },
+  asura: { bossId: 'inferno', color: '#f97316', hp: 130, scale: 0.48 },
+  dragon_oni: { bossId: 'dragononi', color: '#a78bfa', hp: 150, scale: 0.48 },
+  demon_god: { bossId: 'demongod', color: '#f43f5e', hp: 150, scale: 0.48 },
+  kitsune: { bossId: 'kitsune', color: '#38bdf8', hp: 130, scale: 0.45 },
+  arachnid: { bossId: 'arachnid', color: '#e879f9', hp: 130, scale: 0.48 },
 };
 
 /**
@@ -2061,14 +2139,33 @@ export interface AbyssWaveSpec {
  * Abyss Mode gauntlet: waves 1–6 are the six Demon Lords minified (reduced
  * HP + size, with a small clan-minion escort), wave 7 is Kurokage at
  * full power. The mode is long by design — seven full boss fights.
+ *
+ * `hpScale` climbs instead of sitting flat at 0.55: six waves at one HP value
+ * made the second half of the gauntlet a warm-up before the finale, and the ramp
+ * is what turns the walk up to the sovereign into a walk up. Wave 1 is unchanged.
+ */
+/**
+ * The Abyss gauntlet: the six lords minified into waves, then the sovereign.
+ *
+ * `hpScale` is a fraction of the same lord's Story HP, and the ramp used to start
+ * at 0.55 — which made the recap **lighter than the story it recaps** (wave 1 was
+ * a 281 HP Samurai against his own 510 on the same difficulty). That was priced
+ * against a hunter who missed: every boss hit test measured to `enemy.x` while the
+ * lords are drawn 300–400px wide, and a minified lord is a 0.7-scale sprite. Once
+ * the hurt box followed the drawn body, the missing stopped, and six waves of
+ * 3–7 second fights read as trash rather than lords.
+ *
+ * So each wave is now at least as heavy as its own Story incarnation and ramps
+ * into the finale: +0% → +35% across the six, then the sovereign himself at his own
+ * anchor (3200 HP). Easy ×0.85 / Normal ×1.0 / Hell ×1.3 still applies on top.
  */
 export const ABYSS_WAVES: readonly AbyssWaveSpec[] = [
-  { boss: 'samurai', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'inferno', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'dragononi', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'demongod', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'kitsune', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
-  { boss: 'arachnid', minions: 2, hpScale: 0.55, sizeScale: 0.7 },
+  { boss: 'samurai', minions: 2, hpScale: 1, sizeScale: 0.7 },
+  { boss: 'inferno', minions: 2, hpScale: 1.05, sizeScale: 0.7 },
+  { boss: 'dragononi', minions: 2, hpScale: 1.1, sizeScale: 0.7 },
+  { boss: 'demongod', minions: 2, hpScale: 1.15, sizeScale: 0.7 },
+  { boss: 'kitsune', minions: 2, hpScale: 1.25, sizeScale: 0.7 },
+  { boss: 'arachnid', minions: 2, hpScale: 1.35, sizeScale: 0.7 },
   { boss: 'kurokage', minions: 0, hpScale: 1, sizeScale: 1 },
 ];
 
@@ -2343,6 +2440,48 @@ export const KUROKAGE_PROJECTILE_ATLASES = {
   },
 } as const;
 
+/**
+ * Rendered body size per lord in px. One square sheet cell is seated per frame, so
+ * this is also the width of the sprite on screen — the number the melee hurt box
+ * has to agree with, which is why it lives here instead of in the renderer.
+ * `overlord` is the generic boss without a dedicated sheet (ENEMIES.boss.size).
+ */
+export const BOSS_RENDER_SIZES: Record<BossId, number> = {
+  samurai: SAMURAI_BOSS_SIZE,
+  inferno: ASURA_BOSS_SIZE,
+  dragononi: DRAGON_ONI_BOSS_SIZE,
+  demongod: DEMON_GOD_BOSS_SIZE,
+  kitsune: KITSUNE_BOSS_SIZE,
+  arachnid: ARACHNID_BOSS_SIZE,
+  kurokage: KUROKAGE_BOSS_SIZE,
+  overlord: 230,
+};
+
+/**
+ * Half-width of a lord's *drawn body* as a fraction of his render size.
+ *
+ * Measured off the supplied sheets (per-frame alpha-column profile): the torso,
+ * ō-yoroi and cloak hold 0.54–0.58 of the cell on the idle row, while the slash
+ * arcs of the attack rows throw ink out to 0.9–1.0. Hitting to the outermost
+ * pixel would mean every swing connects from a body-length away, so the hurt box
+ * follows the torso: half of 0.56 ≈ 0.28. A 400px Kurokage therefore carries a
+ * 112px half-width, and a blade whose sprite overlaps his cloak lands.
+ */
+export const BOSS_HURTBOX_HALF_FRACTION = 0.28;
+
+/** Half-width (px) of a lord's hittable body, scaled by Abyss minification. */
+export function bossHurtboxHalfWidth(bossId: BossId | undefined, renderScale = 1): number {
+  if (!bossId) return 0;
+  return BOSS_RENDER_SIZES[bossId] * renderScale * BOSS_HURTBOX_HALF_FRACTION;
+}
+
+/**
+ * Padding from the left/right arena walls that boss knockback is clamped to. It is
+ * the same band the hunter is clamped to, so a lord shoved at the wall can never be
+ * pushed out of the hunter's reach and left unhittable.
+ */
+export const BOSS_WALL_PAD = 60;
+
 /** Dedicated boss sheets use the same verified 4×4 animation contract as the demon sheets. */
 export const BOSS_ATLASES: Record<BossId, AtlasDefinition> = {
   samurai: {
@@ -2522,10 +2661,12 @@ export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
     kanji: '蜘蛛砕',
   },
   kurokage: {
-    // Dedicated defeat art not yet supplied: reuse the Samurai death sprite
-    // as the safe fallback (artFallback), styled by Kurokage's own colors.
-    asset: 'boss1SamuraiDeath',
-    file: 'boss-1-samurai-death.webp',
+    // Dedicated defeat art: the sovereign on one knee, seals shattered around
+    // him. Keyed and normalised by `scripts/key-death-sprite.py` to the same
+    // 512² cell, 480px content height and bottom-edge baseline as the other five,
+    // so the procedural fall/shatter phases land identically.
+    asset: 'lord1Death',
+    file: 'lord1-death.webp',
     width: 512,
     height: 512,
     primaryColor: '#7c2d12',
@@ -2533,13 +2674,16 @@ export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
     kanji: '六印砕',
   },
   overlord: {
-    asset: 'boss1SamuraiDeath',
-    file: 'boss-1-samurai-death.webp',
+    // Dedicated defeat art: the warlord on one knee with his chest sigil cracked
+    // open. Same 512² cell / 480px content / bottom-edge baseline as the six
+    // lords, keyed by `scripts/key-death-sprite.py`.
+    asset: 'overlordDeath',
+    file: 'overlord-death.webp',
     width: 512,
     height: 512,
-    primaryColor: '#ef4444',
-    secondaryColor: '#fde047',
-    kanji: '討伐',
+    primaryColor: '#7f1d1d',
+    secondaryColor: '#f97316',
+    kanji: '覇滅',
   },
 };
 
@@ -2664,6 +2808,35 @@ export const BOSS_NAMES: Record<BossId, string> = {
   kurokage: 'Sovereign Kurokage',
   overlord: 'Overlord',
 };
+
+/**
+ * How many phases a lord's kit defines. Every other lord walks out of phase 1 into
+ * phase 2; the sovereign adds the Awakened Form. Used by the fight log so "P3/3"
+ * only ever appears for a lord who actually has a third phase.
+ */
+export function bossPhaseCount(bossId: BossId): number {
+  return bossId === 'kurokage' ? 3 : 2;
+}
+
+/**
+ * How many fights the Boss Rush gauntlet holds.
+ *
+ * Six lords, then the sovereign: the rush is the Story's boss ladder with its
+ * own ceiling, so it ends where the Story does — on Chapter VII's throne.
+ */
+export const BOSS_RUSH_FIGHTS = STORY_CHAPTERS + 1;
+
+/**
+ * The boss of Boss Rush fight `index` (1..BOSS_RUSH_FIGHTS).
+ *
+ * Boss Rush counts lords, not stages, so it reads the definition table directly:
+ * `bossForStage` wraps at `STORY_CHAPTERS` for Survival's endless cycle and would
+ * hand the seventh fight the Samurai again.
+ */
+export function bossForBossRush(index: number): BossId {
+  const normalized = Math.max(1, Math.min(BOSS_RUSH_FIGHTS, Math.floor(index) || 1));
+  return STAGE_DEFINITIONS[normalized - 1].boss;
+}
 
 export function bossForStage(stage: number): BossId {
   // Cycle through the 6 story stages: survival waves past 6 wrap to stage 1.

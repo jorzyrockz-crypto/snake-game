@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  STORY_CHAPTERS,
-  STORY_CHAPTERS as CHAPTERS,
+  BOSS_RUSH_FIGHTS,
+  bossForBossRush,
   stageFor,
   stageRewardScale,
   survivalArenaNameFor,
@@ -13,15 +13,20 @@ import type { CharacterId } from './types';
 const char: CharacterId = 'zeko';
 
 describe('boss rush now follows its own chapter', () => {
-  it('gives each of the six fights a different Demon Lord', () => {
+  it('gives each of the seven fights a different Demon Lord', () => {
     const seen: string[] = [];
-    for (let lord = 1; lord <= CHAPTERS; lord += 1) {
+    for (let lord = 1; lord <= BOSS_RUSH_FIGHTS; lord += 1) {
       const state = createGameState(char, 'bossRush', 'normal', false, lord);
-      const boss = spawnEnemy(state, { forceBoss: true });
+      // The run spawns its lord by fight index (`bossForBossRush`), so the seventh
+      // fight is the sovereign rather than a wrapped chapter-1 arena.
+      const boss = spawnEnemy(state, { forceBoss: true, forceBossId: bossForBossRush(lord) });
+      expect(state.chapter).toBe(lord);
       seen.push(String(boss.bossId));
     }
-    expect(seen).toHaveLength(6);
-    expect(new Set(seen).size).toBe(6);
+    expect(seen).toHaveLength(BOSS_RUSH_FIGHTS);
+    expect(seen).toHaveLength(7);
+    expect(new Set(seen).size).toBe(BOSS_RUSH_FIGHTS);
+    expect(seen[seen.length - 1]).toBe('kurokage');
   });
 
   it('resolves stage from the chapter, not the frozen wave', () => {
@@ -35,8 +40,8 @@ describe('boss rush now follows its own chapter', () => {
     expect(state.chapter).toBe(4);
     expect(state.wave).toBe(4);
     expect(stageForState(state)).toBe(4);
-    expect(state.banner).toContain(`4 / ${STORY_CHAPTERS}`);
-    expect(state.bannerSub).toContain('3 bosses ahead');
+    expect(state.banner).toContain('4 / 7');
+    expect(state.bannerSub).toContain('4 bosses ahead');
   });
 });
 

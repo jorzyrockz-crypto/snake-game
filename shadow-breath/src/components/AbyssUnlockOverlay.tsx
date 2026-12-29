@@ -2,13 +2,15 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
 import { ABYSS_WAVE_COUNT, STORY_CHAPTERS, BACKGROUNDS } from '../game/config';
-import { DIFFICULTY_CONFIG } from '../game/difficulty';
+import { DIFFICULTY_CONFIG, DIFFICULTY_ORDER, type DifficultyId } from '../game/difficulty';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 interface AbyssUnlockOverlayProps {
   /** Story chapter just cleared (reserved for future use). */
   stage?: number;
+  /** Tier whose Chapter VI clear opened the Abyss — the overlay speaks for it. */
+  difficulty: DifficultyId;
   audio?: AudioManager;
   ambientParticles?: AmbientParticlesMode;
   onDismiss: () => void;
@@ -17,10 +19,16 @@ interface AbyssUnlockOverlayProps {
 
 const CREST_SRC = assetUrl('ui/crest-abyss.webp');
 
-const COPY = {
-  kicker: `Hell Cleared · ${STORY_CHAPTERS} / ${STORY_CHAPTERS} Lords Broken`,
-  subtitle: 'The six seals break. Face the sovereign.',
-} as const;
+/**
+ * Abyss now follows Chapter VI on every tier, so the overlay names the tier that
+ * actually broke its six seals instead of always announcing Hell.
+ */
+function copyFor(difficulty: DifficultyId) {
+  return {
+    kicker: `${DIFFICULTY_CONFIG[difficulty].label} Cleared · ${STORY_CHAPTERS} / ${STORY_CHAPTERS} Lords Broken`,
+    subtitle: 'The six seals break. Face the sovereign.',
+  };
+}
 
 /** Abyss-mode specific metrics shown on the unlock overlay. */
 const ABYSS_METRICS = [
@@ -49,6 +57,7 @@ const ABYSS_METRICS = [
 
 export function AbyssUnlockOverlay({
   stage: _stage,
+  difficulty,
   audio,
   ambientParticles = 'full',
   onDismiss,
@@ -57,7 +66,7 @@ export function AbyssUnlockOverlay({
   const ctaRef = useRef<HTMLButtonElement>(null);
   const playedAudioRef = useRef(false);
 
-  const hellCfg = DIFFICULTY_CONFIG.hell;
+  const copy = copyFor(difficulty);
   // The Throne of the Six Seals arena — the Abyss finale backdrop — gives
   // the unlock its own cinematic atmosphere rather than a story-stage backdrop.
   const backdropFile = BACKGROUNDS.throneOfSixSeals.file;
@@ -124,11 +133,11 @@ export function AbyssUnlockOverlay({
             </div>
 
             <div className="dunlock-heading">
-              <div className="dunlock-kicker">{COPY.kicker}</div>
+              <div className="dunlock-kicker">{copy.kicker}</div>
               <h2 id={titleId} className="dunlock-title">
                 Abyss Mode Unlocked
               </h2>
-              <p className="dunlock-subtitle">{COPY.subtitle}</p>
+              <p className="dunlock-subtitle">{copy.subtitle}</p>
             </div>
           </div>
 
@@ -160,12 +169,16 @@ export function AbyssUnlockOverlay({
 
           <div className="dunlock-tier-trail" aria-hidden="true">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <span className="dunlock-tier-step is-cleared">{DIFFICULTY_CONFIG.easy.badge}</span>
-              <span className="dunlock-tier-arrow" />
-              <span className="dunlock-tier-step is-cleared">{DIFFICULTY_CONFIG.normal.badge}</span>
-              <span className="dunlock-tier-arrow" />
-              <span className="dunlock-tier-step is-cleared">{hellCfg.badge}</span>
-              <span className="dunlock-tier-arrow" />
+              {DIFFICULTY_ORDER.map((tier) => (
+                <span key={tier} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <span
+                    className={`dunlock-tier-step ${tier === difficulty ? 'is-cleared' : 'is-locked'}`}
+                  >
+                    {DIFFICULTY_CONFIG[tier].badge}
+                  </span>
+                  <span className="dunlock-tier-arrow" />
+                </span>
+              ))}
               <span className="dunlock-tier-step is-unlocked">ABYSS</span>
             </span>
           </div>

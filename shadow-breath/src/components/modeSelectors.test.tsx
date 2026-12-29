@@ -71,12 +71,12 @@ describe('boss rush gauntlet rail', () => {
       />,
     );
 
-  it('lists all six bosses by name, not by the place they are fought in', () => {
+  it('lists all seven fighters by name, not by the place they are fought in', () => {
     const html = render(1);
-    const names = STAGE_DEFINITIONS.slice(0, 6).map((stage) => BOSS_NAMES[stage.boss]);
+    const names = STAGE_DEFINITIONS.slice(0, 7).map((stage) => BOSS_NAMES[stage.boss]);
     names.forEach((name) => expect(has(html, name)).toBe(true));
-    expect(new Set(names).size).toBe(6);
-    expect((html.match(/data-boss=/g) ?? []).length).toBe(6);
+    expect(new Set(names).size).toBe(7);
+    expect((html.match(/data-boss=/g) ?? []).length).toBe(7);
     // Every card is labelled with its boss. The arena name is allowed on screen
     // exactly once — as context for the header — never as a card label.
     const cardNames = [...plain(html).matchAll(/class="br-node-name">([^<]*)</g)].map((match) => match[1]);
@@ -87,30 +87,30 @@ describe('boss rush gauntlet rail', () => {
   it('themes every card with its own boss accent, not the difficulty colour', () => {
     const html = plain(render(1, 0));
     const accents = [...html.matchAll(/--node-accent:\s*([^;"]+)/g)].map((match) => match[1].trim());
-    expect(accents).toEqual(STAGE_DEFINITIONS.slice(0, 6).map((stage) => stage.accent));
+    expect(accents).toEqual(STAGE_DEFINITIONS.slice(0, 7).map((stage) => stage.accent));
   });
 
   it('names the arena and the difficulty, because the cards no longer do', () => {
     const html = plain(render(4));
     expect(has(html, 'Boss Rush · Normal')).toBe(true);
     expect(has(html, STAGE_DEFINITIONS[3].name)).toBe(true);
-    expect(has(html, 'Boss IV of VI · Blood Eclipse Citadel · 3 fights to the end')).toBe(true);
+    expect(has(html, 'Boss IV of VII · Blood Eclipse Citadel · 4 fights to the end')).toBe(true);
   });
 
   it('ranks them as bosses, not lords', () => {
     const html = render(3);
-    expect(has(html, 'Boss III of VI')).toBe(true);
+    expect(has(html, 'Boss III of VII')).toBe(true);
     // The rank vocabulary is bosses. "Oni Lord" and "Warlord" stay: those are
     // the characters' own names, not the mode counting its fights.
     expect(has(html, 'Begin at Lord')).toBe(false);
-    expect(/Boss (I|II|III|IV|V|VI) of VI/.test(plain(html))).toBe(true);
+    expect(/Boss (I|II|III|IV|V|VI|VII) of VII/.test(plain(html))).toBe(true);
   });
 
   it('crosses out the lords an entry skips and counts what is left', () => {
     const html = render(4);
     expect((html.match(/is-skipped/g) ?? []).length).toBeGreaterThan(0);
     expect(has(html, 'Skipped')).toBe(true);
-    expect(has(html, '3 fights')).toBe(true);
+    expect(has(html, '4 fights')).toBe(true);
     // the rail must not carry its own start button either
     expect((html.match(/stage-start-btn/g) ?? []).length).toBe(0);
     // the connector number is the real heal, not a claim about boss HP
