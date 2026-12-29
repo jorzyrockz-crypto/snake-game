@@ -2427,6 +2427,21 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
   } else if (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') {
     const height = (hazard.kind === 'magmaGeyser' ? 185 : 145) * (1 - progress * 0.25);
+    ctx.globalAlpha = 1 - progress * 0.65;
+    if (!richEffectsEnabled) {
+      // Simplified: solid orange pillar, no gradient.
+      ctx.fillStyle = 'rgba(251,146,60,.8)';
+      ctx.beginPath();
+      ctx.moveTo(hazard.x - hazard.radius * 0.7, y);
+      ctx.lineTo(hazard.x - hazard.radius * 0.35, y - height * 0.45);
+      ctx.lineTo(hazard.x - hazard.radius * 0.1, y - height * 0.75);
+      ctx.lineTo(hazard.x + Math.sin(progress * 12) * 12, y - height);
+      ctx.lineTo(hazard.x + hazard.radius * 0.35, y - height * 0.55);
+      ctx.lineTo(hazard.x + hazard.radius * 0.7, y);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
     // Cache the flame gradient: it has constant colour stops and only the
     // height changes, which is handled by the path coordinates below. Building
     // a fresh CanvasGradient per hazard per frame was the single biggest
@@ -2438,7 +2453,6 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       g.addColorStop(1, 'rgba(168,85,247,0)');
       return g;
     });
-    ctx.globalAlpha = 1 - progress * 0.65;
     ctx.fillStyle = flame;
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius * 0.7, y);
@@ -2483,10 +2497,12 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 15, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ea580c';
     ctx.beginPath(); ctx.ellipse(hazard.x, y - 2, hazard.radius * 0.84, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath(); ctx.ellipse(hazard.x, y - 3, hazard.radius * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,247,237,.85)';
-    ctx.beginPath(); ctx.ellipse(hazard.x, y - 4, hazard.radius * 0.28, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y - 3, hazard.radius * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,247,237,.85)';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y - 4, hazard.radius * 0.28, 4, 0, 0, Math.PI * 2); ctx.fill();
+    }
     if (richEffectsEnabled) {
       ctx.strokeStyle = '#fdba74';
       ctx.lineWidth = 2;
@@ -2501,8 +2517,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.35;
     ctx.strokeStyle = '#fdba74';
     ctx.lineWidth = 5;
-    ctx.shadowColor = '#ea580c';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#ea580c';
+      ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius, yChain - 8);
     ctx.quadraticCurveTo(hazard.x, yChain + 14, hazard.x + hazard.radius, yChain - 8);
@@ -2531,10 +2549,12 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
     }
     ctx.stroke();
-    ctx.fillStyle = '#fb923c';
-    for (let i = 0; i < steps; i += 1) {
-      const sx = hazard.x - hazard.radius + (hazard.radius * 2 * (i + 0.5)) / steps;
-      ctx.beginPath(); ctx.arc(sx, y - 10 - (i % 4) * 4 - progress * 10, 2.5, 0, Math.PI * 2); ctx.fill();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#fb923c';
+      for (let i = 0; i < steps; i += 1) {
+        const sx = hazard.x - hazard.radius + (hazard.radius * 2 * (i + 0.5)) / steps;
+        ctx.beginPath(); ctx.arc(sx, y - 10 - (i % 4) * 4 - progress * 10, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
     }
   } else if (hazard.kind === 'foxFirePillar') {
     const height = 185 * (1 - progress * 0.2);
@@ -2627,10 +2647,26 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.5;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(255,247,237,.95)');
-    gradient.addColorStop(0.4, 'rgba(251,146,60,.9)');
-    gradient.addColorStop(1, 'rgba(251,146,60,0)');
+    if (!richEffectsEnabled) {
+      // Simplified: solid orange wave shape, no gradient. thousandArmCataclysm
+      // spawns 14 of these — caching + simplifying cuts the biggest Stage 2 cost.
+      ctx.fillStyle = 'rgba(251,146,60,.8)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.75, 0);
+      ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.72, hazard.radius * 0.55, -height);
+      ctx.quadraticCurveTo(hazard.radius * 0.15, -height * 0.42, hazard.radius * 0.8, -height * 0.18);
+      ctx.quadraticCurveTo(hazard.radius * 0.2, -height * 0.1, -hazard.radius * 0.75, 0);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    const gradient = cachedGradient(ctx, 'hazard-blade-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -128);
+      g.addColorStop(0, 'rgba(255,247,237,.95)');
+      g.addColorStop(0.4, 'rgba(251,146,60,.9)');
+      g.addColorStop(1, 'rgba(251,146,60,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.75, 0);
