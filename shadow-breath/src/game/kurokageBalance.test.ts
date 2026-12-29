@@ -13,6 +13,7 @@ import {
   DEMON_GOD_BOSS_SKILLS,
   DRAGON_ONI_BOSS_SKILLS,
   KITSUNE_BOSS_SKILLS,
+  KUROKAGE_BLINK_COOLDOWN,
   KUROKAGE_BLINK_LANDING,
   KUROKAGE_BLINK_RANGE,
   KUROKAGE_BOSS_SKILLS,
@@ -351,6 +352,40 @@ describe('the Awakened Form is faster and harder to hurt', () => {
     expect(sealed.boss.speed).toBe(KUROKAGE_STALK_SPEED);
     expect(sealedStep).toBeGreaterThan(0); // both close the gap…
     expect(openedStep / sealedStep).toBeCloseTo(KUROKAGE_PHASE_THREE_SPEED_MUL, 1);
+  });
+
+  it('pressure-tests the warp on the 1.7s cadence, not the old 2.2s one', () => {
+    // The cadence, not the 45px-wide stride band, is what actually presses a kiting
+    // hunter. A warp teleports him hundreds of pixels in a single frame, so it is
+    // counted directly: re-open the gap every time he closes it and check he cannot
+    // warp again until the cooldown has run out.
+    expect(KUROKAGE_BLINK_COOLDOWN).toBe(1.7);
+    const { state, boss } = awakened(3);
+    let warps = 0;
+    let previousX = boss.x;
+    const step = (seconds: number) => {
+      for (let frame = 0; frame < Math.round(seconds / dt); frame += 1) {
+        updateGame(state, dt, IDLE);
+        if (Math.abs(boss.x - previousX) > 100) warps += 1;
+        previousX = boss.x;
+      }
+    };
+    boss.x = state.player.x + 600;
+    step(3 * dt);
+    expect(warps).toBe(1); // first warp fired
+
+    // Re-open the gap immediately, then hold it through the cooldown.
+    boss.x = 300;
+    state.player.x = 900;
+    previousX = boss.x;
+    step(KUROKAGE_BLINK_COOLDOWN - 0.35);
+    expect(warps).toBe(1); // walked, did not warp
+    expect(boss.x).toBeLessThan(600);
+
+    // Past the cadence, the next warp fires and lands at his threat range.
+    step(0.6);
+    expect(warps).toBe(2);
+    expect(Math.abs(state.player.x - boss.x - KUROKAGE_BLINK_LANDING)).toBeLessThan(25);
   });
 
   it('takes exactly a tenth less damage than the sealed form', () => {

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e36abc2",
+    "version": "#28a1258",
     "date": "Dec 29, 2026",
-    "tag": "NEW",
-    "title": "Give the Overlord his own defeat art",
+    "tag": "COMBAT",
+    "title": "Phase 3: faster stride, 10% damage reduction",
     "highlights": [
+      "Phase 3: faster stride, 10% damage reduction",
       "Give the Overlord his own defeat art",
       "Add the Lord's defeat-art QC plate",
-      "Keep the raw art plate out of the tree",
-      "Give the Lord his own defeat art"
+      "Keep the raw art plate out of the tree"
     ]
   },
   {

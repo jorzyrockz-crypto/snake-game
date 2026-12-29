@@ -1,5 +1,24 @@
 # Patch notes
 
+### The warp comes every 1.7 seconds now, not 2.2
+
+The stride boost needed a partner. Phase 3 only has 45px of arena where footwork
+matters — he stops to attack at 175px and warps at 220px — so a faster walk mostly
+read during the 2.2s the warp was down. Shortening that window is what actually
+changes the last third of the fight: **Kurokage warps every 1.7s in Phase 3**, ~29%
+more often, so the arena he can cross in a cooldown is ~22% smaller.
+
+`KUROKAGE_BLINK_COOLDOWN` is a Phase-3 knob by construction — `updateKurokageBoss`
+only runs the warp inside the `kurokagePhase === 3` branch — so there is no
+sealed-form value to keep in sync with it. Everything else about the warp is
+untouched: 220px gate, lands at 150px, 0.45s afterimage, no warping out of a cast.
+
+Guard rails kept: the warp still cannot fire mid-attack, still leaves the afterimage
+at the spot he left, and still lands at threat range rather than on top of the hunter.
+`kurokageBalance.test.ts` now pressure-tests the cadence by re-opening the gap every
+time he closes it — exactly one warp inside the cooldown, a second one past it, and
+the landing distance checked against `KUROKAGE_BLINK_LANDING`.
+
 ### The Awakened Form walks faster and shrugs off a tenth
 
 Phase 3 had one answer to a kite — the warp — and between warps he still shuffled

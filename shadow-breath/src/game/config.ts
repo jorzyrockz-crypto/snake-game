@@ -1985,7 +1985,13 @@ export const KUROKAGE_PHASE_THREE_DAMAGE_TAKEN = 0.9;
 
 export const KUROKAGE_BLINK_RANGE = 220;
 export const KUROKAGE_BLINK_LANDING = 150;
-export const KUROKAGE_BLINK_COOLDOWN = 2.2;
+/**
+ * Warp cadence. The blink only exists in Phase 3 (`updateKurokageBoss` gates it on
+ * the phase), so this is a P3 knob by construction — there is no sealed-form value
+ * to keep in sync. 2.2 → 1.7s: the cadence is what actually pressures a kite, since
+ * the 175–220px band where his 167px/s stride would matter is only 45px wide.
+ */
+export const KUROKAGE_BLINK_COOLDOWN = 1.7;
 export const KUROKAGE_BLINK_GHOST_LIFE = 0.45;
 
 /**
