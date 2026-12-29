@@ -118,6 +118,7 @@ const BOSS_RUSH_RESET_KEY = 'shadowbreath-bossrush-reset-v1';
 
 const GFX_MIGRATION_KEY_V1 = 'shadowbreath-gfx-default-migrated';
 const GFX_MIGRATION_KEY_V2 = 'shadowbreath-gfx-default-migrated-v2';
+const GFX_MIGRATION_KEY_V3 = 'shadowbreath-gfx-default-migrated-v3';
 
 export const DEFAULT_SAVE: SaveData = {
   version: SAVE_VERSION,
@@ -189,8 +190,10 @@ export function loadSave(): SaveData {
     let graphics = sanitizeGraphicsSettings(raw.graphics, true);
     // One-shot default rescues: wave 1 moves untouched desktop-'high' saves
     // to the device recommendation; wave 2 moves pre-Mobile auto-'medium'
-    // saves to the dedicated Mobile preset. Markers make each wave stick —
-    // deliberate picks are never overridden afterwards.
+    // saves to the dedicated Mobile preset; wave 3 moves auto-mobile/medium
+    // saves on reclassified-low devices (e.g. Mali-G57) down to Low.
+    // Markers make each wave stick — deliberate picks are never overridden
+    // again after their wave has run.
     if (!localStorage.getItem(GFX_MIGRATION_KEY_V2)) {
       const migrated = migrateGraphicsForDevice(
         graphics,
@@ -200,6 +203,17 @@ export function loadSave(): SaveData {
       if (migrated !== graphics) {
         graphics = migrated;
         localStorage.setItem(GFX_MIGRATION_KEY_V2, '1');
+      }
+    }
+    if (!localStorage.getItem(GFX_MIGRATION_KEY_V3)) {
+      const migrated = migrateGraphicsForDevice(
+        graphics,
+        detectRecommendedGraphicsPreset(),
+        Boolean(localStorage.getItem(GFX_MIGRATION_KEY_V1)),
+      );
+      if (migrated !== graphics) {
+        graphics = migrated;
+        localStorage.setItem(GFX_MIGRATION_KEY_V3, '1');
       }
     }
     const chapterStars = sanitizeChapterStars(raw.chapterStars);

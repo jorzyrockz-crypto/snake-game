@@ -5,6 +5,10 @@ import type { AudioSettings } from './game/audioSettings';
 // Vitest runs in the node environment, which has no Audio constructor or
 // HTMLAudioElement. Mock both so the custom-track probe logic can be exercised.
 class AudioMock {
+  src: string;
+  constructor(src?: string) {
+    this.src = src ?? '';
+  }
   loop = false;
   preload = 'auto';
   volume = 1;
@@ -47,7 +51,7 @@ describe('DungeonMusicEngine custom track format preference', () => {
     engine = new DungeonMusicEngine(AUDIO_SETTINGS);
   });
 
-  it('prefers AAC/m4a as the primary custom-track format', () => {
+  it('prefers AAC/m4a as the primary custom-track format', async () => {
     // customTrackUrl is private, but we can verify through the HEAD probe
     // which URL it fetches first. The first fetch should target .m4a.
     const fetchCalls: string[] = [];
@@ -65,9 +69,15 @@ describe('DungeonMusicEngine custom track format preference', () => {
     // The probe itself is triggered regardless of running state.
     (engine as unknown as { probeCustomTrack: (s: string) => void }).probeCustomTrack.call(engine, 'menu');
 
-    expect(fetchCalls.length).toBeGreaterThan(0);
-    expect(fetchCalls[0]).toContain('.m4a');
-    expect(fetchCalls[0]).not.toContain('.mp3');
+    // The probe now reads the manifest first (one fetch), then HEAD-probes
+    // only as a fallback — wait for the first music HEAD to land.
+    await vi.waitFor(() => {
+      expect(fetchCalls.some((u) => u.includes('resources/music/'))).toBe(true);
+    });
+    const musicCalls = fetchCalls.filter((u) => u.includes('resources/music/'));
+    expect(musicCalls.length).toBeGreaterThan(0);
+    expect(musicCalls[0]).toContain('.m4a');
+    expect(musicCalls[0]).not.toContain('.mp3');
   });
 
   it('falls back to mp3 when m4a is not available (404)', async () => {
@@ -91,11 +101,12 @@ describe('DungeonMusicEngine custom track format preference', () => {
     probe('menu');
     // Let the async probe chain resolve.
     await vi.waitFor(() => {
-      expect(fetchCalls.length).toBeGreaterThanOrEqual(2);
+      expect(fetchCalls.filter((u) => u.includes('resources/music/')).length).toBeGreaterThanOrEqual(2);
     });
 
-    expect(fetchCalls[0]).toContain('.m4a');
-    expect(fetchCalls[1]).toContain('.mp3');
+    const musicCalls = fetchCalls.filter((u) => u.includes('resources/music/'));
+    expect(musicCalls[0]).toContain('.m4a');
+    expect(musicCalls[1]).toContain('.mp3');
   });
 
   it('accepts SPA HTML fallback responses as missing (does not try alternate)', async () => {
@@ -115,11 +126,12 @@ describe('DungeonMusicEngine custom track format preference', () => {
     await vi.waitFor(() => {
       // The first probe resolves, and the fallback probe is attempted.
       // Since HTML is rejected for both, both are probed.
-      expect(fetchCalls.length).toBeGreaterThanOrEqual(2);
+      expect(fetchCalls.filter((u) => u.includes('resources/music/')).length).toBeGreaterThanOrEqual(2);
     });
 
-    expect(fetchCalls[0]).toContain('.m4a');
-    expect(fetchCalls[1]).toContain('.mp3');
+    const musicCalls = fetchCalls.filter((u) => u.includes('resources/music/'));
+    expect(musicCalls[0]).toContain('.m4a');
+    expect(musicCalls[1]).toContain('.mp3');
   });
 
   it('marks tracks as missing when fetch throws', async () => {
@@ -155,7 +167,93 @@ describe('DungeonMusicEngine custom track format preference', () => {
     }).then(() => {
       // Second probe call should be a no-op.
       internals.probeCustomTrack('menu');
-      expect(fetchCalls.length).toBe(2); // m4a + mp3 from the first probe, nothing more
+      // m4a + mp3 HEADs from the first probe, nothing more (the one manifest
+      // fetch is cached on the engine and also not repeated).
+      expect(fetchCalls.filter((u) => u.includes('resources/music/')).length).toBe(2);
     });
+  });
+
+  /** Fetch stub that serves the SW manifest for one URL and HEAD-probes for music. */
+  function stubManifestThenHeads(assets: Record<string, string>, fetchCalls: string[]): void {
+    const mockFetch = vi.fn((url: string) => {
+      fetchCalls.push(url);
+      if (url.includes('sw-manifest.json')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: () => Promise.resolve({ assets }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'audio/mp4' },
+      } as unknown as Response);
+    });
+    vi.stubGlobal('fetch', mockFetch);
+  }
+
+  function probeMenu(): void {
+    (engine as unknown as { probeCustomTrack: (s: string) => void }).probeCustomTrack.call(engine, 'menu');
+  }
+
+  function customTrack(): unknown {
+    return (engine as unknown as { customTracks: Record<string, unknown> }).customTracks['menu'];
+  }
+
+  it('uses the shipped manifest to pick m4a with zero HEAD probes', async () => {
+    const fetchCalls: string[] = [];
+    stubManifestThenHeads(
+      { './resources/music/menu.m4a': 'h1', './resources/music/menu.mp3': 'h2' },
+      fetchCalls,
+    );
+    probeMenu();
+    await vi.waitFor(() => {
+      expect(customTrack()).toBeInstanceOf(AudioMock);
+    });
+    expect((customTrack() as AudioMock).src).toContain('menu.m4a');
+    expect(fetchCalls.filter((u) => u.includes('resources/music/'))).toHaveLength(0);
+    expect(fetchCalls.some((u) => u.includes('sw-manifest.json'))).toBe(true);
+  });
+
+  it('picks mp3 from the manifest when m4a is not shipped', async () => {
+    const fetchCalls: string[] = [];
+    stubManifestThenHeads({ './resources/music/menu.mp3': 'h2' }, fetchCalls);
+    probeMenu();
+    await vi.waitFor(() => {
+      expect(customTrack()).toBeInstanceOf(AudioMock);
+    });
+    expect((customTrack() as AudioMock).src).toContain('menu.mp3');
+    expect(fetchCalls.filter((u) => u.includes('resources/music/'))).toHaveLength(0);
+  });
+
+  it('marks the track missing from the manifest without probing when nothing is shipped', async () => {
+    const fetchCalls: string[] = [];
+    stubManifestThenHeads({}, fetchCalls);
+    probeMenu();
+    await vi.waitFor(() => {
+      expect(customTrack()).toBe('missing');
+    });
+    expect(fetchCalls.filter((u) => u.includes('resources/music/'))).toHaveLength(0);
+  });
+
+  it('falls back to HEAD probing when the manifest cannot be read', async () => {
+    const fetchCalls: string[] = [];
+    const mockFetch = vi.fn((url: string) => {
+      fetchCalls.push(url);
+      if (url.includes('sw-manifest.json')) {
+        return Promise.resolve({ ok: false, headers: { get: () => '' } } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'audio/mp4' },
+      } as unknown as Response);
+    });
+    vi.stubGlobal('fetch', mockFetch);
+    probeMenu();
+    await vi.waitFor(() => {
+      expect(customTrack()).toBeInstanceOf(AudioMock);
+    });
+    expect((customTrack() as AudioMock).src).toContain('menu.m4a');
+    expect(fetchCalls.filter((u) => u.includes('resources/music/')).length).toBe(1);
   });
 });

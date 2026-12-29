@@ -193,3 +193,106 @@ select,
     overscroll-behavior-y: contain;
   }
 }
+
+/* ── Backdrop-blur budget (mobile/tablet Android) ──────────────────────────
+   Audit of every backdrop-filter in the app (~50 rules). A backdrop blur is
+   re-sampled by the compositor whenever the content behind it changes:
+   over the live battle canvas that is every frame (several ms on a phone
+   GPU, scaling with panel area); over the animated menu particles/title it
+   is nearly as bad. The glass look is kept on fine-pointer desktops with
+   the high/ultra presets, where GPU headroom exists.
+
+   - Panels over the LIVE canvas (pause overlay, HUD cards, touch pads):
+     blur dropped entirely on coarse pointers. All of them already paint
+     0.85+ opaque backgrounds, so legibility is unchanged.
+   - Full-screen veils and large cards over static/animated menu art:
+     dropped on coarse pointers (backgrounds are 0.86+ alpha; the blur was
+     invisible anyway).
+   - Small menu chips: capped at blur(4px) instead of 8–16px.
+   - The low preset gets the same treatment on ANY pointer (a desktop that
+     picked "low" has the same fill-rate problem); medium/mobile presets
+     drop blur over the canvas only. High/ultra are untouched. */
+@media (pointer: coarse) {
+  .overlay,
+  #pauseOverlay.pause-editorial,
+  .title-modal-backdrop,
+  .results-overlay,
+  .touch-preview-backdrop,
+  .touch-editor-bar,
+  .mobile-hero-hud,
+  .mobile-stage-hud,
+  .mobile-score-hud,
+  .desktop-hero-card,
+  .desktop-hero-bars,
+  .desktop-objective-pill,
+  .desktop-score-box,
+  .desktop-skill-dock,
+  .battle-fps-badge,
+  .battle-screen .touch-controls .move-pad,
+  .touch-layout-preview-modal .touch-controls .move-pad,
+  .battle-screen .touch-controls .utility-btn.touch-medallion,
+  .touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion,
+  .title-updates-card,
+  .spotlight-update-card,
+  .landscape-gate-card,
+  .spotlight-controls-pop,
+  .dl-pill {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .title-primary,
+  .title-secondary {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(9, 17, 29, 0.86);
+  }
+
+  .spotlight-home-btn,
+  .spotlight-mode-pill,
+  .spotlight-best-badge,
+  .spotlight-util-btn,
+  .spotlight-update-icon-btn,
+  .spotlight-mode-select-btn,
+  .load-files {
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+}
+
+/* Same budget keyed off the graphics preset (data-gfx-preset is set on #app
+   by App.tsx): the "low" preset drops canvas/menu blur on any pointer type,
+   "mobile"/"medium" drop it over the live canvas at minimum. */
+#app[data-gfx-preset="low"] .overlay,
+#app[data-gfx-preset="low"] #pauseOverlay.pause-editorial,
+#app[data-gfx-preset="low"] .title-modal-backdrop,
+#app[data-gfx-preset="low"] .results-overlay,
+#app[data-gfx-preset="low"] .touch-preview-backdrop,
+#app[data-gfx-preset="low"] .touch-editor-bar,
+#app[data-gfx-preset="low"] .mobile-hero-hud,
+#app[data-gfx-preset="low"] .mobile-stage-hud,
+#app[data-gfx-preset="low"] .mobile-score-hud,
+#app[data-gfx-preset="low"] .desktop-hero-card,
+#app[data-gfx-preset="low"] .desktop-hero-bars,
+#app[data-gfx-preset="low"] .desktop-objective-pill,
+#app[data-gfx-preset="low"] .desktop-score-box,
+#app[data-gfx-preset="low"] .desktop-skill-dock,
+#app[data-gfx-preset="low"] .battle-fps-badge,
+#app[data-gfx-preset="low"] .title-updates-card,
+#app[data-gfx-preset="low"] .spotlight-update-card,
+#app[data-gfx-preset="low"] .landscape-gate-card,
+#app[data-gfx-preset="low"] .spotlight-controls-pop,
+#app[data-gfx-preset="low"] .dl-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#app[data-gfx-preset="mobile"] .overlay,
+#app[data-gfx-preset="medium"] .overlay,
+#app[data-gfx-preset="mobile"] #pauseOverlay.pause-editorial,
+#app[data-gfx-preset="medium"] #pauseOverlay.pause-editorial,
+#app[data-gfx-preset="mobile"] .battle-fps-badge,
+#app[data-gfx-preset="medium"] .battle-fps-badge {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

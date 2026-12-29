@@ -354,6 +354,11 @@ export function BattleScreen({
     // demand so it never competes with the boot block, and only for the hero
     // actually being played.
     void assets.ensureHeroStateAtlas(char);
+    // Low-memory devices: a fight only draws this hero, so drop the other
+    // six heroes' atlases (~17 MB decoded each at 2048²) before the stage
+    // art decodes. No-op on desktop. The menu's portrait self-heal and the
+    // Dojo clone draws re-request from the SW cache when needed again.
+    assets.releaseInactiveHeroAtlases(char);
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();

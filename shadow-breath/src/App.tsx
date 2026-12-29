@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
-import { BattleScreen } from './components/BattleScreen';
 import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
-import { MainMenu } from './components/MainMenu';
 import { SettingsButton } from './components/SettingsButton';
-import { SettingsOverlay, type SettingsTab } from './components/SettingsOverlay';
+import type { SettingsTab } from './components/SettingsOverlay';
 import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import type { LoadFileEntry } from './components/LoadFileList';
 import { TitleScreen } from './components/TitleScreen';
@@ -16,13 +14,57 @@ import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
-import { isRecordEligible } from './game/simulation';
+import { isRecordEligible } from './game/recordEligibility';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
-import { TouchControls } from './components/TouchControls';
-import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
 import { RUN_LOG_LIMIT, SAVE_VERSION, loadSave, persistSave, resetSave } from './save';
+
+/**
+ * Screen-level code splitting: the title (first paint) loads eagerly; the
+ * menu, battle and settings chunks arrive on demand. On mobile this keeps
+ * ~0.5 MB of simulation/renderer/battle code out of the first-load bundle —
+ * the service worker caches each hashed chunk after its first fetch, so
+ * repeat launches are unaffected. `React.lazy` factories use the named
+ * exports of the screen modules.
+ */
+const MainMenu = lazy(() =>
+  import('./components/MainMenu').then((m) => ({ default: m.MainMenu })),
+);
+const BattleScreen = lazy(() =>
+  import('./components/BattleScreen').then((m) => ({ default: m.BattleScreen })),
+);
+const SettingsOverlay = lazy(() =>
+  import('./components/SettingsOverlay').then((m) => ({ default: m.SettingsOverlay })),
+);
+const TouchControls = lazy(() =>
+  import('./components/TouchControls').then((m) => ({ default: m.TouchControls })),
+);
+const TouchLayoutEditorBar = lazy(() =>
+  import('./components/TouchLayoutEditorBar').then((m) => ({ default: m.TouchLayoutEditorBar })),
+);
+
+/** Minimal dark placeholder while a lazy screen chunk loads (served from the
+ *  service-worker cache after first visit, so this is normally sub-frame). */
+function ScreenLoadingFallback() {
+  return (
+    <div
+      aria-busy="true"
+      style={{
+        minHeight: '100dvh',
+        display: 'grid',
+        placeItems: 'center',
+        background: '#05080f',
+        color: 'rgba(203,213,225,0.75)',
+        fontSize: 13,
+        letterSpacing: '0.14em',
+        textTransform: 'uppercase',
+      }}
+    >
+      Shadow Breath — loading…
+    </div>
+  );
+}
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
@@ -632,6 +674,31 @@ export default function App() {
     setScreen('menu');
   }, [audio, save.mode, updateSave]);
 
+  // Warm the lazy screen chunks during title idle time (after the boot
+  // checklist lifts) so opening the menu / starting a battle never flashes
+  // the Suspense fallback. Deferred to idle so first paint and the boot
+  // asset downloads keep full priority; on repeat visits the service-worker
+  // cache answers these instantly.
+  useEffect(() => {
+    if (!allArtReady) return undefined;
+    const warm = () => {
+      void import('./components/MainMenu');
+      void import('./components/BattleScreen');
+      void import('./components/SettingsOverlay');
+    };
+    const ric = (window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    }).requestIdleCallback;
+    if (ric) {
+      const id = ric.call(window, warm, { timeout: 3000 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void })
+        .cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(timer);
+  }, [allArtReady]);
+
   const isFullSpotlight = screen === 'menu' && allArtReady;
   const isBattleFull = screen === 'battle';
   const hideOuterChrome = screen === 'title' || screen === 'credits' || isFullSpotlight || isBattleFull;
@@ -708,6 +775,7 @@ export default function App() {
             onCredits={() => setScreen('credits')}
           />
         ) : screen === 'menu' ? (
+          <Suspense fallback={<ScreenLoadingFallback />}>
           <MainMenu
             save={save}
             selectedChapter={selectedChapter}
@@ -726,6 +794,7 @@ export default function App() {
             onEnterAbyss={enterAbyss}
             onResetSave={reset}
           />
+          </Suspense>
         ) : screen === 'credits' ? (
           <section className="credits-screen credits-editorial">
             <TitleBackdropParticles mode={save.graphics.ambientParticles} />
@@ -768,6 +837,7 @@ export default function App() {
             </div>
           </section>
         ) : (
+          <Suspense fallback={<ScreenLoadingFallback />}>
           <BattleScreen
             char={save.char}
             mode={save.mode}
@@ -795,10 +865,12 @@ export default function App() {
             onEnterAbyss={enterAbyss}
             onBossMusicChange={handleBossMusicChange}
           />
+          </Suspense>
         )}
       </main>
       <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
       {settingsOpen && (
+        <Suspense fallback={null}>
         <SettingsOverlay
           audio={save.audio}
           graphics={save.graphics}
@@ -817,6 +889,7 @@ export default function App() {
           activePreviewScene={previewMusicScene}
           onPreviewScene={setPreviewMusicScene}
         />
+        </Suspense>
       )}
       {editingTouchLayout && (
         <div
@@ -827,6 +900,7 @@ export default function App() {
         >
           <div className="touch-preview-backdrop" />
           <div className="touch-preview-stage">
+            <Suspense fallback={null}>
             <TouchLayoutEditorBar
               layout={save.touchLayout}
               selectedCluster={selectedTouchCluster}
@@ -852,6 +926,7 @@ export default function App() {
               onSelectButton={setSelectedTouchButton}
               onChangeLayout={updateTouchLayout}
             />
+            </Suspense>
           </div>
         </div>
       )}

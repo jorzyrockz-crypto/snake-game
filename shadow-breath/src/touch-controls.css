@@ -816,8 +816,11 @@
   .touch-editor-slider input[type="range"] { width: 70px; }
 }
 
-/* Battle chrome over a moving canvas is expensive to blur on low-end GPUs;
-   soften it for coarse-pointer devices (menus over static art keep theirs). */
+/* Battle chrome over a moving canvas is expensive to blur on low-end GPUs:
+   a backdrop blur there is re-sampled on every canvas frame. Coarse-pointer
+   (phone/tablet) devices drop it entirely — the panels already paint
+   0.85+ opaque gradients, so the blur bought nothing. Desktop keeps its
+   glass look (see the full audit in touch-safeguards.css). */
 @media (pointer: coarse) {
   .battle-screen .touch-controls .move-pad,
   .touch-layout-preview-modal .touch-controls .move-pad,
@@ -825,8 +828,8 @@
   .touch-layout-preview-modal .touch-controls .utility-btn.touch-medallion,
   .mobile-hero-hud,
   .mobile-stage-hud {
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 

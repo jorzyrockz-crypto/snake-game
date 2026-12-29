@@ -188,6 +188,22 @@ export function isPhoneDevice(): boolean {
   return coarse && touch && minSide > 0 && minSide < 500;
 }
 
+/**
+ * Tablet-class touch device (coarse + touch + short side ≥ 500). Tablets keep
+ * full-resolution sprite atlases (they are drawn large) but — unlike before —
+ * now also use the 2/3-size mobile backdrops: a 2688×1512 backdrop decoded at
+ * full size is ~16 MB of RGBA per stage, and tablets were the devices most
+ * likely to be killed by the tab memory ceiling while holding several stages.
+ * The backdrop renders under a dark shade, so the downscale is invisible.
+ */
+export function isTabletDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined' || typeof screen === 'undefined') return false;
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const touch = navigator.maxTouchPoints > 0;
+  const minSide = Math.min(screen.width, screen.height);
+  return coarse && touch && minSide >= 500;
+}
+
 /** `boss-1-shrine-backdrop.webp` → `boss-1-shrine-backdrop-mobile.webp` */
 export function mobileVariantFile(file: string): string {
   return file.endsWith('.webp') ? `${file.slice(0, -'.webp'.length)}-mobile.webp` : file;
@@ -241,9 +257,12 @@ export class AssetLibrary {
     // size, ~half the decoded RAM). Backdrops render full-screen under a dark
     // shade, so the downscale is invisible on phones; sprite atlases keep
     // full resolution (their cells already sit near display size at 2x).
+    // Tablets now share the backdrop variant (see isTabletDevice): the shade
+    // hides it there too, and it halves per-stage decoded RAM.
     const phoneDevice = isPhoneDevice();
+    const useMobileBackdrops = phoneDevice || isTabletDevice();
     const registerBackdrop = (key: string, file: string, width: number, height: number): string =>
-      phoneDevice
+      useMobileBackdrops
         ? register(key, mobileVariantFile(file), Math.round((width * 2) / 3), Math.round((height * 2) / 3))
         : register(key, file, width, height);
 
@@ -539,7 +558,7 @@ export class AssetLibrary {
             await Promise.all(
               wave.map(async (key) => {
                 await this.waitForForeground();
-                await this.ensureLoaded(key);
+                await this.ensureLoaded(key, 'low');
                 this.settleDownload();
               }),
             );
@@ -580,10 +599,37 @@ export class AssetLibrary {
   releaseHeroStateAtlas(characterId: CharacterId): void {
     const atlas = STATE_ATLASES[characterId];
     if (!atlas) return;
-    const img = this.loaded.get(atlas.asset);
+    this.dropLoaded(atlas.asset);
+  }
+
+  /** Drop a loaded bitmap and un-index it so the decoder's RGBA can be collected. */
+  private dropLoaded(key: string): void {
+    const img = this.loaded.get(key);
     if (!img) return;
     img.src = '';
-    this.loaded.delete(atlas.asset);
+    this.loaded.delete(key);
+    this.warmed.delete(key);
+  }
+
+  /**
+   * Evict every OTHER hero's main/state/VFX atlases on low-memory devices.
+   * A battle only ever draws the picked hero (plus, in the Training Dojo, a
+   * summoned clone — the renderer's draw-site self-heal re-requests that
+   * hero's sheet from the service-worker cache on first use). Seven hero
+   * atlases at 2048² are ~118 MB of decoded RGBA; a tablet fight needs one.
+   * Desktop (`lowMemory` false) keeps the whole roster resident, as before.
+   * The menu re-requests evicted portraits via the same self-heal, so
+   * returning from a battle repaints real sprites within a frame or two.
+   */
+  releaseInactiveHeroAtlases(activeId: CharacterId): void {
+    if (!this.lowMemory) return;
+    for (const id of Object.keys(ATLASES) as CharacterId[]) {
+      if (id === activeId) continue;
+      this.dropLoaded(ATLASES[id].asset);
+      const stateAtlas = STATE_ATLASES[id];
+      if (stateAtlas) this.dropLoaded(stateAtlas.asset);
+      for (const key of HERO_VFX_KEYS[id] ?? []) this.dropLoaded(key);
+    }
   }
 
   /** Prioritize a specific hunter's skill VFX sheets right away (e.g. on Hero Select). */
@@ -600,15 +646,18 @@ export class AssetLibrary {
     await this.startBackgroundPreload();
   }
 
-  /** Ensure a specific manifest asset is requested and cached (deduplicated). */
-  ensureLoaded(key: string): Promise<void> {
+  /** Ensure a specific manifest asset is requested and cached (deduplicated).
+   *  `priority` maps to `fetchpriority` on Android Chrome: boot/foreground
+   *  art is 'high', background waves are 'low' so they never starve the
+   *  fight that is actually loading. Desktop ignores the hint harmlessly. */
+  ensureLoaded(key: string, priority: 'high' | 'low' = 'high'): Promise<void> {
     if (this.loaded.has(key)) return Promise.resolve();
     const existing = this.inflight.get(key);
     if (existing) return existing;
     const entry = this.manifest.get(key);
     if (!entry) return Promise.resolve();
 
-    const promise = this.loadOne(entry.key, entry.file, entry.expected).finally(() => {
+    const promise = this.loadOne(entry.key, entry.file, entry.expected, priority).finally(() => {
       this.inflight.delete(key);
     });
     this.inflight.set(key, promise);
@@ -793,7 +842,7 @@ export class AssetLibrary {
     }));
   }
 
-  private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {
+  private loadOne(key: string, file: string, expected?: ImageDimensions, priority: 'high' | 'low' = 'high'): Promise<void> {
     return new Promise((resolve) => {
       let settled = false;
       const finish = () => {
@@ -809,6 +858,14 @@ export class AssetLibrary {
 
       const image = new Image();
       image.decoding = 'async';
+      // fetchpriority is supported on Android Chrome (the primary target);
+      // older engines ignore the property. Boot art jumps the queue,
+      // background waves yield to it.
+      try {
+        (image as HTMLImageElement & { fetchPriority?: string }).fetchPriority = priority;
+      } catch {
+        // Ignore — priority is a hint only.
+      }
       image.onload = () => {
         if (expected) {
           const issues = validateAtlas({ width: image.naturalWidth, height: image.naturalHeight }, expected);

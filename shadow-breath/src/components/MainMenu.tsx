@@ -7,6 +7,8 @@ import {
   type DifficultyId,
 } from '../game/difficulty';
 import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from '../game/renderer';
+import { frameGate } from '../game/frameGate';
+import { isCoarseTouchDevice } from '../game/mobilePerf';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
@@ -95,10 +97,24 @@ function PortraitSlot({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     let frame = 0;
+    // Mobile/tablet Android: seven portrait canvases at display rate (90/120Hz)
+    // is the menu's biggest idle battery cost. Throttle busts to ~20fps,
+    // staggered per hero so they don't all repaint in the same tick.
+    // Desktop keeps the original every-frame loop.
+    const isMobileTouch = isCoarseTouchDevice();
+    const intervalMs = isMobileTouch ? 50 : 1000 / 240;
+    const stagger = isMobileTouch
+      ? (character.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 5) * 10
+      : 0;
+    let dueAt = stagger > 0 ? performance.now() + stagger : 0;
     const render = (ts: number) => {
-      // Selection always keeps its portrait, exactly as Story does. The pose a
-      // mode implies belongs to the big dossier figure only.
-      drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
+      const gate = frameGate(dueAt, ts, intervalMs);
+      dueAt = gate.dueAt;
+      if (gate.draw && !document.hidden) {
+        // Selection always keeps its portrait, exactly as Story does. The pose a
+        // mode implies belongs to the big dossier figure only.
+        drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
+      }
       frame = requestAnimationFrame(render);
     };
     frame = requestAnimationFrame(render);
@@ -166,7 +182,9 @@ function AmbientParticles({ color }: { color: string }) {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    const count = 42;
+    // Mobile/tablet Android: fewer dots, DPR 1.5, 30fps (see TitleBackdropParticles).
+    const isMobileTouch = isCoarseTouchDevice();
+    const count = isMobileTouch ? 24 : 42;
     const dots: AmbientDot[] = Array.from({ length: count }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -179,7 +197,7 @@ function AmbientParticles({ color }: { color: string }) {
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.5 : 2);
       const w = Math.max(1, Math.round(rect.width * dpr));
       const h = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -199,7 +217,15 @@ function AmbientParticles({ color }: { color: string }) {
     };
     window.addEventListener('resize', onResize);
 
+    const frameIntervalMs = isMobileTouch ? 1000 / 30 : 1000 / 240;
+    let frameDueAt = 0;
     const draw = (ts: number) => {
+      const gate = frameGate(frameDueAt, ts, frameIntervalMs);
+      frameDueAt = gate.dueAt;
+      if (!gate.draw || document.hidden) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
       last = ts;
       ctx.clearRect(0, 0, size.w, size.h);
@@ -484,7 +510,20 @@ export function MainMenu({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     let frame = 0;
+    // Mobile/tablet Android: the full-body dossier figure is one large atlas
+    // draw per frame; cap it at 30fps there (desktop unchanged). Skill
+    // previews still play — elapsed is derived from the rAF timestamp, so
+    // the cast timing is identical, only sampled at 30Hz.
+    const isMobileTouch = isCoarseTouchDevice();
+    const frameIntervalMs = isMobileTouch ? 1000 / 30 : 1000 / 240;
+    let frameDueAt = 0;
     const draw = (ts: number) => {
+      const gate = frameGate(frameDueAt, ts, frameIntervalMs);
+      frameDueAt = gate.dueAt;
+      if (!gate.draw || document.hidden) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       const current = previewActionRef.current;
       if (current) {
         const elapsed = (ts - current.startedAt) / 1000;

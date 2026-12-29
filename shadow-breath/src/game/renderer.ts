@@ -142,14 +142,25 @@ function usableImage(image: HTMLImageElement | undefined, width: number, height:
  * the real sprite lands once the request settles. On a warm cache every call
  * is a no-op. The requested-set only gates these implicit draw-site requests —
  * explicit retries (stage decode self-heal, boot retry) still go through
- * ensureLoaded directly, and the set never clears so a genuinely missing file
- * cannot trigger a per-frame re-request storm.
+ * ensureLoaded directly. A key leaves the set once its load lands (so a
+ * low-memory eviction can be re-requested later), but a FAILED key stays in
+ * the set, so a genuinely missing file cannot trigger a per-frame
+ * re-request storm.
  */
 const requestedArt = new Set<string>();
 function requestAtlasArt(assets: AssetLibrary, key: string): void {
   if (requestedArt.has(key)) return;
   requestedArt.add(key);
-  void assets.ensureLoaded(key);
+  const pending = assets.ensureLoaded(key);
+  if (pending && typeof pending.then === 'function') {
+    void pending.then(() => {
+      // Loaded OK: forget the key so that if a low-memory eviction
+      // (releaseInactiveHeroAtlases) drops it again later, the next draw
+      // site may ask again. A FAILED load stays in the set — a genuinely
+      // missing file must not trigger a per-frame re-request storm.
+      if (assets.get(key)) requestedArt.delete(key);
+    });
+  }
 }
 
 /**
@@ -245,10 +256,15 @@ export function drawBackdropCover(
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, viewW, viewH);
   }
-  const shade = ctx.createLinearGradient(0, 0, 0, viewH);
-  shade.addColorStop(0, 'rgba(4,9,18,.34)');
-  shade.addColorStop(0.55, 'rgba(4,9,18,.42)');
-  shade.addColorStop(1, 'rgba(4,9,18,.74)');
+  // Cached per view height: this runs on every letterboxed frame (paused /
+  // game-over repaints) and a fresh gradient per call is pure allocation.
+  const shade = cachedGradient(ctx, `cover-shade-${Math.round(viewH)}`, () => {
+    const g = ctx.createLinearGradient(0, 0, 0, viewH);
+    g.addColorStop(0, 'rgba(4,9,18,.34)');
+    g.addColorStop(0.55, 'rgba(4,9,18,.42)');
+    g.addColorStop(1, 'rgba(4,9,18,.74)');
+    return g;
+  });
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, viewW, viewH);
 }
@@ -1233,7 +1249,7 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   ctx.save();
   ctx.translate(placement.x, placement.y);
   ctx.scale(placement.facing ?? 1, 1);
-  if (placement.additive) ctx.globalCompositeOperation = 'screen';
+  if (placement.additive) ctx.globalCompositeOperation = screenOp();
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
   // 'high' bilinear smoothing is noticeably more expensive on large atlas
@@ -5858,7 +5874,7 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   const bursts = state.minionVfxBursts;
   if (!bursts || bursts.length === 0) return;
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = additiveOp();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   for (let i = 0; i < bursts.length; i += 1) {
@@ -6857,6 +6873,21 @@ function drawOffscreenEnemyIndicators(
  *  the filter must be skipped outright when glow is off. */
 let richEffectsEnabled = true;
 
+/**
+ * Additive blending ('lighter'/'screen') forces an extra blend pass per draw
+ * on mobile GPUs and is the second-biggest fill cost after shadowBlur. When
+ * glow is off (the mobile/low presets) the hottest per-frame atlas draws fall
+ * back to 'source-over' — at speed the difference is imperceptible, and the
+ * frame budget is not. Short-lived intro/death scenes keep their additive
+ * passes (they play once, not every frame).
+ */
+function additiveOp() {
+  return richEffectsEnabled ? 'lighter' : 'source-over';
+}
+function screenOp() {
+  return richEffectsEnabled ? 'screen' : 'source-over';
+}
+
 /** Context whose shadowBlur setter is currently neutered (glow off). Patching an
  *  accessor on / off a native canvas context every single frame is a slow-path
  *  property redefinition, so it is applied once and only reverted when the
@@ -6975,23 +7006,30 @@ export function drawGame(
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
 
-    // Soft feathered horizontal glow (no heavy box rectangle)
-    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 220, centerY, activeViewWidth / 2 + 220, centerY);
-    scrim.addColorStop(0, 'rgba(6,12,24,0)');
-    scrim.addColorStop(0.28, 'rgba(6,12,24,.34)');
-    scrim.addColorStop(0.5, 'rgba(6,12,24,.46)');
-    scrim.addColorStop(0.72, 'rgba(6,12,24,.34)');
-    scrim.addColorStop(1, 'rgba(6,12,24,0)');
+    // Soft feathered horizontal glow (no heavy box rectangle). Cached: the
+    // banner lives for seconds at 60fps and these two gradients are constant.
+    const scrim = cachedGradient(ctx, `banner-scrim-${Math.round(activeViewWidth)}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 220, 0, activeViewWidth / 2 + 220, 0);
+      g.addColorStop(0, 'rgba(6,12,24,0)');
+      g.addColorStop(0.28, 'rgba(6,12,24,.34)');
+      g.addColorStop(0.5, 'rgba(6,12,24,.46)');
+      g.addColorStop(0.72, 'rgba(6,12,24,.34)');
+      g.addColorStop(1, 'rgba(6,12,24,0)');
+      return g;
+    });
     ctx.fillStyle = scrim;
     ctx.fillRect(activeViewWidth / 2 - 220, centerY - 26, 440, 52);
 
     // Tapered gold/cyan accent rules above and below
-    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 170, 0, activeViewWidth / 2 + 170, 0);
-    rule.addColorStop(0, 'rgba(246,213,138,0)');
-    rule.addColorStop(0.32, 'rgba(246,213,138,.78)');
-    rule.addColorStop(0.5, 'rgba(141,231,255,.92)');
-    rule.addColorStop(0.68, 'rgba(246,213,138,.78)');
-    rule.addColorStop(1, 'rgba(246,213,138,0)');
+    const rule = cachedGradient(ctx, `banner-rule-${Math.round(activeViewWidth)}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 170, 0, activeViewWidth / 2 + 170, 0);
+      g.addColorStop(0, 'rgba(246,213,138,0)');
+      g.addColorStop(0.32, 'rgba(246,213,138,.78)');
+      g.addColorStop(0.5, 'rgba(141,231,255,.92)');
+      g.addColorStop(0.68, 'rgba(246,213,138,.78)');
+      g.addColorStop(1, 'rgba(246,213,138,0)');
+      return g;
+    });
     ctx.fillStyle = rule;
     ctx.fillRect(activeViewWidth / 2 - 170, centerY - 24, 340, 1.5);
     ctx.fillRect(activeViewWidth / 2 - 140, centerY + 23, 280, 1);
@@ -7046,7 +7084,7 @@ function drawHanaSkillEffect(
     const img = getImg('petalBolt');
     if (img) {
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       // Row 0 (cast 0-3) -> Row 1 (flight loop 4-7) -> Row 2 (impact burst 8-11)
       const frame = t < 0.18
         ? Math.floor((t / 0.18) * 4)
@@ -7074,7 +7112,7 @@ function drawHanaSkillEffect(
     if (img) {
       const frame = Math.min(15, Math.floor(t * 16));
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       ctx.translate(x, y - 48);
       drawAtlasFrame4x4(ctx, img, frame, 290, 290);
       ctx.restore();
@@ -7096,7 +7134,7 @@ function drawHanaSkillEffect(
       const frame = Math.min(15, Math.floor(t * 16));
       const travelX = x + effect.facing * (reach * t + 75);
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       ctx.translate(travelX, y - 66);
       ctx.scale(effect.facing, 1);
       drawAtlasFrame4x4(ctx, img, frame, 300, 300);
@@ -7123,7 +7161,7 @@ function drawHanaSkillEffect(
     if (img) {
       const frame = Math.min(15, Math.floor(t * 16));
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       ctx.translate(x, y - 60);
       drawAtlasFrame4x4(ctx, img, frame, 250, 250);
       ctx.restore();
@@ -7143,7 +7181,7 @@ function drawHanaSkillEffect(
     if (img) {
       const frame = Math.min(15, Math.floor(t * 16));
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       ctx.translate(x, y - 135);
       drawAtlasFrame4x4(ctx, img, frame, 470, 470);
       ctx.restore();
@@ -7249,7 +7287,7 @@ function drawPreviewSkillVfx(
   if (progress < 0.48) {
     const rp = progress / 0.48;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.strokeStyle = action.slot === 'ult' ? '#f6d58a' : character.color;
     ctx.globalAlpha = (1 - rp) * 0.78;
     ctx.lineWidth = (action.slot === 'ult' ? 3.5 : 2.2) * scale;
@@ -7275,7 +7313,7 @@ function drawPreviewSkillVfx(
       const py = characterId === 'lumi' ? height - 143 * scale : height - 102 * scale;
       const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
       ctx.save();
-      ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';
+      ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : additiveOp();
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       if (characterId === 'hana') ctx.scale(-1, 1);
@@ -7291,7 +7329,7 @@ function drawPreviewSkillVfx(
     const sweep = -1.15 + progress * 2.1;
     ctx.save();
     ctx.translate(centerX + 26 * scale, height - 104 * scale);
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = arcAlpha;
     ctx.strokeStyle = character.color;
     ctx.lineWidth = 14 * scale * (1 - progress * 0.5);
@@ -7326,7 +7364,7 @@ function drawPreviewSkillVfx(
   const offsetY = isUlt ? -18 * scale : -10 * scale;
 
   ctx.save();
-  ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : 'lighter';
+  ctx.globalCompositeOperation = characterId === 'hana' ? 'source-over' : additiveOp();
   ctx.globalAlpha = clamp(fade * (isUlt ? 1 : 0.95), 0, 1);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -7430,6 +7468,11 @@ export function drawCharacterPreview(
   ctx.fillRect(0, 0, width, height);
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  // Self-heal like the boss draws: on low-memory devices a battle evicts the
+  // other heroes' atlases, so returning to the menu must re-request them
+  // (from the service-worker cache) instead of stranding portraits on the
+  // procedural fallback for the whole visit.
+  if (!image) requestAtlasArt(assets, character.asset);
   // Bust is a fixed head crop authored against the idle cells: it has no frame
   // cycle and cannot follow a pose. Callers that want a run or combat stance must
   // ask for 'full' instead (the roster slots do exactly that).

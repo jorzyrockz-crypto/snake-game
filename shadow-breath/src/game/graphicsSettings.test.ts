@@ -132,6 +132,21 @@ describe('device default migration & adaptive governor', () => {
     expect(migrateGraphicsForDevice(DEFAULT_GRAPHICS_SETTINGS, 'mobile', true)).toBe(DEFAULT_GRAPHICS_SETTINGS);
   });
 
+  it('wave 3: reclassified-low devices move auto mobile/medium saves to low', () => {
+    // e.g. Mali-G57 phones reclassified medium -> low after a ~9fps report.
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('mobile'), 'low').preset).toBe('low');
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('medium'), 'low').preset).toBe('low');
+    // A deliberate FPS-counter toggle survives the rescue.
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('mobile', true), 'low').showFps).toBe(true);
+    // Deliberate high/ultra picks are never touched by wave 3. (Deliberate
+    // High is represented with the wave-1 marker set, as save.ts passes it;
+    // a pristine untouched High default legitimately migrates via wave 1.)
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('high'), 'low', true).preset).toBe('high');
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('ultra'), 'low').preset).toBe('ultra');
+    // Already-low saves stay put.
+    expect(migrateGraphicsForDevice(applyGraphicsPreset('low'), 'low').preset).toBe('low');
+  });
+
   it('degrades on sustained slow frames, recovers resolution after ~10s of 60fps, caps at max', () => {
     expect(nextDegradeLevel(0, 33, 91)).toBe(1);
     expect(nextDegradeLevel(0, 33, 90)).toBe(0);
@@ -144,7 +159,7 @@ describe('device default migration & adaptive governor', () => {
     expect(nextDegradeLevel(1, 16.7, 5000)).toBe(1);
     // Level 4 is the resolution floor: a 20fps phone steps all the way down and
     // then stays there instead of overflowing the ceiling.
-    expect(MAX_DEGRADE_LEVEL).toBe(4);
+    expect(MAX_DEGRADE_LEVEL).toBe(5);
     expect(nextDegradeLevel(3, 33, 500)).toBe(4);
     expect(nextDegradeLevel(4, 16.7, 5000)).toBe(3);
     expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 40, 500)).toBe(MAX_DEGRADE_LEVEL);
@@ -160,5 +175,33 @@ describe('device default migration & adaptive governor', () => {
     // And the default argument keeps the historical 60fps thresholds.
     expect(nextDegradeLevel(0, 26.1, 100, 1000 / 60)).toBe(1);
     expect(nextDegradeLevel(0, 25.9, 100, 1000 / 60)).toBe(0);
+  });
+
+  it('mobile emergency floor: a collapsed loop jumps straight to max degrade', () => {
+    const cap60Frame = 1000 / 60;
+    // EMA ≥44ms sustained (the runtime clamps samples at 50ms, so a loop
+    // collapsed to ~9fps saturates its EMA just under 50) → straight to level 4.
+    expect(nextDegradeLevel(0, 44, 13, cap60Frame, true)).toBe(4);
+    expect(nextDegradeLevel(1, 49, 100, cap60Frame, true)).toBe(4);
+    // Still collapsed 30+ frames AFTER level 4 → level 5 hard floor, then stays.
+    expect(nextDegradeLevel(4, 44, 30, cap60Frame, true)).toBe(4);
+    expect(nextDegradeLevel(4, 44, 31, cap60Frame, true)).toBe(MAX_DEGRADE_LEVEL);
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 44, 13, cap60Frame, true)).toBe(MAX_DEGRADE_LEVEL);
+    // Not before the EMA could have proven the collapse...
+    expect(nextDegradeLevel(0, 44, 12, cap60Frame, true)).toBe(0);
+    // ...not at merely-bad frame times (normal +1 step still needs 45 frames)...
+    expect(nextDegradeLevel(0, 40, 13, cap60Frame, true)).toBe(0);
+    expect(nextDegradeLevel(0, 40, 46, cap60Frame, true)).toBe(1);
+    // ...and never on desktop, whatever the frame time.
+    expect(nextDegradeLevel(0, 49, 100, cap60Frame, false)).toBe(1);
+    // Recovery from the floor is still gradual (one level per healthy stretch).
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 301, cap60Frame, true)).toBe(4);
+  });
+
+  it('degrade threshold stays reachable at a 30fps cap under the 50ms EMA clamp', () => {
+    const cap30Frame = 1000 / 30;
+    // Budget + 9.4ms ≈ 42.7ms: a ~23fps loop degrades; a steady 33ms cap does not.
+    expect(nextDegradeLevel(0, 43, 100, cap30Frame)).toBe(1);
+    expect(nextDegradeLevel(0, 42, 100, cap30Frame)).toBe(0);
   });
 });
