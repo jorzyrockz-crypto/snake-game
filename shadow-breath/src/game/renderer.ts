@@ -3225,16 +3225,20 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
     groundMarker((GAME_WIDTH * 2) / 3, attack.targetLane, 165);
   } else if (attack.kind === 'obsidianFangs') {
     groundMarker(enemy.x, enemy.lane, 195);
-    for (const offset of [-420, -280, -140, 140, 280, 420]) {
-      groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+    if (richEffectsEnabled) {
+      for (const offset of [-420, -280, -140, 140, 280, 420]) {
+        groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+      }
     }
   } else if (attack.kind === 'crescentEclipse') {
     const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
     laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane);
     laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane === 1 ? 0 : 1);
     groundMarker(GAME_WIDTH / 2, 1, 235);
-    for (const offset of [-170, 0, 170]) {
-      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+    if (richEffectsEnabled) {
+      for (const offset of [-170, 0, 170]) {
+        groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+      }
     }
   }
   ctx.restore();
@@ -3278,8 +3282,10 @@ function drawDemonGodTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     ctx.setLineDash([]);
     groundMarker(attack.targetX, attack.targetLane, 300);
   } else if (attack.kind === 'crimsonBarrage') {
-    for (const offset of [-190, 0, 190]) {
-      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 46);
+    if (richEffectsEnabled) {
+      for (const offset of [-190, 0, 190]) {
+        groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 46);
+      }
     }
   } else if (attack.kind === 'abyssRiftSnare') {
     groundMarker(attack.targetX, attack.targetLane, 150);
@@ -3851,7 +3857,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
         for (const fraction of [0.33, 0.66]) {
           place({ x: GAME_WIDTH * fraction, y: groundY(attack.targetLane), size: 285, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.55, anchor: 0.82 }, 'twinVortex');
         }
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'abyssalVortex') return;
           place({ x: hazard.x, y: groundY(Math.max(0, hazard.lane)), size: 325, frame: bossAtlasFrame(hazard.time, hazard.duration, 3, 13), opacity: 0.95, anchor: 0.85 }, 'twinVortex');
@@ -3860,7 +3866,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
     } else if (attack.kind === 'obsidianFangs') {
       if (active < 0) {
         place({ x: enemy.x, y: ground, size: 430, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.88 }, 'obsidianFangs');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'obsidianSpike') return;
           const local = hazard.time - hazard.delay;
@@ -3875,7 +3881,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
     } else if (attack.kind === 'crescentEclipse') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 500, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.66 }, 'crescentEclipse');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'eclipseBolt') return;
           const local = hazard.time - hazard.delay;
@@ -3886,9 +3892,9 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
             place({ x: hazard.x, y: hy, size: 365, frame: bossAtlasFrame(local, hazard.duration, 3, 7), opacity: 1, anchor: 0.98 }, 'crescentEclipse');
           }
         });
-        if (active >= 4.1) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
-        }
+      }
+      if (active >= 4.1) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
       }
     }
   });
@@ -3927,30 +3933,34 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
       } else if (active < 0.35) {
         place({ x: enemy.x, y: ground - attack.airHeight - 90, size: 350, frame: bossAtlasFrame(active, 0.35, 3, 7), opacity: 0.97, facing: attack.facing, anchor: 0.5 }, 'judgmentPlunge');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'bloodCrystal') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.92 }, 'judgmentPlunge');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 245, frame: bossAtlasFrame(local, hazard.duration, 8, 15), opacity: 0.97, anchor: 0.92 }, 'judgmentPlunge');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'bloodCrystal') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.92 }, 'judgmentPlunge');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 245, frame: bossAtlasFrame(local, hazard.duration, 8, 15), opacity: 0.97, anchor: 0.92 }, 'judgmentPlunge');
+          }
+        });
+      }
     } else if (attack.kind === 'crimsonBarrage') {
       if (active < 0) {
         place({ x: enemy.x, y: ground - 60, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.6 }, 'crimsonBarrage');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'bloodBolt') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 270, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'crimsonBarrage');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 340, frame: bossAtlasFrame(local, hazard.duration, 3, 9), opacity: 1, anchor: 1 }, 'crimsonBarrage');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'bloodBolt') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 270, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'crimsonBarrage');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 340, frame: bossAtlasFrame(local, hazard.duration, 3, 9), opacity: 1, anchor: 1 }, 'crimsonBarrage');
+          }
+        });
+      }
     } else if (attack.kind === 'abyssRiftSnare') {
       if (active < 0) {
         place({ x: attack.targetX, y: groundY(attack.targetLane), size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.9 }, 'abyssRiftSnare');
@@ -3962,7 +3972,7 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
     } else if (attack.kind === 'bloodEclipseCataclysm') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 520, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.72 }, 'bloodEclipseCataclysm');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'bloodBolt') return;
           const local = hazard.time - hazard.delay;
@@ -3974,11 +3984,11 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
             place({ x: hazard.x, y: hy, size: pillar ? 530 : 350, frame: bossAtlasFrame(local, hazard.duration, 3, 8), opacity: 1, anchor: 1 }, 'bloodEclipseCataclysm');
           }
         });
-        if (active >= 2.8 && active < 3.9) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 700, frame: bossAtlasFrame(active - 2.8, 1.1, 9, 12), opacity: 0.95, anchor: 0.88 }, 'bloodEclipseCataclysm');
-        } else if (active >= 3.9) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 680, frame: bossAtlasFrame(active - 3.9, Math.max(0.1, attack.duration - attack.windup - 3.9), 13, 15), opacity: 0.95, anchor: 0.92 }, 'bloodEclipseCataclysm');
-        }
+      }
+      if (active >= 2.8 && active < 3.9) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 700, frame: bossAtlasFrame(active - 2.8, 1.1, 9, 12), opacity: 0.95, anchor: 0.88 }, 'bloodEclipseCataclysm');
+      } else if (active >= 3.9) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 680, frame: bossAtlasFrame(active - 3.9, Math.max(0.1, attack.duration - attack.windup - 3.9), 13, 15), opacity: 0.95, anchor: 0.92 }, 'bloodEclipseCataclysm');
       }
     }
   });
@@ -3995,6 +4005,7 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
   state.bossHazards.forEach((hazard) => {
     const local = hazard.time - hazard.delay;
     const hy = groundY(Math.max(0, hazard.lane));
+    if (!richEffectsEnabled) return;
     if (hazard.kind === 'crimsonCrossWave' && local >= 0) {
       place({
         x: hazard.x,
