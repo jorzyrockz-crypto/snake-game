@@ -2843,11 +2843,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(255,237,237,.95)');
-    gradient.addColorStop(0.35, 'rgba(244,63,94,.9)');
-    gradient.addColorStop(0.75, 'rgba(159,18,57,.75)');
-    gradient.addColorStop(1, 'rgba(159,18,57,0)');
+    const gradient = cachedGradient(ctx, 'hazard-blood-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -155);
+      g.addColorStop(0, 'rgba(255,237,237,.95)');
+      g.addColorStop(0.35, 'rgba(244,63,94,.9)');
+      g.addColorStop(0.75, 'rgba(159,18,57,.75)');
+      g.addColorStop(1, 'rgba(159,18,57,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.55, 0);
@@ -2901,7 +2904,9 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.lineWidth = 9;
     ctx.shadowColor = '#e11d48';
     ctx.shadowBlur = 16;
-    ctx.beginPath(); boltPath(); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.beginPath(); boltPath(); ctx.stroke();
+    }
     ctx.strokeStyle = '#fff1f2';
     ctx.lineWidth = 3.5;
     ctx.beginPath(); boltPath(); ctx.stroke();
@@ -2923,18 +2928,20 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 2.5;
-    for (let arm = 0; arm < 3; arm += 1) {
-      const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
-      ctx.beginPath();
-      for (let i = 0; i <= 9; i += 1) {
-        const t = i / 9;
-        const angle = spin + t * 3.6;
-        const rr = 10 + t * (hazard.radius * 0.8);
-        const px = Math.cos(angle) * rr;
-        const py = Math.sin(angle) * rr * 0.3;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (richEffectsEnabled) {
+      for (let arm = 0; arm < 3; arm += 1) {
+        const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
+        ctx.beginPath();
+        for (let i = 0; i <= 9; i += 1) {
+          const t = i / 9;
+          const angle = spin + t * 3.6;
+          const rr = 10 + t * (hazard.radius * 0.8);
+          const px = Math.cos(angle) * rr;
+          const py = Math.sin(angle) * rr * 0.3;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffe4e6';
