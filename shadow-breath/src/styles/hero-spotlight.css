@@ -1495,6 +1495,13 @@
   gap: clamp(9px, 1.1vw, 16px);
   width: 100%;
   max-width: clamp(460px, 44vw, 680px);
+  /* Chapter VII adds a row, so the panel may now be taller than the stage on a
+     short window. It scrolls in place rather than pushing the unlock footer
+     out of view; the scrollbar stays hidden like the mobile rail's. */
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding: 0;
   border: none;
   border-radius: 0;
@@ -1503,6 +1510,10 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   animation: spotlightFadeUp 0.28s ease-out both;
+}
+
+.stage-selector-panel.spotlight-dossier-stage::-webkit-scrollbar {
+  display: none;
 }
 
 .stage-selector-kicker-row {
@@ -1830,7 +1841,7 @@
 .stage-card.is-abyss {
   grid-column: 1 / -1;
   aspect-ratio: auto;
-  min-height: 86px;
+  min-height: 78px;
   border-color: rgba(168, 85, 247, 0.34);
   background: rgba(13, 7, 22, 0.82);
 }
