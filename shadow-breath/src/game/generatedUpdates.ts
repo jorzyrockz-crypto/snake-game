@@ -4,7 +4,7 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#481636a",
+    "version": "#e5d6d24",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
     "title": "Chapter VI hands every difficulty its own…",
