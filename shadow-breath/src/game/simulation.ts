@@ -7,6 +7,7 @@ import {
   BOSS_INTRO_SPECS,
   BOSS_NAMES,
   CELESTIAL_SOUL_WEAVER,
+  bossPhaseCount,
   CHARACTERS,
   bossForStage,
   demonPoolForStage,
@@ -143,6 +144,7 @@ import type {
   SkillEffect,
   RunStats,
   SkillId,
+  BossFightRecord,
 } from './types';
 
 /** Seconds a hit chain stays alive before the combo counter resets. */
@@ -164,6 +166,7 @@ function freshRunStats(): RunStats {
     levelAtStart: 1,
     comboChain: 0,
     comboTimer: 0,
+    bossLog: [],
   };
 }
 
@@ -876,6 +879,15 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     const deathSpec = BOSS_DEATH_SPRITES[bossId];
     // One source of truth for how a boss is named in its death scene (`config`).
     const bossNames = BOSS_NAMES;
+    // Close his fight record before the death scene starts: the clock stops on the
+    // blow that landed, not on the banner that follows it.
+    const fightRecord = syncBossFightRecord(state, enemy);
+    if (fightRecord) {
+      fightRecord.seconds = Math.max(0, state.stats.clearTime - fightRecord.startedAt);
+      fightRecord.playerLevel = state.player.level;
+      fightRecord.slain = true;
+      fightRecord.damageDealt = Math.min(fightRecord.damageDealt, fightRecord.maxHp);
+    }
     // Freeze the player safely and sweep away stray minions so the boss death
     // scene plays cleanly without unfair hits or clutter.
     state.player.inv = Math.max(state.player.inv, BOSS_DEATH_DURATION + 0.6);
@@ -927,6 +939,69 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   gainXp(state, xpGain);
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+}
+
+/**
+ * The fight log: one record per lord, opened when he walks in and closed when he
+ * falls (or when the hunter does).
+ *
+ * Hero clones (Dojo PvP) and calamity echoes are bosses by `kind` but not lords by
+ * role — a clone duel is a mirror match and an echo is a repeat of a fight already
+ * in the log — so neither opens a record. Everything that reaches this function is
+ * a lord the hunter actually faced.
+ */
+function openBossFightRecord(state: GameState, enemy: EnemyStateData): void {
+  if (enemy.kind !== 'boss' || enemy.heroId || enemy.calamityEcho) return;
+  if (state.stats.bossLog.some((record) => record.enemyId === enemy.id)) return;
+  const bossId = enemy.bossId ?? bossForStage(stageForState(state));
+  state.stats.bossLog.push({
+    enemyId: enemy.id,
+    bossId,
+    name: BOSS_NAMES[bossId],
+    stage: stageForState(state),
+    maxHp: enemy.maxHp,
+    damageDealt: 0,
+    startedAt: state.stats.clearTime,
+    seconds: 0,
+    phaseReached: 1,
+    totalPhases: bossPhaseCount(bossId),
+    playerLevel: state.player.level,
+    slain: false,
+  });
+}
+
+/** The open or closed fight record for this lord, if he is a lord we log. */
+export function bossFightRecordFor(state: GameState, enemy: EnemyStateData): BossFightRecord | undefined {
+  for (let index = state.stats.bossLog.length - 1; index >= 0; index -= 1) {
+    if (state.stats.bossLog[index].enemyId === enemy.id) return state.stats.bossLog[index];
+  }
+  return undefined;
+}
+
+/** Highest phase he has shown so far (the sovereign's Awakened Form counts). */
+export function bossPhaseReached(enemy: EnemyStateData): number {
+  if (isKurokageBoss(enemy)) return kurokagePhase(enemy);
+  return enemy.bossPhase ?? 1;
+}
+
+/**
+ * Refresh the open record from the live enemy: wave scaling trims `maxHp` after the
+ * spawn (see `spawnAbyssWave`), so the pool is read from the lord rather than
+ * captured once at the door.
+ */
+function syncBossFightRecord(state: GameState, enemy: EnemyStateData): BossFightRecord | undefined {
+  const record = bossFightRecordFor(state, enemy);
+  if (!record) return undefined;
+  record.maxHp = enemy.maxHp;
+  record.phaseReached = Math.max(record.phaseReached, bossPhaseReached(enemy));
+  return record;
+}
+
+/** Seconds the hunter has been fighting this lord (live, for the fight HUD). */
+export function bossFightSeconds(state: GameState, enemy: EnemyStateData): number {
+  const record = bossFightRecordFor(state, enemy);
+  if (!record) return 0;
+  return Math.max(0, state.stats.clearTime - record.startedAt);
 }
 
 /**
@@ -1072,6 +1147,12 @@ export function damageEnemy(
   if (enemy.heroId && state.dojoDuelDealt !== undefined && !state.dojoDuelResult) {
     state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
   }
+  // Fight-log attribution: only health actually removed counts, so the killing
+  // blow's overkill never inflates the lord's recorded damage.
+  const fightLog = bossFightRecordFor(state, enemy);
+  if (fightLog) {
+    fightLog.damageDealt += Math.min(Math.max(0, finalAmount), Math.max(0, duelHpBefore));
+  }
   enemy.flash = 0.13;
   // Knockback. Bosses are drawn huge and their `x` is their centre, so an
   // unclamped shove walked a 400px lord into the wall and left him a few pixels
@@ -1094,7 +1175,10 @@ export function damageEnemy(
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
   if (enemy.hp <= 0) killEnemy(state, enemy);
-  else { checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy); }
+  else {
+    checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy);
+    syncBossFightRecord(state, enemy);
+  }
 }
 
 function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addStack = false): void {
@@ -3359,6 +3443,14 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
 
 export function finishRun(state: GameState, victory: boolean): void {
   if (state.over) return;
+  // A lord still standing when the hunter falls is part of the story of the run:
+  // log him as "standing" with the seconds the fight lasted, so a Game Over still
+  // shows who stopped the run and how close it was.
+  for (const record of state.stats.bossLog) {
+    if (record.slain || record.seconds > 0) continue;
+    record.seconds = Math.max(0, state.stats.clearTime - record.startedAt);
+    record.playerLevel = state.player.level;
+  }
   state.over = true;
   state.player.queuedSkill = null;
   state.player.queuedUlt = false;
@@ -7074,6 +7166,7 @@ export function spawnEnemy(
       fightTriggered: false,
     };
   }
+  openBossFightRecord(state, enemy);
   return enemy;
 }
 
@@ -7098,6 +7191,7 @@ export function spawnAbyssWave(state: GameState, wave: number): void {
     const hp = Math.max(1, Math.round(boss.maxHp * spec.hpScale));
     boss.hp = hp;
     boss.maxHp = hp;
+    syncBossFightRecord(state, boss);
   }
   // Clan-minion escort for the 6 lord waves (the Lord finale is a pure duel).
   for (let i = 0; i < spec.minions; i += 1) {

@@ -95,6 +95,7 @@ import {
   stageFor,
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
+  bossPhaseCount,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -119,7 +120,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -5355,8 +5356,19 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.strokeText('PHASE 2', barCenterX, Math.max(12, barY - 6));
     ctx.fillText('PHASE 2', barCenterX, Math.max(12, barY - 6));
   } else if (boss || enemy.kind === 'armored') {
+    // Boss plate: name, the live fight clock and the phase he is in. The clock is
+    // the number a lord fight actually asks for — "how long is this taking" — and
+    // the phase count tells you whether the 3200 HP pool has even opened its
+    // second half. Armored trash keeps its plain label.
+    const name = enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS';
+    // Calamity echoes and any boss-class enemy the fight log does not track keep
+    // the old static plate; a logged lord gets the clock and his phase count.
+    const fight = bossFightRecordFor(state, enemy);
+    const phases = enemy.bossId ? bossPhaseCount(enemy.bossId) : 2;
     const tag = boss
-      ? `${enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS'} · Lv. ${state.player.level}`
+      ? fight
+        ? `${name} · ${formatFightClock(bossFightSeconds(state, enemy))} · P${bossPhaseReached(enemy)}/${phases}`
+        : `${name} · Lv. ${state.player.level}`
       : `ARMORED · Lv. ${state.player.level}`;
     ctx.font = 'bold 9px system-ui';
     ctx.textAlign = 'center';
@@ -5402,6 +5414,13 @@ function particleSprite(color: string): HTMLCanvasElement | null {
   } catch {
     return null; // exotic canvas impls: caller falls back to arc paths
   }
+}
+
+/** `m:ss` for the live boss fight clock. Zero-padded seconds keep the tag from
+ *  jittering in width as the fight runs past ten seconds. */
+function formatFightClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 /** Per-context gradient cache: several gradients (backdrop shade, crit/ult

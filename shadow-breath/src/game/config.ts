@@ -2762,6 +2762,15 @@ export const BOSS_NAMES: Record<BossId, string> = {
   overlord: 'Overlord',
 };
 
+/**
+ * How many phases a lord's kit defines. Every other lord walks out of phase 1 into
+ * phase 2; the sovereign adds the Awakened Form. Used by the fight log so "P3/3"
+ * only ever appears for a lord who actually has a third phase.
+ */
+export function bossPhaseCount(bossId: BossId): number {
+  return bossId === 'kurokage' ? 3 : 2;
+}
+
 export function bossForStage(stage: number): BossId {
   // Cycle through the 6 story stages: survival waves past 6 wrap to stage 1.
   // Abyss Mode bypasses this entirely (spawnAbyssWave uses forceBossId).

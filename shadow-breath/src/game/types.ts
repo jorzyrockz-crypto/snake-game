@@ -587,6 +587,41 @@ export interface FloatText {
 }
 
 
+/**
+ * One lord's fight, recorded from the moment he walked in to the moment he fell
+ * (or the moment the hunter did).
+ *
+ * The summary rows answer "how much did this run do"; these answer "how did each
+ * lord go", which is the question a boss rush actually raises — a level 6 hunter
+ * taking 25 seconds off a 3200 HP sovereign reads as a completely different run
+ * than one who needed four minutes, and neither number exists anywhere else.
+ */
+export interface BossFightRecord {
+  /** Spawn id of the lord, so live damage can be attributed while he stands. */
+  enemyId: number;
+  bossId: BossId;
+  /** Display name from `BOSS_NAMES` at the time of the fight. */
+  name: string;
+  /** Chapter / wave he was fought in (Story chapter, Survival wave, Abyss wave). */
+  stage: number;
+  /** His full health after wave + difficulty scaling (refreshed from the enemy). */
+  maxHp: number;
+  /** Damage actually removed from him — overkill on the killing blow is not counted. */
+  damageDealt: number;
+  /** Run clock (seconds of `stats.clearTime`) when he entered. */
+  startedAt: number;
+  /** Seconds from his entry to his defeat, or to the hunter's fall. */
+  seconds: number;
+  /** Highest phase he reached before he went down. */
+  phaseReached: number;
+  /** How many phases his kit defines (2 for the six lords, 3 for Kurokage). */
+  totalPhases: number;
+  /** The hunter's level when the fight ended — the "Lv. 6 versus Kurokage" number. */
+  playerLevel: number;
+  /** True when he was put down; false when he was still standing at the end. */
+  slain: boolean;
+}
+
 /** Per-run combat statistics accumulated for the Victory / Game Over report. */
 export interface RunStats {
   /** Wall-clock seconds spent in this stage (current chapter/wave only). */
@@ -616,6 +651,8 @@ export interface RunStats {
   /** Live combo-chain counters (internal tracking for maxCombo; not displayed). */
   comboChain: number;
   comboTimer: number;
+  /** Every lord fought this run, in entry order (hero clones and echoes excluded). */
+  bossLog: BossFightRecord[];
 }
 
 export interface BossIntroState {

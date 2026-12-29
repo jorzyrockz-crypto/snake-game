@@ -1,5 +1,63 @@
 # Patch notes
 
+### Every lord now leaves a fight record
+
+The Victory / Game Over page could tell you a run dealt 6,574 damage across 16 kills,
+but not which lord ate how much of it — and a boss-rush clear lives or dies on exactly
+that question. A level 6 hunter taking 25 seconds off a 3,200 HP sovereign and one who
+needed four minutes produced the same screen.
+
+Each lord now opens a record when he walks in and closes it on the blow that drops
+him (or when the hunter does), and the results page grows a **Lords Fought** panel:
+
+```
+Lords Fought                 7/7 felled · longest 01:36 (Sovereign Kurokage)
+Sovereign Kurokage   01:36 · 3,200 dmg · 33 dps · P3/3 · Lv. 6   ████████████
+Oni Lord             00:12 ·   510 dmg · 41 dps · P2/2 · Lv. 4   ████████████
+```
+
+What each number is:
+
+- **Clock** — seconds from his entry to his defeat, on the same clock as Clear Time,
+  so a 2:36 Abyss clear now shows where those 156 seconds went.
+- **Damage** — health actually removed from him. Overkill on the killing blow is not
+  counted, so the figure tops out at his pool instead of inflating past it.
+- **DPS** — that damage over that clock: the number that says "this lord's pool is
+  not the problem, my uptime is".
+- **P _/_ ** — the deepest phase he reached, out of how many his kit defines (2 for
+  the six lords, 3 for the sovereign's Awakened Form). A `P2/3` on a Kurokage row is
+  a fight that ended early.
+- **Lv.** — the hunter's level *when that fight ended*, which is the whole point of a
+  gauntlet: the Samurai row at Lv. 4 next to the Kurokage row at Lv. 6 is the run's
+  progression curve in two lines.
+
+Three details worth stating because they are easy to get wrong:
+
+- Hero clones (Dojo) and calamity echoes are boss-class but not lords — a mirror match
+  and a repeat of a fight already on the page — so neither opens a record. Both spawn
+  as ordinary enemies and are promoted afterwards, so the guard reads the flags rather
+  than trusting `kind`.
+- Abyss waves trim `maxHp` *after* the spawn (`spawnAbyssWave`), so the record reads
+  the pool off the living lord instead of capturing it at the door; a `P1` wave row
+  shows the minified pool, not the story one.
+- A lord still standing when the hunter falls is logged as **still standing** with his
+  clock and the damage he had taken: a Game Over now reports who stopped the run.
+
+In the fight itself, the plate above a lord's health bar reads
+`ONI LORD · 0:12 · P2/2` — the live clock and phase, where it used to show the
+hunter's own level. Echoes and any other boss-class enemy the log does not track keep
+the old label.
+
+The panel collapses on narrow screens (the results page is height-bound there) behind
+a summary line that keeps the felled count and the longest fight; a full Abyss
+gauntlet scrolls inside the panel rather than the page.
+
+Pinned by `bossFightLog.test.ts` (9 cases: pool recorded after wave scaling, overkill
+excluded, clock and level on the killing blow, phase ceiling, the sovereign's third
+phase, clones and echoes excluded, a standing lord on a lost run, gauntlet order) and
+`lordFightLog.test.tsx` (the panel's rows, the standing marker, and no panel when no
+lord was fought).
+
 ### The Abyss gauntlet stops being lighter than the story it recaps
 
 A cleared Abyss run read as "every boss got nerfed" — the six lord waves died before

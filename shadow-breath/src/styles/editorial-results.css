@@ -424,6 +424,145 @@
   color: rgba(253, 230, 138, 0.8);
 }
 
+/* ── Lord fight log (one row per lord faced) ─────────────────────────────── */
+.vres-lords {
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  animation: vresRise 0.5s 0.8s ease-out both;
+}
+
+.vres-lords-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vres-lords-head > span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(203, 213, 225, 0.85);
+}
+
+.vres-lords-head > em {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: rgba(148, 163, 184, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vres-lords-caret {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-right: 1.5px solid rgba(246, 213, 138, 0.8);
+  border-bottom: 1.5px solid rgba(246, 213, 138, 0.8);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.2s ease;
+}
+
+.vres-lords.is-open .vres-lords-caret {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+/* Only the log itself scrolls when a long Abyss gauntlet overflows; the page
+   keeps its no-scroll victory layout. */
+.vres-lords-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vres-lords-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.vres-lords-row:last-child {
+  border-bottom: 0;
+}
+
+.vres-lords-name {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vres-lords-standing {
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(251, 113, 133, 0.9);
+}
+
+.vres-lords-figures {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(148, 163, 184, 0.88);
+  white-space: nowrap;
+}
+
+.vres-lords-figures b {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.vres-lords-track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.vres-lords-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7f1d1d, #dc2626, #fb7185);
+}
+
+.vres-lords-row.is-standing .vres-lords-fill {
+  background: rgba(251, 113, 133, 0.32);
+}
+
+.vres-lords-row.is-standing .vres-lords-name {
+  color: rgba(226, 232, 240, 0.72);
+}
+
 /* ── Center: Telemetry Gauge, Mini Chart & Hairline Stat Rows ───────────── */
 .vres-stats {
   display: flex;
@@ -1008,6 +1147,10 @@
   .vres-mvp-name { font-size: 18px; margin-top: 4px; }
   .vres-stat-row { padding: 4px 0; }
   .vres-reward-row { padding: 4px 0; }
+  .vres-lords-list { max-height: 118px; }
+  .vres-lords-row { padding: 3px 0; gap: 2px 8px; }
+  .vres-lords-name { font-size: 10.5px; }
+  .vres-lords-figures { font-size: 9px; gap: 6px; }
   .vres-actions { padding-top: 6px; }
   .vres-cta { padding: 8px 22px; }
 }

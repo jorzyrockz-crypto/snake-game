@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#bba88ae",
+    "date": "Dec 29, 2026",
+    "tag": "NEW",
+    "title": "Restore the Abyss gauntlet's weight now…",
+    "highlights": [
+      "Restore the Abyss gauntlet's weight now that hits land"
+    ]
+  },
+  {
     "version": "#283f782",
     "date": "Dec 28, 2026",
     "tag": "COMBAT",

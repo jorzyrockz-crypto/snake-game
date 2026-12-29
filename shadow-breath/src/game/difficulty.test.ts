@@ -226,6 +226,7 @@ describe('rankFor survival pace scaling', () => {
     levelAtStart: 1,
     comboChain: 0,
     comboTimer: 0,
+    bossLog: [],
   });
 
   it('scales survival par by waves survived so long runs are not pace-punished', () => {
