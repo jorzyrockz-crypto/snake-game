@@ -247,11 +247,20 @@ export class AssetLibrary {
         ? register(key, mobileVariantFile(file), Math.round((width * 2) / 3), Math.round((height * 2) / 3))
         : register(key, file, width, height);
 
+    // Sprite atlases: on phones, use a 1/2-scale 1024x1024 -mobile.webp variant
+    // (same art, ~1/4 the file size, ~1/4 the decoded RGBA). The renderer's
+    // cellOf() derives cell size from naturalWidth, so 1024 variants render
+    // identically to 2048 originals. Desktop keeps the full 2048 file.
+    const registerAtlas = (key: string, file: string, width: number, height: number): string =>
+      phoneDevice
+        ? register(key, mobileVariantFile(file), Math.round(width / 2), Math.round(height / 2))
+        : register(key, file, width, height);
+
     // Tier 1 (Immediate / blocking): 6 hunter spritesheets.
     // On desktop, also include Stage 1's boss arena/atlas/death so Chapter 1 opens instantly.
     // On Android/mobile/low-RAM devices, keep boot lean (~13 MB) so Home unlocks fast.
     for (const atlas of Object.values(ATLASES)) {
-      this.bootKeys.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+      this.bootKeys.push(registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height));
     }
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
@@ -260,25 +269,25 @@ export class AssetLibrary {
       }
       const stage1Boss = BOSS_ATLASES.samurai;
       if (stage1Boss) {
-        this.bootKeys.push(register(stage1Boss.asset, stage1Boss.file, stage1Boss.width, stage1Boss.height));
+        this.bootKeys.push(registerAtlas(stage1Boss.asset, stage1Boss.file, stage1Boss.width, stage1Boss.height));
       }
       const stage1Death = BOSS_DEATH_SPRITES.samurai;
       if (stage1Death) {
-        this.bootKeys.push(register(stage1Death.asset, stage1Death.file, stage1Death.width, stage1Death.height));
+        this.bootKeys.push(registerAtlas(stage1Death.asset, stage1Death.file, stage1Death.width, stage1Death.height));
       }
     }
 
     // Tier 2 — Wave A: Hero skill VFX + projectiles + companion pets & pet VFX
     const waveHeroVfx: string[] = [];
     for (const atlas of Object.values(SKILL_ATLASES)) {
-      waveHeroVfx.push(register(atlas.asset, atlas.file, atlas.width, atlas.height));
+      waveHeroVfx.push(registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height));
     }
     waveHeroVfx.push(
-      register(VEXA_BOLT_ATLAS.asset, VEXA_BOLT_ATLAS.file, VEXA_BOLT_ATLAS.width, VEXA_BOLT_ATLAS.height),
-      register(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
-      register(HANA_BOLT_VFX_ATLAS.asset, HANA_BOLT_VFX_ATLAS.file, HANA_BOLT_VFX_ATLAS.width, HANA_BOLT_VFX_ATLAS.height),
-      register(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
-      register(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
+      registerAtlas(VEXA_BOLT_ATLAS.asset, VEXA_BOLT_ATLAS.file, VEXA_BOLT_ATLAS.width, VEXA_BOLT_ATLAS.height),
+      registerAtlas(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
+      registerAtlas(HANA_BOLT_VFX_ATLAS.asset, HANA_BOLT_VFX_ATLAS.file, HANA_BOLT_VFX_ATLAS.width, HANA_BOLT_VFX_ATLAS.height),
+      registerAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
+      registerAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
     );
     // State sheets are per-hero and heavy: a 2048² atlas decodes to ~16.8MB of
     // RGBA, so seven of them up front would cost ~118MB on the phones the
@@ -287,15 +296,15 @@ export class AssetLibrary {
     // hero it actually needs.
     for (const atlas of Object.values(STATE_ATLASES)) {
       if (!atlas) continue;
-      register(atlas.asset, atlas.file, atlas.width, atlas.height);
+      registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height);
     }
     for (const cfg of Object.values(PET_CONFIGS)) {
-      waveHeroVfx.push(register(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
+      waveHeroVfx.push(registerAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
     }
 
     // Register all story & survival backdrops up front
     const survivalBgKeys = SURVIVAL_BACKGROUNDS.map((bg) => registerBackdrop(bg.asset, bg.file, bg.width, bg.height));
-    const demonKeys = Object.values(DEMON_ATLASES).map((a) => register(a.asset, a.file, a.width, a.height));
+    const demonKeys = Object.values(DEMON_ATLASES).map((a) => registerAtlas(a.asset, a.file, a.width, a.height));
     // Ensure every declared backdrop (including legacy forest & Lantern Defense) is registered
     for (const bg of Object.values(BACKGROUNDS)) {
       registerBackdrop(bg.asset, bg.file, bg.width, bg.height);
@@ -324,28 +333,28 @@ export class AssetLibrary {
 
       const bossAtlas = BOSS_ATLASES[bossId];
       if (bossAtlas) {
-        const bossKey = register(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height);
+        const bossKey = registerAtlas(bossAtlas.asset, bossAtlas.file, bossAtlas.width, bossAtlas.height);
         if (!this.bootKeys.includes(bossKey)) wave.push(bossKey);
         // Kurokage's dual sheets: the Awakened Form (phase3) atlas is a
         // separate file — register it alongside the base sheet.
         if (bossAtlas.phase3) {
-          wave.push(register(bossAtlas.phase3.asset, bossAtlas.phase3.file, bossAtlas.width, bossAtlas.height));
+          wave.push(registerAtlas(bossAtlas.phase3.asset, bossAtlas.phase3.file, bossAtlas.width, bossAtlas.height));
         }
       }
       const deathSprite = BOSS_DEATH_SPRITES[bossId];
       if (deathSprite) {
-        const deathKey = register(deathSprite.asset, deathSprite.file, deathSprite.width, deathSprite.height);
+        const deathKey = registerAtlas(deathSprite.asset, deathSprite.file, deathSprite.width, deathSprite.height);
         if (!this.bootKeys.includes(deathKey)) wave.push(deathKey);
       }
       for (const skillAtlas of bossSkillAtlases(bossId)) {
-        wave.push(register(skillAtlas.asset, skillAtlas.file, skillAtlas.width, skillAtlas.height));
+        wave.push(registerAtlas(skillAtlas.asset, skillAtlas.file, skillAtlas.width, skillAtlas.height));
       }
       const clan = BOSS_MINION_ROSTER[bossId];
       for (const minionId of Object.values(clan)) {
         const mAtlas = MINION_ATLASES[minionId];
-        wave.push(register(mAtlas.asset, mAtlas.file, mAtlas.width, mAtlas.height));
+        wave.push(registerAtlas(mAtlas.asset, mAtlas.file, mAtlas.width, mAtlas.height));
         const vAtlas = MINION_VFX_ATLASES[minionId];
-        wave.push(register(vAtlas.asset, vAtlas.file, vAtlas.width, vAtlas.height));
+        wave.push(registerAtlas(vAtlas.asset, vAtlas.file, vAtlas.width, vAtlas.height));
       }
       this.stageAssetKeys.set(idx + 1, [...wave]);
       return wave;

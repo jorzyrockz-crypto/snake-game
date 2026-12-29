@@ -45,6 +45,27 @@ export class AudioManager {
     this.settings = { ...settings };
   }
 
+  /**
+   * Explicitly unlock the AudioContext on the first user gesture. Mobile
+   * browsers (iOS Safari, Android Chrome) start the AudioContext in a
+   * 'suspended' state and require a user gesture to resume it. Call this
+   * from the first pointerdown/touchstart so SFX and music work immediately
+   * instead of silently failing until the user happens to trigger a sound.
+   * Safe to call multiple times; no-op once the context is running.
+   */
+  unlockAudio(): void {
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      if (!this.context) this.context = new AudioContextConstructor();
+      if (this.context.state === 'suspended') {
+        void this.context.resume().catch(() => undefined);
+      }
+    } catch {
+      // AudioContext unavailable — SFX will silently no-op, game continues.
+    }
+  }
+
   private gainFor(isUiClick: boolean): number {
     return effectiveSfxMultiplier(this.settings, isUiClick);
   }

@@ -229,7 +229,7 @@ export function BattleScreen({
     measure();
     const hero = shell.querySelector<HTMLElement>('.desktop-hero-card, .mobile-hero-hud');
     const observer = hero ? new ResizeObserver(measure) : null;
-    hero && observer?.observe(hero);
+    if (hero && observer) observer.observe(hero);
     window.addEventListener('resize', measure);
     return () => {
       observer?.disconnect();
@@ -240,7 +240,7 @@ export function BattleScreen({
   // One-time editor discoverability hint: first time a touch player pauses.
   useEffect(() => {
     if (!userPaused || !touchMode) return;
-    let seen = false;
+    let seen: boolean;
     try {
       seen = window.localStorage.getItem('sb.touchLayoutHintSeen') === '1';
     } catch {

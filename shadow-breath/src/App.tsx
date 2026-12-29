@@ -22,7 +22,7 @@ import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
 import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
-import { RUN_LOG_LIMIT, loadSave, persistSave, resetSave } from './save';
+import { RUN_LOG_LIMIT, SAVE_VERSION, loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
@@ -268,6 +268,26 @@ export default function App() {
     return () => music.dispose();
   }, [music]);
 
+  // Explicit AudioContext unlock on the first user gesture. Mobile browsers
+  // start AudioContext suspended and require a user gesture to resume; without
+  // this, SFX/music silently fail until the user happens to trigger audio.
+  useEffect(() => {
+    let unlocked = false;
+    const onFirstGesture = () => {
+      if (unlocked) return;
+      unlocked = true;
+      audioRef.current?.unlockAudio();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('touchstart', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('touchstart', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+  }, []);
+
   // Global delegated dynamic mouse click SFX across every screen & dialog.
   // Buttons carrying data-sfx="custom" or data-sfx="none" handle their own audio.
   useEffect(() => {
@@ -290,7 +310,7 @@ export default function App() {
 
   const updateSave = useCallback((patch: Partial<SaveData>) => {
     setSave((current) => {
-      const next = { ...current, ...patch, version: 1 as const };
+      const next = { ...current, ...patch, version: SAVE_VERSION };
       persistSave(next);
       return next;
     });
@@ -304,7 +324,7 @@ export default function App() {
   const markHeroUpdateSeen = useCallback((id: CharacterId) => {
     setSave((current) => {
       if (current.seenHeroUpdates.includes(id)) return current;
-      const next = { ...current, seenHeroUpdates: [...current.seenHeroUpdates, id], version: 1 as const };
+      const next = { ...current, seenHeroUpdates: [...current.seenHeroUpdates, id], version: SAVE_VERSION };
       persistSave(next);
       return next;
     });

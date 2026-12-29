@@ -124,10 +124,42 @@ import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bo
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
-  // Accept the phone backdrop variant (exactly 2/3 the desktop dimensions,
-  // see registerBackdrop in assets.ts) alongside the full-size original.
-  const matches = (actual: number, expected: number) => actual === expected || actual === Math.round((expected * 2) / 3);
+  // Accept desktop full-size, phone backdrop variant (2/3), and mobile atlas
+  // variant (1/2) alongside the original. The 1/2 path lets 1024x1024 mobile
+  // atlas variants render through the same draw code as 2048x2048 originals.
+  const matches = (actual: number, expected: number) =>
+    actual === expected || actual === Math.round((expected * 2) / 3) || actual === Math.round(expected / 2);
   return matches(image.naturalWidth, width) && matches(image.naturalHeight, height) ? image : undefined;
+}
+
+/**
+ * Draw-site self-heal for art that the stage decode pass does not cover: boss
+ * skill VFX sheets and a boss's swapped body sheet ride the background preload
+ * waves only (which stop at Stage 1 on phones), so a cold cache or a timed-out
+ * wave leaves them un-requested and the renderer would draw procedural
+ * fallbacks for the whole fight. Ask for the bytes the first time a draw site
+ * notices the image is missing; the procedural fallback renders this frame and
+ * the real sprite lands once the request settles. On a warm cache every call
+ * is a no-op. The requested-set only gates these implicit draw-site requests —
+ * explicit retries (stage decode self-heal, boot retry) still go through
+ * ensureLoaded directly, and the set never clears so a genuinely missing file
+ * cannot trigger a per-frame re-request storm.
+ */
+const requestedArt = new Set<string>();
+function requestAtlasArt(assets: AssetLibrary, key: string): void {
+  if (requestedArt.has(key)) return;
+  requestedArt.add(key);
+  void assets.ensureLoaded(key);
+}
+
+/**
+ * Dynamic cell size: derive the source-rect cell dimension from the image's
+ * actual natural width and the atlas column count. This makes 1024x1024 mobile
+ * atlas variants render identically to 2048x2048 originals — the source rect
+ * always matches the loaded image's real cell size instead of a hardcoded 512.
+ */
+function cellOf(image: HTMLImageElement, columns: number): number {
+  return image.naturalWidth / columns;
 }
 
 /**
@@ -870,10 +902,10 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,
-    (frame % atlas.columns) * atlas.cellSize,
-    Math.floor(frame / atlas.columns) * atlas.cellSize,
-    atlas.cellSize,
-    atlas.cellSize,
+    (frame % atlas.columns) * cellOf(image, atlas.columns),
+    Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     -size / 2,
     -size * 0.39,
     size,
@@ -1004,8 +1036,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
     }
-    const sourceX = atlas ? (frame % atlas.columns) * atlas.cellSize : 0;
-    const sourceY = atlas ? Math.floor(frame / atlas.columns) * atlas.cellSize : 0;
+    const sourceX = atlas && image ? (frame % atlas.columns) * cellOf(image, atlas.columns) : 0;
+    const sourceY = atlas && image ? Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns) : 0;
     const grounded = effect.kind === 'glacialSpire' || effect.kind === 'flameWheel' || effect.kind === 'stormbellSpin'
       || effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice' || effect.kind === 'faerieWard';
     const size = effect.kind === 'frostCrescent' ? 200
@@ -1111,8 +1143,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         image,
         sourceX,
         sourceY,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         atlasY,
         size,
@@ -1187,11 +1219,16 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
     ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
-  if (!image) return;
+  if (!image) {
+    // Skill sheets are not in the stage decode set — self-heal the request so
+    // the procedural fallback is replaced by the real sprite once it lands.
+    requestAtlasArt(assets, atlas.asset);
+    return;
+  }
   const frameCount = atlas.columns * atlas.rows;
   const frame = Math.max(0, Math.min(frameCount - 1, Math.floor(placement.frame)));
-  const sourceX = (frame % atlas.columns) * atlas.cellSize;
-  const sourceY = Math.floor(frame / atlas.columns) * atlas.cellSize;
+  const sourceX = (frame % atlas.columns) * cellOf(image, atlas.columns);
+  const sourceY = Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns);
   const size = placement.size;
   ctx.save();
   ctx.translate(placement.x, placement.y);
@@ -1199,14 +1236,17 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   if (placement.additive) ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  // 'high' bilinear smoothing is noticeably more expensive on large atlas
+  // draws (Stage 2's thousandArmCataclysm blits 940px). On mobile (glow
+  // off), drop to 'low' — the visual difference is imperceptible at speed.
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   const destHeight = size * (placement.heightScale ?? 1);
   ctx.drawImage(
     image,
     sourceX,
     sourceY,
-    atlas.cellSize,
-    atlas.cellSize,
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     -size / 2,
     -destHeight * (placement.anchor ?? 0.76),
     size,
@@ -1860,12 +1900,17 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Derive cell size from the actual image dimensions: on mobile the atlas
+    // is registered at half dimensions (1024² vs 2048²), so the hardcoded
+    // cellSize (512) would grab a 512×512 region = 2×2 cells = all 4 frames
+    // at once instead of a single frame.
+    const stateCell = cellOf(stateImage, stateMeta.columns);
     ctx.drawImage(
       stateImage,
-      statePick.frame * stateMeta.cellSize,
-      stateMeta.rowMap[statePick.slot] * stateMeta.cellSize,
-      stateMeta.cellSize,
-      stateMeta.cellSize,
+      statePick.frame * stateCell,
+      stateMeta.rowMap[statePick.slot] * stateCell,
+      stateCell,
+      stateCell,
       -size / 2,
       -size,
       size,
@@ -1886,10 +1931,10 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       -size,
       size,
@@ -2039,7 +2084,7 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   // Optional per-pet sheet playback (pets.ts `anim`); defaults keep Pebble's
   // original 2fps bob / 10fps glide / alternating ring frames.
   const anim = cfg.anim ?? {};
-  let frame = 0;
+  let frame: number;
   if (pet.state === 'idle') {
     frame = Math.floor(state.elapsed * (anim.idleFps ?? 2)) % 4;
   } else if (pet.state === 'follow') {
@@ -2085,7 +2130,8 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   ctx.translate(pet.x, bottomY);
   ctx.scale(state.player.facing, 1);
   if (image) {
-    ctx.drawImage(image, frame * 512, row * 512, 512, 512, -size / 2, -size, size, size);
+    const petCell = image.naturalWidth / 4;
+    ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
   } else if (pet.id === 'grimm') {
     drawGrimmFallback(ctx, size, pet.state);
   } else {
@@ -2156,10 +2202,10 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         image,
-        frame * atlas.cellSize,
-        atlas.rowMap.idle * atlas.cellSize,
-        atlas.cellSize,
-        atlas.cellSize,
+        frame * cellOf(image, atlas.columns),
+        atlas.rowMap.idle * cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -size / 2,
         -size,
         size,
@@ -2323,10 +2369,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       // Homing wisps hang mid-air, swelling, before they curve after the hunter.
       const wy = y - 52;
       const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
-      const grad = ctx.createRadialGradient(hazard.x, wy, 1, hazard.x, wy, hazard.radius * swell);
-      grad.addColorStop(0, 'rgba(255,255,255,.95)');
-      grad.addColorStop(0.5, 'rgba(103,232,249,.8)');
-      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      const grad = cachedGradient(ctx, 'hazard-soul-wisp-telegraph', () => {
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, hazard.radius);
+        g.addColorStop(0, 'rgba(255,255,255,.95)');
+        g.addColorStop(0.5, 'rgba(103,232,249,.8)');
+        g.addColorStop(1, 'rgba(103,232,249,0)');
+        return g;
+      });
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
       return;
@@ -2348,11 +2397,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.shadowColor = '#d946ef';
       ctx.shadowBlur = 14;
       ctx.stroke();
-      for (let i = 0; i < 3; i += 1) {
-        const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
-        ctx.stroke();
+      if (richEffectsEnabled) {
+        for (let i = 0; i < 3; i += 1) {
+          const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -2399,11 +2450,32 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
   } else if (hazard.kind === 'firePillar' || hazard.kind === 'magmaSpear' || hazard.kind === 'magmaGeyser') {
     const height = (hazard.kind === 'magmaGeyser' ? 185 : 145) * (1 - progress * 0.25);
-    const flame = ctx.createLinearGradient(0, y, 0, y - height);
-    flame.addColorStop(0, 'rgba(255,237,210,.95)');
-    flame.addColorStop(0.35, 'rgba(251,146,60,.9)');
-    flame.addColorStop(1, 'rgba(168,85,247,0)');
     ctx.globalAlpha = 1 - progress * 0.65;
+    if (!richEffectsEnabled) {
+      // Simplified: solid orange pillar, no gradient.
+      ctx.fillStyle = 'rgba(251,146,60,.8)';
+      ctx.beginPath();
+      ctx.moveTo(hazard.x - hazard.radius * 0.7, y);
+      ctx.lineTo(hazard.x - hazard.radius * 0.35, y - height * 0.45);
+      ctx.lineTo(hazard.x - hazard.radius * 0.1, y - height * 0.75);
+      ctx.lineTo(hazard.x + Math.sin(progress * 12) * 12, y - height);
+      ctx.lineTo(hazard.x + hazard.radius * 0.35, y - height * 0.55);
+      ctx.lineTo(hazard.x + hazard.radius * 0.7, y);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    // Cache the flame gradient: it has constant colour stops and only the
+    // height changes, which is handled by the path coordinates below. Building
+    // a fresh CanvasGradient per hazard per frame was the single biggest
+    // Stage 2 frame-time cost on mobile.
+    const flame = cachedGradient(ctx, `hazard-flame-${hazard.kind}`, () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -185);
+      g.addColorStop(0, 'rgba(255,237,210,.95)');
+      g.addColorStop(0.35, 'rgba(251,146,60,.9)');
+      g.addColorStop(1, 'rgba(168,85,247,0)');
+      return g;
+    });
     ctx.fillStyle = flame;
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius * 0.7, y);
@@ -2448,37 +2520,45 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 15, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ea580c';
     ctx.beginPath(); ctx.ellipse(hazard.x, y - 2, hazard.radius * 0.84, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath(); ctx.ellipse(hazard.x, y - 3, hazard.radius * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,247,237,.85)';
-    ctx.beginPath(); ctx.ellipse(hazard.x, y - 4, hazard.radius * 0.28, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#fdba74';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 5; i += 1) {
-      const bx = hazard.x + Math.sin(hazard.time * 2.4 + i * 2.1 + hazard.x) * hazard.radius * 0.55;
-      const br = 3 + Math.abs(Math.sin(hazard.time * 3.1 + i * 1.7)) * 4;
-      ctx.beginPath(); ctx.arc(bx, y - 4, br, 0, Math.PI * 2); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y - 3, hazard.radius * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,247,237,.85)';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y - 4, hazard.radius * 0.28, 4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (richEffectsEnabled) {
+      ctx.strokeStyle = '#fdba74';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i += 1) {
+        const bx = hazard.x + Math.sin(hazard.time * 2.4 + i * 2.1 + hazard.x) * hazard.radius * 0.55;
+        const br = 3 + Math.abs(Math.sin(hazard.time * 3.1 + i * 1.7)) * 4;
+        ctx.beginPath(); ctx.arc(bx, y - 4, br, 0, Math.PI * 2); ctx.stroke();
+      }
     }
   } else if (hazard.kind === 'chainSnare') {
     const yChain = y - 54;
     ctx.globalAlpha = 1 - progress * 0.35;
     ctx.strokeStyle = '#fdba74';
     ctx.lineWidth = 5;
-    ctx.shadowColor = '#ea580c';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#ea580c';
+      ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius, yChain - 8);
     ctx.quadraticCurveTo(hazard.x, yChain + 14, hazard.x + hazard.radius, yChain - 8);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#431407';
-    ctx.lineWidth = 2;
-    const links = Math.max(6, Math.floor((hazard.radius * 2) / 34));
-    for (let i = 0; i <= links; i += 1) {
-      const t = i / links;
-      const lx = hazard.x - hazard.radius + hazard.radius * 2 * t;
-      const ly = (1 - t) * (1 - t) * (yChain - 8) + 2 * (1 - t) * t * (yChain + 14) + t * t * (yChain - 8);
-      ctx.beginPath(); ctx.ellipse(lx, ly, 9, 5, t * 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#431407';
+      ctx.lineWidth = 2;
+      const links = Math.max(6, Math.floor((hazard.radius * 2) / 34));
+      for (let i = 0; i <= links; i += 1) {
+        const t = i / links;
+        const lx = hazard.x - hazard.radius + hazard.radius * 2 * t;
+        const ly = (1 - t) * (1 - t) * (yChain - 8) + 2 * (1 - t) * t * (yChain + 14) + t * t * (yChain - 8);
+        ctx.beginPath(); ctx.ellipse(lx, ly, 9, 5, t * 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
   } else if (hazard.kind === 'chainSpark') {
     ctx.globalAlpha = 1 - progress * 0.7;
@@ -2492,22 +2572,29 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
     }
     ctx.stroke();
-    ctx.fillStyle = '#fb923c';
-    for (let i = 0; i < steps; i += 1) {
-      const sx = hazard.x - hazard.radius + (hazard.radius * 2 * (i + 0.5)) / steps;
-      ctx.beginPath(); ctx.arc(sx, y - 10 - (i % 4) * 4 - progress * 10, 2.5, 0, Math.PI * 2); ctx.fill();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#fb923c';
+      for (let i = 0; i < steps; i += 1) {
+        const sx = hazard.x - hazard.radius + (hazard.radius * 2 * (i + 0.5)) / steps;
+        ctx.beginPath(); ctx.arc(sx, y - 10 - (i % 4) * 4 - progress * 10, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
     }
   } else if (hazard.kind === 'foxFirePillar') {
     const height = 185 * (1 - progress * 0.2);
-    const flame = ctx.createLinearGradient(0, y, 0, y - height);
-    flame.addColorStop(0, 'rgba(240,249,255,.95)');
-    flame.addColorStop(0.35, 'rgba(103,232,249,.92)');
-    flame.addColorStop(0.75, 'rgba(139,92,246,.75)');
-    flame.addColorStop(1, 'rgba(139,92,246,0)');
+    const flame = cachedGradient(ctx, 'hazard-fox-fire', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -185);
+      g.addColorStop(0, 'rgba(240,249,255,.95)');
+      g.addColorStop(0.35, 'rgba(103,232,249,.92)');
+      g.addColorStop(0.75, 'rgba(139,92,246,.75)');
+      g.addColorStop(1, 'rgba(139,92,246,0)');
+      return g;
+    });
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.fillStyle = flame;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 16;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 16;
+    }
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius * 0.75, y);
     ctx.lineTo(hazard.x - hazard.radius * 0.4, y - height * 0.5);
@@ -2525,12 +2612,17 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y - 62);
     ctx.scale(hazard.facing ?? 1, 1);
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 12;
-    const grad = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
-    grad.addColorStop(0, 'rgba(125,211,252,0)');
-    grad.addColorStop(0.45, 'rgba(125,211,252,.75)');
-    grad.addColorStop(1, 'rgba(240,249,255,.95)');
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+    }
+    const grad = cachedGradient(ctx, 'hazard-phantom-thrust', () => {
+      const g = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
+      g.addColorStop(0, 'rgba(125,211,252,0)');
+      g.addColorStop(0.45, 'rgba(125,211,252,.75)');
+      g.addColorStop(1, 'rgba(240,249,255,.95)');
+      return g;
+    });
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 1.05, 0);
@@ -2557,11 +2649,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const flicker = 1 + Math.sin(hazard.time * 16 + hazard.x) * 0.12;
     ctx.translate(hazard.x, y - 52);
     ctx.scale(flicker, flicker);
-    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.15);
-    halo.addColorStop(0, 'rgba(255,255,255,.98)');
-    halo.addColorStop(0.35, 'rgba(186,230,253,.9)');
-    halo.addColorStop(0.7, 'rgba(56,189,248,.55)');
-    halo.addColorStop(1, 'rgba(56,189,248,0)');
+    const halo = cachedGradient(ctx, 'hazard-soul-wisp', () => {
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.15);
+      g.addColorStop(0, 'rgba(255,255,255,.98)');
+      g.addColorStop(0.35, 'rgba(186,230,253,.9)');
+      g.addColorStop(0.7, 'rgba(56,189,248,.55)');
+      g.addColorStop(1, 'rgba(56,189,248,0)');
+      return g;
+    });
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(125,211,252,.85)';
@@ -2575,10 +2670,26 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.5;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(255,247,237,.95)');
-    gradient.addColorStop(0.4, 'rgba(251,146,60,.9)');
-    gradient.addColorStop(1, 'rgba(251,146,60,0)');
+    if (!richEffectsEnabled) {
+      // Simplified: solid orange wave shape, no gradient. thousandArmCataclysm
+      // spawns 14 of these — caching + simplifying cuts the biggest Stage 2 cost.
+      ctx.fillStyle = 'rgba(251,146,60,.8)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.75, 0);
+      ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.72, hazard.radius * 0.55, -height);
+      ctx.quadraticCurveTo(hazard.radius * 0.15, -height * 0.42, hazard.radius * 0.8, -height * 0.18);
+      ctx.quadraticCurveTo(hazard.radius * 0.2, -height * 0.1, -hazard.radius * 0.75, 0);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    const gradient = cachedGradient(ctx, 'hazard-blade-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -128);
+      g.addColorStop(0, 'rgba(255,247,237,.95)');
+      g.addColorStop(0.4, 'rgba(251,146,60,.9)');
+      g.addColorStop(1, 'rgba(251,146,60,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.75, 0);
@@ -2592,10 +2703,27 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(190,24,93,.95)');
-    gradient.addColorStop(0.55, 'rgba(192,38,211,.85)');
-    gradient.addColorStop(1, 'rgba(192,38,211,0)');
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid violet-pink wave shape, no gradient, no shadow.
+      ctx.fillStyle = 'rgba(192,38,211,.7)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.8, 0);
+      ctx.quadraticCurveTo(-hazard.radius * 0.1, -height * 0.75, hazard.radius * 0.6, -height);
+      ctx.quadraticCurveTo(hazard.radius * 0.1, -height * 0.4, hazard.radius * 0.2, -height * 0.12);
+      ctx.quadraticCurveTo(-hazard.radius * 0.3, -height * 0.2, -hazard.radius * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(30,10,40,.5)';
+      ctx.beginPath(); ctx.ellipse(0, 2, hazard.radius, 9, 0, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    const gradient = cachedGradient(ctx, 'hazard-shadow-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -95);
+      g.addColorStop(0, 'rgba(190,24,93,.95)');
+      g.addColorStop(0.55, 'rgba(192,38,211,.85)');
+      g.addColorStop(1, 'rgba(192,38,211,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.8, 0);
@@ -2610,11 +2738,29 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.3;
     ctx.translate(hazard.x, y - 48);
     ctx.scale(hazard.facing ?? 1, 1);
-    const body = ctx.createLinearGradient(-110, 0, 90, 0);
-    body.addColorStop(0, 'rgba(76,29,149,0)');
-    body.addColorStop(0.45, 'rgba(147,51,234,.75)');
-    body.addColorStop(0.8, 'rgba(219,39,119,.95)');
-    body.addColorStop(1, 'rgba(251,113,133,.95)');
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid violet-magenta shape, no gradient, no shadow, no teeth.
+      ctx.fillStyle = 'rgba(192,38,211,.8)';
+      ctx.beginPath();
+      ctx.moveTo(-115, -6);
+      ctx.quadraticCurveTo(-20, -38, 62, -26);
+      ctx.quadraticCurveTo(96, -18, 98, -4);
+      ctx.lineTo(74, 2);
+      ctx.lineTo(94, 10);
+      ctx.quadraticCurveTo(70, 30, 10, 26);
+      ctx.quadraticCurveTo(-60, 20, -115, 8);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    const body = cachedGradient(ctx, 'hazard-dragon-maw', () => {
+      const g = ctx.createLinearGradient(-110, 0, 90, 0);
+      g.addColorStop(0, 'rgba(76,29,149,0)');
+      g.addColorStop(0.45, 'rgba(147,51,234,.75)');
+      g.addColorStop(0.8, 'rgba(219,39,119,.95)');
+      g.addColorStop(1, 'rgba(251,113,133,.95)');
+      return g;
+    });
     ctx.fillStyle = body;
     ctx.beginPath();
     ctx.moveTo(-115, -6);
@@ -2650,22 +2796,39 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.lineWidth = 2;
     ctx.shadowColor = '#a855f7';
     ctx.shadowBlur = 8;
-    for (let i = 0; i < 4; i += 1) {
-      const sx = hazard.x - hazard.radius * 0.6 + i * hazard.radius * 0.4;
-      const flicker = Math.abs(Math.sin(hazard.time * 17 + i * 2.4 + hazard.x));
-      ctx.beginPath();
-      ctx.moveTo(sx, y - 2);
-      ctx.lineTo(sx + 8, y - 10 - flicker * 12);
-      ctx.lineTo(sx - 5, y - 16 - flicker * 10);
-      ctx.stroke();
+    if (richEffectsEnabled) {
+      for (let i = 0; i < 4; i += 1) {
+        const sx = hazard.x - hazard.radius * 0.6 + i * hazard.radius * 0.4;
+        const flicker = Math.abs(Math.sin(hazard.time * 17 + i * 2.4 + hazard.x));
+        ctx.beginPath();
+        ctx.moveTo(sx, y - 2);
+        ctx.lineTo(sx + 8, y - 10 - flicker * 12);
+        ctx.lineTo(sx - 5, y - 16 - flicker * 10);
+        ctx.stroke();
+      }
     }
     ctx.shadowBlur = 0;
   } else if (hazard.kind === 'abyssalVortex') {
     ctx.globalAlpha = 0.85;
     ctx.translate(hazard.x, y);
-    const cone = ctx.createLinearGradient(0, 0, 0, -120);
-    cone.addColorStop(0, 'rgba(76,29,149,.75)');
-    cone.addColorStop(1, 'rgba(76,29,149,.15)');
+    if (!richEffectsEnabled) {
+      // Simplified: a single violet-filled cone, no gradient, no shadow, no arms.
+      ctx.fillStyle = 'rgba(139,92,246,.6)';
+      ctx.beginPath();
+      ctx.moveTo(-hazard.radius * 0.8, 0);
+      ctx.lineTo(-26, -118);
+      ctx.lineTo(26, -118);
+      ctx.lineTo(hazard.radius * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    const cone = cachedGradient(ctx, 'hazard-vortex-cone', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -120);
+      g.addColorStop(0, 'rgba(76,29,149,.75)');
+      g.addColorStop(1, 'rgba(76,29,149,.15)');
+      return g;
+    });
     ctx.fillStyle = cone;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.8, 0);
@@ -2697,10 +2860,19 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   } else if (hazard.kind === 'stormOrb') {
     ctx.globalAlpha = 1 - progress * 0.35;
     ctx.translate(hazard.x, y - 56);
-    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.5);
-    halo.addColorStop(0, 'rgba(253,244,255,.95)');
-    halo.addColorStop(0.35, 'rgba(192,132,252,.8)');
-    halo.addColorStop(1, 'rgba(168,85,247,0)');
+    if (!richEffectsEnabled) {
+      // Simplified: a single solid-violet circle, no gradient, no shadow, no arcs.
+      ctx.fillStyle = 'rgba(168,85,247,.7)';
+      ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    const halo = cachedGradient(ctx, 'hazard-storm-halo', () => {
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.5);
+      g.addColorStop(0, 'rgba(253,244,255,.95)');
+      g.addColorStop(0.35, 'rgba(192,132,252,.8)');
+      g.addColorStop(1, 'rgba(168,85,247,0)');
+      return g;
+    });
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#e9d5ff';
@@ -2715,27 +2887,43 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.6;
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 6;
-    ctx.shadowColor = '#e11d48';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#e11d48';
+      ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
     ctx.ellipse(hazard.x, y, hazard.radius * (0.2 + progress * 0.8), 12 + progress * 18, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#881337';
-    for (let i = 0; i < 7; i += 1) {
-      const sx = hazard.x + (i / 6 - 0.5) * hazard.radius * 1.7 * (0.3 + progress * 0.7);
-      ctx.beginPath();
-      ctx.moveTo(sx - 7, y);
-      ctx.lineTo(sx, y - 16 - (i % 3) * 7);
-      ctx.lineTo(sx + 7, y);
-      ctx.closePath();
-      ctx.fill();
+    if (richEffectsEnabled) {
+      ctx.fillStyle = '#881337';
+      for (let i = 0; i < 7; i += 1) {
+        const sx = hazard.x + (i / 6 - 0.5) * hazard.radius * 1.7 * (0.3 + progress * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(sx - 7, y);
+        ctx.lineTo(sx, y - 16 - (i % 3) * 7);
+        ctx.lineTo(sx + 7, y);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   } else if (hazard.kind === 'obsidianSpike') {
     const rise = Math.sin(progress * Math.PI);
     ctx.globalAlpha = 1 - progress * 0.25;
     ctx.fillStyle = 'rgba(20,8,26,.9)';
     ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+    if (!richEffectsEnabled) {
+      // Simplified: a single dark-violet triangle spike, no stroke, no multi-spike.
+      const spikeH = 105 * rise;
+      ctx.fillStyle = '#4c1d95';
+      ctx.beginPath();
+      ctx.moveTo(hazard.x - 17, y);
+      ctx.lineTo(hazard.x, y - spikeH);
+      ctx.lineTo(hazard.x + 17, y);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
     ctx.fillStyle = '#1c1424';
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 2;
@@ -2764,6 +2952,15 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
     };
+    if (!richEffectsEnabled) {
+      // Simplified: a single violet line, no shadow, no white overlay.
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 9;
+      ctx.beginPath(); boltPath(); ctx.stroke();
+      ctx.fillStyle = 'rgba(192,132,252,.5)';
+      ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     ctx.strokeStyle = '#a855f7';
     ctx.lineWidth = 9;
     ctx.shadowColor = '#a855f7';
@@ -2780,11 +2977,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(255,237,237,.95)');
-    gradient.addColorStop(0.35, 'rgba(244,63,94,.9)');
-    gradient.addColorStop(0.75, 'rgba(159,18,57,.75)');
-    gradient.addColorStop(1, 'rgba(159,18,57,0)');
+    const gradient = cachedGradient(ctx, 'hazard-blood-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -155);
+      g.addColorStop(0, 'rgba(255,237,237,.95)');
+      g.addColorStop(0.35, 'rgba(244,63,94,.9)');
+      g.addColorStop(0.75, 'rgba(159,18,57,.75)');
+      g.addColorStop(1, 'rgba(159,18,57,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.55, 0);
@@ -2798,24 +2998,29 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.25;
     ctx.fillStyle = 'rgba(40,4,14,.9)';
     ctx.beginPath(); ctx.ellipse(hazard.x, y, hazard.radius, 12, 0, 0, Math.PI * 2); ctx.fill();
-    for (const [offset, heightScale] of [[-0.5, 0.6], [-0.12, 1], [0.3, 0.78], [0.55, 0.5]] as const) {
-      const bx = hazard.x + offset * hazard.radius;
-      const shardH = 118 * heightScale * rise;
-      const shard = ctx.createLinearGradient(0, y, 0, y - shardH);
-      shard.addColorStop(0, '#881337');
-      shard.addColorStop(1, '#fb7185');
-      ctx.fillStyle = shard;
-      ctx.strokeStyle = '#fecdd3';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(bx - 13, y);
-      ctx.lineTo(bx - 4, y - shardH * 0.55);
-      ctx.lineTo(bx + 2, y - shardH);
-      ctx.lineTo(bx + 9, y - shardH * 0.45);
-      ctx.lineTo(bx + 12, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    const shardGrad = cachedGradient(ctx, 'hazard-blood-crystal', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -118);
+      g.addColorStop(0, '#881337');
+      g.addColorStop(1, '#fb7185');
+      return g;
+    });
+    if (richEffectsEnabled) {
+      for (const [offset, heightScale] of [[-0.5, 0.6], [-0.12, 1], [0.3, 0.78], [0.55, 0.5]] as const) {
+        const bx = hazard.x + offset * hazard.radius;
+        const shardH = 118 * heightScale * rise;
+        ctx.fillStyle = shardGrad;
+        ctx.strokeStyle = '#fecdd3';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 13, y);
+        ctx.lineTo(bx - 4, y - shardH * 0.55);
+        ctx.lineTo(bx + 2, y - shardH);
+        ctx.lineTo(bx + 9, y - shardH * 0.45);
+        ctx.lineTo(bx + 12, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
   } else if (hazard.kind === 'bloodBolt') {
     ctx.globalAlpha = 1 - progress * 0.45;
@@ -2833,7 +3038,9 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.lineWidth = 9;
     ctx.shadowColor = '#e11d48';
     ctx.shadowBlur = 16;
-    ctx.beginPath(); boltPath(); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.beginPath(); boltPath(); ctx.stroke();
+    }
     ctx.strokeStyle = '#fff1f2';
     ctx.lineWidth = 3.5;
     ctx.beginPath(); boltPath(); ctx.stroke();
@@ -2855,18 +3062,20 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 2.5;
-    for (let arm = 0; arm < 3; arm += 1) {
-      const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
-      ctx.beginPath();
-      for (let i = 0; i <= 9; i += 1) {
-        const t = i / 9;
-        const angle = spin + t * 3.6;
-        const rr = 10 + t * (hazard.radius * 0.8);
-        const px = Math.cos(angle) * rr;
-        const py = Math.sin(angle) * rr * 0.3;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (richEffectsEnabled) {
+      for (let arm = 0; arm < 3; arm += 1) {
+        const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
+        ctx.beginPath();
+        for (let i = 0; i <= 9; i += 1) {
+          const t = i / 9;
+          const angle = spin + t * 3.6;
+          const rr = 10 + t * (hazard.radius * 0.8);
+          const px = Math.cos(angle) * rr;
+          const py = Math.sin(angle) * rr * 0.3;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffe4e6';
@@ -2887,30 +3096,35 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.lineTo(hazard.x + i * (hazard.radius * 0.38), y + (i % 2 ? 12 : -10));
       ctx.stroke();
     }
-    const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
-    spikes.forEach((off, idx) => {
-      const sx = hazard.x + off * hazard.radius;
-      const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
-      const sw = idx === 2 ? 18 : 13;
-      const grad = ctx.createLinearGradient(sx, y, sx, y - sh);
-      grad.addColorStop(0, '#1e0a2f');
-      grad.addColorStop(0.45, '#a21caf');
-      grad.addColorStop(1, '#f5d0fe');
-      ctx.fillStyle = grad;
-      ctx.shadowColor = '#d946ef';
-      ctx.shadowBlur = idx === 2 ? 16 : 8;
-      ctx.beginPath();
-      ctx.moveTo(sx - sw, y + 2);
-      ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
-      ctx.lineTo(sx + (idx - 2) * 4, y - sh);
-      ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
-      ctx.lineTo(sx + sw, y + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#fae8ff';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+    const spikeGrad = cachedGradient(ctx, 'hazard-venom-crystal', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -98);
+      g.addColorStop(0, '#1e0a2f');
+      g.addColorStop(0.45, '#a21caf');
+      g.addColorStop(1, '#f5d0fe');
+      return g;
     });
+    if (richEffectsEnabled) {
+      const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
+      spikes.forEach((off, idx) => {
+        const sx = hazard.x + off * hazard.radius;
+        const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
+        const sw = idx === 2 ? 18 : 13;
+        ctx.fillStyle = spikeGrad;
+        ctx.shadowColor = '#d946ef';
+        ctx.shadowBlur = idx === 2 ? 16 : 8;
+        ctx.beginPath();
+        ctx.moveTo(sx - sw, y + 2);
+        ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
+        ctx.lineTo(sx + (idx - 2) * 4, y - sh);
+        ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
+        ctx.lineTo(sx + sw, y + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fae8ff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+    }
     ctx.shadowBlur = 0;
   } else if (hazard.kind === 'shadowWeb') {
     // Sticky glowing violet-white silk floor trap ring + dark purple mist.
@@ -2920,10 +3134,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.translate(hazard.x, y);
     ctx.scale(1, 0.34);
     ctx.globalAlpha = 0.78 * fade;
-    const mist = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
-    mist.addColorStop(0, 'rgba(88,28,135,.55)');
-    mist.addColorStop(0.65, 'rgba(30,8,48,.38)');
-    mist.addColorStop(1, 'rgba(30,8,48,0)');
+    const mist = cachedGradient(ctx, 'hazard-shadow-web', () => {
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
+      g.addColorStop(0, 'rgba(88,28,135,.55)');
+      g.addColorStop(0.65, 'rgba(30,8,48,.38)');
+      g.addColorStop(1, 'rgba(30,8,48,0)');
+      return g;
+    });
     ctx.fillStyle = mist;
     ctx.beginPath();
     ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2);
@@ -2937,12 +3154,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.arc(0, 0, hazard.radius * ring * pulse, 0, Math.PI * 2);
       ctx.stroke();
     }
-    for (let spoke = 0; spoke < 8; spoke += 1) {
-      const a = (spoke / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
-      ctx.stroke();
+    if (richEffectsEnabled) {
+      for (let spoke = 0; spoke < 8; spoke += 1) {
+        const a = (spoke / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   } else if (hazard.kind === 'ambushRing') {
@@ -2983,8 +3202,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.rotate(tilt);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 14;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+      }
       ctx.beginPath();
       ctx.arc(-18, 0, hazard.radius * 0.96, -Math.PI * 0.42, Math.PI * 0.42);
       ctx.stroke();
@@ -3005,8 +3226,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const slash = (x1: number, y1: number, x2: number, y2: number, color: string, width: number) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 24;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 24;
+      }
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -3089,8 +3312,9 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#fdba74';
-    for (let i = 0; i < 7; i += 1) {
-      const t = i / 6;
+    const chainDotCount = richEffectsEnabled ? 7 : 3;
+    for (let i = 0; i < chainDotCount; i += 1) {
+      const t = i / (chainDotCount - 1);
       const x = startX + (endX - startX) * t;
       const sag = Math.sin(t * Math.PI) * 16;
       ctx.beginPath();
@@ -3099,8 +3323,9 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     }
   } else if (attack.kind === 'brazierVolley' && attack.time < attack.windup) {
     ctx.fillStyle = '#fb923c';
-    for (let i = 0; i <= 10; i += 1) {
-      const t = i / 10;
+    const arcCount = richEffectsEnabled ? 11 : 5;
+    for (let i = 0; i < arcCount; i += 1) {
+      const t = i / (arcCount - 1);
       const x = enemy.x + (attack.targetX - enemy.x) * t;
       const y = (ground - 120) + (groundY(attack.targetLane) - 8 - (ground - 120)) * t - Math.sin(t * Math.PI) * 64;
       ctx.globalAlpha = (0.25 + progress * 0.65) * (1 - t * 0.4);
@@ -3194,16 +3419,20 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
     groundMarker((GAME_WIDTH * 2) / 3, attack.targetLane, 165);
   } else if (attack.kind === 'obsidianFangs') {
     groundMarker(enemy.x, enemy.lane, 195);
-    for (const offset of [-420, -280, -140, 140, 280, 420]) {
-      groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+    if (richEffectsEnabled) {
+      for (const offset of [-420, -280, -140, 140, 280, 420]) {
+        groundMarker(clamp(enemy.x + offset, 50, GAME_WIDTH - 50), enemy.lane, 56);
+      }
     }
   } else if (attack.kind === 'crescentEclipse') {
     const dir = attack.targetX >= GAME_WIDTH / 2 ? 1 : -1;
     laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane);
     laneStrip(GAME_WIDTH / 2, clamp(GAME_WIDTH / 2 + dir * 720, 40, GAME_WIDTH - 40), attack.targetLane === 1 ? 0 : 1);
     groundMarker(GAME_WIDTH / 2, 1, 235);
-    for (const offset of [-170, 0, 170]) {
-      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+    if (richEffectsEnabled) {
+      for (const offset of [-170, 0, 170]) {
+        groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 48);
+      }
     }
   }
   ctx.restore();
@@ -3247,8 +3476,10 @@ function drawDemonGodTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     ctx.setLineDash([]);
     groundMarker(attack.targetX, attack.targetLane, 300);
   } else if (attack.kind === 'crimsonBarrage') {
-    for (const offset of [-190, 0, 190]) {
-      groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 46);
+    if (richEffectsEnabled) {
+      for (const offset of [-190, 0, 190]) {
+        groundMarker(clamp(attack.targetX + offset, 50, GAME_WIDTH - 50), attack.targetLane, 46);
+      }
     }
   } else if (attack.kind === 'abyssRiftSnare') {
     groundMarker(attack.targetX, attack.targetLane, 150);
@@ -3729,16 +3960,18 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
       } else if (active < 0.75) {
         place({ x: enemy.x + attack.facing * 50, y: ground - attack.airHeight - 105, size: 300, frame: bossAtlasFrame(active, 0.75, 3, 7), opacity: 0.92, facing: attack.facing, anchor: 0.55 }, 'brazierVolley');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'magmaSpear') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 155, frame: bossAtlasFrame(hazard.time, hazard.delay, 8, 10), opacity: 0.9, anchor: 0.88 }, 'brazierVolley');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 215, frame: bossAtlasFrame(local, hazard.duration, 11, 15), opacity: 0.95, anchor: 0.82 }, 'brazierVolley');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'magmaSpear') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 155, frame: bossAtlasFrame(hazard.time, hazard.delay, 8, 10), opacity: 0.9, anchor: 0.88 }, 'brazierVolley');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 215, frame: bossAtlasFrame(local, hazard.duration, 11, 15), opacity: 0.95, anchor: 0.82 }, 'brazierVolley');
+          }
+        });
+      }
     } else if (attack.kind === 'ashTempest') {
       if (active < 0) {
         place({ x: enemy.x, y: ground, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5, anchor: 0.7 }, 'ashTempest');
@@ -3749,16 +3982,18 @@ function drawAsuraAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: GameS
       if (active < 0) {
         place({ x: enemy.x + attack.facing * 70, y: ground, size: 240, frame: 0, opacity: 0.5, facing: attack.facing, anchor: 0.75 }, 'titansShatter');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'magmaGeyser' || hazard.radius > 100) return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 5), opacity: 0.95, anchor: 0.55 }, 'titansShatter');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 240, frame: bossAtlasFrame(local, hazard.duration, 6, 15), opacity: 0.95, anchor: 0.9 }, 'titansShatter');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'magmaGeyser' || hazard.radius > 100) return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 5), opacity: 0.95, anchor: 0.55 }, 'titansShatter');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 240, frame: bossAtlasFrame(local, hazard.duration, 6, 15), opacity: 0.95, anchor: 0.9 }, 'titansShatter');
+          }
+        });
+      }
     } else if (attack.kind === 'thousandArmCataclysm') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 560, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.3 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.6 }, 'thousandArmCataclysm');
@@ -3816,7 +4051,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
         for (const fraction of [0.33, 0.66]) {
           place({ x: GAME_WIDTH * fraction, y: groundY(attack.targetLane), size: 285, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.55, anchor: 0.82 }, 'twinVortex');
         }
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'abyssalVortex') return;
           place({ x: hazard.x, y: groundY(Math.max(0, hazard.lane)), size: 325, frame: bossAtlasFrame(hazard.time, hazard.duration, 3, 13), opacity: 0.95, anchor: 0.85 }, 'twinVortex');
@@ -3825,7 +4060,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
     } else if (attack.kind === 'obsidianFangs') {
       if (active < 0) {
         place({ x: enemy.x, y: ground, size: 430, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.88 }, 'obsidianFangs');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'obsidianSpike') return;
           const local = hazard.time - hazard.delay;
@@ -3840,7 +4075,7 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
     } else if (attack.kind === 'crescentEclipse') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 500, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.66 }, 'crescentEclipse');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'eclipseBolt') return;
           const local = hazard.time - hazard.delay;
@@ -3851,9 +4086,9 @@ function drawDragonOniAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: G
             place({ x: hazard.x, y: hy, size: 365, frame: bossAtlasFrame(local, hazard.duration, 3, 7), opacity: 1, anchor: 0.98 }, 'crescentEclipse');
           }
         });
-        if (active >= 4.1) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
-        }
+      }
+      if (active >= 4.1) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 650, frame: bossAtlasFrame(active - 4.1, 0.5, 8, 14), opacity: 0.97, anchor: 0.85 }, 'crescentEclipse');
       }
     }
   });
@@ -3892,30 +4127,34 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
       } else if (active < 0.35) {
         place({ x: enemy.x, y: ground - attack.airHeight - 90, size: 350, frame: bossAtlasFrame(active, 0.35, 3, 7), opacity: 0.97, facing: attack.facing, anchor: 0.5 }, 'judgmentPlunge');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'bloodCrystal') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.92 }, 'judgmentPlunge');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 245, frame: bossAtlasFrame(local, hazard.duration, 8, 15), opacity: 0.97, anchor: 0.92 }, 'judgmentPlunge');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'bloodCrystal') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 200, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 3), opacity: 0.9, anchor: 0.92 }, 'judgmentPlunge');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 245, frame: bossAtlasFrame(local, hazard.duration, 8, 15), opacity: 0.97, anchor: 0.92 }, 'judgmentPlunge');
+          }
+        });
+      }
     } else if (attack.kind === 'crimsonBarrage') {
       if (active < 0) {
         place({ x: enemy.x, y: ground - 60, size: 320, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.5 + clamp(attack.time / attack.windup, 0, 1) * 0.45, facing: attack.facing, anchor: 0.6 }, 'crimsonBarrage');
       }
-      state.bossHazards.forEach((hazard) => {
-        if (hazard.kind !== 'bloodBolt') return;
-        const local = hazard.time - hazard.delay;
-        const hy = groundY(Math.max(0, hazard.lane));
-        if (local < 0) {
-          place({ x: hazard.x, y: hy, size: 270, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'crimsonBarrage');
-        } else if (local < hazard.duration) {
-          place({ x: hazard.x, y: hy, size: 340, frame: bossAtlasFrame(local, hazard.duration, 3, 9), opacity: 1, anchor: 1 }, 'crimsonBarrage');
-        }
-      });
+      if (richEffectsEnabled) {
+        state.bossHazards.forEach((hazard) => {
+          if (hazard.kind !== 'bloodBolt') return;
+          const local = hazard.time - hazard.delay;
+          const hy = groundY(Math.max(0, hazard.lane));
+          if (local < 0) {
+            place({ x: hazard.x, y: hy, size: 270, frame: bossAtlasFrame(hazard.time, hazard.delay, 0, 2), opacity: 0.9, anchor: 1 }, 'crimsonBarrage');
+          } else if (local < hazard.duration) {
+            place({ x: hazard.x, y: hy, size: 340, frame: bossAtlasFrame(local, hazard.duration, 3, 9), opacity: 1, anchor: 1 }, 'crimsonBarrage');
+          }
+        });
+      }
     } else if (attack.kind === 'abyssRiftSnare') {
       if (active < 0) {
         place({ x: attack.targetX, y: groundY(attack.targetLane), size: 300, frame: bossAtlasFrame(attack.time, attack.windup, 0, 3), opacity: 0.55 + clamp(attack.time / attack.windup, 0, 1) * 0.4, anchor: 0.9 }, 'abyssRiftSnare');
@@ -3927,7 +4166,7 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
     } else if (attack.kind === 'bloodEclipseCataclysm') {
       if (active < 0) {
         place({ x: GAME_WIDTH / 2, y: groundY(1), size: 520, frame: bossAtlasFrame(attack.time, attack.windup, 0, 2), opacity: 0.35 + clamp(attack.time / attack.windup, 0, 1) * 0.6, anchor: 0.72 }, 'bloodEclipseCataclysm');
-      } else {
+      } else if (richEffectsEnabled) {
         state.bossHazards.forEach((hazard) => {
           if (hazard.kind !== 'bloodBolt') return;
           const local = hazard.time - hazard.delay;
@@ -3939,11 +4178,11 @@ function drawDemonGodAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
             place({ x: hazard.x, y: hy, size: pillar ? 530 : 350, frame: bossAtlasFrame(local, hazard.duration, 3, 8), opacity: 1, anchor: 1 }, 'bloodEclipseCataclysm');
           }
         });
-        if (active >= 2.8 && active < 3.9) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 700, frame: bossAtlasFrame(active - 2.8, 1.1, 9, 12), opacity: 0.95, anchor: 0.88 }, 'bloodEclipseCataclysm');
-        } else if (active >= 3.9) {
-          place({ x: GAME_WIDTH / 2, y: groundY(1), size: 680, frame: bossAtlasFrame(active - 3.9, Math.max(0.1, attack.duration - attack.windup - 3.9), 13, 15), opacity: 0.95, anchor: 0.92 }, 'bloodEclipseCataclysm');
-        }
+      }
+      if (active >= 2.8 && active < 3.9) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 700, frame: bossAtlasFrame(active - 2.8, 1.1, 9, 12), opacity: 0.95, anchor: 0.88 }, 'bloodEclipseCataclysm');
+      } else if (active >= 3.9) {
+        place({ x: GAME_WIDTH / 2, y: groundY(1), size: 680, frame: bossAtlasFrame(active - 3.9, Math.max(0.1, attack.duration - attack.windup - 3.9), 13, 15), opacity: 0.95, anchor: 0.92 }, 'bloodEclipseCataclysm');
       }
     }
   });
@@ -3960,6 +4199,7 @@ function drawArachnidAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Ga
   state.bossHazards.forEach((hazard) => {
     const local = hazard.time - hazard.delay;
     const hy = groundY(Math.max(0, hazard.lane));
+    if (!richEffectsEnabled) return;
     if (hazard.kind === 'crimsonCrossWave' && local >= 0) {
       place({
         x: hazard.x,
@@ -5055,6 +5295,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   // bug, and the swap can happen mid-fight on a cold cache.
   const image = usableImage(assets.get(bodyAtlas.asset), atlas.width, atlas.height)
     ?? (bodyAtlas === atlas ? null : usableImage(assets.get(atlas.asset), atlas.width, atlas.height));
+  if (!image) {
+    // A body sheet that never arrived (cold cache, timed-out wave, or the
+    // Kurokage phase-3 swap whose sheet is only in the background waves) would
+    // otherwise strand the boss as the procedural triangle for the whole fight.
+    // Self-heal the request; the fallback renders this frame, real art next.
+    requestAtlasArt(assets, bodyAtlas.asset);
+  }
 
   ctx.save();
   ctx.translate(x, y);
@@ -5107,10 +5354,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     const seat = boss && enemy.bossId === 'kitsune' ? -size * 0.955 : -size;
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -size / 2,
       seat,
       size,
@@ -5243,7 +5490,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.clip();
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
-      ctx.drawImage(image, crop.x, atlas.rowMap.idle * atlas.cellSize + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
+      // Scale crop coords by cell/512: on mobile the atlas is 1024² (256px
+      // cells) vs the desktop 2048² (512px) the crops were authored against.
+      const cell = cellOf(image, atlas.columns);
+      const cellScale = cell / 512;
+      ctx.drawImage(image, crop.x * cellScale, atlas.rowMap.idle * cell + crop.y * cellScale, crop.size * cellScale, crop.size * cellScale, portX - portR, portY - portR, portR * 2, portR * 2);
     } else {
       ctx.fillStyle = heroCfg.color;
       ctx.fillRect(portX - portR, portY - portR, portR * 2, portR * 2);
@@ -5609,7 +5860,7 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   for (let i = 0; i < bursts.length; i += 1) {
     const burst = bursts[i];
     const atlas = MINION_VFX_ATLASES[burst.minionId];
@@ -5626,10 +5877,10 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
     ctx.globalAlpha = clamp(fade * 0.92, 0, 1);
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      burst.row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      burst.row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       -burst.size * 0.5,
       -burst.size * 0.5,
       burst.size,
@@ -5847,8 +6098,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
       // Switch from idle (row 0) to intimidating special/roar pose (row 3) briefly after landing
       const row = ap < 0.8 ? atlas.rowMap.idle : atlas.rowMap.special;
       const frame = Math.floor(t * 6) % atlas.columns;
-      const sx = frame * atlas.cellSize;
-      const sy = row * atlas.cellSize;
+      const sx = frame * cellOf(image, atlas.columns);
+      const sy = row * cellOf(image, atlas.columns);
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -5858,8 +6109,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         image,
         sx,
         sy,
-        atlas.cellSize,
-        atlas.cellSize,
+        cellOf(image, atlas.columns),
+        cellOf(image, atlas.columns),
         -bi.size / 2,
         -bi.size + 18,
         bi.size,
@@ -5872,8 +6123,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
           image,
           sx,
           sy,
-          atlas.cellSize,
-          atlas.cellSize,
+          cellOf(image, atlas.columns),
+          cellOf(image, atlas.columns),
           -bi.size / 2,
           -bi.size + 18,
           bi.size,
@@ -6100,9 +6351,13 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         ctx.globalAlpha = spriteAlpha;
         ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
       } else {
-        // Horizontal feathered disintegration strips rising & fading apart
+        // Horizontal feathered disintegration strips rising & fading apart.
+        // Derive strip dimensions from the actual image, not the spec's hardcoded
+        // 512: on mobile the death sprite is 256×256, so spec.width/height (512)
+        // would make each source strip 2× too wide and out of bounds.
         const strips = 28;
-        const sh = spec.height / strips;
+        const sh = image.naturalHeight / strips;
+        const sw = image.naturalWidth;
         const dh = drawSize / strips;
         for (let i = 0; i < strips; i += 1) {
           const bandNorm = i / strips; // 0=top, 1=bottom
@@ -6116,7 +6371,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
             image,
             0,
             i * sh,
-            spec.width,
+            sw,
             sh,
             -drawSize / 2 + driftX,
             -drawSize + 10 + i * dh + liftY,
@@ -6438,14 +6693,15 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
           ? 8 + Math.floor(((1 - p.life / p.maxLife) * 8))
           : Math.floor((state.elapsed * 10 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const crescentCell = crescentImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * crescentCell;
+        const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(crescentImg, sourceX, sourceY, 512, 512, -72, -72, 144, 144);
+        ctx.drawImage(crescentImg, sourceX, sourceY, crescentCell, crescentCell, -72, -72, 144, 144);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -6472,13 +6728,14 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
       if (magatamaImg) {
         const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const magatamaCell = magatamaImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * magatamaCell;
+        const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
-        ctx.drawImage(magatamaImg, sourceX, sourceY, 512, 512, -56, -56, 112, 112);
+        ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -6508,14 +6765,15 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
       if (lanceImg) {
         const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const sourceX = (fr % 4) * 512;
-        const sourceY = Math.floor(fr / 4) * 512;
+        const lanceCell = lanceImg.naturalWidth / 4;
+        const sourceX = (fr % 4) * lanceCell;
+        const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(lanceImg, sourceX, sourceY, 512, 512, -90, -30, 180, 60);
+        ctx.drawImage(lanceImg, sourceX, sourceY, lanceCell, lanceCell, -90, -30, 180, 60);
         ctx.restore();
         ctx.save();
         ctx.translate(p.x, y);
@@ -7021,7 +7279,7 @@ function drawPreviewSkillVfx(
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       if (characterId === 'hana') ctx.scale(-1, 1);
-      ctx.drawImage(image, col * atlas.cellSize, row * atlas.cellSize, atlas.cellSize, atlas.cellSize, -size * 0.5, -size * 0.5, size, size);
+      ctx.drawImage(image, col * cellOf(image, atlas.columns), row * cellOf(image, atlas.columns), cellOf(image, atlas.columns), cellOf(image, atlas.columns), -size * 0.5, -size * 0.5, size, size);
       ctx.restore();
       return;
     }
@@ -7074,10 +7332,10 @@ function drawPreviewSkillVfx(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     image,
-    col * atlas.cellSize,
-    row * atlas.cellSize,
-    atlas.cellSize,
-    atlas.cellSize,
+    col * cellOf(image, atlas.columns),
+    row * cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
+    cellOf(image, atlas.columns),
     centerX + offsetX - vfxSize * 0.5,
     height - vfxSize * 0.9 + offsetY,
     vfxSize,
@@ -7178,14 +7436,19 @@ export function drawCharacterPreview(
   if (mode === 'bust') {
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[characterId];
+      // Crop coords are authored against the desktop 512px cell. On mobile the
+      // atlas is 1024² (256px cells), so scale all three by cell/512 to hit
+      // the same region of the same cell.
+      const cell = cellOf(image, atlas.columns);
+      const cellScale = cell / 512;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         image,
-        crop.x,
-        atlas.rowMap.idle * atlas.cellSize + crop.y,
-        crop.size,
-        crop.size,
+        crop.x * cellScale,
+        atlas.rowMap.idle * cell + crop.y * cellScale,
+        crop.size * cellScale,
+        crop.size * cellScale,
         0,
         0,
         width,
@@ -7262,12 +7525,16 @@ export function drawCharacterPreview(
     const airLift = (AIR_LIFT_BY_FRAME[Math.min(airFrame, AIR_LIFT_BY_FRAME.length - 1)] ?? 0) * AIR_LIFT_PX * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Same cell-sizing fix as the in-battle state draw: on mobile the atlas
+    // is 1024², so use cellOf() to derive the real cell width instead of the
+    // hardcoded 512 (which would grab 2×2 cells = all 4 frames at once).
+    const airCell = cellOf(airImage, airAtlas.columns);
     ctx.drawImage(
       airImage,
-      airFrame * airAtlas.cellSize,
-      airAtlas.rowMap.air * airAtlas.cellSize,
-      airAtlas.cellSize,
-      airAtlas.cellSize,
+      airFrame * airCell,
+      airAtlas.rowMap.air * airCell,
+      airCell,
+      airCell,
       width / 2 - size / 2 + lungeX,
       height - size - 5 * scale - airLift,
       size,
@@ -7279,12 +7546,12 @@ export function drawCharacterPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2 + lungeX + battleLunge,
-      height - size - 5 * scale + runBob + celebrateHop,
+      height - size - 5 * scale,
       size,
       size,
     );
@@ -7334,10 +7601,10 @@ export function drawBossPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      row * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      row * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 4,
       size,
@@ -7380,10 +7647,10 @@ export function drawEnemyPreview(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       image,
-      frame * atlas.cellSize,
-      atlas.rowMap.run * atlas.cellSize,
-      atlas.cellSize,
-      atlas.cellSize,
+      frame * cellOf(image, atlas.columns),
+      atlas.rowMap.run * cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
+      cellOf(image, atlas.columns),
       width / 2 - size / 2,
       height - size - 3,
       size,

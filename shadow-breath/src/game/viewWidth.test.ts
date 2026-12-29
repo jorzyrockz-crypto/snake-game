@@ -37,7 +37,7 @@ function recordingCtx(record: RecordedRects, canvasWidth = 1280, canvasHeight = 
   }) as unknown as CanvasRenderingContext2D;
 }
 
-const noAssets = { get: () => undefined } as unknown as Parameters<typeof drawGame>[2];
+const noAssets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as Parameters<typeof drawGame>[2];
 
 function maxFillWidth(record: RecordedRects): number {
   return record.fillRect.reduce((max, args) => Math.max(max, args[2] ?? 0), 0);
