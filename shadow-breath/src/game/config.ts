@@ -2619,10 +2619,12 @@ export const BOSS_DEATH_SPRITES: Record<BossId, BossDeathSpriteSpec> = {
     kanji: '蜘蛛砕',
   },
   kurokage: {
-    // Dedicated defeat art not yet supplied: reuse the Samurai death sprite
-    // as the safe fallback (artFallback), styled by Kurokage's own colors.
-    asset: 'boss1SamuraiDeath',
-    file: 'boss-1-samurai-death.webp',
+    // Dedicated defeat art: the sovereign on one knee, seals shattered around
+    // him. Keyed and normalised by `scripts/key-death-sprite.py` to the same
+    // 512² cell, 480px content height and bottom-edge baseline as the other five,
+    // so the procedural fall/shatter phases land identically.
+    asset: 'lord1Death',
+    file: 'lord1-death.webp',
     width: 512,
     height: 512,
     primaryColor: '#7c2d12',

@@ -1,7 +1,7 @@
 {
-  "version": "ac9994de5484",
-  "totalFiles": 237,
-  "totalBytes": 162961133,
+  "version": "7ec2622f932d",
+  "totalFiles": 238,
+  "totalBytes": 163029977,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
     "./resources/boss-1-corrupted-charge-atlas.webp": "bcc00225de8a",
@@ -85,6 +85,7 @@
     "./resources/lord-1-throne-six-seals-backdrop-mobile.webp": "09c7d3203759",
     "./resources/lord-1-throne-six-seals-backdrop.webp": "16c7f65e1f88",
     "./resources/lord1-base-atlas.webp": "938f7ba43df5",
+    "./resources/lord1-death.webp": "ee01911d94c9",
     "./resources/lord1-phase3-atlas.webp": "2808d4d592a5",
     "./resources/lord1_proj_crescent.webp": "e986798740fc",
     "./resources/lord1_proj_lance.webp": "2ed4882ef9ec",

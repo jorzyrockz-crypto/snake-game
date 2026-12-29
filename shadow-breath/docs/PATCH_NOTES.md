@@ -1,5 +1,37 @@
 # Patch notes
 
+### The Lord has his own defeat art
+
+Kurokage was the last lord borrowing a death sprite — the Oni Lord's, tinted with
+his own rust-and-gold palette. That was a deliberate stopgap ("no new defeat art
+yet"), and it showed: a horned, white-haired samurai collapsing reads as the Oni
+Lord no matter what colours are laid over it, in the exact frame where the game
+says *the sovereign is dead*.
+
+`lord1-death.webp` is now his own 512² defeat frame: on one knee, the six seal
+medallions shattered out of their ring, tattered cloak pooled on the floor, katana
+planted to hold himself up. Same conventions as the other five, so
+`drawBossDeathScene` needs no special case —
+
+- **alpha cut-out**, not a matte;
+- **bottom-edge baseline** with the art's bottom pixel on the cell's bottom edge;
+- **480px content height** of the 512 cell (Samurai's box: 408×480 at y=32).
+
+`scripts/key-death-sprite.py` does the keying and normalisation, because generated
+art arrives on a flat chroma plate and a hand-keyed cut-out is not something to
+redo per boss: it keys by hue (no lord is green), despills the fringe instead of
+clipping the antialiasing, zeroes RGB under transparent texels so downscaling
+cannot bleed a halo, then trims and sits the art on the baseline. `--dry-run`
+reports the trim box without writing; `npm run optimize:assets` after a write, as
+usual.
+
+The Overlord still borrows the Samurai's frame — it is an arena boss with no
+dedicated art pass yet, and unlike Kurokage it is not the end of the campaign.
+
+Pinned by `lordDeathArt.test.ts`: the Lord's spec no longer points at the Samurai's
+file, and every declared defeat sprite exists on disk at its declared size (read
+from the WebP header, so a truncated or wrong-size export fails the suite).
+
 ### Testing the Abyss on Normal or Hell needs no campaign
 
 The Abyss is tuned against Normal (1.0×) and Hell (1.3×) boss budgets — its finale

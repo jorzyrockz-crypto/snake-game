@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#bb41167",
+    "version": "#06d6ba4",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Log every lord fight: clock, damage, DPS,…",
+    "title": "Open Normal/Hell through the dev-unlock path",
     "highlights": [
+      "Open Normal/Hell through the dev-unlock path",
       "Log every lord fight: clock, damage, DPS, phase and level",
       "Restore the Abyss gauntlet's weight now that hits land"
     ]
@@ -44,8 +45,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Fix softlock after defeating a story boss…",
     "highlights": [
       "Fix softlock after defeating a story boss (stage-clear HUD race)",
-      "Add mobile UI/UX audit with prioritized adjustment recommendations",
-      "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests"
+      "Add mobile UI/UX audit with prioritized adjustment recommendations"
     ]
   }
 ];
