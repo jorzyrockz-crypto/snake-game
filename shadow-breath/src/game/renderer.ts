@@ -5215,7 +5215,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.clip();
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
-      ctx.drawImage(image, crop.x, atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y, crop.size, crop.size, portX - portR, portY - portR, portR * 2, portR * 2);
+      // Scale crop coords by cell/512: on mobile the atlas is 1024² (256px
+      // cells) vs the desktop 2048² (512px) the crops were authored against.
+      const cell = cellOf(image, atlas.columns);
+      const cellScale = cell / 512;
+      ctx.drawImage(image, crop.x * cellScale, atlas.rowMap.idle * cell + crop.y * cellScale, crop.size * cellScale, crop.size * cellScale, portX - portR, portY - portR, portR * 2, portR * 2);
     } else {
       ctx.fillStyle = heroCfg.color;
       ctx.fillRect(portX - portR, portY - portR, portR * 2, portR * 2);
@@ -7134,14 +7138,19 @@ export function drawCharacterPreview(
   if (mode === 'bust') {
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[characterId];
+      // Crop coords are authored against the desktop 512px cell. On mobile the
+      // atlas is 1024² (256px cells), so scale all three by cell/512 to hit
+      // the same region of the same cell.
+      const cell = cellOf(image, atlas.columns);
+      const cellScale = cell / 512;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         image,
-        crop.x,
-        atlas.rowMap.idle * cellOf(image, atlas.columns) + crop.y,
-        crop.size,
-        crop.size,
+        crop.x * cellScale,
+        atlas.rowMap.idle * cell + crop.y * cellScale,
+        crop.size * cellScale,
+        crop.size * cellScale,
         0,
         0,
         width,
