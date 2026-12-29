@@ -27,6 +27,14 @@ step had nowhere to be seen. The Story now shows **seven** chapters.
 pinned shut and asserts the card's order, its lock copy per tier, that Easy's
 clear never opens Normal's or Hell's card, and that it carries no star row.
 
+The crest itself was an opaque 2048² RGB plate, so the card drew a black badge.
+`scripts/key-crest-sprite.py` now keys it by **connectivity** rather than
+brightness — near-black pixels reachable from the border are plate, near-black
+pixels enclosed by the emblem are the wings and hafts and stay — then feathers
+the matte, trims to content, and writes a 640² RGBA WebP (424 KB → 160 KB).
+`uiCrests.test.ts` reads the WebP headers and fails any crest in `ui/` without an
+alpha channel, so an opaque plate cannot come back.
+
 ### Chapter VI now ends in the Abyss — on every difficulty
 
 The Abyss used to sit beside the Story as a sibling mode behind a Hell clear, so a

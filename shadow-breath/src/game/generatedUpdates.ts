@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e60efc2",
+    "version": "#62c5afb",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Put the Abyss in the Story grid as Chapter VII",
+    "title": "Keep Chapter VII inside the panel on short…",
     "highlights": [
+      "Keep Chapter VII inside the panel on short screens",
       "Put the Abyss in the Story grid as Chapter VII",
       "Stamp the hero-update note with this entry's commit",
-      "Chapter VI hands every difficulty its own Abyss",
-      "Phase 3: warp every 1.7s instead of 2.2"
+      "Chapter VI hands every difficulty its own Abyss"
     ]
   },
   {
