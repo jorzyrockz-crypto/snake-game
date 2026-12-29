@@ -1,5 +1,27 @@
 # Patch notes
 
+### Testing the Abyss on Normal or Hell needs no campaign
+
+The Abyss is tuned against Normal (1.0×) and Hell (1.3×) boss budgets — its finale
+sovereign is 3,200 / 4,160 HP against Easy's 2,720 — but a fresh save can only pick
+Easy. Normal needs all six Story chapters cleared and Hell needs ★★★ across all six
+in **both** Easy and Normal, so the mode's two intended difficulties were hours of
+play away from a test run. Every Abyss playtest so far has therefore been on the
+lightest boss numbers in the game.
+
+`?unlock=normal` and `?unlock=hell` open a tier through the development-unlock
+mechanism the branch already uses for Abyss itself — comma-separated, so
+`?unlock=abyss,hell` opens both, `?unlock=none` closes everything, `?unlock=reset`
+returns to the branch defaults. The choice persists per browser.
+
+Deliberately **not** in `DEV_UNLOCK_DEFAULTS`: a branch that hands out Hell from
+chapter one cannot be playtested honestly, which is exactly the class of bug this
+mechanism exists to avoid. Only Abyss stays open by default.
+
+The real rules are untouched underneath: `isDifficultyUnlocked` still answers the
+campaign question, and `isDevUnlocked` short-circuits it only while a token is held.
+Shipping means dropping the tokens — no rule to unwind.
+
 ### Every lord now leaves a fight record
 
 The Victory / Game Over page could tell you a run dealt 6,574 damage across 16 kills,

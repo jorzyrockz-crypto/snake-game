@@ -136,6 +136,11 @@ export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, dif
 
 export function isDifficultyUnlocked(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): boolean {
   if (difficulty === 'easy') return true;
+  // Branch-only override (`?unlock=normal` / `?unlock=hell`): the Abyss is tuned
+  // against Normal and Hell boss budgets, and reaching either honestly needs the
+  // whole Easy campaign (plus ★★★ in Easy and Normal for Hell). The real rules
+  // below are untouched — shipping means dropping those tokens from the query.
+  if (isDevUnlocked(difficulty)) return true;
   if (difficulty === 'normal') {
     return clearedCountFor(chapterStars, 'easy') >= STORY_CHAPTERS;
   }

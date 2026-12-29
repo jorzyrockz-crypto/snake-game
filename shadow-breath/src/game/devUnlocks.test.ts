@@ -14,7 +14,13 @@ import {
   isDevUnlocked,
   readDevUnlocks,
 } from './devUnlocks';
-import { emptyChapterStars, isAbyssPlayable, isAbyssUnlocked, recordChapterStars } from './difficulty';
+import {
+  emptyChapterStars,
+  isAbyssPlayable,
+  isAbyssUnlocked,
+  isDifficultyUnlocked,
+  recordChapterStars,
+} from './difficulty';
 
 class FakeStorage {
   private map = new Map<string, string>();
@@ -137,6 +143,35 @@ describe('the development unlock', () => {
     win.location.search = '?unlock=everything';
     expect(applyDevUnlockFromQuery().unlocked).toEqual([]);
     expect(isDevUnlocked('abyss')).toBe(true);
+  });
+
+  it('opens a difficulty tier from the query string without shipping it by default', () => {
+    // Boss budgets for Normal and Hell were untestable on a fresh save (Normal
+    // needs all six Easy chapters, Hell needs ★★★ in Easy *and* Normal), so the
+    // tiers ride the same override — but never the branch defaults: a build that
+    // hands out Hell from chapter one cannot be playtested honestly.
+    const win = mount(fakeWindow(''));
+    expect(DEV_UNLOCK_DEFAULTS).not.toContain('normal');
+    expect(DEV_UNLOCK_DEFAULTS).not.toContain('hell');
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'normal')).toBe(false);
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'hell')).toBe(false);
+
+    win.location.search = '?unlock=abyss,hell';
+    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: ['abyss', 'hell'], cleared: false });
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'hell')).toBe(true);
+    // Only the tier that was asked for opens.
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'normal')).toBe(false);
+
+    // A fresh browser: asking for Normal does not hand out Hell.
+    const second = mount(fakeWindow('?unlock=normal'));
+    expect(applyDevUnlockFromQuery().unlocked).toEqual(['normal']);
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'normal')).toBe(true);
+    expect(isDifficultyUnlocked(emptyChapterStars(), 'hell')).toBe(false);
+    // Stored as a union with the branch defaults, and still without Hell.
+    expect(second.localStorage.getItem(DEV_UNLOCK_KEY)).toContain('normal');
+    expect(second.localStorage.getItem(DEV_UNLOCK_KEY)).not.toContain('hell');
+    // Easy is always open and never needed the override.
+    expect(isDifficultyUnlocked(undefined, 'easy')).toBe(true);
   });
 
   it('falls back to the branch defaults when storage is unavailable', () => {

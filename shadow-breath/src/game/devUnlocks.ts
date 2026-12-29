@@ -7,6 +7,13 @@
  * all; `?unlock=none` closes it in one browser to test the locked path, and
  * `?unlock=abyss` re-opens it.
  *
+ * The difficulty tiers ride the same mechanism: Normal needs all six Easy chapters
+ * cleared and Hell needs ★★★ on all six in Easy *and* Normal, so there was no way
+ * to play the Abyss on a boss budget it was actually tuned for without that setup.
+ * They are **not** in the defaults — a branch that silently ships Hell from chapter
+ * one is not a branch anyone can playtest honestly — so they are opted into with
+ * `?unlock=normal` or `?unlock=hell` (comma-separated, e.g. `?unlock=abyss,hell`).
+ *
  * Nothing here touches the real rules: `isAbyssUnlocked` still answers the rules
  * question, and every surface asks `isAbyssPlayable`, which is that rule OR this
  * override. Shipping this to players means emptying `DEV_UNLOCK_DEFAULTS` — the
@@ -20,9 +27,9 @@
 /** localStorage key holding this browser's explicit choice. */
 export const DEV_UNLOCK_KEY = 'shadowbreath-dev-unlock-v1';
 
-export type DevUnlock = 'abyss';
+export type DevUnlock = 'abyss' | 'normal' | 'hell';
 
-const KNOWN: readonly DevUnlock[] = ['abyss'];
+const KNOWN: readonly DevUnlock[] = ['abyss', 'normal', 'hell'];
 
 /**
  * What this branch opens with, before anyone asks.
@@ -96,7 +103,7 @@ export function devQuerySources(): string[] {
   return sources;
 }
 
-/** `?unlock=abyss` (comma-separated for more than one), `none` to close, `reset` to go back to defaults. */
+/** `?unlock=abyss` / `?unlock=normal` / `?unlock=hell` (comma-separated for more than one), `none` to close, `reset` to go back to defaults. */
 function parseUnlockParam(search: string): string[] | null {
   if (!search) return null;
   const params = new URLSearchParams(search);

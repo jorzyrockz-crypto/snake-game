@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#bba88ae",
+    "version": "#bb41167",
     "date": "Dec 29, 2026",
-    "tag": "NEW",
-    "title": "Restore the Abyss gauntlet's weight now…",
+    "tag": "COMBAT",
+    "title": "Log every lord fight: clock, damage, DPS,…",
     "highlights": [
+      "Log every lord fight: clock, damage, DPS, phase and level",
       "Restore the Abyss gauntlet's weight now that hits land"
     ]
   },
@@ -44,8 +45,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "highlights": [
       "Fix softlock after defeating a story boss (stage-clear HUD race)",
       "Add mobile UI/UX audit with prioritized adjustment recommendations",
-      "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests",
-      "Update Lumi sprite to supplied v2 fairy-archer sheet"
+      "Add Hero #7 Hana (Sakura Arcanist) with transparent 4x4 VFX, skill icons, and tests"
     ]
   }
 ];
