@@ -78,6 +78,16 @@ export type AssetProgressHandler = (loaded: number, total: number) => void;
 export type AssetFileStatus = 'loading' | 'done';
 export type AssetFileHandler = (key: string, file: string, status: AssetFileStatus) => void;
 
+/**
+ * Boot files have one more outcome than in-run files: `failed`. A stage's art
+ * that misses its retries still has to let the fight start, so `ensureDecoded`
+ * treats it as settled. A boot file is different — Home is about to claim the
+ * game is ready, so a file that never arrived has to be visible as a failure
+ * (and retryable) instead of quietly counting as done.
+ */
+export type AssetBootFileStatus = 'loading' | 'done' | 'failed';
+export type AssetBootFileHandler = (key: string, file: string, status: AssetBootFileStatus) => void;
+
 /** Background-download progress for the UI pill (preload waves + disk warms). */
 export interface DownloadProgress {
   /** True while a background preload / disk-warm job is running. */
@@ -86,6 +96,13 @@ export interface DownloadProgress {
   done: number;
   /** Background files queued this session. */
   total: number;
+  /**
+   * True once the FIRST preload wave has settled. Home used to wait for every
+   * wave (~110 MB on desktop) before it would lift, which reads as a stuck
+   * loading bar. The gate only needs the boot tier plus the first wave; the rest
+   * keeps streaming behind the menu, tracked by the download pill.
+   */
+  firstWaveDone: boolean;
 }
 
 interface AssetManifestEntry {
@@ -145,6 +162,21 @@ export function isLowMemoryDevice(): boolean {
 
 /** Phone-class device: coarse pointer + touch + small short side (CSS px).
  *  Tablets/convertibles keep the full-resolution art. */
+/**
+ * A connection the player is paying for by the megabyte, or one where 110 MB of
+ * art would take minutes. Light preload keeps the boot tier and stage 1 and
+ * refuses to pull the rest of the game down in the background.
+ */
+export function prefersLightPreload(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (!connection) return false;
+  if (connection.saveData) return true;
+  return connection.effectiveType === 'slow-2g'
+    || connection.effectiveType === '2g'
+    || connection.effectiveType === '3g';
+}
+
 export function isPhoneDevice(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined' || typeof screen === 'undefined') return false;
   const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -173,13 +205,24 @@ export class AssetLibrary {
   private readonly warmed = new Set<string>();
   private readonly downloadListeners = new Set<(progress: DownloadProgress) => void>();
   private bgJobs = 0;
+  private firstWaveDone = false;
+  /**
+   * Foreground requests (the boot tier and a stage card's decode) outrank the
+   * background waves. Without this, opening a chapter on a cold cache means its
+   * eight-odd files race 135 background ones for the same pipe, hit the 12s
+   * timeout, and the fight starts with fallback slabs — which is exactly what a
+   * first load looks like when Home lifts early.
+   */
+  private foregroundJobs = 0;
   private bgTotal = 0;
   private bgDone = 0;
 
   private bootPromise: Promise<void> | undefined;
   private backgroundPromise: Promise<void> | undefined;
   private progressHandler: AssetProgressHandler | undefined;
-  private bootFileHandler: AssetFileHandler | undefined;
+  private bootFileHandler: AssetBootFileHandler | undefined;
+  /** Boot keys that exhausted their retries; `retryBootFailures` works on this. */
+  private readonly bootFailures: string[] = [];
   private bootLoadedCount = 0;
   readonly errors: string[] = [];
 
@@ -320,7 +363,9 @@ export class AssetLibrary {
     // so the browser tab never balloons past RAM limits — later stages load on demand.
     const stage1Wave = bossWaves[0] ?? [];
     stage1Wave.push(...demonKeys);
-    if (this.lowMemory) {
+    // Low-RAM devices and metered/slow connections get stage 1 and nothing else:
+    // the rest of the 110 MB arrives on demand (or when a fight needs it).
+    if (this.lowMemory || prefersLightPreload()) {
       this.backgroundWaves.push(stage1Wave);
     } else {
       this.backgroundWaves.push(stage1Wave, waveHeroVfx, ...bossWaves.slice(1));
@@ -332,7 +377,7 @@ export class AssetLibrary {
       LANTERN_SHRINE_BACKGROUND.asset,
       ...survivalBgKeys.slice(BOSS_ORDER.length),
     ].filter((key) => !this.bootKeys.includes(key));
-    if (!this.lowMemory && extraBackdrops.length) {
+    if (!this.lowMemory && !prefersLightPreload() && extraBackdrops.length) {
       this.backgroundWaves.push([...new Set(extraBackdrops)]);
     }
 
@@ -377,8 +422,13 @@ export class AssetLibrary {
   }
 
   /** Report per-file boot activity (reading/loaded) for the title loading panel. */
-  setBootFileHandler(handler: AssetFileHandler | undefined): void {
+  setBootFileHandler(handler: AssetBootFileHandler | undefined): void {
     this.bootFileHandler = handler;
+  }
+
+  /** Boot keys that never arrived, in the order they were given up on. */
+  getBootFailures(): readonly string[] {
+    return this.bootFailures;
   }
 
   /** Full boot checklist keys (decode tier + home download tier), in load order. */
@@ -426,7 +476,9 @@ export class AssetLibrary {
               }
             }
           }
-          this.bootFileHandler?.(key, this.fileForKey(key), 'done');
+          const arrived = this.loaded.has(key);
+          if (!arrived && !this.bootFailures.includes(key)) this.bootFailures.push(key);
+          this.bootFileHandler?.(key, this.fileForKey(key), arrived ? 'done' : 'failed');
           this.bootLoadedCount += 1;
           this.progressHandler?.(this.bootLoadedCount, allKeys.length);
         }),
@@ -435,9 +487,38 @@ export class AssetLibrary {
     return this.bootPromise;
   }
 
+  /**
+   * Re-attempt every boot file that never arrived, reporting each one through the
+   * boot file handler so the checklist flips from `failed` to `done` in front of
+   * the player. Returns whatever is still missing after the pass.
+   */
+  async retryBootFailures(): Promise<string[]> {
+    const pending = [...this.bootFailures];
+    for (const key of pending) {
+      const file = this.fileForKey(key);
+      this.bootFileHandler?.(key, file, 'loading');
+      await this.ensureLoaded(key);
+      if (this.loaded.has(key)) {
+        const index = this.bootFailures.indexOf(key);
+        if (index >= 0) this.bootFailures.splice(index, 1);
+        this.bootFileHandler?.(key, file, 'done');
+      } else {
+        this.bootFileHandler?.(key, file, 'failed');
+      }
+    }
+    return [...this.bootFailures];
+  }
+
   /** Backward-compatible alias for boot hunter loading. */
   loadCharacters(): Promise<void> {
     return this.loadBootAssets();
+  }
+
+  /** Background work parks here while anything in the foreground is loading. */
+  private async waitForForeground(): Promise<void> {
+    while (this.foregroundJobs > 0) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+    }
   }
 
   /**
@@ -450,11 +531,21 @@ export class AssetLibrary {
         this.bgJobs += 1;
         this.emitDownloadProgress();
         try {
-          for (const wave of this.backgroundWaves) {
+          for (const [index, wave] of this.backgroundWaves.entries()) {
             this.queueDownloads(wave.length);
             await Promise.all(
-              wave.map((key) => this.ensureLoaded(key).then(() => this.settleDownload())),
+              wave.map(async (key) => {
+                await this.waitForForeground();
+                await this.ensureLoaded(key);
+                this.settleDownload();
+              }),
             );
+            // Home only needs the boot tier and this first wave. Report it
+            // separately so the gate can lift while later waves keep streaming.
+            if (index === 0 && !this.firstWaveDone) {
+              this.firstWaveDone = true;
+              this.emitDownloadProgress();
+            }
           }
         } finally {
           this.bgJobs -= 1;
@@ -555,7 +646,12 @@ export class AssetLibrary {
   }
 
   getDownloadProgress(): DownloadProgress {
-    return { active: this.bgJobs > 0, done: this.bgDone, total: this.bgTotal };
+    return {
+      active: this.bgJobs > 0,
+      done: this.bgDone,
+      total: this.bgTotal,
+      firstWaveDone: this.firstWaveDone,
+    };
   }
 
   private queueDownloads(count: number): void {
@@ -605,6 +701,7 @@ export class AssetLibrary {
       while (cursor < todo.length) {
         const key = todo[cursor];
         cursor += 1;
+        await this.waitForForeground();
         await this.warmKey(key);
         this.settleDownload();
       }
@@ -651,6 +748,22 @@ export class AssetLibrary {
       onProgress?.(100);
       return;
     }
+    this.foregroundJobs += 1;
+    try {
+      await this.decodeEntries(entries, total, onProgress, onEntry);
+    } finally {
+      this.foregroundJobs -= 1;
+    }
+    onProgress?.(100);
+  }
+
+  /** The decode pass itself; split out so `ensureDecoded` can bracket it. */
+  private async decodeEntries(
+    entries: Array<{ key: string; weight: number }>,
+    total: number,
+    onProgress?: (progress: number) => void,
+    onEntry?: AssetFileHandler,
+  ): Promise<void> {
     let done = 0;
     await Promise.all(entries.map(async (entry) => {
       onEntry?.(entry.key, this.fileForKey(entry.key), 'loading');
@@ -675,7 +788,6 @@ export class AssetLibrary {
       done += Math.max(0, entry.weight);
       onProgress?.(Math.min(100, (done / total) * 100));
     }));
-    onProgress?.(100);
   }
 
   private loadOne(key: string, file: string, expected?: ImageDimensions): Promise<void> {

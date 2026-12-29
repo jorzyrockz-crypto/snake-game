@@ -16,8 +16,12 @@ import { DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
 
 /** Per-URL failure budget: first N load attempts for a matching src error out. */
 const failBudget = new Map<string, number>();
+/** Per-URL artificial latency: matching src settles this many ms late. */
+const slowBudget = new Map<string, number>();
 
 class FakeImage {
+  /** Every `src` assignment, in order — used to assert request priority. */
+  static requestLog: string[] = [];
   decoding = '';
   naturalWidth = 2048;
   naturalHeight = 2048;
@@ -28,13 +32,15 @@ class FakeImage {
   }
   set src(value: string) {
     this.currentSrc = value;
+    FakeImage.requestLog.push(value);
     const budgetKey = [...failBudget.keys()].find((needle) => value.includes(needle));
     const shouldFail = budgetKey !== undefined && (failBudget.get(budgetKey) ?? 0) > 0;
     if (shouldFail && budgetKey) failBudget.set(budgetKey, (failBudget.get(budgetKey) ?? 0) - 1);
+    const slowKey = [...slowBudget.keys()].find((needle) => value.includes(needle));
     globalThis.setTimeout(() => {
       if (shouldFail) this.onerror?.(new Error('network error'));
       else this.onload?.();
-    }, 0);
+    }, slowKey ? (slowBudget.get(slowKey) ?? 0) : 0);
   }
   get src(): string {
     return this.currentSrc;
@@ -65,7 +71,9 @@ function setConnection(connection: FakeConnection | undefined): void {
 
 beforeEach(() => {
   failBudget.clear();
+  slowBudget.clear();
   fetchCalls = [];
+  FakeImage.requestLog = [];
   Object.defineProperty(globalThis, 'window', {
     value: {
       setTimeout: globalThis.setTimeout.bind(globalThis),
@@ -222,6 +230,129 @@ describe('state sheets load on demand, never with the block', () => {
   });
 });
 
+describe('foreground art outranks the background waves', () => {
+  it('parks the background waves while a stage card is decoding', async () => {
+    const library = new AssetLibrary();
+    // A slow card file: the foreground job is in flight for ~40ms, which is
+    // longer than everything else in this fake, so the ordering is visible.
+    slowBudget.set('minion-4-eclipse-herald', 40);
+    const decode = library.ensureDecoded([{ key: MINION_ATLASES.eclipseHerald.asset, weight: 1 }]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const preload = library.startBackgroundPreload();
+    await Promise.all([decode, preload]);
+
+    const order = FakeImage.requestLog;
+    const cardIndex = order.findIndex((url) => url.includes('minion-4-eclipse-herald'));
+    // Wave 1's first file is stage-1 boss art — it must queue behind the card.
+    const waveOneIndex = order.findIndex((url) => url.includes('boss-1-kanabo-cleave-atlas'));
+    expect(cardIndex).toBeGreaterThanOrEqual(0);
+    expect(waveOneIndex).toBeGreaterThan(cardIndex);
+  });
+
+  it('the whole queue still finishes — yielding is a pause, not a deadlock', async () => {
+    const library = new AssetLibrary();
+    const preload = library.startBackgroundPreload();
+    await library.ensureDecoded([{ key: MINION_ATLASES.eclipseHerald.asset, weight: 1 }]);
+    await preload;
+    const seen: DownloadProgress[] = [];
+    const last = library.getDownloadProgress();
+    seen.push(last);
+    expect(last.active).toBe(false);
+    expect(last.done).toBe(last.total);
+    expect(last.total).toBeGreaterThan(0);
+  });
+});
+
+describe('light preload on metered connections', () => {
+  it('caps the background waves to stage 1 on save-data and 3G', async () => {
+    setConnection({ effectiveType: '3g' });
+    const library = new AssetLibrary();
+    await library.startBackgroundPreload();
+    const light = library.getDownloadProgress();
+
+    setConnection(undefined);
+    const full = new AssetLibrary();
+    await full.startBackgroundPreload();
+
+    expect(light.total).toBeLessThan(30);
+    expect(full.getDownloadProgress().total).toBeGreaterThan(100);
+  });
+});
+
+describe('boot checklist and its failures', () => {
+  it('reports every boot key, in order, on the way to done', async () => {
+    const library = new AssetLibrary();
+    const events: Array<[string, string]> = [];
+    library.setBootFileHandler((key, _file, status) => events.push([key, status]));
+
+    await library.loadBootAssets();
+
+    const keys = library.getBootKeys();
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(events.some(([eventKey, status]) => eventKey === key && status === 'done')).toBe(true);
+      expect(library.fileForKey(key)).toContain('.webp');
+    }
+    expect(library.getBootFailures()).toHaveLength(0);
+  });
+
+  it('reports a file that never arrived as failed instead of done', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    // Two attempts inside loadBootAssets — burn both.
+    failBudget.set(file.replace('.webp', ''), 2);
+    const statuses: string[] = [];
+    library.setBootFileHandler((eventKey, _file, status) => {
+      if (eventKey === key) statuses.push(status);
+    });
+
+    await library.loadBootAssets();
+
+    expect(statuses).toContain('failed');
+    expect(statuses).not.toContain('done');
+    expect(library.getBootFailures()).toContain(key);
+    // The failure is recorded, not hidden: the notice and the checklist both read it.
+    expect(library.errors.some((error) => error.includes(file))).toBe(true);
+  });
+
+  it('retries failed boot files and flips them to done, so the checklist can finish', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    failBudget.set(file.replace('.webp', ''), 2);
+    const statuses: string[] = [];
+    library.setBootFileHandler((eventKey, _file, status) => {
+      if (eventKey === key) statuses.push(status);
+    });
+
+    await library.loadBootAssets();
+    expect(library.getBootFailures()).toEqual([key]);
+
+    // Budget is spent: the retry pass goes through.
+    statuses.length = 0;
+    const pending = await library.retryBootFailures();
+
+    expect(pending).toHaveLength(0);
+    expect(library.getBootFailures()).toHaveLength(0);
+    expect(library.get(key)).toBeDefined();
+    expect(statuses).toEqual(['loading', 'done']);
+  });
+
+  it('keeps reporting a file that fails again on the retry', async () => {
+    const library = new AssetLibrary();
+    const key = library.getBootKeys()[0];
+    const file = library.fileForKey(key);
+    failBudget.set(file.replace('.webp', ''), 99);
+
+    await library.loadBootAssets();
+    const pending = await library.retryBootFailures();
+
+    expect(pending).toEqual([key]);
+    expect(library.getBootFailures()).toContain(key);
+  });
+});
+
 describe('background download progress reporting', () => {
   it('reports queued vs settled counts as background preload waves complete', async () => {
     const library = new AssetLibrary();
@@ -235,6 +366,9 @@ describe('background download progress reporting', () => {
     expect(last.active).toBe(false);
     expect(last.total).toBeGreaterThan(0);
     expect(last.done).toBe(last.total);
+    // Home is gated on the first wave, not on all of them.
+    expect(last.firstWaveDone).toBe(true);
+    expect(seen.some((progress) => progress.firstWaveDone && progress.active)).toBe(true);
   });
 
   it('counts disk-warm fetches toward the same progress feed', async () => {

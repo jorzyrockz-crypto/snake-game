@@ -1,0 +1,240 @@
+# Patch notes
+
+## Unreleased — the Boss Rush fix, and the records it invalidated
+
+### Fixed: Boss Rush was six Samurai
+
+`stageFor()` read the **wave** for every non-story mode, but Boss Rush only ever
+advances **chapter**. Wave stayed `1` for the whole run, so all six fights
+resolved to stage 1 and spawned the same Samurai — with the banner counting
+`1 / 6 … 6 / 6` over them. Every per-fight scaling keyed to the stage was frozen
+with it.
+
+`stageFor()` now returns the chapter for Boss Rush (Survival and Lantern keep the
+wave, which is correct for them), and the mode keeps `wave` in step with the lord
+index so nothing reading the raw field sees a stale `1`. Verified: fight 1
+`samurai`, fight 2 `inferno`, and the six lords are distinct.
+
+If you ever formed an opinion about Boss Rush difficulty: throw it out. It was
+six Samurai.
+
+### Records wiped (once)
+
+- **`bossRushBestTime` reset.** A time set against six identical Samurai cannot
+  be compared to one set against six different lords. Keeping the old bests would
+  leave the leaderboard as a permanent record of the bug. The wipe runs once, on
+  first load of this build, and is marked in localStorage.
+- **`survivalBestScore` reset.** Survival rewards now scale with depth (below), so
+  pre-change scores sit on a different scale.
+- **`survivalBestWave` deliberately kept.** Wave *difficulty* did not change, and
+  peak wave is the metric the roster is ranked by (`docs/BALANCE.md`). Wiping it
+  would destroy the only balance instrument the project has.
+
+### Balance: survival pays along the curve it makes you fight
+
+Enemy HP has always grown `1 + (stage − 1) × 0.17`, while a kill paid flat score
+and XP. Depth was strictly more work for the same money — and entering at a later
+arena would have been the best farm in the game. `stageRewardScale()` is now the
+HP curve applied to score and XP, survival only: a wave-12 demon is worth 2.87×
+a wave-1 demon, exactly as tanky. Story and Boss Rush keep flat rewards; they are
+authored ladders, and changing their payouts would move the level curve.
+
+### New: entry runs
+
+A run can start at a later point (arena ladder in Survival, lord index in Boss
+Rush). Entry runs:
+
+- are **never records** — `Best wave` must mean waves survived, not waves skipped
+  (`isRecordEligible`);
+- are **logged** in `save.runLog` with the stage they began at, so entry-vs-organic
+  can be analysed later instead of thrown away;
+- say so on the results screen: `Entry run · started at wave 3 · not a record`.
+
+### Boss Rush selection: the boss actually stands there
+
+Re-theming the screen was only half of it. The dossier half of the menu — where the
+hunter's figure is— emptied out when the gauntlet opened, so the screen whose subject
+is a boss had no boss on it. `BossRushFigure` fills that column: the entry boss,
+animated from its own atlas (idle, then an attack swing) with the same preview the
+stage loading card already uses, an aura and pedestal in the boss's own accent, and
+the same cursor parallax the hunter's figure has.
+
+It is the same source of truth as everything else on that screen — `bossRushEntryTheme`
+— so the figure, the accent, the arena backdrop and the copy can't disagree. Picking
+Boss IV swaps the figure to Demon God in the same interaction that re-themes the
+screen.
+
+The rail and the figure are siblings, not a wrapper: the menu's stage grid places them
+in its two columns, exactly where the dossier and the figure sit on the hunter screen.
+Below 860 px (and in short landscape) the figure steps aside — the rail's own portrait
+cards already carry every boss, and the panel needs the width more.
+
+The hunter now steps out of that column while the gauntlet is open, which is the one
+state where it is not their screen: two figures there pushed one onto a second grid
+row, and the wrong one in the column told the wrong story. `menuFigureOwner` decides
+it for both sides, and the hero canvas draw loop re-attaches when the figure comes
+back — otherwise returning from the rail would have brought the hunter back blank,
+the loop still animating a node that is no longer on screen.
+
+### Boss Rush enters the way Survival does
+
+Two modes, two different entrances: Survival's arena ladder had become its own
+loading screen (press the pill, the pill turns into the meter, the arena opens when
+the art is decoded), while Boss Rush still handed you to a full-screen entrance card
+on the other side. Same game, same act, two different feelings — and Boss Rush's
+version asked you to wait twice.
+
+Both now go through one loader (`entryLoader`). The rail's pill is the start control
+*and* the meter, the line under it names the file the asset library is actually
+decoding, the gate opens only when that boss's art has decoded **and** the panel has
+been readable for 1.8 s, and there is the same 650 ms hand-off beat, the same 30 s
+ceiling so a cold cache can never strand you, and the same Escape-to-cancel (the
+back link turns into `← Cancel` while it runs).
+
+Because the panel holds the decode, Boss Rush no longer arrives behind an entrance
+card: `entryArrivesDecoded` marks the two modes that preload their own entry, and
+`BattleScreen` starts them unpaused, straight into the boss intro. Story is
+unchanged — its chapter grid has no meter, so the menu's own CTA still starts it,
+and the between-chapter card still decodes the next chapter.
+
+One start control per screen still holds: while either panel is open the menu's CTA
+steps aside (`menuPanelOwnsEntry`), and so does the Enter shortcut — which used to
+skip the ladder's decode entirely.
+
+### Fixed: first load fought with the download, and lost the art
+
+Lifting Home early exposed a real ordering bug. `startBackgroundPreload()` fires its
+waves the moment the boot tier lands, and a stage card's `ensureDecoded()` had no way
+to say "me first". On a cold cache the card's eight-odd files raced 135 background
+ones for the same pipe, hit the 12 s per-file timeout, and gave up — the fight then
+started with fallback slabs. The card is *supposed* to survive that (two attempts,
+then let you in rather than strand you), which is exactly why it looked broken
+instead of blocked.
+
+Two changes:
+
+- **Foreground outranks background.** `ensureDecoded` (boot tier, stage card, battle
+  self-heal) now holds a foreground token, and the background waves and disk warms
+  park at `waitForForeground()` between files. Yielding is a pause, not a cancel —
+  the queue still finishes, it just stops competing with the thing you are waiting on.
+- **The fight retries its own art on the first frame.** A file that failed during the
+  card stayed failed for the whole chapter; `BattleScreen` now re-ensures the stage's
+  decode set on mount. Every draw already looks the atlas up per frame, so the slabs
+  are replaced as soon as the bytes land, no remount.
+
+Both are covered: request ordering (the card's file is requested before wave 1's first
+file), the queue still completing, and `prefersLightPreload()` capping the waves on
+save-data/3G.
+
+### Boot: the checklist is back, failures are visible, and Home stops waiting for 110 MB
+
+Three things had drifted apart.
+
+**The checklist was gone.** `81a715c` deleted `BootLoadingScreen` + `LoadFileList`, and
+the boot readout became a single moving line (`✓ file.webp · 12/61 files`). With the
+boot at 61 files that line can't tell "one file is stuck" from "everything is fine".
+The list is back on the title panel: **every boot file is listed from the first frame**
+as `queued → reading… → loaded`, with `N/M ready` and its own scroll area (bounded, so
+61 rows never push the buttons off the screen). The bar is driven by the same reveal,
+so the name and the percentage can't disagree.
+
+**Failures were invisible *and* swallowed.** `loadBootAssets` gave up after two
+attempts and then reported `done` regardless — a file that never arrived looked
+identical to one that did (`ensureDecoded` must keep doing that mid-run; a stage has to
+start). Boot files now report **`failed`**: shown in the list with a ✕, counted in the
+header, and retried **twice automatically** while you're still on the title, then by
+hand via `Retry N failed`. `retryBootFailures()` flips each one to `loaded` in front of
+you, which is what lets a cold cache actually finish at 100 % instead of quietly
+starting a broken session.
+
+**Home was gated on the whole game.** `fdfc635` made the lift wait for `artSettled`,
+i.e. every background wave — **135 requests / 110.9 MB** on desktop-class hardware
+(87 % of the 124.6 MB manifest) — behind a bar that was already at 100 %. The gate is
+now `bootGateOpen()` (pure, tested): boot tier read **and shown**, plus the **first**
+preload wave. Stage 1 is in, Home appears, and waves 2–6 keep streaming behind the menu
+where the download pill already tracks them. The 15 s ceiling still exists and still
+finishes the checklist rather than jumping the bar.
+
+Also: `prefersLightPreload()` — `saveData` or a 2G/3G effective type — now caps the
+background waves to stage 1, same as a low-RAM device. Nothing about the desktop first
+launch changes: it still pulls the whole game down, it just stops making you watch a
+finished bar while it does.
+
+### Boss Rush: the gauntlet is themed by the boss, not the hunter
+
+Pressing **Choose Gauntlet** used to open the rail *inside Ren's screen* — his
+backdrop behind it, his accent on the CTA, his particles drifting past six boss
+cards. The one screen in the game whose subject is a boss was still painted in
+the hunter's colours.
+
+Now the screen changes owner while the rail is open:
+
+- **Accent.** `--accent` becomes the entry boss's own colour (Oni Lord pink,
+  Asura orange, Dragon-Oni violet, Demon God crimson, Kitsune sky, Arachnid
+  magenta), so the CTA gradient, the scrim, the panel chrome and the ambient
+  particles all follow it. `--accent` is registered with `@property`, so it
+  *travels* to the new colour over 0.45 s instead of snapping — and back to the
+  hunter's when you press `← Hunter`.
+- **Backdrop.** The hunter's arena art crossfades to the arena that boss is
+  fought in. The image is fetched as soon as Boss Rush is the chosen mode, and
+  the flip waits for the decode: without that, a 300–730 KB arena fades the
+  screen to black and then pops in. The boss you just left stays mounted for the
+  crossfade; older arenas are dropped so six 2688px decodes never sit in memory.
+- **Copy.** Kicker says the mode and the difficulty; the headline is the boss;
+  the line under it is the rank, the arena and what is left
+  (`Boss IV of VI · Blood Eclipse Citadel · 3 fights to the end`). The best full
+  clear moved into the rail's note, where it is not competing with the arena name.
+- **Cards.** Each rail card now wears its *own* boss's accent instead of the
+  difficulty colour, so the rail reads as six bosses and the selected card
+  matches the screen behind it. Difficulty moved into the kicker to pay for it.
+
+What did **not** change: the seven hunter portraits keep their own colours (the
+dock is still the hunter's, and its `Updated` ribbons stay on the hero accent),
+the hero screens keep the hero's accent and backdrop in every mode, and Story and
+Survival selection are untouched. No start button was added — the menu CTA is
+still the only one.
+
+Two bosses still share an arena file: stage 3 (`artFallback`) uses the shrine art,
+so Boss I and Boss III differ by accent only. That is the art, not the theming.
+
+### Survival: the arena ladder is the loading screen
+
+The full-screen Survival entrance is gone. Pressing `Enter at Wave 04 →` on the
+ladder turns that panel into the loader:
+
+- the CTA **is** the meter — an accent fill growing inside the pill, labelled
+  `Preparing the arena`, with a 96% cap until the decode finishes, then
+  `Loading Survival Mode…` for the 650 ms hand-off;
+- the line under it **is** the decoder — `Decoding zeko-atlas-v3.webp · 3/7`,
+  then `Arena ready · 7/7`;
+- `← Cancel` / `Esc` returns to choosing without starting.
+
+Timings are unchanged (1800 ms hold, 650 ms auto-enter, 30 s ceiling), and they
+moved with the gate: the menu now owns the decode, so `BattleScreen` no longer
+mounts a survival entrance and starts the run already loaded.
+Survival also no longer mounts paused: the battle used to sit behind the loading
+card with the sim frozen, so removing the card exposed the pause overlay over an
+arena that was ready to play. `BattleScreen` now starts survival unpaused.
+
+`SurvivalEntryScreen`, `survival-entry.css` and their tests are deleted; the
+gate, decode-set and readout assertions moved to
+`survivalLadderLoad.test.tsx`.
+
+### Copy
+
+- Boss Rush card: `+45% HP between bosses` → **`+45% HP healed between fights`**.
+  Nothing raises boss HP between fights; the 45% is the heal on advance.
+
+### New: every mode picks where it starts
+
+- **Survival — the arena ladder.** Six arena slivers, each numbered by the wave it
+  starts (arena *n* is wave *n*), the arena's own line underneath, and a tail that
+  reads `∞ · Then back to 01, harder`. The selected tile states the cost:
+  `Starts at Wave 04 · demons ×1.51 HP · bosses ×1.51`. CTA `Enter at Wave 04 →`.
+- **Boss Rush — the gauntlet rail.** Six lords chained by the real between-fight
+  heal (`+45% HP`), picking Lord IV crosses I–III out as *Skipped* and prints
+  `3 fights`. CTA `Begin at Lord IV →`.
+- Story keeps its chapter selector untouched; Lantern and Dojo start directly.
+
+Switching mode returns to the dossier and resets the entry point to the top, so a
+chapter number can never leak into a wave slot.

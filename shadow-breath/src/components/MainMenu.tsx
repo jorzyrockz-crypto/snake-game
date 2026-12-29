@@ -7,10 +7,13 @@ import {
   isChapterUnlocked,
   type DifficultyId,
 } from '../game/difficulty';
-import { drawCharacterPreview, type PreviewSkillSlot } from '../game/renderer';
+import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from '../game/renderer';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
+import { BossRushSelection } from './BossRushSelectorPanel';
+import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -91,6 +94,8 @@ function PortraitSlot({
     if (!canvas || !ctx) return;
     let frame = 0;
     const render = (ts: number) => {
+      // Selection always keeps its portrait, exactly as Story does. The pose a
+      // mode implies belongs to the big dossier figure only.
       drawCharacterPreview(ctx, character.id, assets, ts, 'bust');
       frame = requestAnimationFrame(render);
     };
@@ -117,6 +122,38 @@ function PortraitSlot({
       {isUpdated && <span className="spotlight-slot-updated">Updated</span>}
     </button>
   );
+}
+
+/**
+ * Hold a theme swap until the new backdrop is actually paintable.
+ *
+ * The boss arenas are 300–730 KB. Flipping the screen over to one before it has
+ * decoded fades everything to black and then pops the art in; waiting for the
+ * decode lets the existing 0.6 s crossfade do the whole job. The hunter's
+ * backdrop stays underneath until this returns true.
+ */
+function useBackdropReady(file: string | null): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!file) {
+      setReady(false);
+      return;
+    }
+    let cancelled = false;
+    setReady(false);
+    const done = () => {
+      if (!cancelled) setReady(true);
+    };
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = done;
+    image.src = assetUrl(file);
+    if (image.complete && image.naturalWidth > 0) done();
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+  return ready;
 }
 
 function AmbientParticles({ color }: { color: string }) {
@@ -198,6 +235,12 @@ function AmbientParticles({ color }: { color: string }) {
   return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
 }
 
+const ROMAN_LORDS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+
+function pad2(value: number): string {
+  return String(Math.max(1, Math.floor(value))).padStart(2, '0');
+}
+
 const MODE_OPTIONS: Array<[GameMode, string]> = [
   ['story', 'Story'],
   ['survival', 'Survival'],
@@ -238,6 +281,23 @@ export function MainMenu({
     selectedHeroUpdate && !save.seenHeroUpdates.includes(selectedChar.id),
   );
   const activeModeLabel = MODE_OPTIONS.find(([modeId]) => modeId === save.mode)?.[1] ?? 'Story';
+  // Only the big dossier figure takes the mode's pose. The seven roster slots
+  // stay portraits, the same in every mode (Story included).
+  const heroPose = previewPoseForMode(save.mode);
+
+  // Some poses live on the second state sheet, and that sheet is deliberately
+  // never preloaded — a 2048² atlas is ~16.8 MB decoded, so the game only fetches
+  // the sheet of the hero actually being played. Without this the Dojo jump had
+  // no image to draw and silently fell back to the idle row: the pose was wired
+  // and the figure still stood still. Ask for it while the pose needs it, and
+  // hand the memory back when it does not.
+  const needsStateSheet = heroPose === 'air';
+  useEffect(() => {
+    if (!needsStateSheet) return;
+    const id = selectedChar.id;
+    void assets.ensureHeroStateAtlas(id);
+    return () => assets.releaseHeroStateAtlas(id);
+  }, [assets, needsStateSheet, selectedChar.id]);
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const updateStackRef = useRef<HTMLDivElement>(null);
@@ -251,6 +311,54 @@ export function MainMenu({
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // ── The gauntlet rail is themed by the boss, not the hunter ───────────────
+  // Every other surface on this screen belongs to the hero. The one exception is
+  // Boss Rush with its rail open: at that point the boss you would enter on is
+  // the subject, so its accent and its own arena art take the screen over and
+  // `--accent` (CTA gradient, scrim, panel chrome) follows it.
+  // The hunter's figure keeps that column in every mode but one: the open
+  // gauntlet, where `BossRushSelection` puts the entry boss there instead.
+  const figureOwner = menuFigureOwner({ mode: save.mode, selectingStage });
+  // Survival's ladder and Boss Rush's rail load the run themselves: their pill is
+  // the start control, so the menu's CTA (and the Enter shortcut) stands down.
+  const panelOwnsEntry = menuPanelOwnsEntry({ mode: save.mode, selectingStage });
+  const { accent: screenAccent, bossTheme: bossEntry } = menuScreenAccent({
+    mode: save.mode,
+    selectingStage,
+    entryBoss: selectedChapter,
+    heroAccent: selectedChar.color,
+  });
+  // Prefetch as soon as Boss Rush is the chosen mode — not when the rail opens —
+  // so the first "Choose Gauntlet" is already crossfading real art.
+  const entryBackdropFile = save.mode === 'bossRush'
+    ? bossRushEntryTheme(selectedChapter).backdropFile
+    : null;
+  const entryBackdropReady = useBackdropReady(entryBackdropFile);
+  // Two layers at most: the boss you just left stays mounted for the crossfade,
+  // and older arenas are dropped so six 2688px decodes never sit in memory.
+  const [bossBackdrops, setBossBackdrops] = useState<string[]>([]);
+  useEffect(() => {
+    if (!entryBackdropFile) {
+      setBossBackdrops([]);
+      return;
+    }
+    setBossBackdrops((previous) => (
+      previous[previous.length - 1] === entryBackdropFile
+        ? previous
+        : [...previous, entryBackdropFile].slice(-2)
+    ));
+  }, [entryBackdropFile]);
+  // Mounted on this render even before the effect above has run, otherwise the
+  // first frame of the rail would have no active backdrop at all.
+  const bossLayers = entryBackdropFile && !bossBackdrops.includes(entryBackdropFile)
+    ? [...bossBackdrops, entryBackdropFile]
+    : bossBackdrops;
+  const previousBossFile = bossLayers.length > 1 ? bossLayers[0] : null;
+  const bossBackdrop = bossEntry
+    ? (entryBackdropReady ? entryBackdropFile : previousBossFile)
+    : null;
+  const heroBackdropId = bossBackdrop ? null : selectedChar.id;
 
   // Mobile mode dropdown: close on outside tap / Escape
   useEffect(() => {
@@ -271,10 +379,14 @@ export function MainMenu({
     };
   }, [modeMenuOpen]);
 
-  // If user switches to Survival while stage selector is open, return to dossier
+  // Each mode reads `selectedChapter` as its own unit (chapter / wave / lord), so
+  // switching modes returns to the dossier and resets the entry to the top rather
+  // than carrying a chapter number into a wave slot.
   useEffect(() => {
-    if (save.mode !== 'story' && selectingStage) setSelectingStage(false);
-  }, [save.mode, selectingStage]);
+    setSelectingStage(false);
+    onSelectChapter(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save.mode]);
 
   // Clamp selectedChapter cleanly when switching difficulty tiers
   useEffect(() => {
@@ -314,13 +426,20 @@ export function MainMenu({
     el.scrollBy({ left: dir * step, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
+  // Story, Survival and Boss Rush each open their own selector before a run
+  // starts; Lantern and Dojo are single-entry and start straight away.
+  const hasSelector = save.mode === 'story' || save.mode === 'survival' || save.mode === 'bossRush';
   const handlePrimaryCta = () => {
-    if (save.mode === 'story' && !selectingStage) {
+    if (hasSelector && !selectingStage) {
       audio.click('toggle', 0.65);
       setSelectingStage(true);
       return;
     }
-    onStart(save.mode === 'story' ? selectedChapter : 1);
+    // The panel is already loading this run — its pill is the start control.
+    if (panelOwnsEntry) return;
+    // `selectedChapter` doubles as the entry point: a chapter in story, a wave
+    // in Survival (the arena ladder), a boss index in Boss Rush.
+    onStart(hasSelector ? selectedChapter : 1);
   };
 
   // Track fullscreen state cleanly
@@ -375,7 +494,7 @@ export function MainMenu({
         const elapsed = (ts - current.startedAt) / 1000;
         if (elapsed >= current.duration) {
           previewActionRef.current = null;
-          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
         } else {
           drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', {
             slot: current.slot,
@@ -384,13 +503,16 @@ export function MainMenu({
           });
         }
       } else {
-        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full');
+        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
       }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [assets, selectedChar.id]);
+    // `figureOwner` is in the deps because closing the gauntlet remounts the
+    // canvas: without it the loop would still be running against the old,
+    // detached node and the hunter would come back blank.
+  }, [assets, selectedChar.id, heroPose, figureOwner]);
 
   const triggerSkillPreview = (slot: SlotKey) => {
     setActiveSlot(slot);
@@ -522,7 +644,7 @@ export function MainMenu({
     : save.mode === 'bossRush'
       ? (save.bossRushBestTime && save.bossRushBestTime > 0
         ? `Best · ${save.bossRushBestTime}s`
-        : '6 Demon Lords')
+        : '6 bosses')
       : save.mode === 'lanternDefense'
         ? (save.lanternBestWave && save.lanternBestWave > 0
           ? `Best · Wave ${save.lanternBestWave}`
@@ -562,9 +684,9 @@ export function MainMenu({
   return (
     <section
       ref={rootRef}
-      className={`screen spotlight-screen spotlight-fullscreen${selectingStage && save.mode === 'story' ? ' is-selecting-stage' : ''}`}
+      className={`screen spotlight-screen spotlight-fullscreen${selectingStage ? ' is-selecting-stage' : ''}`}
       id="menuScreen"
-      style={{ '--accent': selectedChar.color, '--px': 0, '--py': 0 } as CSSProperties}
+      style={{ '--accent': screenAccent, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onTouchStart={handleHeroTouchStart}
@@ -575,14 +697,25 @@ export function MainMenu({
         {HUNTER_ORDER.map((id) => (
           <div
             key={id}
-            className={`spotlight-backdrop${selectedChar.id === id ? ' active' : ''}`}
+            className={`spotlight-backdrop${heroBackdropId === id ? ' active' : ''}`}
             style={{ backgroundImage: `url("${assetUrl(HUNTER_BACKDROPS[id])}")` }}
+          />
+        ))}
+        {bossLayers.map((file) => (
+          <div
+            key={file}
+            className={`spotlight-backdrop is-boss${bossBackdrop === file ? ' active' : ''}`}
+            style={{ backgroundImage: `url("${assetUrl(file)}")` }}
           />
         ))}
       </div>
       <div className="spotlight-scrim" aria-hidden="true" />
-      <AmbientParticles color={selectedChar.color} />
-      <div key={`flash-${selectedChar.id}`} className="spotlight-flash" aria-hidden="true" />
+      <AmbientParticles color={screenAccent} />
+      <div
+        key={`flash-${bossEntry ? `boss-${bossEntry.bossIndex}` : selectedChar.id}`}
+        className="spotlight-flash"
+        aria-hidden="true"
+      />
 
       {/* Integrated full-screen top bar */}
       <header className="spotlight-top">
@@ -729,7 +862,29 @@ export function MainMenu({
 
       {/* Main Spotlight Stage */}
       <div className="spotlight-stage">
-        {selectingStage && save.mode === 'story' ? (
+        {selectingStage && save.mode === 'survival' ? (
+          <SurvivalSelectorPanel
+            difficulty={save.difficulty}
+            selectedWave={selectedChapter}
+            bestWave={save.survivalBestWave}
+            assets={assets}
+            onSelectWave={onSelectChapter}
+            onStartWave={(wave) => onStart(wave)}
+            onBackToHunter={() => setSelectingStage(false)}
+          />
+        ) : selectingStage && save.mode === 'bossRush' ? (
+          // Two grid children inside: the rail keeps its column, the boss takes
+          // the half the hunter's figure would have used.
+          <BossRushSelection
+            difficulty={save.difficulty}
+            selectedBoss={selectedChapter}
+            bestTime={save.bossRushBestTime}
+            assets={assets}
+            onSelectBoss={onSelectChapter}
+            onStartBoss={(boss) => onStart(boss)}
+            onBackToHunter={() => setSelectingStage(false)}
+          />
+        ) : selectingStage && save.mode === 'story' ? (
           <StageSelectorPanel
             difficulty={save.difficulty}
             chapterStars={save.chapterStars}
@@ -810,6 +965,7 @@ export function MainMenu({
         </div>
         )}
 
+        {figureOwner === 'hunter' && (
         <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
@@ -920,11 +1076,20 @@ export function MainMenu({
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Bottom docked 6-portrait selector + primary CTA */}
       <div className="spotlight-dock">
-        <div className="spotlight-roster" id="roster" role="group" aria-label="Choose your hunter">
+        <div
+          className="spotlight-roster"
+          id="roster"
+          role="group"
+          aria-label="Choose your hunter"
+          // The dock is still the hunter's: keep its ribbons on the hero accent
+          // even while the screen above has been handed to a boss.
+          style={{ '--accent': selectedChar.color } as CSSProperties}
+        >
           {HUNTER_ORDER.map((id, idx) => (
             <PortraitSlot
               key={id}
@@ -938,21 +1103,27 @@ export function MainMenu({
           ))}
         </div>
 
-        <div className="spotlight-cta-wrap">
+        {/* Survival's ladder carries its own CTA and its own loading meter, so the
+            menu's button would be a second start control on the same screen. */}
+        <div className={`spotlight-cta-wrap${panelOwnsEntry ? ' is-hidden' : ''}`}>
           <button className="spotlight-cta cta-pulse" type="button" id="startBtn" data-sfx="custom" onClick={handlePrimaryCta}>
             {save.mode === 'story'
               ? selectingStage
                 ? `Start Chapter ${selectedChapter} →`
                 : 'Select Chapter →'
               : save.mode === 'bossRush'
-                ? 'Enter Boss Rush →'
+                ? selectingStage
+                  ? `Begin at Boss ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
+                  : 'Choose Gauntlet →'
                 : save.mode === 'lanternDefense'
                   ? 'Defend the Lantern →'
                   : save.mode === 'training'
                     ? 'Enter Dojo →'
                     : save.mode === 'abyss'
                       ? (abyssLocked ? 'Abyss Locked' : 'Enter the Abyss →')
-                      : 'Enter the hunt →'}
+                      : selectingStage
+                        ? `Enter at Wave ${pad2(selectedChapter)} →`
+                        : 'Choose Arena →'}
           </button>
           <span className="spotlight-cta-sub">
             {save.mode === 'story'
@@ -960,7 +1131,9 @@ export function MainMenu({
                 ? 'Click portrait to view hunter · Esc back · Enter start'
                 : 'Six chapters · seven hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
-                ? '6 Demon Lords back-to-back · +45% HP between bosses'
+                ? selectingStage
+                  ? 'Click a boss to choose the entry · Esc back · Enter start'
+                  : '6 bosses back-to-back · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'

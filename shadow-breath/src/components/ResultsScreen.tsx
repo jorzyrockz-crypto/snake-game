@@ -31,6 +31,8 @@ interface ResultsScreenProps {
   onNextStage?: () => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
+  /** The wave / lord this run started at. Above 1 means it cannot set records. */
+  entryStage?: number;
   /** Non-null when this clear unlocked a harder difficulty tier. */
   unlockedDifficulty?: DifficultyId | null;
   /** Suppresses global Enter action while a higher-z modal (unlock overlay) is visible. */
@@ -424,8 +426,9 @@ const RANK_COPY: Readonly<Record<string, string>> = {
 
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, unlockedDifficulty = null, suppressEnterShortcut = false,
+  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
 }: ResultsScreenProps) {
+  const isEntryRun = (entryStage ?? 1) > 1;
   const character = CHARACTERS[char];
   const stageContent = stageContentFor(stage);
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
@@ -542,6 +545,13 @@ export function ResultsScreen({
               <span aria-hidden="true"> · </span>
               <span>{subtitle}</span>
             </p>
+            {/* Entry runs are logged but never ranked: a best wave only means
+                something if every qualifying run started from the top. */}
+            {isEntryRun && (
+              <p className="vres-entry-note">
+                Entry run · started at {mode === 'survival' ? 'wave' : 'lord'} {entryStage} · not a record
+              </p>
+            )}
 
             {victory && (
               <div className="vres-stars-hero">

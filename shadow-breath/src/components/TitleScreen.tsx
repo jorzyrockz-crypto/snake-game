@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { assetUrl, type DownloadProgress } from '../game/assets';
 import { GAME_UPDATES } from '../game/updates';
 import type { SaveData } from '../game/types';
+import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
@@ -12,6 +13,11 @@ interface TitleScreenProps {
   loadingLabel?: string | null;
   /** Background battle-art download, tracked as a second line on the panel. */
   artProgress?: DownloadProgress;
+  /** Every boot file with its live status — the boot checklist. */
+  bootFiles?: LoadFileEntry[];
+  bootRetrying?: boolean;
+  bootFailures?: number;
+  onRetryBoot?: () => void;
   onNewGame: () => void;
   onContinue: () => void;
   onSurvival: () => void;
@@ -32,6 +38,10 @@ export function TitleScreen({
   progress,
   loadingLabel,
   artProgress,
+  bootFiles,
+  bootRetrying = false,
+  bootFailures = 0,
+  onRetryBoot,
   onNewGame,
   onContinue,
   onSurvival,
@@ -83,6 +93,19 @@ export function TitleScreen({
             <div className="title-loading-message"><span className="title-loading-orb" />{loadingLabel ? <span className="title-loading-file">{loadingLabel}</span> : LOADING_MESSAGES[messageIndex]}</div>
             <div className="title-loading-track" role="progressbar" aria-valuenow={clampedProgress} aria-valuemin={0} aria-valuemax={100} aria-label="Loading game resources"><i style={{ width: `${clampedProgress}%` }} /></div>
             <div className="title-loading-meta"><span>INITIALIZING FRONTIER</span><strong>{clampedProgress}%</strong></div>
+            {bootFiles && bootFiles.length > 0 && (
+              <LoadFileList
+                files={bootFiles}
+                title="Reading game files"
+                onRetry={onRetryBoot}
+                retrying={bootRetrying}
+              />
+            )}
+            {bootFailures > 0 && !bootRetrying && (
+              <div className="title-loading-failed" role="status">
+                {bootFailures} file{bootFailures === 1 ? '' : 's'} failed — the art will be fetched again when it is needed.
+              </div>
+            )}
             {artPct !== null && artProgress && (
               <div className="title-loading-art">
                 <div className="title-loading-art-row">

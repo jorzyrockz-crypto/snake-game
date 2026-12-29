@@ -112,6 +112,7 @@ import type {
   EnemyStateData,
   EnemyKind,
   SkillEffect,
+  GameMode,
   GameState,
   AsuraBossAttackKind,
   DemonGodBossAttackKind,
@@ -6971,6 +6972,66 @@ function drawPreviewSkillVfx(
   ctx.restore();
 }
 
+/** What a preview figure is doing: the selection sway, a fight-ready loop, a full
+ *  sprint (row 1 of every hunter atlas), a victory pump (row 3, the special), or
+ *  the authored jump from the second state sheet. */
+export type PreviewPose = 'spotlight' | 'battle' | 'running' | 'celebrate' | 'air';
+
+/** Run-loop cadence for the running pose. One step per frame at 110 ms reads as
+ *  a sprint, not a jog. */
+export const RUN_FRAME_MS = 110;
+
+/** Celebrate: the special-row pose pumps back and forth on this cadence, and the
+ *  figure leaves the ground once per hop. Slower than the run on purpose — the
+ *  lantern is held, not chased. */
+export const CELEBRATE_FRAME_MS = 220;
+export const CELEBRATE_HOP_MS = 1100;
+
+/** Jump pose: the authored arc (push-off -> rise -> apex -> fall) plays at this
+ *  step. */
+export const AIR_FRAME_MS = 150;
+
+/**
+ * How high the jump pose actually leaves the ground, per frame.
+ *
+ * The art does NOT carry the arc. Every state cell is normalised to one ground
+ * baseline, so frame for frame the feet sit within a few pixels of the same line
+ * (measured: hana 1px, theo 1px, ren 4px, zeko 8px across row 0). Without this
+ * the "jump" is a crouch-and-stand. Heights follow the authored beat: grounded
+ * push-off, rising, apex, falling.
+ */
+export const AIR_LIFT_BY_FRAME = [0, 0.55, 1, 0.55];
+export const AIR_LIFT_PX = 20;
+
+/** Combat flourish cadence for the battle pose: a stance, not a twitch — one
+ *  swing every 2.8s, 0.42s long, with a slow breath in between. */
+export const BATTLE_FLOURISH_PERIOD_MS = 2800;
+export const BATTLE_FLOURISH_LENGTH_MS = 420;
+
+/**
+ * Where the battle-pose loop is at a given moment. Pure and exported so the
+ * cadence can be asserted without a canvas: outside the flourish window the
+ * figure idles, inside it the attack row plays 0 -> 1.
+ */
+/**
+ * Which pose the dossier uses for a given mode. Survival is a hunt the player is
+ * already walking into, so every hunter in the roster shows his combat stance the
+ * moment that mode is selected; the story-side screens keep the selection sway.
+ */
+export function previewPoseForMode(mode: GameMode): PreviewPose {
+  if (mode === 'survival') return 'battle';
+  if (mode === 'bossRush') return 'running';
+  if (mode === 'lanternDefense') return 'celebrate';
+  if (mode === 'training') return 'air';
+  return 'spotlight';
+}
+
+export function battlePoseBeat(timestamp: number): { attacking: boolean; progress: number } {
+  const cycle = ((timestamp % BATTLE_FLOURISH_PERIOD_MS) + BATTLE_FLOURISH_PERIOD_MS) % BATTLE_FLOURISH_PERIOD_MS;
+  if (cycle >= BATTLE_FLOURISH_LENGTH_MS) return { attacking: false, progress: 0 };
+  return { attacking: true, progress: cycle / BATTLE_FLOURISH_LENGTH_MS };
+}
+
 export function drawCharacterPreview(
   ctx: CanvasRenderingContext2D,
   characterId: CharacterId,
@@ -6978,6 +7039,9 @@ export function drawCharacterPreview(
   timestamp: number,
   mode: 'full' | 'bust' = 'full',
   previewAction?: PreviewSkillAction,
+  /** 'spotlight' is the menu's selection sway (default). 'battle' loops a
+   *  fight-ready idle with a combat flourish every 1.9s. */
+  pose: PreviewPose = 'spotlight',
 ): void {
   activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
@@ -6994,6 +7058,9 @@ export function drawCharacterPreview(
   ctx.fillRect(0, 0, width, height);
 
   const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  // Bust is a fixed head crop authored against the idle cells: it has no frame
+  // cycle and cannot follow a pose. Callers that want a run or combat stance must
+  // ask for 'full' instead (the roster slots do exactly that).
   if (mode === 'bust') {
     if (image) {
       const crop = PORTRAIT_BUST_CROPS[characterId];
@@ -7028,15 +7095,71 @@ export function drawCharacterPreview(
 
   const activeAction = previewAction && previewAction.elapsed < previewAction.duration ? previewAction : undefined;
   const actionProgress = activeAction ? clamp(activeAction.elapsed / Math.max(0.01, activeAction.duration), 0, 0.999) : 0;
-  const lungeX = activeAction ? Math.sin(actionProgress * Math.PI) * (activeAction.slot === 'ult' ? 14 : 22) * scale : 0;
+  const lungeX = activeAction
+    ? Math.sin(actionProgress * Math.PI) * (activeAction.slot === 'ult' ? 14 : 22) * scale
+    : 0;
+  // Battle pose: faster idle loop, and every 1.9s the attack row sweeps through
+  // with a short lunge - the hero is already fighting when the camera settles.
+  const battleBeat = !activeAction && pose === 'battle' ? battlePoseBeat(timestamp) : undefined;
+  const battleLunge = battleBeat?.attacking ? Math.sin(battleBeat.progress * Math.PI) * 8 * scale : 0;
+  // Running pose: the atlas run row, cut at sprint cadence, with one bounce per
+  // two steps so the figure is leaving the ground rather than sliding.
+  const running = !activeAction && pose === 'running';
+  const runBob = running ? -Math.abs(Math.sin((timestamp * Math.PI) / (RUN_FRAME_MS * 2))) * 5 * scale : 0;
+  // Celebrate: the special pose held and pumped, with a hop off the floor. The
+  // frames ping-pong instead of looping so the pose never snaps back to its
+  // first frame mid-gesture.
+  const celebrating = !activeAction && pose === 'celebrate' && atlas.columns > 1;
+  const celebrateHop = celebrating ? -Math.abs(Math.sin((timestamp * Math.PI) / CELEBRATE_HOP_MS)) * 6 * scale : 0;
+  const celebrateSpan = atlas.columns * 2 - 2;
+  const celebrateStep = Math.floor(timestamp / CELEBRATE_FRAME_MS) % Math.max(1, celebrateSpan);
+  const celebrateFrame = celebrateStep < atlas.columns ? celebrateStep : celebrateSpan - celebrateStep;
   const frame = activeAction
     ? Math.min(atlas.columns - 1, Math.floor(actionProgress * atlas.columns * (activeAction.slot === 'ult' ? 1.5 : 1.0)) % atlas.columns)
-    : Math.floor(timestamp / 210) % atlas.columns;
+    : battleBeat?.attacking
+      ? Math.min(atlas.columns - 1, Math.floor(battleBeat.progress * atlas.columns))
+      : celebrating
+        ? celebrateFrame
+        : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
     ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
-    : atlas.rowMap.idle;
+    : battleBeat?.attacking
+      ? atlas.rowMap.attack
+      : running
+        ? atlas.rowMap.run
+        : celebrating
+          ? atlas.rowMap.special
+          : atlas.rowMap.idle;
 
-  if (image) {
+  // Airborne comes from the second state sheet, not the action atlas: row 0 is
+  // the authored jump (push-off, rise, apex, fall), which no action row can fake.
+  // Same 512px cell and ground baseline as the base sheet, so it swaps in place.
+  const airAtlas = pose === 'air' ? STATE_ATLASES[characterId] : undefined;
+  const airImage = airAtlas
+    ? usableImage(assets.get(airAtlas.asset), airAtlas.width, airAtlas.height)
+    : undefined;
+
+  if (airAtlas && airImage) {
+    const size = 225 * scale;
+    const airFrame = Math.floor(timestamp / AIR_FRAME_MS) % airAtlas.columns;
+    // The lift is ours to draw: the cells are ground-normalised, so the pose
+    // alone never leaves the floor. The ground shadow above does not move with
+    // it, which is what sells the height.
+    const airLift = (AIR_LIFT_BY_FRAME[Math.min(airFrame, AIR_LIFT_BY_FRAME.length - 1)] ?? 0) * AIR_LIFT_PX * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      airImage,
+      airFrame * airAtlas.cellSize,
+      airAtlas.rowMap.air * airAtlas.cellSize,
+      airAtlas.cellSize,
+      airAtlas.cellSize,
+      width / 2 - size / 2 + lungeX,
+      height - size - 5 * scale - airLift,
+      size,
+      size,
+    );
+  } else if (image) {
     const size = 225 * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -7046,17 +7169,17 @@ export function drawCharacterPreview(
       row * cellOf(image, atlas.columns),
       cellOf(image, atlas.columns),
       cellOf(image, atlas.columns),
-      width / 2 - size / 2 + lungeX,
+      width / 2 - size / 2 + lungeX + battleLunge,
       height - size - 5 * scale,
       size,
       size,
     );
   } else if (characterId === 'zeko') {
-    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale, frame, row);
+    drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale, frame, row);
   } else if (characterId === 'vexa') {
-    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale, 1, 180 * scale);
+    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale);
   } else {
-    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale, character.color, 1, 180 * scale);
+    fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, character.color, 1, 180 * scale);
   }
 
   if (activeAction) {
