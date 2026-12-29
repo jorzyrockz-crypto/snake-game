@@ -1,5 +1,32 @@
 # Patch notes
 
+### The Abyss is now Chapter VII in the Story grid
+
+Announcing the Abyss after Chapter VI was only half the job: the mode lived in
+the mode switcher, so the Story's chapter grid still ended at VI and the seventh
+step had nowhere to be seen. The Story now shows **seven** chapters.
+
+- **A card in the same grid, in the same voice.** After Webbed Cavern comes
+  **VII · The Abyss** — the Throne of the Six Seals backdrop, the Abyss crest,
+  the Finale tag, and a one-line note naming what waits inside (`7 minified
+  lords · Kurokage · <tier>`). It closes the grid as a full-width row, because it
+  is not a seventh boss arena and does not pretend to be one.
+- **It follows the difficulty tab.** The card's gate is the same per-tier gate as
+  the mode tile: Easy's Abyss opens on Easy's Chapter VI, Normal's on Normal's,
+  Hell's on Hell's. Switch tabs and the card re-evaluates. Locked, it says what
+  opens it — `Ch VI` on the lock, `Locked · clear Chapter VI on <tier>` under the
+  name — instead of `Ch 6`, which read like a chapter index.
+- **Clicking it starts the run.** No star row, no selection step: the Abyss is
+  timed, not starred, and the card is its own entry point. One click selects the
+  tier you are on and teleports into wave 1, the same handoff the Chapter VI
+  victory overlay performs.
+- The mode-switcher tile is unchanged — the Abyss is reachable both ways, but the
+  Story no longer stops at six.
+
+`stageSelectorAbyss.test.tsx` renders the panel with the branch's dev override
+pinned shut and asserts the card's order, its lock copy per tier, that Easy's
+clear never opens Normal's or Hell's card, and that it carries no star row.
+
 ### Chapter VI now ends in the Abyss — on every difficulty
 
 The Abyss used to sit beside the Story as a sibling mode behind a Hell clear, so a

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { BOSS_ATLASES, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
+import { ABYSS_WAVE_COUNT, BACKGROUNDS, BOSS_ATLASES, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
 import {
   DIFFICULTY_CONFIG,
   DIFFICULTY_ORDER,
   clearedCountFor,
+  isAbyssPlayable,
   isChapterUnlocked,
   isDifficultyUnlocked,
   threeStarCountFor,
@@ -24,12 +25,16 @@ interface StageSelectorPanelProps {
   onSelectDifficulty: (diff: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
   onStartChapter: (chapter: number) => void;
+  /** Chapter VI's seventh step: teleport into this tier's Abyss. */
+  onEnterAbyss: () => void;
   onBackToHunter: () => void;
 }
 
 const CHAPTERS = Array.from({ length: STORY_CHAPTERS }, (_, i) => i + 1);
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+
+const ABYSS_CREST_SRC = assetUrl('ui/crest-abyss.webp');
 
 const SHORT_CHAPTER_NAMES: Readonly<Record<number, string>> = {
   1: 'Blossom Shrine',
@@ -107,6 +112,7 @@ export function StageSelectorPanel({
   onSelectDifficulty,
   onSelectChapter,
   onStartChapter,
+  onEnterAbyss,
   onBackToHunter,
 }: StageSelectorPanelProps) {
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
@@ -258,6 +264,68 @@ export function StageSelectorPanel({
             </button>
           );
         })}
+
+        {/* The Story's seventh step. It is not a chapter of the sim — it is where
+            Chapter VI ends — so it sits in the same grid, in the same voice, and
+            opens the gauntlet on the difficulty tab currently selected. */}
+        {(() => {
+          const abyssOpen = isAbyssPlayable(chapterStars, difficulty);
+          return (
+            <button
+              type="button"
+              role="option"
+              aria-selected={false}
+              disabled={!abyssOpen}
+              data-chapter="abyss"
+              data-sfx="toggle"
+              title={abyssOpen
+                ? `Chapter VII: The Abyss — ${ABYSS_WAVE_COUNT} waves, then Sovereign Kurokage on ${diffCfg.label}`
+                : `Clear Chapter VI on ${diffCfg.label} to open the Abyss`}
+              className={`stage-card is-abyss${!abyssOpen ? ' is-locked' : ''}`}
+              onClick={() => {
+                if (!abyssOpen) return;
+                onEnterAbyss();
+              }}
+            >
+              <img
+                className="stage-card-bg"
+                src={assetUrl(BACKGROUNDS.throneOfSixSeals.file)}
+                alt=""
+                loading="lazy"
+                draggable={false}
+              />
+              <div className="stage-card-scrim" aria-hidden="true" />
+              <img
+                className="stage-card-abyss-crest"
+                src={ABYSS_CREST_SRC}
+                alt=""
+                draggable={false}
+                aria-hidden="true"
+              />
+
+              <div className="stage-card-top">
+                <span className="stage-card-roman">VII</span>
+                <span className="stage-card-abyss-tag">Finale</span>
+              </div>
+
+              {!abyssOpen && (
+                <div className="stage-card-lock-overlay" aria-hidden="true">
+                  <LockGlyph className="stage-card-lock-svg" />
+                  <span className="stage-card-lock-text">Ch VI</span>
+                </div>
+              )}
+
+              <div className="stage-card-foot">
+                <span className="stage-card-name">The Abyss</span>
+                <span className="stage-card-abyss-note">
+                  {abyssOpen
+                    ? `${ABYSS_WAVE_COUNT} minified lords · Kurokage · ${diffCfg.label}`
+                    : `Locked · clear Chapter VI on ${diffCfg.label}`}
+                </span>
+              </div>
+            </button>
+          );
+        })()}
       </div>
 
       {/* Minimal silhouette progress bar matching Hero Dossier stat tracks */}

@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e5d6d24",
+    "version": "#95ec235",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Chapter VI hands every difficulty its own…",
+    "title": "Stamp the hero-update note with this…",
     "highlights": [
+      "Stamp the hero-update note with this entry's commit",
       "Chapter VI hands every difficulty its own Abyss",
       "Phase 3: warp every 1.7s instead of 2.2",
-      "Phase 3: faster stride, 10% damage reduction",
-      "Give the Overlord his own defeat art"
+      "Phase 3: faster stride, 10% damage reduction"
     ]
   },
   {

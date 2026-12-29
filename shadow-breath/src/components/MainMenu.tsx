@@ -33,6 +33,8 @@ interface MainMenuProps {
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
   onStart: (chapter?: number) => void;
+  /** Chapter VII in the Story grid: teleport into the selected tier's Abyss. */
+  onEnterAbyss: () => void;
   onResetSave: () => void;
 }
 
@@ -269,6 +271,7 @@ export function MainMenu({
   onSelectDifficulty,
   onSelectChapter,
   onStart,
+  onEnterAbyss,
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
@@ -898,6 +901,7 @@ export function MainMenu({
             onSelectDifficulty={onSelectDifficulty}
             onSelectChapter={onSelectChapter}
             onStartChapter={(ch) => onStart(ch)}
+            onEnterAbyss={onEnterAbyss}
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : (

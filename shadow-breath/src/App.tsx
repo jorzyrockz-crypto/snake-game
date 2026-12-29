@@ -656,6 +656,7 @@ export default function App() {
             onSelectDifficulty={selectDifficulty}
             onSelectChapter={setSelectedChapter}
             onStart={start}
+            onEnterAbyss={enterAbyss}
             onResetSave={reset}
           />
         ) : screen === 'credits' ? (

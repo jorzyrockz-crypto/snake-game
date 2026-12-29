@@ -56,6 +56,7 @@ function menu(mode: 'story' | 'abyss' = 'abyss', save: Partial<typeof DEFAULT_SA
       onSelectDifficulty={() => {}}
       onSelectChapter={() => {}}
       onStart={() => {}}
+      onEnterAbyss={() => {}}
       onResetSave={() => {}}
     />,
   ));
