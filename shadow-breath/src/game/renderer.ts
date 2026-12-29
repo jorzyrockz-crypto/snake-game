@@ -2374,11 +2374,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.shadowColor = '#d946ef';
       ctx.shadowBlur = 14;
       ctx.stroke();
-      for (let i = 0; i < 3; i += 1) {
-        const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
-        ctx.stroke();
+      if (richEffectsEnabled) {
+        for (let i = 0; i < 3; i += 1) {
+          const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -2969,30 +2971,35 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.lineTo(hazard.x + i * (hazard.radius * 0.38), y + (i % 2 ? 12 : -10));
       ctx.stroke();
     }
-    const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
-    spikes.forEach((off, idx) => {
-      const sx = hazard.x + off * hazard.radius;
-      const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
-      const sw = idx === 2 ? 18 : 13;
-      const grad = ctx.createLinearGradient(sx, y, sx, y - sh);
-      grad.addColorStop(0, '#1e0a2f');
-      grad.addColorStop(0.45, '#a21caf');
-      grad.addColorStop(1, '#f5d0fe');
-      ctx.fillStyle = grad;
-      ctx.shadowColor = '#d946ef';
-      ctx.shadowBlur = idx === 2 ? 16 : 8;
-      ctx.beginPath();
-      ctx.moveTo(sx - sw, y + 2);
-      ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
-      ctx.lineTo(sx + (idx - 2) * 4, y - sh);
-      ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
-      ctx.lineTo(sx + sw, y + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#fae8ff';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+    const spikeGrad = cachedGradient(ctx, 'hazard-venom-crystal', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -98);
+      g.addColorStop(0, '#1e0a2f');
+      g.addColorStop(0.45, '#a21caf');
+      g.addColorStop(1, '#f5d0fe');
+      return g;
     });
+    if (richEffectsEnabled) {
+      const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
+      spikes.forEach((off, idx) => {
+        const sx = hazard.x + off * hazard.radius;
+        const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
+        const sw = idx === 2 ? 18 : 13;
+        ctx.fillStyle = spikeGrad;
+        ctx.shadowColor = '#d946ef';
+        ctx.shadowBlur = idx === 2 ? 16 : 8;
+        ctx.beginPath();
+        ctx.moveTo(sx - sw, y + 2);
+        ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
+        ctx.lineTo(sx + (idx - 2) * 4, y - sh);
+        ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
+        ctx.lineTo(sx + sw, y + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fae8ff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+    }
     ctx.shadowBlur = 0;
   } else if (hazard.kind === 'shadowWeb') {
     // Sticky glowing violet-white silk floor trap ring + dark purple mist.
@@ -3002,10 +3009,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.translate(hazard.x, y);
     ctx.scale(1, 0.34);
     ctx.globalAlpha = 0.78 * fade;
-    const mist = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
-    mist.addColorStop(0, 'rgba(88,28,135,.55)');
-    mist.addColorStop(0.65, 'rgba(30,8,48,.38)');
-    mist.addColorStop(1, 'rgba(30,8,48,0)');
+    const mist = cachedGradient(ctx, 'hazard-shadow-web', () => {
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
+      g.addColorStop(0, 'rgba(88,28,135,.55)');
+      g.addColorStop(0.65, 'rgba(30,8,48,.38)');
+      g.addColorStop(1, 'rgba(30,8,48,0)');
+      return g;
+    });
     ctx.fillStyle = mist;
     ctx.beginPath();
     ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2);
@@ -3019,12 +3029,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.arc(0, 0, hazard.radius * ring * pulse, 0, Math.PI * 2);
       ctx.stroke();
     }
-    for (let spoke = 0; spoke < 8; spoke += 1) {
-      const a = (spoke / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
-      ctx.stroke();
+    if (richEffectsEnabled) {
+      for (let spoke = 0; spoke < 8; spoke += 1) {
+        const a = (spoke / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   } else if (hazard.kind === 'ambushRing') {
@@ -3065,8 +3077,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.rotate(tilt);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 14;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+      }
       ctx.beginPath();
       ctx.arc(-18, 0, hazard.radius * 0.96, -Math.PI * 0.42, Math.PI * 0.42);
       ctx.stroke();
@@ -3087,8 +3101,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const slash = (x1: number, y1: number, x2: number, y2: number, color: string, width: number) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 24;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 24;
+      }
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
