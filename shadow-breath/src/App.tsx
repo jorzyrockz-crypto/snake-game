@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { chapterClearOpensAbyss, isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -311,12 +311,11 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
-    // The Abyss is the Story's seventh step per difficulty: Chapter VI cleared on
-    // this tier — or a development override is active (`?unlock=abyss`).
-    if (mode === 'abyss' && !isAbyssPlayable(chapterStarsRef.current, save.difficulty)) return;
+    // The Abyss is not a mode on the switch: it is Story Chapter VII, reached from
+    // the chapter grid (or the Chapter VI handoff), so its gate lives there.
     updateSave({ mode });
     audio.click('toggle');
-  }, [audio, save.difficulty, updateSave]);
+  }, [audio, updateSave]);
 
   const selectDifficulty = useCallback((difficulty: DifficultyId) => {
     setSave((current) => {
@@ -562,8 +561,11 @@ export default function App() {
 
   const exit = useCallback(() => {
     audio.click('toggle', 0.2);
+    // The Abyss has no tile of its own: leaving it hands the dossier back to the
+    // Story, where Chapter VII is the one door into it.
+    if (save.mode === 'abyss') updateSave({ mode: 'story' as GameMode });
     setScreen('menu');
-  }, [audio]);
+  }, [audio, save.mode, updateSave]);
 
   const isFullSpotlight = screen === 'menu' && allArtReady;
   const isBattleFull = screen === 'battle';

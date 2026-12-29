@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9687e24",
+    "version": "#f1d5413",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Key the Abyss crest off its black plate",
+    "title": "Close Boss Rush on the sovereign: seven…",
     "highlights": [
+      "Close Boss Rush on the sovereign: seven fights, VII on the throne",
       "Key the Abyss crest off its black plate",
       "Keep Chapter VII inside the panel on short screens",
-      "Put the Abyss in the Story grid as Chapter VII",
-      "Stamp the hero-update note with this entry's commit"
+      "Put the Abyss in the Story grid as Chapter VII"
     ]
   },
   {

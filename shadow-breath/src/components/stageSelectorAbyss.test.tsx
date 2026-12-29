@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import type { AssetLibrary } from '../game/assets';
 import { emptyChapterStars, type ChapterStarsMap, type DifficultyId } from '../game/difficulty';
-import { DEV_UNLOCK_KEY } from '../game/devUnlocks';
+import { DEV_UNLOCK_KEY, applyDevUnlockFromQuery } from '../game/devUnlocks';
 import { StageSelectorPanel } from './StageSelectorPanel';
 
 const assets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as AssetLibrary;
@@ -112,5 +112,26 @@ describe('the Abyss card in the Story chapter grid', () => {
     // No star row: the Abyss is timed, not starred.
     expect(card).not.toContain('star-filled');
     expect(card).not.toContain('star-empty');
+  });
+
+  it('is the only door the branch override opens — the mode switch has no Abyss', () => {
+    // `?unlock=abyss` is a development door, not a second gate: it opens this card
+    // on a tier with no clears at all, and nothing else.
+    const map = new Map<string, string>();
+    (globalThis as unknown as { window: unknown }).window = {
+      location: { search: '?unlock=abyss' },
+      localStorage: {
+        getItem: (key: string) => (map.has(key) ? map.get(key)! : null),
+        setItem: (key: string, value: string) => { map.set(key, value); },
+        removeItem: (key: string) => { map.delete(key); },
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    expect(applyDevUnlockFromQuery().unlocked).toEqual(['abyss']);
+    const card = abyssCard(panel('hell', emptyChapterStars()));
+    expect(card).not.toContain('disabled');
+    expect(card).toContain('7 minified lords · Kurokage · Hell');
   });
 });

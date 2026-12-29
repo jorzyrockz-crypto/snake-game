@@ -169,11 +169,12 @@ export function hellChaptersCleared(chapterStars: ChapterStarsMap | undefined): 
 /**
  * The Abyss is the Story's seventh step, **per difficulty**.
  *
- * It used to be a sibling mode gated on Hell being cleared outright, which meant
- * Easy and Normal players could finish the campaign and still never see it. Now
- * each difficulty carries its own Abyss: clear Chapter VI on Easy and the story
- * hands you to the gauntlet on Easy; the same on Normal and on Hell. One chain of
- * progress per tier, no mode to unlock separately.
+ * It used to be a sibling mode gated on Hell being cleared outright, and it also
+ * had its own tile in the mode switch — two locks for one mode, sitting next to
+ * Boss Rush as if it were a fourth game type. Now there is exactly one gate and
+ * it is a chapter: each difficulty carries its own Abyss, and clearing Chapter VI
+ * on Easy hands you to the gauntlet on Easy, the same on Normal and on Hell. One
+ * chain of progress per tier, one door (Story VII), no mode to unlock separately.
  */
 export function isAbyssUnlockedFor(
   chapterStars: ChapterStarsMap | undefined,
@@ -182,15 +183,18 @@ export function isAbyssUnlockedFor(
   return clearedCountFor(chapterStars, difficulty) >= STORY_CHAPTERS;
 }
 
-/** Does *any* difficulty have its Abyss open? (The menu tile itself.) */
+/** Does *any* difficulty have its Abyss open? (Progress readout, not a gate.) */
 export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
   return DIFFICULTY_ORDER.some((difficulty) => isAbyssUnlockedFor(chapterStars, difficulty));
 }
 
 /**
- * Whether the mode can be entered *now* on this difficulty: the real gate, or a
- * development override (`?unlock=abyss`). Every surface asks this one, so the menu
- * tile, its CTA and the start point can never disagree about whether it is open.
+ * Whether the Abyss can be entered *now* on this difficulty: the real gate, or a
+ * development override (`?unlock=abyss`).
+ *
+ * Every surface asks this one — the Story's Chapter VII card, the Chapter VI
+ * handoff and the start point — so they can never disagree. There is no mode
+ * switch entry: the Abyss is the Story's seventh chapter, not a sibling mode.
  */
 export function isAbyssPlayable(
   chapterStars: ChapterStarsMap | undefined,

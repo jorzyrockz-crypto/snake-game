@@ -1,5 +1,33 @@
 # Patch notes
 
+### One door for the Abyss: Story VII, and no mode tile
+
+The Abyss was reachable two ways — a `Abyss` tile in the mode switch and the Story's
+Chapter VII card — which meant two locks for one mode and a gauntlet-shaped tile
+sitting in a row of game types. Next to Boss Rush it read as a fourth game mode
+rather than the end of the campaign, and the two entries could disagree about the
+gate.
+
+Now there is exactly **one gate, and it is a chapter**:
+
+- **The mode switch no longer lists Abyss.** Its pill reads Story · Survival · Boss
+  Rush · Lantern · Dojo, and `selectMode` has no Abyss branch to guard. Boss Rush is
+  the only gauntlet-shaped mode in the row, which is what it is.
+- **Chapter VII is the door.** The Story chapter grid's seventh card carries the
+  gate (`isAbyssPlayable(chapterStars, difficulty)`), and the Chapter VI victory
+  handoff still teleports you straight in. Same gate, same overlay, no second lock.
+- **Leaving the Abyss hands the dossier back to Story.** Since no mode tile owns the
+  mode any more, exiting a run (menu button or results screen) returns you to the
+  Story at your current tier, where Chapter VII is waiting — rather than to a mode
+  row that no longer has a highlighted entry. A save whose stored mode was `abyss`
+  already loads as Story.
+- **The dev override still works, and only here.** `?unlock=abyss` opens Chapter VII
+  on a tier with no clears at all; it does not put a tile back.
+
+`abyssStoryGate.test.tsx` pins the mode row (five ids, no `abyss`, no "Abyss Locked"
+copy) including with the override on and with a fully cleared save;
+`stageSelectorAbyss.test.tsx` gains the override-opens-the-card case.
+
 ### Boss Rush now ends on the Lord himself
 
 The gauntlet was six lords and a victory screen — it stopped one fight short of the

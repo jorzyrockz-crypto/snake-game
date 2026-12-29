@@ -1,11 +1,13 @@
 /**
  * Development unlocks.
  *
- * Abyss Mode sits behind ★★★ on all six chapters in both Easy and Normal, which is
- * hours of play between a developer and a test run of the mode. On this branch it
- * is simply open (`DEV_UNLOCK_DEFAULTS`), so testing the mode needs no setup at
+ * Abyss Mode sits behind a cleared Story campaign on the tier you are playing,
+ * which is hours of play between a developer and a test run of the mode. On this
+ * branch it is simply open (`DEV_UNLOCK_DEFAULTS`), so testing needs no setup at
  * all; `?unlock=none` closes it in one browser to test the locked path, and
- * `?unlock=abyss` re-opens it.
+ * `?unlock=abyss` re-opens it. The override opens the Story's Chapter VII card —
+ * the only door into the mode; it does not put an Abyss tile back in the mode
+ * switch.
  *
  * The difficulty tiers ride the same mechanism: Normal needs all six Easy chapters
  * cleared and Hell needs ★★★ on all six in Easy *and* Normal, so there was no way
