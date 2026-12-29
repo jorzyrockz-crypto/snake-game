@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f1d5413",
+    "version": "#394fdf2",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Close Boss Rush on the sovereign: seven…",
+    "title": "One gate for the Abyss: Story VII, no mode…",
     "highlights": [
+      "One gate for the Abyss: Story VII, no mode tile",
       "Close Boss Rush on the sovereign: seven fights, VII on the throne",
       "Key the Abyss crest off its black plate",
-      "Keep Chapter VII inside the panel on short screens",
-      "Put the Abyss in the Story grid as Chapter VII"
+      "Keep Chapter VII inside the panel on short screens"
     ]
   },
   {

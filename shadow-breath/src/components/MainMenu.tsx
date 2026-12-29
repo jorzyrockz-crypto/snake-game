@@ -647,10 +647,6 @@ export function MainMenu({
           : 'Guard the Shrine')
         : save.mode === 'training'
           ? 'Sandbox · ∞ HP'
-          : save.mode === 'abyss'
-            ? (save.abyssBestTime && save.abyssBestTime > 0
-              ? `Best · ${save.abyssBestTime}s`
-              : '7 waves · locked')
             : (save.best ? `Best · ${save.best.toLocaleString()}` : 'No runs yet');
 
   const handleHeroTouchStart = (event: React.TouchEvent<HTMLElement>) => {
@@ -868,6 +864,7 @@ export function MainMenu({
             onSelectChapter={onSelectChapter}
             onStartChapter={(ch) => onStart(ch)}
             onEnterAbyss={onEnterAbyss}
+            abyssBestTime={save.abyssBestTime}
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : (

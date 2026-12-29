@@ -27,6 +27,8 @@ interface StageSelectorPanelProps {
   onStartChapter: (chapter: number) => void;
   /** Chapter VI's seventh step: teleport into this tier's Abyss. */
   onEnterAbyss: () => void;
+  /** Fastest full Abyss clear, in seconds (0/undefined = never cleared). */
+  abyssBestTime?: number;
   onBackToHunter: () => void;
 }
 
@@ -35,6 +37,12 @@ const CHAPTERS = Array.from({ length: STORY_CHAPTERS }, (_, i) => i + 1);
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 const ABYSS_CREST_SRC = assetUrl('ui/crest-abyss.webp');
+
+/** m:ss — the Chapter VII card's own record, since the Abyss is timed, not starred. */
+function bestTime(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
 
 const SHORT_CHAPTER_NAMES: Readonly<Record<number, string>> = {
   1: 'Blossom Shrine',
@@ -113,6 +121,7 @@ export function StageSelectorPanel({
   onSelectChapter,
   onStartChapter,
   onEnterAbyss,
+  abyssBestTime = 0,
   onBackToHunter,
 }: StageSelectorPanelProps) {
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
@@ -270,6 +279,7 @@ export function StageSelectorPanel({
             opens the gauntlet on the difficulty tab currently selected. */}
         {(() => {
           const abyssOpen = isAbyssPlayable(chapterStars, difficulty);
+          const best = abyssBestTime > 0 ? ` · best ${bestTime(abyssBestTime)}` : '';
           return (
             <button
               type="button"
@@ -279,7 +289,7 @@ export function StageSelectorPanel({
               data-chapter="abyss"
               data-sfx="toggle"
               title={abyssOpen
-                ? `Chapter VII: The Abyss — ${ABYSS_WAVE_COUNT} waves, then Sovereign Kurokage on ${diffCfg.label}`
+                ? `Chapter VII: The Abyss — ${ABYSS_WAVE_COUNT} waves, then Sovereign Kurokage on ${diffCfg.label}${best}`
                 : `Clear Chapter VI on ${diffCfg.label} to open the Abyss`}
               className={`stage-card is-abyss${!abyssOpen ? ' is-locked' : ''}`}
               onClick={() => {
@@ -319,7 +329,7 @@ export function StageSelectorPanel({
                 <span className="stage-card-name">The Abyss</span>
                 <span className="stage-card-abyss-note">
                   {abyssOpen
-                    ? `${ABYSS_WAVE_COUNT} minified lords · Kurokage · ${diffCfg.label}`
+                    ? `${ABYSS_WAVE_COUNT} minified lords · Kurokage · ${diffCfg.label}${best}`
                     : `Locked · clear Chapter VI on ${diffCfg.label}`}
                 </span>
               </div>

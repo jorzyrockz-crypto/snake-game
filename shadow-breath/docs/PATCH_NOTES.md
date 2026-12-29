@@ -24,9 +24,13 @@ Now there is exactly **one gate, and it is a chapter**:
 - **The dev override still works, and only here.** `?unlock=abyss` opens Chapter VII
   on a tier with no clears at all; it does not put a tile back.
 
+The Chapter VII card also took over the one record the mode tile used to show: its
+note now ends with `best 4:05` once you have cleared it, since the Abyss is timed
+rather than starred and the card is the only place it appears.
+
 `abyssStoryGate.test.tsx` pins the mode row (five ids, no `abyss`, no "Abyss Locked"
 copy) including with the override on and with a fully cleared save;
-`stageSelectorAbyss.test.tsx` gains the override-opens-the-card case.
+`stageSelectorAbyss.test.tsx` gains the override-opens-the-card and best-time cases.
 
 ### Boss Rush now ends on the Lord himself
 

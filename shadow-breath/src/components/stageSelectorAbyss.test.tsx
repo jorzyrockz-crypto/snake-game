@@ -44,7 +44,7 @@ function clearedOn(...tiers: DifficultyId[]): ChapterStarsMap {
   return stars;
 }
 
-function panel(difficulty: DifficultyId, chapterStars: ChapterStarsMap) {
+function panel(difficulty: DifficultyId, chapterStars: ChapterStarsMap, abyssBestTime = 0) {
   return plain(renderToString(
     <StageSelectorPanel
       difficulty={difficulty}
@@ -55,6 +55,7 @@ function panel(difficulty: DifficultyId, chapterStars: ChapterStarsMap) {
       onSelectChapter={() => {}}
       onStartChapter={() => {}}
       onEnterAbyss={() => {}}
+      abyssBestTime={abyssBestTime}
       onBackToHunter={() => {}}
     />,
   ));
@@ -133,5 +134,12 @@ describe('the Abyss card in the Story chapter grid', () => {
     const card = abyssCard(panel('hell', emptyChapterStars()));
     expect(card).not.toContain('disabled');
     expect(card).toContain('7 minified lords · Kurokage · Hell');
+  });
+
+  it('carries the fastest clear, because the Abyss is timed and not starred', () => {
+    expect(abyssCard(panel('easy', clearedOn('easy'), 245)))
+      .toContain('7 minified lords · Kurokage · Easy · best 4:05');
+    // Never cleared: no phantom record.
+    expect(abyssCard(panel('easy', clearedOn('easy')))).not.toContain('best');
   });
 });
