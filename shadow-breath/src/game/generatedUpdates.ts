@@ -4,15 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#31db124",
+    "version": "#6fd0cce",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "Show the Abyss record on Chapter VII",
+    "title": "self-heal missing boss skill/body atlas art…",
     "highlights": [
+      "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
-      "Close Boss Rush on the sovereign: seven fights, VII on the throne",
-      "Key the Abyss crest off its black plate"
+      "simplify Stage 2 Asura hazard rendering on mobile (richEffectsEnabled off)"
     ]
   },
   {
