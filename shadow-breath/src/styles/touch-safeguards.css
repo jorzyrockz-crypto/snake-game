@@ -164,3 +164,32 @@ select,
     height: 0;
   }
 }
+
+
+/* Native vertical panning inside scrollable overlays. The battle shell no
+   longer disables touch actions globally: #game and the touch controls keep
+   their own `touch-action: none`, while results, loading, settings and unlock
+   panels must remain swipe-scrollable on phones. */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .loading-inner,
+  .stage-loading-inner,
+  .load-files-list,
+  .results-overlay,
+  .vres-overlay,
+  .dunlock-overlay,
+  .dunlock-scroll,
+  .title-modal-editorial,
+  .title-modal-wide,
+  .changelog-editorial-list,
+  .settings-body,
+  .spotlight-controls-pop,
+  .stage-selector-panel.spotlight-dossier-stage,
+  .pause-editorial-card,
+  .overlay-card.has-keybinds,
+  #pauseOverlay.pause-editorial,
+  .touch-editor-bar {
+    touch-action: manipulation;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+}

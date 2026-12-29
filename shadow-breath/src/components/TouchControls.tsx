@@ -33,6 +33,8 @@ interface TouchControlsProps {
   onSelectButton?: (slot: TouchButtonSlotId | null) => void;
   onChangeLayout?: (next: TouchLayoutConfig) => void;
   runtimeRef?: RefObject<GameRuntime | null>;
+  /** True for the touch battle shell; desktop overlay keeps its original loop. */
+  touchDevice?: boolean;
   onAction?: (action: GameAction) => void;
   onTouch?: (action: DirectionAction, pointerId: number, active: boolean) => void;
   onRelease?: (pointerId: number) => void;
@@ -117,6 +119,7 @@ export function TouchControls({
   onSelectButton,
   onChangeLayout,
   runtimeRef,
+  touchDevice = false,
   onAction,
   onTouch,
   onRelease,
@@ -419,7 +422,16 @@ export function TouchControls({
     let frame = 0;
     let wasUltReady = false;
     let ultPrimed = false;
-    const update = () => {
+    let lastUpdate = -Infinity;
+    // Cooldown chrome does not need display-rate DOM writes. Keep the game
+    // canvas at rAF, but synchronize this overlay at 20Hz on touch devices.
+    const updateInterval = touchDevice ? 50 : 0;
+    const update = (timestamp: number) => {
+      if (updateInterval > 0 && timestamp - lastUpdate < updateInterval) {
+        frame = requestAnimationFrame(update);
+        return;
+      }
+      lastUpdate = timestamp;
       const state = runtimeRef.current?.state;
       if (state) {
         for (const item of dynamicControls) {
@@ -461,7 +473,7 @@ export function TouchControls({
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, dynamicControls, editing, paused, runtimeRef]);
+  }, [active, dynamicControls, editing, paused, runtimeRef, touchDevice]);
 
   const setActionRef = (action: GameAction, node: HTMLButtonElement | null) => {
     if (node) actionRefs.current.set(action, node);

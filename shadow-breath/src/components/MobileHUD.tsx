@@ -60,7 +60,17 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
     if (paused) return undefined;
     let frame = 0;
     let lastPortraitDraw = 0;
+    let lastUpdate = -Infinity;
+    // MobileHUD is mounted only for touch mode. Coalesce its DOM writes to
+    // 20Hz so it does not compete with the canvas and input handlers for the
+    // main thread; the portrait already uses the same 100ms cadence.
+    const updateInterval = 50;
     const update = (timestamp: number) => {
+      if (timestamp - lastUpdate < updateInterval) {
+        frame = requestAnimationFrame(update);
+        return;
+      }
+      lastUpdate = timestamp;
       const state = runtimeRef.current?.state;
       const root = rootRef.current;
       if (state && root) {

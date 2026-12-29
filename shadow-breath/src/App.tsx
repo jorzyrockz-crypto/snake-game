@@ -26,6 +26,7 @@ import { RUN_LOG_LIMIT, SAVE_VERSION, loadSave, persistSave, resetSave } from '.
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
+  const saveRef = useRef(save);
   const [screen, setScreen] = useState<'title' | 'menu' | 'battle' | 'credits'>('title');
 
   // Pinch-zoom is locked only during battle (touch-action already guards the
@@ -399,13 +400,57 @@ export default function App() {
     updateSave({ showTouchKeyHints });
   }, [updateSave]);
 
-  const [touchLayoutVersion, setTouchLayoutVersion] = useState(0);
   const updateTouchLayout = useCallback((touchLayout: TouchLayoutConfig) => {
-    updateSave({ touchLayout });
-    // Remount the battle controls on every commit so layout edits take
-    // effect immediately on return to battle — no page refresh needed.
-    setTouchLayoutVersion((version) => version + 1);
-  }, [updateSave]);
+    // Dragging emits pointermove at display rate. Update the live layout, but
+    // coalesce storage writes below instead of serializing the whole save on
+    // every move (which can starve touch input on a low-end phone).
+    setSave((current) => ({ ...current, touchLayout, version: SAVE_VERSION }));
+  }, []);
+
+  const touchLayoutPersistTimerRef = useRef<number | null>(null);
+  const previousTouchLayoutRef = useRef(save.touchLayout);
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
+  useEffect(() => {
+    if (previousTouchLayoutRef.current === save.touchLayout) return undefined;
+    previousTouchLayoutRef.current = save.touchLayout;
+    if (touchLayoutPersistTimerRef.current !== null) {
+      window.clearTimeout(touchLayoutPersistTimerRef.current);
+    }
+    touchLayoutPersistTimerRef.current = window.setTimeout(() => {
+      touchLayoutPersistTimerRef.current = null;
+      persistSave(saveRef.current);
+    }, 180);
+    return () => {
+      if (touchLayoutPersistTimerRef.current !== null) {
+        window.clearTimeout(touchLayoutPersistTimerRef.current);
+        touchLayoutPersistTimerRef.current = null;
+      }
+    };
+  }, [save.touchLayout]);
+
+  // Flush a pending layout edit if the app is hidden or unmounted before the
+  // debounce expires. Other save settings continue to persist immediately.
+  useEffect(() => {
+    const flushTouchLayout = () => {
+      if (touchLayoutPersistTimerRef.current !== null) {
+        window.clearTimeout(touchLayoutPersistTimerRef.current);
+        touchLayoutPersistTimerRef.current = null;
+      }
+      persistSave(saveRef.current);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) flushTouchLayout();
+    };
+    window.addEventListener('pagehide', flushTouchLayout);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushTouchLayout);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flushTouchLayout();
+    };
+  }, []);
 
   const openTouchLayoutEditor = useCallback(() => {
     // Automatically enable Touch Overlay so the live panel & buttons appear right away
@@ -722,7 +767,6 @@ export default function App() {
             touchOverlay={save.touchOverlay}
             showTouchKeyHints={save.showTouchKeyHints}
             touchLayout={save.touchLayout}
-            touchLayoutVersion={touchLayoutVersion}
             onChangeTouchLayout={updateTouchLayout}
             onEditTouchLayout={openTouchLayoutEditor}
             survivalBestScore={save.survivalBestScore}

@@ -64,7 +64,6 @@ interface BattleScreenProps {
   touchOverlay: TouchOverlayMode;
   showTouchKeyHints: boolean;
   touchLayout: TouchLayoutConfig;
-  touchLayoutVersion?: number;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
   onEditTouchLayout: () => void;
   survivalBestScore?: number;
@@ -129,7 +128,6 @@ export function BattleScreen({
   touchOverlay,
   showTouchKeyHints,
   touchLayout,
-  touchLayoutVersion = 0,
   onChangeTouchLayout,
   onEditTouchLayout,
   survivalBestScore = 0,
@@ -664,7 +662,6 @@ export function BattleScreen({
           />
         )}
         <TouchControls
-          key={`battle-touch-controls-${touchLayoutVersion}`}
           char={snapshot.char}
           active={showTouchOverlay}
           paused={paused}
@@ -673,6 +670,7 @@ export function BattleScreen({
           layout={touchLayout}
           onChangeLayout={onChangeTouchLayout}
           runtimeRef={runtimeRef}
+          touchDevice={touchMode}
           onAction={(action) => runtimeRef.current?.dispatch(action)}
           onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
