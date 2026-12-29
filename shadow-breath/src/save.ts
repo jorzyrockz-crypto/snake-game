@@ -40,6 +40,60 @@ function freshDefaultGraphics(): GraphicsSettings {
 export const RUN_LOG_LIMIT = 40;
 
 /**
+ * Current save schema version. Bump this and add a migration function to
+ * `MIGRATIONS` whenever the SaveData shape changes in an incompatible way.
+ * `loadSave()` applies every migration from the save's recorded version
+ * up to `SAVE_VERSION` before sanitizing, so old saves are upgraded
+ * transparently and never silently lose data.
+ */
+export const SAVE_VERSION = 2;
+
+/**
+ * One save migration. `from` is the version the save is coming *from*;
+ * the function receives the raw parsed save object (possibly missing new
+ * fields) and returns the upgraded object. Migrations are pure — they do
+ * not touch localStorage (the pipeline persists the result once at the end).
+ */
+type SaveMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
+
+/**
+ * Ordered migration pipeline. Index 0 = migration from v0 → v1, index 1 = v1 → v2,
+ * and so on. To upgrade, append a new function; never reorder or edit old entries.
+ */
+const MIGRATIONS: readonly SaveMigration[] = [
+  // v0 → v1: Initial schema. Pre-versioned saves (from before SAVE_VERSION
+  // existed) had no `version` field. This migration is a no-op passthrough —
+  // the save already has the v1 shape; it just needs the version stamp.
+  (raw) => ({ ...raw }),
+
+  // v1 → v2: Formalize the ad-hoc graphics default migrations and record
+  // reset markers into the versioned pipeline. The actual field changes were
+  // already applied by the marker-key logic in loadSave(); this migration
+  // ensures the version stamp is current so the marker keys can be cleaned up.
+  (raw) => ({ ...raw }),
+];
+
+/**
+ * Apply the full migration pipeline to a raw parsed save object.
+ * Starts from the save's recorded version (defaulting to 0 for pre-versioned
+ * saves) and runs every migration up to SAVE_VERSION. Returns the upgraded
+ * object with `version` set to SAVE_VERSION.
+ */
+export function migrateSave(raw: Record<string, unknown>): Record<string, unknown> {
+  let data = { ...raw };
+  let fromVersion = typeof raw.version === 'number' ? raw.version : 0;
+  // Clamp: if the save is somehow ahead of the current code, treat it as
+  // already at SAVE_VERSION so we don't downgrade or corrupt it.
+  if (fromVersion > SAVE_VERSION) fromVersion = SAVE_VERSION;
+  for (let i = fromVersion; i < SAVE_VERSION; i++) {
+    const migration = MIGRATIONS[i];
+    if (migration) data = migration(data);
+  }
+  data.version = SAVE_VERSION;
+  return data;
+}
+
+/**
  * One-shot wipe of records that a fixed bug or a changed economy invalidated.
  *
  * `bossRushBestTime` was set against six identical Samurai (see `stageFor`), so
@@ -56,7 +110,7 @@ const GFX_MIGRATION_KEY_V1 = 'shadowbreath-gfx-default-migrated';
 const GFX_MIGRATION_KEY_V2 = 'shadowbreath-gfx-default-migrated-v2';
 
 export const DEFAULT_SAVE: SaveData = {
-  version: 1,
+  version: SAVE_VERSION,
   best: 0,
   survivalBestScore: 0,
   survivalBestWave: 0,
@@ -108,7 +162,10 @@ export function loadSave(): SaveData {
     };
   }
   try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') as Partial<SaveData>;
+    const parsed = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') as Record<string, unknown>;
+    // Run the versioned migration pipeline before sanitizing, so old saves
+    // are upgraded transparently and new fields get their defaults.
+    const raw = migrateSave(parsed) as Partial<SaveData>;
     const char =
       raw.char === 'ren' ||
       raw.char === 'zeko' ||
@@ -149,7 +206,7 @@ export function loadSave(): SaveData {
     const invalidated = !localStorage.getItem(RECORD_RESET_KEY);
     if (invalidated) localStorage.setItem(RECORD_RESET_KEY, '1');
     return {
-      version: 1,
+      version: SAVE_VERSION,
       best: nonNegativeNumber(raw.best),
       survivalBestScore: invalidated ? 0 : nonNegativeNumber(raw.survivalBestScore),
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),

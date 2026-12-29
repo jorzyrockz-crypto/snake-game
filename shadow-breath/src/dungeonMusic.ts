@@ -137,8 +137,23 @@ export class DungeonMusicEngine {
     return Math.max(0, Math.min(1, SCENE_CONFIG[scene].volume * 0.9 * effectiveMusicMultiplier(this.settings)));
   }
 
-  private customTrackUrl(scene: MusicScene): string {
-    return `${CUSTOM_TRACK_BASE()}${scene}.mp3`;
+  /**
+   * Preferred audio format for the current platform. AAC/m4a is smaller
+   * (96 kbps vs 128 kbps MP3) and is the native format on iOS Safari,
+   * which has the strictest mobile audio constraints. Desktop browsers
+   * also support AAC universally, so m4a is preferred everywhere.
+   */
+  private preferredAudioExt(): 'm4a' | 'mp3' {
+    return 'm4a';
+  }
+
+  /** The alternate format, used as a cross-fallback if the preferred is missing. */
+  private fallbackAudioExt(): 'mp3' | 'm4a' {
+    return 'mp3';
+  }
+
+  private customTrackUrl(scene: MusicScene, ext: 'm4a' | 'mp3' = this.preferredAudioExt()): string {
+    return `${CUSTOM_TRACK_BASE()}${scene}.${ext}`;
   }
 
   private clearCustomFade(scene: MusicScene): void {
@@ -213,7 +228,12 @@ export class DungeonMusicEngine {
     }
   }
 
-  /** Checks once whether /resources/music/<scene>.mp3 exists (ignoring SPA HTML fallbacks). */
+  /**
+   * Checks once whether /resources/music/<scene>.m4a exists (ignoring SPA
+   * HTML fallbacks). If the preferred AAC/m4a is missing, falls back to
+   * probing the alternate MP3 — and vice-versa — so the game always finds
+   * an audio track if one is deployed.
+   */
   private probeCustomTrack(scene: MusicScene): void {
     if (typeof fetch !== 'function' || typeof Audio === 'undefined') {
       this.customTracks[scene] = 'missing';
@@ -227,36 +247,45 @@ export class DungeonMusicEngine {
     if (existing === 'missing' || existing === 'probing') return;
 
     this.customTracks[scene] = 'probing';
-    const url = this.customTrackUrl(scene);
-    void fetch(url, { method: 'HEAD' })
-      .then((res) => {
-        const type = (res.headers.get('content-type') ?? '').toLowerCase();
-        // Accept audio/* and generic binary headers (e.g. application/octet-stream);
-        // only reject missing responses and SPA HTML fallback pages.
-        if (!res.ok || type.includes('text/html')) {
-          this.customTracks[scene] = 'missing';
-          return;
-        }
-        const el = new Audio(url);
-        el.loop = true;
-        el.preload = 'auto';
-        el.volume = 0;
-        el.onerror = () => {
-          this.customTracks[scene] = 'missing';
-          if (this.activeCustomScene === scene) {
-            this.activeCustomScene = null;
-            if (this.running && this.isAudible()) this.fadeTo(this.targetGain(), 0.7);
+    const tryProbe = (ext: 'm4a' | 'mp3'): Promise<boolean> => {
+      const url = this.customTrackUrl(scene, ext);
+      return fetch(url, { method: 'HEAD' })
+        .then((res) => {
+          const type = (res.headers.get('content-type') ?? '').toLowerCase();
+          if (!res.ok || type.includes('text/html')) {
+            return false as const;
           }
-        };
-        this.customTracks[scene] = el;
-        // Only start playback if this scene is still active when probe finishes
-        if (this.running && this.currentScene === scene) {
-          this.activateCustomTrack(scene, el);
-        }
-      })
-      .catch(() => {
-        this.customTracks[scene] = 'missing';
-      });
+          const el = new Audio(url);
+          el.loop = true;
+          el.preload = 'auto';
+          el.volume = 0;
+          el.onerror = () => {
+            this.customTracks[scene] = 'missing';
+            if (this.activeCustomScene === scene) {
+              this.activeCustomScene = null;
+              if (this.running && this.isAudible()) this.fadeTo(this.targetGain(), 0.7);
+            }
+          };
+          this.customTracks[scene] = el;
+          if (this.running && this.currentScene === scene) {
+            this.activateCustomTrack(scene, el);
+          }
+          return true as const;
+        })
+        .catch(() => false as const);
+    };
+
+    const preferred = this.preferredAudioExt();
+    const fallback = this.fallbackAudioExt();
+    void tryProbe(preferred).then((found) => {
+      if (found) return;
+      // Preferred format missing — try the alternate before giving up.
+      if (this.customTracks[scene] === 'probing') {
+        void tryProbe(fallback).then((altFound) => {
+          if (!altFound) this.customTracks[scene] = 'missing';
+        });
+      }
+    });
   }
 
   private onFirstGesture = (): void => {
@@ -821,7 +850,7 @@ export class DungeonMusicEngine {
     if (sceneChanged && this.activeCustomScene && this.activeCustomScene !== scene) {
       this.fadeOutAllCustom(650);
     }
-    // Lazily probe once for /resources/music/<scene>.mp3; falls back smoothly if missing
+    // Lazily probe once for /resources/music/<scene>.m4a (preferred AAC); falls back to mp3 if missing
     if (customSlot === undefined || customSlot === 'unprobed') {
       this.probeCustomTrack(scene);
     }

@@ -2053,7 +2053,7 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   // Optional per-pet sheet playback (pets.ts `anim`); defaults keep Pebble's
   // original 2fps bob / 10fps glide / alternating ring frames.
   const anim = cfg.anim ?? {};
-  let frame = 0;
+  let frame: number;
   if (pet.state === 'idle') {
     frame = Math.floor(state.elapsed * (anim.idleFps ?? 2)) % 4;
   } else if (pet.state === 'follow') {

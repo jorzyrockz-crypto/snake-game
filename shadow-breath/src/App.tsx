@@ -22,7 +22,7 @@ import type { Keybindings } from './game/keybindings';
 import { TouchControls } from './components/TouchControls';
 import { TouchLayoutEditorBar } from './components/TouchLayoutEditorBar';
 import { IN_APP_BACK_EVENT, TouchSafeguardHost } from './components/TouchSafeguardHost';
-import { RUN_LOG_LIMIT, loadSave, persistSave, resetSave } from './save';
+import { RUN_LOG_LIMIT, SAVE_VERSION, loadSave, persistSave, resetSave } from './save';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
@@ -310,7 +310,7 @@ export default function App() {
 
   const updateSave = useCallback((patch: Partial<SaveData>) => {
     setSave((current) => {
-      const next = { ...current, ...patch, version: 1 as const };
+      const next = { ...current, ...patch, version: SAVE_VERSION };
       persistSave(next);
       return next;
     });
@@ -324,7 +324,7 @@ export default function App() {
   const markHeroUpdateSeen = useCallback((id: CharacterId) => {
     setSave((current) => {
       if (current.seenHeroUpdates.includes(id)) return current;
-      const next = { ...current, seenHeroUpdates: [...current.seenHeroUpdates, id], version: 1 as const };
+      const next = { ...current, seenHeroUpdates: [...current.seenHeroUpdates, id], version: SAVE_VERSION };
       persistSave(next);
       return next;
     });

@@ -883,7 +883,7 @@ export interface RunLogEntry {
 }
 
 export interface SaveData {
-  version: 1;
+  version: number;
   best: number;
   survivalBestScore: number;
   survivalBestWave: number;
