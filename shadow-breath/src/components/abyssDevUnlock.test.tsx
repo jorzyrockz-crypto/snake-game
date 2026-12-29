@@ -7,6 +7,7 @@ import type { AssetLibrary } from '../game/assets';
 import type { AudioManager } from '../audio';
 import { DEFAULT_SAVE } from '../save';
 import { DEV_UNLOCK_KEY, applyDevUnlockFromQuery } from '../game/devUnlocks';
+import { emptyChapterStars, type ChapterStarsMap } from '../game/difficulty';
 import { MainMenu } from './MainMenu';
 
 const assets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as AssetLibrary;
@@ -38,10 +39,10 @@ afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window;
 });
 
-function menu(mode: 'story' | 'abyss' = 'abyss') {
+function menu(mode: 'story' | 'abyss' = 'abyss', save: Partial<typeof DEFAULT_SAVE> = {}) {
   return plain(renderToString(
     <MainMenu
-      save={{ ...DEFAULT_SAVE, mode }}
+      save={{ ...DEFAULT_SAVE, mode, ...save }}
       selectedChapter={1}
       assets={assets}
       audio={audio}
@@ -110,5 +111,53 @@ describe('the Abyss mode tile', () => {
     win.location.search = '?unlock=none';
     applyDevUnlockFromQuery();
     expect(menu()).toContain('Abyss Locked');
+  });
+});
+
+/** A save that has cleared every Story chapter on exactly the given tiers. */
+function clearedOn(...tiers: Array<'easy' | 'normal' | 'hell'>): ChapterStarsMap {
+  const stars = emptyChapterStars();
+  for (const tier of tiers) {
+    for (let chapter = 1; chapter <= 6; chapter += 1) stars[tier][chapter] = 3;
+  }
+  return stars;
+}
+
+// The Abyss is the Story's seventh step *per difficulty*, so the tile has to
+// follow the tier the player has selected — not a single global Hell gate.
+describe('the Abyss tile follows the tier cleared', () => {
+  it('opens on Easy for a save that only finished Easy', () => {
+    mount('?unlock=none');
+    applyDevUnlockFromQuery();
+    const html = menu('abyss', { chapterStars: clearedOn('easy'), difficulty: 'easy' });
+    expect(abyssTile(html)).toContain('aria-disabled="false"');
+    expect(html).toContain('Enter the Abyss →');
+    // Earned, not granted by the branch override.
+    expect(html).not.toContain('dev unlock');
+  });
+
+  it('stays shut on Normal until Normal itself is finished', () => {
+    mount('?unlock=none');
+    applyDevUnlockFromQuery();
+    const html = menu('abyss', { chapterStars: clearedOn('easy'), difficulty: 'normal' });
+    expect(abyssTile(html)).toContain('aria-disabled="true"');
+    expect(html).toContain('Abyss Locked');
+    // The hint names the tier, not a Hell prerequisite.
+    expect(html).toContain('clear all 6 Story chapters on this difficulty');
+  });
+
+  it('opens on Normal once Normal is finished too', () => {
+    mount('?unlock=none');
+    applyDevUnlockFromQuery();
+    const html = menu('abyss', { chapterStars: clearedOn('easy', 'normal'), difficulty: 'normal' });
+    expect(abyssTile(html)).toContain('aria-disabled="false"');
+    expect(html).not.toContain('dev unlock');
+  });
+
+  it('leaves Hell shut even with Easy and Normal mastered', () => {
+    mount('?unlock=none');
+    applyDevUnlockFromQuery();
+    const html = menu('abyss', { chapterStars: clearedOn('easy', 'normal'), difficulty: 'hell' });
+    expect(abyssTile(html)).toContain('aria-disabled="true"');
   });
 });

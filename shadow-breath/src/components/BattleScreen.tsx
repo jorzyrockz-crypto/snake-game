@@ -1248,6 +1248,7 @@ export function BattleScreen({
           && unlockOverlayDismissed && (
             <AbyssUnlockOverlay
               stage={snapshot.stage}
+              difficulty={difficulty}
               audio={audio}
               ambientParticles={graphicsSettings.ambientParticles}
               onDismiss={() => setAbyssOverlayDismissed(true)}

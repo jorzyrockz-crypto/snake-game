@@ -4,7 +4,7 @@ import { assetUrl, type AssetLibrary } from '../game/assets';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isAbyssPlayable,
-  isAbyssUnlocked,
+  isAbyssUnlockedFor,
   isChapterUnlocked,
   type DifficultyId,
 } from '../game/difficulty';
@@ -251,8 +251,8 @@ const MODE_OPTIONS: Array<[GameMode, string]> = [
   ['abyss', 'Abyss'],
 ];
 
-/** Abyss Mode is locked until every Hell Level is broken (Hell difficulty unlocked). */
-const ABYSS_UNLOCK_HINT = 'The Abyss follows Hell — clear all 6 Story chapters on Hell';
+/** Abyss Mode is the Story's seventh step: it opens only on a tier whose Chapter VI is cleared. */
+const ABYSS_UNLOCK_HINT = 'The Abyss follows Chapter VI — clear all 6 Story chapters on this difficulty';
 
 export function MainMenu({
   save,
@@ -272,11 +272,12 @@ export function MainMenu({
   onResetSave,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
-  // Abyss Mode is gated behind breaking every Hell Level — unless a development
-  // override is open (`?unlock=abyss`). The subtitle says so, so an unlocked mode
-  // is never mistaken for a broken gate.
-  const abyssLocked = !isAbyssPlayable(save.chapterStars);
-  const abyssDevUnlocked = !abyssLocked && !isAbyssUnlocked(save.chapterStars);
+  // The Abyss is the Story's seventh step, per difficulty: Chapter VI cleared on
+  // the tier currently selected — unless a development override is open
+  // (`?unlock=abyss`). The subtitle says so, so an unlocked mode never reads as a
+  // broken gate, and switching tier re-evaluates the tile.
+  const abyssLocked = !isAbyssPlayable(save.chapterStars, save.difficulty);
+  const abyssDevUnlocked = !abyssLocked && !isAbyssUnlockedFor(save.chapterStars, save.difficulty);
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
   // icon's unseen dot) only ever refer to this hero's own registry entry.
   // Other heroes' unseen updates stay flagged by their roster ribbons.

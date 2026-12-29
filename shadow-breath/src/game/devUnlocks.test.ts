@@ -18,6 +18,7 @@ import {
   emptyChapterStars,
   isAbyssPlayable,
   isAbyssUnlocked,
+  isAbyssUnlockedFor,
   isDifficultyUnlocked,
   recordChapterStars,
 } from './difficulty';
@@ -189,35 +190,40 @@ describe('the development unlock', () => {
 });
 
 describe('the real gate is unchanged underneath', () => {
-  it('still needs Hell cleared, chapter by chapter', () => {
+  it('still needs each tier cleared, chapter by chapter', () => {
     mount(fakeWindow(''));
     // The branch override opens play; it does not change the answer to the rules
     // question, which is what a shipped build would read.
     expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
-    // Unlocking Hell is not clearing it.
-    expect(isAbyssUnlocked(hellUnlockedOnly())).toBe(false);
-    expect(isAbyssUnlocked(allStars())).toBe(true);
+    // The Abyss is per difficulty now: a finished Easy campaign opens Easy's —
+    // and says nothing about Hell, which is only *unlocked* here.
+    expect(isAbyssUnlockedFor(hellUnlockedOnly(), 'easy')).toBe(true);
+    expect(isAbyssUnlockedFor(hellUnlockedOnly(), 'normal')).toBe(true);
+    expect(isAbyssUnlockedFor(hellUnlockedOnly(), 'hell')).toBe(false);
+    expect(isAbyssUnlocked(hellUnlockedOnly())).toBe(true); // any tier — the menu tile
+    expect(isAbyssUnlockedFor(allStars(), 'hell')).toBe(true);
   });
 
   it('is what decides the mode once the override is closed', () => {
     const win = mount(fakeWindow('?unlock=none'));
     applyDevUnlockFromQuery();
-    expect(isAbyssPlayable(emptyChapterStars())).toBe(false);
-    expect(isAbyssPlayable(hellUnlockedOnly())).toBe(false);
-    expect(isAbyssPlayable(allStars())).toBe(true);
+    expect(isAbyssPlayable(emptyChapterStars(), 'hell')).toBe(false);
+    expect(isAbyssPlayable(hellUnlockedOnly(), 'hell')).toBe(false);
+    expect(isAbyssPlayable(hellUnlockedOnly(), 'easy')).toBe(true);
+    expect(isAbyssPlayable(allStars(), 'hell')).toBe(true);
 
     // Re-opening the override is enough to play; the rule still says no.
     win.location.search = '?unlock=abyss';
     applyDevUnlockFromQuery();
-    expect(isAbyssUnlocked(emptyChapterStars())).toBe(false);
-    expect(isAbyssPlayable(emptyChapterStars())).toBe(true);
+    expect(isAbyssUnlockedFor(emptyChapterStars(), 'hell')).toBe(false);
+    expect(isAbyssPlayable(emptyChapterStars(), 'hell')).toBe(true);
   });
 
   it('closes again the moment the override is cleared', () => {
     const win = mount(fakeWindow(''));
-    expect(isAbyssPlayable(emptyChapterStars())).toBe(true);
+    expect(isAbyssPlayable(emptyChapterStars(), 'hell')).toBe(true);
     clearDevUnlocks();
     win.location.search = '';
-    expect(isAbyssPlayable(emptyChapterStars())).toBe(false);
+    expect(isAbyssPlayable(emptyChapterStars(), 'hell')).toBe(false);
   });
 });

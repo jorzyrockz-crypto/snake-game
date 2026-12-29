@@ -167,39 +167,51 @@ export function hellChaptersCleared(chapterStars: ChapterStarsMap | undefined): 
 }
 
 /**
- * Abyss Mode is the last step of the Story: it sits next to Hell and opens when
- * Hell is *cleared*, not when it unlocks.
+ * The Abyss is the Story's seventh step, **per difficulty**.
  *
- * It used to open with Hell itself, which made the two modes siblings instead of
- * steps — a player could walk into the sovereign's gauntlet having never fought a
- * Hell chapter, while the unlock overlay announced "Hell Cleared · 6/6".
+ * It used to be a sibling mode gated on Hell being cleared outright, which meant
+ * Easy and Normal players could finish the campaign and still never see it. Now
+ * each difficulty carries its own Abyss: clear Chapter VI on Easy and the story
+ * hands you to the gauntlet on Easy; the same on Normal and on Hell. One chain of
+ * progress per tier, no mode to unlock separately.
  */
+export function isAbyssUnlockedFor(
+  chapterStars: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+): boolean {
+  return clearedCountFor(chapterStars, difficulty) >= STORY_CHAPTERS;
+}
+
+/** Does *any* difficulty have its Abyss open? (The menu tile itself.) */
 export function isAbyssUnlocked(chapterStars: ChapterStarsMap | undefined): boolean {
-  return hellChaptersCleared(chapterStars) >= STORY_CHAPTERS;
+  return DIFFICULTY_ORDER.some((difficulty) => isAbyssUnlockedFor(chapterStars, difficulty));
 }
 
 /**
- * Whether the mode can be entered *now*: the real gate, or a development
- * override (`?unlock=abyss`). Every surface asks this one rather than
- * `isAbyssUnlocked`, so the menu tile, its CTA and the start point can never
- * disagree about whether the mode is open.
+ * Whether the mode can be entered *now* on this difficulty: the real gate, or a
+ * development override (`?unlock=abyss`). Every surface asks this one, so the menu
+ * tile, its CTA and the start point can never disagree about whether it is open.
  */
-export function isAbyssPlayable(chapterStars: ChapterStarsMap | undefined): boolean {
-  return isAbyssUnlocked(chapterStars) || isDevUnlocked('abyss');
+export function isAbyssPlayable(
+  chapterStars: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
+): boolean {
+  return isAbyssUnlockedFor(chapterStars, difficulty) || isDevUnlocked('abyss');
 }
 
 /**
- * Did this chapter clear open the Abyss?
+ * Did this chapter clear finish a Story run and open that difficulty's Abyss?
  *
- * Kept pure because it is the one moment the mode should be announced: the sixth
- * Hell clear, and only that one — replaying a already-cleared chapter must not
- * fire the unlock overlay again.
+ * Kept pure because it is the one moment the handoff happens: the first Chapter VI
+ * clear on that difficulty, and only that one — replaying a cleared chapter must
+ * not teleport the hunter again.
  */
-export function chapterClearUnlocksAbyss(
+export function chapterClearOpensAbyss(
   before: ChapterStarsMap | undefined,
   after: ChapterStarsMap | undefined,
+  difficulty: DifficultyId,
 ): boolean {
-  return !isAbyssUnlocked(before) && isAbyssUnlocked(after);
+  return !isAbyssUnlockedFor(before, difficulty) && isAbyssUnlockedFor(after, difficulty);
 }
 
 export function recordChapterStars(

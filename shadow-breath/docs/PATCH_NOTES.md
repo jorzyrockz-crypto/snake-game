@@ -1,5 +1,39 @@
 # Patch notes
 
+### Chapter VI now ends in the Abyss — on every difficulty
+
+The Abyss used to sit beside the Story as a sibling mode behind a Hell clear, so a
+hunter who finished the campaign on Easy or Normal finished the game and never saw
+it. It is not a side mode: it is the Story's **seventh step**, and each difficulty
+carries its own.
+
+- **Easy, Normal and Hell each open their own Abyss.** Clear Chapter VI on a tier and
+  that tier's Story run hands you straight to the gauntlet on the same difficulty.
+  Nothing is borrowed across tiers: mastering Easy and Normal still leaves Hell's
+  Abyss shut, because Hell's six seals are Hell's own.
+- **The unlock fires once, on the first clear of Chapter VI.** Replaying a cleared
+  Chapter VI does not re-teleport you — the handoff is a story beat, not a nag.
+- **The CTA actually teleports.** "Enter the Abyss" used to drop you on the menu with
+  the tile pre-selected; it now loads wave 1 of the tier you just finished, so the
+  clear and the gauntlet read as one continuous run. "View Results" still lets you
+  read the report first.
+- **The celebration names your tier.** The overlay kicker was hard-coded
+  `Hell Cleared · 6 / 6 Lords Broken`, which congratulated an Easy player on a clear
+  they had not earned; it now reads `Easy` / `Normal` / `Hell Cleared`, and the
+  difficulty trail lights only the step you cleared.
+- **The menu tile follows the selected tier.** It opens on the difficulty in the
+  dossier, so switching from Easy to Hell re-evaluates the gate instead of showing a
+  single global unlock. Locked copy now reads *"The Abyss follows Chapter VI — clear
+  all 6 Story chapters on this difficulty."*
+
+`?unlock=abyss` (the branch's development override) still opens the tile on every
+tier and is still labelled **dev unlock**, so an override can never be mistaken for
+the real gate. The gate helpers were renamed to say what they do —
+`isAbyssPlayable(chapterStars, difficulty)` and
+`chapterClearOpensAbyss(before, after, difficulty)` — and `modes.test.ts`,
+`devUnlocks.test.ts`, plus the rendered-menu and overlay tests all assert the
+per-tier semantics.
+
 ### The warp comes every 1.7 seconds now, not 2.2
 
 The stride boost needed a partner. Phase 3 only has 45px of arena where footwork

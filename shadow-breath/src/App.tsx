@@ -15,7 +15,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
-import { chapterClearUnlocksAbyss, isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { chapterClearOpensAbyss, isAbyssPlayable, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { isRecordEligible } from './game/simulation';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -311,12 +311,12 @@ export default function App() {
   }, []);
 
   const selectMode = useCallback((mode: GameMode) => {
-    // Abyss Mode stays locked until every Hell Level is broken — or a development
-    // override is active (`?unlock=abyss`).
-    if (mode === 'abyss' && !isAbyssPlayable(chapterStarsRef.current)) return;
+    // The Abyss is the Story's seventh step per difficulty: Chapter VI cleared on
+    // this tier — or a development override is active (`?unlock=abyss`).
+    if (mode === 'abyss' && !isAbyssPlayable(chapterStarsRef.current, save.difficulty)) return;
     updateSave({ mode });
     audio.click('toggle');
-  }, [audio, updateSave]);
+  }, [audio, save.difficulty, updateSave]);
 
   const selectDifficulty = useCallback((difficulty: DifficultyId) => {
     setSave((current) => {
@@ -347,9 +347,9 @@ export default function App() {
     });
     return {
       unlocked: recorded.unlocked,
-      // The Abyss is the step after Hell: it opens on Hell's sixth clear, so the
-      // clear that unlocks it is the one worth announcing.
-      abyssUnlocked: chapterClearUnlocksAbyss(before, recorded.next),
+      // Finishing Chapter VI hands the hunter to that difficulty's Abyss: the clear
+      // that ends a Story run is the one worth acting on, on every tier.
+      abyssUnlocked: chapterClearOpensAbyss(before, recorded.next, difficulty),
     };
   }, []);
 
@@ -365,6 +365,9 @@ export default function App() {
     setScreen('menu');
   }, [audio, music, save.char]);
 
+  // Chapter VI ends a Story run on any tier by handing the hunter to that tier's
+  // Abyss. The unlock overlay's CTA teleports straight into wave 1 — going back
+  // to the menu first would make the "teleport" read as just another tile.
   const enterAbyss = useCallback(() => {
     setSave((current) => {
       const next = { ...current, mode: 'abyss' as GameMode };
@@ -372,10 +375,10 @@ export default function App() {
       return next;
     });
     setSelectedChapter(1);
-    music.setScene('menu', save.char);
-    audio.click('cta', 0.5);
-    setScreen('menu');
-  }, [audio, music, save.char]);
+    assets.prioritizeHeroVfx(save.char);
+    audio.startHunt();
+    setScreen('battle');
+  }, [assets, audio, save.char]);
 
   const updateKeybindings = useCallback((keybindings: Keybindings) => {
     updateSave({ keybindings });
