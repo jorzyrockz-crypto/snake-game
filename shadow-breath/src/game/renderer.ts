@@ -2346,10 +2346,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       // Homing wisps hang mid-air, swelling, before they curve after the hunter.
       const wy = y - 52;
       const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
-      const grad = ctx.createRadialGradient(hazard.x, wy, 1, hazard.x, wy, hazard.radius * swell);
-      grad.addColorStop(0, 'rgba(255,255,255,.95)');
-      grad.addColorStop(0.5, 'rgba(103,232,249,.8)');
-      grad.addColorStop(1, 'rgba(103,232,249,0)');
+      const grad = cachedGradient(ctx, 'hazard-soul-wisp-telegraph', () => {
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, hazard.radius);
+        g.addColorStop(0, 'rgba(255,255,255,.95)');
+        g.addColorStop(0.5, 'rgba(103,232,249,.8)');
+        g.addColorStop(1, 'rgba(103,232,249,0)');
+        return g;
+      });
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
       return;
@@ -2371,11 +2374,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.shadowColor = '#d946ef';
       ctx.shadowBlur = 14;
       ctx.stroke();
-      for (let i = 0; i < 3; i += 1) {
-        const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
-        ctx.stroke();
+      if (richEffectsEnabled) {
+        for (let i = 0; i < 3; i += 1) {
+          const a = hazard.time * (5 + t * 8) + (i * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, hazard.radius * (0.4 + 0.55 * shrink), hazard.radius * 0.2 * shrink, 0, a, a + 1.25);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -2543,8 +2548,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     });
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.fillStyle = flame;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 16;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 16;
+    }
     ctx.beginPath();
     ctx.moveTo(hazard.x - hazard.radius * 0.75, y);
     ctx.lineTo(hazard.x - hazard.radius * 0.4, y - height * 0.5);
@@ -2562,8 +2569,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y - 62);
     ctx.scale(hazard.facing ?? 1, 1);
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 12;
+    if (richEffectsEnabled) {
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+    }
     const grad = cachedGradient(ctx, 'hazard-phantom-thrust', () => {
       const g = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
       g.addColorStop(0, 'rgba(125,211,252,0)');
@@ -2843,11 +2852,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.globalAlpha = 1 - progress * 0.4;
     ctx.translate(hazard.x, y);
     ctx.scale(hazard.facing ?? 1, 1);
-    const gradient = ctx.createLinearGradient(0, 0, 0, -height);
-    gradient.addColorStop(0, 'rgba(255,237,237,.95)');
-    gradient.addColorStop(0.35, 'rgba(244,63,94,.9)');
-    gradient.addColorStop(0.75, 'rgba(159,18,57,.75)');
-    gradient.addColorStop(1, 'rgba(159,18,57,0)');
+    const gradient = cachedGradient(ctx, 'hazard-blood-wave', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -155);
+      g.addColorStop(0, 'rgba(255,237,237,.95)');
+      g.addColorStop(0.35, 'rgba(244,63,94,.9)');
+      g.addColorStop(0.75, 'rgba(159,18,57,.75)');
+      g.addColorStop(1, 'rgba(159,18,57,0)');
+      return g;
+    });
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 0.55, 0);
@@ -2901,7 +2913,9 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.lineWidth = 9;
     ctx.shadowColor = '#e11d48';
     ctx.shadowBlur = 16;
-    ctx.beginPath(); boltPath(); ctx.stroke();
+    if (richEffectsEnabled) {
+      ctx.beginPath(); boltPath(); ctx.stroke();
+    }
     ctx.strokeStyle = '#fff1f2';
     ctx.lineWidth = 3.5;
     ctx.beginPath(); boltPath(); ctx.stroke();
@@ -2923,18 +2937,20 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.stroke();
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 2.5;
-    for (let arm = 0; arm < 3; arm += 1) {
-      const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
-      ctx.beginPath();
-      for (let i = 0; i <= 9; i += 1) {
-        const t = i / 9;
-        const angle = spin + t * 3.6;
-        const rr = 10 + t * (hazard.radius * 0.8);
-        const px = Math.cos(angle) * rr;
-        const py = Math.sin(angle) * rr * 0.3;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (richEffectsEnabled) {
+      for (let arm = 0; arm < 3; arm += 1) {
+        const spin = hazard.time * 5 + arm * ((Math.PI * 2) / 3);
+        ctx.beginPath();
+        for (let i = 0; i <= 9; i += 1) {
+          const t = i / 9;
+          const angle = spin + t * 3.6;
+          const rr = 10 + t * (hazard.radius * 0.8);
+          const px = Math.cos(angle) * rr;
+          const py = Math.sin(angle) * rr * 0.3;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffe4e6';
@@ -2955,30 +2971,35 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.lineTo(hazard.x + i * (hazard.radius * 0.38), y + (i % 2 ? 12 : -10));
       ctx.stroke();
     }
-    const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
-    spikes.forEach((off, idx) => {
-      const sx = hazard.x + off * hazard.radius;
-      const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
-      const sw = idx === 2 ? 18 : 13;
-      const grad = ctx.createLinearGradient(sx, y, sx, y - sh);
-      grad.addColorStop(0, '#1e0a2f');
-      grad.addColorStop(0.45, '#a21caf');
-      grad.addColorStop(1, '#f5d0fe');
-      ctx.fillStyle = grad;
-      ctx.shadowColor = '#d946ef';
-      ctx.shadowBlur = idx === 2 ? 16 : 8;
-      ctx.beginPath();
-      ctx.moveTo(sx - sw, y + 2);
-      ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
-      ctx.lineTo(sx + (idx - 2) * 4, y - sh);
-      ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
-      ctx.lineTo(sx + sw, y + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#fae8ff';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+    const spikeGrad = cachedGradient(ctx, 'hazard-venom-crystal', () => {
+      const g = ctx.createLinearGradient(0, 0, 0, -98);
+      g.addColorStop(0, '#1e0a2f');
+      g.addColorStop(0.45, '#a21caf');
+      g.addColorStop(1, '#f5d0fe');
+      return g;
     });
+    if (richEffectsEnabled) {
+      const spikes = [-0.62, -0.3, 0, 0.32, 0.64];
+      spikes.forEach((off, idx) => {
+        const sx = hazard.x + off * hazard.radius;
+        const sh = (idx === 2 ? 98 : idx % 2 === 1 ? 74 : 52) * Math.max(0.15, rise);
+        const sw = idx === 2 ? 18 : 13;
+        ctx.fillStyle = spikeGrad;
+        ctx.shadowColor = '#d946ef';
+        ctx.shadowBlur = idx === 2 ? 16 : 8;
+        ctx.beginPath();
+        ctx.moveTo(sx - sw, y + 2);
+        ctx.lineTo(sx - sw * 0.25, y - sh * 0.78);
+        ctx.lineTo(sx + (idx - 2) * 4, y - sh);
+        ctx.lineTo(sx + sw * 0.4, y - sh * 0.55);
+        ctx.lineTo(sx + sw, y + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fae8ff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+    }
     ctx.shadowBlur = 0;
   } else if (hazard.kind === 'shadowWeb') {
     // Sticky glowing violet-white silk floor trap ring + dark purple mist.
@@ -2988,10 +3009,13 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     ctx.translate(hazard.x, y);
     ctx.scale(1, 0.34);
     ctx.globalAlpha = 0.78 * fade;
-    const mist = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
-    mist.addColorStop(0, 'rgba(88,28,135,.55)');
-    mist.addColorStop(0.65, 'rgba(30,8,48,.38)');
-    mist.addColorStop(1, 'rgba(30,8,48,0)');
+    const mist = cachedGradient(ctx, 'hazard-shadow-web', () => {
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, hazard.radius * 1.15);
+      g.addColorStop(0, 'rgba(88,28,135,.55)');
+      g.addColorStop(0.65, 'rgba(30,8,48,.38)');
+      g.addColorStop(1, 'rgba(30,8,48,0)');
+      return g;
+    });
     ctx.fillStyle = mist;
     ctx.beginPath();
     ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2);
@@ -3005,12 +3029,14 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.arc(0, 0, hazard.radius * ring * pulse, 0, Math.PI * 2);
       ctx.stroke();
     }
-    for (let spoke = 0; spoke < 8; spoke += 1) {
-      const a = (spoke / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
-      ctx.stroke();
+    if (richEffectsEnabled) {
+      for (let spoke = 0; spoke < 8; spoke += 1) {
+        const a = (spoke / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * hazard.radius * pulse, Math.sin(a) * hazard.radius * pulse);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   } else if (hazard.kind === 'ambushRing') {
@@ -3051,8 +3077,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.rotate(tilt);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 14;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+      }
       ctx.beginPath();
       ctx.arc(-18, 0, hazard.radius * 0.96, -Math.PI * 0.42, Math.PI * 0.42);
       ctx.stroke();
@@ -3073,8 +3101,10 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const slash = (x1: number, y1: number, x2: number, y2: number, color: string, width: number) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 24;
+      if (richEffectsEnabled) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 24;
+      }
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -6058,9 +6088,13 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         ctx.globalAlpha = spriteAlpha;
         ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
       } else {
-        // Horizontal feathered disintegration strips rising & fading apart
+        // Horizontal feathered disintegration strips rising & fading apart.
+        // Derive strip dimensions from the actual image, not the spec's hardcoded
+        // 512: on mobile the death sprite is 256×256, so spec.width/height (512)
+        // would make each source strip 2× too wide and out of bounds.
         const strips = 28;
-        const sh = spec.height / strips;
+        const sh = image.naturalHeight / strips;
+        const sw = image.naturalWidth;
         const dh = drawSize / strips;
         for (let i = 0; i < strips; i += 1) {
           const bandNorm = i / strips; // 0=top, 1=bottom
@@ -6074,7 +6108,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
             image,
             0,
             i * sh,
-            spec.width,
+            sw,
             sh,
             -drawSize / 2 + driftX,
             -drawSize + 10 + i * dh + liftY,
