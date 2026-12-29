@@ -31,15 +31,16 @@ describe('the boss standing where the hunter stood', () => {
 
   it('clamps out-of-range entries to a real boss', () => {
     expect(plain(renderToString(<BossRushFigure bossIndex={0} assets={assets} />))).toContain('data-boss="1"');
-    expect(plain(renderToString(<BossRushFigure bossIndex={99} assets={assets} />))).toContain('data-boss="6"');
+    expect(plain(renderToString(<BossRushFigure bossIndex={99} assets={assets} />))).toContain('data-boss="7"');
   });
 
   it('agrees with the theme the rest of the screen uses', () => {
     // One source of truth: the figure, the accent and the backdrop all read
     // `bossRushEntryTheme`, so a mismatch is impossible by construction.
-    for (let boss = 1; boss <= 6; boss += 1) {
+    for (let boss = 1; boss <= 7; boss += 1) {
       const entry = bossRushEntryTheme(boss);
-      expect(BOSS_ATLASES[entry.bossId].file).toMatch(/^boss-\d-/);
+      // The sovereign's sheets are `lord1-*` (base / phase3), not `boss-N-*`.
+      expect(BOSS_ATLASES[entry.bossId].file).toMatch(/^(boss-\d-|lord1-)/);
       expect(plain(renderToString(<BossRushFigure bossIndex={boss} assets={assets} />)))
         .toContain(`data-boss="${boss}"`);
     }

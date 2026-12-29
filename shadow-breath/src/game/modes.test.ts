@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABYSS_WAVE_COUNT, BOSS_ATLASES, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
 import {
   chapterClearOpensAbyss,
   DIFFICULTY_ORDER,
@@ -37,11 +37,11 @@ const IDLE: InputState = { left: false, right: false, up: false, down: false };
 // summoning (they stage clone.x manually); the count-in has dedicated tests.
 
 describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
-  it('Boss Rush spawns bosses directly with zero mob adds and advances 1→6 to victory', () => {
+  it('Boss Rush spawns bosses directly with zero mob adds and runs all seven fights to victory', () => {
     const state = createGameState('vexa', 'bossRush', 'normal', false, 1);
     expect(state.mode).toBe('bossRush');
     expect(state.chapter).toBe(1);
-    expect(state.banner).toContain('Boss Rush · 1 / 6');
+    expect(state.banner).toContain('Boss Rush · 1 / 7');
 
     state.spawnIn = 0;
     updateGame(state, 0.016, IDLE);
@@ -50,22 +50,24 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(bosses.length).toBe(1);
     expect(mobs.length).toBe(0);
 
-    // Clear Boss 1 through Boss 6
-    for (let chapter = 1; chapter <= 6; chapter++) {
+    // Clear Boss I through Boss VII — the six lords, then the sovereign.
+    const faced: string[] = [];
+    for (let chapter = 1; chapter <= BOSS_RUSH_FIGHTS; chapter++) {
       expect(state.chapter).toBe(chapter);
       if (!state.bossSpawned) {
-        spawnEnemy(state, { forceBoss: true });
+        spawnEnemy(state, { forceBoss: true, forceBossId: bossForBossRush(chapter) });
       }
       state.bossIntro = null;
       state.player.hp = 50;
       const boss = state.enemies.find((e) => e.kind === 'boss')!;
       expect(boss).toBeDefined();
+      faced.push(String(boss.bossId));
       damageEnemy(state, boss, boss.hp + 9999, 1);
       // Fast-forward hitStop & boss death cinematic
       state.hitStop = 0;
       if (state.bossDeath) state.bossDeath.timer = state.bossDeath.duration + 0.1;
       updateGame(state, 0.016, IDLE);
-      if (chapter < 6) {
+      if (chapter < BOSS_RUSH_FIGHTS) {
         expect(state.over).toBe(false);
         expect(state.chapter).toBe(chapter + 1);
         expect(state.player.hp).toBeGreaterThan(50);
@@ -74,6 +76,40 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
         expect(state.victory).toBe(true);
       }
     }
+    expect(faced).toEqual([
+      'samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage',
+    ]);
+  });
+
+  it('ends the gauntlet on the sovereign, not on another lord', () => {
+    const state = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    expect(state.chapter).toBe(BOSS_RUSH_FIGHTS);
+    state.spawnIn = 0;
+    updateGame(state, 0.016, IDLE);
+    const boss = state.enemies.find((e) => e.kind === 'boss')!;
+    expect(boss.bossId).toBe('kurokage');
+    // The throne, not a wrapped chapter-1 arena.
+    expect(state.banner).toContain(`Boss Rush · ${BOSS_RUSH_FIGHTS} / ${BOSS_RUSH_FIGHTS}`);
+    expect(state.bannerSub).toContain('The Throne of the Six Seals');
+  });
+
+  it('gives the rush finale its own pool, not the gauntlet curve and not story HP', () => {
+    const rush = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    rush.spawnIn = 0;
+    updateGame(rush, 0.016, IDLE);
+    const rushBoss = rush.enemies.find((e) => e.kind === 'boss')!;
+    // His seals are HP-gated, so the curve's ~364 would skip Phase 1 entirely.
+    expect(rushBoss.maxHp).toBe(KUROKAGE_RUSH_HP);
+    // The six lords still fight on the rush curve — only the finale is authored.
+    const lordSix = createGameState('vexa', 'bossRush', 'normal', false, 6);
+    lordSix.spawnIn = 0;
+    updateGame(lordSix, 0.016, IDLE);
+    expect(lordSix.enemies.find((e) => e.kind === 'boss')!.maxHp).toBeCloseTo(333, 1);
+
+    // Abyss still fights him at his authored 3,200.
+    const abyss = createGameState('vexa', 'abyss', 'normal', false, ABYSS_WAVE_COUNT);
+    const abyssWave = spawnEnemy(abyss, { forceBoss: true, forceBossId: 'kurokage' });
+    expect(abyssWave.maxHp).toBe(3200);
   });
 
   it('Training Dojo grants infinite HP, energy/cooldown toggles, and sandbox spawners', () => {

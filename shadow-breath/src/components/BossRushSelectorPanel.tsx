@@ -1,5 +1,5 @@
 import { type AssetLibrary } from '../game/assets';
-import { STORY_CHAPTERS } from '../game/config';
+import { BOSS_RUSH_FIGHTS } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import { bossRushEntryTheme, bossRushHeaderLine, bossRushNodeAccent } from '../game/bossRushTheme';
 import { BossPortrait } from './StageSelectorPanel';
@@ -13,7 +13,7 @@ import {
 
 interface BossRushSelectorPanelProps {
   difficulty: DifficultyId;
-  /** Boss index the gauntlet will begin at (1–6). */
+  /** Boss index the gauntlet will begin at (1–7, VII being the sovereign). */
   selectedBoss: number;
   /** Fastest full clear, in seconds (0 = never cleared). */
   bestTime?: number;
@@ -23,7 +23,7 @@ interface BossRushSelectorPanelProps {
   onBackToHunter: () => void;
 }
 
-const BOSSES = Array.from({ length: STORY_CHAPTERS }, (_, i) => i + 1);
+const BOSSES = Array.from({ length: BOSS_RUSH_FIGHTS }, (_, i) => i + 1);
 
 /**
  * Boss Rush enters the same way Survival does — the panel is the loading screen
@@ -42,10 +42,11 @@ const BETWEEN_FIGHT_HEAL = 0.45;
 /**
  * Boss Rush's "chapter select": the gauntlet rail.
  *
- * Boss Rush is a chain of six **bosses**, so the selection is a chain of bosses —
- * named as bosses, in wide cards you scroll through. The connectors carry the
- * real number (45% of max HP healed between fights), and picking Boss IV visibly
- * crosses I–III out as skipped rather than pretending you fought them.
+ * Boss Rush is a chain of seven **bosses** (the six lords, then Sovereign
+ * Kurokage), so the selection is a chain of bosses — named as bosses, in wide
+ * cards you scroll through. The connectors carry the real number (45% of max HP
+ * healed between fights), and picking Boss IV visibly crosses I–III out as
+ * skipped rather than pretending you fought them.
  */
 export function BossRushSelectorPanel({
   difficulty,

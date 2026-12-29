@@ -5,7 +5,7 @@ import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { ABYSS_WAVE_COUNT, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { ABYSS_WAVE_COUNT, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
@@ -698,7 +698,7 @@ export function BattleScreen({
               backdropFilter: 'blur(6px)',
             }}
           >
-            ⚔ Boss Rush · {snapshot.stage} / {STORY_CHAPTERS}
+            ⚔ Boss Rush · {snapshot.stage} / {BOSS_RUSH_FIGHTS}
           </div>
         )}
         {mode === 'abyss' && !paused && !result && (
@@ -1112,7 +1112,7 @@ export function BattleScreen({
                 {mode === 'survival'
                   ? `Endless Survival · Wave ${snapshot.stage}`
                   : mode === 'bossRush'
-                    ? `Boss Rush · ${snapshot.stage} / ${STORY_CHAPTERS}`
+                    ? `Boss Rush · ${snapshot.stage} / ${BOSS_RUSH_FIGHTS}`
                     : mode === 'lanternDefense'
                       ? `Lantern Defense · Wave ${snapshot.stage}`
                       : mode === 'training'

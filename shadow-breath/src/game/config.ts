@@ -2006,6 +2006,18 @@ export const KUROKAGE_BLINK_GHOST_LIFE = 0.45;
  */
 export const KUROKAGE_STORY_HP = 3200;
 
+/**
+ * Kurokage's pool when Boss Rush fight VII reaches the throne.
+ *
+ * The rush is a chain of short fights (the six lords sit on 180–333 HP on its own
+ * curve), but his three seals are HP-gated — at the curve's ~364 HP a hunter with
+ * contact damage blows through Phase 1 before the iaido lands, and the Awakened
+ * Form never arrives. 900 is ~2.5× the curve and ~28% of his story pool: enough
+ * bar for all three phases to breathe, still a gauntlet fight rather than a
+ * campaign finale.
+ */
+export const KUROKAGE_RUSH_HP = 900;
+
 /** Abyss Mode wave count: the 6 minified lord waves + the Kurokage finale. */
 export const ABYSS_WAVE_COUNT = 7;
 
@@ -2804,6 +2816,26 @@ export const BOSS_NAMES: Record<BossId, string> = {
  */
 export function bossPhaseCount(bossId: BossId): number {
   return bossId === 'kurokage' ? 3 : 2;
+}
+
+/**
+ * How many fights the Boss Rush gauntlet holds.
+ *
+ * Six lords, then the sovereign: the rush is the Story's boss ladder with its
+ * own ceiling, so it ends where the Story does — on Chapter VII's throne.
+ */
+export const BOSS_RUSH_FIGHTS = STORY_CHAPTERS + 1;
+
+/**
+ * The boss of Boss Rush fight `index` (1..BOSS_RUSH_FIGHTS).
+ *
+ * Boss Rush counts lords, not stages, so it reads the definition table directly:
+ * `bossForStage` wraps at `STORY_CHAPTERS` for Survival's endless cycle and would
+ * hand the seventh fight the Samurai again.
+ */
+export function bossForBossRush(index: number): BossId {
+  const normalized = Math.max(1, Math.min(BOSS_RUSH_FIGHTS, Math.floor(index) || 1));
+  return STAGE_DEFINITIONS[normalized - 1].boss;
 }
 
 export function bossForStage(stage: number): BossId {

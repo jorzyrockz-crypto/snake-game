@@ -55,6 +55,8 @@ import {
   KITSUNE_WISP_SPEED,
   ARACHNID_BOSS_SKILLS,
   ARACHNID_STORY_HP,
+  BOSS_RUSH_FIGHTS,
+  bossForBossRush,
   ARACHNID_WEB_DAMAGE,
   ARACHNID_WEB_SLOW,
   ARACHNID_WEB_SLOW_DURATION,
@@ -72,6 +74,7 @@ import {
   KUROKAGE_PHASE_THREE_DAMAGE_TAKEN,
   KUROKAGE_PHASE_THREE_SPEED_MUL,
   KUROKAGE_STALK_SPEED,
+  KUROKAGE_RUSH_HP,
   KUROKAGE_STORY_HP,
   KUROKAGE_SUMMON_WAVES,
   ABYSS_WAVES,
@@ -187,7 +190,9 @@ export function createGameState(
   // be clamped to 1, so the menu could pick a stage and the run ignored it.
   const entry = Math.max(1, Math.floor(initialChapter || 1));
   const startChapter =
-    mode === 'story' || mode === 'bossRush' ? Math.min(STORY_CHAPTERS, entry) : 1;
+    mode === 'story' ? Math.min(STORY_CHAPTERS, entry)
+      : mode === 'bossRush' ? Math.min(BOSS_RUSH_FIGHTS, entry)
+        : 1;
   // The arena ladder offers waves 1-6, but the run itself accepts a deeper entry
   // (capped so a typo cannot start a run at wave 10^9). That matters beyond the
   // menu: starting at wave 12 versus surviving to wave 12 is the only direct test
@@ -241,7 +246,7 @@ export function createGameState(
     dojoBossIndex: 0,
     banner:
       mode === 'bossRush'
-        ? `Boss Rush · ${startChapter} / ${STORY_CHAPTERS}`
+        ? `Boss Rush · ${startChapter} / ${BOSS_RUSH_FIGHTS}`
         : mode === 'abyss'
           ? `Abyss · Wave 1 / ${ABYSS_WAVE_COUNT}`
           : mode === 'lanternDefense'
@@ -253,7 +258,10 @@ export function createGameState(
                 : `Wave ${startWave}`,
     bannerSub:
       mode === 'bossRush'
-        ? `${stageContentFor(startChapter).name} · ${STORY_CHAPTERS - startChapter + 1} bosses ahead.`
+        ? (() => {
+          const ahead = BOSS_RUSH_FIGHTS - startChapter + 1;
+          return `${stageContentFor(startChapter).name} · ${ahead} boss${ahead === 1 ? '' : 'es'} ahead.`;
+        })()
         : mode === 'abyss'
           ? 'Six minified lords as waves · then Sovereign Kurokage awaits.'
           : mode === 'lanternDefense'
@@ -7102,7 +7110,11 @@ export function spawnEnemy(
     enemy.exhaustTimer = 0;
     enemy.kurokageWaveFlags = new Set();
     enemy.speed = KUROKAGE_STALK_SPEED; // regal stalk: half the hunter's pace
-    const hp = Math.round(KUROKAGE_STORY_HP * survivalBossScale);
+    // Boss Rush is a speedrun chain: its lords fight at `ENEMIES.boss.hp` scaled
+    // by the fight index, not at story HP (which would drop a 3,200 HP wall at the
+    // end of a ~1.5k HP gauntlet). His seals are HP-gated, though, so the curve's
+    // ~364 would end Phase 1 before it lands — the rush gives him his own pool.
+    const hp = Math.round((state.mode === 'bossRush' ? KUROKAGE_RUSH_HP : KUROKAGE_STORY_HP) * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;
   }
@@ -7136,9 +7148,9 @@ export function spawnEnemy(
       : bossId === 'arachnid' ? ARACHNID_BOSS_SIZE
       : bossId === 'kurokage' ? KUROKAGE_BOSS_SIZE
       : ENEMIES.boss.size;
-    // Kurokage is the Abyss Mode finale — give it its own intro copy
-    // rather than the wrapped story-stage content.
-    const isKurokage = state.mode === 'abyss' && bossId === 'kurokage';
+    // Kurokage closes both ladders that reach him — Abyss wave 7 and Boss Rush
+    // fight VII — so his omen copy follows the boss, not the mode.
+    const isKurokage = bossId === 'kurokage';
     const introTitle = isKurokage ? KUROKAGE_TITLE.toUpperCase() : (content.bossTitle ?? 'DEMON BOSS').toUpperCase();
     const introThreat = isKurokage ? KUROKAGE_THREAT : (content.bossThreat ?? 'Stand ready.');
     // Stage the boss cleanly on the center-right arena sigil facing the hunter
@@ -7170,7 +7182,11 @@ export function spawnEnemy(
       bossId,
       title: introTitle,
       threat: introThreat,
-      label: state.mode === 'story' ? `CHAPTER ${stage} · BOSS` : `WAVE ${stage} · BOSS`,
+      label: state.mode === 'story'
+        ? `CHAPTER ${stage} · BOSS`
+        : state.mode === 'bossRush'
+          ? `GAUNTLET ${stage} / ${BOSS_RUSH_FIGHTS} · BOSS`
+          : `WAVE ${stage} · BOSS`,
       x: enemy.x,
       lane: enemy.lane,
       size: bossSize,
@@ -8207,7 +8223,8 @@ function checkProgress(state: GameState): void {
   }
   state.bossDeath = null;
   if (state.mode === 'bossRush') {
-    if (state.chapter >= STORY_CHAPTERS) {
+    // Seven fights: the six lords, then Sovereign Kurokage on the throne.
+    if (state.chapter >= BOSS_RUSH_FIGHTS) {
       state.bossHazards = [];
       finishRun(state, true);
       return;
@@ -8228,7 +8245,7 @@ function checkProgress(state: GameState): void {
     const healAmt = Math.round(state.player.maxHp * 0.45);
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
     reducePlayerCooldowns(state.player, 999);
-    state.banner = `Boss Rush · ${state.chapter} / ${STORY_CHAPTERS}`;
+    state.banner = `Boss Rush · ${state.chapter} / ${BOSS_RUSH_FIGHTS}`;
     state.bannerSub = `${stageContentFor(state.chapter).name} · +${healAmt} HP restored`;
     state.bannerTime = 2.4;
     return;
@@ -8832,9 +8849,16 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
   if (state.mode === 'bossRush') {
-    // Pure Demon Lord gauntlet — zero mob adds!
+    // Pure Demon Lord gauntlet — no mob waves, only the lord of the fight (and
+    // whatever his own kit summons: the sovereign's Phase 2 echoes).
+    // `bossForBossRush` is explicit because the seventh fight is the throne —
+    // `bossForStage` wraps at six for Survival and would re-summon the Samurai.
     if (!state.bossSpawned && state.spawnIn <= 0) {
-      spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+      spawnEnemy(state, {
+        cinematicIntro: true,
+        forceBoss: true,
+        forceBossId: bossForBossRush(state.chapter),
+      });
     }
     updateEffects(state, step);
     return;

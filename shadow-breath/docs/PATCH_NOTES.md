@@ -1,5 +1,39 @@
 # Patch notes
 
+### Boss Rush now ends on the Lord himself
+
+The gauntlet was six lords and a victory screen — it stopped one fight short of the
+thing the whole ladder is named after. Boss Rush is **seven fights** now: the six
+lords in order, then **VII · Sovereign Kurokage** on the Throne of the Six Seals.
+
+- **A seventh card and a seventh rank.** The rail carries `VII` with his own accent,
+  his own arena art and his own name; the header reads *Boss VII of VII · The Throne
+  of the Six Seals · 1 fight to the end*, and entering at VII starts the run there.
+- **He is spawned as himself, not as a wrapped chapter.** Boss Rush counts lords, so
+  it asks `bossForBossRush(chapter)` instead of `bossForStage` — which cycles at six
+  for Survival and would have handed the finale the Samurai again. The run also ends
+  on the seventh kill rather than the sixth.
+- **His own pool, not the curve and not story HP.** Every rush lord fights at
+  `ENEMIES.boss.hp` scaled by fight index (180 → 333), so the curve would put the
+  sovereign at ~364. His seals are HP-gated at 66% and 30%, which means a hunter with
+  contact damage would blow through Phase 1 before the iaido landed and the Awakened
+  Form would never arrive. He joins the rush on `KUROKAGE_RUSH_HP = 900` — ~2.5× the
+  curve, ~28% of his 3,200 story pool — so the three phases breathe while the fight
+  stays a gauntlet fight. Abyss wave 7 still fights him at 3,200.
+- **His intro follows the boss, not the mode.** The omen copy was gated on
+  `mode === 'abyss'`; it now keys on `bossId`, and the intro plate reads
+  `GAUNTLET 7 / 7 · BOSS` instead of a stray `WAVE 7`.
+- **Old best times are wiped, deliberately.** A six-fight clear is shorter than any
+  honest seven-fight clear, so keeping those records would leave a time nobody can
+  beat. `shadowbreath-bossrush-reset-v1` clears `bossRushBestTime` once; every other
+  record is untouched, because the six lords' half of the gauntlet is unchanged.
+
+`modes.test.ts` now clears all seven and asserts the exact boss order
+(`samurai … arachnid, kurokage`), that the run only finishes on the seventh kill, and
+that the finale's pool is `KUROKAGE_RUSH_HP` while Abyss's stays 3,200;
+`bossRushTheme.test.ts`, `modeSelectors.test.tsx`, `bossRushFigure.test.tsx` and
+`modeEntry.test.ts` were re-pinned from six to seven.
+
 ### The Abyss is now Chapter VII in the Story grid
 
 Announcing the Abyss after Chapter VI was only half the job: the mode lived in

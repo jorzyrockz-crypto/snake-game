@@ -12,6 +12,7 @@ import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from 
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import { BOSS_ROMAN, clampBossIndex } from '../game/bossRushTheme';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
@@ -238,7 +239,6 @@ function AmbientParticles({ color }: { color: string }) {
   return <canvas className="spotlight-particles" ref={canvasRef} aria-hidden="true" />;
 }
 
-const ROMAN_LORDS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 function pad2(value: number): string {
   return String(Math.max(1, Math.floor(value))).padStart(2, '0');
@@ -652,7 +652,7 @@ export function MainMenu({
     : save.mode === 'bossRush'
       ? (save.bossRushBestTime && save.bossRushBestTime > 0
         ? `Best · ${save.bossRushBestTime}s`
-        : '6 bosses')
+        : '7 bosses')
       : save.mode === 'lanternDefense'
         ? (save.lanternBestWave && save.lanternBestWave > 0
           ? `Best · Wave ${save.lanternBestWave}`
@@ -1122,7 +1122,7 @@ export function MainMenu({
                 : 'Select Chapter →'
               : save.mode === 'bossRush'
                 ? selectingStage
-                  ? `Begin at Boss ${ROMAN_LORDS[Math.max(0, Math.min(5, Math.floor(selectedChapter) - 1))]} →`
+                  ? `Begin at Boss ${BOSS_ROMAN[clampBossIndex(selectedChapter) - 1]} →`
                   : 'Choose Gauntlet →'
                 : save.mode === 'lanternDefense'
                   ? 'Defend the Lantern →'
@@ -1142,7 +1142,7 @@ export function MainMenu({
               : save.mode === 'bossRush'
                 ? selectingStage
                   ? 'Click a boss to choose the entry · Esc back · Enter start'
-                  : '6 bosses back-to-back · +45% HP healed between fights'
+                  : '6 lords, then the sovereign · +45% HP healed between fights'
                 : save.mode === 'lanternDefense'
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'

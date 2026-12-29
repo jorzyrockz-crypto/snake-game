@@ -15,9 +15,9 @@ import {
  * rail heads itself with — so they are the thing worth pinning.
  */
 describe('boss rush entry theme', () => {
-  const entries = [1, 2, 3, 4, 5, 6].map(bossRushEntryTheme);
+  const entries = [1, 2, 3, 4, 5, 6, 7].map(bossRushEntryTheme);
 
-  it('themes all six bosses with their own accent and their own arena art', () => {
+  it('themes all seven fighters with their own accent and their own arena art', () => {
     entries.forEach((entry, index) => {
       const content = STAGE_DEFINITIONS[index];
       expect(entry.bossIndex).toBe(index + 1);
@@ -26,12 +26,19 @@ describe('boss rush entry theme', () => {
       expect(entry.accent).toBe(content.accent);
       expect(entry.backdropFile).toBe(backdropForStage(index + 1, 'bossRush').file);
       expect(entry.arenaName).toBe(content.name);
-      expect(entry.fightsLeft).toBe(6 - index);
+      expect(entry.fightsLeft).toBe(7 - index);
     });
   });
 
-  it('gives every boss a distinct accent, so the rail is six identities', () => {
-    expect(new Set(entries.map((entry) => entry.accent)).size).toBe(6);
+  it('gives every fighter a distinct accent, so the rail is seven identities', () => {
+    expect(new Set(entries.map((entry) => entry.accent)).size).toBe(7);
+  });
+
+  it('ends the gauntlet on the sovereign, on the throne', () => {
+    expect(entries[6].bossId).toBe('kurokage');
+    expect(entries[6].bossName).toBe('Sovereign Kurokage');
+    expect(entries[6].arenaName).toBe('The Throne of the Six Seals');
+    expect(entries[6].fightsLeft).toBe(1);
   });
 
   it('admits the two bosses that share one arena file', () => {
@@ -43,23 +50,23 @@ describe('boss rush entry theme', () => {
 
   it('heads the rail with the rank, the arena and what is left', () => {
     expect(bossRushHeaderLine(bossRushEntryTheme(4)))
-      .toBe('Boss IV of VI · Blood Eclipse Citadel · 3 fights to the end');
+      .toBe('Boss IV of VII · Blood Eclipse Citadel · 4 fights to the end');
     // the last boss is one fight, singular
-    expect(bossRushHeaderLine(bossRushEntryTheme(6)))
-      .toBe('Boss VI of VI · Subterranean Webbed Cavern · 1 fight to the end');
+    expect(bossRushHeaderLine(bossRushEntryTheme(7)))
+      .toBe('Boss VII of VII · The Throne of the Six Seals · 1 fight to the end');
   });
 
   it('clamps whatever the save hands it', () => {
     expect(clampBossIndex(0)).toBe(1);
     expect(clampBossIndex(-3)).toBe(1);
-    expect(clampBossIndex(9)).toBe(6);
+    expect(clampBossIndex(9)).toBe(7);
     expect(clampBossIndex(2.8)).toBe(2);
     expect(bossRushEntryTheme(0).roman).toBe('I');
-    expect(bossRushEntryTheme(42).bossName).toBe(BOSS_NAMES[stageContentFor(6).boss]);
+    expect(bossRushEntryTheme(42).bossName).toBe(BOSS_NAMES[stageContentFor(7).boss]);
   });
 
   it('carries each card its own boss accent', () => {
-    [1, 2, 3, 4, 5, 6].forEach((boss) => {
+    [1, 2, 3, 4, 5, 6, 7].forEach((boss) => {
       expect(bossRushNodeAccent(boss)).toBe(stageContentFor(boss).accent);
     });
   });

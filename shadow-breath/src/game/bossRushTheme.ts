@@ -1,11 +1,14 @@
-import { BOSS_NAMES, STORY_CHAPTERS, backdropForStage, stageContentFor } from './config';
+import { BOSS_NAMES, BOSS_RUSH_FIGHTS, backdropForStage, stageContentFor } from './config';
 import type { BossId, GameMode } from './types';
 
-/** The six bosses are ranked in Roman numerals — cards, header and CTA share them. */
-export const BOSS_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+/**
+ * The gauntlet is ranked in Roman numerals — cards, header and CTA share them.
+ * Seven ranks: the six lords, then VII for the sovereign on the throne.
+ */
+export const BOSS_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const;
 
 export interface BossRushEntryTheme {
-  /** 1–6. */
+  /** 1–7 (six lords, then the sovereign). */
   bossIndex: number;
   roman: string;
   bossId: BossId;
@@ -21,7 +24,7 @@ export interface BossRushEntryTheme {
 }
 
 export function clampBossIndex(boss: number): number {
-  return Math.max(1, Math.min(STORY_CHAPTERS, Math.floor(boss) || 1));
+  return Math.max(1, Math.min(BOSS_RUSH_FIGHTS, Math.floor(boss) || 1));
 }
 
 /**
@@ -45,7 +48,7 @@ export function bossRushEntryTheme(boss: number): BossRushEntryTheme {
     arenaName: content.name,
     accent: content.accent ?? '#fde68a',
     backdropFile: backdropForStage(bossIndex, 'bossRush').file,
-    fightsLeft: STORY_CHAPTERS - bossIndex + 1,
+    fightsLeft: BOSS_RUSH_FIGHTS - bossIndex + 1,
   };
 }
 
@@ -112,5 +115,5 @@ export function menuFigureOwner(args: {
  */
 export function bossRushHeaderLine(theme: BossRushEntryTheme): string {
   const fights = `${theme.fightsLeft} fight${theme.fightsLeft === 1 ? '' : 's'} to the end`;
-  return `Boss ${theme.roman} of ${BOSS_ROMAN[STORY_CHAPTERS - 1]} · ${theme.arenaName} · ${fights}`;
+  return `Boss ${theme.roman} of ${BOSS_ROMAN[BOSS_RUSH_FIGHTS - 1]} · ${theme.arenaName} · ${fights}`;
 }
