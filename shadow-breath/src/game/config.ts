@@ -901,7 +901,8 @@ export const JORUX_TUNING = {
   starfallFinisherDamage: 50,
   starfallMeteorCount: 14,
   starfallMeteorIntervalSec: 0.09,
-  starfallSpreadPx: 1080, // total shower width around the enemy centroid
+  starfallSpreadPx: 1080, // total shower width around the caster-side ult anchor
+  starfallAnchorAheadPx: 220, // ult anchor sits this far in front of Jorux
   starfallMeteorWindowPx: 150, // per-meteor damage window (x distance, any lane)
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,

@@ -133,13 +133,21 @@ describe('Jorux (The Azure Dragon Fist)', () => {
   it('Sky Dragon Descent drops a 14-comet shower + dragon dive finisher', () => {
     const state = createGameState('jorux', 'training', 'normal', true);
     state.player.energy = 100;
-    const enemy = dummyEnemy(state, 401, state.player.x + 200, 1);
+    state.player.lane = 2;
+    const startX = state.player.x;
+    // Enemy pack sits far ahead: the ult anchor must stay close to the caster,
+    // not drift to the enemy centroid.
+    const enemy = dummyEnemy(state, 401, startX + 700, 1);
     state.enemies = [enemy];
 
     expect(startUltimate(state)).toBe(true);
     // Mid-barrage: sky dragon aloft and several comets in flight at once.
     step(state, 0.75);
-    expect(state.effects.some((e) => e.kind === 'scarletStarfall')).toBe(true);
+    const dragon = state.effects.find((e) => e.kind === 'scarletStarfall');
+    expect(dragon).toBeTruthy();
+    expect(Math.abs((dragon?.x ?? 0) - startX)).toBeLessThanOrEqual(JORUX_TUNING.starfallAnchorAheadPx + 40);
+    expect(dragon?.lane).toBe(2);
+    expect(state.joruxStarfall?.centerLane).toBe(2);
     expect(state.effects.filter((e) => e.kind === 'joruxStarfallMeteor').length).toBeGreaterThanOrEqual(4);
     expect(JORUX_TUNING.starfallMeteorCount).toBe(14);
 

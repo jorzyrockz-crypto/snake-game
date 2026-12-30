@@ -1938,7 +1938,7 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     const bounds = worldBoundsX(state);
     while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
       // Meteor shower: 14 blue-fire comets rolling across a wide spread
-      // around the enemy centroid, lanes varied so no two drops stack.
+      // around the caster-side ult anchor, lanes varied so no two drops stack.
       const spread = (sf.meteorsDropped / Math.max(1, JORUX_TUNING.starfallMeteorCount - 1)) - 0.5;
       const mx = clamp(sf.centerX + spread * JORUX_TUNING.starfallSpreadPx, bounds.min + 60, bounds.max - 60);
       const mlane = [1, 0, 2, 1, 2, 0][sf.meteorsDropped % 6];
@@ -1963,10 +1963,11 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     if (!sf.finisherDropped && sf.elapsed >= 1.25) {
       sf.finisherDropped = true;
       const finisherDmg = Math.round((JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5) * (sf.damageMult ?? 1));
-      addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, 1, sf.facing, 1.35, 0, true);
-      addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, 1, sf.facing, 1.45, 0, true);
+      const centerLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
+      addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, centerLane, sf.facing, 1.35, 0, true);
+      addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, centerLane, sf.facing, 1.45, 0, true);
       // Ground-shattering slam: full-lane dragon surge across the impact line.
-      addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, 1, sf.facing, 1.1, 0, true);
+      addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, centerLane, sf.facing, 1.1, 0, true);
       const surgeStruck: EnemyStateData[] = [];
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
@@ -1979,8 +1980,8 @@ function updateJoruxSystems(state: GameState, dt: number): void {
           if (!enemy.dead) scheduleJoruxPillar(state, enemy.x, enemy.lane, Math.round(JORUX_TUNING.pillarDamage * (sf.damageMult ?? 1)), 85, 10);
         });
       }
-      burst(state, sf.centerX, groundY(1) - 45, '#38bdf8', 28, 250);
-      floatText(state, sf.centerX, groundY(1) - 185, 'SKY DRAGON DESCENT!', '#7dd3fc');
+      burst(state, sf.centerX, groundY(centerLane) - 45, '#38bdf8', 28, 250);
+      floatText(state, sf.centerX, groundY(centerLane) - 185, 'SKY DRAGON DESCENT!', '#7dd3fc');
       state.shake = Math.max(state.shake, 13);
     }
 
@@ -1994,11 +1995,17 @@ function joruxUltimateHit(state: GameState): void {
   const player = state.player;
   const bounds = worldBoundsX(state);
   const living = state.enemies.filter((e) => !e.dead);
-  const centerX = living.length > 0
-    ? clamp(living.reduce((sum, e) => sum + e.x, 0) / living.length, bounds.min + 120, bounds.max - 120)
-    : clamp(player.x + player.facing * 200, bounds.min + 120, bounds.max - 120);
+  // Anchor the whole ult close to the caster: just in front of Jorux, in his
+  // current lane. The dragon sequence, shower spread, and finisher slam all
+  // play around this point instead of drifting to the enemy centroid.
+  const centerX = clamp(
+    player.x + player.facing * JORUX_TUNING.starfallAnchorAheadPx,
+    bounds.min + 120,
+    bounds.max - 120,
+  );
+  const centerLane = clamp(Math.round(player.lane), 0, 2);
   // Sky dragon: sweeps in, hovers over the shower, dives at the finisher (renderer path).
-  addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.65, 0, true);
+  addSkillEffect(state, 'scarletStarfall', centerX, centerLane, player.facing, 1.65, 0, true);
   const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,
@@ -2008,6 +2015,7 @@ function joruxUltimateHit(state: GameState): void {
     finisherDropped: false,
     facing: player.facing,
     centerX,
+    centerLane,
     empowered,
     damageMult: joruxDmgMult(state, empowered),
   };

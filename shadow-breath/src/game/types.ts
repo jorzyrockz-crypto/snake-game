@@ -816,6 +816,7 @@ export interface GameState {
     finisherDropped: boolean;
     facing: number;
     centerX: number;
+    centerLane?: number;
     empowered?: boolean;
     damageMult?: number;
   } | null;
