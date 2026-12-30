@@ -1651,12 +1651,12 @@ export function pickHeroState(
 }
 
 /** Jorux skill-pose sheet rows by cast kind (see JORUX_SKILLS_ATLAS). */
-// TEMPORARILY EMPTY: the installed jorux_skills.webp is the old red-coat
-// wizard design and clashes with the new dragon-fist Jorux (sheets 1-2
-// v4). Casts fall back to the main sheet's attack/special rows until the
-// new skills sheet lands; then restore sigilSpread: 0, rubyLance: 1,
-// crimsonSwap: 2, ultimate: 3.
-const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {};
+const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
+  sigilSpread: 0,
+  rubyLance: 1,
+  crimsonSwap: 2,
+  ultimate: 3,
+};
 
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;

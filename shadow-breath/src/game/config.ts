@@ -1717,10 +1717,13 @@ export const HANA_BOLT_VFX_ATLAS: EffectAtlasDefinition = {
   width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
 };
 
+// Blue-dragon VFX atlas rebuilt from the user's projectile sheet: one
+// element per effect kind in the 4x4 grid (cell row/col per kind lives in
+// the renderer's JORUX_VFX_CELL map).
 export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxVfx',
   file: 'jorux_vfx.webp',
-  width: 1344, height: 756, columns: 4, rows: 4, cellSize: 336,
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
 // Jorux's cast-pose sheet (full-body poses, drawn in place of the base
