@@ -72,14 +72,16 @@ vowels a naturally ethereal, celestial quality.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "My light… is fading… forgive me…" | Soft, sorrowful whisper — each phrase drifting away like fading sparkles. |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ah… I'm… falling…" | Airy, breathless sigh trailing off gently into silence. |
 
-Core batch generated with `voice-13` (10 files, 144,258 B). Durations:
-select 3.55s/2.57s, battle-start 2.64s, spirit-bloom-barrage
-4.39s/3.89s, spirit-lattice 3.84s/3.89s, faerie-ward 3.29s/3.41s, ult
-4.25s. This voice speaks slowly and sweetly, so skill callouts ring
-over the SFX tails; tighter re-takes are possible if wanted. Reactive
-+ idle batches follow (≤10 per turn).
+Core + reactive batches generated with `voice-13` (20/21; `idle-2`
+lands with the final take — tokens pre-wired). Durations: select
+3.55s/2.57s, battle-start 2.64s, spirit-bloom-barrage 4.39s/3.89s,
+spirit-lattice 3.84s/3.89s, faerie-ward 3.29s/3.41s, ult 4.25s, hurt
+1.44s/2.45s/3.65s, lowhp 5.04s/3.77s, victory 2.64s/3.43s, death
+5.40s/3.12s, idle-1 3.36s; 20 files, 282,852 B. This voice speaks
+slowly and sweetly, so skill callouts ring over the SFX tails; tighter
+re-takes are possible if wanted.
 
-## Trigger map (core wired; reactive/idle land with later batches)
+## Trigger map (core + reactive wired; idle-2 lands with the final take)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|

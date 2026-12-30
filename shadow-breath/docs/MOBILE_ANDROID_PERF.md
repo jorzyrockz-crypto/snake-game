@@ -653,3 +653,7 @@ unlike the instant-burst ults; the voice line lands on the eruption at
 0.62s and routes through the shared light ult reverb. The voice system
 gained `lumi` as a fourth hero (core voice batch recorded with the selected youthful British
 `voice-13` (10 files wired; reactive/idle pending)).
+The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
+`idle-1` were then recorded with `voice-13` (20/21 files, 282,852 B,
+`lumi1` tokens) and wired through the shared hero-aware runtime
+gates; `idle-2` remains to complete the set.
