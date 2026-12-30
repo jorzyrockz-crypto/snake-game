@@ -69,7 +69,9 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… my spark's… out…" | Weak pained exhale dropping to a whisper on *out…* |
 
 Voice swap in progress: core re-recorded with `voice-16` (British).
-New core durations: select 3.12s/2.23s, battle-start 2.11s, volt-dash
+New core durations: select ~3s/2.23s (select-1 re-taken punchier after
+the user flagged the first take's energy vs the audition sample;
+token `zeko3`), battle-start 2.11s, volt-dash
 2.83s/3.00s, stormbell-spin 3.31s/4.03s, crackling-barrage
 4.27s/4.03s, ult 4.99s (all `zeko2` tokens). Reactive/idle still carry
 the `voice-11` takes until re-recorded (hurt 0.71s/1.65s/1.65s, lowhp
