@@ -727,6 +727,23 @@ export function startUltimate(state: GameState): boolean {
           : state.char === 'jorux'
             ? { time: 0, duration: SCARLET_STARFALL.duration, hitAt: 0.35, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  if (state.char === 'jorux') {
+    // Sky Dragon Descent sequence (cast-relative): Phase 1 summon 0-0.4s,
+    // Phase 2 dive 0.4-0.76s, Phase 3 slam 0.76-1.15s, Phase 4 aftermath to
+    // 1.85s. Snapshot the caster/target now; i-frames cover Phases 1-3 and
+    // the 16-frame VFX sequence plays from the press.
+    const bounds = worldBoundsX(state);
+    const dir = player.facing || 1;
+    const targetX = clamp(
+      player.x + dir * JORUX_TUNING.starfallAnchorAheadPx,
+      bounds.min + 80,
+      bounds.max - 80,
+    );
+    const lane = clamp(Math.round(player.lane), 0, 2);
+    state.joruxUltSeq = { startX: player.x, targetX, dir, lane, pulled: false };
+    player.inv = Math.max(player.inv, 1.15);
+    addSkillEffect(state, 'scarletStarfall', player.x - dir * 20, lane, dir, SCARLET_STARFALL.duration, 0, false, [], 0);
+  }
   if (state.char === 'lumi') {
     // The Spirit Phoenix rises over the whole board: the sheet plays from the
     // press and Lumi keeps i-frames through frame 9 (the sunburst).
@@ -1960,7 +1977,7 @@ function updateJoruxSystems(state: GameState, dt: number): void {
       sf.nextMeteorAt += JORUX_TUNING.starfallMeteorIntervalSec;
     }
 
-    if (!sf.finisherDropped && sf.elapsed >= 1.25) {
+    if (!sf.finisherDropped && sf.elapsed >= JORUX_TUNING.starfallFinisherAtSec) {
       sf.finisherDropped = true;
       const finisherDmg = Math.round((JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5) * (sf.damageMult ?? 1));
       const centerLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
@@ -1987,6 +2004,7 @@ function updateJoruxSystems(state: GameState, dt: number): void {
 
     if (sf.elapsed >= sf.duration) {
       state.joruxStarfall = null;
+      state.joruxUltSeq = null;
     }
   }
 }
@@ -1995,17 +2013,16 @@ function joruxUltimateHit(state: GameState): void {
   const player = state.player;
   const bounds = worldBoundsX(state);
   const living = state.enemies.filter((e) => !e.dead);
-  // Anchor the whole ult close to the caster: just in front of Jorux, in his
-  // current lane. The dragon sequence, shower spread, and finisher slam all
-  // play around this point instead of drifting to the enemy centroid.
-  const centerX = clamp(
+  // Anchor the whole ult close to the caster: the sequence snapshot taken at
+  // the press (dive target just in front of Jorux, in his lane) drives the
+  // shower spread and finisher slam around the same point.
+  const seq = state.joruxUltSeq;
+  const centerX = seq?.targetX ?? clamp(
     player.x + player.facing * JORUX_TUNING.starfallAnchorAheadPx,
     bounds.min + 120,
     bounds.max - 120,
   );
-  const centerLane = clamp(Math.round(player.lane), 0, 2);
-  // Sky dragon: sweeps in, hovers over the shower, dives at the finisher (renderer path).
-  addSkillEffect(state, 'scarletStarfall', centerX, centerLane, player.facing, 1.65, 0, true);
+  const centerLane = seq?.lane ?? clamp(Math.round(player.lane), 0, 2);
   const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,
@@ -8018,6 +8035,23 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if (player.attack) {
     const attack = player.attack;
     attack.time += dt;
+    // Sky Dragon Descent Phase 1 (250ms): light pull/stagger pulse near the
+    // caster so the pack stays grouped for the dive impact.
+    if (state.char === 'jorux' && attack.kind === 'ultimate' && state.joruxUltSeq && !state.joruxUltSeq.pulled && attack.time >= 0.25) {
+      const seq = state.joruxUltSeq;
+      seq.pulled = true;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead) return;
+        if (bodyGapFrom(enemy, seq.startX, seq.lane) <= 280) {
+          if (enemy.kind !== 'boss') {
+            enemy.x += (seq.startX - enemy.x) * 0.35;
+            enemy.lane += (seq.lane - enemy.lane) * 0.25;
+          }
+          enemy.slow = Math.max(enemy.slow, enemy.kind === 'boss' ? 0.4 : 0.6);
+        }
+      });
+      burst(state, seq.startX, groundY(seq.lane) - 50, '#38bdf8', 10, 140);
+    }
     if (!attack.hit && attack.time >= attack.hitAt) {
       attack.hit = true;
       if (attack.kind === 'ultimate') ultimateHit(state);

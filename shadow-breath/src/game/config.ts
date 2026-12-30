@@ -902,7 +902,8 @@ export const JORUX_TUNING = {
   starfallMeteorCount: 14,
   starfallMeteorIntervalSec: 0.09,
   starfallSpreadPx: 1080, // total shower width around the caster-side ult anchor
-  starfallAnchorAheadPx: 220, // ult anchor sits this far in front of Jorux
+  starfallAnchorAheadPx: 220, // ult anchor/dive target sits this far in front of Jorux
+  starfallFinisherAtSec: 0.45, // finisher slam delay after the barrage starts (cast ~0.8s, on dive landing)
   starfallMeteorWindowPx: 150, // per-meteor damage window (x distance, any lane)
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,
@@ -963,7 +964,7 @@ export const SCARLET_STARFALL = {
   key: 'E / K',
   damage: 110,
   radius: 1600,
-  duration: 2.0,
+  duration: 1.85,
 } as const;
 
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {

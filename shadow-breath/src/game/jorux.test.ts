@@ -138,11 +138,21 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     // Enemy pack sits far ahead: the ult anchor must stay close to the caster,
     // not drift to the enemy centroid.
     const enemy = dummyEnemy(state, 401, startX + 700, 1);
-    state.enemies = [enemy];
+    const nearEnemy = dummyEnemy(state, 402, startX + 180, 2);
+    state.enemies = [enemy, nearEnemy];
 
     expect(startUltimate(state)).toBe(true);
+    // Sequence snapshot at the press: dive target 220px ahead, Phase 1-3
+    // i-frames granted, dragon sequence already playing.
+    expect(state.joruxUltSeq?.targetX).toBe(startX + JORUX_TUNING.starfallAnchorAheadPx);
+    expect(state.player.inv).toBeGreaterThanOrEqual(1.15);
+    expect(state.effects.some((e) => e.kind === 'scarletStarfall')).toBe(true);
+    // Phase 1 pull pulse (250ms): the near demon is dragged toward the caster.
+    step(state, 0.3);
+    expect(state.enemies[1].x).toBeLessThan(startX + 180);
+    expect(state.enemies[1].slow).toBeGreaterThan(0);
     // Mid-barrage: sky dragon aloft and several comets in flight at once.
-    step(state, 0.75);
+    step(state, 0.45);
     const dragon = state.effects.find((e) => e.kind === 'scarletStarfall');
     expect(dragon).toBeTruthy();
     expect(Math.abs((dragon?.x ?? 0) - startX)).toBeLessThanOrEqual(JORUX_TUNING.starfallAnchorAheadPx + 40);
@@ -151,8 +161,12 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(state.effects.filter((e) => e.kind === 'joruxStarfallMeteor').length).toBeGreaterThanOrEqual(4);
     expect(JORUX_TUNING.starfallMeteorCount).toBe(14);
 
+    // Finisher slam lands on dive touchdown (cast ~0.8s): the far dummy has
+    // already eaten the 50-damage surge before the old 1.6s mark.
+    step(state, 0.3);
+    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 50);
     step(state, 1.5);
-    // Shower (~4 hits x 6) + finisher surge (50) on the clustered dummy.
+    // Shower + finisher on the far dummy; barrage timeline fully drained.
     expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 55);
     expect(state.joruxStarfall).toBeNull();
   });

@@ -482,12 +482,12 @@ export const JORUX_SFX = {
     shatterFrom: 1400, shatterTo: 200, shatterQ: 0.8, shatterDur: 0.2, shatterVol: 0.07, shatterAttackSec: 0.005,
     ticks: 14, startSec: 0.35, stepSec: 0.09,
   },
-  surge: { // ult climax (~1.6s): sub rumble -> colossal roar -> inferno sweep
+  surge: { // ult climax (~0.8s, on dive landing): sub rumble -> colossal roar -> inferno sweep
     rumbleFrom: 56, rumbleTo: 27, rumbleDur: 1.5, rumbleVol: 0.13, rumbleReverb: 0.2,
     roarFrom: 72, roarTo: 38, roarDur: 1.3, roarVol: 0.1, roarDelaySec: 0.05, roarReverb: 0.3,
     sweepFrom: 2100, sweepTo: 260, sweepQ: 0.9, sweepDur: 1.35, sweepVol: 0.11, sweepDelaySec: 0.05, sweepAttackSec: 0.09,
     washFrom: 480, washTo: 150, washQ: 0.7, washDur: 1.1, washVol: 0.12, washDelaySec: 0.1, washAttackSec: 0.06,
-    atSec: 1.6,
+    atSec: 0.8,
   },
   ignition: { // Azure Overdrive passive proc (~0.5s): rune-seal chime -> flame pillar
     chimeNotes: [1975, 2637, 3136], chimeDurs: [0.32, 0.26, 0.2], chimeVols: [0.07, 0.05, 0.035], chimeStepSec: 0.05, chimeReverb: 0.3,
@@ -2504,7 +2504,7 @@ export class AudioManager {
         break;
       }
       case 'jorux': {
-        // Sky Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 1.6s.
+        // Sky Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 0.8s (dive landing).
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
@@ -2517,9 +2517,9 @@ export class AudioManager {
           this.tone(comet.thudFrom * j, comet.thudDur, 'sine', comet.thudVol, comet.thudTo * j, at + comet.thudDelaySec);
           this.noiseBurst(comet.shatterDur, comet.shatterFrom * j, comet.shatterQ, comet.shatterVol, at + comet.thudDelaySec, comet.shatterTo * j, false, 'lowpass', comet.shatterAttackSec);
         }
-        // Centerpiece meteor (1.6s) + full-lane Sky Dragon Surge
-        this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
-        this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
+        // Centerpiece slam (0.8s, dive landing) + full-lane Sky Dragon Surge
+        this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 0.8);
+        this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 0.8, 180 * j, false, 'lowpass');
         const surge = JORUX_SFX.surge;
         this.tone(surge.rumbleFrom * j, surge.rumbleDur, 'sine', surge.rumbleVol, surge.rumbleTo * j, surge.atSec, false, 0, surge.rumbleReverb);
         this.tone(surge.roarFrom * j, surge.roarDur, 'sawtooth', surge.roarVol, surge.roarTo * j, surge.atSec + surge.roarDelaySec, false, 0, surge.roarReverb);
