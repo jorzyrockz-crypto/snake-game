@@ -11,7 +11,7 @@ per-hero file sets.
   `dist/resources/voice/zeko/` on build), precached by the service-worker
   manifest. Cache-bust tokens (`?v=zeko1`) in `ASSET_CACHE_BUST`
   (`assets.ts`) — bump when a take is replaced.
-- **Voice:** pending user selection (Asian male audition).
+- **Voice:** `voice-11` — Russian-accented male, user-selected (Indian-English candidates rejected).
 - **Playback:** `AudioManager.playVoice(line, delaySec, hero)` in
   `shadow-breath/src/audio.ts`; random variant, global cooldown, mute/SFX
   + Voice Lines slider aware, lazy-preloaded per hero.
@@ -53,7 +53,7 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 7 | `volt-dash-2.mp3` | Volt Dash cast | "Too slow! Volt Dash!" | Taunting grin on *Too slow!*, sharp ringing name. |
 | 8 | `stormbell-spin-1.mp3` | Stormbell Spin cast | "Stormbell Spin — strike!" | Fierce and biting; hard push on the name, whip-crack on *strike!* |
 | 9 | `stormbell-spin-2.mp3` | Stormbell Spin cast | "Feel the shock! Stormbell Spin!" | High-voltage two-beat: urgent first half into crisp loud name. |
-| 10 | `crackling-barrage-1.mp3` | Crackling Barrage cast | "Crackling Barrage — fry 'em all!" | Wild energized grin; name surges up, punch on *fry 'em all!* |
+| 10 | `crackling-barrage-1.mp3` | Crackling Barrage cast | "Crackling Barrage! Every last spark!" | Wild energized grin; name surges up, punch on *every last spark!* (reworded from *fry 'em all!* — moderation blocked the original; take pending) |
 | 11 | `crackling-barrage-2.mp3` | Crackling Barrage cast | "No escape! Crackling Barrage!" | Commanding snap; *Lightning*-equivalent name crackles at top of range. |
 | 12 | `tempest-fang-overdrive-1.mp3` | Tempest Fang Overdrive (Ult) cast | "Ride the storm — Tempest Fang Overdrive!" | Fast soaring opener, razor-sharp breath, name slammed at maximum projection with booming syllable punch. |
 | 13 | `hurt-1.mp3` | Player hurt (light) | "Tch—!" | Sharp annoyed flinch, barely slowed. Quick/clipped. Dry. |
@@ -66,10 +66,12 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "No way… caught… off guard…" | Shocked breathless disbelief, voice cracking/fading on *off guard…* |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… my spark's… out…" | Weak pained exhale dropping to a whisper on *out…* |
 
-Generation happens in batches of ≤10 (per-turn cap): core first (select,
-battle start, skills, ult), then reactive + idle.
+Core batch generated with `voice-11` (9 of 10; `crackling-barrage-1`
+pending with the reactive batch). Durations: select 2.61s/1.65s,
+battle-start 1.65s, volt-dash 1.99s/2.30s, stormbell-spin 2.30s/2.61s,
+crackling-barrage-2 2.61s, ult 3.27s; 9 files, 167,967 B.
 
-## Trigger map (wired, silent until files land)
+## Trigger map (core wired; reactive/idle land with the next batch)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|

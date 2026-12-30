@@ -606,3 +606,14 @@ sheet's 0.55s silence) → rolling thunder → storm wash + ground arcs
 (~2.8s). Basic spark jab rebuilt noise-first. The voice system gained
 `zeko` as a third hero (`VoiceHeroId`/`HERO_VOICE_FILES.zeko` empty
 pending generation; all triggers hero-aware, silent until files land).
+
+**Zeko voice core (Russian voice).** Indian-English audition candidates
+were tried first and rejected by the user in favor of a Russian voice;
+the user selected `voice-11` (Russian-accented male). The core batch
+(select ×2, battle-start, Volt Dash ×2, Stormbell Spin ×2, Crackling
+Barrage variant 2, Tempest Fang Overdrive — 9 files, 167,967 B,
+`zeko1` cache tokens) is wired through the hero-aware voice system.
+`crackling-barrage-1` ("fry 'em all") was blocked by content moderation
+and reworded to "Crackling Barrage! Every last spark!"; it lands with
+the reactive (hurt/low-HP/victory/death) + idle batch, completing the
+21-line set.

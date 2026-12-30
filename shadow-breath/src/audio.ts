@@ -242,7 +242,13 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
   zeko: {
-    // Voice set pending generation (see docs/ZEKO_VOICE_LINES.md); SFX shipped first.
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    voltDash: ['volt-dash-1.mp3', 'volt-dash-2.mp3'],
+    stormbellSpin: ['stormbell-spin-1.mp3', 'stormbell-spin-2.mp3'],
+    // crackling-barrage-1.mp3 (reworded after a moderation block) lands with the reactive batch.
+    cracklingBarrage: ['crackling-barrage-2.mp3'],
+    tempestFangOverdrive: ['tempest-fang-overdrive-1.mp3'],
   },
 };
 

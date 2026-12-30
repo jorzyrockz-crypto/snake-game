@@ -98,6 +98,15 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/ren/solar-inferno-1.mp3': 'ren1',
   'voice/ren/victory-1.mp3': 'ren1',
   'voice/ren/victory-2.mp3': 'ren1',
+  'voice/zeko/battle-start-1.mp3': 'zeko1',
+  'voice/zeko/crackling-barrage-2.mp3': 'zeko1',
+  'voice/zeko/select-1.mp3': 'zeko1',
+  'voice/zeko/select-2.mp3': 'zeko1',
+  'voice/zeko/stormbell-spin-1.mp3': 'zeko1',
+  'voice/zeko/stormbell-spin-2.mp3': 'zeko1',
+  'voice/zeko/tempest-fang-overdrive-1.mp3': 'zeko1',
+  'voice/zeko/volt-dash-1.mp3': 'zeko1',
+  'voice/zeko/volt-dash-2.mp3': 'zeko1',
 };
 
 export function assetUrl(file: string): string {
