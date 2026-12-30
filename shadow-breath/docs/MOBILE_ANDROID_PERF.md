@@ -371,3 +371,14 @@ form one short row (40px tall, compact type/arrows to fit "Endless
 Survival"), freeing ~110px of vertical space so the title block breathes
 and the splash art shows around it. The loading panel keeps its column;
 tall/portrait layouts keep the stacked column with large tap targets.
+
+**Touch layout editor: collapsible panel + Dash to Utility.** Device shots
+showed the editor panel covering the combat cluster (ULT hidden behind the
+panel edge) so the group could not be grabbed. The panel now collapses —
+via a header toggle, and automatically while any cluster/button is being
+dragged (restoring its prior state on release) — leaving a slim pill
+(title/toggle/Done). Dash also moves from the combat radial arc to the
+Utility cluster (Jump/Heavy/Dash) on touch; its descriptor group stays
+`radial` for the shared desktop HUD, radial arc slots are now keyed by
+button so skills/ult keep their positions, cooldown tracking follows it
+into the utility set, and saved per-button offsets carry over by slot id.

@@ -32,6 +32,10 @@ interface TouchControlsProps {
   selectedButton?: TouchButtonSlotId | null;
   onSelectButton?: (slot: TouchButtonSlotId | null) => void;
   onChangeLayout?: (next: TouchLayoutConfig) => void;
+  /** Editor-panel hooks: fired when a cluster/button drag starts and ends,
+   *  so the panel can auto-collapse out of the way while dragging. */
+  onEditDragStart?: () => void;
+  onEditDragEnd?: () => void;
   runtimeRef?: RefObject<GameRuntime | null>;
   /** True for the touch battle shell; desktop overlay keeps its original loop. */
   touchDevice?: boolean;
@@ -42,13 +46,14 @@ interface TouchControlsProps {
 
 type ControlAction = DirectionAction | GameAction;
 
-const radialLayout = [
-  { angle: 182, radius: 132 }, // Dash
-  { angle: 212, radius: 112 }, // Skill 1
-  { angle: 244, radius: 112 }, // Skill 2
-  { angle: 274, radius: 116 }, // Skill 3
-  { angle: 242, radius: 174 }, // Ultimate
-];
+/** Combat-cluster arc slots keyed by button slot (Dash now lives in the
+ *  Utility cluster, so slots must not shift by array index). */
+const RADIAL_SLOTS: Partial<Record<TouchButtonSlotId, { angle: number; radius: number }>> = {
+  skill1: { angle: 212, radius: 112 },
+  skill2: { angle: 244, radius: 112 },
+  skill3: { angle: 274, radius: 116 },
+  ultimate: { angle: 242, radius: 174 },
+};
 
 /** Tiny guarded haptic tick (Android Chrome); no-op where unsupported (e.g. iOS). */
 function buzzHaptics(milliseconds: number): void {
@@ -118,6 +123,8 @@ export function TouchControls({
   selectedButton = null,
   onSelectButton,
   onChangeLayout,
+  onEditDragStart,
+  onEditDragEnd,
   runtimeRef,
   touchDevice = false,
   onAction,
@@ -169,8 +176,19 @@ export function TouchControls({
   // Unified hero combat controls driven by the same config + live keybindings as desktop HUD
   const controls = useMemo(() => buildHeroControls(char, keybindings), [char, keybindings]);
   const primary = controls.find((item) => item.group === 'primary');
-  const radialActions = controls.filter((item) => item.group === 'radial');
-  const utilityActions = controls.filter((item) => item.group === 'utility');
+  // Dash renders in the Utility cluster on touch (device request). Its
+  // descriptor group stays 'radial' for the shared desktop HUD; cooldown
+  // tracking is unaffected (dynamicControls picks it up via utility).
+  const { radialActions, utilityActions } = useMemo(() => {
+    const dash = controls.find((item) => item.action === 'dash');
+    return {
+      radialActions: controls.filter((item) => item.group === 'radial' && item.action !== 'dash'),
+      utilityActions: [
+        ...controls.filter((item) => item.group === 'utility'),
+        ...(dash ? [dash] : []),
+      ],
+    };
+  }, [controls]);
   const dynamicControls = useMemo(
     () => [
       ...radialActions,
@@ -306,6 +324,7 @@ export function TouchControls({
       rectWidth: rootRect.width,
       rectHeight: rootRect.height,
     };
+    onEditDragStart?.();
   };
 
   const startButtonDrag = (
@@ -339,6 +358,7 @@ export function TouchControls({
       rectWidth: 1,
       rectHeight: 1,
     };
+    onEditDragStart?.();
   };
 
   const moveClusterDrag = (event: ReactPointerEvent<HTMLElement>) => {
@@ -414,6 +434,7 @@ export function TouchControls({
   const endClusterDrag = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragRef.current && dragRef.current.pointerId === event.pointerId) {
       dragRef.current = null;
+      onEditDragEnd?.();
     }
   };
 
@@ -494,8 +515,8 @@ export function TouchControls({
     } as CSSProperties;
   };
 
-  const radialStyle = (index: number, slotId: TouchButtonSlotId): CSSProperties => {
-    const pos = radialLayout[index] ?? radialLayout[radialLayout.length - 1];
+  const radialStyle = (slotId: TouchButtonSlotId): CSSProperties => {
+    const pos = RADIAL_SLOTS[slotId] ?? RADIAL_SLOTS.ultimate ?? { angle: 242, radius: 174 };
     const angle = (pos.angle * Math.PI) / 180;
     return {
       '--x': `${Math.cos(angle) * pos.radius}px`,
@@ -714,7 +735,7 @@ export function TouchControls({
               {showKeyHints && <kbd className="touch-key-hint is-medallion">{primary.keyLabel}</kbd>}
             </button>
           )}
-          {radialActions.map((item, index) => {
+          {radialActions.map((item) => {
             const isBtnSelected = editing && selectedButton === item.slotId;
             return (
               <button
@@ -725,7 +746,7 @@ export function TouchControls({
                 data-slot={item.slotId}
                 aria-label={editing ? `Drag to move ${item.label}` : item.title}
                 title={editing ? `Drag to move ${item.label}` : item.title}
-                style={radialStyle(index, item.slotId)}
+                style={radialStyle(item.slotId)}
                 ref={(node) => setActionRef(item.action, node)}
                 onPointerDown={(event) => (editing ? startButtonDrag(event, 'combat', item.slotId, 'move') : pressAction(event, item.action))}
                 onPointerMove={editing ? moveClusterDrag : undefined}

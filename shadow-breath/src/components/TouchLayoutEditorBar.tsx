@@ -21,6 +21,9 @@ interface TouchLayoutEditorBarProps {
   onSelectButton: (slot: TouchButtonSlotId | null) => void;
   onChangeLayout: (next: TouchLayoutConfig) => void;
   onDone: () => void;
+  /** Collapsed (slim pill) state — set manually or auto while dragging. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 const CLUSTERS: readonly { id: TouchClusterId; label: string }[] = [
@@ -37,6 +40,8 @@ export function TouchLayoutEditorBar({
   onSelectButton,
   onChangeLayout,
   onDone,
+  collapsed = false,
+  onToggleCollapsed,
 }: TouchLayoutEditorBarProps) {
   const cluster = layout[selectedCluster];
   const btnOffset = selectedButton ? layout.buttonOffsets?.[selectedButton] : undefined;
@@ -76,7 +81,7 @@ export function TouchLayoutEditorBar({
 
   return (
     <div
-      className="touch-editor-bar"
+      className={`touch-editor-bar${collapsed ? ' is-collapsed' : ''}`}
       role="region"
       aria-label="Touch controls layout editor"
       onPointerDown={(e) => e.stopPropagation()}
@@ -89,6 +94,18 @@ export function TouchLayoutEditorBar({
             ? `Editing ${TOUCH_BUTTON_SLOT_LABELS[selectedButton]} · Drag to reposition`
             : 'Drag any button individually · Drag ⠿ tag to move group'}
         </span>
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            className="touch-editor-collapse"
+            data-sfx="toggle"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand layout editor panel' : 'Collapse layout editor panel'}
+            onClick={onToggleCollapsed}
+          >
+            {collapsed ? '▾' : '▴'}
+          </button>
+        )}
         <button type="button" className="touch-editor-done" data-sfx="toggle" onClick={onDone}>
           Done
         </button>
