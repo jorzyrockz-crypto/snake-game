@@ -308,7 +308,7 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
  * the raised DPR straight back down and Crisp would stay invisible. Crisp
  * is an explicit opt-in, so the ceiling rises to the same 1920x1080 the
  * canvas sizer already allows on mobile; the emergency governor still
- * wins (the runtime only uses this below degrade level 4).
+ * wins (the runtime only uses this below the level-5 hard floor).
  */
 export function crispHeroPixelBudget(profile: MobilePerfProfile): number {
   if (profile.formFactor === 'desktop') return profile.maxCanvasPixels;

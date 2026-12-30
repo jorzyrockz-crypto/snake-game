@@ -306,9 +306,10 @@ export class GameRuntime {
     // Crisp hero dial lifts the resolution caps in `g` (DPR cap + renderScale
     // floor — including the low-tier-phone hard caps above): without this the
     // backing store stays tiny and the browser's upscale to the physical
-    // screen blurs the crisp hero art away. Emergency degrade >= 4 overrides
-    // Crisp again (see withCrispHeroResolution), and levels 2-3 still scale
-    // the lifted renderScale down. Balanced/Performance are untouched. The
+    // screen blurs the crisp hero art away. Only the level-5 hard floor
+    // overrides Crisp again (see withCrispHeroResolution); levels 2-4 still
+    // scale the lifted renderScale down (x0.8 / x0.65) without dropping the
+    // DPR lift. Balanced/Performance are untouched. The
     // pixel-budget ceiling is lifted separately in syncCanvasResolution.
     const base = withCrispHeroResolution(g, this.degradeLevel);
     const frameCap = effectiveFrameCap(base, this.degradeLevel, this.isMobile);
@@ -672,10 +673,11 @@ export class GameRuntime {
       targetH = Math.round(minW / aspect);
     }
     targetH = Math.max(minH, targetH);
-    // Crisp hero lifts this ceiling too (see crispHeroPixelBudget); at
-    // emergency degrade the profile budget applies again unchanged.
+    // Crisp hero lifts this ceiling too (see crispHeroPixelBudget); below
+    // the level-5 hard floor. At the hard floor the profile budget applies
+    // again unchanged.
     const pixelBudget =
-      this.effectiveGraphics.heroSpriteQuality === 'crisp' && this.degradeLevel < 4
+      this.effectiveGraphics.heroSpriteQuality === 'crisp' && this.degradeLevel < 5
         ? crispHeroPixelBudget(this.mobileProfile)
         : this.mobileProfile.maxCanvasPixels;
     const budgeted = clampToPixelBudget(targetW, targetH, pixelBudget);

@@ -303,9 +303,13 @@ So Crisp now also lifts the *effective* resolution caps: DPR cap raised to
 3× (the device's native DPR), renderScale floored at 1.0, and the pixel
 budget ceiling raised to the sizer's mobile max (1920×1080) — applied to
 the runtime's effective copy only, never to the saved settings. The
-emergency governor still wins: at degrade level ≥ 4 Crisp yields and the
-old resolution floor applies, and levels 2–3 scale the lifted renderScale
-down as before. Balanced/Performance keep respecting every cap. The cost
+emergency governor still wins, but only at the hard floor: at degrade
+level ≥ 5 Crisp yields and the old resolution floor applies completely.
+Levels 2–4 keep the DPR lift and scale the lifted renderScale down
+(×0.8 / ×0.65) — yielding already at level 4 made Crisp vanish within
+seconds of any borderline fight (level 4 engages after just three
+≥100ms frames), i.e. the settings barely benefited during gameplay
+itself, only in menus/light scenes. Balanced/Performance keep respecting every cap. The cost
 is honest: Crisp is a whole-frame fill-rate increase (up to ~3× the pixels
 of the low-tier budget) plus the full-res atlas memory (twins evicted with
 the hero/state atlases) — that is the opt-in the dial now actually offers.

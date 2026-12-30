@@ -14,7 +14,10 @@ export type CombatVfxMode = 'low' | 'full';
  *    effective DPR cap / renderScale floor (withCrispHeroResolution) —
  *    on a high-DPR phone screen the backing store is otherwise upscaled
  *    so far that the sharper hero art is invisible. The emergency
- *    governor (degrade >= 4) overrides Crisp again: shot FPS beats sharpness.
+ *    governor's hard floor (degrade >= 5) overrides Crisp again: shot FPS beats
+ *    sharpness. (Level 4 keeps Crisp, at the governor's x0.65 renderScale —
+ *    yielding at 4 made Crisp vanish in ordinary fights, since level 4
+ *    engages within a few slow frames on low-tier phones.)
  *  - 'balanced': high-quality smoothing with the device-default art variant
  *    (mobile half-res sheets on phones, full sheets elsewhere).
  *  - 'performance': low-quality smoothing (the pre-crisp-hero behaviour) —
@@ -401,11 +404,15 @@ export const CRISP_HERO_DPR_CAP = 3;
  * phone hard cap (DPR 1.0, renderScale <= 0.8) shrinks the backing store,
  * the browser upscales it ~2-3x to the physical screen, and the full-res
  * hero art + 'high' smoothing are blurred away by that final upscale — the
- * exact "Crisp looks the same" report this fixes. At emergency degrade
- * (>= 4) Crisp yields completely: the governor's resolution floor wins.
+ * exact "Crisp looks the same" report this fixes. Only at the emergency
+ * hard floor (>= 5) does Crisp yield completely; at degrade 4 the governor
+ * still scales the lifted renderScale (x0.65) but keeps the lifted DPR cap,
+ * so Crisp does not vanish in ordinary borderline fights (level 4 engages
+ * within a few slow frames on low-tier phones — the "barely benefits during
+ * gameplay" device report this threshold answers).
  */
 export function withCrispHeroResolution(settings: GraphicsSettings, degradeLevel: number): GraphicsSettings {
-  if (settings.heroSpriteQuality !== 'crisp' || degradeLevel >= 4) return settings;
+  if (settings.heroSpriteQuality !== 'crisp' || degradeLevel >= 5) return settings;
   if (settings.dprCap >= CRISP_HERO_DPR_CAP && settings.renderScale >= 1) return settings;
   return {
     ...settings,
