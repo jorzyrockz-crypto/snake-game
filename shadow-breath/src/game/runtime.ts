@@ -101,6 +101,8 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
+  private yukiLowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
@@ -144,6 +146,7 @@ export class GameRuntime {
     this.state = createGameState(char, mode, difficulty, true, initialChapter);
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.yukiLowHpArmed = true;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
     this.mobileProfile = detectMobilePerfProfile();
@@ -367,6 +370,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.yukiLowHpArmed = true;
     this.clearInput();
     this.callbacks.onPause(false);
     this.callbacks.onHud(hudForState(this.state));
@@ -928,9 +932,19 @@ export class GameRuntime {
     const tookDamage = this.state.player.hp < this.previousHp;
     if (tookDamage) this.audio.hurt();
     // Yuki hurt bark (heavily cooldown-gated in AudioManager); never on the
-    // killing blow — the death line below owns that moment.
-    if (tookDamage && !this.state.over && this.state.char === 'yuki') {
-      this.audio.playVoice('hurt');
+    // killing blow — the death line below owns that moment. Crossing into
+    // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
+    // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
+    if (!this.state.over && this.state.char === 'yuki') {
+      const maxHp = this.state.player.maxHp;
+      const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;
+      if (hpFrac >= 0.4) this.yukiLowHpArmed = true;
+      if (tookDamage && hpFrac <= 0.3 && this.yukiLowHpArmed) {
+        this.yukiLowHpArmed = false;
+        this.audio.playVoice('lowHp');
+      } else if (tookDamage) {
+        this.audio.playVoice('hurt');
+      }
     }
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {

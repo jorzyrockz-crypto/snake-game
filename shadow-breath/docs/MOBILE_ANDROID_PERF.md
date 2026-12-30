@@ -519,4 +519,8 @@ here now."). Hurt fires from the runtime's existing HP-drop check
 result-sent hook, only on defeat by damage (`!victory && hp <= 0` — lantern
 failures and training respawns excluded), delayed 0.4 s, at `deathVolume`
 0.55, and bypasses the cooldown gates so the final line always lands.
-Voice set is now 15 files, ~188 KB.
+Voice set was 15 files (~188 KB); two low-HP lines followed ("I'm... still
+standing...", "This body... still moves...") firing once when HP crosses
+to ≤30% (re-arm at ≥40% hysteresis, priority over the hurt bark on the
+crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 17
+files, ~217 KB total.

@@ -1,7 +1,7 @@
 {
-  "version": "9a39abfe02da",
-  "totalFiles": 414,
-  "totalBytes": 221915147,
+  "version": "ef5b42fc936e",
+  "totalFiles": 416,
+  "totalBytes": 221944229,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -386,6 +386,8 @@
     "./resources/voice/yuki/hurt-1.mp3": "5200c1066904",
     "./resources/voice/yuki/hurt-2.mp3": "cc09afc06a82",
     "./resources/voice/yuki/hurt-3.mp3": "6099a296ff37",
+    "./resources/voice/yuki/lowhp-1.mp3": "4ea1983a698d",
+    "./resources/voice/yuki/lowhp-2.mp3": "4cd3e1a68001",
     "./resources/voice/yuki/nova-1.mp3": "47c9693574a0",
     "./resources/voice/yuki/select-1.mp3": "4004db5e3ad0",
     "./resources/voice/yuki/select-2.mp3": "927f52e4f670",
