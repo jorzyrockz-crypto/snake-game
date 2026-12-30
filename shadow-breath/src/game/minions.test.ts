@@ -15,7 +15,9 @@ import {
   bossForStage,
   pickMinionForStage,
 } from './config';
-import { advanceStage, createGameState, killEnemy, restartStage, spawnEnemy, updateGame } from './simulation';
+import { advanceStage, bossTriggerForState, createGameState, killEnemy, restartStage, spawnEnemy, startArachnidBossAttack, updateGame } from './simulation';
+import { drawGame } from './renderer';
+import { applyGraphicsPreset } from './graphicsSettings';
 import type { BossId, MinionId } from './types';
 
 const BOSS_SIZE_MAP: Record<Exclude<BossId, 'overlord'>, number> = {
@@ -168,5 +170,72 @@ describe('Boss-clan minion wiring (Sets 1–3)', () => {
     state.player.inv = 0;
     updateGame(state, 0.016, NO_INPUT);
     expect(state.player.hp).toBeLessThan(hpBeforeJump);
+  });
+});
+
+describe('black-matte VFX sheets keep additive blending with glow off', () => {
+  // The 18 minion VFX sheets (and the Arachnid/Kurokage boss sheets) are
+  // opaque pure-black art with no alpha channel: on glow-off devices they
+  // must still composite additively, or the black matte paints as a solid
+  // rectangle around the effect — demons dying inside a black box.
+  function recordingCtx(draws: Array<{ op: unknown; w: number }>): CanvasRenderingContext2D {
+    const gradient = { addColorStop: () => undefined };
+    const target: Record<string, unknown> = {
+      canvas: { width: 960, height: 540 },
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      drawImage: (...args: unknown[]) => {
+        if (args.length >= 9 && typeof args[7] === 'number') {
+          draws.push({ op: target.globalCompositeOperation, w: args[7] as number });
+        }
+      },
+    };
+    return new Proxy(target, {
+      get(t, prop) {
+        if (prop in t) return t[prop as string];
+        return () => undefined;
+      },
+      set(t, prop, value) {
+        t[prop as string] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+  }
+
+  const fakeAssets = {
+    get: () => ({ complete: true, naturalWidth: 1024, naturalHeight: 1024, src: 'fake-atlas' }),
+    ensureLoaded: () => Promise.resolve(),
+  } as unknown as Parameters<typeof drawGame>[2];
+
+  it('draws minion defeat bursts with lighter even on the Low preset', () => {
+    const draws: Array<{ op: unknown; w: number }> = [];
+    const state = createGameState('yuki', 'story');
+    state.enemies = [];
+    state.bossHazards = [];
+    state.minionVfxBursts = [{
+      minionId: 'shrineAcolyte', x: 400, lane: 1, facing: 1, row: 3, time: 0.1, duration: 0.48, size: 140,
+    }];
+    drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
+    const burstDraws = draws.filter((d) => d.w === 140);
+    expect(burstDraws.length).toBeGreaterThan(0);
+    expect(burstDraws.every((d) => d.op === 'lighter')).toBe(true);
+  });
+
+  it('draws Arachnid black-matte boss sheets with screen even on the Low preset', () => {
+    const draws: Array<{ op: unknown; w: number }> = [];
+    const state = createGameState('yuki', 'story');
+    state.chapter = 6;
+    state.kills = bossTriggerForState(state);
+    const boss = spawnEnemy(state);
+    expect(boss.bossId).toBe('arachnid');
+    state.enemies = [boss];
+    state.bossHazards = [];
+    expect(startArachnidBossAttack(state, boss, 'skitteringRush')).toBe(true);
+    if (boss.bossAttack) boss.bossAttack.time = boss.bossAttack.windup + 0.1; // active window: 320px sheet
+    drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
+    const sheetDraws = draws.filter((d) => d.w === 320);
+    expect(sheetDraws.length).toBeGreaterThan(0);
+    expect(sheetDraws.every((d) => d.op === 'screen')).toBe(true);
   });
 });

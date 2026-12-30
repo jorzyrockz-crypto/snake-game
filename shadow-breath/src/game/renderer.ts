@@ -1215,7 +1215,9 @@ interface BossAtlasPlacement {
   anchor?: number;
   /** Squash the square cell vertically (wide effects like chain/beams). */
   heightScale?: number;
-  /** Use additive screen blending for VFX sheets authored on solid #000000 backgrounds. */
+  /** VFX sheet authored on an opaque solid #000000 matte (Arachnid/Kurokage
+   *  families): must composite with 'screen' even when glow is off, or the
+   *  black matte draws as a solid rectangle. Not a glow effect — correctness. */
   additive?: boolean;
 }
 
@@ -1249,7 +1251,10 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   ctx.save();
   ctx.translate(placement.x, placement.y);
   ctx.scale(placement.facing ?? 1, 1);
-  if (placement.additive) ctx.globalCompositeOperation = screenOp();
+  // Opaque black-matte sheets: 'screen' always (see BossAtlasPlacement.additive).
+  // Deliberately NOT screenOp() — its glow-off source-over fallback would
+  // paint the matte black as a rectangle around the effect.
+  if (placement.additive) ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
   // 'high' bilinear smoothing is noticeably more expensive on large atlas
@@ -5889,7 +5894,12 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   const bursts = state.minionVfxBursts;
   if (!bursts || bursts.length === 0) return;
   ctx.save();
-  ctx.globalCompositeOperation = additiveOp();
+  // All 18 minion VFX sheets are opaque pure-black additive art — 'lighter'
+  // is required even with glow off, otherwise attack/defeat bursts paint
+  // their black matte as a square (the reported "demons die inside a black
+  // box" on mobile). Bursts are short and capped (24), so the blend pass is
+  // affordable; correctness wins over the glow-off fallback here.
+  ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   for (let i = 0; i < bursts.length; i += 1) {
@@ -6782,7 +6792,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * crescentCell;
         const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
-        ctx.globalCompositeOperation = additiveOp();
+        ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
@@ -6817,7 +6827,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * magatamaCell;
         const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
-        ctx.globalCompositeOperation = additiveOp();
+        ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
@@ -6854,7 +6864,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * lanceCell;
         const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
-        ctx.globalCompositeOperation = additiveOp();
+        ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
@@ -6950,6 +6960,13 @@ let richEffectsEnabled = true;
  * frame budget is not. The boss intro/death cinematics go through the same
  * helpers: on a glow-off device their full-screen additive washes were part
  * of the Chapter-5 collapse reports, and they now fall back identically.
+ *
+ * EXCEPTION — opaque black-matte sheets (minion VFX bursts, Arachnid and
+ * Kurokage boss/projectile sheets): those images have no alpha channel, so
+ * 'source-over' paints the black background as a solid rectangle around the
+ * effect (demons dying inside a black box on mobile). Their draw sites use
+ * 'lighter'/'screen' directly and must never route through these helpers.
+ * The helpers are only safe for transparent sprites and procedural glow.
  */
 function additiveOp() {
   return richEffectsEnabled ? 'lighter' : 'source-over';
