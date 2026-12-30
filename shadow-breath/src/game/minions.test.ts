@@ -17,7 +17,7 @@ import {
 } from './config';
 import { advanceStage, bossTriggerForState, createGameState, killEnemy, restartStage, spawnEnemy, startArachnidBossAttack, updateGame } from './simulation';
 import { drawGame } from './renderer';
-import { applyGraphicsPreset } from './graphicsSettings';
+import { applyGraphicsPreset, patchGraphicsSettings } from './graphicsSettings';
 import type { BossId, MinionId } from './types';
 
 const BOSS_SIZE_MAP: Record<Exclude<BossId, 'overlord'>, number> = {
@@ -178,7 +178,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   // opaque pure-black art with no alpha channel: on glow-off devices they
   // must still composite additively, or the black matte paints as a solid
   // rectangle around the effect — demons dying inside a black box.
-  function recordingCtx(draws: Array<{ op: unknown; w: number; q: unknown }>): CanvasRenderingContext2D {
+  function recordingCtx(draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }>): CanvasRenderingContext2D {
     const gradient = { addColorStop: () => undefined };
     const target: Record<string, unknown> = {
       canvas: { width: 960, height: 540 },
@@ -187,7 +187,12 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
       createRadialGradient: () => gradient,
       drawImage: (...args: unknown[]) => {
         if (args.length >= 9 && typeof args[7] === 'number') {
-          draws.push({ op: target.globalCompositeOperation, w: args[7] as number, q: target.imageSmoothingQuality });
+          draws.push({
+            op: target.globalCompositeOperation,
+            w: args[7] as number,
+            q: target.imageSmoothingQuality,
+            sw: typeof args[3] === 'number' ? args[3] : undefined,
+          });
         }
       },
     };
@@ -204,12 +209,19 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   }
 
   const fakeAssets = {
-    get: () => ({ complete: true, naturalWidth: 1024, naturalHeight: 1024, src: 'fake-atlas' }),
+    // Full-res hero twins (`<asset>-full`, Crisp dial) report 2048 wide;
+    // everything else reports the 1024 mobile variant.
+    get: (key: string) => ({
+      complete: true,
+      naturalWidth: typeof key === 'string' && key.endsWith('-full') ? 2048 : 1024,
+      naturalHeight: typeof key === 'string' && key.endsWith('-full') ? 2048 : 1024,
+      src: 'fake-atlas',
+    }),
     ensureLoaded: () => Promise.resolve(),
   } as unknown as Parameters<typeof drawGame>[2];
 
   it('draws minion defeat bursts with lighter even on the Low preset', () => {
-    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
     const state = createGameState('yuki', 'story');
     state.enemies = [];
     state.bossHazards = [];
@@ -224,7 +236,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   });
 
   it('draws Arachnid black-matte boss sheets with screen even on the Low preset', () => {
-    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
     const state = createGameState('yuki', 'story');
     state.chapter = 6;
     state.kills = bossTriggerForState(state);
@@ -242,7 +254,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   });
 
   it('keeps the hero sprite on high-quality smoothing even on the Low preset', () => {
-    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
     const state = createGameState('yuki', 'story');
     state.enemies = [];
     state.bossHazards = [];
@@ -252,5 +264,21 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     const heroDraws = draws.filter((d) => d.w === 170);
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'high')).toBe(true);
+    // Crisp (the Low preset default) also prefers the full-res hero sheet:
+    // a 2048 atlas cell is 512px wide, not the 256px mobile-variant cell.
+    expect(heroDraws.every((d) => d.sw === 512)).toBe(true);
+  });
+
+  it('Hero Performance dial drops the hero to cheap smoothing + default art', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+    const state = createGameState('yuki', 'story');
+    state.enemies = [];
+    state.bossHazards = [];
+    const graphics = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'performance' });
+    drawGame(recordingCtx(draws), state, fakeAssets, undefined, graphics);
+    const heroDraws = draws.filter((d) => d.w === 170);
+    expect(heroDraws.length).toBeGreaterThan(0);
+    expect(heroDraws.every((d) => d.q === 'low')).toBe(true);
+    expect(heroDraws.every((d) => d.sw === 256)).toBe(true);
   });
 });
