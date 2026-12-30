@@ -280,6 +280,11 @@ export class AssetLibrary {
     // On Android/mobile/low-RAM devices, keep boot lean (~13 MB) so Home unlocks fast.
     for (const atlas of Object.values(ATLASES)) {
       this.bootKeys.push(registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height));
+      // Full-resolution twin for the Hero Sprite Quality 'crisp' dial: on
+      // phones the boot key above is the half-res mobile variant, so also
+      // register the 2048 original under `<asset>-full` (NOT a boot key —
+      // only the active hero's twin is ever requested, by the renderer).
+      if (phoneDevice) register(`${atlas.asset}-full`, atlas.file, atlas.width, atlas.height);
     }
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
@@ -316,6 +321,7 @@ export class AssetLibrary {
     for (const atlas of Object.values(STATE_ATLASES)) {
       if (!atlas) continue;
       registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height);
+      if (phoneDevice) register(`${atlas.asset}-full`, atlas.file, atlas.width, atlas.height);
     }
     for (const cfg of Object.values(PET_CONFIGS)) {
       waveHeroVfx.push(registerAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
@@ -600,6 +606,7 @@ export class AssetLibrary {
     const atlas = STATE_ATLASES[characterId];
     if (!atlas) return;
     this.dropLoaded(atlas.asset);
+    this.dropLoaded(`${atlas.asset}-full`);
   }
 
   /** Drop a loaded bitmap and un-index it so the decoder's RGBA can be collected. */
@@ -626,8 +633,12 @@ export class AssetLibrary {
     for (const id of Object.keys(ATLASES) as CharacterId[]) {
       if (id === activeId) continue;
       this.dropLoaded(ATLASES[id].asset);
+      this.dropLoaded(`${ATLASES[id].asset}-full`);
       const stateAtlas = STATE_ATLASES[id];
-      if (stateAtlas) this.dropLoaded(stateAtlas.asset);
+      if (stateAtlas) {
+        this.dropLoaded(stateAtlas.asset);
+        this.dropLoaded(`${stateAtlas.asset}-full`);
+      }
       for (const key of HERO_VFX_KEYS[id] ?? []) this.dropLoaded(key);
     }
   }

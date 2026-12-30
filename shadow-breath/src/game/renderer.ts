@@ -28,6 +28,7 @@ import {
   DEFAULT_GRAPHICS_SETTINGS,
   ambientParticleDensity,
   type GraphicsSettings,
+  type HeroSpriteQuality,
 } from './graphicsSettings';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
@@ -1632,11 +1633,12 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const size = HERO_RENDER_SIZE;
   // Crispness: the hero is the one sprite the player always looks at, and a
   // single high-quality-filtered blit per frame is negligible next to the
-  // boss sheets — so both hero branches below force smoothingQuality 'high'
-  // even with glow off (Low preset). Enemies/FX keep the 'low' filter where
-  // dozens of blits make it matter. This does not raise the backing-store
-  // resolution (the governor owns that); it stops the atlas downscale
-  // itself from being the soft step.
+  // boss sheets — so the hero branches below use the Hero Sprite Quality
+  // dial ('crisp'/'balanced' = high-quality filter even with glow off on
+  // Low; 'performance' = cheap filter). Enemies/FX keep the 'low' filter
+  // where dozens of blits make it matter. This does not raise the
+  // backing-store resolution (the governor owns that); it stops the atlas
+  // downscale itself from being the soft step.
 
   ctx.save();
   if (state.char === 'ren' || state.char === 'zeko') {
@@ -1908,11 +1910,31 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
         overT,
       )
     : null;
-  const stateImage = statePick && stateMeta
-    ? usableImage(assets.get(stateMeta.asset), stateMeta.width, stateMeta.height)
+  // Hero Sprite Quality dial (separate from scene preset/governor):
+  // 'crisp' prefers the full-resolution hero/state sheets even on phones
+  // (registered as `<asset>-full`; self-heals in via requestAtlasArt and
+  // the mobile variant draws until the full sheet lands). 'balanced' and
+  // 'performance' use the device-default variant. Smoothing: 'performance'
+  // is the only mode allowed the cheap 'low' filter; crisp/balanced always
+  // get the high-quality downscale.
+  const heroSmoothing = heroSpriteQuality === 'performance' ? 'low' : 'high';
+  const heroFullState = heroSpriteQuality === 'crisp' && statePick && stateMeta
+    ? usableImage(assets.get(`${stateMeta.asset}-full`), stateMeta.width, stateMeta.height)
     : undefined;
+  if (heroSpriteQuality === 'crisp' && statePick && stateMeta && !heroFullState) {
+    requestAtlasArt(assets, `${stateMeta.asset}-full`);
+  }
+  const stateImage = heroFullState ?? (statePick && stateMeta
+    ? usableImage(assets.get(stateMeta.asset), stateMeta.width, stateMeta.height)
+    : undefined);
 
-  const image = usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  const heroFullImage = heroSpriteQuality === 'crisp'
+    ? usableImage(assets.get(`${character.asset}-full`), atlas.width, atlas.height)
+    : undefined;
+  if (heroSpriteQuality === 'crisp' && !heroFullImage) {
+    requestAtlasArt(assets, `${character.asset}-full`);
+  }
+  const image = heroFullImage ?? usableImage(assets.get(character.asset), atlas.width, atlas.height);
   if (statePick && stateImage && stateMeta) {
     // Reaction pose from the second sheet: same transform, scale and anchor as
     // the base atlas (both are 512px cells normalized to one ground baseline).
@@ -1930,7 +1952,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high'; // hero stays crisp even on Low (single sprite; see drawPlayer note)
+    ctx.imageSmoothingQuality = heroSmoothing; // Hero Sprite Quality dial (see drawPlayer note)
     // Derive cell size from the actual image dimensions: on mobile the atlas
     // is registered at half dimensions (1024² vs 2048²), so the hardcoded
     // cellSize (512) would grab a 512×512 region = 2×2 cells = all 4 frames
@@ -1959,7 +1981,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high'; // hero stays crisp even on Low (single sprite; see drawPlayer note)
+    ctx.imageSmoothingQuality = heroSmoothing; // Hero Sprite Quality dial (see drawPlayer note)
     ctx.drawImage(
       image,
       frame * cellOf(image, atlas.columns),
@@ -6973,6 +6995,11 @@ let richEffectsEnabled = true;
  *  minion-burst draws. Decorative overlays only — procedural hazard shapes
  *  carry hitbox readability at full size regardless. */
 let mobileFxScale = 1;
+/** Hero-sprite dial (GraphicsSettings.heroSpriteQuality), mirrored by
+ *  drawGame. Separate from richEffectsEnabled/glow on purpose: the player
+ *  picks it once and neither the scene preset nor the adaptive governor
+ *  overrides it. Defaults to 'crisp' for draw calls outside drawGame. */
+let heroSpriteQuality: HeroSpriteQuality = 'crisp';
 
 /**
  * Additive blending ('lighter'/'screen') forces an extra blend pass per draw
@@ -7060,6 +7087,7 @@ export function drawGame(
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
   const disableGlow = !graphics.glowEnabled;
   richEffectsEnabled = graphics.glowEnabled;
+  heroSpriteQuality = graphics.heroSpriteQuality ?? 'crisp';
   mobileFxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
   applyShadowPatch(ctx, disableGlow);
 
