@@ -814,7 +814,9 @@ flight whistle, panned by arrow offset, heavy arrows bigger). Her ult's
 arrow-rain finale got `lumiUltRain()` synced to Celestial Soul Weaver's
 frames: four descending whistle volleys on rain frames 4-7 (0.33-0.58s,
 panning across the field) with landing patter, then the frame-8 sunburst
-boom + reverbed bells + sparkle tail — fired when a non-hostile weaver
+EXPLOSION (soft-clipped 135→28Hz sub boom + 4200→110Hz blast sweep + air
+whoosh + rolling rumble + panning debris crackle, soul bells ringing
+through the tail) — fired when a non-hostile weaver
 effect spawns.
 (samurai phase-2 transition, Corrupted Charge).
 
