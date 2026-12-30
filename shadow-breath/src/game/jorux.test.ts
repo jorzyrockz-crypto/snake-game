@@ -90,6 +90,22 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(state.player.joruxKi ?? 0).toBeGreaterThanOrEqual(1);
   });
 
+  it('Coiling Dragon Rush dashes through enemies and strikes on pass-through', () => {
+    const state = createGameState('jorux', 'training', 'normal', true);
+    state.player.lane = 1;
+    const startX = state.player.x;
+    state.enemies = [dummyEnemy(state, 501, startX + 300, 1)];
+
+    expect(startSkill(state, 'rubyLance')).toBe(true);
+    step(state, 0.55);
+
+    // The dash carried Jorux well past his starting point...
+    expect(state.player.x).toBeGreaterThan(startX + 200);
+    // ...and the enemy took the rush strike + wake pillar damage.
+    expect(state.enemies[0].hp).toBeLessThan(500);
+    expect(state.player.joruxKi ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
   it('Dragon Ki builds on combo finishers; at 5 stacks Azure Overdrive arms barrier + empowerment', () => {
     const state = createGameState('jorux', 'training', 'normal', true);
     state.player.lane = 1;

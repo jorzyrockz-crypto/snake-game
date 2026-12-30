@@ -2525,7 +2525,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'joruxLanceCharge', player.x + player.facing * 42, player.lane, player.facing, 0.5, 0, true);
     addSkillEffect(
       state, 'joruxLanceBolt', player.x + player.facing * 60, player.lane, player.facing,
-      0.66, 0, false, [],
+      0.3, 0, false, [],
       Math.round(JORUX_TUNING.lanceDamage * mult + (player.level - 1) * 4), 34,
     );
     for (let i = 0; i < 5; i += 1) {
@@ -3408,8 +3408,9 @@ function updateSkills(state: GameState, dt: number): void {
         });
       }
     } else if (effect.kind === 'joruxLanceBolt') {
-      // Coiling Dragon Rush strike body: the serpent-dragon carries the dash.
-      effect.x += effect.facing * 700 * dt;
+      // Coiling Dragon Rush strike body: rides 60px ahead of the dashing
+      // Jorux at dash speed, so hits land exactly as he passes through.
+      effect.x += effect.facing * 1550 * dt;
       const boltDmg = effect.damage ?? JORUX_TUNING.lanceDamage;
       state.enemies.forEach((enemy) => {
         if (enemy.dead || effect.hits.includes(enemy.id)) return;
