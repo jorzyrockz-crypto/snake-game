@@ -476,11 +476,11 @@ export const JORUX_SFX = {
     washFrom: 2400, washTo: 700, washQ: 0.9, washDur: 0.6, washVol: 0.06, washDelaySec: 0.05, washAttackSec: 0.05,
   },
   comet: { // one plunging comet inside the ult timeline (whistle -> shatter)
-    whistleFrom: 1550, whistleStepFrom: 90, whistleQ: 2.4, whistleDur: 0.16, whistleVol: 0.05, whistleAttackSec: 0.01,
+    whistleFrom: 1550, whistleStepFrom: 90, whistleQ: 2.4, whistleDur: 0.16, whistleVol: 0.035, whistleAttackSec: 0.01,
     diveRatio: 0.92, diveTo: 240, diveDur: 0.15, diveVol: 0.045,
     thudFrom: 118, thudTo: 40, thudDur: 0.22, thudVol: 0.09, thudDelaySec: 0.09,
     shatterFrom: 1400, shatterTo: 200, shatterQ: 0.8, shatterDur: 0.2, shatterVol: 0.07, shatterAttackSec: 0.005,
-    ticks: 6, startSec: 0.35, stepSec: 0.2,
+    ticks: 14, startSec: 0.35, stepSec: 0.09,
   },
   surge: { // ult climax (~1.6s): sub rumble -> colossal roar -> inferno sweep
     rumbleFrom: 56, rumbleTo: 27, rumbleDur: 1.5, rumbleVol: 0.13, rumbleReverb: 0.2,

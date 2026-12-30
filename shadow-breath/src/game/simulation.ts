@@ -1937,21 +1937,27 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     );
     const bounds = worldBoundsX(state);
     while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
+      // Meteor shower: 14 blue-fire comets rolling across a wide spread
+      // around the enemy centroid, lanes varied so no two drops stack.
       const spread = (sf.meteorsDropped / Math.max(1, JORUX_TUNING.starfallMeteorCount - 1)) - 0.5;
-      const mx = clamp(sf.centerX + spread * 540, bounds.min + 60, bounds.max - 60);
-      const mlane = sf.meteorsDropped % 3;
-      addSkillEffect(state, 'joruxStarfallPortal', mx - sf.facing * 50, 0, sf.facing, 0.95, 0, true);
+      const mx = clamp(sf.centerX + spread * JORUX_TUNING.starfallSpreadPx, bounds.min + 60, bounds.max - 60);
+      const mlane = [1, 0, 2, 1, 2, 0][sf.meteorsDropped % 6];
+      if (sf.meteorsDropped % 5 === 0) {
+        addSkillEffect(state, 'joruxStarfallPortal', mx - sf.facing * 50, 0, sf.facing, 0.95, 0, true);
+      }
       addSkillEffect(state, 'joruxStarfallMeteor', mx, mlane, sf.facing, 1.0, 0, true);
+      // Impact starburst flash timed to the meteor's landing.
+      addSkillEffect(state, 'joruxSigilErupt', mx, mlane, sf.facing, 0.5, 0.4, true);
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
-        if (Math.abs(enemy.x - mx) <= 185) {
+        if (Math.abs(enemy.x - mx) <= JORUX_TUNING.starfallMeteorWindowPx) {
           damageEnemy(state, enemy, perMeteor, Math.sign(enemy.x - mx) || sf.facing, true);
         }
       });
-      burst(state, mx, groundY(mlane) - 48, '#fb7185', 10, 180);
-      state.shake = Math.max(state.shake, 5);
+      burst(state, mx, groundY(mlane) - 48, '#38bdf8', 7, 150);
+      state.shake = Math.max(state.shake, 2);
       sf.meteorsDropped += 1;
-      sf.nextMeteorAt += 0.2;
+      sf.nextMeteorAt += JORUX_TUNING.starfallMeteorIntervalSec;
     }
 
     if (!sf.finisherDropped && sf.elapsed >= 1.25) {
@@ -1991,7 +1997,8 @@ function joruxUltimateHit(state: GameState): void {
   const centerX = living.length > 0
     ? clamp(living.reduce((sum, e) => sum + e.x, 0) / living.length, bounds.min + 120, bounds.max - 120)
     : clamp(player.x + player.facing * 200, bounds.min + 120, bounds.max - 120);
-  addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.4, 0, true);
+  // Sky dragon: sweeps in, hovers over the shower, dives at the finisher (renderer path).
+  addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.65, 0, true);
   const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,

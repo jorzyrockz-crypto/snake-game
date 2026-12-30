@@ -7559,25 +7559,57 @@ function drawJoruxSkillEffect(
   const t = Math.min(1, Math.max(0, local / duration));
   const y = groundY(effect.lane) + cell.yOff;
   const scale = effect.pulse || 1;
-  // Sky Dragon Descent choreography: comets and the centerpiece meteor PLUNGE
-  // from the sky (ease-in fall) instead of popping in at ground level; the
-  // sky portal tears open and the crater erupts outward on impact.
+  // Sky Dragon Descent choreography: a shower of blue-fire comets PLUNGES
+  // from high sky (ease-in fall + vertical stretch), the sky dragon sweeps
+  // in, hovers over the barrage, then DIVES headfirst into the finisher
+  // impact; portals tear open and the crater erupts outward.
   let fallLift = 0;
+  let motionX = 0;
   let extraScale = 1;
+  let stretchY = 1;
+  let stretchX = 1;
   if (effect.kind === 'joruxStarfallMeteor') {
-    const fall = Math.min(1, t / 0.5);
-    fallLift = (1 - fall * fall) * 340;
+    const fall = Math.min(1, t / 0.42);
+    fallLift = (1 - fall * fall) * 520;
+    stretchY = 1 + 0.35 * (1 - fall);
+    stretchX = 1 - 0.12 * (1 - fall);
   } else if (effect.kind === 'joruxStarfallBigMeteor') {
     const fall = Math.min(1, t / 0.42);
     fallLift = (1 - fall * fall) * 430;
     extraScale = 0.85 + 0.15 * fall;
-  } else if (effect.kind === 'joruxStarfallPortal' || effect.kind === 'scarletStarfall') {
+  } else if (effect.kind === 'scarletStarfall') {
+    // Dragon flight path (effect.x = finisher impact, duration spans the ult):
+    // enter from high sky -> hover/drift over the shower -> dive to impact.
+    const dir = effect.facing || 1;
+    if (t < 0.22) {
+      const p = t / 0.22;
+      const ease = 1 - (1 - p) * (1 - p);
+      motionX = dir * (520 - ease * 400);
+      fallLift = 300 - ease * 160;
+      extraScale = 0.55 + 0.5 * ease;
+    } else if (t < 0.62) {
+      const p = (t - 0.22) / 0.4;
+      motionX = dir * (120 - p * 90);
+      fallLift = 140 - p * 30 + Math.sin(p * Math.PI * 2) * 10;
+      extraScale = 1.05;
+    } else if (t < 0.76) {
+      const p = (t - 0.62) / 0.14;
+      motionX = dir * 30 * (1 - p);
+      fallLift = 110 * (1 - p * p);
+      extraScale = 1.05 - p * 0.1;
+      stretchY = 1 + 0.18 * p;
+    } else {
+      motionX = 0;
+      fallLift = 0;
+      extraScale = 0.95;
+    }
+  } else if (effect.kind === 'joruxStarfallPortal') {
     extraScale = 0.55 + 0.5 * Math.min(1, t / 0.28);
   } else if (effect.kind === 'joruxStarfallCrater') {
     extraScale = 0.65 + 0.55 * Math.min(1, t / 0.16);
   }
   ctx.save();
-  ctx.translate(effect.x, y - fallLift);
+  ctx.translate(effect.x + motionX, y - fallLift);
   ctx.scale(effect.facing || 1, 1);
   ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
   if (img) {
@@ -7585,8 +7617,8 @@ function drawJoruxSkillEffect(
     const ch = img.height / 4;
     const sx = cell.col * cw;
     const sy = cell.row * ch;
-    const dw = cell.w * scale * extraScale * (0.94 + t * 0.14);
-    const dh = cell.h * scale * extraScale * (0.94 + t * 0.14);
+    const dw = cell.w * scale * extraScale * stretchX * (0.94 + t * 0.14);
+    const dh = cell.h * scale * extraScale * stretchY * (0.94 + t * 0.14);
     ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
@@ -7764,17 +7796,41 @@ function drawPreviewSkillVfx(
           drawCell(0, 0, px, groundPy + spread, 132 * scale, 76 * scale, alpha);
         }
       } else {
-        // Sky Dragon Descent: comet plunge, then the ground-slam starburst.
-        if (progress < 0.58) {
-          const dp = progress / 0.58;
-          const px = centerX + (128 - dp * 72) * scale;
-          const py = height - (292 - dp * 188) * scale;
-          drawCell(3, 1, px, py, 150 * scale, 118 * scale, Math.min(1, dp * 3));
+        // Sky Dragon Descent: a rolling shower of blue comets, the sky dragon
+        // sweeping in overhead, then its dive into the ground-slam starburst.
+        for (let i = 0; i < 4; i += 1) {
+          const start = i * 0.13;
+          const local = (progress - start) / 0.3;
+          if (local <= 0 || local >= 1) continue;
+          const fall = local * local;
+          const px = centerX + ((i - 1.5) * 52 + local * 26) * scale;
+          const py = height - (300 - fall * 196) * scale;
+          drawCell(3, 1, px, py, 92 * scale, (74 + (1 - fall) * 30) * scale, Math.min(1, local * 4) * (1 - Math.max(0, local - 0.8) / 0.2));
         }
-        if (progress >= 0.55) {
-          const bp = (progress - 0.55) / 0.45;
+        // Dragon: enter high -> hover -> dive to the impact point.
+        let dpx = centerX + 56 * scale;
+        let dpy = groundPy - 40 * scale;
+        let dScale = 1;
+        if (progress < 0.24) {
+          const p = progress / 0.24;
+          const ease = 1 - (1 - p) * (1 - p);
+          dpx = centerX + (190 - ease * 110) * scale;
+          dpy = height - (300 - ease * 150) * scale;
+          dScale = 0.6 + 0.4 * ease;
+        } else if (progress < 0.64) {
+          const p = (progress - 0.24) / 0.4;
+          dpx = centerX + (80 - p * 24) * scale;
+          dpy = height - (150 - p * 24 + Math.sin(p * Math.PI * 2) * 6) * scale;
+        } else if (progress < 0.8) {
+          const p = (progress - 0.64) / 0.16;
+          dpx = centerX + 56 * (1 - p) * scale;
+          dpy = groundPy - 40 * scale - (1 - p * p) * 86 * scale;
+        }
+        drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18));
+        if (progress >= 0.78) {
+          const bp = (progress - 0.78) / 0.22;
           drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
-          drawCell(0, 3, centerX + 56 * scale, groundPy, 170 * scale * (0.8 + bp * 0.4), 150 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
+          drawCell(0, 3, centerX + 56 * scale, groundPy, 180 * scale * (0.8 + bp * 0.4), 160 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
         }
       }
       return;

@@ -897,9 +897,12 @@ export const JORUX_TUNING = {
   swapSynergyHitStop: 0.045,
   swapSynergyDelaySec: 0.03,
   lanceDamage: 32,
-  starfallBarrageTotalDamage: 60,
+  starfallBarrageTotalDamage: 84,
   starfallFinisherDamage: 50,
-  starfallMeteorCount: 6,
+  starfallMeteorCount: 14,
+  starfallMeteorIntervalSec: 0.09,
+  starfallSpreadPx: 1080, // total shower width around the enemy centroid
+  starfallMeteorWindowPx: 150, // per-meteor damage window (x distance, any lane)
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,
   kiDurationSec: 6.0,
