@@ -518,6 +518,18 @@ export function MainMenu({
     setUpdateCardIndex(0);
   }, [selectedChar.id]);
 
+  // Ren idle bark: linger on his select screen and he starts grumbling
+  // (first at 12s, then every 45s; reset whenever the selected hero changes).
+  useEffect(() => {
+    if (selectedChar.id !== 'ren') return;
+    const first = window.setTimeout(() => audio.playVoice('idle', 0, 'ren'), 12000);
+    const repeat = window.setInterval(() => audio.playVoice('idle', 0, 'ren'), 45000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(repeat);
+    };
+  }, [audio, selectedChar.id]);
+
   // Reset highlighted skill, cancel any active preview cast, and prioritize
   // this hunter's real VFX sheets so clicking skills plays them instantly.
   useEffect(() => {

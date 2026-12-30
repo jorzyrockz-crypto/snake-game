@@ -70,9 +70,11 @@ Durations are full file lengths (generated files include head/tail silence).
 | 17 | `victory-2.mp3` | Victory (run won) | "Heh… barely broke a sweat!" | Warm chuckle | 2.81 s | 11,373 B |
 | 18 | `death-1.mp3` | Death (defeat by damage) | "No… my flame… is fading…" | Breathless/fading | 4.61 s | 18,573 B |
 | 19 | `death-2.mp3` | Death (defeat by damage) | "Gah… I couldn't… hold on…" | Pained/trailing | 3.41 s | 13,773 B |
+| 20 | `idle-1.mp3` | Idle (hero-select linger) | "Hmph… waiting around makes my blade restless." | Casual/impatient | 4.03 s | 16,269 B |
+| 21 | `idle-2.mp3` | Idle (hero-select linger) | "Don't let the embers die down." | Low/reflective | 2.45 s | 9,933 B |
 
 Batch 1 (core) total: 129,858 B. Reactive batch: 111,477 B.
-Ren set so far: 19 files, 241,335 B (~241 KB); idle ×2 still pending.
+Ren set: 21 files, 267,537 B (~268 KB) — complete.
 
 ## Delivery guide (recorded lines)
 
@@ -107,9 +109,12 @@ Ren set so far: 19 files, 241,335 B (~241 KB); idle ×2 still pending.
   Victory is cool satisfaction (sheathing exhale / warm chuckle). Death
   lines fade breathlessly (hollow whisper / strength trailing off).
 
-## Pending: idle lines (texts + delivery locked, awaiting generation)
+- **Idle lines (20–21).** Dry and close (menu linger only): a casual scoff
+  about waiting, or a quiet ember-check.
 
-| Planned file | Trigger bucket | Spoken text (exact) | Delivery |
+## Idle lines (hero-select linger)
+
+| File | Trigger bucket | Spoken text (exact) | Delivery |
 |---|---|---|---|
 | `idle-1.mp3` | Idle | "Hmph… waiting around makes my blade restless." | Casual scoff/exhale, almost to himself; relaxed but impatient. Dry. |
 | `idle-2.mp3` | Idle | "Don't let the embers die down." | Low, quiet, reflective — checking the flame on his weapon. Dry. |
@@ -118,9 +123,10 @@ Trigger wiring for hurt/low-HP/death/victory is hero-aware in
 `GameRuntime.tick` (same gates as Yuki: hurt 4.5s dedicated cooldown +
 global 1.5s, never on killing blow; low-HP once per ≤30% crossing,
 re-arms at ≥40%; death/victory bypass cooldowns, death only on defeat by
-damage) and is active for Ren as of the reactive batch. The idle bucket
-exists in the voice types/volume map; its trigger (hero-select idle
-timer) lands with the idle batch.
+damage) and is active for Ren. Idle trigger: a `MainMenu` effect — while
+Ren is the selected hero, an idle line plays after 12s and repeats every
+45s (reset on hero change), backed by the 20s `idleCooldownMs` gate in
+`playVoice`.
 
 ## Trigger map (where lines fire in code)
 
@@ -128,6 +134,7 @@ timer) lands with the idle batch.
 |--------|-----------|-----------|
 | `select` | Ren picked in hero selection | `MainMenu.handleSelectHunter` → `audio.playVoice('select', 0, 'ren')` |
 | `battleStart` | Stage intro completes, battle begins | `StageLoadingScreen.enter()` (also `preloadHeroVoice('ren')`) |
+| `idle` | Ren remains the selected hero on the select screen (12s, repeats 45s) | `MainMenu` idle-linger effect → `audio.playVoice('idle', 0, 'ren')` |
 | `blazingLunge` / `flameWheel` / `dragonsBreath` | Skill successfully cast | `GameRuntime` skill dispatch via `HERO_CAST_VOICE.ren` |
 | `solarInferno` | Solar Inferno ultimate cast, delayed 0.12 s | `AudioManager.playUltimate('ren')` → `playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren')` |
 | `hurt` | Ren takes damage (HP drops within a tick) | `GameRuntime.tick` HP-drop check → `audio.playVoice('hurt', 0, 'ren')` |
@@ -145,6 +152,8 @@ Shared with Yuki (single voice spec in `YUKI_SFX`):
 - `renUlt.voiceDelaySec` 0.12 / `renUlt.reverbWet` 0.12 — Solar Inferno
   line delay and hall-reverb wet level (ult lines share the playback
   reverb chain with Glacial Nova).
+- `voice.idleCooldownMs` 20000 — dedicated idle-bark gate (on top of the
+  global cooldown; the menu timer itself fires at 12s/45s spacing).
 - `voice.hurtVolume` 0.34 / `voice.lowHpVolume` 0.42 /
   `voice.victoryVolume` 0.6 / `voice.deathVolume` 0.55 — reactive buckets
   (shared spec with Yuki).
@@ -157,7 +166,7 @@ Shared with Yuki (single voice spec in `YUKI_SFX`):
   (served at `resources/voice/ren/<bucket>-<n>.mp3` via `assetUrl()`).
 - **Naming:** `<bucket>-<variant#>.mp3` — buckets are `select`,
   `battle-start`, `blazing-lunge`, `flame-wheel`, `dragons-breath`,
-  `solar-inferno`, `hurt`, `lowhp`, `victory`, and (pending) `idle`,
+  `solar-inferno`, `hurt`, `lowhp`, `victory`, and `idle`,
   `death`.
 - **Replace a take:** regenerate with the same filename, bump the `?v=`
   token for `voice/ren/*` in `ASSET_CACHE_BUST` (`assets.ts`), rebuild.

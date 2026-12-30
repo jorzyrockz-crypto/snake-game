@@ -588,4 +588,7 @@ recorded in the selected voice and wired via the hero-aware runtime
 triggers (hurt 4.5s dedicated + 1.5s global cooldown, never on killing
 blow; low-HP once per ≤30% crossing re-arming at ≥40%; death/victory
 bypass cooldowns at the result hook) — Ren set now 19 files (~241 KB,
-`?v=ren1`). Idle ×2 + hero-select idle timer remain pending.
+`?v=ren1`). Idle ×2 followed, wired via a MainMenu linger timer (first bark 12s after
+Ren becomes the selected hero, repeating every 45s, plus a 20s
+`idleCooldownMs` gate in `playVoice`) — Ren voice set complete at 21
+files (~268 KB).

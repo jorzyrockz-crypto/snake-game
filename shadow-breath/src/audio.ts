@@ -97,6 +97,7 @@ export const YUKI_SFX = {
     victoryVolume: 0.6, // run-won line as results arrive (once per victory)
     cooldownMs: 1500, // minimum gap between any two voice lines
     hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
+    idleCooldownMs: 20000, // idle barks: menu-linger only, kept sparse
   },
 };
 
@@ -185,7 +186,7 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
     victory: ['victory-1.mp3', 'victory-2.mp3'],
     death: ['death-1.mp3', 'death-2.mp3'],
-    // idle: pending next batch (see docs/REN_VOICE_LINES.md)
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
 };
 
@@ -220,6 +221,7 @@ export class AudioManager {
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
+  private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
@@ -822,9 +824,11 @@ export class AudioManager {
     // otherwise spam them); the death, low-HP and victory lines always cut through —
     // a killing blow (or a one-shot warning) must never be swallowed by the
     // anti-spam gates.
+    if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
     if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'hurt') this.lastHurtVoiceAt = now;
+    if (line === 'idle') this.lastIdleVoiceAt = now;
     this.lastVoiceAt = now;
     this.preloadHeroVoice(hero);
     const src = files[Math.floor(Math.random() * files.length)];
