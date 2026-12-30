@@ -52,6 +52,16 @@ export const GAME_HEIGHT = 540;
 export const SIDE_SCROLL_PAD = 320;
 export const GROUND_BASE = 365;
 export const LANE_GAP = 52;
+/** Lane-swap hop (cosmetic): duration (s) the sprite glides to the new lane
+ *  and peak lift (px). Gameplay lane/hit-detection switch instantly — only
+ *  the drawn Y and pose lag, borrowing the jump row (side-scrollers read
+ *  'up a lane' as a hop; the dedicated jump is rarely pressed). */
+export const LANE_HOP_DURATION = 0.22;
+export const LANE_HOP_HEIGHT = 24;
+/** Post-dash speed boost: peak bonus fraction (0.45 = +45% speed) decaying
+ *  linearly to 0 over DASH_BOOST_DURATION seconds; refreshed by each dash. */
+export const DASH_BOOST_DURATION = 5;
+export const DASH_BOOST_PEAK = 0.45;
 export const STORY_CHAPTERS = 6;
 export const SAVE_KEY = 'shadow-breath-save-v1';
 

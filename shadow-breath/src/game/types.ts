@@ -394,6 +394,8 @@ export interface PlayerState {
   nextXp: number;
   dash: number;
   dashCd: number;
+  /** Post-dash speed boost seconds remaining (decays DASH_BOOST_DURATION -> 0). */
+  dashBoost?: number;
   heavyCd: number;
   frostCrescentCd: number;
   glacialSpireCd: number;
@@ -453,6 +455,11 @@ export interface PlayerState {
   basicAttackCount: number;
   inv: number;
   laneCd: number;
+  /** Cosmetic lane-swap hop: visual lane float (glides laneHopFrom -> lane),
+   *  its start lane, and seconds left. `lane` itself switches instantly. */
+  laneY?: number;
+  laneHopFrom?: number;
+  laneHop?: number;
   /** Boss-hit shove: seconds left on the impulse and its horizontal velocity. */
   knockTimer?: number;
   knockVx?: number;
@@ -738,6 +745,8 @@ export interface GameState {
   bossHazards: BossHazard[];
   /** Kurokage Phase-3 blink-step afterimages (optional on older/test states). */
   blinkGhosts?: BlinkGhost[];
+  /** Monotonic counter bumped on every Kurokage blink-step (runtime plays the micro SFX). */
+  kurokageBlinkSeq?: number;
   particles: Particle[];
   /** Visual-only particle spawn scale set by the runtime under emergency
    *  degrade (level ≥4 mobile). Undefined = 1 (full). burst() honours it;

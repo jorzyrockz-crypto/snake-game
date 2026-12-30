@@ -258,3 +258,27 @@ describe('DungeonMusicEngine custom track format preference', () => {
     expect(fetchCalls.filter((u) => u.includes('resources/music/')).length).toBe(1);
   });
 });
+
+describe('DungeonMusicEngine BGM ducking', () => {
+  it('ducks the target gain for the hold, then recovers', async () => {
+    const engine = new DungeonMusicEngine(AUDIO_SETTINGS);
+    const probe = engine as unknown as { duckFactor: number; targetGain(): number };
+    // Menu scene volume (0.72) at full settings multiplier.
+    expect(probe.targetGain()).toBeCloseTo(0.72, 5);
+    engine.duck(0.3, 0.03, 0.05);
+    expect(probe.duckFactor).toBe(0.3);
+    expect(probe.targetGain()).toBeCloseTo(0.216, 5);
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    expect(probe.duckFactor).toBe(1);
+    expect(probe.targetGain()).toBeCloseTo(0.72, 5);
+  });
+
+  it('clamps the duck target into 0..1 and never throws while locked (no context)', () => {
+    const engine = new DungeonMusicEngine(AUDIO_SETTINGS);
+    const probe = engine as unknown as { duckFactor: number };
+    expect(() => engine.duck(4, 0, 1)).not.toThrow();
+    expect(probe.duckFactor).toBe(1);
+    expect(() => engine.duck(-1, 0, 1)).not.toThrow();
+    expect(probe.duckFactor).toBe(0);
+  });
+});

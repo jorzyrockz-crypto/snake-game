@@ -20,6 +20,7 @@ const PREVIEW_SCENES: readonly { id: MusicScene; label: string }[] = [
   { id: 'bossPhase2', label: 'Boss P2' },
 ];
 
+
 export function AudioSettingsPanel({
   settings,
   onChange,
@@ -30,6 +31,7 @@ export function AudioSettingsPanel({
   showTrackPreview = false,
   compact = false,
 }: AudioSettingsPanelProps) {
+
   const update = (patch: Partial<AudioSettings>) => {
     onChange({ ...settings, ...patch });
   };
@@ -216,6 +218,7 @@ export function AudioSettingsPanel({
           </div>
         </div>
       )}
+
     </div>
   );
 }

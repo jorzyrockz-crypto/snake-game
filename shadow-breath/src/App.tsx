@@ -108,6 +108,9 @@ export default function App() {
   if (!assetsRef.current) assetsRef.current = new AssetLibrary();
   if (!audioRef.current) audioRef.current = new AudioManager(save.audio);
   if (!musicRef.current) musicRef.current = new DungeonMusicEngine(save.audio);
+  // Boss/Lord/Phase cues duck the BGM through the audio manager's hook.
+  audioRef.current.onBgmDuck = (targetGain, holdSec, recoverSec) =>
+    musicRef.current?.duck(targetGain, holdSec, recoverSec);
   const assets = assetsRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;

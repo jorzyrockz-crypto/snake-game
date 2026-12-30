@@ -114,6 +114,9 @@ import {
   isZekoSkill,
   goalFor,
   groundY,
+  LANE_HOP_DURATION,
+  DASH_BOOST_DURATION,
+  DASH_BOOST_PEAK,
   stageContentFor,
   stageFor,
   stageRewardScale,
@@ -302,6 +305,7 @@ export function createGameState(
       nextXp: 60,
       dash: 0,
       dashCd: 0,
+      dashBoost: 0,
       heavyCd: 0,
       frostCrescentCd: 0,
       glacialSpireCd: 0,
@@ -337,6 +341,9 @@ export function createGameState(
       basicAttackCount: 0,
       inv: 0,
       laneCd: 0,
+      laneY: 1,
+      laneHopFrom: 1,
+      laneHop: 0,
     },
     pet: char === 'theo' ? {
       id: 'pebble',
@@ -523,6 +530,7 @@ export function startDash(state: GameState, input: InputState): boolean {
   player.dash = 0.18;
   player.dashCd = 1.1;
   player.inv = 0.28;
+  player.dashBoost = DASH_BOOST_DURATION;
   return true;
 }
 
@@ -5245,6 +5253,7 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
         // Blink adjacent to the player.
         enemy.x = clamp(attack.targetX - attack.facing * 70, 60, GAME_WIDTH - 60);
         enemy.lane = attack.targetLane;
+        state.kurokageBlinkSeq = (state.kurokageBlinkSeq ?? 0) + 1;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#f43f5e', 24, 220);
         state.shake = Math.max(state.shake, 10);
       } else {
@@ -5500,6 +5509,7 @@ function blinkKurokageStep(state: GameState, enemy: EnemyStateData): void {
   enemy.x = landing;
   enemy.lane = player.lane;
   enemy.blinkStepCd = KUROKAGE_BLINK_COOLDOWN;
+  state.kurokageBlinkSeq = (state.kurokageBlinkSeq ?? 0) + 1;
   state.shake = Math.max(state.shake, 7);
   burst(state, landing, groundY(enemy.lane) - 60, '#f43f5e', 16, 170);
 }
@@ -7358,6 +7368,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.inv = Math.max(0, player.inv - dt);
   player.hurtT = Math.max(0, (player.hurtT ?? 0) - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
+  player.dashBoost = Math.max(0, (player.dashBoost ?? 0) - dt);
   player.heavyCd = Math.max(0, player.heavyCd - dt);
   player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
   player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
@@ -7424,6 +7435,15 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
   }
   player.laneCd = Math.max(0, player.laneCd - dt);
+  player.laneHop = Math.max(0, (player.laneHop ?? 0) - dt);
+  if (player.laneHop > 0) {
+    const hopProgress = Math.min(1, Math.max(0, 1 - player.laneHop / LANE_HOP_DURATION));
+    const hopEase = hopProgress * hopProgress * (3 - 2 * hopProgress);
+    const hopFrom = player.laneHopFrom ?? player.lane;
+    player.laneY = hopFrom + (player.lane - hopFrom) * hopEase;
+  } else {
+    player.laneY = player.lane;
+  }
   player.guardFlash = Math.max(0, (player.guardFlash ?? 0) - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -7449,7 +7469,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
   const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier;
+  const dashBoostMultiplier = 1 + DASH_BOOST_PEAK * ((player.dashBoost ?? 0) / DASH_BOOST_DURATION);
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -7468,7 +7489,14 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
       player.x += direction.x * player.speed * movementMultiplier * dt;
     }
     if (direction.y && player.laneCd <= 0) {
-      player.lane = clamp(player.lane + Math.sign(direction.y), 0, 2);
+      const nextLane = clamp(player.lane + Math.sign(direction.y), 0, 2);
+      if (nextLane !== player.lane) {
+        // Cosmetic hop: gameplay lane switches now; the sprite glides/hops
+        // there over LANE_HOP_DURATION (laneY) playing the jump row.
+        player.laneHopFrom = player.laneY ?? player.lane;
+        player.laneHop = LANE_HOP_DURATION;
+        player.lane = nextLane;
+      }
       player.laneCd = 0.14;
     }
   }

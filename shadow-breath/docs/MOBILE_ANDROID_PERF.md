@@ -680,6 +680,149 @@ buffers/routed voice elements and recreate; resume any non-running
 state in `ensureContext`/`unlockAudio`; persistent (every-gesture)
 unlock in `App.tsx`; `visibilitychange` resume inside `AudioManager`.
 
+**Continuous basic combo SFX (all 7 heroes).** Implemented the user's
+basic-attack sheet as the `BASIC_COMBO_SFX` spec in `audio.ts`: each
+hero gets distinct hit1/hit2/hit3 tiers plus a heavy finisher tier
+(durations per sheet — Zeko snappiest 0.18–0.42s, Theo heaviest
+0.30–0.58s with 70–150Hz sub weight, Hana hit3/heavy brightest for the
+combo bonus). `playBasic(char, comboStep, isHeavy)` selects the tier
+from the sim's existing 1→2→3 combo cycle; player heavies now play the
+per-hero finisher (the generic `heavy()` remains for the boss samurai).
+Every hit gets ±5.5% micro-pitch jitter, and overlapping basic groups
+per hero are capped at 3 with a 40ms fade-out on voice steal
+(`basicVoices` registry fed by a group sink in `tone()`/`noiseBurst()`).
+Mix hierarchy: basics run at unity into the compressor bus while
+skills/ults carry `SKILL_SFX_GAIN`, keeping basics under skills.
+Basics stay unvoiced per the standing voice rules.
+
+**Generated basic SFX slots (file-first playback).** The user supplied
+text-to-SFX generation prompts for all 28 basic tiers (0.5–1.0s,
+silence-trimmed; cataloged verbatim in `docs/BASIC_SFX_PROMPTS.md`
+with target paths `sfx/basic/<hero>/{hit-1,hit-2,hit-3,heavy}.mp3`).
+The agent's audio tooling only synthesizes speech, so rendering the
+files is an external generation step — but `playBasic` now tries the
+generated file first (`BASIC_SFX_FILES` map) with a 3-element
+round-robin pool per tier (polyphony cap), `playbackRate` micro-pitch
+(±5.5%), `BASIC_FILE_VOLUME` 0.65 under the SFX slider, preloaded at
+battle enter. Missing/errored files fall back per-tier to the
+synthesized `BASIC_COMBO_SFX` recipes, so each generated MP3 goes live
+independently the moment it is dropped in (add `sfx/basic/*` cache
+tokens when files land).
+
+**Basic combo recipes v2 (exact synth layers).** The user supplied
+exact Web Audio recipes per hero (transient + elemental body +
+combo scaling) and the implementation tips to share one pre-generated
+1-second noise buffer and keep the master compressor. Applied:
+`getNoiseBuffer` now builds a shared 1s buffer once; synthesized
+basics already route through the `getSfxBus` DynamicsCompressor.
+Recipe upgrades in `BASIC_COMBO_SFX`: Yuki first went slash-forward (edge tick + down-sweep air cut, chime
+as tail), then switched to Ren's basic tiers **verbatim** at the
+user's request ("use rens basic attack sfx on Yuki") — all four tiers
+share Ren's 3-point lowpass whoosh + sine punch + crackle values; Ren 3-point lowpass whoosh (300→1400/2200→200Hz, via a
+new optional mid-point sweep in `noiseBurst`) + sine punch + crackle
+with randomized spike timing; Zeko saw pitch-drop zips (hit2 fires a
+second micro-zip 45ms later), dense highpass ticks simulating the
+45–60Hz gated static, 2200→90Hz crack transient on hit3/heavy; Lumi
+triangle pluck + true FM bell pair stepping C6→D6→G6 (heavy C6+G6
+fifth); Theo sub thud pitch-drop (95→28Hz hit3) + 600→950Hz Pebble
+chirp; Vexa Q4 cloth swish + detuned 220/226Hz swell drone (slow
+attack), hit3 up-down screech pair, heavy 330Hz FM metallic bell;
+Hana Q8 wood tap + 3200Hz bead clink, wind + lunar bells, hit3 rising
+1320→1760Hz chime, heavy 1046Hz bell + 4200Hz ting. New primitives:
+`fmTone` (index-decaying FM), `swellTone` (slow-attack drone),
+second gliss, 3-point noise sweeps.
+
+**Dash whoosh (candidate for user audition).** The old `dash()` was a
+0.11s blip at vol 0.016 — inaudible under the bus. Rebuilt from the
+`DASH_SFX` spec: cloth snap (bandpass 900Hz, 0.03s) → bandpass air-rush
+swell (500→2800Hz, Q1.6, 0.22s, slow-attack swell matched to the 0.18s
+dash) → highpass hiss tail + soft rising motion tone, ±5% pitch jitter,
+panned ±0.35 toward travel direction (runtime passes facing). Live in
+preview on PR #103 pending the user's listen — not merged until approved.
+
+**Lane-swap hop (candidate for user audition).** Moving up/down a lane
+previously snapped the sprite 52px instantly in idle/run pose, while the
+jump row only played on the dedicated Jump key (rarely pressed — in a
+side-scroller "up" reads as a hop). Lane changes now switch the gameplay
+lane instantly (hit detection unchanged) while a cosmetic `laneY` float
+glides from→lane over `LANE_HOP_DURATION` (0.22s, smoothstep) with a
+`LANE_HOP_HEIGHT` (24px) arc, and `pickHeroState` borrows the jump (air)
+row frames push-off→rise→apex→fall during the hop. Priorities kept:
+attack telegraphs, hurt flinch, Theo's brace and death still outrank it;
+the real Jump physics is untouched. Live in preview on PR #103 pending
+the user's verdict — tune duration/height in `config.ts` or revert.
+
+**Jump stomp + post-dash speed boost (candidates for user audition).**
+Jumping previously played no sound. `jumpStomp()` now fires on a
+successful take-off (runtime jump dispatch): sine thud 130→48Hz + lowpass
+scuff + toe tick (`JUMP_STOMP_SFX` in `audio.ts`); `landStomp()` fires
+when jump height returns to 0 (runtime landing detection): deeper thud
+105→36Hz + lowpass impact + delayed crunch. Dash now also grants a
+temporary speed boost: `startDash` refreshes `player.dashBoost` to
+`DASH_BOOST_DURATION` (5s), decaying in `updatePlayer` and applied as a
+linear `1 + DASH_BOOST_PEAK × remaining/duration` multiplier (+45% peak)
+inside `movementMultiplier` — stacks multiplicatively with storm/ward/
+hex/momentum below the dash burst itself. Live in preview on PR #103
+pending the user's verdict — knobs: `JUMP_STOMP_SFX` volumes in
+`audio.ts`, `DASH_BOOST_PEAK`/`DASH_BOOST_DURATION` in `config.ts`.
+
+**Boss/Lord/Kurokage procedural cues + shared SFX infra (candidates for
+user audition).** New shared helpers in `audio.ts`: tanh soft-clip
+(`softClipCurve`, k=2.5 boss / k=3 lord & phase 3, cached waveshapers via
+trailing `clipK` on `tone`/`noiseBurst`), a shared 1.8s filtered-noise
+convolver send (`getSfxReverb`, trailing `reverbSend` on
+`tone`/`noiseBurst`/`fmTone`; subs stay dry), square-LFO gated noise
+(`gatedNoiseBurst` — Zeko's basics now use true 48–60Hz gating instead of
+tick approximation, plus lord/phase charge-ups), tremolo and filter-sweep
+tone helpers. `AudioManager.duckBgm(target, hold, recover)` forwards to
+`DungeonMusicEngine.duck()` (App-wired hook; factor folded into
+`targetGain`/`targetCustomVolume` so scene swaps mid-duck stay ducked).
+Cues wired into `syncBossAudio`: boss entrance (2.1s) / lord entrance
+(3.2s, Kurokage) replace the old pitched intro cue at `bossIntro` start;
+boss dying (2.0s) / lord dying (3.8s) replace the defeat cue at
+`bossDeath` start; Kurokage Phase 2 (1.4s, matching his `bossTransition`)
+and Phase 3 Six-Seal Shatter (2.8s) fire on his HP-threshold transitions;
+blink-step micro SFX fires from a sim blink counter (warp step + Iaido
+P3 blink). Basics aligned to the §2 sheet: Ren heavy is now a soft-clipped
+sine punch (120→40Hz, k=2.5), micro-pitch ±5%. **Note:** §2's Yuki ice-katana
+tiers were briefly implemented as written, then reverted at the user's
+correction ("return the corrected basic attack sound of yuki which is
+from ren") — Yuki again plays Ren's tiers verbatim, locked by a
+deep-equality test (`basicCombo.test.ts`); generated
+`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition. At the user's request ("make the entrance of boss more dramatic and its death") all four cues were then amplified: timpani rolls tightening into the silence beats, double-beat sub-drops (taiko + echo at +80ms), metallic crash + brass shriek on the boss hit, second cathedral-bell strike + dissonant screech pair + root/fifth drone on the lord entrance, collapse detonation + debris ticks + final echo boom on boss death, and tower-groan + echo drop + louder detonation/gong + reverbed resolving fifth + final 55Hz toll on lord death. The boss roar
+was then rebuilt to match ("make a terrifying boss roar"): chest-inhale
+rumble -> 13Hz-tremolo-chopped guttural growl (110->36Hz, k3 clip) +
+detuned 55/58.3/82.4/110Hz stack darkening through a falling lowpass ->
+breathy 300->900->250Hz bandpass body + detuned screech partials -> sub
+tail boom (72->26Hz), ~1.1s (`BOSS_ROAR_SFX`), then given a true sub bed
+(55->29Hz continuous fundamental + 95Hz lowpass rumble, stack/tail up) so
+the bass carries on full-range playback while the louder 82/110Hz stack
+keeps it audible on phone speakers; triggers unchanged. Enemy combat
+audio followed: `playEnemyProjectile(family, pan)` launch sounds (fire
+firebolt crackle/buzz, frost shing+tink, venom wet squelch, shadow
+reverse-swell + FM soul ping, crescent slice, bolt zap) fired by the
+runtime when new enemy projectile ids appear (style/color-mapped,
+50ms throttle, panned by offset), `enemySlash(pan, heavy, volScale)`
+airy cuts on generic melee windup entries (distance-attenuated) and
+heavier clipped boss swings on non-samurai boss attack starts. Lumi got a
+proper arrow shot: her basic tiers retuned to bowstring snap + sharper
+pluck + accelerating launch whoosh (spirit FM bell kept lighter, heavy =
+draw-rise then delayed bigger release; generated `sfx/basic/lumi/*` files
+still override), plus `arrowShot()` fired when a non-hostile Spirit Arrow
+effect spawns (release snap + string creak -> launch whoosh -> 0.32s
+flight whistle, panned by arrow offset, heavy arrows bigger). Her ult's
+arrow-rain finale got `lumiUltRain()` synced to Celestial Soul Weaver's
+frames: four descending whistle volleys on rain frames 4-7 (0.33-0.58s,
+panning across the field) with landing patter, then the frame-8 sunburst
+EXPLOSION (soft-clipped 135→28Hz sub boom + 4200→110Hz blast sweep + air
+whoosh + rolling rumble + panning debris crackle, soul bells ringing
+through the tail) — fired when a non-hostile weaver
+effect spawns. UI clicks were replaced with a cinematic recipe (sub thump + metallic latch tick + air-edge sheen + hall shimmer) in `cinematicClick()`, used by every `click()` variant and the settings preview; danger stays a deep double-boom, canvas a quiet tap, CTA keeps the `startHunt` unsheathe. Clicks also accept optional MP3
+overrides (`resources/sfx/ui/click.mp3` for soft/toggle/canvas,
+`click-danger.mp3` for danger) via a warmed 3-voice pool with synth
+fallback, volume following UI/SFX gain.
+(samurai phase-2 transition, Corrupted Charge).
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the
