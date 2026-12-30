@@ -2520,7 +2520,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     // detonates in a starburst at heavy (boss) contact or max range.
     const empowered = consumeJoruxEmpower(state);
     const mult = joruxDmgMult(state, empowered);
-    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 0.7, 0, true);
+    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 0.3, 0, true);
     const orbIndex = state.effects.length;
     addSkillEffect(
       state, 'joruxDragonOrb', player.x + player.facing * 70, player.lane, player.facing,

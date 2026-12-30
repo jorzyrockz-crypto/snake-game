@@ -7595,7 +7595,7 @@ function drawHanaSkillEffect(
 const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: number; w: number; h: number; yOff: number }>> = {
   joruxBasicHit: { row: 0, col: 0, w: 120, h: 68, yOff: -58 },
   joruxSigilProjectile: { row: 0, col: 0, w: 132, h: 74, yOff: -56 },
-  joruxSigilVolley: { row: 0, col: 1, w: 220, h: 124, yOff: -60 },
+  joruxSigilVolley: { row: 1, col: 0, w: 150, h: 150, yOff: -60 }, // big gathered orb at launch (r1c0); r0c1 is the triple-heads sprite
   joruxSigilErupt: { row: 0, col: 3, w: 200, h: 185, yOff: -80 },
   joruxLanceCharge: { row: 1, col: 0, w: 150, h: 86, yOff: -60 },
   joruxLanceBolt: { row: 1, col: 1, w: 210, h: 118, yOff: -60 },
@@ -7610,7 +7610,7 @@ const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: nu
   joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
   joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
   scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
-  joruxDragonOrb: { row: 0, col: 1, w: 150, h: 150, yOff: -62 },
+  joruxDragonOrb: { row: 2, col: 0, w: 205, h: 205, yOff: -60 }, // row-2 orb with swirl trail (r0c1 is triple dragon heads)
   joruxDragonHead: { row: 0, col: 0, w: 220, h: 120, yOff: -60 },
   joruxFlamePillar: { row: 1, col: 3, w: 150, h: 200, yOff: -70 },
 };
@@ -7927,7 +7927,7 @@ function drawPreviewSkillVfx(
         const travel = Math.min(progress / 0.62, 1);
         const px = centerX + (16 + travel * 118) * scale;
         const orbAlpha = progress < 0.62 ? 1 : Math.max(0, 1 - (progress - 0.62) / 0.1);
-        drawCell(0, 1, px, groundPy, 104 * scale, 104 * scale, orbAlpha);
+        drawCell(2, 0, px, groundPy, 148 * scale, 148 * scale, orbAlpha); // row-2 orb sprite
         if (progress >= 0.62) {
           const bp = (progress - 0.62) / 0.38;
           const grow = 0.7 + bp * 0.55;
