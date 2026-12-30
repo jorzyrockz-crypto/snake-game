@@ -382,3 +382,10 @@ Utility cluster (Jump/Heavy/Dash) on touch; its descriptor group stays
 `radial` for the shared desktop HUD, radial arc slots are now keyed by
 button so skills/ult keep their positions, cooldown tracking follows it
 into the utility set, and saved per-button offsets carry over by slot id.
+
+**Title row spacing tune.** The first cut of the one-row title actions felt
+cramped in device shots: 10px gaps, equal thirds, and "Endless Survival" +
+its arrow squeezed edge-to-edge. Short-landscape gaps are now 18px, buttons
+46px tall with roomier padding/type, and widths are proportional
+(0.85 / 1 / 1.35) so the long label gets the room it needs while the row
+stays on one line; the description also gains bottom margin above the row.
