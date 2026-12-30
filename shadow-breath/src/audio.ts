@@ -36,47 +36,50 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
  */
 export const YUKI_SFX = {
   slash: {
-    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.8, noiseDur: 0.09, noiseVol: 0.07,
-    pingFrom: 1180, pingTo: 1760, pingDur: 0.09, pingVol: 0.05,
-    bodyFrom: 320, bodyTo: 580, bodyDur: 0.08, bodyVol: 0.062,
+    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.4, noiseDur: 0.1, noiseVol: 0.075,
+    tickFrom: 2900, tickTo: 2100, tickDur: 0.04, tickVol: 0.022,
+    bodyFrom: 260, bodyTo: 118, bodyDur: 0.09, bodyVol: 0.055,
     comboPitchStep: 1.059463, // × per combo step (+1 semitone): steps 1→2→3 climb
     comboSteps: 3,
   },
   crescent: {
-    launchNoiseFrom: 3400, launchNoiseTo: 1200, launchNoiseQ: 1.6, launchNoiseDur: 0.22, launchNoiseVol: 0.08,
-    glissFrom: 980, glissTo: 1820, glissDur: 0.24, glissVol: 0.08,
-    echoFrom: 1480, echoTo: 2220, echoDelaySec: 0.04, echoDur: 0.26, echoVol: 0.055,
-    travelFreq: 2600, travelEndFreq: 3100, travelDelaySec: 0.06, travelDur: 0.38, travelVol: 0.02,
-    crackTicks: 3, crackFreq: 6200, crackQ: 3.2, crackDur: 0.05, crackVol: 0.03,
-    crackDelaySec: 0.14, crackStepSec: 0.09,
+    launchNoiseFrom: 3600, launchNoiseTo: 1100, launchNoiseQ: 1.2, launchNoiseDur: 0.24, launchNoiseVol: 0.085,
+    launchThumpFrom: 210, launchThumpTo: 72, launchThumpDur: 0.2, launchThumpVol: 0.06, launchThumpDelaySec: 0.02,
+    echoNoiseFrom: 1500, echoNoiseTo: 3400, echoNoiseQ: 1.0, echoDelaySec: 0.05, echoDur: 0.3, echoVol: 0.045, echoAttackSec: 0.06,
+    travelNoiseFrom: 1700, travelNoiseTo: 2700, travelNoiseQ: 1.4, travelDelaySec: 0.07, travelDur: 0.36, travelVol: 0.018, travelAttackSec: 0.12,
+    crackTicks: 4, crackFreq: 6200, crackQ: 3.2, crackDur: 0.045, crackVol: 0.032,
+    crackDelaySec: 0.16, crackStepSec: 0.08,
   },
   spire: {
-    eruptions: 5, eruptionGapSec: 0.065, // one rumble+crack+ping per ice spire
-    rumbleFrom: 120, rumbleTo: 48, rumbleDur: 0.2, rumbleVol: 0.11,
-    crackFrom: 4200, crackTo: 6200, crackQ: 2.6, crackDur: 0.18, crackVol: 0.07, crackDelaySec: 0.02,
-    shimmerNotes: [660, 990, 1320, 1760, 2349], shimmerDur: 0.24, shimmerVol: 0.05, shimmerDelaySec: 0.04,
+    eruptions: 5, eruptionGapSec: 0.065, // one rumble+body+crack+ticks per ice spire
+    rumbleFrom: 320, rumbleTo: 90, rumbleDur: 0.22, rumbleVol: 0.12, // lowpass noise
+    bodyFrom: 150, bodyTo: 46, bodyDur: 0.18, bodyVol: 0.055,
+    crackFrom: 4200, crackTo: 6200, crackQ: 2.4, crackDur: 0.16, crackVol: 0.07, crackDelaySec: 0.02,
+    tickFreq: 3800, tickDur: 0.05, tickVol: 0.028, tickDelaySec: 0.05,
     lingerFrom: 2600, lingerTo: 900, lingerQ: 1.2, lingerDelaySec: 0.05, lingerDur: 0.55, lingerVol: 0.025,
   },
   tempest: {
-    gustFrom: 1900, gustTo: 3800, gustQ: 1.1, gustDur: 0.5, gustVol: 0.09,
-    gust2From: 4600, gust2To: 2600, gust2DelaySec: 0.08, gust2Dur: 0.42, gust2Vol: 0.05,
-    crystalNotes: [1046, 1318, 1568, 2093], crystalDur: 0.22, crystalVol: 0.04, crystalStepSec: 0.065,
+    gustFrom: 1700, gustTo: 3600, gustQ: 0.9, gustDur: 0.55, gustVol: 0.095,
+    gust2From: 4400, gust2To: 2400, gust2DelaySec: 0.08, gust2Dur: 0.45, gust2Vol: 0.05,
+    crystalTicks: 4, crystalFreq: 5200, crystalDur: 0.05, crystalVol: 0.026, crystalStepSec: 0.09,
     debrisTicks: 5, debrisFreq: 5000, debrisDur: 0.04, debrisVol: 0.02, debrisStartSec: 0.3, debrisStepSec: 0.5,
     stormDurationSec: 3.0, stormFadeSec: 0.35, // sustained storm bed (matches skill duration)
-    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.8, stormVol: 0.11,
+    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.6, stormVol: 0.11,
   },
   nova: {
-    riserFrom: 300, riserTo: 1800, riserDur: 0.45, riserVol: 0.07,
-    riserEchoFrom: 600, riserEchoTo: 2400, riserEchoVol: 0.03,
+    swellFrom: 280, swellTo: 2400, swellQ: 0.8, swellDur: 0.45, swellVol: 0.09, swellAttackSec: 0.32,
     subFrom: 92, subTo: 34, subDur: 0.6, subVol: 0.14, subDelaySec: 0.45,
-    boomFrom: 3200, boomTo: 6400, boomQ: 1.5, boomDur: 0.6, boomVol: 0.1, boomDelaySec: 0.49,
-    shatterNotes: [1046, 1318, 1568, 2093, 2637], shatterDur: 0.42, shatterVol: 0.055,
-    shatterStartSec: 0.53, shatterStepSec: 0.045,
+    thumpFrom: 950, thumpTo: 140, thumpDur: 0.55, thumpVol: 0.11, thumpDelaySec: 0.45, // lowpass noise
+    crackFrom: 5200, crackTo: 900, crackQ: 1.4, crackDur: 0.28, crackVol: 0.09, crackDelaySec: 0.47,
+    shatterNotes: [2093, 2637, 3136, 3729, 4435], shatterDur: 0.09, shatterVol: 0.03,
+    shatterStartSec: 0.5, shatterSpreadSec: 0.07,
+    sizzleFreq: 6500, sizzleDur: 0.3, sizzleVol: 0.03, sizzleDelaySec: 0.48, // highpass noise
     voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
     reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
   },
   shadowArtReady: {
-    notes: [1568, 2093], noteDur: 0.2, noteVol: 0.045, noteGapSec: 0.07,
+    notes: [1568, 2093], noteDur: 0.13, noteVol: 0.04, noteGapSec: 0.07,
+    tickFreq: 6200, tickQ: 3.0, tickDur: 0.035, tickVol: 0.015,
   },
   voice: {
     volume: 0.7, // select / battle-start lines (HTMLAudio volume 0..1)
@@ -244,6 +247,8 @@ export class AudioManager {
     delay = 0,
     endFreq?: number,
     isUiClick = false,
+    filterType: BiquadFilterType = 'bandpass',
+    attackSec = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -254,15 +259,23 @@ export class AudioManager {
       const source = ctx.createBufferSource();
       source.buffer = this.getNoiseBuffer(ctx);
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
+      filter.type = filterType;
       filter.frequency.setValueAtTime(Math.max(80, centerFreq), now);
       if (endFreq !== undefined) {
         filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
       }
       filter.Q.setValueAtTime(q, now);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(Math.max(0.0002, volume * scale), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      const peak = Math.max(0.0002, volume * scale);
+      if (attackSec > 0) {
+        // Swell envelope (Nova riser, echo rushes): fade in, then decay out.
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + Math.min(attackSec, duration * 0.9));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      } else {
+        gain.gain.setValueAtTime(peak, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      }
       source.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
@@ -359,12 +372,13 @@ export class AudioManager {
     const j = this.jitter(0.06);
     switch (characterId) {
       case 'yuki': {
-        // Katana Slash: steel shing + ping + body, pitch climbing per combo step.
+        // Katana slash v2: airy noise whoosh + short steel tick + pitch-dropping
+        // body (no rising sine ping — that read cartoonish). Pitch climbs per combo step.
         const t = YUKI_SFX.slash;
         const step = Math.max(1, Math.min(t.comboSteps, comboStep));
         const pitch = Math.pow(t.comboPitchStep, step - 1) * j;
         this.noiseBurst(t.noiseDur, t.noiseFrom * pitch, t.noiseQ, t.noiseVol, 0, t.noiseTo * pitch);
-        this.tone(t.pingFrom * pitch, t.pingDur, 'sine', t.pingVol, t.pingTo * pitch);
+        this.tone(t.tickFrom * pitch, t.tickDur, 'sine', t.tickVol, t.tickTo * pitch);
         this.tone(t.bodyFrom * pitch, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * pitch);
         break;
       }
@@ -410,38 +424,40 @@ export class AudioManager {
     switch (skill) {
       // ── Yuki (Frostblade) ──
       case 'frostCrescent': {
-        // Launch gliss + echo, shimmering travel tail, ice-crackle ticks on chill hits.
+        // Launch whoosh + low thump, airy echo swell, soft travel rush, ice-crackle ticks.
         const t = YUKI_SFX.crescent;
         this.noiseBurst(t.launchNoiseDur, t.launchNoiseFrom * j, t.launchNoiseQ, t.launchNoiseVol, 0, t.launchNoiseTo * j);
-        this.tone(t.glissFrom * j, t.glissDur, 'sine', t.glissVol, t.glissTo * j);
-        this.tone(t.echoFrom * j, t.echoDur, 'triangle', t.echoVol, t.echoTo * j, t.echoDelaySec);
-        this.tone(t.travelFreq * j, t.travelDur, 'sine', t.travelVol, t.travelEndFreq * j, t.travelDelaySec);
+        this.tone(t.launchThumpFrom * j, t.launchThumpDur, 'triangle', t.launchThumpVol, t.launchThumpTo * j, t.launchThumpDelaySec);
+        this.noiseBurst(t.echoDur, t.echoNoiseFrom * j, t.echoNoiseQ, t.echoVol, t.echoDelaySec, t.echoNoiseTo * j, false, 'bandpass', t.echoAttackSec);
+        this.noiseBurst(t.travelDur, t.travelNoiseFrom * j, t.travelNoiseQ, t.travelVol, t.travelDelaySec, t.travelNoiseTo * j, false, 'bandpass', t.travelAttackSec);
         for (let i = 0; i < t.crackTicks; i += 1) {
-          this.noiseBurst(t.crackDur, t.crackFreq * j, t.crackQ, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
+          this.noiseBurst(t.crackDur, t.crackFreq * j * (0.85 + Math.random() * 0.35), t.crackQ, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
         }
         break;
       }
       case 'glacialSpire': {
-        // Five staggered eruptions (rumble + crack + crystal ping each) + cold linger.
+        // Five staggered eruptions: lowpass rumble + body drop + crack + ice ticks, + cold linger.
         const t = YUKI_SFX.spire;
         for (let i = 0; i < t.eruptions; i += 1) {
           const at = i * t.eruptionGapSec;
-          this.tone(t.rumbleFrom * j, t.rumbleDur, 'triangle', t.rumbleVol, t.rumbleTo * j, at);
+          this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, at, t.rumbleTo * j, false, 'lowpass');
+          this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, at);
           this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, at + t.crackDelaySec, t.crackTo * j);
-          const note = t.shimmerNotes[i % t.shimmerNotes.length];
-          this.tone(note * j, t.shimmerDur, 'sine', t.shimmerVol, note * 1.01 * j, at + t.shimmerDelaySec);
+          for (let k = 0; k < 2; k += 1) {
+            this.noiseBurst(t.tickDur, t.tickFreq * j * (0.8 + Math.random() * 0.5), 3.0, t.tickVol, at + t.tickDelaySec + k * 0.03);
+          }
         }
         this.noiseBurst(t.lingerDur, t.lingerFrom * j, t.lingerQ, t.lingerVol, t.lingerDelaySec, t.lingerTo * j);
         break;
       }
       case 'blizzardTempest': {
-        // Gust front + crystal arp, then the sustained 3s storm bed underneath.
+        // Gust front + ice-tick sparkle, then the sustained 3s storm bed underneath.
         const t = YUKI_SFX.tempest;
         this.noiseBurst(t.gustDur, t.gustFrom * j, t.gustQ, t.gustVol, 0, t.gustTo * j);
-        this.noiseBurst(t.gust2Dur, t.gust2From * j, 2.2, t.gust2Vol, t.gust2DelaySec, t.gust2To * j);
-        t.crystalNotes.forEach((f, idx) => {
-          this.tone(f * j, t.crystalDur, 'sine', t.crystalVol, f * 1.06 * j, idx * t.crystalStepSec);
-        });
+        this.noiseBurst(t.gust2Dur, t.gust2From * j, 1.6, t.gust2Vol, t.gust2DelaySec, t.gust2To * j);
+        for (let i = 0; i < t.crystalTicks; i += 1) {
+          this.noiseBurst(t.crystalDur, t.crystalFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.crystalVol, i * t.crystalStepSec);
+        }
         for (let i = 0; i < t.debrisTicks; i += 1) {
           this.noiseBurst(t.debrisDur, t.debrisFreq * j, 3.0, t.debrisVol, t.debrisStartSec + i * t.debrisStepSec + Math.random() * 0.15);
         }
@@ -565,16 +581,18 @@ export class AudioManager {
     const j = this.jitter(0.03);
     switch (characterId) {
       case 'yuki': {
-        // Glacial Nova: shimmer riser -> freeze beat -> sub boom + ice shatter.
-        // The voice line lands on the boom (see YUKI_SFX.nova.voiceDelaySec).
+        // Glacial Nova v2: noise swell -> freeze beat -> sub drop + lowpass thump
+        // + crack snap + glass cluster + sizzle. The voice line lands on the boom.
         const t = YUKI_SFX.nova;
-        this.tone(t.riserFrom * j, t.riserDur, 'sine', t.riserVol, t.riserTo * j);
-        this.tone(t.riserEchoFrom * j, t.riserDur, 'triangle', t.riserEchoVol, t.riserEchoTo * j);
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
         this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
-        this.noiseBurst(t.boomDur, t.boomFrom * j, t.boomQ, t.boomVol, t.boomDelaySec, t.boomTo * j);
-        t.shatterNotes.forEach((f, idx) => {
-          this.tone(f * j, t.shatterDur, 'sine', t.shatterVol, f * 1.04 * j, t.shatterStartSec + idx * t.shatterStepSec);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        t.shatterNotes.forEach((f) => {
+          const fj = f * j * (0.94 + Math.random() * 0.12);
+          this.tone(fj, t.shatterDur, 'sine', t.shatterVol, fj * 0.8, t.shatterStartSec + Math.random() * t.shatterSpreadSec);
         });
+        this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass');
         if (includeVoice) this.playVoice('glacialNova', t.voiceDelaySec);
         break;
       }
@@ -632,7 +650,8 @@ export class AudioManager {
     const t = YUKI_SFX.shadowArtReady;
     const j = this.jitter(0.03);
     t.notes.forEach((f, idx) => {
-      this.tone(f * j, t.noteDur, 'sine', t.noteVol, f * 1.01 * j, idx * t.noteGapSec);
+      this.tone(f * j, t.noteDur, 'sine', t.noteVol, f * 0.995 * j, idx * t.noteGapSec);
+      this.noiseBurst(t.tickDur, t.tickFreq * j, t.tickQ, t.tickVol, idx * t.noteGapSec);
     });
   }
 

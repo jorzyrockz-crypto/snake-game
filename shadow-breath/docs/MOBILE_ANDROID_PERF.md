@@ -530,3 +530,16 @@ Voice files now carry `?v=asian1` cache-bust tokens in `assets.ts`
 (previously untokenized: a re-recorded take at the same filename could be
 masked by browser/element caches — why the Nova line seemed unchanged
 after the Asian voice pass while other lines updated).
+
+**Yuki SFX v2 (de-funnying).** User feedback: the synthesized skill sounds
+read cartoonish ("funny") on device — ascending sine glissandi (slash ping,
+Crescent's whistle gliss/echo/travel tones, Spire's shimmer-note arpeggio,
+Tempest's crystal arpeggio, Nova's sine riser + upward boom sweep) sound
+like lasers and harps. Recipes rebuilt noise-first: bandpass/lowpass noise
+whooshes, cracks and pitch-dropping body thumps; ice sparkle is now short
+randomized tick clusters instead of arpeggios; Nova's riser is a filtered
+noise swell into a lowpass thump + crack snap + inharmonic glass cluster +
+highpass sizzle; the Shadow Art chime is shorter with a noise tick on each
+note. `noiseBurst` gained optional `filterType`/`attackSec` params
+(defaults preserve existing callers). All knobs remain in `YUKI_SFX`;
+non-Yuki SFX untouched.
