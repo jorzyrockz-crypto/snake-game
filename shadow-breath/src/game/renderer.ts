@@ -7559,8 +7559,25 @@ function drawJoruxSkillEffect(
   const t = Math.min(1, Math.max(0, local / duration));
   const y = groundY(effect.lane) + cell.yOff;
   const scale = effect.pulse || 1;
+  // Sky Dragon Descent choreography: comets and the centerpiece meteor PLUNGE
+  // from the sky (ease-in fall) instead of popping in at ground level; the
+  // sky portal tears open and the crater erupts outward on impact.
+  let fallLift = 0;
+  let extraScale = 1;
+  if (effect.kind === 'joruxStarfallMeteor') {
+    const fall = Math.min(1, t / 0.5);
+    fallLift = (1 - fall * fall) * 340;
+  } else if (effect.kind === 'joruxStarfallBigMeteor') {
+    const fall = Math.min(1, t / 0.42);
+    fallLift = (1 - fall * fall) * 430;
+    extraScale = 0.85 + 0.15 * fall;
+  } else if (effect.kind === 'joruxStarfallPortal' || effect.kind === 'scarletStarfall') {
+    extraScale = 0.55 + 0.5 * Math.min(1, t / 0.28);
+  } else if (effect.kind === 'joruxStarfallCrater') {
+    extraScale = 0.65 + 0.55 * Math.min(1, t / 0.16);
+  }
   ctx.save();
-  ctx.translate(effect.x, y);
+  ctx.translate(effect.x, y - fallLift);
   ctx.scale(effect.facing || 1, 1);
   ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
   if (img) {
@@ -7568,8 +7585,8 @@ function drawJoruxSkillEffect(
     const ch = img.height / 4;
     const sx = cell.col * cw;
     const sy = cell.row * ch;
-    const dw = cell.w * scale * (0.94 + t * 0.14);
-    const dh = cell.h * scale * (0.94 + t * 0.14);
+    const dw = cell.w * scale * extraScale * (0.94 + t * 0.14);
+    const dh = cell.h * scale * extraScale * (0.94 + t * 0.14);
     ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
