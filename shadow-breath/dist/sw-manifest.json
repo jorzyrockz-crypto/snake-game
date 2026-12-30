@@ -1,7 +1,7 @@
 {
-  "version": "b3b414ef54e8",
+  "version": "c4616001d369",
   "totalFiles": 599,
-  "totalBytes": 229835647,
+  "totalBytes": 229720211,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -146,8 +146,8 @@
     "./resources/jorux-states.webp": "ddb55b5b808d",
     "./resources/jorux_skills-mobile.webp": "327de85abeab",
     "./resources/jorux_skills.webp": "62b4c0bd1ab4",
-    "./resources/jorux_spritesheet-mobile.webp": "e2f4fb71a3be",
-    "./resources/jorux_spritesheet.webp": "e2f4fb71a3be",
+    "./resources/jorux_spritesheet-mobile.webp": "58d37b95ca2c",
+    "./resources/jorux_spritesheet.webp": "58d37b95ca2c",
     "./resources/jorux_vfx-mobile.webp": "12ceb71e72eb",
     "./resources/jorux_vfx.webp": "9681d37775b8",
     "./resources/lantern-shrine-bg-mobile.webp": "643e95289918",
