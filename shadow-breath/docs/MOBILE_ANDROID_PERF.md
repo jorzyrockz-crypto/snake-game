@@ -363,3 +363,11 @@ so tall content scrolls instead of clipping. The stage-intro bottom stack
 slims, and the column scrolls internally. The touch-layout editor bar cap
 rose 560px → 720px in short landscape so its controls pack into two rows
 (~100px) instead of wrapping three rows over the playfield (~185px).
+
+**Title actions row (short landscape).** On mobile landscape the three
+title actions (New Game / Continue / Endless Survival) stacked into a tall
+column (~150px with gaps) that sat on the art. In short landscape they now
+form one short row (40px tall, compact type/arrows to fit "Endless
+Survival"), freeing ~110px of vertical space so the title block breathes
+and the splash art shows around it. The loading panel keeps its column;
+tall/portrait layouts keep the stacked column with large tap targets.
