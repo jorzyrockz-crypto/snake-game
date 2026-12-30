@@ -526,3 +526,7 @@ crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 19 files; t
 Sheathe the blade.") firing once on any won run at the result-sent hook
 (0.5 s delay as results arrive, bypasses cooldowns, `victoryVolume` 0.6) —
 ~237 KB total.
+Voice files now carry `?v=asian1` cache-bust tokens in `assets.ts`
+(previously untokenized: a re-recorded take at the same filename could be
+masked by browser/element caches — why the Nova line seemed unchanged
+after the Asian voice pass while other lines updated).

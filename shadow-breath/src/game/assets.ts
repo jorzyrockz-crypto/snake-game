@@ -54,6 +54,29 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   // Replaced in place: the old plate was opaque, so a cached copy would keep
   // drawing a black badge over the Chapter VII card.
   'ui/crest-abyss.webp': 'alpha1',
+  // Yuki voice takes re-recorded in place (same filenames): without a token
+  // the URL never changes, so browser/element caches keep serving the old
+  // voice (this is why the Nova line sounded unchanged after the Asian
+  // voice pass). Bump the token whenever a take is replaced.
+  'voice/yuki/battle-start-1.mp3': 'asian1',
+  'voice/yuki/crescent-1.mp3': 'asian1',
+  'voice/yuki/crescent-2.mp3': 'asian1',
+  'voice/yuki/death-1.mp3': 'asian1',
+  'voice/yuki/death-2.mp3': 'asian1',
+  'voice/yuki/hurt-1.mp3': 'asian1',
+  'voice/yuki/hurt-2.mp3': 'asian1',
+  'voice/yuki/hurt-3.mp3': 'asian1',
+  'voice/yuki/lowhp-1.mp3': 'asian1',
+  'voice/yuki/lowhp-2.mp3': 'asian1',
+  'voice/yuki/nova-1.mp3': 'asian1',
+  'voice/yuki/select-1.mp3': 'asian1',
+  'voice/yuki/select-2.mp3': 'asian1',
+  'voice/yuki/spire-1.mp3': 'asian1',
+  'voice/yuki/spire-2.mp3': 'asian1',
+  'voice/yuki/tempest-1.mp3': 'asian1',
+  'voice/yuki/tempest-2.mp3': 'asian1',
+  'voice/yuki/victory-1.mp3': 'asian1',
+  'voice/yuki/victory-2.mp3': 'asian1',
 };
 
 export function assetUrl(file: string): string {

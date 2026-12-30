@@ -220,9 +220,12 @@ voice/music on phone speakers).
 - **Location:** `shadow-breath/public/resources/voice/yuki/<bucket>-<n>.mp3`
   (served at `resources/voice/yuki/<bucket>-<n>.mp3` via `assetUrl()`).
 - **Naming:** `<bucket>-<variant#>.mp3` — buckets are `select`,
-  `battle-start`, `crescent`, `spire`, `tempest`, `nova`.
-- **Replace a take:** regenerate with the same filename and rebuild —
-  no code change needed.
+  `battle-start`, `crescent`, `spire`, `tempest`, `nova`, `hurt`, `death`,
+  `lowhp`, `victory`.
+- **Replace a take:** regenerate with the same filename, bump the `?v=`
+  token for `voice/yuki/*` in `ASSET_CACHE_BUST` (`assets.ts`) so cached
+  copies (browser HTTP cache, the session's cached `<audio>` elements)
+  can't keep serving the old voice, then rebuild.
 - **Add a variant:** drop the new file in the folder and add its name to
   the matching array in `YUKI_VOICE_FILES` (`src/audio.ts`); the file
   joins the precache manifest on the next build.
