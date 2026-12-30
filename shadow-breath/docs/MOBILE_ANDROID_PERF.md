@@ -695,6 +695,20 @@ Mix hierarchy: basics run at unity into the compressor bus while
 skills/ults carry `SKILL_SFX_GAIN`, keeping basics under skills.
 Basics stay unvoiced per the standing voice rules.
 
+**Generated basic SFX slots (file-first playback).** The user supplied
+text-to-SFX generation prompts for all 28 basic tiers (0.5–1.0s,
+silence-trimmed; cataloged verbatim in `docs/BASIC_SFX_PROMPTS.md`
+with target paths `sfx/basic/<hero>/{hit-1,hit-2,hit-3,heavy}.mp3`).
+The agent's audio tooling only synthesizes speech, so rendering the
+files is an external generation step — but `playBasic` now tries the
+generated file first (`BASIC_SFX_FILES` map) with a 3-element
+round-robin pool per tier (polyphony cap), `playbackRate` micro-pitch
+(±5.5%), `BASIC_FILE_VOLUME` 0.65 under the SFX slider, preloaded at
+battle enter. Missing/errored files fall back per-tier to the
+synthesized `BASIC_COMBO_SFX` recipes, so each generated MP3 goes live
+independently the moment it is dropped in (add `sfx/basic/*` cache
+tokens when files land).
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

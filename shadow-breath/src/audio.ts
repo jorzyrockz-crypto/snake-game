@@ -539,6 +539,28 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
   },
 };
 
+
+export type BasicTierKey = 'hit1' | 'hit2' | 'hit3' | 'heavy';
+
+/**
+ * Generated basic SFX files (text-to-SFX prompts in docs/BASIC_SFX_PROMPTS.md,
+ * trimmed to 0.5–1.0s). playBasic tries the file first and falls back to the
+ * synthesized BASIC_COMBO_SFX tier per-hit when the file is missing — drop a
+ * generated MP3 in and that tier goes live with no code change.
+ */
+export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> = {
+  yuki: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  ren: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  zeko: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  lumi: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  theo: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  vexa: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  hana: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+};
+
+/** Generated basic files are peak-mastered; keep them under skills in the mix. */
+export const BASIC_FILE_VOLUME = 0.65;
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -724,6 +746,9 @@ export class AudioManager {
   private sfxBusContext: AudioContext | null = null;
   private basicGroupSink: GainNode[] | null = null;
   private basicVoices: { hero: CharacterId; gains: GainNode[]; endsAt: number }[] = [];
+  private basicSfxCache = new Map<string, HTMLAudioElement[]>();
+  private basicSfxPoolIndex = new Map<string, number>();
+  private basicSfxUnavailable = new Set<string>();
   private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
@@ -1106,18 +1131,76 @@ export class AudioManager {
    * isHeavy selects the finisher tier. Every hit gets ±5.5% micro-pitch
    * jitter so rapid mashing never sounds robotic.
    */
-  playBasic(characterId: CharacterId, comboStep = 1, isHeavy = false): void {
-    const j = this.jitter(0.055);
-    this.stealBasicVoice(characterId);
-    const tiers = BASIC_COMBO_SFX[characterId];
-    const tier = isHeavy ? tiers.heavy : comboStep >= 3 ? tiers.hit3 : comboStep === 2 ? tiers.hit2 : tiers.hit1;
+  /** Synthesized basic tier (fallback when no generated file exists for it). */
+  private playBasicSynth(hero: CharacterId, tier: BasicHitSpec, j: number): void {
+    this.stealBasicVoice(hero);
     const sink: GainNode[] = [];
     this.basicGroupSink = sink;
     this.playBasicLayer(tier, j);
     this.basicGroupSink = null;
     if (this.context && sink.length > 0) {
-      this.basicVoices.push({ hero: characterId, gains: sink, endsAt: this.context.currentTime + (tier.totalDur ?? 0.35) });
+      this.basicVoices.push({ hero, gains: sink, endsAt: this.context.currentTime + (tier.totalDur ?? 0.35) });
     }
+  }
+
+  private basicSfxPool(key: string): HTMLAudioElement[] {
+    let pool = this.basicSfxCache.get(key);
+    if (pool) return pool;
+    pool = [];
+    for (let i = 0; i < 3; i += 1) {
+      const el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      el.addEventListener('error', () => { this.basicSfxUnavailable.add(key); }, { once: true });
+      pool.push(el);
+    }
+    this.basicSfxCache.set(key, pool);
+    return pool;
+  }
+
+  /**
+   * Generated-file basic tier: 3-element round-robin pool per tier (the
+   * polyphony cap), micro-pitch via playbackRate. Returns false when the
+   * file is known-missing so the synth tier plays instead; a failed first
+   * play marks it unavailable and falls back for that hit too.
+   */
+  private tryPlayBasicFile(hero: CharacterId, tierKey: BasicTierKey, tier: BasicHitSpec, j: number): boolean {
+    const key = `sfx/basic/${hero}/${BASIC_SFX_FILES[hero][tierKey]}`;
+    if (this.basicSfxUnavailable.has(key)) return false;
+    const pool = this.basicSfxPool(key);
+    const idx = (this.basicSfxPoolIndex.get(key) ?? 0) % pool.length;
+    this.basicSfxPoolIndex.set(key, idx + 1);
+    const el = pool[idx];
+    el.playbackRate = j;
+    el.volume = Math.max(0, Math.min(1, BASIC_FILE_VOLUME * this.gainFor(false)));
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Not loaded yet — play() below still triggers the load.
+    }
+    const played = el.play();
+    if (played) {
+      void played.catch(() => {
+        this.basicSfxUnavailable.add(key);
+        this.playBasicSynth(hero, tier, j);
+      });
+    }
+    return true;
+  }
+
+  /** Warm the generated-basic pools for a hero (missing files just mark unavailable). */
+  preloadBasicSfx(hero: CharacterId): void {
+    (Object.keys(BASIC_SFX_FILES[hero]) as BasicTierKey[]).forEach((tierKey) => {
+      this.basicSfxPool(`sfx/basic/${hero}/${BASIC_SFX_FILES[hero][tierKey]}`);
+    });
+  }
+
+  playBasic(characterId: CharacterId, comboStep = 1, isHeavy = false): void {
+    const j = this.jitter(0.055);
+    const tiers = BASIC_COMBO_SFX[characterId];
+    const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
+    const tier = tiers[tierKey];
+    if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) return;
+    this.playBasicSynth(characterId, tier, j);
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */

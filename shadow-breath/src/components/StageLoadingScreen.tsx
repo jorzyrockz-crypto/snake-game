@@ -277,6 +277,7 @@ export function StageLoadingScreen({
     audio?.playAnnouncer('fight', 0.15);
     if (char === 'yuki' || char === 'ren' || char === 'zeko' || char === 'lumi' || char === 'theo' || char === 'vexa' || char === 'hana') {
       audio?.preloadHeroVoice(char);
+      audio?.preloadBasicSfx(char);
       audio?.playVoice('battleStart', 1.0, char);
     }
     onEnter();
