@@ -105,6 +105,8 @@ export class GameRuntime {
   /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
   private lowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
+  private previousKurokagePhase: 1 | 2 | 3 = 1;
+  private previousKurokageBlinkSeq = 0;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
@@ -606,7 +608,8 @@ export class GameRuntime {
     if (this.state.bossIntro) {
       if (!this.bossIntroAudioPlayed) {
         this.bossIntroAudioPlayed = true;
-        this.audio.playBossIntro(this.state.bossIntro.bossId);
+        if (this.state.bossIntro.bossId === 'kurokage') this.audio.playLordEntrance();
+        else this.audio.playBossEntrance();
       }
       return;
     }
@@ -615,11 +618,26 @@ export class GameRuntime {
     if (this.state.bossDeath) {
       if (!this.bossDeathAudioPlayed) {
         this.bossDeathAudioPlayed = true;
-        this.audio.playBossDeath(this.state.bossDeath.bossId);
+        if (this.state.bossDeath.bossId === 'kurokage') this.audio.playLordDying();
+        else this.audio.playBossDying();
       }
       return;
     }
     this.bossDeathAudioPlayed = false;
+    // Kurokage cues: phase-escalation stings on his HP-threshold transitions
+    // (his bossTransition timers match the cue lengths) + blink-step micro SFX.
+    const kurokage = this.state.enemies.find((enemy) => enemy.kind === 'boss' && enemy.bossId === 'kurokage' && !enemy.dead);
+    const kurokagePhaseNow = kurokage?.kurokagePhase ?? 1;
+    if (kurokage) {
+      if (kurokagePhaseNow === 2 && this.previousKurokagePhase === 1) this.audio.playPhase2Escalation();
+      else if (kurokagePhaseNow === 3 && this.previousKurokagePhase === 2) this.audio.playPhase3Transition();
+    }
+    this.previousKurokagePhase = kurokagePhaseNow;
+    const blinkSeq = this.state.kurokageBlinkSeq ?? 0;
+    if (blinkSeq !== this.previousKurokageBlinkSeq) {
+      this.previousKurokageBlinkSeq = blinkSeq;
+      if (blinkSeq > 0) this.audio.blinkStep();
+    }
     const boss = this.state.enemies.find((enemy) => enemy.kind === 'boss' && enemy.bossId === 'samurai' && !enemy.dead);
     const phase = boss?.bossPhase ?? 1;
     if (phase === 2 && this.previousSamuraiPhase === 1) this.audio.bossRoar();

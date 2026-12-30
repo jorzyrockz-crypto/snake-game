@@ -745,6 +745,8 @@ export interface GameState {
   bossHazards: BossHazard[];
   /** Kurokage Phase-3 blink-step afterimages (optional on older/test states). */
   blinkGhosts?: BlinkGhost[];
+  /** Monotonic counter bumped on every Kurokage blink-step (runtime plays the micro SFX). */
+  kurokageBlinkSeq?: number;
   particles: Particle[];
   /** Visual-only particle spawn scale set by the runtime under emergency
    *  degrade (level ≥4 mobile). Undefined = 1 (full). burst() honours it;

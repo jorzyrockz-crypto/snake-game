@@ -766,6 +766,30 @@ hex/momentum below the dash burst itself. Live in preview on PR #103
 pending the user's verdict — knobs: `JUMP_STOMP_SFX` volumes in
 `audio.ts`, `DASH_BOOST_PEAK`/`DASH_BOOST_DURATION` in `config.ts`.
 
+**Boss/Lord/Kurokage procedural cues + shared SFX infra (candidates for
+user audition).** New shared helpers in `audio.ts`: tanh soft-clip
+(`softClipCurve`, k=2.5 boss / k=3 lord & phase 3, cached waveshapers via
+trailing `clipK` on `tone`/`noiseBurst`), a shared 1.8s filtered-noise
+convolver send (`getSfxReverb`, trailing `reverbSend` on
+`tone`/`noiseBurst`/`fmTone`; subs stay dry), square-LFO gated noise
+(`gatedNoiseBurst` — Zeko's basics now use true 48–60Hz gating instead of
+tick approximation, plus lord/phase charge-ups), tremolo and filter-sweep
+tone helpers. `AudioManager.duckBgm(target, hold, recover)` forwards to
+`DungeonMusicEngine.duck()` (App-wired hook; factor folded into
+`targetGain`/`targetCustomVolume` so scene swaps mid-duck stay ducked).
+Cues wired into `syncBossAudio`: boss entrance (2.1s) / lord entrance
+(3.2s, Kurokage) replace the old pitched intro cue at `bossIntro` start;
+boss dying (2.0s) / lord dying (3.8s) replace the defeat cue at
+`bossDeath` start; Kurokage Phase 2 (1.4s, matching his `bossTransition`)
+and Phase 3 Six-Seal Shatter (2.8s) fire on his HP-threshold transitions;
+blink-step micro SFX fires from a sim blink counter (warp step + Iaido
+P3 blink). Basics aligned to the §2 sheet: Ren heavy is now a soft-clipped
+sine punch (120→40Hz, k=2.5), micro-pitch ±5%. **Note:** §2's Yuki ice-katana
+tiers were implemented as written, superseding the earlier "Ren's basics on
+Yuki" request — flip is one tier-block in `BASIC_COMBO_SFX` if that was
+meant to stand (generated `sfx/basic/yuki/*` files still override either
+way). Live in preview on PR #103 pending the user's audition.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

@@ -515,29 +515,30 @@ interface BasicHitSpec {
   fmNotes?: number[]; fmDur?: number; fmVol?: number; fmDelaySec?: number; fmRatio?: number; fmIndex?: number;
   swellNotes?: number[]; swellDur?: number; swellVol?: number; swellDelaySec?: number; swellAttackSec?: number;
   shimmerFreq?: number; shimmerDur?: number; shimmerVol?: number; shimmerDelaySec?: number; shimmerAttackSec?: number;
+  bodyClipK?: number;
+  gateFreq?: number; gateLfoHz?: number; gateDur?: number; gateVol?: number; gateDelaySec?: number;
   totalDur?: number;
 }
 
 
 export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: BasicHitSpec; hit3: BasicHitSpec; heavy: BasicHitSpec }> = {
-  yuki: { // Ice Katana: plays Ren's basic tiers verbatim at the user's request
-    // (generated BASIC_SFX_FILES.yuki files still override per tier when dropped in)
-    hit1: { whooshFrom: 300, whooshMidFreq: 1400, whooshMidFrac: 0.45, whooshTo: 200, whooshQ: 2, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 55, bodyDur: 0.08, bodyVol: 0.06, bodyType: 'sine', crackleTicks: 6, crackleFreq: 1200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.032, totalDur: 0.24 },
-    hit2: { whooshFrom: 350, whooshMidFreq: 1700, whooshMidFrac: 0.45, whooshTo: 220, whooshQ: 2, whooshDur: 0.18, whooshVol: 0.08, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 52, bodyDur: 0.09, bodyVol: 0.065, bodyType: 'sine', crackleTicks: 7, crackleFreq: 1300, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.03, totalDur: 0.28 },
-    hit3: { whooshFrom: 300, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 180, whooshQ: 2, whooshDur: 0.2, whooshVol: 0.09, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 48, bodyDur: 0.1, bodyVol: 0.07, bodyType: 'sine', crackleTicks: 8, crackleFreq: 1400, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.028, totalDur: 0.32 },
-    heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sawtooth', subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
+  yuki: { // Ice Katana (spec §2): Q6 shing 4500→8500Hz + detuned 1800/2710 crystal chime (+10%/hit); hit3/heavy frost bursts
+    hit1: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.06, chimeNotes: [1800, 2710], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.012, chimeDelaySec: 0.01, totalDur: 0.22 },
+    hit2: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.065, chimeNotes: [1980, 2981], chimeDur: 0.18, chimeVol: 0.021, chimeStepSec: 0.012, chimeDelaySec: 0.01, totalDur: 0.24 },
+    hit3: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.07, chimeNotes: [2178, 3280], chimeDur: 0.2, chimeVol: 0.022, chimeStepSec: 0.012, chimeDelaySec: 0.01, crackleTicks: 3, crackleFreq: 8000, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.28 },
+    heavy: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.08, whooshVol: 0.085, chimeNotes: [2178, 3280], chimeDur: 0.3, chimeVol: 0.024, chimeStepSec: 0.015, chimeDelaySec: 0.01, subFrom: 160, subTo: 50, subDur: 0.3, subVol: 0.05, crackleTicks: 4, crackleFreq: 8000, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.03, crackleStepSec: 0.045, crackleFilter: 'highpass', totalDur: 0.45 },
   },
   ren: { // Flame Blade v2: 3-point lowpass whoosh (300→peak→200) + sine punch + random-spike crackle
     hit1: { whooshFrom: 300, whooshMidFreq: 1400, whooshMidFrac: 0.45, whooshTo: 200, whooshQ: 2, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 55, bodyDur: 0.08, bodyVol: 0.06, bodyType: 'sine', crackleTicks: 6, crackleFreq: 1200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.032, totalDur: 0.24 },
     hit2: { whooshFrom: 350, whooshMidFreq: 1700, whooshMidFrac: 0.45, whooshTo: 220, whooshQ: 2, whooshDur: 0.18, whooshVol: 0.08, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 52, bodyDur: 0.09, bodyVol: 0.065, bodyType: 'sine', crackleTicks: 7, crackleFreq: 1300, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.03, totalDur: 0.28 },
     hit3: { whooshFrom: 300, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 180, whooshQ: 2, whooshDur: 0.2, whooshVol: 0.09, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 48, bodyDur: 0.1, bodyVol: 0.07, bodyType: 'sine', crackleTicks: 8, crackleFreq: 1400, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.028, totalDur: 0.32 },
-    heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sawtooth', subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
+    heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sine', bodyClipK: 2.5, subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
   },
   zeko: { // Lightning v2: saw pitch-drop zip + LFO-gated-feel static (dense HP ticks); hit2 double-zip
-    hit1: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', whooshFrom: 5000, whooshTo: 7000, whooshQ: 3, whooshDur: 0.05, whooshVol: 0.045, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.028, crackleTicks: 6, crackleFreq: 3500, crackleDur: 0.025, crackleVol: 0.018, crackleStartSec: 0.01, crackleStepSec: 0.02, crackleFilter: 'highpass', totalDur: 0.18 },
-    hit2: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', gliss2From: 1500, gliss2To: 200, gliss2Dur: 0.04, gliss2Vol: 0.03, gliss2Type: 'sawtooth', gliss2DelaySec: 0.045, whooshFrom: 5200, whooshTo: 7200, whooshQ: 3, whooshDur: 0.06, whooshVol: 0.05, whooshDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.03, crackleTicks: 6, crackleFreq: 3600, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.015, crackleStepSec: 0.02, crackleFilter: 'highpass', totalDur: 0.2 },
-    hit3: { whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.07, whooshVol: 0.075, whooshDelaySec: 0.01, glissFrom: 1600, glissTo: 200, glissDur: 0.045, glissVol: 0.034, glissType: 'sawtooth', bodyFrom: 280, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.036, crackleTicks: 7, crackleFreq: 3800, crackleDur: 0.025, crackleVol: 0.022, crackleStartSec: 0.02, crackleStepSec: 0.02, crackleFilter: 'highpass', shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
-    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.1, whooshVol: 0.1, whooshDelaySec: 0.14, crackleTicks: 6, crackleFreq: 4000, crackleDur: 0.03, crackleVol: 0.024, crackleStartSec: 0.16, crackleStepSec: 0.025, crackleFilter: 'highpass', totalDur: 0.42 },
+    hit1: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', whooshFrom: 5000, whooshTo: 7000, whooshQ: 3, whooshDur: 0.05, whooshVol: 0.045, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.028, gateFreq: 3500, gateLfoHz: 52, gateDur: 0.12, gateVol: 0.032, gateDelaySec: 0.01, totalDur: 0.18 },
+    hit2: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', gliss2From: 1500, gliss2To: 200, gliss2Dur: 0.04, gliss2Vol: 0.03, gliss2Type: 'sawtooth', gliss2DelaySec: 0.045, whooshFrom: 5200, whooshTo: 7200, whooshQ: 3, whooshDur: 0.06, whooshVol: 0.05, whooshDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.03, gateFreq: 3600, gateLfoHz: 56, gateDur: 0.12, gateVol: 0.034, gateDelaySec: 0.01, totalDur: 0.2 },
+    hit3: { whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.07, whooshVol: 0.075, whooshDelaySec: 0.01, glissFrom: 1600, glissTo: 200, glissDur: 0.045, glissVol: 0.034, glissType: 'sawtooth', bodyFrom: 280, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.036, gateFreq: 3800, gateLfoHz: 60, gateDur: 0.12, gateVol: 0.036, gateDelaySec: 0.015, shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
+    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.1, whooshVol: 0.1, whooshDelaySec: 0.14, gateFreq: 4000, gateLfoHz: 48, gateDur: 0.14, gateVol: 0.04, gateDelaySec: 0.15, totalDur: 0.42 },
   },
   lumi: { // Spirit Bow v2: triangle pluck + FM bell pair stepping C6→D6→G6; heavy fifth chord
     hit1: { bodyFrom: 520, bodyTo: 280, bodyDur: 0.06, bodyVol: 0.05, bodyType: 'triangle', fmNotes: [1046], fmDur: 0.2, fmVol: 0.022, fmDelaySec: 0.015, whooshFrom: 2600, whooshTo: 5200, whooshQ: 2.2, whooshDur: 0.12, whooshVol: 0.028, whooshDelaySec: 0.015, whooshAttackSec: 0.02, shimmerFreq: 5000, shimmerDur: 0.16, shimmerVol: 0.011, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, totalDur: 0.22 },
@@ -776,6 +777,11 @@ export class AudioManager {
   private basicSfxPoolIndex = new Map<string, number>();
   private basicSfxUnavailable = new Set<string>();
   private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
+  private sfxReverbNode: ConvolverNode | null = null;
+  private sfxReverbContext: AudioContext | null = null;
+  private readonly clipCurves = new Map<number, Float32Array>();
+  /** BGM duck hook (App wires this to DungeonMusicEngine.duck). */
+  onBgmDuck: ((targetGain: number, holdSec: number, recoverSec: number) => void) | null = null;
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
@@ -804,6 +810,8 @@ export class AudioManager {
     this.yukiStorm = null;
     this.sfxBus = null;
     this.sfxBusContext = null;
+    this.sfxReverbNode = null;
+    this.sfxReverbContext = null;
     this.basicGroupSink = null;
     this.basicVoices = [];
   }
@@ -916,6 +924,8 @@ export class AudioManager {
     delay = 0,
     isUiClick = false,
     pan = 0,
+    reverbSend = 0,
+    clipK = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -934,7 +944,14 @@ export class AudioManager {
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(scaledVol, now + Math.min(0.006, duration * 0.25));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      oscillator.connect(gain);
+      if (clipK > 0) {
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = this.softClipCurve(clipK);
+        oscillator.connect(shaper);
+        shaper.connect(gain);
+      } else {
+        oscillator.connect(gain);
+      }
       if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
         const panner = ctx.createStereoPanner();
         panner.pan.value = Math.max(-1, Math.min(1, pan));
@@ -942,6 +959,12 @@ export class AudioManager {
         panner.connect(this.getSfxBus(ctx));
       } else {
         gain.connect(this.getSfxBus(ctx));
+      }
+      if (reverbSend > 0) {
+        const send = ctx.createGain();
+        send.gain.value = Math.min(1.5, reverbSend);
+        gain.connect(send);
+        send.connect(this.getSfxReverb(ctx));
       }
       if (this.basicGroupSink) this.basicGroupSink.push(gain);
       oscillator.start(now);
@@ -964,6 +987,8 @@ export class AudioManager {
     pan = 0,
     midFreq?: number,
     midFrac = 0.45,
+    reverbSend = 0,
+    clipK = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -996,7 +1021,14 @@ export class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       }
       source.connect(filter);
-      filter.connect(gain);
+      if (clipK > 0) {
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = this.softClipCurve(clipK);
+        filter.connect(shaper);
+        shaper.connect(gain);
+      } else {
+        filter.connect(gain);
+      }
       if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
         const panner = ctx.createStereoPanner();
         panner.pan.value = Math.max(-1, Math.min(1, pan));
@@ -1004,6 +1036,12 @@ export class AudioManager {
         panner.connect(this.getSfxBus(ctx));
       } else {
         gain.connect(this.getSfxBus(ctx));
+      }
+      if (reverbSend > 0) {
+        const send = ctx.createGain();
+        send.gain.value = Math.min(1.5, reverbSend);
+        gain.connect(send);
+        send.connect(this.getSfxReverb(ctx));
       }
       if (this.basicGroupSink) this.basicGroupSink.push(gain);
       source.start(now);
@@ -1094,8 +1132,215 @@ export class AudioManager {
     if (skillId) this.playSkill(skillId);
   }
 
+  /** Cached tanh soft-clip curve (WaveShaper): Math.tanh(x * k). */
+  private softClipCurve(k: number): Float32Array {
+    const cached = this.clipCurves.get(k);
+    if (cached) return cached;
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i += 1) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * k);
+    }
+    this.clipCurves.set(k, curve);
+    return curve;
+  }
+
+  /**
+   * Shared SFX reverb send: one convolver (1.8s exponentially decaying
+   * filtered-noise IR) per context, wet 0.55 into the compressor bus.
+   * Bell/gong/tail layers tap their bus gain into it; sub-bass stays dry.
+   */
+  private getSfxReverb(ctx: AudioContext): AudioNode {
+    if (this.sfxReverbNode && this.sfxReverbContext === ctx) return this.sfxReverbNode;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * 1.8));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < length; i += 1) {
+      const t = i / length;
+      lp += ((Math.random() * 2 - 1) - lp) * 0.22; // one-pole lowpass smoothing
+      data[i] = lp * Math.pow(1 - t, 2.6) * 0.9;
+    }
+    const convolver = ctx.createConvolver();
+    convolver.buffer = buffer;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.55;
+    convolver.connect(wet);
+    wet.connect(this.getSfxBus(ctx));
+    this.sfxReverbNode = convolver;
+    this.sfxReverbContext = ctx;
+    return convolver;
+  }
+
+  /** Noise burst chopped by a square LFO gate (Zeko static, boss/lord charge-up). Routes through the basic-group sink so steal-fades reach it during basics. */
+  private gatedNoiseBurst(
+    duration: number,
+    centerFreq: number,
+    q: number,
+    volume: number,
+    lfoHz: number,
+    delay = 0,
+    filterType: BiquadFilterType = 'highpass',
+  ): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(false);
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const source = ctx.createBufferSource();
+      source.buffer = this.getNoiseBuffer(ctx);
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(Math.max(80, centerFreq), now);
+      filter.Q.setValueAtTime(q, now);
+      const gate = ctx.createGain();
+      gate.gain.value = 0.5;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.setValueAtTime(lfoHz, now);
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0.5;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(gate.gain);
+      const env = ctx.createGain();
+      const vol = Math.max(0.0002, volume * scale * this.skillBoost);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(vol, now + Math.min(0.008, duration * 0.25));
+      env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      source.connect(filter);
+      filter.connect(gate);
+      gate.connect(env);
+      env.connect(this.getSfxBus(ctx));
+      if (this.basicGroupSink) this.basicGroupSink.push(env);
+      source.start(now);
+      lfo.start(now);
+      source.stop(now + duration + 0.03);
+      lfo.stop(now + duration + 0.03);
+    } catch {
+      // Audio is optional; gameplay must continue if a browser blocks it.
+    }
+  }
+
+  /** Pitch-collapse tone with sine tremolo on its gain (boss dying power-down, phase pulse). */
+  private tremoloTone(
+    from: number,
+    to: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number,
+    tremHz: number,
+    delay = 0,
+    clipK = 0,
+  ): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(false);
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(24, from), now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, to), now + duration);
+      const gain = ctx.createGain();
+      const vol = Math.max(0.0002, volume * scale * this.skillBoost);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol * 0.55, now + Math.min(0.006, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(tremHz, now);
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = vol * 0.45;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(gain.gain);
+      if (clipK > 0) {
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = this.softClipCurve(clipK);
+        osc.connect(shaper);
+        shaper.connect(gain);
+      } else {
+        osc.connect(gain);
+      }
+      gain.connect(this.getSfxBus(ctx));
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + duration + 0.03);
+      lfo.stop(now + duration + 0.03);
+    } catch {
+      // Audio is optional; gameplay must continue if a browser blocks it.
+    }
+  }
+
+  /** Oscillator through a sweeping filter (dark-brass stacks, phase-3 screech chord). */
+  private sweepTone(
+    type: OscillatorType,
+    freq: number,
+    duration: number,
+    volume: number,
+    delay: number,
+    filterType: BiquadFilterType,
+    filterFrom: number,
+    filterMid: number | undefined,
+    filterTo: number,
+    filterQ: number,
+    clipK = 0,
+    reverbSend = 0,
+  ): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(false);
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(24, freq), now);
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.Q.setValueAtTime(filterQ, now);
+      filter.frequency.setValueAtTime(Math.max(80, filterFrom), now);
+      if (filterMid !== undefined) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(80, filterMid), now + duration * 0.45);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(80, filterTo), now + duration);
+      } else {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(80, filterTo), now + duration);
+      }
+      const gain = ctx.createGain();
+      const vol = Math.max(0.0002, volume * scale * this.skillBoost);
+      gain.gain.setValueAtTime(0.0001, now);
+      const attack = Math.min(0.03, duration * 0.2);
+      gain.gain.linearRampToValueAtTime(vol, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      if (clipK > 0) {
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = this.softClipCurve(clipK);
+        osc.connect(shaper);
+        shaper.connect(filter);
+      } else {
+        osc.connect(filter);
+      }
+      filter.connect(gain);
+      gain.connect(this.getSfxBus(ctx));
+      if (reverbSend > 0) {
+        const send = ctx.createGain();
+        send.gain.value = Math.min(1.5, reverbSend);
+        gain.connect(send);
+        send.connect(this.getSfxReverb(ctx));
+      }
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    } catch {
+      // Audio is optional; gameplay must continue if a browser blocks it.
+    }
+  }
+
   /** FM bell voice (carrier + modulator, index decays over the ring) — Lumi bells, Vexa heavy clang. */
-  private fmTone(carrierFreq: number, duration: number, volume: number, delay = 0, modRatio = 2, index = 3): void {
+  private fmTone(carrierFreq: number, duration: number, volume: number, delay = 0, modRatio = 2, index = 3, reverbSend = 0): void {
     const scale = this.gainFor(false);
     if (scale <= 0.0005) return;
     const ctx = this.ensureContext(false);
@@ -1120,6 +1365,12 @@ export class AudioManager {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       carrier.connect(gain);
       gain.connect(this.getSfxBus(ctx));
+      if (reverbSend > 0) {
+        const send = ctx.createGain();
+        send.gain.value = Math.min(1.5, reverbSend);
+        gain.connect(send);
+        send.connect(this.getSfxReverb(ctx));
+      }
       if (this.basicGroupSink) this.basicGroupSink.push(gain);
       carrier.start(now);
       mod.start(now);
@@ -1162,7 +1413,7 @@ export class AudioManager {
       this.noiseBurst(t.whooshDur ?? 0.12, (t.whooshFrom ?? 2000) * j, t.whooshQ ?? 1.3, t.whooshVol, t.whooshDelaySec ?? 0, (t.whooshTo ?? t.whooshFrom ?? 2000) * j, false, t.whooshFilter ?? 'bandpass', t.whooshAttackSec ?? 0, 0, t.whooshMidFreq !== undefined ? t.whooshMidFreq * j : undefined, t.whooshMidFrac ?? 0.45);
     }
     if (t.bodyVol) {
-      this.tone((t.bodyFrom ?? 220) * j, t.bodyDur ?? 0.1, t.bodyType ?? 'triangle', t.bodyVol, (t.bodyTo ?? t.bodyFrom ?? 220) * j);
+      this.tone((t.bodyFrom ?? 220) * j, t.bodyDur ?? 0.1, t.bodyType ?? 'triangle', t.bodyVol, (t.bodyTo ?? t.bodyFrom ?? 220) * j, 0, false, 0, 0, t.bodyClipK ?? 0);
     }
     if (t.subVol) {
       this.tone((t.subFrom ?? 110) * j, t.subDur ?? 0.3, 'sine', t.subVol, (t.subTo ?? 40) * j, t.subDelaySec ?? 0);
@@ -1184,6 +1435,9 @@ export class AudioManager {
         const delay = Math.max(0, (t.crackleStartSec ?? 0) + idx * step + (Math.random() - 0.5) * step * 0.6);
         this.noiseBurst(t.crackleDur ?? 0.03, (t.crackleFreq ?? 5000) * j, 2.2, vol, delay, undefined, false, t.crackleFilter ?? 'bandpass');
       }
+    }
+    if (t.gateLfoHz) {
+      this.gatedNoiseBurst(t.gateDur ?? 0.12, (t.gateFreq ?? 3500) * j, 1.2, t.gateVol ?? 0.03, t.gateLfoHz, t.gateDelaySec ?? 0.01, 'highpass');
     }
     if (t.chimeVol && t.chimeNotes && t.chimeNotes.length > 0) {
       const vol = t.chimeVol;
@@ -1316,7 +1570,7 @@ export class AudioManager {
   }
 
   playBasic(characterId: CharacterId, comboStep = 1, isHeavy = false): void {
-    const j = this.jitter(0.055);
+    const j = this.jitter(0.05);
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
@@ -2145,6 +2399,125 @@ export class AudioManager {
     this.tone(t.landSubFrom * j, t.landSubDur, 'sine', t.landSubVol, t.landSubTo * j);
     this.noiseBurst(t.landNoiseDur, t.landNoiseFreq * j, 0.9, t.landNoiseVol, 0, t.landNoiseFreq * 0.55 * j, false, 'lowpass');
     this.noiseBurst(t.landCrunchDur, t.landCrunchFreq * j, 1.6, t.landCrunchVol, t.landCrunchDelaySec, undefined, false, 'bandpass');
+  }
+
+  /** Duck the BGM engine to a fraction of its target gain, hold, then recover. Wired by App to DungeonMusicEngine.duck; no-op when unwired. */
+  duckBgm(targetGain: number, holdSec: number, recoverSec: number): void {
+    try {
+      this.onBgmDuck?.(targetGain, holdSec, recoverSec);
+    } catch {
+      // BGM ducking is optional; cues must never break gameplay.
+    }
+  }
+
+  /** Boss entrance (~2.1s): rising rumble -> dead air -> taiko drop + dark brass -> rumble/shimmer tail. Ducks BGM to 0.3. */
+  playBossEntrance(): void {
+    this.duckBgm(0.3, 2.0, 1.2);
+    // 0.00-0.45s rising lowpass noise + sub swell (45->65Hz)
+    this.noiseBurst(0.45, 200, 2, 0.05, 0, 1600, false, 'lowpass', 0.12);
+    this.tone(45, 0.45, 'sine', 0.07, 65);
+    // 0.45-0.50s: 50ms dead silence (nothing scheduled)
+    // 0.50s taiko/impact drop + soft-clipped dark brass stack (55/82.4/110Hz, LP 2200->280Hz)
+    this.tone(120, 0.35, 'sine', 0.15, 28, 0.5);
+    [55, 82.4, 110].forEach((f) => {
+      this.sweepTone('sawtooth', f, 0.85, 0.04, 0.5, 'lowpass', 2200, undefined, 280, 0.7, 2.5);
+    });
+    this.noiseBurst(0.3, 900, 1.2, 0.03, 0.5, 300, false, 'lowpass');
+    // 1.35-2.10s lowpass rumble + faint metallic FM shimmer to reverb
+    this.noiseBurst(0.75, 120, 0.8, 0.035, 1.35, undefined, false, 'lowpass', 0.2);
+    this.fmTone(3400, 0.7, 0.008, 1.4, 2.7, 2, 0.8);
+  }
+
+  /** Lord entrance (~3.2s, Sovereign Kurokage): cathedral bell -> vacuum rise -> silence -> clipped sub drop + minor-sixth brass + gated static -> abyssal drone. Ducks BGM to 0.3. */
+  playLordEntrance(): void {
+    this.duckBgm(0.3, 3.0, 1.5);
+    // 0.00-0.85s dark cathedral bell (FM 110/264Hz) to reverb + rising vacuum bandpass
+    this.fmTone(110, 1.4, 0.09, 0, 2.4, 4, 0.9);
+    this.noiseBurst(0.85, 180, 3, 0.045, 0, 2600, false, 'bandpass', 0.3);
+    // 0.85-0.92s: 70ms dead silence
+    // 0.92s soft-clipped sub drop (140->24Hz, dry) + minor-sixth brass (55/55.6/82.4/103.8Hz) + 35Hz gated HP static
+    this.tone(140, 1.0, 'sine', 0.16, 24, 0.92, false, 0, 0, 3);
+    [55, 55.6, 82.4, 103.8].forEach((f) => {
+      this.sweepTone('sawtooth', f, 1.28, 0.035, 0.92, 'lowpass', 2000, undefined, 350, 0.7, 3);
+    });
+    this.gatedNoiseBurst(1.28, 3000, 1, 0.032, 35, 0.92, 'highpass');
+    // 2.20-3.20s wide abyssal sub-drone fading into the battle BGM
+    this.tone(45, 1.0, 'sine', 0.07, 45, 2.2);
+  }
+
+  /** Boss dying (~2.0s): power-down collapse + fracture pops -> collapse thud + crumble -> hollow wind. Ducks BGM to 0.3. */
+  playBossDying(): void {
+    this.duckBgm(0.3, 1.9, 1.2);
+    // 0.00-0.55s power-down pitch collapse (saw + triangle, 18Hz tremolo) + 3 fracture pops
+    this.tremoloTone(300, 45, 0.55, 'sawtooth', 0.055, 18, 0);
+    this.tremoloTone(300, 45, 0.55, 'triangle', 0.045, 18, 0);
+    [0.1, 0.28, 0.44].forEach((d) => {
+      this.noiseBurst(0.04, 1800, 2, 0.045, d, undefined, false, 'bandpass');
+    });
+    // 0.55-1.25s collapse thud (90->28Hz) + crumbling highpass noise
+    this.tone(90, 0.45, 'sine', 0.15, 28, 0.55);
+    this.noiseBurst(0.7, 2600, 1, 0.05, 0.55, 700, false, 'highpass', 0.05);
+    // 1.25-2.00s hollow wind exhale (bandpass 500Hz Q5) fading out
+    this.noiseBurst(0.75, 500, 5, 0.04, 1.25, 300, false, 'bandpass', 0.25);
+  }
+
+  /** Lord dying (~3.8s, Sovereign Kurokage): accelerating ruptures + rising whine -> vacuum -> clipped sub detonation + death gong -> ash + resolving fifth. Ducks BGM to 0.3. */
+  playLordDying(): void {
+    this.duckBgm(0.3, 3.6, 1.6);
+    // 0.00-1.10s 4 accelerating ruptures (400->80Hz drops + BP bursts) under a rising unstable whine
+    [0, 0.35, 0.65, 0.88].forEach((d) => {
+      this.tone(400, 0.22, 'sine', 0.09, 80, d);
+      this.noiseBurst(0.12, 1400, 2, 0.045, d, undefined, false, 'bandpass');
+    });
+    this.tone(220, 1.1, 'triangle', 0.032, 1200, 0);
+    // 1.10-1.20s: 100ms vacuum silence
+    // 1.20s distorted sub-drop (150->22Hz, dry) + wide noise detonation (6000->160Hz) + FM death gong (98/235Hz) to reverb
+    this.tone(150, 1.1, 'sine', 0.17, 22, 1.2, false, 0, 0, 3);
+    this.noiseBurst(1.3, 6000, 0.9, 0.085, 1.2, 160, false, 'lowpass', 0.03, 0, undefined, 0.45, 0, 3);
+    this.fmTone(98, 1.6, 0.08, 1.25, 2.4, 4, 0.9);
+    // 2.60-3.80s airy ash dissipation + soft resolving sine fifth (220+330Hz)
+    this.noiseBurst(1.2, 4000, 1, 0.028, 2.6, undefined, false, 'highpass', 0.3);
+    this.tone(220, 1.1, 'sine', 0.03, 220, 2.65);
+    this.tone(330, 1.1, 'sine', 0.026, 330, 2.65);
+  }
+
+  /** Kurokage Phase 2 escalation (~1.4s, matches his 1.4s bossTransition): rising BP noise -> mid-bass impact + blade-ring FM -> dark aura hum. */
+  playPhase2Escalation(): void {
+    this.noiseBurst(0.35, 400, 3, 0.05, 0, 2000, false, 'bandpass', 0.08);
+    this.tone(110, 0.4, 'sine', 0.14, 38, 0.35);
+    this.fmTone(220, 0.6, 0.035, 0.35, 2.5, 3, 0.5); // blade ring 220/550Hz
+    this.swellTone(55, 0.4, 0.045, 1.0, 0.15); // brief dark aura hum
+  }
+
+  /** Kurokage Phase 3 transition (~2.8s, matches the Six-Seal Shatter): reverse-rise -> gravity pull -> silence ping -> clipped shatter drop + screech chord + shadow lightning -> pulse + blink telegraph. Ducks BGM to 0.25. */
+  playPhase3Transition(): void {
+    this.duckBgm(0.25, 2.6, 1.4);
+    // 0.00-0.65s reverse-envelope BP noise (1200->220Hz, swell then hard cut) + sub-gravity pull (80->34Hz)
+    this.noiseBurst(0.65, 1200, 3, 0.07, 0, 220, false, 'bandpass', 0.6);
+    this.tone(80, 0.65, 'sine', 0.1, 34, 0);
+    // 0.65-0.75s 100ms silence + faint 4200Hz ping (~-24dB)
+    this.tone(4200, 0.3, 'sine', 0.02, 4200, 0.7, false, 0, 0.5);
+    // 0.75s soft-clipped shatter bass drop (160->26Hz) + blade-screech chord (saws 110/116.5Hz through BP 400->3200->900Hz + FM ring 220/616Hz) + 48Hz gated shadow lightning
+    this.tone(160, 0.45, 'sine', 0.16, 26, 0.75, false, 0, 0, 3);
+    [110, 116.5].forEach((f) => {
+      this.sweepTone('sawtooth', f, 1.0, 0.04, 0.75, 'bandpass', 400, 3200, 900, 8, 3);
+    });
+    this.fmTone(220, 0.9, 0.03, 0.75, 2.8, 3, 0.4);
+    this.gatedNoiseBurst(1.0, 3500, 1.2, 0.032, 48, 0.75, 'highpass');
+    // 1.75-2.80s pulsing 55Hz triangle (6Hz tremolo) + blink-step telegraph sting at 2.20s (1800->240Hz saw zip)
+    this.tremoloTone(55, 55, 1.05, 'triangle', 0.05, 6, 1.75);
+    this.tone(1800, 0.05, 'sawtooth', 0.045, 240, 2.2);
+  }
+
+  /** Phase-3 blink-step micro SFX (~0.18s): departure rush/drop -> metallic shing + low thump. ±6% pitch jitter, repeatable. */
+  blinkStep(): void {
+    const j = this.jitter(0.06);
+    // 0.00-0.07s departure: BP noise 2400->600Hz Q4 + triangle drop 900->180Hz
+    this.noiseBurst(0.07, 2400 * j, 4, 0.05, 0, 600 * j, false, 'bandpass');
+    this.tone(900 * j, 0.07, 'triangle', 0.05, 180 * j);
+    // 0.07-0.18s reappearance: crisp shing (BP 5500Hz Q8) + low thump 110->45Hz
+    this.noiseBurst(0.06, 5500 * j, 8, 0.05, 0.07, undefined, false, 'bandpass');
+    this.tone(110 * j, 0.05, 'sine', 0.07, 45 * j, 0.07);
   }
 
   ultimate(): void {

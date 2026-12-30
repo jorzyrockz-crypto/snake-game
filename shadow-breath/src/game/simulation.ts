@@ -5253,6 +5253,7 @@ function updateKurokageAttack(state: GameState, enemy: EnemyStateData, attack: B
         // Blink adjacent to the player.
         enemy.x = clamp(attack.targetX - attack.facing * 70, 60, GAME_WIDTH - 60);
         enemy.lane = attack.targetLane;
+        state.kurokageBlinkSeq = (state.kurokageBlinkSeq ?? 0) + 1;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#f43f5e', 24, 220);
         state.shake = Math.max(state.shake, 10);
       } else {
@@ -5508,6 +5509,7 @@ function blinkKurokageStep(state: GameState, enemy: EnemyStateData): void {
   enemy.x = landing;
   enemy.lane = player.lane;
   enemy.blinkStepCd = KUROKAGE_BLINK_COOLDOWN;
+  state.kurokageBlinkSeq = (state.kurokageBlinkSeq ?? 0) + 1;
   state.shake = Math.max(state.shake, 7);
   burst(state, landing, groundY(enemy.lane) - 60, '#f43f5e', 16, 170);
 }

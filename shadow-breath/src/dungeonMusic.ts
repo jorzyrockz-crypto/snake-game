@@ -106,6 +106,8 @@ export class DungeonMusicEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private lfoOsc: OscillatorNode | null = null;
   private stepTimer: number | null = null;
+  private duckFactor = 1;
+  private duckTimer: ReturnType<typeof setTimeout> | null = null;
   private unlockBound = false;
 
   private running = false;
@@ -130,12 +132,12 @@ export class DungeonMusicEngine {
   }
 
   private targetGain(): number {
-    return Math.max(0.0001, SCENE_CONFIG[this.currentScene].volume * effectiveMusicMultiplier(this.settings));
+    return Math.max(0.0001, SCENE_CONFIG[this.currentScene].volume * effectiveMusicMultiplier(this.settings) * this.duckFactor);
   }
 
   private targetCustomVolume(scene: MusicScene): number {
     if (!this.isAudible()) return 0;
-    return Math.max(0, Math.min(1, SCENE_CONFIG[scene].volume * 0.9 * effectiveMusicMultiplier(this.settings)));
+    return Math.max(0, Math.min(1, SCENE_CONFIG[scene].volume * 0.9 * effectiveMusicMultiplier(this.settings) * this.duckFactor));
   }
 
   /**
@@ -877,6 +879,38 @@ export class DungeonMusicEngine {
     if (this.stepIndex % 8 === 0) {
       this.barIndex += 1;
     }
+  }
+
+  /**
+   * Duck BGM to a fraction of its target gain for `holdSec`, then recover
+   * over `recoverSec` (boss/lord entrances, deaths, phase transitions).
+   * Safe before the context boots: the factor is folded into targetGain()
+   * and targetCustomVolume(), so scene changes mid-duck stay ducked.
+   */
+  duck(targetGain: number, holdSec: number, recoverSec: number): void {
+    const factor = Math.max(0, Math.min(1, targetGain));
+    this.duckFactor = factor;
+    if (this.ctx && this.masterGain) this.fadeTo(this.targetGain(), 0.18);
+    if (this.activeCustomScene) {
+      const scene = this.activeCustomScene;
+      const slot = this.customTracks[scene];
+      if (slot instanceof HTMLAudioElement && !slot.paused) {
+        this.fadeCustomElement(scene, slot, this.targetCustomVolume(scene), 180);
+      }
+    }
+    if (this.duckTimer !== null) clearTimeout(this.duckTimer);
+    this.duckTimer = setTimeout(() => {
+      this.duckTimer = null;
+      this.duckFactor = 1;
+      if (this.ctx && this.masterGain) this.fadeTo(this.targetGain(), Math.max(0.05, recoverSec));
+      if (this.activeCustomScene) {
+        const scene = this.activeCustomScene;
+        const slot = this.customTracks[scene];
+        if (slot instanceof HTMLAudioElement && !slot.paused) {
+          this.fadeCustomElement(scene, slot, this.targetCustomVolume(scene), Math.max(50, recoverSec * 1000));
+        }
+      }
+    }, Math.max(0, holdSec * 1000));
   }
 
   setScene(scene: MusicScene, characterId: CharacterId): void {

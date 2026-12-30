@@ -1,0 +1,35 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AudioManager } from './audio';
+import { DEFAULT_AUDIO_SETTINGS } from './game/audioSettings';
+
+describe('AudioManager.duckBgm', () => {
+  it('forwards to the wired BGM hook', () => {
+    const audio = new AudioManager(DEFAULT_AUDIO_SETTINGS);
+    const hook = vi.fn();
+    audio.onBgmDuck = hook;
+    audio.duckBgm(0.25, 2.6, 1.4);
+    expect(hook).toHaveBeenCalledWith(0.25, 2.6, 1.4);
+  });
+
+  it('is a safe no-op when unwired or the hook throws', () => {
+    const audio = new AudioManager(DEFAULT_AUDIO_SETTINGS);
+    expect(() => audio.duckBgm(0.3, 1, 1)).not.toThrow();
+    audio.onBgmDuck = () => {
+      throw new Error('boom');
+    };
+    expect(() => audio.duckBgm(0.3, 1, 1)).not.toThrow();
+  });
+
+  it('boss/lord/phase cues are safe no-ops while audio is locked or muted', () => {
+    const audio = new AudioManager({ ...DEFAULT_AUDIO_SETTINGS, muted: true });
+    expect(() => {
+      audio.playBossEntrance();
+      audio.playLordEntrance();
+      audio.playBossDying();
+      audio.playLordDying();
+      audio.playPhase2Escalation();
+      audio.playPhase3Transition();
+      audio.blinkStep();
+    }).not.toThrow();
+  });
+});
