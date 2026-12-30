@@ -108,10 +108,10 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 694/694 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+- `npm test` — 695/695 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
   eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
-  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling) and
-  the black-matte additive-blending regression tests.
+  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling), the
+  black-matte additive-blending regression tests and the hero-crisp test.
 - `eslint` on touched files — 0 errors (repo-wide warnings are pre-existing).
 - `npm run build` — pass; `dist/` regenerated (split chunks, see §8.1) and is
   committed for GitHub Pages.
@@ -271,3 +271,18 @@ black-matte art the blend is correctness, not a glow effect — while
 transparent sprites and procedural glow keep the cheap source-over fallback.
 Regression tests pin the composite op used for a minion defeat burst and an
 Arachnid boss sheet on the Low preset.
+
+**Stage 6 (Arachnid) 7fps follow-up + hero crispness on Low.** Stage 6's boss
+sheets are the other opaque black-matte family: 680–920px screen-blended
+cataclysm/attack mattes every frame of an attack. They now shrink with the
+same mobile FX scale as the Kitsune sheets (72% glow-off, 55% at the emergency
+floor) inside `drawBossAtlasFrame`, and minion bursts draw at most the 12 most
+recent at the same scale — the procedural hazard shapes still carry hitbox
+readability at full size. Separately, the hero sprite itself was being
+downscaled with the glow-off `'low'` image-smoothing filter; both hero
+branches now force `'high'` smoothing even on Low (one blit per frame is
+negligible next to the boss sheets). Honest limit: smoothing quality fixes
+the atlas downscale step, not the backing-store resolution — on Low the whole
+scene still renders at the governor's pixel budget, so the hero is crisper at
+the edges but the frame is not 1080p. Raising the Low render scale instead
+would spend the Stage-6 frame budget that is already exhausted.
