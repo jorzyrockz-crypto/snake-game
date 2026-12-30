@@ -478,6 +478,14 @@ export const EVENT_STING_SFX = {
  * Basics sit under skills in the mix: skillBoost (SKILL_SFX_GAIN) applies
  * to skills/ults only, basics run at unity into the compressor bus.
  */
+/** Dash whoosh (~0.24s): cloth snap → bandpass air-rush swell → highpass hiss tail + soft motion tone. */
+export const DASH_SFX = {
+  snapFreq: 900, snapDur: 0.03, snapVol: 0.03,
+  rushFrom: 500, rushTo: 2800, rushQ: 1.6, rushDur: 0.22, rushVol: 0.075, rushAttackSec: 0.035,
+  hissFreq: 4200, hissDur: 0.18, hissVol: 0.02, hissDelaySec: 0.02, hissAttackSec: 0.06, // highpass air tail
+  toneFrom: 240, toneTo: 620, toneDur: 0.16, toneVol: 0.02,
+};
+
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
@@ -2099,10 +2107,14 @@ export class AudioManager {
     this.tone(120 * j, 0.08, 'square', 0.032, 65 * j);
   }
 
-  dash(): void {
-    const j = this.jitter(0.06);
-    this.noiseBurst(0.11, 1800 * j, 1.5, 0.016, 0, 3400 * j);
-    this.tone(180 * j, 0.12, 'sine', 0.025, 480 * j);
+  /** Dash whoosh (DASH_SFX): air rush matched to the 0.18s dash, panned toward travel direction. */
+  dash(pan = 0): void {
+    const t = DASH_SFX;
+    const j = this.jitter(0.05);
+    this.noiseBurst(t.snapDur, t.snapFreq * j, 1.8, t.snapVol, 0, undefined, false, 'bandpass', 0, pan);
+    this.noiseBurst(t.rushDur, t.rushFrom * j, t.rushQ, t.rushVol, 0, t.rushTo * j, false, 'bandpass', t.rushAttackSec, pan);
+    this.noiseBurst(t.hissDur, t.hissFreq * j, 1.2, t.hissVol, t.hissDelaySec, undefined, false, 'highpass', t.hissAttackSec, pan);
+    this.tone(t.toneFrom * j, t.toneDur, 'triangle', t.toneVol, t.toneTo * j, 0, false, pan);
   }
 
   ultimate(): void {

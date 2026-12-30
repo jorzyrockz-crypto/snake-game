@@ -732,6 +732,14 @@ Hana Q8 wood tap + 3200Hz bead clink, wind + lunar bells, hit3 rising
 `fmTone` (index-decaying FM), `swellTone` (slow-attack drone),
 second gliss, 3-point noise sweeps.
 
+**Dash whoosh (candidate for user audition).** The old `dash()` was a
+0.11s blip at vol 0.016 — inaudible under the bus. Rebuilt from the
+`DASH_SFX` spec: cloth snap (bandpass 900Hz, 0.03s) → bandpass air-rush
+swell (500→2800Hz, Q1.6, 0.22s, slow-attack swell matched to the 0.18s
+dash) → highpass hiss tail + soft rising motion tone, ±5% pitch jitter,
+panned ±0.35 toward travel direction (runtime passes facing). Live in
+preview on PR #103 pending the user's listen — not merged until approved.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

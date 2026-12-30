@@ -384,7 +384,7 @@ export class GameRuntime {
       return;
     }
     if (action === 'dash') {
-      if (startDash(this.state, this.input)) this.audio.dash();
+      if (startDash(this.state, this.input)) this.audio.dash(this.state.player.facing >= 0 ? 0.35 : -0.35);
       return;
     }
     if (action === 'slash') {
