@@ -178,7 +178,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   // opaque pure-black art with no alpha channel: on glow-off devices they
   // must still composite additively, or the black matte paints as a solid
   // rectangle around the effect — demons dying inside a black box.
-  function recordingCtx(draws: Array<{ op: unknown; w: number }>): CanvasRenderingContext2D {
+  function recordingCtx(draws: Array<{ op: unknown; w: number; q: unknown }>): CanvasRenderingContext2D {
     const gradient = { addColorStop: () => undefined };
     const target: Record<string, unknown> = {
       canvas: { width: 960, height: 540 },
@@ -187,7 +187,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
       createRadialGradient: () => gradient,
       drawImage: (...args: unknown[]) => {
         if (args.length >= 9 && typeof args[7] === 'number') {
-          draws.push({ op: target.globalCompositeOperation, w: args[7] as number });
+          draws.push({ op: target.globalCompositeOperation, w: args[7] as number, q: target.imageSmoothingQuality });
         }
       },
     };
@@ -209,7 +209,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
   } as unknown as Parameters<typeof drawGame>[2];
 
   it('draws minion defeat bursts with lighter even on the Low preset', () => {
-    const draws: Array<{ op: unknown; w: number }> = [];
+    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
     const state = createGameState('yuki', 'story');
     state.enemies = [];
     state.bossHazards = [];
@@ -217,13 +217,14 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
       minionId: 'shrineAcolyte', x: 400, lane: 1, facing: 1, row: 3, time: 0.1, duration: 0.48, size: 140,
     }];
     drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
-    const burstDraws = draws.filter((d) => d.w === 140);
+    // 140px burst at the 0.72 mobile sheet scale.
+    const burstDraws = draws.filter((d) => d.w === 140 * 0.72);
     expect(burstDraws.length).toBeGreaterThan(0);
     expect(burstDraws.every((d) => d.op === 'lighter')).toBe(true);
   });
 
   it('draws Arachnid black-matte boss sheets with screen even on the Low preset', () => {
-    const draws: Array<{ op: unknown; w: number }> = [];
+    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
     const state = createGameState('yuki', 'story');
     state.chapter = 6;
     state.kills = bossTriggerForState(state);
@@ -234,8 +235,22 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     expect(startArachnidBossAttack(state, boss, 'skitteringRush')).toBe(true);
     if (boss.bossAttack) boss.bossAttack.time = boss.bossAttack.windup + 0.1; // active window: 320px sheet
     drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
-    const sheetDraws = draws.filter((d) => d.w === 320);
+    // 320px sheet at the 0.72 mobile sheet scale.
+    const sheetDraws = draws.filter((d) => d.w === 320 * 0.72);
     expect(sheetDraws.length).toBeGreaterThan(0);
     expect(sheetDraws.every((d) => d.op === 'screen')).toBe(true);
+  });
+
+  it('keeps the hero sprite on high-quality smoothing even on the Low preset', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown }> = [];
+    const state = createGameState('yuki', 'story');
+    state.enemies = [];
+    state.bossHazards = [];
+    drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
+    // Hero renders at HERO_RENDER_SIZE (170px); its blit must not drop to
+    // the glow-off 'low' filter reserved for enemies/FX.
+    const heroDraws = draws.filter((d) => d.w === 170);
+    expect(heroDraws.length).toBeGreaterThan(0);
+    expect(heroDraws.every((d) => d.q === 'high')).toBe(true);
   });
 });

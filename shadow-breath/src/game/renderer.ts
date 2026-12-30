@@ -1247,7 +1247,10 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   const frame = Math.max(0, Math.min(frameCount - 1, Math.floor(placement.frame)));
   const sourceX = (frame % atlas.columns) * cellOf(image, atlas.columns);
   const sourceY = Math.floor(frame / atlas.columns) * cellOf(image, atlas.columns);
-  const size = placement.size;
+  // Black-matte sheets (additive placements) shrink on mobile like the
+  // Kitsune sheets: a 920px screen-blended cataclysm matte is the single
+  // biggest fill item in the Arachnid/Kurokage fights on Mali GPUs.
+  const size = placement.size * (placement.additive ? mobileFxScale : 1);
   ctx.save();
   ctx.translate(placement.x, placement.y);
   ctx.scale(placement.facing ?? 1, 1);
@@ -1627,6 +1630,13 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(player.lane) - player.jump - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
+  // Crispness: the hero is the one sprite the player always looks at, and a
+  // single high-quality-filtered blit per frame is negligible next to the
+  // boss sheets — so both hero branches below force smoothingQuality 'high'
+  // even with glow off (Low preset). Enemies/FX keep the 'low' filter where
+  // dozens of blits make it matter. This does not raise the backing-store
+  // resolution (the governor owns that); it stops the atlas downscale
+  // itself from being the soft step.
 
   ctx.save();
   if (state.char === 'ren' || state.char === 'zeko') {
@@ -1920,7 +1930,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = 'high'; // hero stays crisp even on Low (single sprite; see drawPlayer note)
     // Derive cell size from the actual image dimensions: on mobile the atlas
     // is registered at half dimensions (1024² vs 2048²), so the hardcoded
     // cellSize (512) would grab a 512×512 region = 2×2 cells = all 4 frames
@@ -1949,7 +1959,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = 'high'; // hero stays crisp even on Low (single sprite; see drawPlayer note)
     ctx.drawImage(
       image,
       frame * cellOf(image, atlas.columns),
@@ -5902,7 +5912,11 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
-  for (let i = 0; i < bursts.length; i += 1) {
+  // Glow-off: draw only the 12 most recent bursts and shrink them — 24
+  // simultaneous screen-blended mattes during a wave-clear pile-up was a
+  // real Stage-6 fill cost. Attack/defeat readability is unaffected.
+  const burstStart = richEffectsEnabled ? 0 : Math.max(0, bursts.length - 12);
+  for (let i = burstStart; i < bursts.length; i += 1) {
     const burst = bursts[i];
     const atlas = MINION_VFX_ATLASES[burst.minionId];
     const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
@@ -5916,16 +5930,17 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
     ctx.translate(burst.x, y);
     ctx.scale(burst.facing, 1);
     ctx.globalAlpha = clamp(fade * 0.92, 0, 1);
+    const burstSize = burst.size * mobileFxScale;
     ctx.drawImage(
       image,
       frame * cellOf(image, atlas.columns),
       burst.row * cellOf(image, atlas.columns),
       cellOf(image, atlas.columns),
       cellOf(image, atlas.columns),
-      -burst.size * 0.5,
-      -burst.size * 0.5,
-      burst.size,
-      burst.size,
+      -burstSize * 0.5,
+      -burstSize * 0.5,
+      burstSize,
+      burstSize,
     );
     ctx.restore();
   }
@@ -6951,6 +6966,13 @@ function drawOffscreenEnemyIndicators(
  *  patch — several mobile browsers rasterize filtered draws on the CPU, so
  *  the filter must be skipped outright when glow is off. */
 let richEffectsEnabled = true;
+/** Mobile FX sheet scale for glow-off devices: 1 = full size (desktop/glow
+ *  on), 0.72 on mobile/low presets, 0.55 at the emergency-degrade floor
+ *  (state.fxParticleScale < 1, set by the runtime at level >= 4). Set per
+ *  frame in drawGame; consumed by the opaque black-matte boss-sheet and
+ *  minion-burst draws. Decorative overlays only — procedural hazard shapes
+ *  carry hitbox readability at full size regardless. */
+let mobileFxScale = 1;
 
 /**
  * Additive blending ('lighter'/'screen') forces an extra blend pass per draw
@@ -7038,6 +7060,7 @@ export function drawGame(
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
   const disableGlow = !graphics.glowEnabled;
   richEffectsEnabled = graphics.glowEnabled;
+  mobileFxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
   applyShadowPatch(ctx, disableGlow);
 
   try {
