@@ -140,6 +140,16 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/lumi/spirit-lattice-2.mp3': 'lumi1',
   'voice/lumi/victory-1.mp3': 'lumi1',
   'voice/lumi/victory-2.mp3': 'lumi1',
+  'voice/theo/battle-start-1.mp3': 'theo1',
+  'voice/theo/colossal-golem-awakening-1.mp3': 'theo1',
+  'voice/theo/earth-spirit-aegis-1.mp3': 'theo1',
+  'voice/theo/earth-spirit-aegis-2.mp3': 'theo1',
+  'voice/theo/select-1.mp3': 'theo1',
+  'voice/theo/select-2.mp3': 'theo1',
+  'voice/theo/seismic-counter-1.mp3': 'theo1',
+  'voice/theo/seismic-counter-2.mp3': 'theo1',
+  'voice/theo/spirit-fist-barrage-1.mp3': 'theo1',
+  'voice/theo/spirit-fist-barrage-2.mp3': 'theo1',
 };
 
 export function assetUrl(file: string): string {

@@ -258,16 +258,76 @@ export const LUMI_SFX = {
   },
 };
 
+/**
+ * ── THEO SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered earth recipes per the Theo sound-design sheet (start → peak →
+ * tail, seconds; volumes pre-master). Pebble's stone-chitter is voiced by
+ * short pitched tick layers. His ult visual runs ~1.07s with the quake
+ * frame at ~0.5s, so the sheet's rise/hush/eruption shape is compressed
+ * to land the detonation + voice line on the quake frame.
+ */
+export const THEO_SFX = {
+  stoneFist: { // basic attack: heavy spirit-fist palm thud + tick
+    bodyFrom: 175, bodyTo: 62, bodyDur: 0.1, bodyVol: 0.05,
+    noiseFrom: 980, noiseTo: 420, noiseQ: 1.2, noiseDur: 0.06, noiseVol: 0.03,
+    tickFrom: 2400, tickTo: 1600, tickDur: 0.03, tickVol: 0.014, tickDelaySec: 0.01,
+  },
+  fistBarrage: { // Skill 1 — Spirit Fist Barrage (~1.0s): Pebble chirp → flurry thuds → finisher slam → pebble rattle
+    chirpTicks: 3, chirpFreq: 2600, chirpDur: 0.05, chirpVol: 0.03, chirpStartSec: 0.02, chirpStepSec: 0.06, // pitched stone chitter
+    dragFrom: 500, dragTo: 1400, dragDur: 0.2, dragVol: 0.045, dragDelaySec: 0.02, dragAttackSec: 0.04, // lowpass rock-drag whoosh
+    punchTicks: 4, punchFrom: 200, punchTo: 70, punchDur: 0.09, punchVol: 0.05,
+    punchNoiseFrom: 1100, punchNoiseDur: 0.05, punchNoiseVol: 0.03, punchStartSec: 0.08, punchStepSec: 0.08,
+    finisherSubFrom: 120, finisherSubTo: 36, finisherSubDur: 0.4, finisherSubVol: 0.11, finisherDelaySec: 0.42,
+    crackFrom: 2400, crackTo: 700, crackQ: 1.2, crackDur: 0.16, crackVol: 0.07, crackDelaySec: 0.42,
+    rattleTicks: 5, rattleFreq: 2000, rattleDur: 0.04, rattleVol: 0.022, rattleStartSec: 0.55, rattleStepSec: 0.09,
+    dustFrom: 700, dustTo: 240, dustDur: 0.4, dustVol: 0.028, dustDelaySec: 0.5, dustAttackSec: 0.08, // lowpass settling dust
+  },
+  seismicCounter: { // Skill 2 — Seismic Counter (~1.4s): tectonic groan → slab-lock clacks → seismic hum → mineral tail
+    groanFrom: 160, groanTo: 90, groanDur: 0.5, groanVol: 0.06, groanAttackSec: 0.12, // lowpass sub-bass groan
+    groanToneFrom: 82, groanToneTo: 49, groanToneDur: 0.45, groanToneVol: 0.06,
+    slabTicks: 3, slabFrom: 1500, slabTo: 700, slabQ: 1.4, slabDur: 0.12, slabVol: 0.07, slabStartSec: 0.15, slabStepSec: 0.14,
+    slabThudFrom: 150, slabThudTo: 60, slabThudDur: 0.18, slabThudVol: 0.06, slabThudStartSec: 0.15, slabThudStepSec: 0.14,
+    humFreq: 55, humDur: 0.7, humVol: 0.035, humDelaySec: 0.3,
+    grindFrom: 800, grindTo: 300, grindDur: 0.4, grindVol: 0.03, grindDelaySec: 0.35, grindAttackSec: 0.1, // lowpass stone grinding
+    tailFrom: 1100, tailTo: 500, tailQ: 1.6, tailDur: 0.5, tailVol: 0.02, tailDelaySec: 0.85, tailAttackSec: 0.15, // mineral resonance
+  },
+  earthAegis: { // Skill 3 — Earth-Spirit Aegis (~1.6s): groan → rising slab locks → warm hum chord → dome shimmer tail
+    groanFrom: 180, groanTo: 110, groanDur: 0.45, groanVol: 0.05, groanAttackSec: 0.1, // lowpass
+    slabTicks: 4, slabFrom: 1200, slabTo: 2000, slabQ: 1.3, slabDur: 0.14, slabVol: 0.065, slabStartSec: 0.12, slabStepSec: 0.13,
+    slabThudFrom: 140, slabThudTo: 55, slabThudDur: 0.2, slabThudVol: 0.055, slabThudStartSec: 0.12, slabThudStepSec: 0.13,
+    chordNotes: [196, 294, 392], chordDur: 1.0, chordVol: 0.024, chordDelaySec: 0.35, chordStepSec: 0.05,
+    humFreq: 98, humDur: 0.9, humVol: 0.03, humDelaySec: 0.3,
+    shimmerTicks: 4, shimmerFreq: 3200, shimmerDur: 0.05, shimmerVol: 0.016, shimmerStartSec: 0.55, shimmerStepSec: 0.16,
+    tailFrom: 900, tailTo: 400, tailQ: 1.2, tailDur: 0.6, tailVol: 0.018, tailDelaySec: 1.0, tailAttackSec: 0.2, // mineral resonance tail
+  },
+  golemAwakening: { // Ult — Colossal Golem Awakening (~2.6s): rumble rise → hush ~0.45s → eruption at quake frame 0.5s → landslide/canyon tail
+    riseFrom: 120, riseTo: 300, riseDur: 0.45, riseVol: 0.08, riseAttackSec: 0.15, // lowpass subterranean rumble
+    riseToneFrom: 65, riseToneTo: 98, riseToneDur: 0.45, riseToneVol: 0.07,
+    chirpTicks: 4, chirpFreq: 2800, chirpDur: 0.05, chirpVol: 0.028, chirpStartSec: 0.18, chirpStepSec: 0.07, // Pebble echo-chirp
+    grindFrom: 600, grindTo: 1600, grindQ: 0.9, grindDur: 0.4, grindVol: 0.05, grindAttackSec: 0.12, // stone-grinding crescendo
+    boomSubFrom: 105, boomSubTo: 28, boomSubDur: 1.0, boomSubVol: 0.15, boomSubDelaySec: 0.5,
+    crackFrom: 2000, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.5,
+    thumpFrom: 1100, thumpTo: 100, thumpDur: 0.9, thumpVol: 0.12, thumpDelaySec: 0.5, // lowpass bass shockwave
+    slideFrom: 900, slideTo: 250, slideQ: 0.8, slideDur: 0.8, slideVol: 0.07, slideDelaySec: 0.6, slideAttackSec: 0.15, // landslide
+    boulderTicks: 5, boulderFrom: 300, boulderTo: 120, boulderDur: 0.12, boulderVol: 0.05, boulderStartSec: 0.85, boulderStepSec: 0.16, boulderPans: [-0.45, 0.4, -0.25, 0.3, 0],
+    canyonFrom: 500, canyonTo: 140, canyonDur: 0.9, canyonVol: 0.05, canyonDelaySec: 1.3, canyonAttackSec: 0.25, // lowpass echoing canyon rumble
+    gravelTicks: 6, gravelFreq: 1800, gravelDur: 0.04, gravelVol: 0.02, gravelStartSec: 1.5, gravelStepSec: 0.12,
+    tailFrom: 60, tailTo: 30, tailDur: 0.8, tailVol: 0.05, tailDelaySec: 1.6,
+    voiceDelaySec: 0.48, // the ult line lands on the eruption (quake frame ~0.5s)
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
   | 'blazingLunge' | 'flameWheel' | 'dragonsBreath' | 'solarInferno'
   | 'voltDash' | 'stormbellSpin' | 'cracklingBarrage' | 'tempestFangOverdrive'
   | 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard' | 'celestialSoulWeaver'
+  | 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis' | 'golemAwakening'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -321,6 +381,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  theo: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    spiritFistBarrage: ['spirit-fist-barrage-1.mp3', 'spirit-fist-barrage-2.mp3'],
+    seismicCounter: ['seismic-counter-1.mp3', 'seismic-counter-2.mp3'],
+    earthAegis: ['earth-spirit-aegis-1.mp3', 'earth-spirit-aegis-2.mp3'],
+    golemAwakening: ['colossal-golem-awakening-1.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -347,6 +415,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     spiritBloomBarrage: 'spiritBloomBarrage',
     spiritLattice: 'spiritLattice',
     faerieWard: 'faerieWard',
+  },
+  theo: {
+    spiritFistBarrage: 'spiritFistBarrage',
+    seismicCounter: 'seismicCounter',
+    earthAegis: 'earthAegis',
   },
 };
 
@@ -663,11 +736,14 @@ export class AudioManager {
         this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
         break;
       }
-      case 'theo':
-        // Heavy martial palm punch thud
-        this.tone(175 * j, 0.1, 'triangle', 0.044, 62 * j);
-        this.noiseBurst(0.06, 980 * j, 1.2, 0.028, 0, 420 * j);
+      case 'theo': {
+        // Heavy spirit-fist palm thud + stone tick.
+        const t = THEO_SFX.stoneFist;
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j, t.tickDelaySec);
         break;
+      }
       case 'vexa':
         // Dark-glass hex dart launch
         this.tone(480 * j, 0.11, 'sawtooth', 0.022, 240 * j);
@@ -877,27 +953,60 @@ export class AudioManager {
       }
 
       // ── Theo (Spirit Fist) ──
-      case 'spiritFistBarrage':
-        // 4-hit martial arts combo: pow-pow-pow-BOOM
-        [0, 0.08, 0.16].forEach((d, idx) => {
-          this.tone((190 + idx * 24) * j, 0.09, 'triangle', 0.04, 68 * j, d);
-          this.noiseBurst(0.05, (1100 + idx * 180) * j, 1.3, 0.024, d);
+      case 'spiritFistBarrage': {
+        // Pebble chirp + rock-drag whoosh -> flurry thuds -> finisher slam thud + granite crack -> pebble rattle + dust.
+        const t = THEO_SFX.fistBarrage;
+        for (let i = 0; i < t.chirpTicks; i += 1) {
+          this.noiseBurst(t.chirpDur, t.chirpFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chirpVol, t.chirpStartSec + i * t.chirpStepSec);
+        }
+        this.noiseBurst(t.dragDur, t.dragFrom * j, 0.7, t.dragVol, t.dragDelaySec, t.dragTo * j, false, 'lowpass', t.dragAttackSec);
+        for (let i = 0; i < t.punchTicks; i += 1) {
+          const d = t.punchStartSec + i * t.punchStepSec;
+          this.tone((t.punchFrom + i * 18) * j, t.punchDur, 'triangle', t.punchVol, t.punchTo * j, d);
+          this.noiseBurst(t.punchNoiseDur, (t.punchNoiseFrom + i * 160) * j, 1.3, t.punchNoiseVol, d);
+        }
+        this.tone(t.finisherSubFrom * j, t.finisherSubDur, 'sine', t.finisherSubVol, t.finisherSubTo * j, t.finisherDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        for (let i = 0; i < t.rattleTicks; i += 1) {
+          this.noiseBurst(t.rattleDur, t.rattleFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.rattleVol, t.rattleStartSec + i * t.rattleStepSec);
+        }
+        this.noiseBurst(t.dustDur, t.dustFrom * j, 0.7, t.dustVol, t.dustDelaySec, t.dustTo * j, false, 'lowpass', t.dustAttackSec);
+        break;
+      }
+      case 'seismicCounter': {
+        // Tectonic groan -> granite slab-lock clacks -> bent-knee seismic hum -> mineral resonance.
+        const t = THEO_SFX.seismicCounter;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        this.tone(t.groanToneFrom * j, t.groanToneDur, 'sine', t.groanToneVol, t.groanToneTo * j);
+        for (let i = 0; i < t.slabTicks; i += 1) {
+          const d = t.slabStartSec + i * t.slabStepSec;
+          this.noiseBurst(t.slabDur, (t.slabFrom - i * 220) * j, t.slabQ, t.slabVol, d, t.slabTo * j);
+          this.tone(t.slabThudFrom * j, t.slabThudDur, 'triangle', t.slabThudVol, t.slabThudTo * j, d);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.97 * j, t.humDelaySec);
+        this.noiseBurst(t.grindDur, t.grindFrom * j, 0.7, t.grindVol, t.grindDelaySec, t.grindTo * j, false, 'lowpass', t.grindAttackSec);
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        break;
+      }
+      case 'earthAegis': {
+        // Tectonic groan -> rising granite slab locks -> warm hum chord bloom -> dome shimmer + mineral tail.
+        const t = THEO_SFX.earthAegis;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        for (let i = 0; i < t.slabTicks; i += 1) {
+          const d = t.slabStartSec + i * t.slabStepSec;
+          this.noiseBurst(t.slabDur, (t.slabFrom + i * 220) * j, t.slabQ, t.slabVol, d, t.slabTo * j);
+          this.tone(t.slabThudFrom * j, t.slabThudDur, 'triangle', t.slabThudVol, t.slabThudTo * j, d);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.99 * j, t.humDelaySec);
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
         });
-        this.tone(140 * j, 0.22, 'triangle', 0.058, 46 * j, 0.25);
-        this.noiseBurst(0.14, 760 * j, 1.0, 0.036, 0.25, 280 * j);
+        for (let i = 0; i < t.shimmerTicks; i += 1) {
+          this.noiseBurst(t.shimmerDur, t.shimmerFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.shimmerVol, t.shimmerStartSec + i * t.shimmerStepSec, undefined, false, 'highpass');
+        }
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
         break;
-      case 'seismicCounter':
-        // Crisp parry ping -> tectonic earth-slam shockwave
-        this.tone(1320 * j, 0.14, 'sine', 0.03, 1980 * j);
-        this.tone(110 * j, 0.36, 'triangle', 0.064, 38 * j, 0.07);
-        this.noiseBurst(0.28, 620 * j, 0.9, 0.042, 0.07, 190 * j);
-        break;
-      case 'earthAegis':
-        // Resonant jade-stone barrier lock
-        this.tone(165 * j, 0.34, 'triangle', 0.048, 128 * j);
-        this.tone(330 * j, 0.28, 'sine', 0.028, 392 * j, 0.04);
-        this.noiseBurst(0.12, 920 * j, 1.8, 0.024, 0, 520 * j);
-        break;
+      }
 
       // ── Vexa (Mirage Trickster) ──
       case 'shadowBlink':
@@ -1019,13 +1128,32 @@ export class AudioManager {
         if (includeVoice) this.playVoice('celestialSoulWeaver', t.voiceDelaySec, 'lumi');
         break;
       }
-      case 'theo':
-        // Golem Awakening: titanic earth rumble + monolith chord
-        this.tone(78 * j, 0.65, 'triangle', 0.08, 30 * j);
-        this.noiseBurst(0.6, 520 * j, 0.8, 0.052, 0, 180 * j);
-        this.tone(196 * j, 0.52, 'sawtooth', 0.032, 294 * j, 0.1);
-        this.tone(392 * j, 0.48, 'triangle', 0.03, 587 * j, 0.18);
+      case 'theo': {
+        // Colossal Golem Awakening: subterranean rumble rise + Pebble chirp -> hush
+        // at ~0.45s -> landslide detonation on the quake frame (0.5s) -> canyon tail.
+        const t = THEO_SFX.golemAwakening;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, 0.7, t.riseVol, 0, t.riseTo * j, false, 'lowpass', t.riseAttackSec);
+        this.tone(t.riseToneFrom * j, t.riseToneDur, 'sine', t.riseToneVol, t.riseToneTo * j);
+        for (let i = 0; i < t.chirpTicks; i += 1) {
+          this.noiseBurst(t.chirpDur, t.chirpFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chirpVol, t.chirpStartSec + i * t.chirpStepSec);
+        }
+        this.noiseBurst(t.grindDur, t.grindFrom * j, t.grindQ, t.grindVol, 0.05, t.grindTo * j, false, 'bandpass', t.grindAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomSubDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.slideDur, t.slideFrom * j, t.slideQ, t.slideVol, t.slideDelaySec, t.slideTo * j, false, 'lowpass', t.slideAttackSec);
+        for (let i = 0; i < t.boulderTicks; i += 1) {
+          const pan = t.boulderPans[i % t.boulderPans.length];
+          this.noiseBurst(t.boulderDur, (t.boulderFrom - i * 30) * j, 0.9, t.boulderVol, t.boulderStartSec + i * t.boulderStepSec, t.boulderTo * j, false, 'lowpass', 0, pan);
+        }
+        this.noiseBurst(t.canyonDur, t.canyonFrom * j, 0.7, t.canyonVol, t.canyonDelaySec, t.canyonTo * j, false, 'lowpass', t.canyonAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
+        for (let i = 0; i < t.gravelTicks; i += 1) {
+          this.noiseBurst(t.gravelDur, t.gravelFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.gravelVol, t.gravelStartSec + i * t.gravelStepSec);
+        }
+        if (includeVoice) this.playVoice('golemAwakening', t.voiceDelaySec, 'theo');
         break;
+      }
       case 'vexa':
         // Phantom Eclipse: ominous eclipse gong + dissonant glass shatter
         this.tone(86 * j, 0.72, 'sine', 0.068, 42 * j);
@@ -1096,7 +1224,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver): route through a light
+    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening): route through a light
     // hall reverb (wet mix per spec) so the ult name rings over the impact;
     // gains replace el.volume there.
     const playWithReverb = (): boolean => {
@@ -1129,7 +1257,7 @@ export class AudioManager {
       }
     };
     const play = () => {
-      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver') && playWithReverb()) return;
+      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening') && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);

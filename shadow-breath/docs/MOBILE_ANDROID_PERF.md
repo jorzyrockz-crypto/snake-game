@@ -660,3 +660,17 @@ gates; `idle-2` (3.79s) was then recorded with `voice-13`,
 completing Lumi's **21/21** voice set (298,161 B) — four heroes now
 voiced on the shared multi-hero system (Yuki 19/19, Ren 21/21,
 Zeko 21/21, Lumi 21/21).
+
+**Theo SFX v1 (layered spec).** The user's Theo sheet was implemented
+as `THEO_SFX` in `audio.ts` with names mapped by concept to the game's
+skills (Stone Slam→Spirit Fist Barrage finisher, Quake Breaker→Seismic
+Counter, Earthen Bastion→Earth-Spirit Aegis, Mountain's Wrath→Colossal
+Golem Awakening): Pebble stone-chirp ticks + rock-drag whoosh →
+flurry thuds → finisher sub slam + granite crack → pebble rattle/dust
+(~1.0s); tectonic groan → slab-lock clacks → seismic hum → mineral
+tail (~1.4s); rising slab locks → warm hum-chord bloom → dome shimmer
+(~1.6s); ult subterranean rumble rise + Pebble echo-chirp → hush →
+landslide detonation on the quake frame (0.5s, voice at 0.48s through
+the shared ult reverb) → panning boulders, canyon rumble, gravel tail
+(~2.6s). The voice system gained `theo` as a fifth hero (core voice batch recorded with the selected warm British
+`voice-15` (10 files wired; reactive/idle pending)).
