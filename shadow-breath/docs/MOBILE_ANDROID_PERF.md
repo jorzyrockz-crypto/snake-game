@@ -569,6 +569,14 @@ each skill ×2, Solar Inferno — `?v=ren1` tokens. Reactive batch (idle ×2,
 hurt ×3, low-HP ×2, victory ×2, death ×2) pending next generation pass.
 Catalog in `docs/REN_VOICE_LINES.md`.
 
+**Ren voice redo (core, handsome warrior).** At the user's request Ren
+was re-auditioned as a 20-year-old handsome warrior — a young adult
+male, warm/confident and heroic (`voice-31`, user-selected in battle
+31). The core 10 (select ×2, battle-start, each skill ×2, Solar
+Inferno) were re-recorded (`?v=ren2` tokens, 197,661 B); reactive +
+idle still carry the previous Indian-English `voice-05` takes pending
+swap batches (mixed set 335,340 B). Lines, SFX, and recipes unchanged.
+
 **Ren SFX v1 (layered spec).** The user's Ren sound-design sheet (layer
 timelines per skill) was implemented as `REN_SFX` in `audio.ts`: Blazing
 Lunge draw ticks → ignition fwoosh → whoosh → ember tail (~1s, no sub

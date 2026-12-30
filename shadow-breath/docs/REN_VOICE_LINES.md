@@ -9,8 +9,11 @@ to `YUKI_VOICE_LINES.md` — same playback system, per-hero file sets.
   `dist/resources/voice/ren/` on build), precached by the service-worker
   manifest (`sw-manifest.json`). Cache-bust token `ren1` in
   `ASSET_CACHE_BUST` (`assets.ts`) — bump it whenever a take is replaced.
-- **Voice:** user-selected Asian (Indian English) male voice (auditioned
-  alongside Yuki's selected voice family).
+- **Voice:** core re-recorded at the user's request with a young,
+  handsome warrior voice (`voice-31`, battle 31: 20-year-old heroic
+  young adult male) — replaces the original user-selected Asian
+  (Indian English) `voice-05` core. Reactive/idle still carry the
+  `voice-05` takes pending swap batches; core tokens are `ren2`.
 - **Playback:** `AudioManager.playVoice(line, delaySec, hero)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
   respects mute + SFX enable and the Settings → Audio → Voice Lines slider,
@@ -51,16 +54,16 @@ Durations are full file lengths (generated files include head/tail silence).
 
 | # | File | Trigger bucket | Spoken text (exact) | Delivery | Duration | Size |
 |---|------|----------------|---------------------|----------|----------|------|
-| 1 | `select-1.mp3` | Hero select | "Ren. Point me at the demons." | Calm/confident | 2.88 s | 11,661 B |
-| 2 | `select-2.mp3` | Hero select | "My flame never goes out." | Calm/confident | 2.45 s | 9,933 B |
-| 3 | `battle-start-1.mp3` | Battle start | "Let's turn up the heat!" | Focused/fired up | 2.40 s | 9,741 B |
-| 4 | `blazing-lunge-1.mp3` | Blazing Lunge cast | "Blazing Lunge — burn through!" | Fierce/explosive | 3.29 s | 13,293 B |
-| 5 | `blazing-lunge-2.mp3` | Blazing Lunge cast | "Cut 'em down! Blazing Lunge!" | Fierce/explosive | 3.07 s | 12,429 B |
-| 6 | `flame-wheel-1.mp3` | Flame Wheel cast | "Flame Wheel — out of my way!" | Fierce/explosive | 2.57 s | 10,413 B |
-| 7 | `flame-wheel-2.mp3` | Flame Wheel cast | "Catch this! Flame Wheel!" | Fierce/explosive | 2.76 s | 11,181 B |
-| 8 | `dragons-breath-1.mp3` | Dragon's Breath cast | "Dragon's Breath — scorch the earth!" | Fierce/explosive | 3.65 s | 14,733 B |
-| 9 | `dragons-breath-2.mp3` | Dragon's Breath cast | "Burn to ash! Dragon's Breath!" | Fierce/explosive | 3.84 s | 15,501 B |
-| 10 | `solar-inferno-1.mp3` | Solar Inferno (Ult) cast | "Feel the fire of my soul — Solar Inferno!" | Peak intensity + hall reverb | 5.21 s | 20,973 B |
+| 1 | `select-1.mp3` | Hero select | "Ren. Point me at the demons." | Calm/confident | 2.35 s | 18,826 B |
+| 2 | `select-2.mp3` | Hero select | "My flame never goes out." | Calm/confident | 1.93 s | 15,482 B |
+| 3 | `battle-start-1.mp3` | Battle start | "Let's turn up the heat!" | Focused/fired up | 1.33 s | 10,675 B |
+| 4 | `blazing-lunge-1.mp3` | Blazing Lunge cast | "Blazing Lunge — burn through!" | Fierce/explosive | 2.14 s | 17,154 B |
+| 5 | `blazing-lunge-2.mp3` | Blazing Lunge cast | "Cut them down! Blazing Lunge!" | Fierce/explosive | 2.61 s | 20,915 B |
+| 6 | `flame-wheel-1.mp3` | Flame Wheel cast | "Flame Wheel — out of my way!" | Fierce/explosive | 2.32 s | 18,617 B |
+| 7 | `flame-wheel-2.mp3` | Flame Wheel cast | "Catch this! Flame Wheel!" | Fierce/explosive | 2.32 s | 18,617 B |
+| 8 | `dragons-breath-1.mp3` | Dragon's Breath cast | "Dragon's Breath — scorch the earth!" | Fierce/explosive | 3.06 s | 24,468 B |
+| 9 | `dragons-breath-2.mp3` | Dragon's Breath cast | "Burn to ash! Dragon's Breath!" | Fierce/explosive | 2.40 s | 19,244 B |
+| 10 | `solar-inferno-1.mp3` | Solar Inferno (Ult) cast | "Feel the fire of my soul — Solar Inferno!" | Peak intensity + hall reverb | 4.21 s | 33,663 B |
 | 11 | `hurt-1.mp3` | Player hurt | "Ghk—!" | Sharp gut grunt | 1.15 s | 4,749 B |
 | 12 | `hurt-2.mp3` | Player hurt | "Tch— that's nothing!" | Annoyed/gritted | 2.16 s | 8,781 B |
 | 13 | `hurt-3.mp3` | Player hurt | "Agh—! Damn it!" | Strained/angry | 2.04 s | 8,301 B |
@@ -73,8 +76,8 @@ Durations are full file lengths (generated files include head/tail silence).
 | 20 | `idle-1.mp3` | Idle (hero-select linger) | "Hmph… waiting around makes my blade restless." | Casual/impatient | 4.03 s | 16,269 B |
 | 21 | `idle-2.mp3` | Idle (hero-select linger) | "Don't let the embers die down." | Low/reflective | 2.45 s | 9,933 B |
 
-Batch 1 (core) total: 129,858 B. Reactive batch: 111,477 B.
-Ren set: 21 files, 267,537 B (~268 KB) — complete.
+Batch 1 (core) total: 197,661 B (voice-31 re-record). Reactive + idle:
+137,679 B (voice-05, pending swap). Mixed set: 21 files, 335,340 B.
 
 ## Delivery guide (recorded lines)
 
@@ -86,7 +89,7 @@ Ren set: 21 files, 267,537 B (~268 KB) — complete.
   leaning forward into the fight.
 - **4. "Blazing Lunge — burn through!"** — sharp upward push on the skill
   name, tiny beat, then a fierce forward-lunging *burn through!*
-- **5. "Cut 'em down! Blazing Lunge!"** — fast two-beat combo: snappy
+- **5. "Cut them down! Blazing Lunge!"** — fast two-beat combo: snappy
   first half into a loud, ringing skill name.
 - **6. "Flame Wheel — out of my way!"** — high-momentum dash energy,
   aggressive snap on the second half.
