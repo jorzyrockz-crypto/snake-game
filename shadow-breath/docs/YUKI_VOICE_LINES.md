@@ -4,8 +4,8 @@ Reference for all of Yuki's (Frostblade) spoken voice lines: exact text,
 trigger, delivery style, file specs, and playback/tuning rules.
 
 - **Hero:** Yuki — Frostblade (age 25).
-- **Files:** 17 MP3s in `public/resources/voice/yuki/` (copied to
-  `dist/resources/voice/yuki/` on build), ~217 KB total, precached by the
+- **Files:** 19 MP3s in `public/resources/voice/yuki/` (copied to
+  `dist/resources/voice/yuki/` on build), ~237 KB total, precached by the
   service-worker manifest (`sw-manifest.json`).
 - **Playback:** `AudioManager.playVoice(line, delaySec)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
@@ -51,6 +51,8 @@ Durations are full file lengths (generated files include head/tail silence).
 | 15 | `death-2.mp3` | Death (defeat by damage) | "My blade... rests here now." | Quiet, fading | 3.65 s | 14,733 B |
 | 16 | `lowhp-1.mp3` | Low HP (≤30% crossing) | "I'm... still standing..." | Strained, quiet (composed) | 3.05 s | 12,333 B |
 | 17 | `lowhp-2.mp3` | Low HP (≤30% crossing) | "This body... still moves..." | Strained, quiet (composed) | 4.15 s | 16,749 B |
+| 18 | `victory-1.mp3` | Victory (run won) | "The cold... prevails." | Calm, satisfied | 3.12 s | 12,621 B |
+| 19 | `victory-2.mp3` | Victory (run won) | "Done. Sheathe the blade." | Calm, clipped | 1.75 s | 7,149 B |
 
 > **Voice pass (user-selected Asian voice):** all 10 lines were re-recorded
 > with a user-selected Asian (Indian English) voice after the user rejected
@@ -128,15 +130,19 @@ fading, each ending with a slight downward fall as if the words cost effort.
 16. **Low-HP lines (16–17)** — "I'm... still standing..." / "This body...
     still moves...": breathy and strained but still controlled, pauses
     between the words selling the effort without breaking composure.
+17. **Victory lines (18–19)** — "The cold... prevails." / "Done. Sheathe the
+    blade.": calm satisfaction with steady pitch and a slight downward
+    ending; composed relief, never celebratory shouting. The second line's
+    final consonants land crisp and final.
 
 ## Recording & mix notes
 
 - **Presence:** lines 1–3 carry a slightly closer, intimate calm presence;
   lines 4–10 are stepped back and projected so the fierce delivery reads
   powerful without clipping. Hurt lines (11–13) sit close and clipped;
-  low-HP lines (16–17) sit close and strained; death lines (14–15) are
+  low-HP lines (16–17) sit close and strained; victory lines (18–19) return to calm/close; death lines (14–15) are
   intimate, almost whispered.
-- **Dry mix:** lines 1–9 and 11–17 are kept dry and crisp so they cut
+- **Dry mix:** lines 1–9 and 11–19 are kept dry and crisp so they cut
   through battle SFX.
 - **Nova reverb:** line 10 only gets a very light, bright hall reverb
   (default wet 0.12, decay 1.4 s) applied in the playback chain
@@ -157,6 +163,7 @@ fading, each ending with a slight downward fall as if the words cost effort.
 | `hurt` | Yuki takes damage (HP drops within a tick) | `GameRuntime.tick` HP-drop check → `audio.playVoice('hurt')` |
 | `lowHp` | Yuki's HP crosses to ≤30% (once per episode; re-arms at ≥40%) | `GameRuntime.tick` HP-fraction check → `audio.playVoice('lowHp')` |
 | `death` | Run ends in defeat **by damage** (`hp <= 0`), delayed 0.4 s so the killing blow lands first | `GameRuntime.tick` result-sent hook → `audio.playVoice('death', 0.4)` |
+| `victory` | Run ends in victory, delayed 0.5 s so the line lands as results arrive | `GameRuntime.tick` result-sent hook → `audio.playVoice('victory', 0.5)` |
 
 Notes:
 
@@ -175,6 +182,8 @@ Notes:
   silent.
 - The low-HP line also bypasses the global cooldown (rare, one-shot per
   crossing) and takes priority over the hurt bark on the crossing tick.
+- The victory line likewise bypasses the global cooldown (once per won run)
+  so a final skill cast can't swallow it.
 
 ## Playback & tuning specs
 
@@ -189,6 +198,7 @@ All voice behavior is tuned in the `YUKI_SFX` block in
 | `voice.hurtVolume` | 0.34 | HTMLAudio volume for hurt barks — reactive, under the hit SFX |
 | `voice.deathVolume` | 0.55 | HTMLAudio volume for the death line — present but fading |
 | `voice.lowHpVolume` | 0.42 | HTMLAudio volume for the low-HP line (≤30% HP crossing) |
+| `voice.victoryVolume` | 0.6 | HTMLAudio volume for the victory line (results moment) |
 | `voice.hurtCooldownMs` | 4500 | Dedicated hurt-bark cooldown (on top of the global cooldown) |
 | Settings → Audio → Voice Lines slider (`voiceVolume` in the save) | 100% default | Player-facing multiplier: final line volume = spec volume × master × this slider. 0% silences voice lines (skill SFX keep playing). Lives in `AudioSettings`, persisted in the save, sanitized on load |
 | `nova.voiceDelaySec` | 0.45 s | Delay before the Nova line so it lands on the boom |
@@ -223,5 +233,4 @@ voice/music on phone speakers).
 ## Not voiced yet (backlog)
 
 - Basic attack slash lines — intentionally silent.
-- Victory line on the results screen — planned (death lines shipped; see catalog).
 - Shadow Art full — crystal chime only (no voice), by design.

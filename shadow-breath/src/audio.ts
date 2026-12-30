@@ -84,13 +84,14 @@ export const YUKI_SFX = {
     hurtVolume: 0.34, // short hurt barks — reactive, never louder than the hit SFX
     deathVolume: 0.55, // final line: present but fading, below select volume
     lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
+    victoryVolume: 0.6, // run-won line as results arrive (once per victory)
     cooldownMs: 1500, // minimum gap between any two voice lines
     hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
   },
 };
 
 /** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
-export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova' | 'hurt' | 'death' | 'lowHp';
+export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova' | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
   select: ['select-1.mp3', 'select-2.mp3'],
@@ -102,6 +103,7 @@ export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
   hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
   death: ['death-1.mp3', 'death-2.mp3'],
   lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+  victory: ['victory-1.mp3', 'victory-2.mp3'],
 };
 
 /** Skill cast → voice line (Yuki-only for now; roll out per hero). */
@@ -646,11 +648,11 @@ export class AudioManager {
     if (!files || files.length === 0) return;
     const now = performance.now();
     // Hurt barks get a much longer dedicated cooldown (damage ticks would
-    // otherwise spam them); the death and low-HP lines always cut through —
+    // otherwise spam them); the death, low-HP and victory lines always cut through —
     // a killing blow (or a one-shot warning) must never be swallowed by the
     // anti-spam gates.
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
-    if (line !== 'death' && line !== 'lowHp' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'hurt') this.lastHurtVoiceAt = now;
     this.lastVoiceAt = now;
     this.preloadYukiVoice();
@@ -666,6 +668,7 @@ export class AudioManager {
       line === 'hurt' ? YUKI_SFX.voice.hurtVolume
       : line === 'death' ? YUKI_SFX.voice.deathVolume
       : line === 'lowHp' ? YUKI_SFX.voice.lowHpVolume
+      : line === 'victory' ? YUKI_SFX.voice.victoryVolume
       : line === 'select' || line === 'battleStart' ? YUKI_SFX.voice.volume
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));

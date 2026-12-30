@@ -522,5 +522,7 @@ failures and training respawns excluded), delayed 0.4 s, at `deathVolume`
 Voice set was 15 files (~188 KB); two low-HP lines followed ("I'm... still
 standing...", "This body... still moves...") firing once when HP crosses
 to ≤30% (re-arm at ≥40% hysteresis, priority over the hurt bark on the
-crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 17
-files, ~217 KB total.
+crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 19 files; two victory lines followed ("The cold... prevails.", "Done.
+Sheathe the blade.") firing once on any won run at the result-sent hook
+(0.5 s delay as results arrive, bypasses cooldowns, `victoryVolume` 0.6) —
+~237 KB total.

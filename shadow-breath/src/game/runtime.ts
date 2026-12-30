@@ -949,10 +949,15 @@ export class GameRuntime {
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
-      // Death by damage (not lantern-escort failure / training respawn):
-      // Yuki's final line, slightly delayed so the killing blow lands first.
-      if (!this.state.victory && this.state.player.hp <= 0 && this.state.char === 'yuki') {
-        this.audio.playVoice('death', 0.4);
+      // Yuki's end-of-run line: death by damage (not lantern-escort failure
+      // / training respawn) gets her final line, delayed so the killing blow
+      // lands first; a won run gets the victory line as results arrive.
+      if (this.state.char === 'yuki') {
+        if (!this.state.victory && this.state.player.hp <= 0) {
+          this.audio.playVoice('death', 0.4);
+        } else if (this.state.victory) {
+          this.audio.playVoice('victory', 0.5);
+        }
       }
       this.callbacks.onResult(resultForState(this.state));
     }
