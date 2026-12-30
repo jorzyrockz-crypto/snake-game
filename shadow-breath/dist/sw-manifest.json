@@ -1,7 +1,7 @@
 {
-  "version": "f48ccac69131",
+  "version": "3007aff76c17",
   "totalFiles": 597,
-  "totalBytes": 228720541,
+  "totalBytes": 229098483,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -144,7 +144,7 @@
     "./resources/hana-states.webp": "98f2b3643147",
     "./resources/jorux_skills-mobile.webp": "327de85abeab",
     "./resources/jorux_skills.webp": "62b4c0bd1ab4",
-    "./resources/jorux_spritesheet-mobile.webp": "ca2d8d48d6c5",
+    "./resources/jorux_spritesheet-mobile.webp": "295bf51cf364",
     "./resources/jorux_spritesheet.webp": "295bf51cf364",
     "./resources/jorux_vfx-mobile.webp": "12ceb71e72eb",
     "./resources/jorux_vfx.webp": "9681d37775b8",
