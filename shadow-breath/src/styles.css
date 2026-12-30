@@ -363,18 +363,16 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   /* Short landscape: the three menu actions become ONE short row instead of
      a tall stack — frees ~110px of vertical space so the title block can
      breathe and the art shows around it. The loading panel keeps its column.
-     The ready row also moves above the description (buttons just under the
-     subtitle, description last) so neither the title nor the description is
-     sandwiched against a bottom-pinned row — both can take their natural size. */
+     Order top-to-bottom: big title, subtitle, description just below it,
+     then the button row above the bottom tagline. (Seal icon + eyebrow line
+     were removed on all screens, freeing height for the title block.) */
   .title-screen .title-actions{display:flex;flex-direction:row;width:min(560px,100%);gap:18px}
-  .title-screen.is-ready .title-actions{order:1;margin-top:clamp(8px,1.8vh,12px)}
-  .title-screen.is-ready .title-description{order:2;margin:10px 0 0}
   .title-actions .title-primary{flex:0.85 1 0}
   .title-actions .title-secondary{flex:1 1 0}
   .title-actions .title-secondary:last-child{flex:1.35 1 0}
   .title-actions .title-primary,.title-actions .title-secondary{min-width:0;min-height:46px;padding:0 16px;font-size:11.5px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;gap:10px}
   .title-actions .title-primary b,.title-actions .title-secondary b{margin-left:auto;font-size:15px;flex:0 0 auto}.title-actions{gap:10px}.title-loading-panel{gap:0}.title-primary,.title-secondary{min-height:44px;font-size:11px;padding:0 16px}.title-bottomline{margin-top:8px}.title-bottomline>div{gap:20px}.title-bottomline button{padding:8px 2px;font-size:9px;min-height:32px}.title-loading-track{margin-top:10px}}
-@media(max-height:420px) and (orientation:landscape){.title-mark{width:24px;height:24px;margin-bottom:4px}.title-content h1{font-size:clamp(32px,10.5vh,46px)}.title-description{margin:4px 0 6px;font-size:11.5px;line-height:1.4}.title-actions{gap:8px}.title-primary,.title-secondary{min-height:40px;padding:0 14px}.title-screen.is-ready .title-actions{margin-top:6px}.title-screen.is-ready .title-description{margin:8px 0 0}}
+@media(max-height:420px) and (orientation:landscape){.title-mark{width:24px;height:24px;margin-bottom:4px}.title-content h1{font-size:clamp(32px,10.5vh,46px)}.title-description{margin:4px 0 6px;font-size:11.5px;line-height:1.4}.title-actions{gap:8px}.title-primary,.title-secondary{min-height:40px;padding:0 14px}}
 /* Coarse-pointer short landscape (phones held sideways): the loading stack
    (file checklist + art-download rows) is taller than the visible title area
    and used to clip top/bottom under overflow:hidden. Let the content column

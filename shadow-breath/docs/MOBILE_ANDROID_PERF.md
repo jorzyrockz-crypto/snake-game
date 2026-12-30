@@ -434,3 +434,14 @@ columns, XP block beside them). The page scrolls cleanly on the overlay
 with the action bar still pinned fixed at the bottom; every label/value
 truncates or wraps inside its own cell, so overlaps are structurally
 impossible. Portrait, tablet, and desktop layouts are unchanged.
+
+**Title screen element removal + order (all devices).** Per device-shot
+feedback using a numbered element map: the seal icon (影 mark) and the
+"THE NIGHT IS NOT YOURS" eyebrow line are removed from the title screen on
+every viewport — the big title is now the first element in the column. The
+short-landscape buttons-above-description swap from the previous change is
+reverted: top-to-bottom order is big title → subtitle → description just
+below it → button row, with the row sitting above the bottom tagline
+("SIX HUNTERS. ONE FRONTIER."). Removing the seal/eyebrow also frees ~45px
+in short landscape, so the taller title/description caps keep breathing
+room.
