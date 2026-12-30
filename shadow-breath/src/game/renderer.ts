@@ -7699,6 +7699,71 @@ function drawPreviewSkillVfx(
     }
   }
 
+  // Jorux plays his shipped dragonfire VFX cells (single-element 4x4 atlas)
+  // per slot: palm-dragon basic, orb->starburst S1, rush streak S2,
+  // triple-headed barrage S3, plunging Sky Dragon Descent ult.
+  if (characterId === 'jorux') {
+    const vfx = assets.get('joruxVfx');
+    if (vfx) {
+      const cell = vfx.width / 4;
+      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number) => {
+        ctx.save();
+        ctx.globalCompositeOperation = additiveOp();
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, px - w / 2, py - h / 2, w, h);
+        ctx.restore();
+      };
+      const groundPy = height - 104 * scale;
+      if (action.slot === 'basic') {
+        const px = centerX + (24 + progress * 104) * scale;
+        const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
+        drawCell(0, 0, px, groundPy, 128 * scale, 72 * scale, alpha);
+      } else if (action.slot === 'skill1') {
+        const travel = Math.min(progress / 0.62, 1);
+        const px = centerX + (16 + travel * 118) * scale;
+        const orbAlpha = progress < 0.62 ? 1 : Math.max(0, 1 - (progress - 0.62) / 0.1);
+        drawCell(0, 1, px, groundPy, 104 * scale, 104 * scale, orbAlpha);
+        if (progress >= 0.62) {
+          const bp = (progress - 0.62) / 0.38;
+          const grow = 0.7 + bp * 0.55;
+          drawCell(0, 3, px, groundPy - 6 * scale, 150 * scale * grow, 140 * scale * grow, Math.max(0, 1 - bp * bp));
+        }
+      } else if (action.slot === 'skill2') {
+        const travel = Math.min(progress / 0.6, 1);
+        const px = centerX + (10 + travel * 150) * scale;
+        const alpha = progress < 0.6 ? 1 : Math.max(0, 1 - (progress - 0.6) / 0.25);
+        drawCell(1, 1, px, groundPy, 196 * scale, 104 * scale, alpha);
+        if (progress >= 0.45) {
+          const bp = (progress - 0.45) / 0.55;
+          drawCell(1, 3, centerX + 120 * scale, groundPy + 16 * scale, 120 * scale * (0.8 + bp * 0.3), 150 * scale * (0.8 + bp * 0.3), Math.max(0, 1 - bp));
+        }
+      } else if (action.slot === 'skill3') {
+        const px = centerX + (18 + progress * 106) * scale;
+        const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
+        for (const off of [-1, 0, 1]) {
+          const spread = off * (10 + progress * 26) * scale;
+          drawCell(0, 0, px, groundPy + spread, 132 * scale, 76 * scale, alpha);
+        }
+      } else {
+        // Sky Dragon Descent: comet plunge, then the ground-slam starburst.
+        if (progress < 0.58) {
+          const dp = progress / 0.58;
+          const px = centerX + (128 - dp * 72) * scale;
+          const py = height - (292 - dp * 188) * scale;
+          drawCell(3, 1, px, py, 150 * scale, 118 * scale, Math.min(1, dp * 3));
+        }
+        if (progress >= 0.55) {
+          const bp = (progress - 0.55) / 0.45;
+          drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
+          drawCell(0, 3, centerX + 56 * scale, groundPy, 170 * scale * (0.8 + bp * 0.4), 150 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
+        }
+      }
+      return;
+    }
+  }
+
   // Melee basic attacks render a crisp dual-arc elemental slash
   if (action.slot === 'basic') {
     const arcAlpha = progress < 0.2 ? progress / 0.2 : Math.max(0, 1 - (progress - 0.2) / 0.65);
