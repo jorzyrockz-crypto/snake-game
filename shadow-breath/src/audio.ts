@@ -625,6 +625,12 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
 export const BASIC_FILE_VOLUME = 0.65;
 
+/** Optional MP3 overrides for UI clicks (resources/sfx/ui/…); synth cinematic click is the fallback. */
+export const UI_CLICK_FILES = {
+  default: 'sfx/ui/click.mp3',
+  danger: 'sfx/ui/click-danger.mp3',
+} as const;
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -816,6 +822,9 @@ export class AudioManager {
   private basicSfxCache = new Map<string, HTMLAudioElement[]>();
   private basicSfxPoolIndex = new Map<string, number>();
   private basicSfxUnavailable = new Set<string>();
+  private uiClickCache = new Map<string, HTMLAudioElement[]>();
+  private uiClickPoolIndex = new Map<string, number>();
+  private uiClickUnavailable = new Set<string>();
   private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
   private sfxReverbNode: ConvolverNode | null = null;
   private sfxReverbContext: AudioContext | null = null;
@@ -885,6 +894,7 @@ export class AudioManager {
       if (this.context.state !== 'running') {
         void this.context.resume().catch(() => undefined);
       }
+      this.warmUiClickPools();
     } catch {
       // AudioContext unavailable — SFX will silently no-op, game continues.
     }
@@ -1093,10 +1103,72 @@ export class AudioManager {
 
   previewSfx(kind: 'click' | 'slash' = 'slash'): void {
     if (kind === 'click') {
-      this.cinematicClick('soft', this.jitter(0.045), false);
+      const j = this.jitter(0.045);
+      if (!this.tryPlayClickFile('soft', j, false)) this.cinematicClick('soft', j, false);
       return;
     }
     this.slash();
+  }
+
+  /** 3-element round-robin pool for an optional MP3 click file (UI_CLICK_FILES). */
+  private uiClickPool(key: string): HTMLAudioElement[] {
+    let pool = this.uiClickCache.get(key);
+    if (pool) return pool;
+    pool = [];
+    for (let i = 0; i < 3; i += 1) {
+      const el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      el.addEventListener('error', () => { this.uiClickUnavailable.add(key); }, { once: true });
+      pool.push(el);
+    }
+    this.uiClickCache.set(key, pool);
+    return pool;
+  }
+
+  /** Warm the click-file pools at audio unlock so the first tap never lags on load. */
+  private warmUiClickPools(): void {
+    try {
+      this.uiClickPool(UI_CLICK_FILES.default);
+      this.uiClickPool(UI_CLICK_FILES.danger);
+    } catch {
+      // No Audio element support here — the synth cinematic click remains.
+    }
+  }
+
+  /**
+   * Generated-file click tier: micro-pitch via playbackRate, volume follows the
+   * UI/SFX gain. Returns false when muted or the file is known-missing so the
+   * synthesized cinematic click plays instead.
+   */
+  private tryPlayClickFile(variant: 'soft' | 'toggle' | 'danger' | 'canvas', j: number, ui: boolean): boolean {
+    const gain = this.gainFor(ui);
+    if (gain <= 0.0005) return false;
+    const key = variant === 'danger' ? UI_CLICK_FILES.danger : UI_CLICK_FILES.default;
+    if (this.uiClickUnavailable.has(key)) return false;
+    let pool: HTMLAudioElement[];
+    try {
+      pool = this.uiClickPool(key);
+    } catch {
+      return false;
+    }
+    const idx = (this.uiClickPoolIndex.get(key) ?? 0) % pool.length;
+    this.uiClickPoolIndex.set(key, idx + 1);
+    const el = pool[idx];
+    el.playbackRate = j;
+    el.volume = Math.max(0, Math.min(1, gain));
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Not loaded yet — play() below still triggers the load.
+    }
+    const played = el.play();
+    if (played) {
+      void played.catch(() => {
+        this.uiClickUnavailable.add(key);
+        this.cinematicClick(variant, j, ui);
+      });
+    }
+    return true;
   }
 
   /**
@@ -1152,6 +1224,7 @@ export class AudioManager {
       this.startHunt();
       return;
     }
+    if (this.tryPlayClickFile(variant, j, true)) return;
     this.cinematicClick(variant, j, true);
   }
 
