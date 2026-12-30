@@ -1,4 +1,5 @@
 import type { HeroAllocationsMap, HeroStatAllocation } from './statUpgrades';
+import type { EpisodePart, EpisodeStarsMap } from './episodes';
 
 export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss';
@@ -881,6 +882,8 @@ export interface GameState {
   lanternFlash?: number;
   /** Optional manual stat-point allocation active for this run (from SaveData). */
   statAllocation?: HeroStatAllocation;
+  /** Optional 3-stage Episode part (1 = Approach, 2 = Stronghold, 3 = Boss Finale). Undefined/3 keeps full boss flow. */
+  episodePart?: EpisodePart;
   /** Remaining seconds of the cinematic ultimate flash/vignette/letterbox overlay. */
   ultCinemaTimer?: number;
   /** Total duration used to ease the ultimate overlay fade curve cleanly. */
@@ -1053,6 +1056,8 @@ export interface SaveData {
   touchLayout: TouchLayoutConfig;
   difficulty: DifficultyId;
   chapterStars: ChapterStarsMap;
+  /** Per-episode stage stars (`"1-1": 3`, `"1-2": 2`, etc.). */
+  episodeStars?: EpisodeStarsMap;
   /** Heroes whose update showcase has been viewed (badges clear on view). */
   seenHeroUpdates: CharacterId[];
   /** Per-hero manual stat-point allocations (Vitality, Might, Agility, Precision, Spirit). */

@@ -48,6 +48,7 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'jorux_vfx.webp': 'dragvfx1',
   'jorux_vfx-mobile.webp': 'dragvfx1',
   'sfx/ui/level-up.mp3': 'lvl2',
+  'world-map.webp': 'continent2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
   'boss-3-dragon-oni-death.webp': 'kneel1',
   'boss-4-demon-god-atlas.webp': 'remodel1',

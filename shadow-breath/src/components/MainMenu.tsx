@@ -12,6 +12,8 @@ import { isCoarseTouchDevice } from '../game/mobilePerf';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import { WorldMapPanel } from './WorldMapPanel';
+import type { EpisodePart } from '../game/episodes';
 import { BOSS_ROMAN, clampBossIndex } from '../game/bossRushTheme';
 import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
@@ -35,7 +37,7 @@ interface MainMenuProps {
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onSelectChapter: (chapter: number) => void;
-  onStart: (chapter?: number) => void;
+  onStart: (chapter?: number, part?: EpisodePart) => void;
   /** Chapter VII in the Story grid: teleport into the selected tier's Abyss. */
   onEnterAbyss: () => void;
   onResetSave: () => void;
@@ -342,6 +344,7 @@ export function MainMenu({
   const [showHeroUpdates, setShowHeroUpdates] = useState(false);
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [storyView, setStoryView] = useState<'map' | 'grid'>('map');
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(startSelectingStage ?? false);
   const stageSelectConsumedRef = useRef(false);
@@ -941,18 +944,48 @@ export function MainMenu({
             onBackToHunter={() => setSelectingStage(false)}
           />
         ) : selectingStage && save.mode === 'story' ? (
-          <StageSelectorPanel
-            difficulty={save.difficulty}
-            chapterStars={save.chapterStars}
-            selectedChapter={selectedChapter}
-            assets={assets}
-            onSelectDifficulty={onSelectDifficulty}
-            onSelectChapter={onSelectChapter}
-            onStartChapter={(ch) => onStart(ch)}
-            onEnterAbyss={onEnterAbyss}
-            abyssBestTime={save.abyssBestTime}
-            onBackToHunter={() => setSelectingStage(false)}
-          />
+          storyView === 'map' ? (
+            <WorldMapPanel
+              difficulty={save.difficulty}
+              chapterStars={save.chapterStars}
+              episodeStars={save.episodeStars}
+              selectedChapter={selectedChapter}
+              assets={assets}
+              audio={audio}
+              onSelectDifficulty={onSelectDifficulty}
+              onSelectChapter={onSelectChapter}
+              onStartChapter={(ch, part) => onStart(ch, part)}
+              onEnterAbyss={onEnterAbyss}
+              abyssBestTime={save.abyssBestTime}
+              onBackToHunter={() => setSelectingStage(false)}
+              onSwitchToGrid={() => setStoryView('grid')}
+            />
+          ) : (
+            <div className="wmap-grid-wrap">
+              <div className="wmap-grid-switch-row">
+                <button
+                  type="button"
+                  className="wmap-btn"
+                  data-sfx="toggle"
+                  onClick={() => setStoryView('map')}
+                >
+                  🗺 World Map
+                </button>
+              </div>
+              <StageSelectorPanel
+                difficulty={save.difficulty}
+                chapterStars={save.chapterStars}
+                selectedChapter={selectedChapter}
+                assets={assets}
+                onSelectDifficulty={onSelectDifficulty}
+                onSelectChapter={onSelectChapter}
+                onStartChapter={(ch) => onStart(ch)}
+                onEnterAbyss={onEnterAbyss}
+                abyssBestTime={save.abyssBestTime}
+                onBackToHunter={() => setSelectingStage(false)}
+              />
+            </div>
+          )
         ) : (
         <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
@@ -1041,7 +1074,7 @@ export function MainMenu({
         </div>
         )}
 
-        {figureOwner === 'hunter' && (
+        {figureOwner === 'hunter' && !(selectingStage && save.mode === 'story' && storyView === 'map') && (
         <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
@@ -1155,7 +1188,8 @@ export function MainMenu({
         )}
       </div>
 
-      {/* Bottom docked 6-portrait selector + primary CTA */}
+      {/* Bottom docked 8-portrait selector + primary CTA (hidden during full-screen World Map) */}
+      {!(selectingStage && save.mode === 'story' && storyView === 'map') && (
       <div className="spotlight-dock">
         <div
           className="spotlight-roster"
@@ -1203,7 +1237,7 @@ export function MainMenu({
             {save.mode === 'story'
               ? selectingStage
                 ? 'Click portrait to view hunter · Esc back · Enter start'
-                : 'Six chapters · seven hunters · ← → cycle · Enter next'
+                : 'Six chapters · eight hunters · ← → cycle · Enter next'
               : save.mode === 'bossRush'
                 ? selectingStage
                   ? 'Click a boss to choose the entry · Esc back · Enter start'
@@ -1212,10 +1246,11 @@ export function MainMenu({
                   ? 'Guard the center Spirit Lantern from both wings'
                   : save.mode === 'training'
                     ? 'Infinite HP · Spawn enemies & bosses · Test combos'
-                      : 'Endless waves · seven hunters · ← → cycle · Enter start'}
+                      : 'Endless waves · eight hunters · ← → cycle · Enter start'}
           </span>
         </div>
       </div>
+      )}
     </section>
   );
 }

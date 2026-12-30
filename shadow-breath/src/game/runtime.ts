@@ -34,6 +34,7 @@ import {
   updateGame,
 } from './simulation';
 import type { HeroStatAllocation } from './statUpgrades';
+import type { EpisodePart } from './episodes';
 import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillEffect, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
@@ -161,6 +162,7 @@ export class GameRuntime {
     difficulty: DifficultyId = 'easy',
     initialChapter = 1,
     statAllocation?: HeroStatAllocation,
+    episodePart?: EpisodePart,
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -176,7 +178,7 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart);
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;

@@ -159,7 +159,7 @@ export function TitleScreen({
       )}
 
       <div className="title-bottomline">
-        <span>SIX HUNTERS. ONE FRONTIER.</span>
+        <span>EIGHT HUNTERS. ONE FRONTIER.</span>
         {loading ? <span className="title-loading-footer">PLEASE WAIT · THE HUNT IS ALMOST READY</span> : (
           <div>
             <button
