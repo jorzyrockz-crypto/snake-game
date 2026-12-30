@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#87a0e27",
+    "date": "Dec 30, 2026",
+    "tag": "COMBAT",
+    "title": "Audit boss sprites and preload the opening…",
+    "highlights": [
+      "Audit boss sprites and preload the opening lord's body sheet"
+    ]
+  },
+  {
     "version": "#6fd0cce",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",

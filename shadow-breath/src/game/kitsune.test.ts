@@ -201,6 +201,20 @@ describe('Kitsune Phase 2 — Nine-Tailed Mirage', () => {
     expect(state.player.hp).toBeLessThan(1000);
   });
 
+  it('Phase 2 rotates only its own skills: Clone Ambush and Soul-Wisp Barrage, no dead slots', () => {
+    const state = setup();
+    const boss = addKitsune(state);
+    boss.bossPhase = 2;
+    const kinds: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      boss.bossAttack = undefined;
+      boss.bossTransition = 0;
+      expect(startKitsuneBossAttack(state, boss)).toBe(true);
+      kinds.push(boss.bossLastKind as string);
+    }
+    expect(kinds).toEqual(['mirageAmbush', 'wispBarrage', 'mirageAmbush', 'wispBarrage', 'mirageAmbush', 'wispBarrage']);
+  });
+
   it('Soul-Wisp Barrage launches homing wisps that curve after a stationary hunter', () => {
     const state = setup();
     const boss = addKitsune(state);

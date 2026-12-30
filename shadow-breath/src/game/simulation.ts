@@ -5621,7 +5621,10 @@ function updateKurokageMiniBoss(state: GameState, enemy: EnemyStateData, dt: num
 
 // ----- Boss 5: Kitsune, the Nine-Tailed Mirage (Stage 5 / bossId 'kitsune') -----
 const KITSUNE_PHASE_ONE_BANDS: KitsuneBossAttackKind[] = ['spiritMistDash', 'phantomThrust', 'foxFireSpire'];
-const KITSUNE_PHASE_TWO_ROTATION: KitsuneBossAttackKind[] = ['mirageAmbush', 'wispBarrage', 'spiritMistDash', 'phantomThrust', 'foxFireSpire'];
+// Phase 2 is the Nine-Tailed Mirage: only its own two skills rotate. The phase-1
+// attacks are locked once she ascends (see startKitsuneBossAttack), so listing
+// them here used to burn three of every five rotation slots.
+const KITSUNE_PHASE_TWO_ROTATION: KitsuneBossAttackKind[] = ['mirageAmbush', 'wispBarrage'];
 const KITSUNE_FAN_DAMAGE = 8;
 const KITSUNE_CLONE_DAMAGE = 10;
 const KITSUNE_SPIRIT_DAMAGE = 12;
