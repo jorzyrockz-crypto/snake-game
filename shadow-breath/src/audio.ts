@@ -181,7 +181,11 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     flameWheel: ['flame-wheel-1.mp3', 'flame-wheel-2.mp3'],
     dragonsBreath: ['dragons-breath-1.mp3', 'dragons-breath-2.mp3'],
     solarInferno: ['solar-inferno-1.mp3'],
-    // idle/hurt/lowHp/victory/death: reactive batch pending (see docs/REN_VOICE_LINES.md)
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    // idle: pending next batch (see docs/REN_VOICE_LINES.md)
   },
 };
 

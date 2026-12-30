@@ -61,8 +61,18 @@ Durations are full file lengths (generated files include head/tail silence).
 | 8 | `dragons-breath-1.mp3` | Dragon's Breath cast | "Dragon's Breath — scorch the earth!" | Fierce/explosive | 3.65 s | 14,733 B |
 | 9 | `dragons-breath-2.mp3` | Dragon's Breath cast | "Burn to ash! Dragon's Breath!" | Fierce/explosive | 3.84 s | 15,501 B |
 | 10 | `solar-inferno-1.mp3` | Solar Inferno (Ult) cast | "Feel the fire of my soul — Solar Inferno!" | Peak intensity + hall reverb | 5.21 s | 20,973 B |
+| 11 | `hurt-1.mp3` | Player hurt | "Ghk—!" | Sharp gut grunt | 1.15 s | 4,749 B |
+| 12 | `hurt-2.mp3` | Player hurt | "Tch— that's nothing!" | Annoyed/gritted | 2.16 s | 8,781 B |
+| 13 | `hurt-3.mp3` | Player hurt | "Agh—! Damn it!" | Strained/angry | 2.04 s | 8,301 B |
+| 14 | `lowhp-1.mp3` | Low HP (≤30% crossing) | "Haa… not done yet! My fire's still burning!" | Breathless → defiant | 4.99 s | 20,109 B |
+| 15 | `lowhp-2.mp3` | Low HP (≤30% crossing) | "Tch… one more hit and I'm in trouble…" | Tense/quiet | 3.79 s | 15,309 B |
+| 16 | `victory-1.mp3` | Victory (run won) | "Nothing left but ashes." | Cool/satisfied | 2.59 s | 10,509 B |
+| 17 | `victory-2.mp3` | Victory (run won) | "Heh… barely broke a sweat!" | Warm chuckle | 2.81 s | 11,373 B |
+| 18 | `death-1.mp3` | Death (defeat by damage) | "No… my flame… is fading…" | Breathless/fading | 4.61 s | 18,573 B |
+| 19 | `death-2.mp3` | Death (defeat by damage) | "Gah… I couldn't… hold on…" | Pained/trailing | 3.41 s | 13,773 B |
 
-Batch 1 total: 129,858 B (~130 KB).
+Batch 1 (core) total: 129,858 B. Reactive batch: 111,477 B.
+Ren set so far: 19 files, 241,335 B (~241 KB); idle ×2 still pending.
 
 ## Delivery guide (recorded lines)
 
@@ -89,28 +99,28 @@ Batch 1 total: 129,858 B (~130 KB).
   cuts through the detonation SFX; light hall reverb (wet 0.12) applied
   in playback like Yuki's Nova line.
 
-## Pending reactive batch (texts + delivery locked, awaiting generation)
+- **Reactive lines (11–19).** Hurt barks are quick clipped grunts (dry,
+  shared hurt gating: 4.5 s dedicated cooldown + global 1.5 s, never on
+  the killing blow). Low-HP lines carry audible breathlessness but keep
+  the defiance (11–13 hurt: tight gut grunt / annoyed shake-off /
+  breath-knocked-out anger; 14–15 low-HP: strained surge / tense grit).
+  Victory is cool satisfaction (sheathing exhale / warm chuckle). Death
+  lines fade breathlessly (hollow whisper / strength trailing off).
+
+## Pending: idle lines (texts + delivery locked, awaiting generation)
 
 | Planned file | Trigger bucket | Spoken text (exact) | Delivery |
 |---|---|---|---|
 | `idle-1.mp3` | Idle | "Hmph… waiting around makes my blade restless." | Casual scoff/exhale, almost to himself; relaxed but impatient. Dry. |
 | `idle-2.mp3` | Idle | "Don't let the embers die down." | Low, quiet, reflective — checking the flame on his weapon. Dry. |
-| `hurt-1.mp3` | Player hurt (light) | "Ghk—!" | Tight, sharp gut grunt; surprised, not panicked. Quick/clipped. Dry. |
-| `hurt-2.mp3` | Player hurt (medium) | "Tch— that's nothing!" | Annoyed click/scoff, shaking it off with grit. Quick/clipped. Dry. |
-| `hurt-3.mp3` | Player hurt (heavy) | "Agh—! Damn it!" | Breath knocked out on *Agh!*, strained angry second half. Dry. |
-| `lowhp-1.mp3` | Low HP (≤30% crossing) | "Haa… not done yet! My fire's still burning!" | Audible breathlessness up front, tight/strained, then stubborn surge on *still burning!* Dry. |
-| `lowhp-2.mp3` | Low HP (≤30% crossing) | "Tch… one more hit and I'm in trouble…" | Lower volume, tense, teeth-gritted focus. Dry. |
-| `victory-1.mp3` | Victory (run won) | "Nothing left but ashes." | Satisfied cool exhale as he sheathes his weapon; low, confident, relaxed. |
-| `victory-2.mp3` | Victory (run won) | "Heh… barely broke a sweat!" | Warm chuckle, upbeat and proud; tension released. |
-| `death-1.mp3` | Death (defeat by damage) | "No… my flame… is fading…" | Breathless and hollow; strained *No…* dropping to a weak, airy whisper. |
-| `death-2.mp3` | Death (defeat by damage) | "Gah… I couldn't… hold on…" | Sharp pained exhale trailing off as strength gives out. |
 
-Trigger wiring for hurt/low-HP/death/victory is already hero-aware in
+Trigger wiring for hurt/low-HP/death/victory is hero-aware in
 `GameRuntime.tick` (same gates as Yuki: hurt 4.5s dedicated cooldown +
 global 1.5s, never on killing blow; low-HP once per ≤30% crossing,
 re-arms at ≥40%; death/victory bypass cooldowns, death only on defeat by
-damage). Idle bucket exists in the voice types/volume map; its trigger
-(hero-select idle timer) lands with the batch.
+damage) and is active for Ren as of the reactive batch. The idle bucket
+exists in the voice types/volume map; its trigger (hero-select idle
+timer) lands with the idle batch.
 
 ## Trigger map (where lines fire in code)
 
@@ -120,6 +130,10 @@ damage). Idle bucket exists in the voice types/volume map; its trigger
 | `battleStart` | Stage intro completes, battle begins | `StageLoadingScreen.enter()` (also `preloadHeroVoice('ren')`) |
 | `blazingLunge` / `flameWheel` / `dragonsBreath` | Skill successfully cast | `GameRuntime` skill dispatch via `HERO_CAST_VOICE.ren` |
 | `solarInferno` | Solar Inferno ultimate cast, delayed 0.12 s | `AudioManager.playUltimate('ren')` → `playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren')` |
+| `hurt` | Ren takes damage (HP drops within a tick) | `GameRuntime.tick` HP-drop check → `audio.playVoice('hurt', 0, 'ren')` |
+| `lowHp` | Ren's HP crosses to ≤30% (once per episode; re-arms at ≥40%) | `GameRuntime.tick` HP-fraction check → `audio.playVoice('lowHp', 0, 'ren')` |
+| `victory` | Run ends in victory, delayed 0.5 s | `GameRuntime.tick` result-sent hook → `audio.playVoice('victory', 0.5, 'ren')` |
+| `death` | Run ends in defeat **by damage** (`hp <= 0`), delayed 0.4 s | `GameRuntime.tick` result-sent hook → `audio.playVoice('death', 0.4, 'ren')` |
 
 ## Playback & tuning specs
 
@@ -131,6 +145,9 @@ Shared with Yuki (single voice spec in `YUKI_SFX`):
 - `renUlt.voiceDelaySec` 0.12 / `renUlt.reverbWet` 0.12 — Solar Inferno
   line delay and hall-reverb wet level (ult lines share the playback
   reverb chain with Glacial Nova).
+- `voice.hurtVolume` 0.34 / `voice.lowHpVolume` 0.42 /
+  `voice.victoryVolume` 0.6 / `voice.deathVolume` 0.55 — reactive buckets
+  (shared spec with Yuki).
 - Settings → Audio → Voice Lines slider scales all Ren lines the same way
   (master × slider; 0% silences voice, SFX keep playing).
 
@@ -140,7 +157,7 @@ Shared with Yuki (single voice spec in `YUKI_SFX`):
   (served at `resources/voice/ren/<bucket>-<n>.mp3` via `assetUrl()`).
 - **Naming:** `<bucket>-<variant#>.mp3` — buckets are `select`,
   `battle-start`, `blazing-lunge`, `flame-wheel`, `dragons-breath`,
-  `solar-inferno`, and (pending) `idle`, `hurt`, `lowhp`, `victory`,
+  `solar-inferno`, `hurt`, `lowhp`, `victory`, and (pending) `idle`,
   `death`.
 - **Replace a take:** regenerate with the same filename, bump the `?v=`
   token for `voice/ren/*` in `ASSET_CACHE_BUST` (`assets.ts`), rebuild.

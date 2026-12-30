@@ -80,13 +80,22 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/ren/battle-start-1.mp3': 'ren1',
   'voice/ren/blazing-lunge-1.mp3': 'ren1',
   'voice/ren/blazing-lunge-2.mp3': 'ren1',
+  'voice/ren/death-1.mp3': 'ren1',
+  'voice/ren/death-2.mp3': 'ren1',
   'voice/ren/dragons-breath-1.mp3': 'ren1',
   'voice/ren/dragons-breath-2.mp3': 'ren1',
   'voice/ren/flame-wheel-1.mp3': 'ren1',
   'voice/ren/flame-wheel-2.mp3': 'ren1',
+  'voice/ren/hurt-1.mp3': 'ren1',
+  'voice/ren/hurt-2.mp3': 'ren1',
+  'voice/ren/hurt-3.mp3': 'ren1',
+  'voice/ren/lowhp-1.mp3': 'ren1',
+  'voice/ren/lowhp-2.mp3': 'ren1',
   'voice/ren/select-1.mp3': 'ren1',
   'voice/ren/select-2.mp3': 'ren1',
   'voice/ren/solar-inferno-1.mp3': 'ren1',
+  'voice/ren/victory-1.mp3': 'ren1',
+  'voice/ren/victory-2.mp3': 'ren1',
 };
 
 export function assetUrl(file: string): string {

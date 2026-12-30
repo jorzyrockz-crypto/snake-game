@@ -582,3 +582,10 @@ cast instant because the Solar Inferno visual bursts immediately (a 0.55s
 gap would boom after the on-screen explosion); voice delay stays 0.12s.
 Ren's basic Ember Slash was also rebuilt noise-first. Non-Ren SFX
 unchanged.
+
+**Ren reactive voice batch.** Hurt ×3, low-HP ×2, victory ×2, death ×2
+recorded in the selected voice and wired via the hero-aware runtime
+triggers (hurt 4.5s dedicated + 1.5s global cooldown, never on killing
+blow; low-HP once per ≤30% crossing re-arming at ≥40%; death/victory
+bypass cooldowns at the result hook) — Ren set now 19 files (~241 KB,
+`?v=ren1`). Idle ×2 + hero-select idle timer remain pending.
