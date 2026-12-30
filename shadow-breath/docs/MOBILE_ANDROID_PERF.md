@@ -680,3 +680,10 @@ The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
 gates; `idle-2` (4.44s) was then recorded with `voice-15`, completing
 Theo's **21/21** voice set (315,729 B) — five heroes now voiced on the
 shared multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo 21/21).
+
+**Zeko voice swap (core).** The user asked to revisit Zeko after
+remarking that a skipped Theo-audition voice suited him; the pair was
+re-played and the user selected `voice-16` (British masculine). Zeko's
+10 core lines were re-recorded with it (tokens `zeko1`→`zeko2`),
+replacing the Russian `voice-11` takes; reactive/idle follow in the
+next batches. SFX/recipes unchanged.

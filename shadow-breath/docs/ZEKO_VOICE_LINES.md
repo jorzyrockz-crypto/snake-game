@@ -11,7 +11,9 @@ per-hero file sets.
   `dist/resources/voice/zeko/` on build), precached by the service-worker
   manifest. Cache-bust tokens (`?v=zeko1`) in `ASSET_CACHE_BUST`
   (`assets.ts`) — bump when a take is replaced.
-- **Voice:** `voice-11` — Russian-accented male, user-selected (Indian-English candidates rejected).
+- **Voice:** `voice-16` — British masculine, user-selected (replacing
+  the Russian `voice-11` set after the user felt this voice suited
+  Zeko; core batch swapped, reactive/idle re-record follows).
 - **Playback:** `AudioManager.playVoice(line, delaySec, hero)` in
   `shadow-breath/src/audio.ts`; random variant, global cooldown, mute/SFX
   + Voice Lines slider aware, lazy-preloaded per hero.
@@ -66,11 +68,13 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "No way… caught… off guard…" | Shocked breathless disbelief, voice cracking/fading on *off guard…* |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… my spark's… out…" | Weak pained exhale dropping to a whisper on *out…* |
 
-Full set generated with `voice-11` (21/21). Durations: select
-2.61s/1.65s, battle-start 1.65s, volt-dash 1.99s/2.30s, stormbell-spin
-2.30s/2.61s, crackling-barrage 2.93s/2.61s, ult 3.27s, hurt
-0.71s/1.65s/1.65s, lowhp 2.93s/2.30s, victory 2.30s/1.99s, death
-2.61s/1.99s, idle 3.27s/3.27s; 21 files, 388,650 B.
+Voice swap in progress: core re-recorded with `voice-16` (British).
+New core durations: select 3.12s/2.23s, battle-start 2.11s, volt-dash
+2.83s/3.00s, stormbell-spin 3.31s/4.03s, crackling-barrage
+4.27s/4.03s, ult 4.99s (all `zeko2` tokens). Reactive/idle still carry
+the `voice-11` takes until re-recorded (hurt 0.71s/1.65s/1.65s, lowhp
+2.93s/2.30s, victory 2.30s/1.99s, death 2.61s/1.99s, idle
+3.27s/3.27s); mixed set currently 334,414 B.
 
 ## Trigger map (all buckets wired)
 
