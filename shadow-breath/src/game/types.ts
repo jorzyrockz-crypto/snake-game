@@ -819,8 +819,7 @@ export interface GameState {
   joruxStarfall?: {
     elapsed: number;
     duration: number;
-    nextMeteorAt: number;
-    meteorsDropped: number;
+    diveDropped: boolean;
     finisherDropped: boolean;
     facing: number;
     centerX: number;

@@ -1083,6 +1083,17 @@ export class GameRuntime {
     );
     if (this.isMobile && this.severeFrameStreak >= 3) nextLevel = Math.max(nextLevel, 4);
     if (this.isMobile && this.severeFrameStreak >= 6) nextLevel = MAX_DEGRADE_LEVEL;
+    // Jorux ult grace: the 1.85s Descent (2048px sequence draw + shake) is a
+    // transient spike, not sustained slowness — hold the degrade level and
+    // reset the step timer so the governor can't pop resolution/glow off
+    // mid-ult (glow never re-enables mid-stage once lost).
+    const joruxUltActive = this.state.char === 'jorux'
+      && (!!this.state.joruxUltSeq || !!this.state.joruxStarfall || this.state.player.attack?.kind === 'ultimate');
+    if (joruxUltActive) {
+      nextLevel = this.degradeLevel;
+      this.framesSinceAdjust = 0;
+      this.severeFrameStreak = 0;
+    }
     if (nextLevel !== this.degradeLevel) {
       this.degradeLevel = nextLevel;
       this.framesSinceAdjust = 0;

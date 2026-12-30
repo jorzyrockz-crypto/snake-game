@@ -1945,43 +1945,31 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     state.joruxPendingTicks = remaining;
   }
 
-  // 4. Scarlet Starfall ultimate meteor barrage timeline (0.35s -> 2.00s)
+  // 4. Scarlet Starfall ultimate timeline: dive touchdown -> slam finisher
+  //    (cast 0.35s -> 1.85s across the 4-phase sequence)
   const sf = state.joruxStarfall;
   if (sf) {
     sf.elapsed += dt;
-    const perMeteor = Math.round(
-      ((JORUX_TUNING.starfallBarrageTotalDamage + (state.player.level - 1) * 5) / JORUX_TUNING.starfallMeteorCount) * (sf.damageMult ?? 1),
-    );
-    const bounds = worldBoundsX(state);
-    while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
-      // Meteor shower: 14 blue-fire comets rolling across a wide spread
-      // around the caster-side ult anchor, lanes varied so no two drops stack.
-      const spread = (sf.meteorsDropped / Math.max(1, JORUX_TUNING.starfallMeteorCount - 1)) - 0.5;
-      const mx = clamp(sf.centerX + spread * JORUX_TUNING.starfallSpreadPx, bounds.min + 60, bounds.max - 60);
-      const mlane = [1, 0, 2, 1, 2, 0][sf.meteorsDropped % 6];
-      if (sf.meteorsDropped % 5 === 0) {
-        addSkillEffect(state, 'joruxStarfallPortal', mx - sf.facing * 50, 0, sf.facing, 0.95, 0, true);
-      }
-      addSkillEffect(state, 'joruxStarfallMeteor', mx, mlane, sf.facing, 1.0, 0, true);
-      // Impact starburst flash timed to the meteor's landing.
-      addSkillEffect(state, 'joruxSigilErupt', mx, mlane, sf.facing, 0.5, 0.4, true);
+    // Phase 2 touchdown (cast ~0.76s): the dragon's dive strike around the
+    // caster-side target. No meteor barrage — the 16-frame sequence carries it.
+    if (!sf.diveDropped && sf.elapsed >= JORUX_TUNING.starfallDiveAtSec) {
+      sf.diveDropped = true;
+      const diveDmg = Math.round((JORUX_TUNING.starfallDiveDamage + (state.player.level - 1) * 4) * (sf.damageMult ?? 1));
+      const diveLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
-        if (Math.abs(enemy.x - mx) <= JORUX_TUNING.starfallMeteorWindowPx) {
-          damageEnemy(state, enemy, perMeteor, Math.sign(enemy.x - mx) || sf.facing, true);
+        if (Math.abs(enemy.x - sf.centerX) <= JORUX_TUNING.starfallDiveWindowPx) {
+          damageEnemy(state, enemy, diveDmg, Math.sign(enemy.x - sf.centerX) || sf.facing, true, enemy.kind === 'boss' ? 0 : 90);
         }
       });
-      burst(state, mx, groundY(mlane) - 48, '#38bdf8', 7, 150);
-      state.shake = Math.max(state.shake, 2);
-      sf.meteorsDropped += 1;
-      sf.nextMeteorAt += JORUX_TUNING.starfallMeteorIntervalSec;
+      burst(state, sf.centerX, groundY(diveLane) - 60, '#38bdf8', 16, 190);
+      state.shake = Math.max(state.shake, 5);
     }
 
     if (!sf.finisherDropped && sf.elapsed >= JORUX_TUNING.starfallFinisherAtSec) {
       sf.finisherDropped = true;
       const finisherDmg = Math.round((JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5) * (sf.damageMult ?? 1));
       const centerLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
-      addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, centerLane, sf.facing, 1.35, 0, true);
       addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, centerLane, sf.facing, 1.45, 0, true);
       // Ground-shattering slam: full-lane dragon surge across the impact line.
       addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, centerLane, sf.facing, 1.1, 0, true);
@@ -2026,9 +2014,8 @@ function joruxUltimateHit(state: GameState): void {
   const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,
-    duration: 1.65,
-    nextMeteorAt: 0.0,
-    meteorsDropped: 0,
+    duration: 1.5,
+    diveDropped: false,
     finisherDropped: false,
     facing: player.facing,
     centerX,

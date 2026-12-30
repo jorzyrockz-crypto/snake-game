@@ -897,14 +897,12 @@ export const JORUX_TUNING = {
   swapSynergyHitStop: 0.045,
   swapSynergyDelaySec: 0.03,
   lanceDamage: 32,
-  starfallBarrageTotalDamage: 84,
-  starfallFinisherDamage: 50,
-  starfallMeteorCount: 14,
-  starfallMeteorIntervalSec: 0.09,
-  starfallSpreadPx: 1080, // total shower width around the caster-side ult anchor
+  starfallFinisherDamage: 70, // slam damage (Phase 3, all enemies)
+  starfallDiveDamage: 40, // dragon dive touchdown damage (Phase 2 landing, near target)
+  starfallDiveWindowPx: 260, // dive strike window around the target (x distance, any lane)
   starfallAnchorAheadPx: 220, // ult anchor/dive target sits this far in front of Jorux
+  starfallDiveAtSec: 0.41, // dive touchdown delay after the barrage starts (cast ~0.76s)
   starfallFinisherAtSec: 0.45, // finisher slam delay after the barrage starts (cast ~0.8s, on dive landing)
-  starfallMeteorWindowPx: 150, // per-meteor damage window (x distance, any lane)
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,
   kiDurationSec: 6.0,

@@ -151,23 +151,20 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     step(state, 0.3);
     expect(state.enemies[1].x).toBeLessThan(startX + 180);
     expect(state.enemies[1].slow).toBeGreaterThan(0);
-    // Mid-barrage: sky dragon aloft and several comets in flight at once.
+    // Mid-sequence: dragon aloft toward the target — no meteor barrage.
     step(state, 0.45);
     const dragon = state.effects.find((e) => e.kind === 'scarletStarfall');
     expect(dragon).toBeTruthy();
     expect(Math.abs((dragon?.x ?? 0) - startX)).toBeLessThanOrEqual(JORUX_TUNING.starfallAnchorAheadPx + 40);
     expect(dragon?.lane).toBe(2);
     expect(state.joruxStarfall?.centerLane).toBe(2);
-    expect(state.effects.filter((e) => e.kind === 'joruxStarfallMeteor').length).toBeGreaterThanOrEqual(4);
-    expect(JORUX_TUNING.starfallMeteorCount).toBe(14);
+    expect(state.effects.filter((e) => e.kind === 'joruxStarfallMeteor').length).toBe(0);
 
-    // Finisher slam lands on dive touchdown (cast ~0.8s): the far dummy has
-    // already eaten the 50-damage surge before the old 1.6s mark.
+    // Dive touchdown (~0.76s) + finisher slam (~0.8s): the far dummy has
+    // already eaten the 70-damage surge before the old 1.6s mark.
     step(state, 0.3);
-    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 50);
+    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 70);
     step(state, 1.5);
-    // Shower + finisher on the far dummy; barrage timeline fully drained.
-    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 55);
     expect(state.joruxStarfall).toBeNull();
   });
 });

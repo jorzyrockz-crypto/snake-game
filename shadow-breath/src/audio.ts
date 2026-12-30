@@ -475,12 +475,10 @@ export const JORUX_SFX = {
     wallFrom: 520, wallTo: 1900, wallQ: 0.8, wallDur: 0.85, wallVol: 0.11, wallDelaySec: 0.02, wallAttackSec: 0.12,
     washFrom: 2400, washTo: 700, washQ: 0.9, washDur: 0.6, washVol: 0.06, washDelaySec: 0.05, washAttackSec: 0.05,
   },
-  comet: { // one plunging comet inside the ult timeline (whistle -> shatter)
-    whistleFrom: 1550, whistleStepFrom: 90, whistleQ: 2.4, whistleDur: 0.16, whistleVol: 0.035, whistleAttackSec: 0.01,
-    diveRatio: 0.92, diveTo: 240, diveDur: 0.15, diveVol: 0.045,
-    thudFrom: 118, thudTo: 40, thudDur: 0.22, thudVol: 0.09, thudDelaySec: 0.09,
-    shatterFrom: 1400, shatterTo: 200, shatterQ: 0.8, shatterDur: 0.2, shatterVol: 0.07, shatterAttackSec: 0.005,
-    ticks: 14, startSec: 0.35, stepSec: 0.09,
+  comet: { // the dragon's dive whistle (Phase 2, cast 0.4s -> touchdown 0.76s)
+    whistleFrom: 1550, whistleQ: 2.4, whistleDur: 0.36, whistleVol: 0.05, whistleAttackSec: 0.01,
+    diveRatio: 0.92, diveTo: 240, diveDur: 0.3, diveVol: 0.045,
+    diveStartSec: 0.4,
   },
   surge: { // ult climax (~0.8s, on dive landing): sub rumble -> colossal roar -> inferno sweep
     rumbleFrom: 56, rumbleTo: 27, rumbleDur: 1.5, rumbleVol: 0.13, rumbleReverb: 0.2,
@@ -2504,19 +2502,13 @@ export class AudioManager {
         break;
       }
       case 'jorux': {
-        // Sky Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 0.8s (dive landing).
+        // Sky Dragon Descent: snap + portal tear -> dive whistle -> full-lane surge climax at 0.8s (dive landing).
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
         const comet = JORUX_SFX.comet;
-        for (let i = 0; i < comet.ticks; i += 1) {
-          const at = comet.startSec + i * comet.stepSec;
-          const pitch = (comet.whistleFrom - i * comet.whistleStepFrom) * j;
-          this.noiseBurst(comet.whistleDur, pitch, comet.whistleQ, comet.whistleVol, at, pitch * 0.3, false, 'bandpass', comet.whistleAttackSec);
-          this.tone(pitch * comet.diveRatio, comet.diveDur, 'triangle', comet.diveVol, comet.diveTo * j, at);
-          this.tone(comet.thudFrom * j, comet.thudDur, 'sine', comet.thudVol, comet.thudTo * j, at + comet.thudDelaySec);
-          this.noiseBurst(comet.shatterDur, comet.shatterFrom * j, comet.shatterQ, comet.shatterVol, at + comet.thudDelaySec, comet.shatterTo * j, false, 'lowpass', comet.shatterAttackSec);
-        }
+        this.noiseBurst(comet.whistleDur, comet.whistleFrom * j, comet.whistleQ, comet.whistleVol, comet.diveStartSec, comet.whistleFrom * 0.3 * j, false, 'bandpass', comet.whistleAttackSec);
+        this.tone(comet.whistleFrom * comet.diveRatio * j, comet.diveDur, 'triangle', comet.diveVol, comet.diveTo * j, comet.diveStartSec);
         // Centerpiece slam (0.8s, dive landing) + full-lane Sky Dragon Surge
         this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 0.8);
         this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 0.8, 180 * j, false, 'lowpass');

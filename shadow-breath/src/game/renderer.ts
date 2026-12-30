@@ -7680,7 +7680,7 @@ function drawJoruxSkillEffect(
       ctx.scale(dir, 1);
       ctx.globalAlpha = clamp(alpha, 0, 1);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
       ctx.drawImage(
         ultImg,
         (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch,
@@ -7952,15 +7952,6 @@ function drawPreviewSkillVfx(
       } else {
         // Sky Dragon Descent: a rolling shower of blue comets, the sky dragon
         // sweeping in overhead, then its dive into the ground-slam starburst.
-        for (let i = 0; i < 4; i += 1) {
-          const start = i * 0.13;
-          const local = (progress - start) / 0.3;
-          if (local <= 0 || local >= 1) continue;
-          const fall = local * local;
-          const px = centerX + ((i - 1.5) * 52 + local * 68) * scale;
-          const py = height - (300 - fall * 196) * scale;
-          drawCell(3, 1, px, py, 92 * scale, (70 + (1 - fall) * 64) * scale, Math.min(1, local * 4) * (1 - Math.max(0, local - 0.8) / 0.2), -0.5 * (1 - fall));
-        }
         // Dragon: enter high -> hover -> dive to the impact point.
         let dpx = centerX + 56 * scale;
         let dpy = groundPy - 40 * scale;
@@ -8003,9 +7994,8 @@ function drawPreviewSkillVfx(
         } else {
           drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18), divePitch);
         }
-        if (progress >= 0.78) {
-          const bp = (progress - 0.78) / 0.22;
-          drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
+        if (progress >= 0.622) {
+          const bp = (progress - 0.622) / 0.378;
           drawCell(0, 3, centerX + 56 * scale, groundPy, 180 * scale * (0.8 + bp * 0.4), 160 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
         }
       }
