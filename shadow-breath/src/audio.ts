@@ -2417,73 +2417,104 @@ export class AudioManager {
 
   /** Boss entrance (~2.1s): rising rumble -> dead air -> taiko drop + dark brass -> rumble/shimmer tail. Ducks BGM to 0.3. */
   playBossEntrance(): void {
-    this.duckBgm(0.3, 2.0, 1.2);
+    this.duckBgm(0.3, 2.2, 1.3);
     // 0.00-0.45s rising lowpass noise + sub swell (45->65Hz)
-    this.noiseBurst(0.45, 200, 2, 0.05, 0, 1600, false, 'lowpass', 0.12);
-    this.tone(45, 0.45, 'sine', 0.07, 65);
+    this.noiseBurst(0.45, 200, 2, 0.06, 0, 1600, false, 'lowpass', 0.12);
+    this.tone(45, 0.45, 'sine', 0.09, 65);
+    // timpani roll tightening into the silence (accelerating low hits)
+    [0, 0.13, 0.24, 0.33, 0.41].forEach((d, i) => {
+      this.tone(95, 0.12, 'sine', 0.055 + i * 0.013, 42, d);
+    });
     // 0.45-0.50s: 50ms dead silence (nothing scheduled)
     // 0.50s taiko/impact drop + soft-clipped dark brass stack (55/82.4/110Hz, LP 2200->280Hz)
-    this.tone(120, 0.35, 'sine', 0.15, 28, 0.5);
+    this.tone(120, 0.35, 'sine', 0.19, 28, 0.5);
+    this.tone(110, 0.3, 'sine', 0.1, 30, 0.58); // echo drop — double-beat impact
     [55, 82.4, 110].forEach((f) => {
-      this.sweepTone('sawtooth', f, 0.85, 0.04, 0.5, 'lowpass', 2200, undefined, 280, 0.7, 2.5);
+      this.sweepTone('sawtooth', f, 0.85, 0.055, 0.5, 'lowpass', 2200, undefined, 280, 0.7, 2.5);
     });
-    this.noiseBurst(0.3, 900, 1.2, 0.03, 0.5, 300, false, 'lowpass');
+    this.noiseBurst(0.3, 900, 1.2, 0.045, 0.5, 300, false, 'lowpass');
+    this.noiseBurst(0.18, 5200, 1, 0.03, 0.5, undefined, false, 'highpass'); // metallic crash
+    this.sweepTone('sawtooth', 587, 0.5, 0.022, 0.5, 'bandpass', 900, 2600, 1200, 4, 2.5); // brass shriek
     // 1.35-2.10s lowpass rumble + faint metallic FM shimmer to reverb
-    this.noiseBurst(0.75, 120, 0.8, 0.035, 1.35, undefined, false, 'lowpass', 0.2);
-    this.fmTone(3400, 0.7, 0.008, 1.4, 2.7, 2, 0.8);
+    this.noiseBurst(0.75, 120, 0.8, 0.045, 1.35, undefined, false, 'lowpass', 0.2);
+    [110, 130.8, 164.8].forEach((f) => { // dark minor pad swell under the tail
+      this.swellTone(f, 0.75, 0.02, 1.35, 0.3);
+    });
+    this.fmTone(3400, 0.7, 0.012, 1.4, 2.7, 2, 0.8);
+    // final door-slam boom as the title lands
+    this.tone(58, 0.35, 'sine', 0.11, 29, 1.95);
+    this.noiseBurst(0.2, 300, 1, 0.04, 1.95, 120, false, 'lowpass');
   }
 
   /** Lord entrance (~3.2s, Sovereign Kurokage): cathedral bell -> vacuum rise -> silence -> clipped sub drop + minor-sixth brass + gated static -> abyssal drone. Ducks BGM to 0.3. */
   playLordEntrance(): void {
-    this.duckBgm(0.3, 3.0, 1.5);
+    this.duckBgm(0.3, 3.2, 1.6);
     // 0.00-0.85s dark cathedral bell (FM 110/264Hz) to reverb + rising vacuum bandpass
-    this.fmTone(110, 1.4, 0.09, 0, 2.4, 4, 0.9);
-    this.noiseBurst(0.85, 180, 3, 0.045, 0, 2600, false, 'bandpass', 0.3);
+    this.fmTone(110, 1.4, 0.11, 0, 2.4, 4, 0.9);
+    this.noiseBurst(0.85, 180, 3, 0.055, 0, 2600, false, 'bandpass', 0.3);
+    [0.15, 0.35, 0.55, 0.72].forEach((d, i) => { // war-drum tolls under the vacuum rise
+      this.tone(80, 0.15, 'sine', 0.05 + i * 0.012, 40, d);
+    });
     // 0.85-0.92s: 70ms dead silence
     // 0.92s soft-clipped sub drop (140->24Hz, dry) + minor-sixth brass (55/55.6/82.4/103.8Hz) + 35Hz gated HP static
-    this.tone(140, 1.0, 'sine', 0.16, 24, 0.92, false, 0, 0, 3);
+    this.tone(140, 1.0, 'sine', 0.2, 24, 0.92, false, 0, 0, 3);
+    this.tone(120, 0.7, 'sine', 0.1, 26, 1.04, false, 0, 0, 3); // echo drop
+    this.fmTone(110, 1.6, 0.07, 0.92, 2.4, 4, 0.9); // second cathedral-bell strike on the drop
     [55, 55.6, 82.4, 103.8].forEach((f) => {
-      this.sweepTone('sawtooth', f, 1.28, 0.035, 0.92, 'lowpass', 2000, undefined, 350, 0.7, 3);
+      this.sweepTone('sawtooth', f, 1.28, 0.045, 0.92, 'lowpass', 2000, undefined, 350, 0.7, 3);
     });
     this.gatedNoiseBurst(1.28, 3000, 1, 0.032, 35, 0.92, 'highpass');
-    // 2.20-3.20s wide abyssal sub-drone fading into the battle BGM
-    this.tone(45, 1.0, 'sine', 0.07, 45, 2.2);
+    // dissonant high screech pair bleeding in over the brass (1.70s)
+    [1046, 1108.7].forEach((f) => {
+      this.sweepTone('sawtooth', f, 0.7, 0.016, 1.7, 'bandpass', 1200, 2400, 1400, 6, 3);
+    });
+    // 2.20-3.20s wide abyssal sub-drone (root + fifth) fading into the battle BGM
+    this.tone(45, 1.05, 'sine', 0.09, 45, 2.2);
+    this.tone(67.5, 1.0, 'sine', 0.04, 67.5, 2.2);
   }
 
   /** Boss dying (~2.0s): power-down collapse + fracture pops -> collapse thud + crumble -> hollow wind. Ducks BGM to 0.3. */
   playBossDying(): void {
-    this.duckBgm(0.3, 1.9, 1.2);
+    this.duckBgm(0.3, 2.1, 1.3);
     // 0.00-0.55s power-down pitch collapse (saw + triangle, 18Hz tremolo) + 3 fracture pops
-    this.tremoloTone(300, 45, 0.55, 'sawtooth', 0.055, 18, 0);
-    this.tremoloTone(300, 45, 0.55, 'triangle', 0.045, 18, 0);
+    this.tremoloTone(300, 45, 0.55, 'sawtooth', 0.07, 18, 0);
+    this.tremoloTone(300, 45, 0.55, 'triangle', 0.06, 18, 0);
     [0.1, 0.28, 0.44].forEach((d) => {
-      this.noiseBurst(0.04, 1800, 2, 0.045, d, undefined, false, 'bandpass');
+      this.noiseBurst(0.04, 1800, 2, 0.06, d, undefined, false, 'bandpass');
     });
     // 0.55-1.25s collapse thud (90->28Hz) + crumbling highpass noise
-    this.tone(90, 0.45, 'sine', 0.15, 28, 0.55);
-    this.noiseBurst(0.7, 2600, 1, 0.05, 0.55, 700, false, 'highpass', 0.05);
+    this.tone(90, 0.45, 'sine', 0.19, 28, 0.55);
+    this.noiseBurst(0.5, 3000, 0.9, 0.09, 0.55, 120, false, 'lowpass', 0.02, 0, undefined, 0.45, 0, 2.5); // collapse detonation
+    this.noiseBurst(0.7, 2600, 1, 0.065, 0.55, 700, false, 'highpass', 0.05);
+    for (let i = 0; i < 6; i += 1) { // falling debris ticks through the crumble
+      this.noiseBurst(0.03, 2400, 2, 0.018, 0.62 + i * 0.09 + Math.random() * 0.03, undefined, false, 'bandpass');
+    }
     // 1.25-2.00s hollow wind exhale (bandpass 500Hz Q5) fading out
-    this.noiseBurst(0.75, 500, 5, 0.04, 1.25, 300, false, 'bandpass', 0.25);
+    this.noiseBurst(0.75, 500, 5, 0.05, 1.25, 300, false, 'bandpass', 0.25);
+    this.tone(70, 0.3, 'sine', 0.08, 30, 1.85); // final echo boom under the wind
   }
 
   /** Lord dying (~3.8s, Sovereign Kurokage): accelerating ruptures + rising whine -> vacuum -> clipped sub detonation + death gong -> ash + resolving fifth. Ducks BGM to 0.3. */
   playLordDying(): void {
-    this.duckBgm(0.3, 3.6, 1.6);
+    this.duckBgm(0.3, 3.8, 1.7);
     // 0.00-1.10s 4 accelerating ruptures (400->80Hz drops + BP bursts) under a rising unstable whine
     [0, 0.35, 0.65, 0.88].forEach((d) => {
-      this.tone(400, 0.22, 'sine', 0.09, 80, d);
-      this.noiseBurst(0.12, 1400, 2, 0.045, d, undefined, false, 'bandpass');
+      this.tone(400, 0.22, 'sine', 0.11, 80, d);
+      this.noiseBurst(0.12, 1400, 2, 0.055, d, undefined, false, 'bandpass');
     });
-    this.tone(220, 1.1, 'triangle', 0.032, 1200, 0);
+    this.tone(220, 1.1, 'triangle', 0.04, 1200, 0);
     // 1.10-1.20s: 100ms vacuum silence
     // 1.20s distorted sub-drop (150->22Hz, dry) + wide noise detonation (6000->160Hz) + FM death gong (98/235Hz) to reverb
-    this.tone(150, 1.1, 'sine', 0.17, 22, 1.2, false, 0, 0, 3);
-    this.noiseBurst(1.3, 6000, 0.9, 0.085, 1.2, 160, false, 'lowpass', 0.03, 0, undefined, 0.45, 0, 3);
-    this.fmTone(98, 1.6, 0.08, 1.25, 2.4, 4, 0.9);
+    this.tone(150, 1.1, 'sine', 0.21, 22, 1.2, false, 0, 0, 3);
+    this.tone(110, 0.8, 'sine', 0.1, 24, 1.78, false, 0, 0, 3); // echo sub-drop
+    this.noiseBurst(1.3, 6000, 0.9, 0.115, 1.2, 160, false, 'lowpass', 0.03, 0, undefined, 0.45, 0, 3);
+    this.sweepTone('sawtooth', 65, 1.3, 0.05, 1.2, 'lowpass', 320, undefined, 90, 0.8, 3); // collapsing-tower groan
+    this.fmTone(98, 1.6, 0.1, 1.25, 2.4, 4, 0.9);
     // 2.60-3.80s airy ash dissipation + soft resolving sine fifth (220+330Hz)
-    this.noiseBurst(1.2, 4000, 1, 0.028, 2.6, undefined, false, 'highpass', 0.3);
-    this.tone(220, 1.1, 'sine', 0.03, 220, 2.65);
-    this.tone(330, 1.1, 'sine', 0.026, 330, 2.65);
+    this.noiseBurst(1.2, 4000, 1, 0.04, 2.6, undefined, false, 'highpass', 0.3);
+    this.tone(220, 1.1, 'sine', 0.035, 220, 2.65, false, 0, 0.5);
+    this.tone(330, 1.1, 'sine', 0.03, 330, 2.65, false, 0, 0.5);
+    this.fmTone(55, 2.0, 0.06, 2.7, 2.76, 3, 0.8); // final deep toll over the ash
   }
 
   /** Kurokage Phase 2 escalation (~1.4s, matches his 1.4s bossTransition): rising BP noise -> mid-bass impact + blade-ring FM -> dark aura hum. */

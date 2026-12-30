@@ -789,7 +789,7 @@ tiers were briefly implemented as written, then reverted at the user's
 correction ("return the corrected basic attack sound of yuki which is
 from ren") — Yuki again plays Ren's tiers verbatim, locked by a
 deep-equality test (`basicCombo.test.ts`); generated
-`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition.
+`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition. At the user's request ("make the entrance of boss more dramatic and its death") all four cues were then amplified: timpani rolls tightening into the silence beats, double-beat sub-drops (taiko + echo at +80ms), metallic crash + brass shriek on the boss hit, second cathedral-bell strike + dissonant screech pair + root/fifth drone on the lord entrance, collapse detonation + debris ticks + final echo boom on boss death, and tower-groan + echo drop + louder detonation/gong + reverbed resolving fifth + final 55Hz toll on lord death.
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
