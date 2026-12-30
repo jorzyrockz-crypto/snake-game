@@ -649,7 +649,7 @@ export type VoiceLineId =
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
-  | 'atk1' | 'atk2' | 'atk3'
+  | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
@@ -759,6 +759,7 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     crimsonSwap: ['tri-dragon-roar-1.mp3'],
     scarletStarfall: ['inferno-dragon-descent-1.mp3'],
     hurt: ['hurt-1.mp3'],
+    kb: ['knockback-1.mp3'],
     lowHp: ['lowhp-1.mp3'],
     victory: ['victory-1.mp3'],
     death: ['death-1.mp3'],
@@ -848,6 +849,7 @@ export class AudioManager {
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
+  private lastKbVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private resultLoopTimer: number | null = null;
@@ -2475,6 +2477,7 @@ export class AudioManager {
     // anti-spam gates.
     if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
+    if (line === 'kb' && now - this.lastKbVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
     // Basic-combo kiai (atk1-3) has its own short gate and never updates the
     // shared voice clock, so mashing basics can't swallow a skill bark.
     const isAtkVoice = line === 'atk1' || line === 'atk2' || line === 'atk3';
@@ -2482,6 +2485,7 @@ export class AudioManager {
     if (!isAtkVoice && line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'select') this.stopVoice();
     if (line === 'hurt') this.lastHurtVoiceAt = now;
+    if (line === 'kb') this.lastKbVoiceAt = now;
     if (line === 'idle') this.lastIdleVoiceAt = now;
     if (isAtkVoice) this.lastAtkVoiceAt = now;
     else this.lastVoiceAt = now;
@@ -2495,7 +2499,7 @@ export class AudioManager {
       this.voiceCache.set(key, el);
     }
     const baseVolume =
-      line === 'hurt' ? YUKI_SFX.voice.hurtVolume
+      line === 'hurt' || line === 'kb' ? YUKI_SFX.voice.hurtVolume
       : line === 'death' ? YUKI_SFX.voice.deathVolume
       : line === 'lowHp' ? YUKI_SFX.voice.lowHpVolume
       : line === 'victory' ? YUKI_SFX.voice.victoryVolume
@@ -2505,7 +2509,7 @@ export class AudioManager {
     el.volume = targetVolume;
     const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse';
     const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
-    const isReactive = line === 'hurt' || line === 'lowHp';
+    const isReactive = line === 'hurt' || line === 'lowHp' || line === 'kb';
     const isFinish = line === 'victory' || line === 'death';
     const reverbWet = isUlt ? 0.38 : isFinish ? 0.26 : isReactive ? 0.18 : isSelectOrIdle ? 0.14 : 0.28;
     const echoSend = isUlt ? 0.30 : isFinish ? 0.18 : isReactive ? 0.10 : isSelectOrIdle ? 0.08 : 0.24;

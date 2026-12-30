@@ -117,6 +117,7 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  private previousKnockT = 0;
   private previousLevel = 1;
   private previousJump = 0;
   private previousLane = 1;
@@ -179,6 +180,7 @@ export class GameRuntime {
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -416,6 +418,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -1180,11 +1183,16 @@ export class GameRuntime {
       if (tookDamage && hpFrac <= 0.3 && this.lowHpArmed) {
         this.lowHpArmed = false;
         this.audio.playVoice('lowHp', 0, tickVoiceHero);
+      } else if (tookDamage && tickVoiceHero === 'jorux' && (this.state.player.knockTimer ?? 0) > 0 && this.previousKnockT <= 0) {
+        // Jorux's knockback bark replaces the hurt grunt on hits that shove
+        // him ("Not done yet!"); ordinary hits keep the hurt line.
+        this.audio.playVoice('kb', 0, tickVoiceHero);
       } else if (tookDamage) {
         this.audio.playVoice('hurt', 0, tickVoiceHero);
       }
     }
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
       // Event stings fire on every outcome (victory/defeat land even when
