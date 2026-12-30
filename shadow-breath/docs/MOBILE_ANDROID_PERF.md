@@ -690,7 +690,16 @@ the constant is the single global level knob. Bombastic pass: at the
 user's request ("boombastic skill sounds, it too low") the constant was
 raised 1.6 → 2.5 (≈+56% skill/ult level across all seven heroes,
 including hero-select cast previews); basics, UI, and voice lines are
-unaffected. Trim the constant if peaks clip on small speakers.
+unaffected. Trim the constant if peaks clip on small speakers. Second bombastic
+pass: the user still perceived SFX at ~20% loudness — recipe layer
+volumes are 0.02–0.09 amplitudes against voice lines at 0.7–1.0 — so
+`SKILL_SFX_GAIN` went 2.5 → 4.0 and all synthesized SFX (tone/noise,
+incl. basics, UI, stings, boss cues) now route through a shared
+DynamicsCompressor bus (`getSfxBus`: threshold −14 dB, ratio 10,
+attack 2 ms, release 0.24 s, +1.7 makeup into the destination). The
+compressor tames summed peaks, so perceived level rises across the
+board without hard clipping; HTMLAudio voice lines bypass the bus
+unchanged. `discardContext` resets the bus with the context.
 
 **Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
 as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills
