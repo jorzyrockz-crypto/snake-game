@@ -489,13 +489,15 @@ export const DASH_SFX = {
 /** Jump stomp: planted-foot take-off thud + landing ground thud. */
 export const JUMP_STOMP_SFX = {
   // take-off push-off: sine thud drop + lowpass scuff + toe-scrape tick
-  takeoffSubFrom: 130, takeoffSubTo: 48, takeoffSubDur: 0.13, takeoffSubVol: 0.11,
-  takeoffNoiseFreq: 520, takeoffNoiseDur: 0.09, takeoffNoiseVol: 0.055,
-  takeoffTickFreq: 2600, takeoffTickDur: 0.03, takeoffTickVol: 0.02,
+  takeoffSubFrom: 130, takeoffSubTo: 48, takeoffSubDur: 0.13, takeoffSubVol: 0.14,
+  takeoffNoiseFreq: 520, takeoffNoiseDur: 0.09, takeoffNoiseVol: 0.09,
+  takeoffTickFreq: 2600, takeoffTickDur: 0.03, takeoffTickVol: 0.035,
+  takeoffBodyFrom: 210, takeoffBodyTo: 90, takeoffBodyDur: 0.09, takeoffBodyVol: 0.05,
   // landing: deeper sine thud + lowpass impact + delayed crunch
-  landSubFrom: 105, landSubTo: 36, landSubDur: 0.18, landSubVol: 0.13,
-  landNoiseFreq: 340, landNoiseDur: 0.13, landNoiseVol: 0.075,
-  landCrunchFreq: 1800, landCrunchDur: 0.05, landCrunchVol: 0.025, landCrunchDelaySec: 0.015,
+  landSubFrom: 105, landSubTo: 36, landSubDur: 0.18, landSubVol: 0.17,
+  landNoiseFreq: 340, landNoiseDur: 0.13, landNoiseVol: 0.11,
+  landCrunchFreq: 1800, landCrunchDur: 0.05, landCrunchVol: 0.04, landCrunchDelaySec: 0.015,
+  landBodyFrom: 170, landBodyTo: 70, landBodyDur: 0.11, landBodyVol: 0.055,
 };
 
 interface BasicHitSpec {
@@ -522,11 +524,12 @@ interface BasicHitSpec {
 
 
 export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: BasicHitSpec; hit3: BasicHitSpec; heavy: BasicHitSpec }> = {
-  yuki: { // Ice Katana (spec §2): Q6 shing 4500→8500Hz + detuned 1800/2710 crystal chime (+10%/hit); hit3/heavy frost bursts
-    hit1: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.06, chimeNotes: [1800, 2710], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.012, chimeDelaySec: 0.01, totalDur: 0.22 },
-    hit2: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.065, chimeNotes: [1980, 2981], chimeDur: 0.18, chimeVol: 0.021, chimeStepSec: 0.012, chimeDelaySec: 0.01, totalDur: 0.24 },
-    hit3: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.07, chimeNotes: [2178, 3280], chimeDur: 0.2, chimeVol: 0.022, chimeStepSec: 0.012, chimeDelaySec: 0.01, crackleTicks: 3, crackleFreq: 8000, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.28 },
-    heavy: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.08, whooshVol: 0.085, chimeNotes: [2178, 3280], chimeDur: 0.3, chimeVol: 0.024, chimeStepSec: 0.015, chimeDelaySec: 0.01, subFrom: 160, subTo: 50, subDur: 0.3, subVol: 0.05, crackleTicks: 4, crackleFreq: 8000, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.03, crackleStepSec: 0.045, crackleFilter: 'highpass', totalDur: 0.45 },
+  yuki: { // Ice Katana: plays Ren's basic tiers verbatim at the user's request
+    // (generated BASIC_SFX_FILES.yuki files still override per tier when dropped in)
+    hit1: { whooshFrom: 300, whooshMidFreq: 1400, whooshMidFrac: 0.45, whooshTo: 200, whooshQ: 2, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 55, bodyDur: 0.08, bodyVol: 0.06, bodyType: 'sine', crackleTicks: 6, crackleFreq: 1200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.032, totalDur: 0.24 },
+    hit2: { whooshFrom: 350, whooshMidFreq: 1700, whooshMidFrac: 0.45, whooshTo: 220, whooshQ: 2, whooshDur: 0.18, whooshVol: 0.08, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 52, bodyDur: 0.09, bodyVol: 0.065, bodyType: 'sine', crackleTicks: 7, crackleFreq: 1300, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.03, totalDur: 0.28 },
+    hit3: { whooshFrom: 300, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 180, whooshQ: 2, whooshDur: 0.2, whooshVol: 0.09, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 48, bodyDur: 0.1, bodyVol: 0.07, bodyType: 'sine', crackleTicks: 8, crackleFreq: 1400, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.028, totalDur: 0.32 },
+    heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sine', bodyClipK: 2.5, subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
   },
   ren: { // Flame Blade v2: 3-point lowpass whoosh (300→peak→200) + sine punch + random-spike crackle
     hit1: { whooshFrom: 300, whooshMidFreq: 1400, whooshMidFrac: 0.45, whooshTo: 200, whooshQ: 2, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 55, bodyDur: 0.08, bodyVol: 0.06, bodyType: 'sine', crackleTicks: 6, crackleFreq: 1200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.032, totalDur: 0.24 },
@@ -2388,6 +2391,7 @@ export class AudioManager {
     const t = JUMP_STOMP_SFX;
     const j = this.jitter(0.06);
     this.tone(t.takeoffSubFrom * j, t.takeoffSubDur, 'sine', t.takeoffSubVol, t.takeoffSubTo * j);
+    this.tone(t.takeoffBodyFrom * j, t.takeoffBodyDur, 'triangle', t.takeoffBodyVol, t.takeoffBodyTo * j);
     this.noiseBurst(t.takeoffNoiseDur, t.takeoffNoiseFreq * j, 0.9, t.takeoffNoiseVol, 0, t.takeoffNoiseFreq * 0.5 * j, false, 'lowpass');
     this.noiseBurst(t.takeoffTickDur, t.takeoffTickFreq * j, 2.2, t.takeoffTickVol, 0, undefined, false, 'bandpass');
   }
@@ -2397,6 +2401,7 @@ export class AudioManager {
     const t = JUMP_STOMP_SFX;
     const j = this.jitter(0.06);
     this.tone(t.landSubFrom * j, t.landSubDur, 'sine', t.landSubVol, t.landSubTo * j);
+    this.tone(t.landBodyFrom * j, t.landBodyDur, 'triangle', t.landBodyVol, t.landBodyTo * j);
     this.noiseBurst(t.landNoiseDur, t.landNoiseFreq * j, 0.9, t.landNoiseVol, 0, t.landNoiseFreq * 0.55 * j, false, 'lowpass');
     this.noiseBurst(t.landCrunchDur, t.landCrunchFreq * j, 1.6, t.landCrunchVol, t.landCrunchDelaySec, undefined, false, 'bandpass');
   }

@@ -785,10 +785,11 @@ and Phase 3 Six-Seal Shatter (2.8s) fire on his HP-threshold transitions;
 blink-step micro SFX fires from a sim blink counter (warp step + Iaido
 P3 blink). Basics aligned to the §2 sheet: Ren heavy is now a soft-clipped
 sine punch (120→40Hz, k=2.5), micro-pitch ±5%. **Note:** §2's Yuki ice-katana
-tiers were implemented as written, superseding the earlier "Ren's basics on
-Yuki" request — flip is one tier-block in `BASIC_COMBO_SFX` if that was
-meant to stand (generated `sfx/basic/yuki/*` files still override either
-way). Live in preview on PR #103 pending the user's audition.
+tiers were briefly implemented as written, then reverted at the user's
+correction ("return the corrected basic attack sound of yuki which is
+from ren") — Yuki again plays Ren's tiers verbatim, locked by a
+deep-equality test (`basicCombo.test.ts`); generated
+`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition.
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
