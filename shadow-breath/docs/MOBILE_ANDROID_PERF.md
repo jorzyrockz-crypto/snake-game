@@ -339,3 +339,13 @@ coarse-pointer 48px tap-target block (later rule wins), wrapping the bar
 tall over the buttons being dragged; the landscape rules now use higher
 specificity at a 36px compromise, sliders widen, and the bar width is capped
 inside the left/right safe areas.
+
+**Title/home art balance.** From a device screenshot at 744×408: the left
+scrim was so heavy that the left two hunters were buried under it, the
+splash art's baked-in bottom title collided with the bottomline links, and
+the top-right topline text sat on bright flames. The side gradient now
+relaxes earlier (`.74` at 34% → `.28` at 64%), the bottom gradient darkens
+the baked-title zone (`.92` at the very bottom) behind the links, topline/
+bottomline text gains a soft shadow, and the short-landscape action column
+narrows slightly (44vw) to clear the centre figures. Coarse-pointer
+bottomline buttons get 44px tap targets.
