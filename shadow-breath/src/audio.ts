@@ -373,6 +373,67 @@ export const VEXA_SFX = {
   },
 };
 
+/**
+ * ── HANA SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered lunar-sakura recipes per Hana's sound-design sheet, locked to
+ * her code hit frames (start → peak → tail, seconds; volumes
+ * pre-master): snare snap at 0.14s, ribbon slice at 0.12s, blink burst
+ * at 0.08s; the ult's cyclone peak sits inside its 0.2–1.05s active
+ * window with the voice line landing at 0.2s.
+ */
+export const HANA_SFX = {
+  petalBolt: { // basic attack: wooden staff flick + bead clink + petal zing + sparkle
+    flickFrom: 180, flickTo: 90, flickDur: 0.08, flickVol: 0.045,
+    flickNoiseFreq: 900, flickNoiseDur: 0.06, flickNoiseVol: 0.035,
+    clinkNotes: [3200, 3800], clinkDur: 0.05, clinkVol: 0.012, clinkStepSec: 0.02,
+    zingFrom: 3000, zingTo: 5200, zingQ: 2.0, zingDur: 0.14, zingVol: 0.035, zingAttackSec: 0.02,
+    sparkFrom: 1568, sparkTo: 2093, sparkDur: 0.12, sparkVol: 0.014, sparkDelaySec: 0.03,
+  },
+  blossomSnare: { // Skill 1 — Blossom Snare (~1.05s): staff tap 0.0s → bloom chime → snare snap at hit 0.14s → harp chord → tether fade
+    tapFrom: 180, tapTo: 90, tapDur: 0.08, tapVol: 0.06,
+    tapNoiseFreq: 700, tapNoiseDur: 0.06, tapNoiseVol: 0.05,
+    bloomNotes: [1318, 1760], bloomDur: 0.3, bloomVol: 0.016, bloomDelaySec: 0.02, bloomStepSec: 0.04,
+    snapFrom: 2400, snapTo: 900, snapQ: 1.4, snapDur: 0.18, snapVol: 0.08, snapDelaySec: 0.14, // hit frame
+    snapToneFrom: 520, snapToneTo: 260, snapToneDur: 0.15, snapToneVol: 0.04, snapToneDelaySec: 0.14,
+    wrapTicks: 4, wrapFrom: 3200, wrapTo: 1800, wrapQ: 1.8, wrapDur: 0.07, wrapVol: 0.03, wrapStartSec: 0.18, wrapStepSec: 0.09, wrapPans: [-0.3, 0.3, -0.2, 0.2],
+    chordNotes: [523, 659, 784], chordDur: 0.5, chordVol: 0.02, chordDelaySec: 0.2, chordStepSec: 0.03,
+    tetherFreq: 196, tetherDur: 0.7, tetherVol: 0.018, tetherDelaySec: 0.3,
+    fadeFreq: 4800, fadeDur: 0.5, fadeVol: 0.016, fadeDelaySec: 0.6, fadeAttackSec: 0.15, // highpass arcane tether fade
+  },
+  starfallRibbon: { // Skill 2 — Starfall Ribbon (~1.15s): moon shimmer → ribbon slice at hit 0.12s → cascading star bells → stardust + bead tinkle
+    shimNotes: [2093, 2637], shimDur: 0.25, shimVol: 0.014, shimStepSec: 0.03,
+    swishFrom: 1800, swishTo: 3400, swishQ: 1.2, swishDur: 0.18, swishVol: 0.05, swishAttackSec: 0.03,
+    sliceFrom: 3200, sliceTo: 1200, sliceQ: 1.3, sliceDur: 0.25, sliceVol: 0.09, sliceDelaySec: 0.12, // hit frame
+    sliceToneFrom: 880, sliceToneTo: 440, sliceToneDur: 0.2, sliceToneVol: 0.03, sliceToneDelaySec: 0.12,
+    bellNotes: [2637, 3136, 3520, 4186, 4699], bellDur: 0.12, bellVol: 0.012, bellStartSec: 0.14, bellStepSec: 0.08, bellPans: [-0.3, 0.3, -0.2, 0.2, 0],
+    dustFreq: 5600, dustDur: 0.6, dustVol: 0.018, dustDelaySec: 0.5, dustAttackSec: 0.15, // highpass stardust trail
+    tinkleTicks: 3, tinkleFreq: 4200, tinkleDur: 0.05, tinkleVol: 0.014, tinkleStartSec: 0.55, tinkleStepSec: 0.15, // highpass bead tinkle
+  },
+  dreamstepBloom: { // Skill 3 — Dreamstep Bloom (~0.85s): instant chime blink → petal burst at hit 0.08s → lunar ping → echo tail
+    blinkFrom: 2637, blinkDur: 0.18, blinkVol: 0.02,
+    blinkNoiseFreq: 6000, blinkNoiseDur: 0.08, blinkNoiseVol: 0.03, // highpass instant transient
+    flutterFrom: 1200, flutterTo: 2400, flutterQ: 1.2, flutterDur: 0.12, flutterVol: 0.03, flutterAttackSec: 0.02,
+    burstFrom: 2600, burstTo: 1400, burstQ: 1.3, burstDur: 0.2, burstVol: 0.06, burstDelaySec: 0.08, // hit frame
+    pingFrom: 3136, pingTo: 3520, pingDur: 0.3, pingVol: 0.02, pingDelaySec: 0.08,
+    petalTicks: 4, petalFreq: 3600, petalDur: 0.05, petalVol: 0.02, petalStartSec: 0.12, petalStepSec: 0.07, petalPans: [-0.35, 0.35, -0.2, 0.2],
+    echoFrom: 1800, echoTo: 900, echoQ: 0.9, echoDur: 0.45, echoVol: 0.016, echoDelaySec: 0.4, echoAttackSec: 0.15, echoPan: 0.15,
+  },
+  thousandPetal: { // Ult — Thousand-Petal Eclipse (~2.0s): lunar bell → lotus swell → cyclone peak inside 0.2–1.05s active window → night-breeze tail
+    bellFrom: 784, bellDur: 0.9, bellVol: 0.025,
+    bell2From: 1175, bell2Dur: 0.8, bell2Vol: 0.016, bell2DelaySec: 0.02,
+    swellFrom: 700, swellTo: 2000, swellQ: 1.0, swellDur: 0.25, swellVol: 0.05, swellAttackSec: 0.08,
+    roarFrom: 1000, roarTo: 2800, roarQ: 0.8, roarDur: 0.85, roarVol: 0.09, roarDelaySec: 0.2, roarAttackSec: 0.03,
+    subFrom: 98, subTo: 49, subDur: 0.8, subVol: 0.07, subDelaySec: 0.2,
+    arpNotes: [659, 784, 988, 1175, 1318, 1568], arpDur: 0.35, arpVol: 0.016, arpDelaySec: 0.25, arpStepSec: 0.05,
+    healNotes: [1318, 1760], healDur: 0.6, healVol: 0.018, healDelaySec: 0.35, healStepSec: 0.08,
+    stormTicks: 6, stormFrom: 3400, stormTo: 1800, stormQ: 1.5, stormDur: 0.09, stormVol: 0.03, stormStartSec: 0.3, stormStepSec: 0.11, stormPans: [-0.4, 0.4, -0.3, 0.3, -0.15, 0.15],
+    breezeFrom: 1500, breezeTo: 700, breezeQ: 0.8, breezeDur: 0.9, breezeVol: 0.03, breezeDelaySec: 1.1, breezeAttackSec: 0.3,
+    templeNotes: [2093, 2637, 3136, 2637], templeDur: 0.25, templeVol: 0.014, templeStartSec: 1.25, templeStepSec: 0.18,
+    driftTicks: 4, driftFreq: 5200, driftDur: 0.06, driftVol: 0.016, driftStartSec: 1.3, driftStepSec: 0.14, // highpass drifting petals
+    voiceDelaySec: 0.2, // the ult line lands as the cyclone peaks (active window opens)
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -381,10 +442,11 @@ export type VoiceLineId =
   | 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard' | 'celestialSoulWeaver'
   | 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis' | 'golemAwakening'
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
+  | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -464,6 +526,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  hana: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    blossomSnare: ['blossom-snare-1.mp3', 'blossom-snare-2.mp3'],
+    starfallRibbon: ['starfall-ribbon-1.mp3', 'starfall-ribbon-2.mp3'],
+    dreamstepBloom: ['dreamstep-bloom-1.mp3', 'dreamstep-bloom-2.mp3'],
+    thousandPetalEclipse: ['thousand-petal-eclipse-1.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -500,6 +570,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     shadowBlink: 'shadowBlink',
     crescentSweep: 'crescentSweep',
     hallOfMirrors: 'hallOfMirrors',
+  },
+  hana: {
+    blossomSnare: 'blossomSnare',
+    starfallRibbon: 'starfallRibbon',
+    dreamstepBloom: 'dreamstepBloom',
   },
 };
 
@@ -832,12 +907,18 @@ export class AudioManager {
         this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
       }
-      case 'hana':
-        // Crystalline sakura petal bolt chime
-        this.tone(988 * j, 0.1, 'sine', 0.028, 1480 * j);
-        this.tone(1319 * j, 0.08, 'triangle', 0.018, 1760 * j, 0.02);
-        this.noiseBurst(0.06, 4400 * j, 3.0, 0.012, 0, 2200 * j);
+      case 'hana': {
+        // Wooden staff flick + bead-tassel clink + airy petal zing + sparkle.
+        const t = HANA_SFX.petalBolt;
+        this.tone(t.flickFrom * j, t.flickDur, 'triangle', t.flickVol, t.flickTo * j);
+        this.noiseBurst(t.flickNoiseDur, t.flickNoiseFreq * j, 0.8, t.flickNoiseVol, 0, undefined, false, 'lowpass');
+        t.clinkNotes.forEach((f, idx) => {
+          this.tone(f * j, t.clinkDur, 'sine', t.clinkVol, f * 0.99 * j, idx * t.clinkStepSec);
+        });
+        this.noiseBurst(t.zingDur, t.zingFrom * j, t.zingQ, t.zingVol, 0.01, t.zingTo * j, false, 'bandpass', t.zingAttackSec);
+        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
         break;
+      }
     }
   }
 
@@ -1143,6 +1224,63 @@ export class AudioManager {
         this.noiseBurst(t.shimmerDur, t.shimmerFreq * j, 0.8, t.shimmerVol, t.shimmerDelaySec, undefined, false, 'highpass', t.shimmerAttackSec);
         break;
       }
+
+      // ── Hana (Sakura Arcanist) ──
+      case 'blossomSnare': {
+        // Staff butt-tap at 0.0s + lotus-bloom chime -> floral snare snap at hit 0.14s -> petal wraps + harp chord -> tether fade.
+        const t = HANA_SFX.blossomSnare;
+        this.tone(t.tapFrom * j, t.tapDur, 'triangle', t.tapVol, t.tapTo * j);
+        this.noiseBurst(t.tapNoiseDur, t.tapNoiseFreq * j, 0.8, t.tapNoiseVol, 0, undefined, false, 'lowpass');
+        t.bloomNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bloomDur, 'sine', t.bloomVol, f * 1.01 * j, t.bloomDelaySec + idx * t.bloomStepSec);
+        });
+        this.noiseBurst(t.snapDur, t.snapFrom * j, t.snapQ, t.snapVol, t.snapDelaySec, t.snapTo * j);
+        this.tone(t.snapToneFrom * j, t.snapToneDur, 'triangle', t.snapToneVol, t.snapToneTo * j, t.snapToneDelaySec);
+        for (let i = 0; i < t.wrapTicks; i += 1) {
+          const pan = t.wrapPans[i % t.wrapPans.length];
+          this.noiseBurst(t.wrapDur, (t.wrapFrom - i * 280) * j, t.wrapQ, t.wrapVol, t.wrapStartSec + i * t.wrapStepSec, t.wrapTo * j, false, 'bandpass', 0, pan);
+        }
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
+        });
+        this.tone(t.tetherFreq * j, t.tetherDur, 'sine', t.tetherVol, t.tetherFreq * 0.99 * j, t.tetherDelaySec);
+        this.noiseBurst(t.fadeDur, t.fadeFreq * j, 0.8, t.fadeVol, t.fadeDelaySec, undefined, false, 'highpass', t.fadeAttackSec);
+        break;
+      }
+      case 'starfallRibbon': {
+        // Crescent moon shimmer + silk swish -> ribbon slice at hit 0.12s layered with cascading star bells -> stardust trail + bead tinkle.
+        const t = HANA_SFX.starfallRibbon;
+        t.shimNotes.forEach((f, idx) => {
+          this.tone(f * j, t.shimDur, 'sine', t.shimVol, f * 1.01 * j, idx * t.shimStepSec);
+        });
+        this.noiseBurst(t.swishDur, t.swishFrom * j, t.swishQ, t.swishVol, 0, t.swishTo * j, false, 'bandpass', t.swishAttackSec);
+        this.noiseBurst(t.sliceDur, t.sliceFrom * j, t.sliceQ, t.sliceVol, t.sliceDelaySec, t.sliceTo * j);
+        this.tone(t.sliceToneFrom * j, t.sliceToneDur, 'sine', t.sliceToneVol, t.sliceToneTo * j, t.sliceToneDelaySec);
+        t.bellNotes.forEach((f, idx) => {
+          const pan = t.bellPans[idx % t.bellPans.length];
+          this.tone(f * j, t.bellDur, 'sine', t.bellVol, f * 1.01 * j, t.bellStartSec + idx * t.bellStepSec, false, pan);
+        });
+        this.noiseBurst(t.dustDur, t.dustFreq * j, 0.8, t.dustVol, t.dustDelaySec, undefined, false, 'highpass', t.dustAttackSec);
+        for (let i = 0; i < t.tinkleTicks; i += 1) {
+          this.noiseBurst(t.tinkleDur, t.tinkleFreq * j * (0.9 + Math.random() * 0.2), 3.0, t.tinkleVol, t.tinkleStartSec + i * t.tinkleStepSec, undefined, false, 'highpass');
+        }
+        break;
+      }
+      case 'dreamstepBloom': {
+        // Instant wind-chime blink + cloth flutter -> plush petal burst at hit 0.08s + lunar bell ping -> dreamy echo tail.
+        const t = HANA_SFX.dreamstepBloom;
+        this.tone(t.blinkFrom * j, t.blinkDur, 'sine', t.blinkVol, t.blinkFrom * 1.01 * j);
+        this.noiseBurst(t.blinkNoiseDur, t.blinkNoiseFreq * j, 0.8, t.blinkNoiseVol, 0, undefined, false, 'highpass');
+        this.noiseBurst(t.flutterDur, t.flutterFrom * j, t.flutterQ, t.flutterVol, 0, t.flutterTo * j, false, 'bandpass', t.flutterAttackSec);
+        this.noiseBurst(t.burstDur, t.burstFrom * j, t.burstQ, t.burstVol, t.burstDelaySec, t.burstTo * j);
+        this.tone(t.pingFrom * j, t.pingDur, 'sine', t.pingVol, t.pingTo * j, t.pingDelaySec);
+        for (let i = 0; i < t.petalTicks; i += 1) {
+          const pan = t.petalPans[i % t.petalPans.length];
+          this.noiseBurst(t.petalDur, t.petalFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.petalVol, t.petalStartSec + i * t.petalStepSec, undefined, false, 'bandpass', 0, pan);
+        }
+        this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -1290,14 +1428,36 @@ export class AudioManager {
         if (includeVoice) this.playVoice('phantomEclipse', t.voiceDelaySec, 'vexa');
         break;
       }
-      case 'hana':
-        // Thousand-Petal Eclipse: shimmering sakura harp arpeggio + warm bell swell
-        [523, 659, 784, 1047, 1319].forEach((f, idx) => {
-          this.tone(f * j, 0.44, 'sine', 0.034, f * 1.12 * j, idx * 0.065);
+      case 'hana': {
+        // Thousand-Petal Eclipse: lunar-bell toll + lotus swell -> sakura cyclone
+        // peak inside the 0.2-1.05s active window (harp arpeggio + heal lantern
+        // chime + sub bloom) -> night-breeze + temple-chime tail past 1.05s.
+        const t = HANA_SFX.thousandPetal;
+        this.tone(t.bellFrom * j, t.bellDur, 'sine', t.bellVol, t.bellFrom * 0.995 * j);
+        this.tone(t.bell2From * j, t.bell2Dur, 'sine', t.bell2Vol, t.bell2From * 0.995 * j, t.bell2DelaySec);
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+        t.arpNotes.forEach((f, idx) => {
+          this.tone(f * j, t.arpDur, 'triangle', t.arpVol, f * 1.01 * j, t.arpDelaySec + idx * t.arpStepSec);
         });
-        this.tone(262 * j, 0.7, 'triangle', 0.04, 196 * j, 0.05);
-        this.noiseBurst(0.42, 4600 * j, 2.4, 0.022, 0.08, 1800 * j);
+        t.healNotes.forEach((f, idx) => {
+          this.tone(f * j, t.healDur, 'sine', t.healVol, f * 1.005 * j, t.healDelaySec + idx * t.healStepSec);
+        });
+        for (let i = 0; i < t.stormTicks; i += 1) {
+          const pan = t.stormPans[i % t.stormPans.length];
+          this.noiseBurst(t.stormDur, (t.stormFrom - i * 220) * j, t.stormQ, t.stormVol, t.stormStartSec + i * t.stormStepSec, t.stormTo * j, false, 'bandpass', 0, pan);
+        }
+        this.noiseBurst(t.breezeDur, t.breezeFrom * j, t.breezeQ, t.breezeVol, t.breezeDelaySec, t.breezeTo * j, false, 'bandpass', t.breezeAttackSec);
+        t.templeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.templeDur, 'sine', t.templeVol, f * 1.01 * j, t.templeStartSec + idx * t.templeStepSec);
+        });
+        for (let i = 0; i < t.driftTicks; i += 1) {
+          this.noiseBurst(t.driftDur, t.driftFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.driftVol, t.driftStartSec + i * t.driftStepSec, undefined, false, 'highpass');
+        }
+        if (includeVoice) this.playVoice('thousandPetalEclipse', t.voiceDelaySec, 'hana');
         break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -1351,7 +1511,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening / Phantom Eclipse): route through a light
+    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening / Phantom Eclipse / Thousand-Petal Eclipse): route through a light
     // hall reverb (wet mix per spec) so the ult name rings over the impact;
     // gains replace el.volume there.
     const playWithReverb = (): boolean => {
@@ -1384,7 +1544,7 @@ export class AudioManager {
       }
     };
     const play = () => {
-      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse') && playWithReverb()) return;
+      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse') && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);

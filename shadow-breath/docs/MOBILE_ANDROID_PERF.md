@@ -711,3 +711,27 @@ and wired through the shared hero-aware runtime gates; `idle-2`
 (5.83s) was then recorded with `voice-19`, completing Vexa's **21/21**
 voice set (336,753 B) — six heroes now voiced on the shared
 multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo/Vexa 21/21).
+
+**Hana SFX v1 (layered spec).** The user's Hana sheet (already locked
+to canon names/timings — verified against `config.ts`) was implemented
+as `HANA_SFX` in `audio.ts`; her skill cases didn't exist in
+`playSkill` before (silent), so they were added: staff flick + bead
+clink + petal zing basic (~0.45s); staff butt-tap at 0.0s → bloom
+chime → floral snare snap locked to the 0.14s hit frame + petal wraps
++ harp chord → tether fade (~1.05s); moon shimmer → ribbon slice at
+0.12s layered with cascading glassy star bells (4–9 kHz) → stardust +
+bead tinkle (~1.15s); instant chime blink → plush petal burst at the
+0.08s hit frame + lunar ping → dreamy echo tail (~0.85s); ult lunar
+bell + lotus swell → sakura cyclone peak locked inside the 0.2–1.05s
+active window (harp arpeggio + heal-lantern chime + sub bloom, voice
+at 0.2s through the shared ult reverb) → night-breeze/temple-chime
+tail (~2.0s). The voice system gained `hana` as a seventh hero (files
+pending voice selection). After many skipped pairs (user direction
+refined to younger/thinner/playful/anime), the user selected
+`voice-30` (young high-pitch anime-style Japanese character voice);
+core batch wired (10 files, 707,572 B, `hana1` tokens) — note this
+model speaks extremely slowly (skill lines 6–18s by waveform analysis,
+67–85% voiced), shipped as-picked pending the user's in-game verdict;
+the core was re-recorded in English mode (`language='en'`, tokens
+`hana2`) restoring normal pace (skills 2.5–3.1s; one drawn outlier
+re-take queued); reactive/idle follow.

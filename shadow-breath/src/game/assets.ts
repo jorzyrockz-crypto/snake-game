@@ -182,6 +182,16 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/vexa/shadow-blink-2.mp3': 'vexa1',
   'voice/vexa/victory-1.mp3': 'vexa1',
   'voice/vexa/victory-2.mp3': 'vexa1',
+  'voice/hana/battle-start-1.mp3': 'hana2',
+  'voice/hana/blossom-snare-1.mp3': 'hana2',
+  'voice/hana/blossom-snare-2.mp3': 'hana2',
+  'voice/hana/dreamstep-bloom-1.mp3': 'hana2',
+  'voice/hana/dreamstep-bloom-2.mp3': 'hana2',
+  'voice/hana/select-1.mp3': 'hana2',
+  'voice/hana/select-2.mp3': 'hana2',
+  'voice/hana/starfall-ribbon-1.mp3': 'hana2',
+  'voice/hana/starfall-ribbon-2.mp3': 'hana2',
+  'voice/hana/thousand-petal-eclipse-1.mp3': 'hana2',
 };
 
 export function assetUrl(file: string): string {
