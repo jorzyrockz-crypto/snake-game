@@ -5,7 +5,7 @@ trigger, delivery style, file specs, and playback/tuning rules.
 
 - **Hero:** Yuki — Frostblade (age 25).
 - **Files:** 19 MP3s in `public/resources/voice/yuki/` (copied to
-  `dist/resources/voice/yuki/` on build), ~223 KB total, precached by the
+  `dist/resources/voice/yuki/` on build), ~224 KB total, precached by the
   service-worker manifest (`sw-manifest.json`).
 - **Playback:** `AudioManager.playVoice(line, delaySec)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
@@ -44,7 +44,7 @@ Durations are full file lengths (generated files include head/tail silence).
 | 8 | `tempest-1.mp3` | Blizzard Tempest cast | "Blizzard Tempest — bury them all!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.84 s | 15,501 B |
-| 11 | `hurt-1.mp3` | Player hurt | "Tch..." | Pure interjection (sharp, clipped) | 1.03 s | 4,269 B |
+| 11 | `hurt-1.mp3` | Player hurt | "Ugh!" | Pure interjection (sharp, clipped) | 1.25 s | 5,133 B |
 | 12 | `hurt-2.mp3` | Player hurt | "Gah!" | Pure interjection (sharp, clipped) | 1.13 s | 4,653 B |
 | 13 | `hurt-3.mp3` | Player hurt | "Hngh..." | Pure interjection (sharp, clipped) | 1.44 s | 5,901 B |
 | 14 | `death-1.mp3` | Death (defeat by damage) | "The cold... takes me..." | Quiet, fading | 2.81 s | 11,373 B |
@@ -118,8 +118,8 @@ clipped exhalation, never a scream or a yelp.
 Death lines are the inverse of the fierce skill lines: quiet, breathy, and
 fading, each ending with a slight downward fall as if the words cost effort.
 
-11. **"Tch..."** — a quick, dismissive click of annoyance; she refuses to
-    show pain.
+11. **"Ugh!"** — a short voiced grunt of pain/annoyance, clipped short.
+    (Replaced a "Tch..." take that came out as just a click sound.)
 12. **"Gah!"** — a sharp pained grunt on the hit (hard *g* attack, tight
     push, no screech), over instantly. (Replaced an "Ah!" take that read
     as pleasure rather than pain.)
