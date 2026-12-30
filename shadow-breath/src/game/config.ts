@@ -1723,10 +1723,14 @@ export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
   width: 1344, height: 756, columns: 4, rows: 4, cellSize: 336,
 };
 
+// Jorux's cast-pose sheet (full-body poses, drawn in place of the base
+// attack/special rows while a skill casts): rows are sigilSpread /
+// rubyLance / crimsonSwap / ultimate, 4 cast frames each, baseline y=491
+// in 512px cells — same convention as the hero + state sheets.
 export const JORUX_SKILLS_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxSkills',
   file: 'jorux_skills.webp',
-  width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
 export const HANA_BOLT_VFX_FRAMES: Record<HanaBoltVfxKind, VfxWindow> = {

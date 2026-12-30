@@ -1,7 +1,7 @@
 {
-  "version": "44dce1556f23",
+  "version": "4d0bd3e3e3e4",
   "totalFiles": 600,
-  "totalBytes": 230101693,
+  "totalBytes": 230948931,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -145,8 +145,8 @@
     "./resources/jorux-bust.webp": "4abe8be8d705",
     "./resources/jorux-states-mobile.webp": "2896f7961965",
     "./resources/jorux-states.webp": "2896f7961965",
-    "./resources/jorux_skills-mobile.webp": "327de85abeab",
-    "./resources/jorux_skills.webp": "62b4c0bd1ab4",
+    "./resources/jorux_skills-mobile.webp": "5780c8f8df1f",
+    "./resources/jorux_skills.webp": "5780c8f8df1f",
     "./resources/jorux_spritesheet-mobile.webp": "58d37b95ca2c",
     "./resources/jorux_spritesheet.webp": "58d37b95ca2c",
     "./resources/jorux_vfx-mobile.webp": "12ceb71e72eb",

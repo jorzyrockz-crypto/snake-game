@@ -48,6 +48,7 @@ import {
   VEXA_BOLT_ATLAS,
   LUMI_ARROW_VFX_ATLAS,
   HANA_BOLT_VFX_ATLAS,
+  JORUX_SKILLS_ATLAS,
   FAERIE_WARD,
   isGrimmVfxKind,
   pebbleVfxFor,
@@ -1649,6 +1650,14 @@ export function pickHeroState(
   return null;
 }
 
+/** Jorux skill-pose sheet rows by cast kind (see JORUX_SKILLS_ATLAS). */
+const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
+  sigilSpread: 0,
+  rubyLance: 1,
+  crimsonSwap: 2,
+  ultimate: 3,
+};
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -1973,6 +1982,17 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     requestAtlasArt(assets, `${character.asset}-full`);
   }
   const image = heroFullImage ?? usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  // Jorux casts his skills out of the dedicated skill-pose sheet (same cell
+  // size, baseline and progress→frame mapping as the base attack rows).
+  // Basic light/heavy keep the main sheet; until the pose sheet lands, a
+  // cast falls through to the main attack/special rows below.
+  const joruxCastRow = state.char === 'jorux' && player.attack
+    ? JORUX_SKILL_CAST_ROWS[player.attack.kind]
+    : undefined;
+  const joruxCastImage = joruxCastRow !== undefined
+    ? usableImage(assets.get(JORUX_SKILLS_ATLAS.asset), JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height)
+    : undefined;
+  if (joruxCastRow !== undefined && !joruxCastImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
   if (statePick && stateImage && stateMeta) {
     // Reaction pose from the second sheet: same transform, scale and anchor as
     // the base atlas (both are 512px cells normalized to one ground baseline).
@@ -2002,6 +2022,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       stateMeta.rowMap[statePick.slot] * stateCell,
       stateCell,
       stateCell,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (joruxCastImage && joruxCastRow !== undefined) {
+    // Skill cast pose from Jorux's pose sheet: identical transform, scale
+    // and ground anchor as the base atlas branch below.
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(player.facing, 1);
+    if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = heroSmoothing;
+    const castCell = cellOf(joruxCastImage, JORUX_SKILLS_ATLAS.columns);
+    ctx.drawImage(
+      joruxCastImage,
+      frame * castCell,
+      joruxCastRow * castCell,
+      castCell,
+      castCell,
       -size / 2,
       -size,
       size,

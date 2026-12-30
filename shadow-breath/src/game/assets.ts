@@ -43,6 +43,8 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'jorux_spritesheet-mobile.webp': 'sheet12v5',
   'jorux-states.webp': 'sheet12v5',
   'jorux-states-mobile.webp': 'sheet12v5',
+  'jorux_skills.webp': 'skillpose1',
+  'jorux_skills-mobile.webp': 'skillpose1',
   'sfx/ui/level-up.mp3': 'lvl2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
   'boss-3-dragon-oni-death.webp': 'kneel1',
