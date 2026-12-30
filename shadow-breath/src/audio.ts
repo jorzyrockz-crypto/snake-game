@@ -576,6 +576,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
 /** Back-compat alias for Yuki's set. */
 export const YUKI_VOICE_FILES = HERO_VOICE_FILES.yuki;
 
+/** Announcer callouts for the fight/victory/defeat moments (voice/announcer/). */
+export const ANNOUNCER_VOICE_FILES = {
+  fight: ['fight-1.mp3', 'fight-2.mp3'],
+  victory: ['victory-1.mp3', 'victory-2.mp3'],
+  defeat: ['defeat-1.mp3', 'defeat-2.mp3'],
+} as const;
+export type AnnouncerLineId = keyof typeof ANNOUNCER_VOICE_FILES;
+
 /** Skill cast → voice line, per hero (heroes without a set stay silent). */
 export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId, VoiceLineId>>>> = {
   yuki: {
@@ -1609,6 +1617,44 @@ export class AudioManager {
 
   preloadYukiVoice(): void {
     this.preloadHeroVoice('yuki');
+  }
+
+  /** Announcer callout (random take; Voice Lines slider aware, no cooldown gate). */
+  playAnnouncer(line: AnnouncerLineId, delaySec = 0): void {
+    const voiceScale = effectiveVoiceMultiplier(this.settings);
+    if (voiceScale <= 0.0005) return;
+    const files = ANNOUNCER_VOICE_FILES[line];
+    const src = files[Math.floor(Math.random() * files.length)];
+    const key = `voice/announcer/${src}`;
+    let el = this.voiceCache.get(key);
+    if (!el) {
+      el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      this.voiceCache.set(key, el);
+    }
+    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.volume * voiceScale));
+    const play = () => {
+      try {
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+      } catch {
+        // Announcer voice is optional; gameplay continues silently.
+      }
+    };
+    if (delaySec > 0) window.setTimeout(play, delaySec * 1000);
+    else play();
+  }
+
+  /** Fetch the announcer callouts once so the fight shout never lags. */
+  preloadAnnouncerVoice(): void {
+    Object.values(ANNOUNCER_VOICE_FILES).flat().forEach((src) => {
+      const key = `voice/announcer/${src}`;
+      if (!this.voiceCache.has(key)) {
+        const el = new Audio(assetUrl(key));
+        el.preload = 'auto';
+        this.voiceCache.set(key, el);
+      }
+    });
   }
 
   /** Short decaying-noise impulse for the Nova line's hall reverb. */

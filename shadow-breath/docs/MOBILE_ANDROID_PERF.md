@@ -565,9 +565,19 @@ arp → chord bloom + highpass sparkle; the results-screen star fly/stamp/
 chord sequence still follows on its own cues), and `playDefeatSting` on
 every run loss (sub drop → descending notes [392/311/262/196] → lowpass
 wash → 65 Hz toll). Defeat now sounds even for lantern-escort failure,
-where previously only damage deaths got the hero death line. Hero
-battle-start/victory/death voice slots and timings unchanged in this
-phase; an announcer voice for the three moments follows.
+where previously only damage deaths got the hero death line. Hero battle-start/victory/death lines kept their slots; the announcer
+phase below staggers them behind the callouts.
+
+**Announcer voice (phase 2).** `voice-39` (user-selected, battle 39)
+recorded "Fight!" / "Victory!" / "Defeat." ×2 takes each
+(`voice/announcer/<moment>-[12].mp3`, tokens `ann1`, 49,635 B;
+durations fight 0.86s/0.99s, victory 1.25s/1.12s, defeat
+0.91s/1.04s), played via `playAnnouncer` (random take, Voice Lines
+slider aware, preloaded at battle enter). Sequencing: FIGHT announcer
+at +0.15s with the hero battle-start line staggered to 1.0s; VICTORY
+announcer at +0.1s, hero victory line at 1.2s; DEFEAT announcer at
++0.1s on every loss, hero death line (damage deaths only) at 1.1s.
+The event stings sit underneath each callout.
 
 **Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
 Hunter) voice direction guide; skill names were mapped to the game's actual

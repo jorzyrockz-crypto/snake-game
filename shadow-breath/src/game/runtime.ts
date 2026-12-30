@@ -958,11 +958,13 @@ export class GameRuntime {
       // gets the victory line as results arrive.
       if (this.state.victory) {
         this.audio.playVictorySting();
-        if (tickVoiceHero) this.audio.playVoice('victory', 0.5, tickVoiceHero);
+        this.audio.playAnnouncer('victory', 0.1);
+        if (tickVoiceHero) this.audio.playVoice('victory', 1.2, tickVoiceHero);
       } else {
         this.audio.playDefeatSting();
+        this.audio.playAnnouncer('defeat', 0.1);
         if (tickVoiceHero && this.state.player.hp <= 0) {
-          this.audio.playVoice('death', 0.4, tickVoiceHero);
+          this.audio.playVoice('death', 1.1, tickVoiceHero);
         }
       }
       this.callbacks.onResult(resultForState(this.state));
