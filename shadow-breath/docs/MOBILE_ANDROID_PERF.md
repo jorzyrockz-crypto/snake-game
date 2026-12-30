@@ -668,12 +668,16 @@ completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
 (19/19) and Ren (21/21) on the shared multi-hero voice system.
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
-low, so a global `SKILL_SFX_GAIN = 1.6` now multiplies every layer
+low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the
 hero-select cast previews) inside `tone()`/`noiseBurst()`. Basic
 attacks, UI clicks and voice lines are unaffected. Per-recipe volumes
 in `YUKI_SFX`/`REN_SFX`/`ZEKO_SFX` remain the fine-tuning surface;
-the constant is the single global level knob.
+the constant is the single global level knob. Bombastic pass: at the
+user's request ("boombastic skill sounds, it too low") the constant was
+raised 1.6 → 2.5 (≈+56% skill/ult level across all seven heroes,
+including hero-select cast previews); basics, UI, and voice lines are
+unaffected. Trim the constant if peaks clip on small speakers.
 
 **Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
 as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills

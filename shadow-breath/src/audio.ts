@@ -627,8 +627,12 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
 /** Back-compat alias. */
 export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
 
-/** Global loudness multiplier for hero skill/ult SFX (all heroes; basics, UI and voice lines unaffected). */
-export const SKILL_SFX_GAIN = 1.6;
+/**
+ * Global loudness multiplier for hero skill/ult SFX (all heroes; basics,
+ * UI and voice lines unaffected). Bombastic pass: raised 1.6 → 2.5 after
+ * user feedback that skills still read low.
+ */
+export const SKILL_SFX_GAIN = 2.5;
 
 export class AudioManager {
   private context: AudioContext | null = null;
