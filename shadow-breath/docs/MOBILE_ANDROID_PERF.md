@@ -409,3 +409,13 @@ rAF-throttled. The non-passive listener itself stays (it powers the
 edge-back and pull-to-refresh guards); making it passive + CSS-only
 overscroll would be a bigger behavior change, held in reserve if this
 still feels heavy on device.
+
+**Title buttons above the description (short landscape).** In device shots
+the one-row actions sat below the description, pinning the text block
+against the bottom row. In the ready state the row now moves above the
+description (buttons just under the subtitle, description last in the
+column, via flex `order` — the loading panel and portrait/desktop layouts
+are untouched), and the short-landscape size caps that were compensating
+for the old stacking are lifted a notch (title `11vh`/54px, description
+12.5px; ≤420px: `10.5vh`/46px, 11.5px) so the title and description can
+grow naturally now that they are no longer sandwiched around the row.
