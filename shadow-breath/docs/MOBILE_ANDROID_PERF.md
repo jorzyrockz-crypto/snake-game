@@ -481,3 +481,14 @@ select (×2), battle start, each skill cast (×2 variants), and the Nova
 line synced to the boom — played through a dedicated channel with a 1.5s
 global cooldown, random variants, lazy preload on first use, and the
 master mute / SFX switch respected. Basic attacks stay unvoiced.
+
+Device feedback after the first pass: the skill SFX sat too quiet under
+voice/music on phone speakers, and the calm cast deliveries read flat.
+Skill-layer volumes in `YUKI_SFX` roughly doubled (slash ping 0.02→0.05,
+spire rumble 0.05→0.11, Tempest storm bed 0.05→0.11, Nova sub 0.075→0.14),
+skill voice lines got their own lower channel (`voice.skillVolume` 0.38 vs
+0.7 for select/battle-start), and the seven cast lines were re-recorded
+with fierce delivery ("Frost Crescent — tear through them!", "Glacial
+Spire — rise and impale them!", "Freeze to death! Glacial Nova!"). Select
+and battle-start lines keep the calm identity delivery. All still retunable
+from the one spec block.

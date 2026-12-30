@@ -30,55 +30,56 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
  * Every Yuki combat sound + voice behaviour is built from these numbers.
  * To retune her kit, edit values HERE only — recipes below read from this
  * spec. Frequencies are Hz, durations are seconds, volumes are pre-master
- * gain (0.01–0.09 is the usable range; the settings SFX volume scales all).
+ * gain (0.01–0.15 is the usable range; the settings SFX volume scales all).
  * `stormDurationSec` must stay matched to the Blizzard Tempest skill
  * duration (3s) in config.ts.
  */
 export const YUKI_SFX = {
   slash: {
-    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.8, noiseDur: 0.09, noiseVol: 0.028,
-    pingFrom: 1180, pingTo: 1760, pingDur: 0.09, pingVol: 0.02,
-    bodyFrom: 320, bodyTo: 580, bodyDur: 0.08, bodyVol: 0.026,
+    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.8, noiseDur: 0.09, noiseVol: 0.07,
+    pingFrom: 1180, pingTo: 1760, pingDur: 0.09, pingVol: 0.05,
+    bodyFrom: 320, bodyTo: 580, bodyDur: 0.08, bodyVol: 0.062,
     comboPitchStep: 1.059463, // × per combo step (+1 semitone): steps 1→2→3 climb
     comboSteps: 3,
   },
   crescent: {
-    launchNoiseFrom: 3400, launchNoiseTo: 1200, launchNoiseQ: 1.6, launchNoiseDur: 0.22, launchNoiseVol: 0.032,
-    glissFrom: 980, glissTo: 1820, glissDur: 0.24, glissVol: 0.032,
-    echoFrom: 1480, echoTo: 2220, echoDelaySec: 0.04, echoDur: 0.26, echoVol: 0.022,
-    travelFreq: 2600, travelEndFreq: 3100, travelDelaySec: 0.06, travelDur: 0.38, travelVol: 0.009,
-    crackTicks: 3, crackFreq: 6200, crackQ: 3.2, crackDur: 0.05, crackVol: 0.013,
+    launchNoiseFrom: 3400, launchNoiseTo: 1200, launchNoiseQ: 1.6, launchNoiseDur: 0.22, launchNoiseVol: 0.08,
+    glissFrom: 980, glissTo: 1820, glissDur: 0.24, glissVol: 0.08,
+    echoFrom: 1480, echoTo: 2220, echoDelaySec: 0.04, echoDur: 0.26, echoVol: 0.055,
+    travelFreq: 2600, travelEndFreq: 3100, travelDelaySec: 0.06, travelDur: 0.38, travelVol: 0.02,
+    crackTicks: 3, crackFreq: 6200, crackQ: 3.2, crackDur: 0.05, crackVol: 0.03,
     crackDelaySec: 0.14, crackStepSec: 0.09,
   },
   spire: {
     eruptions: 5, eruptionGapSec: 0.065, // one rumble+crack+ping per ice spire
-    rumbleFrom: 120, rumbleTo: 48, rumbleDur: 0.2, rumbleVol: 0.05,
-    crackFrom: 4200, crackTo: 6200, crackQ: 2.6, crackDur: 0.18, crackVol: 0.028, crackDelaySec: 0.02,
-    shimmerNotes: [660, 990, 1320, 1760, 2349], shimmerDur: 0.24, shimmerVol: 0.02, shimmerDelaySec: 0.04,
-    lingerFrom: 2600, lingerTo: 900, lingerQ: 1.2, lingerDelaySec: 0.05, lingerDur: 0.55, lingerVol: 0.011,
+    rumbleFrom: 120, rumbleTo: 48, rumbleDur: 0.2, rumbleVol: 0.11,
+    crackFrom: 4200, crackTo: 6200, crackQ: 2.6, crackDur: 0.18, crackVol: 0.07, crackDelaySec: 0.02,
+    shimmerNotes: [660, 990, 1320, 1760, 2349], shimmerDur: 0.24, shimmerVol: 0.05, shimmerDelaySec: 0.04,
+    lingerFrom: 2600, lingerTo: 900, lingerQ: 1.2, lingerDelaySec: 0.05, lingerDur: 0.55, lingerVol: 0.025,
   },
   tempest: {
-    gustFrom: 1900, gustTo: 3800, gustQ: 1.1, gustDur: 0.5, gustVol: 0.036,
-    gust2From: 4600, gust2To: 2600, gust2DelaySec: 0.08, gust2Dur: 0.42, gust2Vol: 0.02,
-    crystalNotes: [1046, 1318, 1568, 2093], crystalDur: 0.22, crystalVol: 0.017, crystalStepSec: 0.065,
-    debrisTicks: 5, debrisFreq: 5000, debrisDur: 0.04, debrisVol: 0.009, debrisStartSec: 0.3, debrisStepSec: 0.5,
+    gustFrom: 1900, gustTo: 3800, gustQ: 1.1, gustDur: 0.5, gustVol: 0.09,
+    gust2From: 4600, gust2To: 2600, gust2DelaySec: 0.08, gust2Dur: 0.42, gust2Vol: 0.05,
+    crystalNotes: [1046, 1318, 1568, 2093], crystalDur: 0.22, crystalVol: 0.04, crystalStepSec: 0.065,
+    debrisTicks: 5, debrisFreq: 5000, debrisDur: 0.04, debrisVol: 0.02, debrisStartSec: 0.3, debrisStepSec: 0.5,
     stormDurationSec: 3.0, stormFadeSec: 0.35, // sustained storm bed (matches skill duration)
-    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.8, stormVol: 0.05,
+    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.8, stormVol: 0.11,
   },
   nova: {
-    riserFrom: 300, riserTo: 1800, riserDur: 0.45, riserVol: 0.028,
-    riserEchoFrom: 600, riserEchoTo: 2400, riserEchoVol: 0.012,
-    subFrom: 92, subTo: 34, subDur: 0.6, subVol: 0.075, subDelaySec: 0.45,
-    boomFrom: 3200, boomTo: 6400, boomQ: 1.5, boomDur: 0.6, boomVol: 0.045, boomDelaySec: 0.49,
-    shatterNotes: [1046, 1318, 1568, 2093, 2637], shatterDur: 0.42, shatterVol: 0.024,
+    riserFrom: 300, riserTo: 1800, riserDur: 0.45, riserVol: 0.07,
+    riserEchoFrom: 600, riserEchoTo: 2400, riserEchoVol: 0.03,
+    subFrom: 92, subTo: 34, subDur: 0.6, subVol: 0.14, subDelaySec: 0.45,
+    boomFrom: 3200, boomTo: 6400, boomQ: 1.5, boomDur: 0.6, boomVol: 0.1, boomDelaySec: 0.49,
+    shatterNotes: [1046, 1318, 1568, 2093, 2637], shatterDur: 0.42, shatterVol: 0.055,
     shatterStartSec: 0.53, shatterStepSec: 0.045,
-    voiceDelaySec: 0.45, // the "Glacial Nova!" line lands on the boom
+    voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
   },
   shadowArtReady: {
-    notes: [1568, 2093], noteDur: 0.2, noteVol: 0.02, noteGapSec: 0.07,
+    notes: [1568, 2093], noteDur: 0.2, noteVol: 0.045, noteGapSec: 0.07,
   },
   voice: {
-    volume: 0.9, // HTMLAudio element volume (0..1); muting follows the SFX switch
+    volume: 0.7, // select / battle-start lines (HTMLAudio volume 0..1)
+    skillVolume: 0.38, // skill-cast lines sit UNDER the skill SFX on purpose
     cooldownMs: 1500, // minimum gap between any two voice lines
   },
 };
@@ -643,7 +644,9 @@ export class AudioManager {
       el.preload = 'auto';
       this.voiceCache.set(key, el);
     }
-    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.volume));
+    const isSkillLine = line !== 'select' && line !== 'battleStart';
+    const targetVolume = isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume;
+    el.volume = Math.max(0, Math.min(1, targetVolume));
     const play = () => {
       try {
         el.currentTime = 0;
