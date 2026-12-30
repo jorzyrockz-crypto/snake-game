@@ -739,6 +739,10 @@ export interface GameState {
   /** Kurokage Phase-3 blink-step afterimages (optional on older/test states). */
   blinkGhosts?: BlinkGhost[];
   particles: Particle[];
+  /** Visual-only particle spawn scale set by the runtime under emergency
+   *  degrade (level ≥4 mobile). Undefined = 1 (full). burst() honours it;
+   *  gameplay is unaffected — particles are pure decoration. */
+  fxParticleScale?: number;
   texts: FloatText[];
   spawnIn: number;
   nextEnemyId: number;

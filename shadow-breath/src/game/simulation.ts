@@ -777,7 +777,11 @@ function countFramesDue(frames: readonly number[], local: number, dt: number, fp
 }
 
 export function burst(state: GameState, x: number, y: number, color: string, count = 8, power = 90): void {
-  for (let i = 0; i < count; i += 1) {
+  // Emergency-degrade spawn scaling (runtime-set, mobile level ≥4): fewer
+  // decorative particles to simulate, allocate and rasterize. Visual only.
+  const fxScale = state.fxParticleScale ?? 1;
+  const scaledCount = fxScale >= 1 ? count : Math.max(1, Math.round(count * fxScale));
+  for (let i = 0; i < scaledCount; i += 1) {
     if (state.particles.length >= MAX_PARTICLES) break;
     const angle = Math.random() * Math.PI * 2;
     const speed = randomBetween(power * 0.3, power);

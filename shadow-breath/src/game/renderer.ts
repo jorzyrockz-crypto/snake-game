@@ -915,7 +915,7 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.scale(1, STORM_SPLASH_SQUASH);
   ctx.globalAlpha = fade * 0.9;
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
   ctx.drawImage(
     image,
     (frame % atlas.columns) * cellOf(image, atlas.columns),
@@ -1150,7 +1150,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.scale(effect.facing, 1);
     ctx.globalAlpha = fade * opacity;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
     // Stormbell Spin draws its own lane-bound storm in drawPlayer. The authored
     // 280px disc reads as a floor-wide circle covering all three lanes while the
     // skill only reaches 165px, so the art promised hits the rule didn't give.
@@ -1915,7 +1915,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Hurt flashes; a corpse must not.
     if (!state.over && player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
     // Derive cell size from the actual image dimensions: on mobile the atlas
     // is registered at half dimensions (1024² vs 2048²), so the hardcoded
     // cellSize (512) would grab a 512×512 region = 2×2 cells = all 4 frames
@@ -1944,7 +1944,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     }
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
     ctx.drawImage(
       image,
       frame * cellOf(image, atlas.columns),
@@ -2215,7 +2215,7 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.shadowColor = decoy.empowered ? '#e9d5ff' : '#a855f7';
       ctx.shadowBlur = decoy.empowered ? 26 : 18;
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
       ctx.drawImage(
         image,
         frame * cellOf(image, atlas.columns),
@@ -2385,13 +2385,15 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       // Homing wisps hang mid-air, swelling, before they curve after the hunter.
       const wy = y - 52;
       const swell = 0.65 + Math.min(1, hazard.time / Math.max(0.01, hazard.delay)) * 0.5;
-      const grad = cachedGradient(ctx, 'hazard-soul-wisp-telegraph', () => {
-        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, hazard.radius);
-        g.addColorStop(0, 'rgba(255,255,255,.95)');
-        g.addColorStop(0.5, 'rgba(103,232,249,.8)');
-        g.addColorStop(1, 'rgba(103,232,249,0)');
-        return g;
-      });
+      const grad: CanvasGradient | string = richEffectsEnabled
+        ? cachedGradient(ctx, 'hazard-soul-wisp-telegraph', () => {
+            const g = ctx.createRadialGradient(0, 0, 1, 0, 0, hazard.radius);
+            g.addColorStop(0, 'rgba(255,255,255,.95)');
+            g.addColorStop(0.5, 'rgba(103,232,249,.8)');
+            g.addColorStop(1, 'rgba(103,232,249,0)');
+            return g;
+          })
+        : 'rgba(103,232,249,.55)';
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(hazard.x, wy, hazard.radius * swell, 0, Math.PI * 2); ctx.fill();
       return;
@@ -2597,14 +2599,16 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     }
   } else if (hazard.kind === 'foxFirePillar') {
     const height = 185 * (1 - progress * 0.2);
-    const flame = cachedGradient(ctx, 'hazard-fox-fire', () => {
-      const g = ctx.createLinearGradient(0, 0, 0, -185);
-      g.addColorStop(0, 'rgba(240,249,255,.95)');
-      g.addColorStop(0.35, 'rgba(103,232,249,.92)');
-      g.addColorStop(0.75, 'rgba(139,92,246,.75)');
-      g.addColorStop(1, 'rgba(139,92,246,0)');
-      return g;
-    });
+    const flame: CanvasGradient | string = richEffectsEnabled
+      ? cachedGradient(ctx, 'hazard-fox-fire', () => {
+          const g = ctx.createLinearGradient(0, 0, 0, -185);
+          g.addColorStop(0, 'rgba(240,249,255,.95)');
+          g.addColorStop(0.35, 'rgba(103,232,249,.92)');
+          g.addColorStop(0.75, 'rgba(139,92,246,.75)');
+          g.addColorStop(1, 'rgba(139,92,246,0)');
+          return g;
+        })
+      : 'rgba(56,189,248,.82)';
     ctx.globalAlpha = 1 - progress * 0.45;
     ctx.fillStyle = flame;
     if (richEffectsEnabled) {
@@ -2632,13 +2636,15 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
       ctx.shadowColor = '#38bdf8';
       ctx.shadowBlur = 12;
     }
-    const grad = cachedGradient(ctx, 'hazard-phantom-thrust', () => {
-      const g = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
-      g.addColorStop(0, 'rgba(125,211,252,0)');
-      g.addColorStop(0.45, 'rgba(125,211,252,.75)');
-      g.addColorStop(1, 'rgba(240,249,255,.95)');
-      return g;
-    });
+    const grad: CanvasGradient | string = richEffectsEnabled
+      ? cachedGradient(ctx, 'hazard-phantom-thrust', () => {
+          const g = ctx.createLinearGradient(-hazard.radius, 0, hazard.radius * 1.3, 0);
+          g.addColorStop(0, 'rgba(125,211,252,0)');
+          g.addColorStop(0.45, 'rgba(125,211,252,.75)');
+          g.addColorStop(1, 'rgba(240,249,255,.95)');
+          return g;
+        })
+      : 'rgba(125,211,252,.8)';
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(-hazard.radius * 1.05, 0);
@@ -2665,14 +2671,16 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
     const flicker = 1 + Math.sin(hazard.time * 16 + hazard.x) * 0.12;
     ctx.translate(hazard.x, y - 52);
     ctx.scale(flicker, flicker);
-    const halo = cachedGradient(ctx, 'hazard-soul-wisp', () => {
-      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.15);
-      g.addColorStop(0, 'rgba(255,255,255,.98)');
-      g.addColorStop(0.35, 'rgba(186,230,253,.9)');
-      g.addColorStop(0.7, 'rgba(56,189,248,.55)');
-      g.addColorStop(1, 'rgba(56,189,248,0)');
-      return g;
-    });
+    const halo: CanvasGradient | string = richEffectsEnabled
+      ? cachedGradient(ctx, 'hazard-soul-wisp', () => {
+          const g = ctx.createRadialGradient(0, 0, 2, 0, 0, hazard.radius * 1.15);
+          g.addColorStop(0, 'rgba(255,255,255,.98)');
+          g.addColorStop(0.35, 'rgba(186,230,253,.9)');
+          g.addColorStop(0.7, 'rgba(56,189,248,.55)');
+          g.addColorStop(1, 'rgba(56,189,248,0)');
+          return g;
+        })
+      : 'rgba(125,211,252,.75)';
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(0, 0, hazard.radius * 1.15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(125,211,252,.85)';
@@ -3872,13 +3880,20 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       ? Math.floor(clamp(attack.time / Math.max(attack.windup, 0.001), 0, 0.999) * 3)
       : 3 + Math.floor(clamp(active / Math.max(attack.duration - attack.windup, 0.001), 0, 0.999) * 13);
     const telegraph = active < 0;
+    // Mobile/low FX budget: the supplied sheets are decorative overlays on
+    // top of the procedural hazards that carry the actual hitboxes. At
+    // 520-980px they are the largest single fill-rate item in the Kitsune
+    // fight on Mali-class GPUs, so when rich effects are off they render at
+    // 72% size (55% in the emergency-degrade floor). Glow-on/desktop is
+    // pixel-identical to before.
+    const fxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
 
     if (attack.kind === 'spiritMistDash') {
       // Horizontal mist wake + ghost fox: rides the glide, mirrored by the dash.
       place({
         x: enemy.x - attack.facing * 46,
         y: ground,
-        size: 520,
+        size: 520 * fxScale,
         frame,
         opacity: telegraph ? 0.5 : 0.92,
         facing: attack.facing,
@@ -3889,7 +3904,7 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       place({
         x: clamp(enemy.x + attack.facing * 96, 40, GAME_WIDTH - 40),
         y: ground,
-        size: 540,
+        size: 540 * fxScale,
         frame,
         opacity: telegraph ? 0.45 : 0.92,
         facing: attack.facing,
@@ -3900,7 +3915,7 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       place({
         x: attack.targetX,
         y: groundY(attack.targetLane),
-        size: 560,
+        size: 560 * fxScale,
         frame,
         opacity: telegraph ? 0.6 : 0.95,
         anchor: 0.962,
@@ -3910,7 +3925,7 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       place({
         x: attack.targetX,
         y: groundY(attack.targetLane),
-        size: 560,
+        size: 560 * fxScale,
         frame,
         opacity: telegraph ? 0.45 : 0.92,
         facing: attack.facing,
@@ -3921,7 +3936,7 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       place({
         x: enemy.x,
         y: ground,
-        size: 480,
+        size: 480 * fxScale,
         frame,
         opacity: telegraph ? 0.55 : 0.9,
         facing: attack.facing,
@@ -3932,7 +3947,7 @@ function drawKitsuneAttackAtlasEffects(ctx: CanvasRenderingContext2D, state: Gam
       place({
         x: GAME_WIDTH / 2,
         y: groundY(attack.targetLane),
-        size: 980,
+        size: 980 * fxScale,
         frame,
         opacity: telegraph ? 0.6 : 0.96,
         anchor: 0.984,
@@ -5362,7 +5377,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.globalAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
     ctx.filter = richEffectsEnabled ? (enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none') : 'none';
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
     // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
     // bottom 0.93-0.95 of the cell vs 0.963-0.975 for bosses 1-4), so the
     // generic -size seat leaves her hovering ~17px above the lane line.
@@ -5990,13 +6005,21 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
 
   ctx.save();
 
-  // Soft dramatic vignette focusing attention on the summoning sigil
-  const vignette = ctx.createRadialGradient(cx, cy, bi.size * 0.22, cx, cy, activeViewWidth * 0.74);
-  vignette.addColorStop(0, `rgba(6, 8, 16, ${(barEnv * 0.08).toFixed(3)})`);
-  vignette.addColorStop(0.56, `rgba(6, 8, 16, ${(barEnv * 0.34).toFixed(3)})`);
-  vignette.addColorStop(1, `rgba(2, 4, 10, ${(barEnv * 0.62).toFixed(3)})`);
+  // Soft dramatic vignette focusing attention on the summoning sigil.
+  // Cached at full envelope strength; the per-frame envelope is applied via
+  // globalAlpha so the gradient object is built once per boss/size.
+  const vignette = cachedGradient(ctx, `intro-vig:${Math.round(cx)}:${Math.round(cy)}:${Math.round(bi.size)}:${activeViewWidth}`, () => {
+    const g = ctx.createRadialGradient(cx, cy, bi.size * 0.22, cx, cy, activeViewWidth * 0.74);
+    g.addColorStop(0, 'rgba(6, 8, 16, 0.08)');
+    g.addColorStop(0.56, 'rgba(6, 8, 16, 0.34)');
+    g.addColorStop(1, 'rgba(2, 4, 10, 0.62)');
+    return g;
+  });
+  ctx.save();
+  ctx.globalAlpha = barEnv;
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
+  ctx.restore();
 
   // Spinning ground summoning sigil across Act 1 & Act 2
   const sigilAlpha = t < BOSS_INTRO_FIGHT_AT
@@ -6007,12 +6030,15 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const rx = bi.size * 0.46 * pulse;
     const ry = rx * 0.27;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = sigilAlpha;
-    const glow = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, rx * 1.15);
-    glow.addColorStop(0, spec.secondaryColor);
-    glow.addColorStop(0.45, spec.primaryColor);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    const glow = cachedGradient(ctx, `intro-glow:${spec.primaryColor}:${spec.secondaryColor}:${Math.round(cx)}:${Math.round(footY)}:${Math.round(rx * 1.15)}`, () => {
+      const g = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, rx * 1.15);
+      g.addColorStop(0, spec.secondaryColor);
+      g.addColorStop(0.45, spec.primaryColor);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      return g;
+    });
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.ellipse(cx, footY + 2, rx * 1.15, ry * 1.2, 0, 0, Math.PI * 2);
@@ -6046,14 +6072,17 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const bp = clamp((t - (BOSS_INTRO_ARRIVE_AT - 0.1)) / 0.75, 0, 1);
     const beamW = bi.size * (0.48 + (1 - bp) * 0.25);
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.56;
-    const beam = ctx.createLinearGradient(cx - beamW / 2, 0, cx + beamW / 2, 0);
-    beam.addColorStop(0, 'rgba(0,0,0,0)');
-    beam.addColorStop(0.32, spec.primaryColor);
-    beam.addColorStop(0.5, spec.secondaryColor);
-    beam.addColorStop(0.68, spec.primaryColor);
-    beam.addColorStop(1, 'rgba(0,0,0,0)');
+    const beam = cachedGradient(ctx, `intro-beam:${spec.primaryColor}:${spec.secondaryColor}:${Math.round(cx)}:${Math.round(beamW / 8) * 8}`, () => {
+      const g = ctx.createLinearGradient(cx - beamW / 2, 0, cx + beamW / 2, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.32, spec.primaryColor);
+      g.addColorStop(0.5, spec.secondaryColor);
+      g.addColorStop(0.68, spec.primaryColor);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      return g;
+    });
     ctx.fillStyle = beam;
     ctx.fillRect(cx - beamW / 2, 0, beamW, footY + 6);
     ctx.restore();
@@ -6064,7 +6093,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const rp = (t - BOSS_INTRO_ARRIVE_AT) / 0.9;
     const eased = 1 - Math.pow(1 - rp, 3);
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = (1 - rp) * 0.78;
     ctx.strokeStyle = spec.secondaryColor;
     ctx.lineWidth = 4 * (1 - rp * 0.6);
@@ -6133,7 +6162,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         bi.size,
       );
       if (ap < 0.35) {
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = (1 - ap / 0.35) * 0.65;
         ctx.drawImage(
           image,
@@ -6155,7 +6184,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   if (t >= BOSS_INTRO_ARRIVE_AT && t < BOSS_INTRO_ARRIVE_AT + 0.18) {
     const fp = (t - BOSS_INTRO_ARRIVE_AT) / 0.18;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.fillStyle = spec.secondaryColor;
     ctx.globalAlpha = (1 - fp) * 0.38;
     ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
@@ -6187,12 +6216,15 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.textAlign = 'center';
 
     // Feathered horizontal scrim band
-    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 300, centerY, activeViewWidth / 2 + 300, centerY);
-    scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
-    scrim.addColorStop(0.22, 'rgba(4, 6, 12, 0.62)');
-    scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.78)');
-    scrim.addColorStop(0.78, 'rgba(4, 6, 12, 0.62)');
-    scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
+    const scrim = cachedGradient(ctx, `intro-scrim:${activeViewWidth}:${Math.round(centerY)}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 300, centerY, activeViewWidth / 2 + 300, centerY);
+      g.addColorStop(0, 'rgba(4, 6, 12, 0)');
+      g.addColorStop(0.22, 'rgba(4, 6, 12, 0.62)');
+      g.addColorStop(0.5, 'rgba(4, 6, 12, 0.78)');
+      g.addColorStop(0.78, 'rgba(4, 6, 12, 0.62)');
+      g.addColorStop(1, 'rgba(4, 6, 12, 0)');
+      return g;
+    });
     ctx.fillStyle = scrim;
     ctx.fillRect(activeViewWidth / 2 - 300, centerY - 42, 600, 86);
 
@@ -6204,34 +6236,37 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.globalAlpha = cardAlpha;
 
     // Tapered accent rules
-    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 220, 0, activeViewWidth / 2 + 220, 0);
-    rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
-    rule.addColorStop(0.3, spec.primaryColor);
-    rule.addColorStop(0.5, '#fde68a');
-    rule.addColorStop(0.7, spec.primaryColor);
-    rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
+    const rule = cachedGradient(ctx, `intro-rule:${activeViewWidth}:${spec.primaryColor}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 220, 0, activeViewWidth / 2 + 220, 0);
+      g.addColorStop(0, 'rgba(246, 213, 138, 0)');
+      g.addColorStop(0.3, spec.primaryColor);
+      g.addColorStop(0.5, '#fde68a');
+      g.addColorStop(0.7, spec.primaryColor);
+      g.addColorStop(1, 'rgba(246, 213, 138, 0)');
+      return g;
+    });
     ctx.fillStyle = rule;
     ctx.fillRect(activeViewWidth / 2 - 220, centerY - 36, 440, 1.5);
     ctx.fillRect(activeViewWidth / 2 - 180, centerY + 34, 360, 1.2);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = shadowBlurUnit(10);
     ctx.fillStyle = spec.secondaryColor;
     ctx.font = '800 10px system-ui, sans-serif';
     ctx.fillText(bi.label, activeViewWidth / 2, centerY - 19);
 
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = shadowBlurUnit(14);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 26px Georgia, serif';
     ctx.fillText(bi.title, activeViewWidth / 2, centerY + 6);
 
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = shadowBlurUnit(8);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 11.5px system-ui, sans-serif';
     ctx.fillText(bi.threat, activeViewWidth / 2, centerY + 25);
 
     // Subtle skip prompt in bottom letterbox bar
-    ctx.shadowBlur = 0;
+    ctx.shadowBlur = shadowBlurUnit(0);
     ctx.globalAlpha = cardAlpha * 0.72;
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '700 9.5px system-ui, sans-serif';
@@ -6250,7 +6285,7 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = shadowBlurUnit(22);
     ctx.fillStyle = '#fde68a';
     ctx.font = '900 58px Georgia, serif';
     ctx.fillText('FIGHT!', 0, 18);
@@ -6281,27 +6316,36 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
 
   // Smooth cinema envelope (fast ease-in, gentle ease-out near end)
   const barEnv = p < 0.12 ? p / 0.12 : p > 0.88 ? (1 - p) / 0.12 : 1;
-  const dimAlpha = barEnv * 0.46;
 
   ctx.save();
 
-  // Soft dramatic vignette spotlighting the fallen boss
-  const vignette = ctx.createRadialGradient(cx, cy, bd.size * 0.25, cx, cy, activeViewWidth * 0.72);
-  vignette.addColorStop(0, `rgba(6, 8, 16, ${(dimAlpha * 0.18).toFixed(3)})`);
-  vignette.addColorStop(0.55, `rgba(6, 8, 16, ${(dimAlpha * 0.72).toFixed(3)})`);
-  vignette.addColorStop(1, `rgba(2, 4, 10, ${(dimAlpha * 1.18).toFixed(3)})`);
+  // Soft dramatic vignette spotlighting the fallen boss. Cached at full
+  // dim strength (dimAlpha maxes at 0.46 * barEnv); barEnv via globalAlpha.
+  const vignette = cachedGradient(ctx, `death-vig:${Math.round(cx)}:${Math.round(cy)}:${Math.round(bd.size)}:${activeViewWidth}`, () => {
+    const g = ctx.createRadialGradient(cx, cy, bd.size * 0.25, cx, cy, activeViewWidth * 0.72);
+    g.addColorStop(0, 'rgba(6, 8, 16, 0.083)');
+    g.addColorStop(0.55, 'rgba(6, 8, 16, 0.331)');
+    g.addColorStop(1, 'rgba(2, 4, 10, 0.543)');
+    return g;
+  });
+  ctx.save();
+  ctx.globalAlpha = barEnv;
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, activeViewWidth, GAME_HEIGHT);
+  ctx.restore();
 
   // Ground scorch / spirit sigil beneath the kneeling boss
   const sigilAlpha = barEnv * (bd.phase === 'dissolve' ? 0.62 * (1 - clamp((t - 2.35) / 1.6, 0, 1)) : 0.72);
   if (sigilAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = sigilAlpha;
-    const scorch = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, bd.size * 0.56);
-    scorch.addColorStop(0, spec.primaryColor);
-    scorch.addColorStop(0.42, 'rgba(0, 0, 0, 0.78)');
-    scorch.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    const scorch = cachedGradient(ctx, `death-scorch:${spec.primaryColor}:${Math.round(cx)}:${Math.round(footY)}:${Math.round(bd.size)}`, () => {
+      const g = ctx.createRadialGradient(cx, footY + 2, 4, cx, footY + 2, bd.size * 0.56);
+      g.addColorStop(0, spec.primaryColor);
+      g.addColorStop(0.42, 'rgba(0, 0, 0, 0.78)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      return g;
+    });
     ctx.fillStyle = scorch;
     ctx.beginPath();
     ctx.ellipse(cx, footY + 2, bd.size * 0.56, 22, 0, 0, Math.PI * 2);
@@ -6320,7 +6364,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const rp = (t - r.start) / r.dur;
     const eased = 1 - Math.pow(1 - rp, 3);
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = (1 - rp) * 0.72;
     ctx.strokeStyle = r.color;
     ctx.lineWidth = r.width * (1 - rp * 0.65);
@@ -6346,12 +6390,15 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     // Backlit element rim glow behind the fallen boss (gentle dying pulse during kneel hold)
     const breathe = bd.phase === 'fall' ? 0.85 + Math.sin(t * 5.2) * 0.15 : 1;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.globalAlpha = spriteAlpha * breathe * (bd.phase === 'impact' ? 0.58 : bd.phase === 'dissolve' ? 0.78 * (1 - dissolveP * 0.35) : 0.38);
-    const aura = ctx.createRadialGradient(cx, cy, drawSize * 0.08, cx, cy, drawSize * 0.58);
-    aura.addColorStop(0, spec.secondaryColor);
-    aura.addColorStop(0.45, spec.primaryColor);
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    const aura = cachedGradient(ctx, `death-aura:${spec.primaryColor}:${spec.secondaryColor}:${Math.round(cx)}:${Math.round(cy)}:${Math.round(drawSize)}`, () => {
+      const g = ctx.createRadialGradient(cx, cy, drawSize * 0.08, cx, cy, drawSize * 0.58);
+      g.addColorStop(0, spec.secondaryColor);
+      g.addColorStop(0.45, spec.primaryColor);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      return g;
+    });
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(cx, cy, drawSize * 0.58, 0, Math.PI * 2);
@@ -6399,7 +6446,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
 
       // White-hot hit flash overlay during Act 1 final blow
       if (t < 0.3) {
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = (1 - t / 0.3) * 0.7;
         ctx.drawImage(image, -drawSize / 2, -drawSize + 10, drawSize, drawSize);
       }
@@ -6411,7 +6458,7 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
   if (t < 0.5) {
     const fp = t / 0.5;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     ctx.strokeStyle = spec.secondaryColor;
     ctx.globalAlpha = (1 - fp) * 0.55;
     for (let i = 0; i < 20; i += 1) {
@@ -6457,12 +6504,15 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.textAlign = 'center';
 
     // Feathered backdrop band
-    const scrim = ctx.createLinearGradient(activeViewWidth / 2 - 260, centerY, activeViewWidth / 2 + 260, centerY);
-    scrim.addColorStop(0, 'rgba(4, 6, 12, 0)');
-    scrim.addColorStop(0.24, 'rgba(4, 6, 12, 0.58)');
-    scrim.addColorStop(0.5, 'rgba(4, 6, 12, 0.72)');
-    scrim.addColorStop(0.76, 'rgba(4, 6, 12, 0.58)');
-    scrim.addColorStop(1, 'rgba(4, 6, 12, 0)');
+    const scrim = cachedGradient(ctx, `death-scrim:${activeViewWidth}:${Math.round(centerY)}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 260, centerY, activeViewWidth / 2 + 260, centerY);
+      g.addColorStop(0, 'rgba(4, 6, 12, 0)');
+      g.addColorStop(0.24, 'rgba(4, 6, 12, 0.58)');
+      g.addColorStop(0.5, 'rgba(4, 6, 12, 0.72)');
+      g.addColorStop(0.76, 'rgba(4, 6, 12, 0.58)');
+      g.addColorStop(1, 'rgba(4, 6, 12, 0)');
+      return g;
+    });
     ctx.fillStyle = scrim;
     ctx.fillRect(activeViewWidth / 2 - 260, centerY - 38, 520, 74);
 
@@ -6474,23 +6524,26 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     ctx.globalAlpha = bannerAlpha;
 
     // Tapered gold + boss-element rule lines
-    const rule = ctx.createLinearGradient(activeViewWidth / 2 - 200, 0, activeViewWidth / 2 + 200, 0);
-    rule.addColorStop(0, 'rgba(246, 213, 138, 0)');
-    rule.addColorStop(0.3, spec.primaryColor);
-    rule.addColorStop(0.5, '#fde68a');
-    rule.addColorStop(0.7, spec.primaryColor);
-    rule.addColorStop(1, 'rgba(246, 213, 138, 0)');
+    const rule = cachedGradient(ctx, `death-rule:${activeViewWidth}:${spec.primaryColor}`, () => {
+      const g = ctx.createLinearGradient(activeViewWidth / 2 - 200, 0, activeViewWidth / 2 + 200, 0);
+      g.addColorStop(0, 'rgba(246, 213, 138, 0)');
+      g.addColorStop(0.3, spec.primaryColor);
+      g.addColorStop(0.5, '#fde68a');
+      g.addColorStop(0.7, spec.primaryColor);
+      g.addColorStop(1, 'rgba(246, 213, 138, 0)');
+      return g;
+    });
     ctx.fillStyle = rule;
     ctx.fillRect(activeViewWidth / 2 - 200, centerY - 32, 400, 1.5);
     ctx.fillRect(activeViewWidth / 2 - 165, centerY + 28, 330, 1.2);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = shadowBlurUnit(14);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 34px Georgia, serif';
     ctx.fillText('BOSS SLAIN', activeViewWidth / 2, centerY + 4);
 
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = shadowBlurUnit(8);
     ctx.fillStyle = spec.secondaryColor;
     ctx.font = '800 11px system-ui, sans-serif';
     ctx.fillText(bd.name.toUpperCase(), activeViewWidth / 2, centerY + 22);
@@ -6541,7 +6594,7 @@ function drawSpiritLantern(ctx: CanvasRenderingContext2D, state: GameState): voi
     ctx.drawImage(img, x - spriteW / 2, y - spriteH + 10, spriteW, spriteH);
     // Warm additive pulse over the lantern's glowing chamber
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = screenOp();
     const glow = ctx.createRadialGradient(x, flameY, 3, x, flameY, 30 * pulse);
     glow.addColorStop(0, hitFlash ? 'rgba(254,202,202,0.68)' : ratio < 0.35 ? 'rgba(252,165,165,0.52)' : 'rgba(253,224,71,0.52)');
     glow.addColorStop(1, 'rgba(245,158,11,0)');
@@ -6552,7 +6605,7 @@ function drawSpiritLantern(ctx: CanvasRenderingContext2D, state: GameState): voi
     ctx.restore();
     if (hitFlash) {
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
+      ctx.globalCompositeOperation = screenOp();
       const dmg = ctx.createRadialGradient(x, flameY, 8, x, flameY, 54);
       dmg.addColorStop(0, 'rgba(248,113,113,0.58)');
       dmg.addColorStop(1, 'rgba(239,68,68,0)');
@@ -6626,12 +6679,17 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
     const charge = 1 - Math.max(0, Math.min(1, enemy.timer / spec.windup));
     const r = 7 + charge * 9;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x, y, 1, x, y, r * 1.9);
-    g.addColorStop(0, spec.coreColor);
-    g.addColorStop(0.5, spec.color);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
+    ctx.globalCompositeOperation = additiveOp();
+    if (richEffectsEnabled) {
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r * 1.9);
+      g.addColorStop(0, spec.coreColor);
+      g.addColorStop(0.5, spec.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+    } else {
+      // Glow-off: solid cast glow (the ring stroke below still reads clearly).
+      ctx.fillStyle = spec.color;
+    }
     ctx.globalAlpha = 0.45 + charge * 0.45;
     ctx.beginPath();
     ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
@@ -6659,23 +6717,34 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
     ctx.fill();
 
     // Glowing trail tail
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = additiveOp();
     const tailLen = p.style === 'bolt' ? 42 : 30;
-    const trail = ctx.createLinearGradient(p.x, y, p.x - dir * tailLen, y);
-    trail.addColorStop(0, p.color);
-    trail.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = trail;
+    if (richEffectsEnabled) {
+      const trail = ctx.createLinearGradient(p.x, y, p.x - dir * tailLen, y);
+      trail.addColorStop(0, p.color);
+      trail.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = trail;
+    } else {
+      // Glow-off: solid trail (globalAlpha below softens it). Two fresh
+      // gradients per projectile per frame was a real Mali cost in the
+      // Chapter-5 caster waves.
+      ctx.fillStyle = p.color;
+    }
     ctx.globalAlpha = 0.72;
     ctx.beginPath();
     ctx.ellipse(p.x - dir * (tailLen * 0.42), y, tailLen * 0.6, p.radius * 0.72, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Outer radiant halo
-    const halo = ctx.createRadialGradient(p.x, y, 2, p.x, y, p.radius * 1.85);
-    halo.addColorStop(0, p.coreColor);
-    halo.addColorStop(0.45, p.color);
-    halo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = halo;
+    if (richEffectsEnabled) {
+      const halo = ctx.createRadialGradient(p.x, y, 2, p.x, y, p.radius * 1.85);
+      halo.addColorStop(0, p.coreColor);
+      halo.addColorStop(0.45, p.color);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+    } else {
+      ctx.fillStyle = p.color;
+    }
     ctx.globalAlpha = 0.95;
     ctx.beginPath();
     ctx.arc(p.x, y, p.radius * 1.85, 0, Math.PI * 2);
@@ -6713,7 +6782,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * crescentCell;
         const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
@@ -6748,7 +6817,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * magatamaCell;
         const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
@@ -6785,7 +6854,7 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const sourceX = (fr % 4) * lanceCell;
         const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
@@ -6878,14 +6947,24 @@ let richEffectsEnabled = true;
  * on mobile GPUs and is the second-biggest fill cost after shadowBlur. When
  * glow is off (the mobile/low presets) the hottest per-frame atlas draws fall
  * back to 'source-over' — at speed the difference is imperceptible, and the
- * frame budget is not. Short-lived intro/death scenes keep their additive
- * passes (they play once, not every frame).
+ * frame budget is not. The boss intro/death cinematics go through the same
+ * helpers: on a glow-off device their full-screen additive washes were part
+ * of the Chapter-5 collapse reports, and they now fall back identically.
  */
 function additiveOp() {
   return richEffectsEnabled ? 'lighter' : 'source-over';
 }
 function screenOp() {
   return richEffectsEnabled ? 'screen' : 'source-over';
+}
+
+/** Shadow-blur is the classic Mali killer (multi-pass software blur inside
+ *  the driver). When glow is off, any shadowBlur assignment is neutered to 0
+ *  globally for the frame, so call sites can keep writing their design
+ *  values. `richEffectsEnabled` — not a per-draw glow flag — is the
+ *  established gate, matching additiveOp()/screenOp() above. */
+function shadowBlurUnit(px: number): number {
+  return richEffectsEnabled ? px : 0;
 }
 
 /** Context whose shadowBlur setter is currently neutered (glow off). Patching an
@@ -6906,7 +6985,7 @@ function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): 
   if (disableGlow) {
     if (shadowPatchedCtx === ctx) return;
     try {
-      ctx.shadowBlur = 0;
+      ctx.shadowBlur = shadowBlurUnit(0);
       Object.defineProperty(ctx, 'shadowBlur', {
         configurable: true,
         get: () => 0,
@@ -7036,13 +7115,13 @@ export function drawGame(
 
     // Frameless gold title & cyan subtitle with crisp shadow
     ctx.shadowColor = 'rgba(0,0,0,.85)';
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = shadowBlurUnit(10);
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#f6d58a';
     ctx.font = 'bold 23px Georgia';
     ctx.fillText(state.banner, activeViewWidth / 2, centerY - 1);
 
-    ctx.shadowBlur = 7;
+    ctx.shadowBlur = shadowBlurUnit(7);
     ctx.shadowOffsetY = 1;
     ctx.fillStyle = '#9ceeff';
     ctx.font = '600 11px system-ui';
