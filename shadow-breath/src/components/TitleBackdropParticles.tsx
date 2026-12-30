@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
+import { frameGate } from '../game/frameGate';
+import { isCoarseTouchDevice } from '../game/mobilePerf';
 
 type TitleParticleKind =
   | 'ember'
@@ -227,11 +229,18 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
     let elapsed = 0;
     let initialized = false;
 
+    // Mobile/tablet Android: cap at 30fps and DPR 1.5 (desktop unchanged at
+    // display rate / DPR 2). The title screen idles for minutes before a run;
+    // at 120Hz this canvas alone was a measurable battery/heat drain.
+    const isMobileTouch = isCoarseTouchDevice();
+    // Desktop: 240ms cap = effectively display rate (unchanged). Mobile: 30fps.
+    const frameIntervalMs = isMobileTouch ? 1000 / 30 : 1000 / 240;
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const nextW = Math.max(1, Math.round(rect.width || window.innerWidth));
       const nextH = Math.max(1, Math.round(rect.height || window.innerHeight));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(isMobileTouch ? 1.5 : 2, window.devicePixelRatio || 1);
       width = nextW;
       height = nextH;
       canvas.width = Math.round(nextW * dpr);
@@ -408,17 +417,27 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
 
     let rafId = 0;
     let lastTime = performance.now();
+    let frameDueAt = 0;
 
     const tick = (now: number) => {
       if (!document.hidden) {
-        const rawDt = (now - lastTime) * 0.001;
-        const dt = rawDt > 0 ? (rawDt > MAX_DT ? MAX_DT : rawDt) : 0;
-        if (dt > 0) {
-          step(dt);
-          draw();
+        // Mobile/tablet Android repaints at most 30×/s (frameGate keeps the
+        // average locked on 90/120Hz displays); desktop keeps display rate.
+        const gate = frameGate(frameDueAt, now, frameIntervalMs);
+        frameDueAt = gate.dueAt;
+        if (gate.draw) {
+          const rawDt = (now - lastTime) * 0.001;
+          const dt = rawDt > 0 ? (rawDt > MAX_DT ? MAX_DT : rawDt) : 0;
+          if (dt > 0) {
+            step(dt);
+            draw();
+          }
+          lastTime = now;
         }
+      } else {
+        lastTime = now;
+        frameDueAt = 0;
       }
-      lastTime = now;
       rafId = window.requestAnimationFrame(tick);
     };
 

@@ -1,7 +1,8 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
-import { DEFAULT_GRAPHICS_SETTINGS, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
+import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
+import { clampToPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
 import { frameGate } from './frameGate';
@@ -67,6 +68,12 @@ export class GameRuntime {
   private effectiveGraphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
   private degradeLevel = 0;
   private frameEmaMs = 16.7;
+  /** Consecutive drawn frames at >=100ms (<=10fps) on mobile. The governor
+   *  EMA clamps samples at 50ms, so a true 3fps collapse is indistinguishable
+   *  from ~18fps there and took seconds of slideshow to reach the emergency
+   *  floor; this streak (reset by any healthy frame, so tab-refocus stalls
+   *  cannot trip it) jumps straight to level 4/5. */
+  private severeFrameStreak = 0;
   /** Deadline for the next repaint. The loop used to run on every rAF tick, so
    *  a 90/120Hz phone painted 90–120 full-canvas frames a second — the single
    *  biggest heat/battery cost on mobile, and invisible next to 60. */
@@ -103,6 +110,11 @@ export class GameRuntime {
   private resultSent = false;
   private stageClearedHudSent = false;
   private disposed = false;
+  /** Mobile/tablet Android profile (phone vs tablet, GPU tier, pixel budget).
+   *  Desktop gets the desktop profile so its canvas size and governor cadence
+   *  are byte-identical to before. */
+  private readonly mobileProfile: MobilePerfProfile;
+  private wakeLock: { release: () => Promise<void> } | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -133,6 +145,12 @@ export class GameRuntime {
     this.previousHp = this.state.player.hp;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
+    this.mobileProfile = detectMobilePerfProfile();
+  }
+
+  /** True on phone/tablet touch devices (never on desktop). */
+  get isMobile(): boolean {
+    return this.mobileProfile.isTouch;
   }
 
   start(): void {
@@ -144,6 +162,9 @@ export class GameRuntime {
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.callbacks.onHud(hudForState(this.state));
     this.animationFrame = requestAnimationFrame(this.frame);
+    // Android Chrome dims the screen mid-battle without a wake lock; the
+    // lock is mobile-only so desktop battery behaviour is unchanged.
+    if (this.isMobile) void this.requestWakeLock();
   }
 
   destroy(): void {
@@ -157,6 +178,28 @@ export class GameRuntime {
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.keyboard.clear();
     this.touch.clear();
+    void this.releaseWakeLock();
+  }
+
+  private async requestWakeLock(): Promise<void> {
+    try {
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      };
+      if (!nav.wakeLock || document.hidden) return;
+      this.wakeLock = await nav.wakeLock.request('screen');
+    } catch {
+      // Wake Lock is best-effort (unsupported / denied) — the game runs either way.
+    }
+  }
+
+  private async releaseWakeLock(): Promise<void> {
+    try {
+      await this.wakeLock?.release();
+    } catch {
+      // Ignore release failures.
+    }
+    this.wakeLock = null;
   }
 
   /** Viewport changed: drop the cached layout box so the next frame re-measures. */
@@ -224,25 +267,69 @@ export class GameRuntime {
   }
 
   private refreshEffectiveGraphics(): void {
-    const g = this.graphics;
+    // Hard cap on low-tier GPUs (incl. Mali-G57): glow/shadow-blur must never
+    // be on, whatever preset was picked — on those drivers the governor
+    // would otherwise need seconds of slideshow (the reported ~3–9fps
+    // collapses) before level 1 turns it off. Ambient particles are capped
+    // at 'low' for the same reason. Desktop never reaches this branch.
+    // Low-tier PHONES additionally get the profile's own floor dials (30fps
+    // cap, low combat VFX, no ambient, DPR 1.0, renderScale <= 0.8): the
+    // Chapter-5 Kitsune fight at a hand-picked Mobile/High preset (60fps,
+    // full particle stepping) is exactly the reported 3fps collapse, and
+    // the pixel budget alone does not fix the per-frame effect count.
+    const lowTierCap = this.isMobile && this.mobileProfile.gpuTier === 'low';
+    const lowPhoneCap = lowTierCap && this.mobileProfile.formFactor === 'phone';
+    const g: GraphicsSettings = lowPhoneCap
+      ? {
+          ...this.graphics,
+          glowEnabled: false,
+          ambientParticles: 'off',
+          combatVfx: 'low',
+          dprCap: 1.0,
+          renderScale: Math.min(this.graphics.renderScale, 0.8),
+          frameCap: 30,
+        }
+      : lowTierCap
+        ? {
+            ...this.graphics,
+            glowEnabled: false,
+            ambientParticles: this.graphics.ambientParticles === 'full' ? 'low' : this.graphics.ambientParticles,
+          }
+        : this.graphics;
+    // Sim-side decorative particle spawn scale under emergency degrade.
+    this.state.fxParticleScale =
+      this.isMobile && this.degradeLevel >= 5 ? 0.15
+        : this.isMobile && this.degradeLevel >= 4 ? 0.35
+          : 1;
+    // Mobile/tablet Android: degrade level ≥ 3 also drops the loop to 30fps
+    // (see effectiveFrameCap) — halving fill-rate heat when thermally bound.
+    const frameCap = effectiveFrameCap(g, this.degradeLevel, this.isMobile);
     if (this.degradeLevel === 0) {
-      this.effectiveGraphics = g;
+      this.effectiveGraphics = frameCap === g.frameCap ? g : { ...g, frameCap };
       return;
     }
-    // 2 = resolution ×0.8, 4 = resolution ×0.65 (last resort: the canvas fill
-    // rate is almost always what is actually costing the frame on a phone).
-    const scaleFactor = this.degradeLevel >= 4 ? 0.65 : this.degradeLevel >= 2 ? 0.8 : 1;
+    // 2 = resolution ×0.8, 4 = resolution ×0.65, 5 = ×0.5 (mobile emergency
+    // hard floor: the canvas fill rate is almost always what is actually
+    // costing the frame on a phone).
+    const scaleFactor = this.degradeLevel >= 5 ? 0.5 : this.degradeLevel >= 4 ? 0.65 : this.degradeLevel >= 2 ? 0.8 : 1;
+    const scaleFloor = this.isMobile && this.degradeLevel >= 5 ? 0.35 : 0.5;
     this.effectiveGraphics = {
       ...g,
       glowEnabled: this.degradeLevel >= 1 ? false : g.glowEnabled,
-      renderScale: scaleFactor === 1 ? g.renderScale : Math.max(0.5, g.renderScale * scaleFactor),
+      renderScale: scaleFactor === 1 ? g.renderScale : Math.max(scaleFloor, g.renderScale * scaleFactor),
       ambientParticles: this.degradeLevel >= 3 ? 'off' : g.ambientParticles,
+      // Last-resort floor (mobile emergency degrade): halve effect particles
+      // and drop floating damage numbers — the last per-frame dials left.
+      combatVfx: this.isMobile && this.degradeLevel >= 4 ? 'low' : g.combatVfx,
+      damageNumbers: this.isMobile && this.degradeLevel >= 4 ? false : g.damageNumbers,
+      frameCap,
     };
   }
 
   private resetDegrade(): void {
     this.degradeLevel = 0;
     this.framesSinceAdjust = 0;
+    this.severeFrameStreak = 0;
     this.refreshEffectiveGraphics();
   }
 
@@ -478,7 +565,13 @@ export class GameRuntime {
   };
 
   private readonly onVisibilityChange = (): void => {
-    if (document.hidden && !this.state.paused && !this.state.over) this.togglePause();
+    if (document.hidden) {
+      if (!this.state.paused && !this.state.over) this.togglePause();
+      void this.releaseWakeLock();
+    } else if (this.isMobile && !this.state.paused && !this.state.over) {
+      // Android drops the wake lock when the tab hides; re-acquire on return.
+      void this.requestWakeLock();
+    }
   };
 
   private syncBossAudio(): void {
@@ -546,10 +639,14 @@ export class GameRuntime {
 
     // Match backing bitmap to true viewport aspect ratio (fills 100vw × 100dvh on
     // tablets & wide phones without black bars, clamped cleanly for GPU headroom).
+    // Mobile/tablet Android additionally clamps to a per-device pixel budget
+    // (phone low-GPU ≈ 0.5M px, tablet ≈ 2.7M px, desktop 4.1M px): a 2560×1600
+    // backing store at 60fps is 246M px/s of fill, which is what heats a
+    // Mali/Adreno phone, not the sprite count.
     let targetW = Math.round(cssW * dpr * this.effectiveGraphics.renderScale);
     let targetH = Math.round(cssH * dpr * this.effectiveGraphics.renderScale);
-    const maxW = 2560;
-    const maxH = 1600;
+    const maxW = this.isMobile ? 1920 : 2560;
+    const maxH = this.isMobile ? 1080 : 1600;
     if (targetW > maxW) {
       targetW = maxW;
       targetH = Math.round(maxW / aspect);
@@ -558,11 +655,18 @@ export class GameRuntime {
       targetH = maxH;
       targetW = Math.round(maxH * aspect);
     }
-    if (targetW < 640) {
-      targetW = 640;
-      targetH = Math.round(640 / aspect);
+    // Minimum backing size — lowered at the mobile emergency floor (level 5)
+    // so the ×0.5 scale is not silently undone by the 640px minimum.
+    const minW = this.isMobile && this.degradeLevel >= 5 ? 480 : 640;
+    const minH = this.isMobile && this.degradeLevel >= 5 ? 270 : 360;
+    if (targetW < minW) {
+      targetW = minW;
+      targetH = Math.round(minW / aspect);
     }
-    targetH = Math.max(360, targetH);
+    targetH = Math.max(minH, targetH);
+    const budgeted = clampToPixelBudget(targetW, targetH, this.mobileProfile.maxCanvasPixels);
+    targetW = budgeted.width;
+    targetH = budgeted.height;
 
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
@@ -613,7 +717,7 @@ export class GameRuntime {
     // frame keeps the average locked to the cap on any display rate (120Hz
     // draws every other tick, 90Hz alternates 2-1), and a long stall resyncs
     // instead of bursting to catch up.
-    const capMs = 1000 / (this.graphics.frameCap === 30 ? 30 : 60);
+    const capMs = 1000 / (this.effectiveGraphics.frameCap === 30 ? 30 : 60);
     const gate = frameGate(this.frameDueAt, timestamp, capMs);
     this.frameDueAt = gate.dueAt;
     if (!gate.draw) {
@@ -717,12 +821,22 @@ export class GameRuntime {
     // sustained slowness. Runs before the sim so syncCanvasResolution and the
     // draw below already see the reduced settings this very frame.
     this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
-    const nextLevel = nextDegradeLevel(
+    // Severe-collapse streak (mobile): three consecutive >=100ms drawn frames
+    // is a genuine <=10fps collapse, not a hitch — jump straight to the
+    // emergency floor instead of waiting for the clamped EMA to saturate.
+    // A single healthy frame (<=50ms) resets the streak, and the paused /
+    // tab-hidden paths reset lastTime, so refocus stalls cannot trip it.
+    if (this.isMobile && rawFrameMs >= 100) this.severeFrameStreak += 1;
+    else if (rawFrameMs <= 50) this.severeFrameStreak = 0;
+    let nextLevel = nextDegradeLevel(
       this.degradeLevel,
       this.frameEmaMs,
       this.framesSinceAdjust,
-      1000 / (this.graphics.frameCap === 30 ? 30 : 60),
+      1000 / (this.effectiveGraphics.frameCap === 30 ? 30 : 60),
+      this.isMobile,
     );
+    if (this.isMobile && this.severeFrameStreak >= 3) nextLevel = Math.max(nextLevel, 4);
+    if (this.isMobile && this.severeFrameStreak >= 6) nextLevel = MAX_DEGRADE_LEVEL;
     if (nextLevel !== this.degradeLevel) {
       this.degradeLevel = nextLevel;
       this.framesSinceAdjust = 0;

@@ -1,0 +1,288 @@
+# Shadow Breath — Mobile/Tablet Android Performance Assessment & Recommendations
+
+**Scope:** Shadow Breath only — Snake is explicitly excluded from this development
+(user direction) and no Snake files are touched. Pass-1 changes are gated to
+coarse-touch (phone/tablet) devices; the desktop path is intentionally unchanged
+(see §4). Pass-2 items (§8) are either mobile-gated or behaviour-preserving
+refactors (code-splitting, allocation reuse) verified desktop-identical by tests.
+**Method:** static code audit of the runtime, renderer, asset loader, menu/title
+loops and CSS, plus bundle measurement. No physical Android device was available
+in the build environment, so frame-time/thermal numbers below are **calculated
+from pixel and draw budgets**, not measured on hardware. §6 lists what to verify
+on a real device.
+
+---
+
+## 1. Assessment (before this pass)
+
+| Area | Finding | Why it hurts on Android |
+|---|---|---|
+| Device detection | `detectRecommendedGraphicsPreset()` looked only at `hardwareConcurrency` + `deviceMemory`. | An 8-core phone with a weak Mali-G52 GPU was classified "capable" → `mobile` preset. `deviceMemory` is Chrome-Android-only; Firefox Android reports `undefined` → assumed mid-tier. |
+| Form factor | Phones and tablets were lumped together for art, but tablets got the **desktop canvas ceiling** (2560×1600 ≈ 4.1 Mpx). | 246 Mpx/s of fill at 60fps is the #1 heat source on Mali/Adreno tablets. |
+| Adaptive governor | Degraded 1 level per 90 slow frames (≈1.5 s), recovered per 600. Never dropped the frame cap. | A thermally throttling phone sat in a slideshow for up to ~6 s before reaching the resolution floor. |
+| Menu/title idle loops | 7 hero portrait canvases + dossier figure + ambient particles + title particles all ran `requestAnimationFrame` at **display rate** (90/120 Hz on modern phones), DPR up to 2. | The menu — where players idle for minutes — could cost more battery than the fight at 30fps. |
+| Renderer | 58 gradient constructions, 27 additive (`lighter`/`screen`) passes, 95 `shadowBlur` sites (already neutred when glow is off). Banner scrim/rule and backdrop-cover shade gradients were re-created **every frame**. | Per-frame allocation churn + extra blend passes force CPU raster/GC pressure on low-end devices. |
+| Assets | Phones already used ½-size atlases + ⅔-size backdrops. Tablets used full-size backdrops (~16 MB decoded RGBA each). No `fetchpriority`, so background waves competed with boot art. | Tablet tab-memory ceiling; background preload could starve the stage actually loading. |
+| Bundle/CSS | Single JS chunk (862 KB, ~250 KB gzip) + 223 KB CSS; all screens eagerly imported. ~50 `backdrop-filter` rules. | Slower first paint on 4G; backdrop blur is a known mobile compositing cost (not changed this pass — see §5). |
+| Already good | Mobile preset (glow off, DPR 1.5), 60/30 fps frame gate, paused/game-over single-paint freeze, HUD 20 Hz throttle, backdrop pre-scaling cache, `-mobile.webp` variants, service-worker persistent cache. | Kept as-is; this pass builds on it. |
+
+## 2. What was implemented (mobile/tablet-only)
+
+### 2.1 Real device profiling — `src/game/mobilePerf.ts` (new)
+- **GPU tier** from `WEBGL_debug_renderer_info` (Mali-G31/G52/G57/G71, Adreno ≤640 → `low`; Mali-G57/G68, Adreno 640–740 → `medium`; Adreno 7xx/8xx, Immortalis, Mali-G7xx → `high`). Unknown → `medium`, never optimistic `high`.
+- **Form factor:** phone (short side < 500 CSS px) vs tablet (≥ 500) vs desktop (fine pointer).
+- **Canvas pixel budget** per tier — phone low 960×540 (0.52 Mpx) · phone medium 1280×720 (0.92 Mpx) · phone high 1600×900 (1.44 Mpx) · tablet low 1600×1000 (1.6 Mpx) · tablet medium 2200×1240 (2.7 Mpx) · tablet high 2560×1440 (3.7 Mpx). Desktop ceiling unchanged (4.1 Mpx).
+- Save-Data / 2G–3G / `prefers-reduced-motion` count as constrained → `low` preset.
+- Fully unit-tested (`mobilePerf.test.ts`, 15 tests) with injected environments.
+
+### 2.2 Runtime — `src/game/runtime.ts`, `graphicsSettings.ts`
+- `syncCanvasResolution()` now clamps the backing store to the pixel budget (aspect-preserving) and to 1920×1080 on touch devices. Desktop clamp (2560×1600) untouched.
+- Governor reacts **2× faster on mobile** (45 frames to degrade, 300 to recover) and, at degrade level ≥ 3, drops the loop to **30fps** (`effectiveFrameCap`) — halving fill-rate heat when thermally bound. Desktop keeps 90/600 and never auto-drops the cap.
+- **Screen Wake Lock** requested while a mobile run is active (released on pause-background/destroy), so Android no longer dims the screen mid-battle. Best-effort; unsupported browsers unaffected.
+
+### 2.3 Renderer — `src/game/renderer.ts`
+- Additive-blend helpers (`additiveOp()`/`screenOp()`) return the original `lighter`/`screen` when glow is on (desktop) and fall back to `source-over` when glow is off (mobile/low presets). Applied to the hottest per-frame draws: atlas placements, minion VFX bursts, Hana skill effects, preview VFX. One-shot intro/death scenes keep additive passes.
+- Backdrop-cover shade and wave-banner scrim/rule gradients now use the existing `cachedGradient` cache instead of being rebuilt every frame.
+
+### 2.4 Assets — `src/game/assets.ts`
+- **Tablets now use the ⅔-size mobile backdrops** (invisible under the dark shade; halves decoded RGBA per stage). Full-size atlases retained on medium/high tablets; low-GPU tablets also get mobile atlases via the profile.
+- `fetchpriority`: boot/foreground art `high`, background preload waves `low`, so later stages never starve the fight that is loading.
+
+### 2.5 Menu/title idle cost — `MainMenu.tsx`, `TitleBackdropParticles.tsx`
+- Title particles: 30fps + DPR 1.5 cap on touch (was display-rate, DPR 2).
+- Hero portrait slots (7 canvases): ~20fps, staggered per hero so they don't repaint in the same tick.
+- Dossier hero figure + skill previews: 30fps on touch (cast timing unchanged — elapsed derives from the rAF timestamp).
+- Menu ambient particles: 42 → 24 dots, DPR 1.5, 30fps on touch.
+- Desktop keeps the original every-frame loops (240fps gate = display rate).
+
+## 3. Expected impact (calculated, worst-plausible cases)
+
+| Metric | Before | After (mobile) | Δ |
+|---|---|---|---|
+| Canvas ceiling, low-GPU phone | 4.10 Mpx | 0.52 Mpx | −87% fill pixels |
+| Canvas ceiling, mid phone (Pixel-class) | 4.10 Mpx | 0.92 Mpx | −78% |
+| Canvas ceiling, mid tablet | 4.10 Mpx | 2.73 Mpx | −33% |
+| Menu portrait repaints @120Hz display | 120/s × 7 canvases | ~20/s × 7 | −83% |
+| Title particle repaints @120Hz | 120/s | 30/s | −75% |
+| Time to reach governor floor (4 levels) | ~6 s of <38fps | ~3 s, then 30fps cap | playable sooner, less heat |
+| Per-frame gradient allocations (banner/cover) | 3/frame | 0 (cached) | less GC |
+
+Typical phones were already below the old ceiling thanks to DPR 1.5, so real-world
+gains concentrate on **tablets, DPR-3 phones, and low-GPU devices in long sessions**
+— exactly where thermal throttling bites. The menu/title throttles help every
+Android device immediately.
+
+## 4. Desktop separation guarantee
+- Fine-pointer devices get the desktop profile verbatim: `high` preset, 4.1 Mpx
+  budget, DPR cap 1.5, governor 90/600, HUD every frame.
+- Additive helpers return `lighter`/`screen` whenever glow is enabled (the desktop
+  presets), so desktop frames are pixel-identical.
+- Menu/title throttles only engage for coarse-touch devices.
+- Verified by `graphicsSettings.test.ts` + full suite (680 tests, 58 files, all passing).
+
+## 5. Recommendations status
+
+1. **Measure on real hardware** (see §6) — still outstanding: Mali-G52/G57 entry
+   phones and a Galaxy Tab A-series. Confirm the pixel budgets feel sharp enough;
+   tune §2.1 numbers. (Needs physical devices; cannot be done in CI.)
+2. **Code-split the screens** — done in pass 2 (§8.1).
+3. **Audit `backdrop-filter`** — done in pass 2 (§8.2).
+4. **Simulation allocations** — done in pass 2 (§8.3).
+5. **Atlas eviction on low-memory devices** — done in pass 2 (§8.4). (Decode-at-
+   display-size already existed via phone `-mobile.webp` variants + backdrop
+   pre-scaling; low-GPU tablets now also take mobile atlases via §2.1.)
+6. **Audio HEAD probing** — done in pass 2 (§8.5).
+7. **Snake** — excluded from this development by user direction; not addressed.
+
+## 6. On-device verification checklist
+- [ ] Chrome Android (Pixel-class + one Mali entry phone): Settings → Graphics shows
+      the expected preset; enable "Show FPS" for a 2-minute Boss 5 fight.
+- [ ] Galaxy Tab: chapter map → stage 3 backdrop sharpness acceptable at ⅔ size.
+- [ ] 10-minute continuous play: no progressive slowdown (thermal governor engages
+      and recovers), screen does not dim (wake lock), device stays warm-not-hot.
+- [ ] Airplane-mode relaunch: service worker serves the new split bundle (entry
+      `index-DWj9tg6I.js` + `vendor-*.js` + lazy screen chunks under `assets/`, all
+      cache-first); no stale-cache black screen. Open menu + start a battle offline
+      to exercise the lazy chunks.
+- [ ] Desktop Chrome/Firefox regression: visuals identical, FPS counter unchanged.
+
+## 7. Verification performed here
+- `npm run typecheck` — pass.
+- `npm test` — 695/695 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+  eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
+  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling), the
+  black-matte additive-blending regression tests and the hero-crisp test.
+- `eslint` on touched files — 0 errors (repo-wide warnings are pre-existing).
+- `npm run build` — pass; `dist/` regenerated (split chunks, see §8.1) and is
+  committed for GitHub Pages.
+
+## 8. Pass 2 — implemented follow-ups (Shadow Breath only; Snake untouched)
+
+### 8.1 Code-split screens + stable vendor chunk
+- `App.tsx`: MainMenu, BattleScreen, SettingsOverlay and the touch-layout editor
+  are `React.lazy` chunks behind `Suspense`; Title stays eager (first paint).
+  `isRecordEligible` moved to `src/game/recordEligibility.ts` (re-exported from
+  simulation.ts) so the entry chunk no longer statically pulls in the simulation.
+- After boot lifts, the lazy chunks are warmed on `requestIdleCallback` during
+  title idle time, so menu/battle entry shows no fallback flash.
+- `vite.config.ts`: `manualChunks` puts React/ReactDOM/scheduler in a stable
+  `vendor` chunk that survives app deploys in the SW shell cache.
+- Measured: first-load JS 890 KB / 254 KB gzip (single chunk) → entry 176.7 KB +
+  vendor 223.1 KB = 399.9 KB / 123.7 KB gzip (**−51%**), CSS 230.9 KB / 42.1 KB gzip.
+  Deferred: MainMenu 37.5 KB, BattleScreen 106.1 KB, shared simulation 160.5 KB,
+  StageLoadingScreen/renderer 159.0 KB, Settings 16.0 KB, TouchControls 13.3 KB
+  (gzip 1.1–43.9 KB each). The >500 KB chunk warning is gone.
+
+### 8.2 `backdrop-filter` audit (~50 rules)
+- Coarse pointers: blur dropped entirely over the live canvas (pause overlay,
+  mobile/desktop HUD cards, touch pads/medallion, FPS badge) and over full-screen
+  veils/large menu cards (backgrounds are 0.86+ alpha, so nothing visually
+  changes); title buttons get a slightly deeper background to compensate.
+  Small menu chips are capped at `blur(4px)` (was 8–16px).
+- Keyed off `data-gfx-preset` too: `low` drops the same blurs on any pointer;
+  `mobile`/`medium` drop canvas overlays. High/ultra desktop glass is untouched.
+  Rules live at the end of `touch-safeguards.css` (last import) + the touch-controls
+  coarse block now sets `none` instead of `blur(4px)`.
+
+### 8.3 Simulation allocation reuse (`simulation.ts`)
+- `retainInPlace()` replaces per-tick `arr = arr.filter(...)` sweeps: expired
+  effects, expired boss hazards, dead-enemy sweeps, Hana projectile clear,
+  crackling-barrage shot burn, seismic-counter effect drops, decoy removal —
+  zero array allocation per tick, order and side effects preserved.
+- `nearestBy()` replaces `filter().sort(cmp).slice(0,n)` target selection
+  (previously hypot() was recomputed O(n log n) times per call in comparators):
+  spirit-lattice primary/pack (called by the renderer every frame), chain-spark
+  candidates, crackling-barrage arcs, blossom-snare lock, aegis attacker,
+  Grimm assist targeting, and the per-enemy-per-tick decoy-taunt scan (which
+  allocated two arrays per enemy per tick even with zero decoys).
+- Farthest-target scan (Spirit Bloom) and the living-echo/living-mob and barrage
+  tick-frame counters are now single-pass loops with no allocations.
+- Emergency FPS floor (mobile only): if the smoothed frame time stays ≥44ms
+  (the runtime clamps samples at 50ms, so a loop collapsed to ~9fps saturates
+  the EMA just under 50) for 13+ frames, the governor jumps straight to
+  MAX_DEGRADE_LEVEL instead of taking ~15–20s of slideshow to walk there;
+  level 4 on mobile also halves effect particles and drops damage numbers.
+  The normal degrade threshold is now budget+9.4ms, which stays reachable at
+  a 30fps cap under the 50ms clamp (the old ×1.56 form needed 52ms there —
+  unreachable, so low-preset phones never degraded). This bounds the
+  *duration* of a collapse; it cannot guarantee a frame rate (see §9).
+- Real-device retune (Camon 20 Pro 4G report): a Tecno Camon 20 Pro 4G
+  (Helio G99 / Mali-G57 MC2) reported sustained ~9fps at the medium
+  profile. Mali-G57 now classifies as **low** (low preset, 960×540 phone
+  budget, 30fps cap), a governor **level 5** hard floor was added
+  (still-collapsed at level 4 → 0.5× scale, 480×270 min canvas on mobile),
+  and migration **wave 3** moves existing auto-mobile/medium saves on
+  reclassified-low devices to Low once (marker-gated; deliberate
+  High/Ultra untouched, manual re-pick sticks). Affected profile is
+  unit-tested with the Camon 20 Pro 4G environment. Pending on-device
+  retest of the new build.
+
+### 8.4 Low-memory hero-atlas eviction (`assets.ts`, `BattleScreen.tsx`, `renderer.ts`)
+- `releaseInactiveHeroAtlases(active)` drops every other hero's main, state and
+  VFX atlases (clearing `src` so decoded RGBA is collectible) on low-memory
+  devices at battle start — a 2048² atlas is ~16.8 MB decoded, six inactive
+  heroes ≈ 100 MB. Desktop (non-low-memory) is a no-op.
+- Safety: `drawCharacterPreview` now self-heals via `requestAtlasArt` (the same
+  pattern boss draws already used), and `requestAtlasArt` forgets keys whose
+  load succeeded so an evicted atlas (menu portraits after a battle, Dojo clone
+  heroes) can be re-requested from the SW cache. Failed keys stay remembered,
+  so a missing file still cannot storm per-frame requests.
+
+### 8.5 Audio probing via shipped manifest (`dungeonMusic.ts`)
+- The build-generated `sw-manifest.json` already lists every shipped music file.
+  One cached fetch of it now decides m4a-vs-mp3 per scene with **zero HEAD
+  requests** (was up to 10 on first visit). If the manifest is unreadable
+  (dev server, offline first visit), the previous HEAD-probe chain runs as
+  fallback. Covered by 4 new unit tests; existing probe tests updated for the
+  manifest-first order.
+
+## 9. Can this guarantee FPS never drops to 9?
+No — and no web game can honestly promise that on arbitrary Android hardware.
+What the current build does is make a *sustained* 9fps collapse on a
+supported device very unlikely and short-lived: per-device pixel budgets
+(up to −87% fill pixels on low-GPU phones), glow/additive-blur/CSS-blur
+passes off, 30fps cap + resolution floor on thermal throttle, HUD at 20Hz,
+atlas eviction against memory-pressure kills, and now the emergency floor
+above (max degrade within ~1–2s of a collapse, gradual recovery).
+Update: a sustained-~9fps report did arrive from a Tecno Camon 20 Pro 4G
+(Mali-G57 MC2), prompting the retune in §8.3 (G57→low, level-5 floor,
+wave-3 save migration). That retune is test-verified but **not yet
+device-verified** — it needs a retest on the Camon with the new build
+(preview branch, not GitHub Pages main). Residual ways to still see
+~9fps even after the retune: (a) hardware below the assumed floor
+(e.g. a heavily throttled 2019 Mali-G31 device in a battery-saver mode,
+where even the minimum simulation+raster work per frame exceeds the
+budget at the lowest settings); (b) transient stalls — atlas decode, GC,
+spawn bursts — which can spike a single frame to hundreds of ms and dip
+any 1-second FPS window without the gameplay loop sustaining that rate;
+(c) the user manually selecting Ultra/High on a weak phone (the governor
+and pixel budget still engage, but from a higher starting point);
+(d) OS/browser behaviour outside the page's control (background CPU
+limits, thermal clock caps, tab pressure). If sustained 9fps is observed
+on a specific device, reproduce it with Settings → Show FPS on, note the
+device/GPU tier and preset shown, and the remaining dials are: lower the
+pixel budgets in `mobilePerf.ts`, or add a level-5 floor (0.5× scale,
+particles off entirely).
+
+
+**Chapter 5 follow-up (real-device report: “in chapter 5 it dropped to 3 fps”,
+same Camon 20 Pro 4G / Mali-G57).** Chapter 5 is the Kitsune boss — the heaviest
+draw load in the game — and the static audit found the remaining per-frame costs
+concentrated there, all now gated to the glow-off (mobile/low) path so desktop
+rendering is unchanged:
+
+- **Skill sheets**: Kitsune's six VFX sheets blit at 480–980px every frame of an
+  attack. With rich effects off they now render at 72% size (55% at the
+  emergency floor) — they are decorative overlays on the procedural hazards
+  that carry the hitboxes, so gameplay readability is unchanged.
+- **Hazard/projectile gradients**: fox-fire pillars, phantom thrusts, soul
+  wisps (30+ live during the Requiem surge) and caster projectiles built fresh
+  `CanvasGradient`s per hazard per frame. Glow-off they are solid fills now.
+- **Boss intro/death cinematics**: full-screen vignette/beam/scorch gradients
+  were allocated per frame and blended additively even with glow off. They are
+  cached per boss/size (envelope via `globalAlpha`) and use the same
+  source-over fallback as the fight path.
+- **Smoothing**: battle-path sprite blits forced `imageSmoothingQuality =
+  'high'`; glow-off they use `'low'` (the boss-atlas path already did).
+- **Governor reaction time**: the frame EMA clamps samples at 50ms, so a true
+  333ms (3fps) frame looked like ~18fps to the emergency floor and took
+  seconds of slideshow (at 3fps, ~15 rendered frames ≈ 5s) to bottom out. A
+  severe-frame streak (≥100ms drawn frames; 3 → level 4, 6 → level 5, reset by
+  any healthy frame or tab pause) now reaches the floor within ~1–2s of
+  wall-clock collapse. Low-tier phones also get a hard floor dial set
+  (30fps cap, low combat VFX, ambient off, DPR 1.0, renderScale ≤ 0.8)
+  regardless of the picked preset, and `burst()` particle spawns scale down
+  at degrade ≥4.
+Test-verified (692/692) but, again, **not device-verified** — retest Chapter 5
+on the Camon with Show FPS on. If it still collapses, the badge's
+`draw Xms · sim Yms` split is the next diagnostic: draw-bound points at the
+sheet/hazard raster above; sim-bound would point at particle/enemy counts.
+
+**Black-background demon sprites (follow-up report).** On glow-off devices the
+mobile additive fallback (`additiveOp()`/`screenOp()` → `source-over`) was also
+routed to sheets that are *opaque pure-black art with no alpha channel* — all
+18 minion VFX sheets (attack bursts and the row-3 defeat bursts, hence demons
+dying inside a black square), the Arachnid and Kurokage boss sheets, and the
+Kurokage projectile sheets. Pixel inspection confirmed those 31 sheet families
+(62 files with mobile variants) are the only alpha-less sprites besides the
+backdrops; every body/hero/Kitsune sheet already carries real alpha. Those
+draw sites now composite with `'lighter'`/`'screen'` unconditionally — for
+black-matte art the blend is correctness, not a glow effect — while
+transparent sprites and procedural glow keep the cheap source-over fallback.
+Regression tests pin the composite op used for a minion defeat burst and an
+Arachnid boss sheet on the Low preset.
+
+**Stage 6 (Arachnid) 7fps follow-up + hero crispness on Low.** Stage 6's boss
+sheets are the other opaque black-matte family: 680–920px screen-blended
+cataclysm/attack mattes every frame of an attack. They now shrink with the
+same mobile FX scale as the Kitsune sheets (72% glow-off, 55% at the emergency
+floor) inside `drawBossAtlasFrame`, and minion bursts draw at most the 12 most
+recent at the same scale — the procedural hazard shapes still carry hitbox
+readability at full size. Separately, the hero sprite itself was being
+downscaled with the glow-off `'low'` image-smoothing filter; both hero
+branches now force `'high'` smoothing even on Low (one blit per frame is
+negligible next to the boss sheets). Honest limit: smoothing quality fixes
+the atlas downscale step, not the backing-store resolution — on Low the whole
+scene still renders at the governor's pixel budget, so the hero is crisper at
+the edges but the frame is not 1080p. Raising the Low render scale instead
+would spend the Stage-6 frame budget that is already exhausted.

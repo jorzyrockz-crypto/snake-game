@@ -11,12 +11,15 @@ import {
 } from './config';
 import {
   bossTriggerForState,
+  burst,
   createGameState,
   damageEnemy,
   spawnEnemy,
   startKitsuneBossAttack,
   updateGame,
 } from './simulation';
+import { drawGame } from './renderer';
+import { applyGraphicsPreset } from './graphicsSettings';
 import type { EnemyStateData, GameState, InputState } from './types';
 
 const idleInput: InputState = { left: false, right: false, up: false, down: false };
@@ -254,5 +257,64 @@ describe('Kitsune Phase 2 — Nine-Tailed Mirage', () => {
 
     boss.bossAttack = undefined;
     expect(startKitsuneBossAttack(state, boss, 'kitsuneRequiem')).toBe(false);
+  });
+});
+
+describe('Kitsune mobile FX budget (Chapter 5 collapse fixes)', () => {
+  it('burst() honours the runtime emergency particle scale without touching gameplay', () => {
+    const state = setup();
+    burst(state, 100, 100, '#ffffff', 20, 100);
+    expect(state.particles).toHaveLength(20);
+
+    const emergency = setup();
+    emergency.fxParticleScale = 0.15; // runtime level-5 floor
+    burst(emergency, 100, 100, '#ffffff', 20, 100);
+    expect(emergency.particles).toHaveLength(3);
+  });
+
+  it('draws the skill sheets at reduced size on the Low preset (glow off), full size on High', () => {
+    const fakeImage = { complete: true, naturalWidth: 1024, naturalHeight: 1024, src: 'fake-atlas' };
+    const assets = {
+      get: () => fakeImage,
+      ensureLoaded: () => Promise.resolve(),
+    } as unknown as Parameters<typeof drawGame>[2];
+
+    const recordWidths = (graphics: ReturnType<typeof applyGraphicsPreset>): number[] => {
+      const widths: number[] = [];
+      const gradient = { addColorStop: () => undefined };
+      const target: Record<string, unknown> = {
+        canvas: { width: 960, height: 540 },
+        measureText: () => ({ width: 10 }),
+        createLinearGradient: () => gradient,
+        createRadialGradient: () => gradient,
+        drawImage: (...args: unknown[]) => {
+          // 9-arg blits: (img, sx, sy, sw, sh, dx, dy, dw, dh) — record dw.
+          if (args.length >= 9 && typeof args[7] === 'number') widths.push(args[7] as number);
+        },
+      };
+      const ctx = new Proxy(target, {
+        get(t, prop) {
+          if (prop in t) return t[prop as string];
+          return () => undefined;
+        },
+        set(t, prop, value) {
+          t[prop as string] = value;
+          return true;
+        },
+      }) as unknown as CanvasRenderingContext2D;
+
+      const state = setup();
+      const boss = addKitsune(state);
+      state.enemies = [boss];
+      expect(startKitsuneBossAttack(state, boss, 'spiritMistDash')).toBe(true);
+      if (boss.bossAttack) boss.bossAttack.time = boss.bossAttack.windup + 0.1;
+      drawGame(ctx, state, assets, undefined, graphics);
+      return widths;
+    };
+
+    // Low preset: glow off -> the 520px mist sheet renders at 72% (374.4px).
+    expect(recordWidths(applyGraphicsPreset('low'))).toContain(520 * 0.72);
+    // High preset: glow on -> untouched desktop size.
+    expect(recordWidths(applyGraphicsPreset('high'))).toContain(520);
   });
 });

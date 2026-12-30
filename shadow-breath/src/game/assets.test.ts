@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AssetLibrary, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
-import { DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
+import { ATLASES, DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
 
 /**
  * Regression coverage for the Chapter 4 "pink slab" bug: on a cold mobile
@@ -227,6 +227,49 @@ describe('state sheets load on demand, never with the block', () => {
     // outside the roster — it must resolve harmlessly and load nothing.
     await expect(library.ensureHeroStateAtlas('unreleased-hero' as never)).resolves.toBeUndefined();
     expect(library.get('yukiStates')).toBeUndefined();
+  });
+});
+
+describe('releaseInactiveHeroAtlases (low-memory eviction)', () => {
+  /** Re-stub navigator as a touch device so the library builds lowMemory=true. */
+  function asTouchDevice(): void {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8, connection: undefined },
+      configurable: true,
+    });
+  }
+
+  it('evicts other heroes\' main, state and VFX atlases but keeps the active hero', async () => {
+    asTouchDevice();
+    const library = new AssetLibrary();
+    await library.ensureLoaded(ATLASES.yuki.asset);
+    await library.ensureLoaded(ATLASES.zeko.asset);
+    await library.ensureHeroStateAtlas('yuki');
+    await library.ensureHeroStateAtlas('zeko');
+    await library.ensureLoaded('zekoVoltDash');
+    expect(library.get(ATLASES.zeko.asset)).toBeDefined();
+    expect(library.get('zekoStates')).toBeDefined();
+
+    library.releaseInactiveHeroAtlases('yuki');
+
+    // Active hero fully retained.
+    expect(library.get(ATLASES.yuki.asset)).toBeDefined();
+    expect(library.get('yukiStates')).toBeDefined();
+    // Everyone else's decoded bitmaps are gone...
+    expect(library.get(ATLASES.zeko.asset)).toBeUndefined();
+    expect(library.get('zekoStates')).toBeUndefined();
+    expect(library.get('zekoVoltDash')).toBeUndefined();
+    // ...and can be re-fetched on demand (menu portraits / Dojo clones).
+    await library.ensureLoaded(ATLASES.zeko.asset);
+    expect(library.get(ATLASES.zeko.asset)).toBeDefined();
+  });
+
+  it('is a no-op on desktop (non-low-memory) libraries', async () => {
+    // The default harness navigator is a fine-pointer desktop.
+    const library = new AssetLibrary();
+    await library.ensureLoaded(ATLASES.zeko.asset);
+    library.releaseInactiveHeroAtlases('yuki');
+    expect(library.get(ATLASES.zeko.asset)).toBeDefined();
   });
 });
 

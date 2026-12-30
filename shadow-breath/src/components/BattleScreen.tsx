@@ -64,7 +64,6 @@ interface BattleScreenProps {
   touchOverlay: TouchOverlayMode;
   showTouchKeyHints: boolean;
   touchLayout: TouchLayoutConfig;
-  touchLayoutVersion?: number;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
   onEditTouchLayout: () => void;
   survivalBestScore?: number;
@@ -133,7 +132,6 @@ export function BattleScreen({
   touchOverlay,
   showTouchKeyHints,
   touchLayout,
-  touchLayoutVersion = 0,
   onChangeTouchLayout,
   onEditTouchLayout,
   survivalBestScore = 0,
@@ -356,6 +354,11 @@ export function BattleScreen({
     // demand so it never competes with the boot block, and only for the hero
     // actually being played.
     void assets.ensureHeroStateAtlas(char);
+    // Low-memory devices: a fight only draws this hero, so drop the other
+    // six heroes' atlases (~17 MB decoded each at 2048²) before the stage
+    // art decodes. No-op on desktop. The menu's portrait self-heal and the
+    // Dojo clone draws re-request from the SW cache when needed again.
+    assets.releaseInactiveHeroAtlases(char);
     // The opening lord's body sheet (and the Awakened Form, for the sovereign) is
     // requested before the first frame. Otherwise a fight starts on the procedural
     // stand-in until the first draw's self-heal lands, and on low-memory devices
@@ -670,7 +673,6 @@ export function BattleScreen({
           />
         )}
         <TouchControls
-          key={`battle-touch-controls-${touchLayoutVersion}`}
           char={snapshot.char}
           active={showTouchOverlay}
           paused={paused}
@@ -679,6 +681,7 @@ export function BattleScreen({
           layout={touchLayout}
           onChangeLayout={onChangeTouchLayout}
           runtimeRef={runtimeRef}
+          touchDevice={touchMode}
           onAction={(action) => runtimeRef.current?.dispatch(action)}
           onTouch={(action, pointerId, active) => runtimeRef.current?.setTouch(action, pointerId, active)}
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}

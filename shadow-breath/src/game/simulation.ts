@@ -462,9 +462,9 @@ export function hudForState(state: GameState): HudSnapshot {
  * entry run is kept out of it — but it is still logged with its entry stage, so
  * entry runs can be analysed later instead of being thrown away.
  */
-export function isRecordEligible(result: Pick<RunResult, 'entryStage'>): boolean {
-  return (result.entryStage ?? 1) <= 1;
-}
+// Defined in recordEligibility.ts (re-exported here for existing importers) so
+// App's entry chunk no longer statically pulls in this whole module.
+export { isRecordEligible } from './recordEligibility';
 
 export function resultForState(state: GameState): RunResult {
   return {
@@ -711,8 +711,77 @@ export function startUltimate(state: GameState): boolean {
   return true;
 }
 
+/**
+ * In-place retain — the allocation-free form of
+ * `arr = arr.filter(keep)` for the per-tick sweeps (expired effects, dead
+ * enemies, expired hazards). The old form allocated a fresh array every tick
+ * at 30–60Hz; on a phone that steady churn is GC pressure in the middle of a
+ * boss fight. Order is preserved exactly. The predicate must not mutate the
+ * array being compacted (burst()/floatText() push to OTHER state arrays —
+ * particles/popups — which is the only side effect any current call site has).
+ */
+function retainInPlace<T>(items: T[], keep: (item: T) => boolean): T[] {
+  let write = 0;
+  for (let read = 0; read < items.length; read += 1) {
+    const item = items[read];
+    if (keep(item)) {
+      items[write] = item;
+      write += 1;
+    }
+  }
+  items.length = write;
+  return items;
+}
+
+/**
+ * The `count` nearest accepted items by `distance`, ascending — the
+ * allocation-free form of `items.filter(accept).sort(byDistance).slice(0, n)`.
+ * The old chain built a full filtered copy AND ran a comparator that
+ * recomputed hypot() O(n log n) times per call; several call sites run per
+ * enemy per tick (decoy taunt, spirit-lattice targeting). This is a single
+ * pass keeping only the tiny result list (count ≤ 5 everywhere), with the
+ * same stable tie-breaking as Array.sort (earlier item wins equal distances).
+ */
+function nearestBy<T>(
+  items: readonly T[],
+  distance: (item: T) => number,
+  accept: (item: T) => boolean,
+  count: number,
+): T[] {
+  const best: T[] = [];
+  const bestDist: number[] = [];
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    if (!accept(item)) continue;
+    const d = distance(item);
+    let pos = 0;
+    while (pos < best.length && bestDist[pos] <= d) pos += 1;
+    if (pos >= count) continue;
+    best.splice(pos, 0, item);
+    bestDist.splice(pos, 0, d);
+    if (best.length > count) {
+      best.pop();
+      bestDist.pop();
+    }
+  }
+  return best;
+}
+
+/** Count of due barrage tick frames without allocating a filtered copy. */
+function countFramesDue(frames: readonly number[], local: number, dt: number, fps: number): number {
+  let due = 0;
+  for (let i = 0; i < frames.length; i += 1) {
+    if (local + dt >= frames[i] / fps) due += 1;
+  }
+  return due;
+}
+
 export function burst(state: GameState, x: number, y: number, color: string, count = 8, power = 90): void {
-  for (let i = 0; i < count; i += 1) {
+  // Emergency-degrade spawn scaling (runtime-set, mobile level ≥4): fewer
+  // decorative particles to simulate, allocate and rasterize. Visual only.
+  const fxScale = state.fxParticleScale ?? 1;
+  const scaledCount = fxScale >= 1 ? count : Math.max(1, Math.round(count * fxScale));
+  for (let i = 0; i < scaledCount; i += 1) {
     if (state.particles.length >= MAX_PARTICLES) break;
     const angle = Math.random() * Math.PI * 2;
     const speed = randomBetween(power * 0.3, power);
@@ -1092,9 +1161,7 @@ export function damageEnemy(
   if (enemy.heroId && amount > 0) {
     if ((enemy.cloneGuardTimer ?? 0) > 0) {
       enemy.cloneGuardTimer = 0;
-      state.effects = state.effects.filter(
-        (effect) => !(effect.kind === 'seismicCounter' && effect.hostile && effect.hostileOwnerId === enemy.id && (effect.damage ?? 0) === 0),
-      );
+      retainInPlace(state.effects, (effect) => !(effect.kind === 'seismicCounter' && effect.hostile && effect.hostileOwnerId === enemy.id && (effect.damage ?? 0) === 0));
       const counterFacing = Math.sign(state.player.x - enemy.x) || 1;
       addSkillEffect(
         state, 'seismicCounter',
@@ -1380,12 +1447,13 @@ export function detonateStatic(state: GameState, enemy: EnemyStateData, directio
   floatText(state, x, groundY(lane) - 105, `Overload · ${stacks} Static!`, '#a5f3fc');
   state.shake = Math.max(state.shake, 9);
 
-  const candidates = state.enemies
-    .filter((candidate) => !candidate.dead && candidate.id !== enemy.id
-      && Math.hypot(candidate.x - x, (candidate.lane - lane) * 85) < 270)
-    .sort((a, b) => Math.hypot(a.x - x, (a.lane - lane) * 85)
-      - Math.hypot(b.x - x, (b.lane - lane) * 85))
-    .slice(0, 2);
+  const chainDist = (candidate: EnemyStateData) => Math.hypot(candidate.x - x, (candidate.lane - lane) * 85);
+  const candidates = nearestBy(
+    state.enemies,
+    chainDist,
+    (candidate) => !candidate.dead && candidate.id !== enemy.id && chainDist(candidate) < 270,
+    2,
+  );
   candidates.forEach((candidate) => {
     const chainDirection = Math.sign(candidate.x - x) || direction;
     damageEnemy(state, candidate, Math.max(4, bonus * 0.45), chainDirection, false, 5);
@@ -1396,11 +1464,13 @@ export function detonateStatic(state: GameState, enemy: EnemyStateData, directio
 
 function releaseChainSpark(state: GameState, excludedIds: number[] = []): void {
   const player = state.player;
-  const target = state.enemies
-    .filter((enemy) => !enemy.dead && !excludedIds.includes(enemy.id)
-      && Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85) < 340)
-    .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85)
-      - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
+  const chainDist = (enemy: EnemyStateData) => Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+  const target = nearestBy(
+    state.enemies,
+    chainDist,
+    (enemy) => !enemy.dead && !excludedIds.includes(enemy.id) && chainDist(enemy) < 340,
+    1,
+  )[0];
   if (!target) return;
   const direction = Math.sign(target.x - player.x) || player.facing;
   damageEnemy(state, target, CHARACTERS.zeko.damage * 0.55, direction, false, 4);
@@ -1565,7 +1635,7 @@ function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   // Heavy Aegis Seal clears nearby enemy projectiles in a burst of pink petals!
   if (isHeavy && state.enemyProjectiles?.length) {
     let cleared = 0;
-    state.enemyProjectiles = state.enemyProjectiles.filter((p) => {
+    retainInPlace(state.enemyProjectiles, (p) => {
       const hit = Math.abs(p.x - player.x) < 165 && Math.abs(p.lane - player.lane) < 1.15;
       if (hit) {
         cleared += 1;
@@ -1739,7 +1809,9 @@ function vexaUltimateHit(state: GameState): void {
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
   // Eclipse Howl first: live decoys empower, then the eclipse detonates them.
   triggerResonance(state, 'ultimate');
-  [...state.decoys].filter((decoy) => !decoy.hostile).forEach((decoy) => detonateDecoy(state, decoy));
+  for (const decoy of [...state.decoys]) {
+    if (!decoy.hostile) detonateDecoy(state, decoy);
+  }
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     // Screen-wide ambush: every Hex mark detonates for +30% per stack consumed,
@@ -1893,9 +1965,7 @@ function addSkillEffect(
 export function spiritLatticePrimary(state: GameState): EnemyStateData | undefined {
   const player = state.player;
   const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
-  return state.enemies
-    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
-    .sort((a, b) => dist(a) - dist(b))[0];
+  return nearestBy(state.enemies, dist, (e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange, 1)[0];
 }
 
 /**
@@ -1908,10 +1978,7 @@ export function spiritLatticePrimary(state: GameState): EnemyStateData | undefin
 export function spiritLatticePack(state: GameState): EnemyStateData[] {
   const player = state.player;
   const dist = (e: EnemyStateData) => bodyGapFrom(e, player.x, player.lane);
-  return state.enemies
-    .filter((e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange)
-    .sort((a, b) => dist(a) - dist(b))
-    .slice(0, SPIRIT_LATTICE.maxTargets);
+  return nearestBy(state.enemies, dist, (e) => !e.dead && dist(e) <= SPIRIT_LATTICE.lockRange, SPIRIT_LATTICE.maxTargets);
 }
 
 function triggerSkill(state: GameState, skill: SkillId): void {
@@ -2011,9 +2078,13 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     // True long-range archer volley: auto-locks the farthest enemy ahead up to 560px
     // (or lands 400px ahead on open ground), clamped to active side-scrolling bounds.
     const bounds = worldBoundsX(state);
-    const farTarget = state.enemies
-      .filter((e) => !e.dead && (e.x - player.x) * player.facing >= 120 && Math.abs(e.x - player.x) <= SPIRIT_BLOOM_BARRAGE.lockRange)
-      .sort((a, b) => Math.abs(b.x - player.x) - Math.abs(a.x - player.x))[0];
+    let farTarget: EnemyStateData | undefined;
+    let farthest = -1;
+    for (const e of state.enemies) {
+      if (e.dead || (e.x - player.x) * player.facing < 120) continue;
+      const ahead = Math.abs(e.x - player.x);
+      if (ahead <= SPIRIT_BLOOM_BARRAGE.lockRange && ahead > farthest) { farthest = ahead; farTarget = e; }
+    }
     const desiredX = farTarget ? farTarget.x : player.x + player.facing * SPIRIT_BLOOM_BARRAGE.castDistance;
     const zoneX = clamp(desiredX, bounds.min + 60, bounds.max - 60);
     addSkillEffect(state, skill, zoneX, player.lane, player.facing, SPIRIT_BLOOM_BARRAGE.duration, 0, false, [], 0);
@@ -2094,9 +2165,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
   if (skill === 'blossomSnare') {
     // Smart-lock nearest enemy within 520px inside worldBoundsX and pull nearby demons inward!
     const bounds = worldBoundsX(state);
-    const lock = state.enemies
-      .filter((e) => !e.dead && Math.abs(e.x - player.x) <= 520)
-      .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 90) - Math.hypot(b.x - player.x, (b.lane - player.lane) * 90))[0];
+    const lockDist = (e: EnemyStateData) => Math.hypot(e.x - player.x, (e.lane - player.lane) * 90);
+    const lock = nearestBy(state.enemies, lockDist, (e) => !e.dead && Math.abs(e.x - player.x) <= 520, 1)[0];
     const centerX = lock
       ? clamp(lock.x, bounds.min + 60, bounds.max - 60)
       : clamp(player.x + player.facing * 240, bounds.min + 60, bounds.max - 60);
@@ -2648,7 +2718,7 @@ function updateSkills(state: GameState, dt: number): void {
       // Momentum, so it and the spark guard answer different questions.
       const shots = state.enemyProjectiles;
       if (shots && shots.length > 0) {
-        state.enemyProjectiles = shots.filter((shot) => {
+        retainInPlace(shots, (shot) => {
           if (Math.abs(shot.lane - effect.lane) > 0.6) return true;
           if (Math.abs(shot.x - effect.x) > 70) return true;
           state.stats.barrageParries += 1;
@@ -2662,12 +2732,14 @@ function updateSkills(state: GameState, dt: number): void {
         // on its hemisphere, and its facing never flips on a hit. Without
         // this, the backward arc would latch onto a demon in front, snap
         // back across Zeko, and keep traveling the wrong way.
-        const target = state.enemies
-          .filter((enemy) => !enemy.dead && !effect.hits.includes(enemy.id)
-            && (enemy.x - state.player.x) * effect.facing >= 0
-            && Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85) < 190)
-          .sort((a, b) => Math.hypot(a.x - effect.x, (a.lane - effect.lane) * 85)
-            - Math.hypot(b.x - effect.x, (b.lane - effect.lane) * 85))[0];
+        const arcDist = (enemy: EnemyStateData) => Math.hypot(enemy.x - effect.x, (enemy.lane - effect.lane) * 85);
+        const target = nearestBy(
+          state.enemies,
+          arcDist,
+          (enemy) => !enemy.dead && !effect.hits.includes(enemy.id)
+            && (enemy.x - state.player.x) * effect.facing >= 0 && arcDist(enemy) < 190,
+          1,
+        )[0];
         if (target) {
           const direction = Math.sign(target.x - effect.x) || effect.facing;
           effect.hits.push(target.id);
@@ -2903,7 +2975,7 @@ function updateSkills(state: GameState, dt: number): void {
       if (effect.hostile) {
         // Clone-cast barrage (Dojo PvP prep): same frame beats, aimed at the player.
         const playerInZone = Math.hypot(player.x - effect.x, (player.lane - effect.lane) * 62) < 175;
-        const due = SPIRIT_BLOOM_BARRAGE.tickFrames.filter((frame) => local + dt >= frame / fps).length;
+        const due = countFramesDue(SPIRIT_BLOOM_BARRAGE.tickFrames, local, dt, fps);
         while (Math.floor(effect.pulse) < due) {
           effect.pulse += 1;
           if (playerInZone) hurtPlayer(state, Math.max(1, Math.round(SPIRIT_BLOOM_BARRAGE.tickDamage * dojoHeroDifficultyOf(state).dmgMult)));
@@ -2923,7 +2995,7 @@ function updateSkills(state: GameState, dt: number): void {
         }
         return;
       }
-      const ticksDue = SPIRIT_BLOOM_BARRAGE.tickFrames.filter((frame) => local + dt >= frame / fps).length;
+      const ticksDue = countFramesDue(SPIRIT_BLOOM_BARRAGE.tickFrames, local, dt, fps);
       if (ticksDue > Math.floor(effect.pulse)) {
         effect.pulse = ticksDue;
         state.enemies.forEach((enemy) => {
@@ -3204,7 +3276,7 @@ function updateSkills(state: GameState, dt: number): void {
       }
     }
   });
-  state.effects = state.effects.filter((effect) => effect.time < effect.delay + effect.duration);
+  retainInPlace(state.effects, (effect) => effect.time < effect.delay + effect.duration);
 }
 
 
@@ -3225,7 +3297,7 @@ function spawnDecoy(
 }
 
 function detonateDecoy(state: GameState, decoy: DecoyState): void {
-  state.decoys = state.decoys.filter((candidate) => candidate.id !== decoy.id);
+  retainInPlace(state.decoys, (candidate) => candidate.id !== decoy.id);
   addSkillEffect(state, 'hexMist', decoy.x, decoy.lane, decoy.facing, 0.45, 0, true);
   if (decoy.hostile) {
     // Clone-cast mirage (PvP v3): shatters onto the player instead of demons.
@@ -3351,9 +3423,7 @@ function triggerSeismicCounter(state: GameState): void {
   player.guardTimer = 0;
   // Block landed: drop the looping brace and jump to the parry flash — the slam
   // effect plays atlas frames 4-15, with damage at the frame-8 impact (updateSkills).
-  state.effects = state.effects.filter(
-    (effect) => !(effect.kind === 'seismicCounter' && !effect.hostile && (effect.damage ?? 0) === 0),
-  );
+  retainInPlace(state.effects, (effect) => !(effect.kind === 'seismicCounter' && !effect.hostile && (effect.damage ?? 0) === 0));
   addSkillEffect(
     state, 'seismicCounter',
     player.x + player.facing * SEISMIC_COUNTER.slamOriginOffset, player.lane, player.facing,
@@ -3404,9 +3474,8 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
       }
     } else if (aegisEffect) {
       // Deflect flash (frames 9-11), mirrored toward the striking demon's side.
-      const attacker = state.enemies
-        .filter((enemy) => !enemy.dead)
-        .sort((a, b) => Math.hypot(a.x - player.x, (a.lane - player.lane) * 85) - Math.hypot(b.x - player.x, (b.lane - player.lane) * 85))[0];
+      const attackerDist = (enemy: EnemyStateData) => Math.hypot(enemy.x - player.x, (enemy.lane - player.lane) * 85);
+      const attacker = nearestBy(state.enemies, attackerDist, (enemy) => !enemy.dead, 1)[0];
       if (attacker) aegisEffect.facing = Math.sign(attacker.x - player.x) || player.facing;
       aegisEffect.damage = 1;
       aegisEffect.pulse = aegisEffect.time;
@@ -5500,7 +5569,8 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   // Calamity Echo summon waves: HP-triggered, fire once per wave, suppressed
   // while the echo cap is reached. Wave A (60% HP, Phase 2) → Wave B (42%, P2)
   // → Wave C (20%, P3). Each wave spawns two minified bosses from opposite flanks.
-  const livingEchoes = state.enemies.filter((e) => !e.dead && e.calamityEcho).length;
+  let livingEchoes = 0;
+  for (const e of state.enemies) if (!e.dead && e.calamityEcho) livingEchoes += 1;
   if (livingEchoes < KUROKAGE_ECHO_CAP) {
     const flags = enemy.kurokageWaveFlags ?? new Set<KurokageWaveFlag>();
     for (let i = 0; i < KUROKAGE_SUMMON_WAVES.length; i += 1) {
@@ -6642,7 +6712,7 @@ function updateBossHazards(state: GameState, dt: number): void {
       burst(state, hazard.x, groundY(Math.max(0, hazard.lane)) - 12, color, 10, 130);
     }
   });
-  state.bossHazards = state.bossHazards.filter((hazard) => hazard.time < hazard.delay + hazard.duration);
+  retainInPlace(state.bossHazards, (hazard) => hazard.time < hazard.delay + hazard.duration);
 }
 
 export function skipBossIntro(state: GameState): boolean {
@@ -6747,7 +6817,7 @@ export function dojoSpawnCaster(state: GameState): void {
 
 export function dojoSpawnBoss(state: GameState): void {
   if (state.mode !== 'training') return;
-  state.enemies = state.enemies.filter((e) => e.kind !== 'boss');
+  retainInPlace(state.enemies, (e) => e.kind !== 'boss');
   state.bossHazards = [];
   state.bossSpawned = false;
   state.bossDefeated = false;
@@ -7168,7 +7238,7 @@ export function spawnEnemy(
         if (other.minionId) pushMinionVfx(state, other, MINION_CONFIGS[other.minionId].defeatVfxRow, 0.42);
       }
     }
-    state.enemies = state.enemies.filter((e) => !e.dead);
+    retainInPlace(state.enemies, (e) => !e.dead);
     state.player.inv = Math.max(state.player.inv, BOSS_INTRO_DURATION + 0.5);
     state.player.webSnareTimer = 0;
     state.player.attack = null;
@@ -8085,9 +8155,9 @@ function updateEnemies(state: GameState, dt: number): void {
     }
 
     // Mirage taunt: regular demons chase the nearest decoy in range instead of Vexa.
-    const decoy = enemy.kind === 'boss' ? undefined : state.decoys
-      .filter((candidate) => Math.hypot(candidate.x - enemy.x, (candidate.lane - enemy.lane) * 85) < VEXA_DECOYS.tauntRange)
-      .sort((a, b) => Math.hypot(a.x - enemy.x, (a.lane - enemy.lane) * 85) - Math.hypot(b.x - enemy.x, (b.lane - enemy.lane) * 85))[0];
+    const decoyDist = (candidate: DecoyState) => Math.hypot(candidate.x - enemy.x, (candidate.lane - enemy.lane) * 85);
+    const decoy = enemy.kind === 'boss' ? undefined
+      : nearestBy(state.decoys, decoyDist, (candidate) => decoyDist(candidate) < VEXA_DECOYS.tauntRange, 1)[0];
     // Lantern Defense: non-boss mobs press toward the center Spirit Lantern if it's closer than the hero
     const distLantern = state.mode === 'lanternDefense' && enemy.kind !== 'boss' && !decoy
       ? Math.hypot(GAME_WIDTH / 2 - enemy.x, (1 - enemy.lane) * 85)
@@ -8182,7 +8252,7 @@ function updateEnemies(state: GameState, dt: number): void {
       enemy.attackCd = randomBetween(1.2, 1.8);
     }
   });
-  state.enemies = state.enemies.filter((enemy) => !enemy.dead);
+  retainInPlace(state.enemies, (enemy) => !enemy.dead);
 }
 
 function checkProgress(state: GameState): void {
@@ -8489,13 +8559,20 @@ function updatePet(state: GameState, dt: number): void {
 
   if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
     // Grimm prefers the nearest *hexed* demon; otherwise nearest overall.
-    const inRange = state.enemies.filter(
-      (enemy) => !enemy.dead && Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85) < cfg.assist.rangePx,
-    );
-    const byDistance = (a: EnemyStateData, b: EnemyStateData) =>
-      Math.hypot(a.x - pet.x, (a.lane - pet.lane) * 85) - Math.hypot(b.x - pet.x, (b.lane - pet.lane) * 85);
-    const hexed = cfg.assist.behavior === 'pounce' ? inRange.filter((enemy) => hasHex(enemy)).sort(byDistance)[0] : undefined;
-    const target = hexed ?? inRange.sort(byDistance)[0];
+    const assistDist = (enemy: EnemyStateData) => Math.hypot(enemy.x - pet.x, (enemy.lane - pet.lane) * 85);
+    const preferHexed = cfg.assist.behavior === 'pounce';
+    let nearest: EnemyStateData | undefined;
+    let nearestDist = Infinity;
+    let nearestHexed: EnemyStateData | undefined;
+    let nearestHexedDist = Infinity;
+    for (const enemy of state.enemies) {
+      if (enemy.dead) continue;
+      const d = assistDist(enemy);
+      if (d >= cfg.assist.rangePx) continue;
+      if (d < nearestDist) { nearestDist = d; nearest = enemy; }
+      if (preferHexed && d < nearestHexedDist && hasHex(enemy)) { nearestHexedDist = d; nearestHexed = enemy; }
+    }
+    const target = (preferHexed ? nearestHexed : undefined) ?? nearest;
     if (target) {
       if (cfg.assist.behavior === 'pounce') {
         // Shadow Pounce: Grimm blinks onto the victim and rakes it — Shadow
@@ -8881,7 +8958,8 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     const waveIdx = Math.min(plan.length - 1, state.stageWaveIndex ?? 0);
     const waveGoal = plan[waveIdx] ?? 1;
     const spawned = state.stageWaveSpawned ?? 0;
-    const livingMobs = state.enemies.filter((enemy) => !enemy.dead && enemy.kind !== 'boss').length;
+    let livingMobs = 0;
+    for (const enemy of state.enemies) if (!enemy.dead && enemy.kind !== 'boss') livingMobs += 1;
 
     // Brief breather after hard-clearing a wave before starting the next
     if ((state.waveClearHold ?? 0) > 0) {

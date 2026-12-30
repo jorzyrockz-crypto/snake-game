@@ -115,6 +115,7 @@ export class DungeonMusicEngine {
   private stepIndex = 0;
   private barIndex = 0;
   private customTracks: Partial<Record<MusicScene, CustomTrackSlot>> = {};
+  private manifestPromise: Promise<ReadonlySet<string> | null> | null = null;
   private activeCustomScene: MusicScene | null = null;
   private customFadeTimers: Partial<Record<MusicScene, number>> = {};
 
@@ -229,10 +230,58 @@ export class DungeonMusicEngine {
   }
 
   /**
-   * Checks once whether /resources/music/<scene>.m4a exists (ignoring SPA
-   * HTML fallbacks). If the preferred AAC/m4a is missing, falls back to
-   * probing the alternate MP3 — and vice-versa — so the game always finds
-   * an audio track if one is deployed.
+   * The build-generated service-worker manifest lists every shipped file by
+   * relative path ("./resources/music/menu.m4a": "<hash>"). One fetch of that
+   * small JSON — itself service-worker cached — replaces up to ten HEAD
+   * probes (5 scenes x 2 formats) on a metered mobile connection, and on a
+   * warm SW cache may not touch the network at all. Returns null when the
+   * manifest cannot be read (dev server without a build, offline first
+   * visit); callers then fall back to the legacy HEAD-probe chain.
+   */
+  private loadMusicManifest(): Promise<ReadonlySet<string> | null> {
+    if (!this.manifestPromise) {
+      this.manifestPromise = (async () => {
+        try {
+          const res = await fetch(`${import.meta.env.BASE_URL}sw-manifest.json`);
+          if (!res.ok || typeof res.json !== 'function') return null;
+          const data = (await res.json()) as { assets?: Record<string, unknown> };
+          if (!data || typeof data !== 'object' || !data.assets) return null;
+          return new Set(Object.keys(data.assets));
+        } catch {
+          return null;
+        }
+      })();
+    }
+    return this.manifestPromise;
+  }
+
+  /** Create + register the looping element for a scene/format; plays it if that scene is live. */
+  private createCustomTrack(scene: MusicScene, ext: 'm4a' | 'mp3'): HTMLAudioElement {
+    const url = this.customTrackUrl(scene, ext);
+    const el = new Audio(url);
+    el.loop = true;
+    el.preload = 'auto';
+    el.volume = 0;
+    el.onerror = () => {
+      this.customTracks[scene] = 'missing';
+      if (this.activeCustomScene === scene) {
+        this.activeCustomScene = null;
+        if (this.running && this.isAudible()) this.fadeTo(this.targetGain(), 0.7);
+      }
+    };
+    this.customTracks[scene] = el;
+    if (this.running && this.currentScene === scene) {
+      this.activateCustomTrack(scene, el);
+    }
+    return el;
+  }
+
+  /**
+   * Checks once whether /resources/music/<scene>.m4a exists. The shipped
+   * manifest (loadMusicManifest) answers that without a per-track HEAD
+   * request; only when the manifest itself is unreadable does this fall back
+   * to probing (ignoring SPA HTML fallbacks), preferred AAC/m4a first, then
+   * the alternate MP3 — so the game always finds a track if one is deployed.
    */
   private probeCustomTrack(scene: MusicScene): void {
     if (typeof fetch !== 'function' || typeof Audio === 'undefined') {
@@ -255,37 +304,37 @@ export class DungeonMusicEngine {
           if (!res.ok || type.includes('text/html')) {
             return false as const;
           }
-          const el = new Audio(url);
-          el.loop = true;
-          el.preload = 'auto';
-          el.volume = 0;
-          el.onerror = () => {
-            this.customTracks[scene] = 'missing';
-            if (this.activeCustomScene === scene) {
-              this.activeCustomScene = null;
-              if (this.running && this.isAudible()) this.fadeTo(this.targetGain(), 0.7);
-            }
-          };
-          this.customTracks[scene] = el;
-          if (this.running && this.currentScene === scene) {
-            this.activateCustomTrack(scene, el);
-          }
+          this.createCustomTrack(scene, ext);
           return true as const;
         })
         .catch(() => false as const);
     };
 
-    const preferred = this.preferredAudioExt();
-    const fallback = this.fallbackAudioExt();
-    void tryProbe(preferred).then((found) => {
-      if (found) return;
-      // Preferred format missing — try the alternate before giving up.
-      if (this.customTracks[scene] === 'probing') {
-        void tryProbe(fallback).then((altFound) => {
-          if (!altFound) this.customTracks[scene] = 'missing';
-        });
+    void (async () => {
+      const manifest = await this.loadMusicManifest();
+      if (manifest) {
+        // Authoritative for this deploy: go straight to the shipped format
+        // with no HEAD request at all. (Guarded on 'probing' so a dispose
+        // during the fetch cannot resurrect a track.)
+        if (this.customTracks[scene] !== 'probing') return;
+        if (manifest.has(`./resources/music/${scene}.m4a`)) {
+          this.createCustomTrack(scene, 'm4a');
+        } else if (manifest.has(`./resources/music/${scene}.mp3`)) {
+          this.createCustomTrack(scene, 'mp3');
+        } else {
+          this.customTracks[scene] = 'missing';
+        }
+        return;
       }
-    });
+      // No readable manifest (dev server / offline first visit): HEAD chain.
+      const found = await tryProbe(this.preferredAudioExt());
+      if (!found && this.customTracks[scene] === 'probing') {
+        const altFound = await tryProbe(this.fallbackAudioExt());
+        if (!altFound && this.customTracks[scene] === 'probing') {
+          this.customTracks[scene] = 'missing';
+        }
+      }
+    })();
   }
 
   private onFirstGesture = (): void => {

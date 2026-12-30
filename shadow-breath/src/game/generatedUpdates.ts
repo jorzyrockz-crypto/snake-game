@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#87a0e27",
+    "version": "#857538a",
     "date": "Dec 30, 2026",
     "tag": "COMBAT",
-    "title": "Audit boss sprites and preload the opening…",
+    "title": "Phase 2 of Kitsune now rotates only its own…",
     "highlights": [
+      "Phase 2 of Kitsune now rotates only its own skills",
       "Audit boss sprites and preload the opening lord's body sheet"
     ]
   },
