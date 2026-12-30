@@ -1,7 +1,7 @@
 {
-  "version": "c4616001d369",
+  "version": "3ebc059554d5",
   "totalFiles": 599,
-  "totalBytes": 229720211,
+  "totalBytes": 229920791,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -142,8 +142,8 @@
     "./resources/hana-skill4-thousand-petal-eclipse.webp": "436fcafa56c9",
     "./resources/hana-states-mobile.webp": "7809a5f64e73",
     "./resources/hana-states.webp": "98f2b3643147",
-    "./resources/jorux-states-mobile.webp": "ddb55b5b808d",
-    "./resources/jorux-states.webp": "ddb55b5b808d",
+    "./resources/jorux-states-mobile.webp": "2896f7961965",
+    "./resources/jorux-states.webp": "2896f7961965",
     "./resources/jorux_skills-mobile.webp": "327de85abeab",
     "./resources/jorux_skills.webp": "62b4c0bd1ab4",
     "./resources/jorux_spritesheet-mobile.webp": "58d37b95ca2c",

@@ -39,10 +39,10 @@ import type { BossId, CharacterId } from './types';
 /** Cache-busting query tokens for art replaced in place at an existing filename. */
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'boss-2-asura-atlas.webp': 'remodel1',
-  'jorux_spritesheet.webp': 'sheet12v4',
-  'jorux_spritesheet-mobile.webp': 'sheet12v4',
-  'jorux-states.webp': 'sheet12v4',
-  'jorux-states-mobile.webp': 'sheet12v4',
+  'jorux_spritesheet.webp': 'sheet12v5',
+  'jorux_spritesheet-mobile.webp': 'sheet12v5',
+  'jorux-states.webp': 'sheet12v5',
+  'jorux-states-mobile.webp': 'sheet12v5',
   'sfx/ui/level-up.mp3': 'lvl2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
   'boss-3-dragon-oni-death.webp': 'kneel1',
