@@ -961,6 +961,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       effect.kind === 'joruxStarfallMeteor' ||
       effect.kind === 'joruxStarfallBigMeteor' ||
       effect.kind === 'joruxStarfallCrater' ||
+      effect.kind === 'joruxDragonOrb' ||
+      effect.kind === 'joruxDragonHead' ||
+      effect.kind === 'joruxFlamePillar' ||
       effect.kind === 'scarletStarfall'
     ) {
       drawJoruxSkillEffect(ctx, assets, effect, local);
@@ -5199,6 +5202,34 @@ function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): 
   }
 }
 
+/** Jorux Dragon Ki pips + Dragon Barrier bubble (Azure Overdrive state). */
+function drawJoruxKiAura(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.char !== 'jorux') return;
+  const player = state.player;
+  const ki = player.joruxKi ?? 0;
+  const barrier = player.joruxBarrier ?? 0;
+  if (ki <= 0 && barrier <= 0) return;
+  const x = player.x;
+  const y = groundY(player.lane) - player.jump - 62;
+  ctx.save();
+  for (let i = 0; i < 5; i += 1) {
+    ctx.fillStyle = i < ki ? (ki >= 5 ? '#7dd3fc' : '#38bdf8') : 'rgba(125,211,252,0.25)';
+    ctx.beginPath();
+    ctx.arc(x + (i - 2) * 16, y - 82, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (barrier > 0) {
+    ctx.strokeStyle = 'rgba(125,211,252,0.75)';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 68, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): void {
   if ((state.player.webSnareTimer ?? 0) <= 0) return;
   const x = state.player.x;
@@ -7269,6 +7300,7 @@ export function drawGame(
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets, overT);
     drawPlayerWebSnare(ctx, state);
+    drawJoruxKiAura(ctx, state);
     drawPlayerCloneMarks(ctx, state);
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
@@ -7509,6 +7541,9 @@ const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: nu
   joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
   joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
   scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
+  joruxDragonOrb: { row: 0, col: 1, w: 150, h: 150, yOff: -62 },
+  joruxDragonHead: { row: 0, col: 0, w: 220, h: 120, yOff: -60 },
+  joruxFlamePillar: { row: 1, col: 3, w: 150, h: 200, yOff: -70 },
 };
 
 function drawJoruxSkillEffect(

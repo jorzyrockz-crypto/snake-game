@@ -213,7 +213,10 @@ export type JoruxEffectKind =
   | 'joruxStarfallPortal'
   | 'joruxStarfallMeteor'
   | 'joruxStarfallBigMeteor'
-  | 'joruxStarfallCrater';
+  | 'joruxStarfallCrater'
+  | 'joruxDragonOrb'
+  | 'joruxDragonHead'
+  | 'joruxFlamePillar';
 export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
@@ -336,6 +339,10 @@ export interface SkillEffect {
   /** Contact damage for travelling projectiles (Lumi's basic arrows). */
   damage?: number;
   knockback?: number;
+  /** Travelling projectiles: detonation radius (Jorux orb). */
+  radius?: number;
+  /** Travelling projectiles: detonation damage (Jorux orb). */
+  detonateDamage?: number;
   /** Enemy ids threaded when this projectile was loosed (snapshot for contact blooms). */
   threadedIds?: number[];
   /** Zeko: this effect already granted its once-per-effect momentum stack. */
@@ -477,6 +484,15 @@ export interface PlayerState {
   /** Seconds left on the spark-guard flash: a projectile was just burned out of
    *  the air, drawn as a ring so the block is visible in a busy fight. */
   guardFlash?: number;
+  /** Jorux Dragon Ki stacks (0-5) and their refresh timer. */
+  joruxKi?: number;
+  joruxKiTimer?: number;
+  /** Jorux Azure Overdrive: next skill is empowered (set at 5 stacks). */
+  joruxEmpowered?: boolean;
+  /** Jorux Dragon Barrier pool granted at Azure Overdrive (absorbs before HP). */
+  joruxBarrier?: number;
+  /** Elapsed-time guard so one skill cast grants at most 1 Dragon Ki. */
+  joruxKiSkillAt?: number;
   basicAttackCount: number;
   inv: number;
   laneCd: number;
@@ -799,6 +815,8 @@ export interface GameState {
     finisherDropped: boolean;
     facing: number;
     centerX: number;
+    empowered?: boolean;
+    damageMult?: number;
   } | null;
   /** True when at least one living enemy stands inside a primed Jorux sigil and S3 is ready. */
   joruxSynergyArmed?: boolean;

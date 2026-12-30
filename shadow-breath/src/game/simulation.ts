@@ -28,7 +28,6 @@ import {
   SAMURAI_BOSS_SIZE,
   GLACIAL_NOVA,
   HANA_SKILLS,
-  JORUX_SKILLS,
   JORUX_TUNING,
   SCARLET_STARFALL,
   isJoruxSkill,
@@ -564,7 +563,11 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     return false;
   }
 
-  const tempo = state.char === 'zeko' ? 1 + player.momentum * 0.05 : 1;
+  const tempo = state.char === 'zeko'
+    ? 1 + player.momentum * 0.05
+    : state.char === 'jorux'
+      ? 1 + (player.joruxKi ?? 0) * JORUX_TUNING.kiAttackSpeedPerStack
+      : 1;
   if (kind === 'light') {
     const comboWindow = state.char === 'lumi' ? 1.0 : 0.7;
     player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
@@ -1734,7 +1737,8 @@ function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy')
   const isHeavy = kind === 'heavy';
   const isSnap = !isHeavy && combo >= 3;
   const mult = isHeavy ? 1.6 : isSnap ? 1.35 : 1.0;
-  const dmg = Math.round(char.damage * mult + (player.level - 1) * (isHeavy ? 2.6 : 1.8));
+  // Dragon Ki: +5% dragonfire damage per stack.
+  const dmg = Math.round((char.damage * mult + (player.level - 1) * (isHeavy ? 2.6 : 1.8)) * joruxDmgMult(state));
   const reach = char.range + (isHeavy ? 42 : isSnap ? 28 : 14);
   const knock = isHeavy ? 140 : isSnap ? 52 : 18;
   addEnergy(state, isHeavy ? 11 : 6);
@@ -1753,9 +1757,14 @@ function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy')
       );
     }
   } else if (isSnap) {
-    const snapX = player.x + player.facing * 120;
-    addSkillEffect(state, 'joruxSigilErupt', snapX, player.lane, player.facing, 0.72, 0, true);
+    // Dragon-Fang finisher: a roaring azure dragon head rides the palm thrust.
+    addSkillEffect(state, 'joruxSigilErupt', player.x + player.facing * 120, player.lane, player.facing, 0.72, 0, true);
+    addSkillEffect(state, 'joruxDragonHead', player.x + player.facing * 70, player.lane, player.facing, 0.55, 0, false, [], 0, 0);
+  } else if (combo === 2) {
+    // Roundhouse / crescent kick: wide sweeping arc across neighbouring lanes.
+    addSkillEffect(state, 'joruxSwapStreak', player.x + player.facing * 80, player.lane, player.facing, 0.5, 0, true);
   } else {
+    // Rising dragon uppercut.
     addSkillEffect(state, 'joruxBasicHit', player.x + player.facing * 88, player.lane, player.facing, 0.75, 0, true);
   }
 
@@ -1764,88 +1773,133 @@ function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy')
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
     const body = enemyHurtboxHalfWidth(enemy);
-    const laneOk = isHeavy ? Math.abs(enemy.lane - player.lane) <= 1.25 : Math.abs(enemy.lane - player.lane) <= 0.85;
-    if (dx >= -20 - body && dx <= reach + body && laneOk) {
+    const laneWindow = isHeavy ? 1.25 : combo === 2 ? 1.1 : 0.85;
+    if (dx >= -20 - body && dx <= reach + body && Math.abs(enemy.lane - player.lane) <= laneWindow) {
       damageEnemy(state, enemy, dmg, player.facing, false, knock);
-      burst(state, enemy.x, groundY(enemy.lane) - 58, isHeavy ? '#d97706' : '#fb7185', isHeavy ? 9 : 6, 135);
+      burst(state, enemy.x, groundY(enemy.lane) - 58, '#38bdf8', isHeavy ? 9 : 6, 135);
       hitAny = true;
     }
   });
+  // Combo finishers stoke Dragon Ki.
+  if ((isSnap || isHeavy) && hitAny) gainJoruxKi(state, 1);
   if (isSnap || (isHeavy && hitAny)) {
     state.shake = Math.max(state.shake, isHeavy ? 5 : 3);
   }
 }
 
-function joruxDetonateSigil(
+function joruxKiStacks(state: GameState): number {
+  return state.player.joruxKi ?? 0;
+}
+
+/** Dragonfire damage multiplier from Dragon Ki stacks (+5% each), optionally empowered. */
+function joruxDmgMult(state: GameState, empowered = false): number {
+  return (1 + JORUX_TUNING.kiDamagePerStack * joruxKiStacks(state)) * (empowered ? JORUX_TUNING.empoweredDamageMult : 1);
+}
+
+/**
+ * Dragon Spirit Resonance: grant Dragon Ki (max 5, 6s refresh). Reaching
+ * 5 stacks flares Azure Overdrive — Dragon Barrier pool + empowered next skill.
+ */
+function gainJoruxKi(state: GameState, amount = 1): void {
+  if (state.char !== 'jorux') return;
+  const player = state.player;
+  player.joruxKi = Math.min(JORUX_TUNING.kiMaxStacks, (player.joruxKi ?? 0) + amount);
+  player.joruxKiTimer = JORUX_TUNING.kiDurationSec;
+  if (player.joruxKi >= JORUX_TUNING.kiMaxStacks && !player.joruxEmpowered) {
+    player.joruxEmpowered = true;
+    player.joruxBarrier = Math.max(player.joruxBarrier ?? 0, JORUX_TUNING.barrierHp);
+    burst(state, player.x, groundY(player.lane) - 70, '#38bdf8', 24, 220);
+    addSkillEffect(state, 'joruxSigilErupt', player.x, player.lane, player.facing, 0.9, 0, true);
+    floatText(state, player.x, groundY(player.lane) - 165, 'AZURE OVERDRIVE!', '#7dd3fc');
+    state.shake = Math.max(state.shake, 4);
+  }
+}
+
+/** A skill cast grants at most 1 Dragon Ki (its first connecting hit). */
+function gainJoruxKiFromSkill(state: GameState): void {
+  if (state.char !== 'jorux') return;
+  if (state.player.joruxKiSkillAt === state.elapsed) return;
+  state.player.joruxKiSkillAt = state.elapsed;
+  gainJoruxKi(state, 1);
+}
+
+/** Consume Azure Overdrive empowerment on the next skill cast. */
+function consumeJoruxEmpower(state: GameState): boolean {
+  const player = state.player;
+  if ((player.joruxKi ?? 0) >= JORUX_TUNING.kiMaxStacks && player.joruxEmpowered) {
+    player.joruxEmpowered = false;
+    return true;
+  }
+  return false;
+}
+
+/** Schedule a delayed blue flame pillar strike (wake flames / empowered pillars). */
+function scheduleJoruxPillar(
   state: GameState,
-  sigil: NonNullable<GameState['joruxSigils']>[number],
+  x: number,
+  lane: number,
   damage: number,
-  showDoubleVfx = false,
+  radius = 85,
+  knockback = 10,
+  delay: number = JORUX_TUNING.pillarDelaySec,
 ): void {
-  addSkillEffect(
-    state,
-    showDoubleVfx ? 'joruxSwapDouble' : 'joruxSigilErupt',
-    sigil.x,
-    sigil.lane,
-    sigil.facing,
-    showDoubleVfx ? 1.25 : 1.0,
-    0,
-    true,
-  );
+  (state.joruxPendingTicks ??= []).push({ delay, x, lane, damage, radius, knockback });
+}
+
+/** Azure starburst detonation: AoE damage + (empowered) pillars under struck demons. */
+function joruxExplodeAt(
+  state: GameState,
+  x: number,
+  lane: number,
+  damage: number,
+  radius: number,
+  empowered = false,
+  knockback = 34,
+): number {
+  addSkillEffect(state, 'joruxSigilErupt', x, lane, state.player.facing, 0.9, 0, true);
+  let hitCount = 0;
+  const struck: EnemyStateData[] = [];
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
-    if (bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius + 32) {
-      enemy.slow = Math.max(enemy.slow, 0.9);
-      damageEnemy(state, enemy, damage, Math.sign(enemy.x - sigil.x) || sigil.facing, true);
-      burst(state, enemy.x, groundY(enemy.lane) - 56, '#fb7185', 8, 160);
+    if (bodyGapFrom(enemy, x, lane) <= radius) {
+      hitCount += 1;
+      struck.push(enemy);
+      const dir = Math.sign(enemy.x - x) || state.player.facing;
+      damageEnemy(state, enemy, damage, dir, true, enemy.kind === 'boss' ? 0 : knockback);
+      if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 0.6);
     }
   });
-  burst(state, sigil.x, groundY(sigil.lane) - 34, '#dc2626', 18, 185);
+  burst(state, x, groundY(lane) - 52, '#38bdf8', 20, 210);
+  if (empowered) {
+    struck.forEach((enemy) => {
+      if (!enemy.dead) {
+        scheduleJoruxPillar(state, enemy.x, enemy.lane, Math.round(JORUX_TUNING.pillarDamage * joruxDmgMult(state)), 85, 10);
+      }
+    });
+  }
+  state.shake = Math.max(state.shake, 6);
+  return hitCount;
 }
 
 function updateJoruxSystems(state: GameState, dt: number): void {
-  if (state.char !== 'jorux' && !state.joruxSigils?.length && !state.joruxPendingTicks?.length && !state.joruxStarfall) {
+  if (state.char !== 'jorux' && !state.joruxPendingTicks?.length && !state.joruxStarfall) {
     return;
   }
 
-  // 1. Update primed ground sigil traps & contact fuse
-  const sigils = state.joruxSigils;
-  let occupied = false;
-  if (sigils && sigils.length > 0) {
-    const keep: typeof sigils = [];
-    for (const sigil of sigils) {
-      sigil.life -= dt;
-      if (sigil.life <= 0) continue;
-      let triggered = false;
-      if (sigil.armed) {
-        for (const enemy of state.enemies) {
-          if (enemy.dead) continue;
-          if (bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius) {
-            occupied = true;
-            enemy.slow = Math.max(enemy.slow, 0.35);
-            if (
-              state.player.attack?.kind !== 'crimsonSwap' &&
-              sigil.maxLife - sigil.life >= 0.45 &&
-              bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius * 0.6
-            ) {
-              const dmg = Math.round(JORUX_TUNING.sigilDamage + (state.player.level - 1) * 3.5);
-              joruxDetonateSigil(state, sigil, dmg, false);
-              floatText(state, sigil.x, groundY(sigil.lane) - 130, 'SIGIL ERUPT!', '#fb7185');
-              triggered = true;
-              break;
-            }
-          }
-        }
+  // 1. Dragon Ki decay: stacks hold 6s without a finisher/skill hit.
+  if (state.char === 'jorux') {
+    const player = state.player;
+    if ((player.joruxKi ?? 0) > 0) {
+      player.joruxKiTimer = (player.joruxKiTimer ?? 0) - dt;
+      if (player.joruxKiTimer <= 0) {
+        player.joruxKi = 0;
+        player.joruxKiTimer = 0;
+        player.joruxEmpowered = false;
+        player.joruxBarrier = 0;
       }
-      if (!triggered) keep.push(sigil);
     }
-    state.joruxSigils = keep;
+    state.joruxSynergyArmed = false;
   }
-
-  // 2. Expose HUD synergy cue when an enemy is in any active sigil and S3 is ready
-  state.joruxSynergyArmed = Boolean(
-    state.char === 'jorux' && occupied && (state.player.crimsonSwapCd ?? 0) <= 0,
-  );
 
   // 3. Process pending staggered synergy ticks (e.g. Crimson Swap Tick 2 at +0.03s)
   if (state.joruxPendingTicks && state.joruxPendingTicks.length > 0) {
@@ -1853,7 +1907,7 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     for (const tick of state.joruxPendingTicks) {
       tick.delay -= dt;
       if (tick.delay <= 0) {
-        addSkillEffect(state, 'joruxSwapShockwave', tick.x, tick.lane, state.player.facing, 1.05, 0, true);
+        addSkillEffect(state, 'joruxFlamePillar', tick.x, tick.lane, state.player.facing, 0.85, 0, true);
         state.enemies.forEach((enemy) => {
           if (enemy.dead) return;
           if (bodyGapFrom(enemy, tick.x, tick.lane) <= tick.radius) {
@@ -1861,8 +1915,8 @@ function updateJoruxSystems(state: GameState, dt: number): void {
             damageEnemy(state, enemy, tick.damage, dir, true, enemy.kind === 'boss' ? 0 : tick.knockback);
           }
         });
-        burst(state, tick.x, groundY(tick.lane) - 52, '#d97706', 16, 200);
-        if (tick.label) floatText(state, tick.x, groundY(tick.lane) - 158, tick.label, '#fde68a');
+        burst(state, tick.x, groundY(tick.lane) - 52, '#38bdf8', 16, 200);
+        if (tick.label) floatText(state, tick.x, groundY(tick.lane) - 158, tick.label, '#7dd3fc');
         state.shake = Math.max(state.shake, 7);
       } else {
         remaining.push(tick);
@@ -1876,7 +1930,7 @@ function updateJoruxSystems(state: GameState, dt: number): void {
   if (sf) {
     sf.elapsed += dt;
     const perMeteor = Math.round(
-      (JORUX_TUNING.starfallBarrageTotalDamage + (state.player.level - 1) * 5) / JORUX_TUNING.starfallMeteorCount,
+      ((JORUX_TUNING.starfallBarrageTotalDamage + (state.player.level - 1) * 5) / JORUX_TUNING.starfallMeteorCount) * (sf.damageMult ?? 1),
     );
     const bounds = worldBoundsX(state);
     while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
@@ -1899,16 +1953,25 @@ function updateJoruxSystems(state: GameState, dt: number): void {
 
     if (!sf.finisherDropped && sf.elapsed >= 1.25) {
       sf.finisherDropped = true;
-      const finisherDmg = Math.round(JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5);
+      const finisherDmg = Math.round((JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5) * (sf.damageMult ?? 1));
       addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, 1, sf.facing, 1.35, 0, true);
       addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, 1, sf.facing, 1.45, 0, true);
+      // Ground-shattering slam: full-lane dragon surge across the impact line.
+      addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, 1, sf.facing, 1.1, 0, true);
+      const surgeStruck: EnemyStateData[] = [];
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
+        surgeStruck.push(enemy);
         const dir = Math.sign(enemy.x - sf.centerX) || sf.facing;
         damageEnemy(state, enemy, finisherDmg, dir, true, 160);
       });
-      burst(state, sf.centerX, groundY(1) - 45, '#d97706', 28, 250);
-      floatText(state, sf.centerX, groundY(1) - 185, 'SCARLET STARFALL!', '#fca5a5');
+      if (sf.empowered) {
+        surgeStruck.forEach((enemy) => {
+          if (!enemy.dead) scheduleJoruxPillar(state, enemy.x, enemy.lane, Math.round(JORUX_TUNING.pillarDamage * (sf.damageMult ?? 1)), 85, 10);
+        });
+      }
+      burst(state, sf.centerX, groundY(1) - 45, '#38bdf8', 28, 250);
+      floatText(state, sf.centerX, groundY(1) - 185, 'SKY DRAGON DESCENT!', '#7dd3fc');
       state.shake = Math.max(state.shake, 13);
     }
 
@@ -1926,6 +1989,7 @@ function joruxUltimateHit(state: GameState): void {
     ? clamp(living.reduce((sum, e) => sum + e.x, 0) / living.length, bounds.min + 120, bounds.max - 120)
     : clamp(player.x + player.facing * 200, bounds.min + 120, bounds.max - 120);
   addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.4, 0, true);
+  const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,
     duration: 1.65,
@@ -1934,7 +1998,10 @@ function joruxUltimateHit(state: GameState): void {
     finisherDropped: false,
     facing: player.facing,
     centerX,
+    empowered,
+    damageMult: joruxDmgMult(state, empowered),
   };
+  if (living.length > 0) gainJoruxKi(state, 1);
   state.shake = Math.max(state.shake, 8);
   burst(state, player.x, groundY(player.lane) - 90, '#38bdf8', 22, 220);
 }
@@ -2427,134 +2494,67 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'sigilSpread') {
-    const bounds = worldBoundsX(state);
-    const sigils = state.joruxSigils ?? [];
-    const nextIdBase = state.nextJoruxSigilId ?? 1;
-    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 1.0, 0, true);
-    const distances = [150, 225, 300, 375];
-    const lanePattern = [0, 1, 2, player.lane];
-    const created: typeof sigils = distances.map((dist, idx) => ({
-      id: nextIdBase + idx,
-      x: clamp(player.x + player.facing * dist, bounds.min + 60, bounds.max - 60),
-      lane: clamp(lanePattern[idx], 0, 2),
-      life: JORUX_TUNING.sigilLifetimeSec,
-      maxLife: JORUX_TUNING.sigilLifetimeSec,
-      radius: JORUX_TUNING.sigilRadius,
-      armed: true,
-      facing: player.facing,
-    }));
-    state.nextJoruxSigilId = nextIdBase + created.length;
-    const merged = [...sigils, ...created];
-    state.joruxSigils = merged.slice(Math.max(0, merged.length - JORUX_TUNING.maxActiveSigils));
-    burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#38bdf8', 18, 175);
+    // Azure Dragon Sphere: a compressed piercing orb down the lane that
+    // detonates in a starburst at heavy (boss) contact or max range.
+    const empowered = consumeJoruxEmpower(state);
+    const mult = joruxDmgMult(state, empowered);
+    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 0.7, 0, true);
+    const orbIndex = state.effects.length;
+    addSkillEffect(
+      state, 'joruxDragonOrb', player.x + player.facing * 70, player.lane, player.facing,
+      JORUX_TUNING.orbDurationSec, 0, false, [],
+      Math.round(JORUX_TUNING.orbDamage * mult + (player.level - 1) * 2), 12,
+    );
+    const orb = state.effects[orbIndex];
+    orb.detonateDamage = Math.round(JORUX_TUNING.orbExplodeDamage * mult + (player.level - 1) * 3.5);
+    orb.radius = Math.round(JORUX_TUNING.orbExplodeRadius * (empowered ? JORUX_TUNING.empoweredRadiusMult : 1));
+    orb.momentumGranted = empowered; // detonation remembers the empowerment (pillars)
+    burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#38bdf8', 16, 175);
     floatText(state, player.x, groundY(player.lane) - 145, 'Azure Dragon Sphere!', '#38bdf8');
     return;
   }
   if (skill === 'rubyLance') {
-    const dmg = Math.round(JORUX_SKILLS.rubyLance.damage + (player.level - 1) * 4);
-    addSkillEffect(state, 'joruxLanceCharge', player.x + player.facing * 42, player.lane, player.facing, 0.9, 0, true);
-    addSkillEffect(state, 'joruxLanceBeam', player.x + player.facing * 260, player.lane, player.facing, 1.2, 0, true);
-    addSkillEffect(state, 'joruxLanceBolt', player.x + player.facing * 120, player.lane, player.facing, 0.95, 0, true);
-    state.enemies.forEach((enemy) => {
-      if (enemy.dead) return;
-      const dx = (enemy.x - player.x) * player.facing;
-      const body = enemyHurtboxHalfWidth(enemy);
-      if (dx >= -20 - body && dx <= 640 + body && Math.abs(enemy.lane - player.lane) <= 0.85) {
-        damageEnemy(state, enemy, dmg, player.facing, true);
-        addSkillEffect(state, 'joruxLanceShatter', enemy.x, enemy.lane, player.facing, 0.85, 0, true);
-        burst(state, enemy.x, groundY(enemy.lane) - 60, '#38bdf8', 9, 155);
-      }
-    });
-    state.shake = Math.max(state.shake, 5);
+    // Coiling Dragon Rush: serpent-dragon sprint through enemies (damage
+    // reduction during the dash), flying-kick knockback, wake flame pillars.
+    const bounds = worldBoundsX(state);
+    const empowered = consumeJoruxEmpower(state);
+    const mult = joruxDmgMult(state, empowered);
+    player.dash = 0.3;
+    player.dashCd = Math.max(player.dashCd, 0.35);
+    player.inv = Math.max(player.inv, 0.42); // brief damage reduction while rushing
+    addSkillEffect(state, 'joruxLanceCharge', player.x + player.facing * 42, player.lane, player.facing, 0.5, 0, true);
+    addSkillEffect(
+      state, 'joruxLanceBolt', player.x + player.facing * 60, player.lane, player.facing,
+      0.66, 0, false, [],
+      Math.round(JORUX_TUNING.lanceDamage * mult + (player.level - 1) * 4), 34,
+    );
+    for (let i = 0; i < 5; i += 1) {
+      const px = clamp(player.x + player.facing * (110 + i * 95), bounds.min + 40, bounds.max - 40);
+      scheduleJoruxPillar(state, px, player.lane, Math.round(JORUX_TUNING.rushPillarDamage * mult), JORUX_TUNING.rushPillarRadius, 8, 0.1 + i * 0.07);
+    }
+    burst(state, player.x, groundY(player.lane) - 60, '#38bdf8', 14, 180);
     floatText(state, player.x, groundY(player.lane) - 152, 'Coiling Dragon Rush!', '#38bdf8');
+    state.shake = Math.max(state.shake, 4);
     return;
   }
   if (skill === 'crimsonSwap') {
-    const bounds = worldBoundsX(state);
-    const originX = player.x;
-    const originLane = player.lane;
-    const sigils = state.joruxSigils ?? [];
-    const living = state.enemies.filter((e) => !e.dead);
-
-    const occupiedSigils = sigils.filter((sigil) =>
-      sigil.armed && living.some((enemy) => bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius),
-    );
-
-    if (occupiedSigils.length > 0) {
-      occupiedSigils.sort((a, b) => Math.abs(b.x - originX) - Math.abs(a.x - originX));
-      const targetSigil = occupiedSigils[0];
-      player.x = clamp(targetSigil.x, bounds.min + 40, bounds.max - 40);
-      player.lane = targetSigil.lane;
-      player.inv = Math.max(player.inv, 0.35);
-      state.joruxSigils = sigils.filter((s) => s.id !== targetSigil.id);
-
-      addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.95, 0, true);
-      addSkillEffect(state, 'joruxSwapStreak', (originX + player.x) / 2, player.lane, player.facing, 1.0, 0, true);
-
-      const sigilDmg = Math.round(JORUX_TUNING.sigilDamage + (player.level - 1) * 3.5);
-      joruxDetonateSigil(state, targetSigil, sigilDmg, true);
-      floatText(state, targetSigil.x, groundY(targetSigil.lane) - 142, 'SIGIL DETONATE!', '#fb7185');
-
-      const swapDmg = Math.round(JORUX_TUNING.swapDamage + (player.level - 1) * 3);
-      state.joruxPendingTicks = [
-        ...(state.joruxPendingTicks ?? []),
-        {
-          delay: JORUX_TUNING.swapSynergyDelaySec,
-          x: player.x,
-          lane: player.lane,
-          damage: swapDmg,
-          radius: 165,
-          knockback: JORUX_TUNING.swapKnockback,
-          label: 'CRIMSON SWAP!',
-        },
-      ];
-      state.hitStop = Math.max(state.hitStop, JORUX_TUNING.swapSynergyHitStop);
-      state.shake = Math.max(state.shake, 7);
-      return;
-    }
-
-    if (living.length > 0) {
-      living.sort((a, b) => Math.abs(b.x - originX) - Math.abs(a.x - originX));
-      const target = living[0];
-      const tx = target.x;
-      const tlane = target.lane;
-      const isAnchoredBoss = target.kind === 'boss';
-      if (isAnchoredBoss) {
-        const side = Math.sign(originX - tx) || -player.facing;
-        player.x = clamp(tx + side * 115, bounds.min + 45, bounds.max - 45);
-        player.lane = tlane;
-        player.facing = side > 0 ? -1 : 1;
-      } else {
-        player.x = clamp(tx, bounds.min + 45, bounds.max - 45);
-        player.lane = tlane;
-        target.x = clamp(originX, bounds.min + 45, bounds.max - 45);
-        target.lane = originLane;
-      }
-      player.inv = Math.max(player.inv, 0.32);
-      addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.95, 0, true);
-      addSkillEffect(state, 'joruxSwapPortal', player.x, player.lane, player.facing, 0.95, 0, true);
-      addSkillEffect(state, 'joruxSwapStreak', (originX + player.x) / 2, player.lane, player.facing, 1.0, 0, true);
-      addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 1.05, 0, true);
-
-      const swapDmg = Math.round(JORUX_TUNING.swapDamage + (player.level - 1) * 3);
-      state.enemies.forEach((enemy) => {
-        if (enemy.dead) return;
-        if (bodyGapFrom(enemy, player.x, player.lane) <= 165) {
-          const dir = Math.sign(enemy.x - player.x) || player.facing;
-          damageEnemy(state, enemy, swapDmg, dir, true, enemy.kind === 'boss' ? 0 : JORUX_TUNING.swapKnockback);
-        }
-      });
-      burst(state, player.x, groundY(player.lane) - 55, '#38bdf8', 18, 185);
-      floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Barrage!', '#38bdf8');
-      state.shake = Math.max(state.shake, 5);
-      return;
-    }
-
-    player.x = clamp(player.x + player.facing * JORUX_TUNING.swapFallbackBlink, bounds.min + 45, bounds.max - 45);
-    player.inv = Math.max(player.inv, 0.25);
-    addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.9, 0, true);
-    addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 0.95, 0, true);
+    // Tri-Dragon Barrage: three roaring azure dragon heads fan across the
+    // upper, center, and lower lanes with heavy knockback.
+    const empowered = consumeJoruxEmpower(state);
+    const mult = joruxDmgMult(state, empowered);
+    addSkillEffect(state, 'joruxSwapStreak', player.x + player.facing * 90, player.lane, player.facing, 0.7, 0, true);
+    const lanes = Array.from(new Set([-1, 0, 1].map((off) => clamp(player.lane + off, 0, 2))));
+    const headDmg = Math.round(JORUX_TUNING.dragonHeadDamage * mult + (player.level - 1) * 3);
+    const headKb = Math.round(JORUX_TUNING.dragonHeadKnockback * (empowered ? JORUX_TUNING.empoweredRadiusMult : 1));
+    lanes.forEach((lane) => {
+      addSkillEffect(
+        state, 'joruxDragonHead', player.x + player.facing * 80, lane, player.facing,
+        JORUX_TUNING.dragonHeadDurationSec, 0, false, [], headDmg, headKb,
+      );
+    });
+    burst(state, player.x + player.facing * 70, groundY(player.lane) - 62, '#38bdf8', 18, 190);
     floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Barrage!', '#38bdf8');
+    state.shake = Math.max(state.shake, 5);
     return;
   }
   if (skill === 'blossomSnare') {
@@ -3355,6 +3355,74 @@ function updateSkills(state: GameState, dt: number): void {
         addSkillEffect(state, 'lumiArrowFade', effect.x, effect.lane, effect.facing,
           LUMI_ARROW_VFX_FRAMES.lumiArrowFade.duration, 0, true, [], 0);
       }
+    } else if (effect.kind === 'joruxDragonOrb') {
+      // Azure Dragon Sphere: pierces down the lane, dragging light demons in
+      // its swirling tail; starburst detonation on boss contact or max range.
+      if (!effect.hit) {
+        effect.x += effect.facing * JORUX_TUNING.orbSpeed * dt;
+        let bossContact = false;
+        const orbDmg = effect.damage ?? JORUX_TUNING.orbDamage;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hits.includes(enemy.id)) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx <= -40 - body || dx >= 40 + body || Math.abs(enemy.lane - effect.lane) >= 0.68) return;
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, orbDmg, effect.facing, false, effect.knockback ?? 12);
+          if (enemy.kind === 'boss') {
+            bossContact = true;
+          } else if (!enemy.dead) {
+            enemy.slow = Math.max(enemy.slow, JORUX_TUNING.orbDragSlowSec);
+            enemy.x += effect.facing * 26; // dragged along the orb tail
+          }
+          burst(state, enemy.x, groundY(enemy.lane) - 56, '#38bdf8', 8, 150);
+          gainJoruxKiFromSkill(state);
+        });
+        const expired = effect.time + dt >= effect.duration;
+        if (bossContact || expired) {
+          effect.hit = true; // detonated
+          const boomHits = joruxExplodeAt(
+            state, effect.x, effect.lane,
+            effect.detonateDamage ?? JORUX_TUNING.orbExplodeDamage,
+            effect.radius ?? JORUX_TUNING.orbExplodeRadius,
+            Boolean(effect.momentumGranted), 34,
+          );
+          if (boomHits > 0) gainJoruxKiFromSkill(state);
+          effect.duration = Math.min(effect.duration, effect.time + dt);
+        }
+      }
+    } else if (effect.kind === 'joruxDragonHead') {
+      // Tri-Dragon head (or the basic finisher palm-dragon at damage 0, visual only).
+      effect.x += effect.facing * JORUX_TUNING.dragonHeadSpeed * dt;
+      const headDmg = effect.damage ?? 0;
+      if (headDmg > 0) {
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hits.includes(enemy.id)) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx <= -55 - body || dx >= 55 + body || Math.abs(enemy.lane - effect.lane) >= 0.68) return;
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, headDmg, effect.facing, false, effect.knockback ?? JORUX_TUNING.dragonHeadKnockback);
+          burst(state, enemy.x, groundY(enemy.lane) - 56, '#38bdf8', 9, 160);
+          gainJoruxKiFromSkill(state);
+        });
+      }
+    } else if (effect.kind === 'joruxLanceBolt') {
+      // Coiling Dragon Rush strike body: the serpent-dragon carries the dash.
+      effect.x += effect.facing * 700 * dt;
+      const boltDmg = effect.damage ?? JORUX_TUNING.lanceDamage;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead || effect.hits.includes(enemy.id)) return;
+        const dx = (enemy.x - effect.x) * effect.facing;
+        const body = enemyHurtboxHalfWidth(enemy);
+        if (dx > -60 - body && dx < 82 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
+          effect.hits.push(enemy.id);
+          damageEnemy(state, enemy, boltDmg, effect.facing, false, effect.knockback ?? 34);
+          addSkillEffect(state, 'joruxLanceShatter', enemy.x, enemy.lane, effect.facing, 0.8, 0, true);
+          burst(state, enemy.x, groundY(enemy.lane) - 56, '#38bdf8', 10, 165);
+          gainJoruxKiFromSkill(state);
+        }
+      });
     } else if (effect.kind === 'spiritBloomBarrage') {
       // Phased to the sheet at 14fps: ticks on frames 2/4/5, lotus bloom (slow)
       // on frame 6, detonation on frame 8, then a hitbox-off tail.
@@ -3840,6 +3908,20 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     triggerSeismicCounter(state);
     player.inv = Math.max(player.inv, 0.5);
     return;
+  }
+  // Jorux Dragon Barrier (Azure Overdrive at 5 Dragon Ki): the coiled spirit
+  // barrier drinks the hit before HP does.
+  if (state.char === 'jorux' && (player.joruxBarrier ?? 0) > 0) {
+    const absorbed = Math.min(player.joruxBarrier ?? 0, amount);
+    player.joruxBarrier = (player.joruxBarrier ?? 0) - absorbed;
+    amount -= absorbed;
+    burst(state, player.x, groundY(player.lane) - 70, '#38bdf8', 10, 150);
+    if (amount <= 0) {
+      floatText(state, player.x, groundY(player.lane) - 130, 'Dragon Barrier absorbs!', '#7dd3fc');
+      player.inv = Math.max(player.inv, 0.35);
+      return;
+    }
+    floatText(state, player.x, groundY(player.lane) - 130, 'Dragon Barrier cracked!', '#7dd3fc');
   }
   // Resonant shield pool (Theo's Aegis; Pebble's micro-shield on any bonded hero):
   // the stone-spirit armor drinks the hit before HP does.
@@ -7869,7 +7951,9 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
       ? 1550
       : state.char === 'zeko' && player.attack?.kind === 'voltDash'
         ? 1550
-        : player.speed * 2.5;
+        : state.char === 'jorux' && player.attack?.kind === 'rubyLance'
+          ? 1550
+          : player.speed * 2.5;
     player.x += player.facing * dashSpeed * movementMultiplier * dt;
     player.moving = true;
   } else if ((player.cloneStunTimer ?? 0) > 0) {

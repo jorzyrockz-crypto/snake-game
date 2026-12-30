@@ -900,6 +900,28 @@ export const JORUX_TUNING = {
   starfallBarrageTotalDamage: 60,
   starfallFinisherDamage: 50,
   starfallMeteorCount: 6,
+  // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
+  kiMaxStacks: 5,
+  kiDurationSec: 6.0,
+  kiAttackSpeedPerStack: 0.06, // +6% attack speed per Dragon Ki stack
+  kiDamagePerStack: 0.05, // +5% dragonfire damage per Dragon Ki stack
+  barrierHp: 45, // Dragon Barrier pool granted at Azure Overdrive (5 stacks)
+  empoweredDamageMult: 1.5,
+  empoweredRadiusMult: 1.4,
+  orbDamage: 16, // Azure Dragon Sphere contact (pierce) damage
+  orbExplodeDamage: 30, // Azure Dragon Sphere starburst detonation damage
+  orbSpeed: 720,
+  orbDurationSec: 1.15,
+  orbExplodeRadius: 130,
+  orbDragSlowSec: 0.8, // light demons dragged in the orb tail are slowed
+  rushPillarDamage: 10, // Coiling Dragon Rush wake flame pillars
+  rushPillarRadius: 85,
+  dragonHeadDamage: 26, // Tri-Dragon Barrage per-head damage
+  dragonHeadSpeed: 800,
+  dragonHeadDurationSec: 0.9,
+  dragonHeadKnockback: 42,
+  pillarDamage: 14, // Azure Overdrive empowered flame pillars
+  pillarDelaySec: 0.25,
 } as const;
 
 export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {

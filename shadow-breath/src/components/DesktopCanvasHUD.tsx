@@ -70,7 +70,7 @@ function energyLabelFor(char: CharacterId): string {
   if (char === 'zeko') return 'Energy · Static';
   if (char === 'lumi') return 'Energy · Threads';
   if (char === 'theo') return 'Energy · Spirit Echo';
-  if (char === 'jorux') return 'Energy · Astral';
+  if (char === 'jorux') return 'Energy · Dragon Ki';
   return 'Energy · Hex';
 }
 

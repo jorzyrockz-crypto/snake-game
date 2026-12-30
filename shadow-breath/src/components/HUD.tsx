@@ -37,7 +37,7 @@ export function HUD({ snapshot }: HUDProps) {
   const objectivePercent = Math.max(0, Math.min(100, (snapshot.kills / snapshot.goal) * 100));
   const xpPercent = Math.max(0, Math.min(100, (snapshot.xp / snapshot.nextXp) * 100));
   const ultimateReady = snapshot.energy >= 100;
-  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : snapshot.char === 'theo' ? 'Energy · Spirit Echo' : snapshot.char === 'vexa' ? 'Energy · Hex' : snapshot.char === 'hana' ? 'Energy · Sakura' : snapshot.char === 'jorux' ? 'Energy · Astral' : 'Energy · Static';
+  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : snapshot.char === 'theo' ? 'Energy · Spirit Echo' : snapshot.char === 'vexa' ? 'Energy · Hex' : snapshot.char === 'hana' ? 'Energy · Sakura' : snapshot.char === 'jorux' ? 'Energy · Dragon Ki' : 'Energy · Static';
   const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : snapshot.char === 'lumi' ? 'celestialSoulWeaver' : snapshot.char === 'theo' ? 'golemAwakening' : snapshot.char === 'vexa' ? 'phantomEclipse' : snapshot.char === 'hana' ? 'thousandPetalEclipse' : snapshot.char === 'jorux' ? 'scarletStarfall' : 'tempestFangOverdrive';
   const basicHint = snapshot.char === 'yuki'
     ? 'Combo · builds Shadow Art'
@@ -52,7 +52,7 @@ export function HUD({ snapshot }: HUDProps) {
             : snapshot.char === 'hana'
               ? 'Ranged Petal Bolts · Heavy clears projectiles'
               : snapshot.char === 'jorux'
-                ? 'Ruby bolts · 3rd Snap · Heavy 3-sigil fan'
+                ? 'Dragon-Fang Combo · finisher builds Ki'
                 : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
 
   return (
