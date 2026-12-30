@@ -789,7 +789,13 @@ tiers were briefly implemented as written, then reverted at the user's
 correction ("return the corrected basic attack sound of yuki which is
 from ren") — Yuki again plays Ren's tiers verbatim, locked by a
 deep-equality test (`basicCombo.test.ts`); generated
-`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition. At the user's request ("make the entrance of boss more dramatic and its death") all four cues were then amplified: timpani rolls tightening into the silence beats, double-beat sub-drops (taiko + echo at +80ms), metallic crash + brass shriek on the boss hit, second cathedral-bell strike + dissonant screech pair + root/fifth drone on the lord entrance, collapse detonation + debris ticks + final echo boom on boss death, and tower-groan + echo drop + louder detonation/gong + reverbed resolving fifth + final 55Hz toll on lord death.
+`sfx/basic/yuki/*` files still override either way. Live in preview on PR #103 pending the user's audition. At the user's request ("make the entrance of boss more dramatic and its death") all four cues were then amplified: timpani rolls tightening into the silence beats, double-beat sub-drops (taiko + echo at +80ms), metallic crash + brass shriek on the boss hit, second cathedral-bell strike + dissonant screech pair + root/fifth drone on the lord entrance, collapse detonation + debris ticks + final echo boom on boss death, and tower-groan + echo drop + louder detonation/gong + reverbed resolving fifth + final 55Hz toll on lord death. The boss roar
+was then rebuilt to match ("make a terrifying boss roar"): chest-inhale
+rumble -> 13Hz-tremolo-chopped guttural growl (110->36Hz, k3 clip) +
+detuned 55/58.3/82.4/110Hz stack darkening through a falling lowpass ->
+breathy 300->900->250Hz bandpass body + detuned screech partials -> sub
+tail boom (72->26Hz), ~1.1s (`BOSS_ROAR_SFX`); triggers unchanged
+(samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer

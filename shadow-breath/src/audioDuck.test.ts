@@ -30,6 +30,7 @@ describe('AudioManager.duckBgm', () => {
       audio.playPhase2Escalation();
       audio.playPhase3Transition();
       audio.blinkStep();
+      audio.bossRoar();
     }).not.toThrow();
   });
 });

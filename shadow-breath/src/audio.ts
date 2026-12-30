@@ -500,6 +500,16 @@ export const JUMP_STOMP_SFX = {
   landBodyFrom: 170, landBodyTo: 70, landBodyDur: 0.11, landBodyVol: 0.055,
 };
 
+/** Terrifying boss roar (~1.1s): chest inhale -> guttural tremolo growl + detuned clipped sub-stack -> breathy BP body + screech partials -> sub tail boom. */
+export const BOSS_ROAR_SFX = {
+  inhaleDur: 0.16, inhaleVol: 0.035,
+  growlFrom: 110, growlTo: 36, growlDur: 0.95, growlVol: 0.075, growlTremHz: 13,
+  stackFreqs: [55, 58.27, 82.41, 110], stackDur: 0.9, stackVol: 0.04,
+  breathFrom: 300, breathMid: 900, breathTo: 250, breathDur: 0.85, breathVol: 0.055,
+  screechFrom: 740, screechTo: 480, screechDur: 0.45, screechDelaySec: 0.1, screechVol: 0.022,
+  tailFrom: 72, tailTo: 26, tailDur: 0.55, tailDelaySec: 0.55, tailVol: 0.11,
+};
+
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
@@ -2567,10 +2577,26 @@ export class AudioManager {
     this.tone(150 * j, 0.18, 'sawtooth', 0.04, 55 * j);
   }
 
+  /** Terrifying boss roar (BOSS_ROAR_SFX): inhale -> 13Hz-chopped guttural growl + detuned soft-clipped sub-stack -> breathy bandpass body + screech partials -> sub tail boom. Samurai phase-2 / Corrupted Charge cue. */
   bossRoar(): void {
-    this.noiseBurst(0.38, 420, 0.9, 0.032, 0, 180);
-    this.tone(95, 0.42, 'sawtooth', 0.05, 42);
-    window.setTimeout(() => this.tone(170, 0.28, 'square', 0.025, 60), 90);
+    const t = BOSS_ROAR_SFX;
+    const j = this.jitter(0.05);
+    // chest inhale rumble swelling into the roar onset
+    this.noiseBurst(t.inhaleDur, 240 * j, 1.2, t.inhaleVol, 0, 500 * j, false, 'lowpass', 0.08);
+    const d = 0.08;
+    // guttural growl: pitch collapse chopped by 13Hz tremolo (throat rattle), soft-clipped
+    this.tremoloTone(t.growlFrom * j, t.growlTo * j, t.growlDur, 'sawtooth', t.growlVol, t.growlTremHz, d, 3);
+    // detuned low stack darkening through a falling lowpass, soft-clipped
+    t.stackFreqs.forEach((f) => {
+      this.sweepTone('sawtooth', f * j, t.stackDur, t.stackVol, d, 'lowpass', 900, undefined, 180, 0.8, 3);
+    });
+    // breathy body: 3-point bandpass noise swell 300->900->250Hz
+    this.noiseBurst(t.breathDur, t.breathFrom * j, 2, t.breathVol, d, t.breathTo * j, false, 'bandpass', 0.18, 0, t.breathMid * j, 0.4);
+    // upper-partial screech pair riding the roar
+    this.sweepTone('sawtooth', t.screechFrom * j, t.screechDur, t.screechVol, d + t.screechDelaySec, 'bandpass', 900, undefined, 600, 6, 3);
+    this.sweepTone('square', t.screechFrom * 1.005 * j, t.screechDur * 0.8, t.screechVol * 0.6, d + t.screechDelaySec + 0.03, 'bandpass', 1200, undefined, 800, 8, 3);
+    // sub tail boom as the roar decays
+    this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, d + t.tailDelaySec);
   }
 
   /** Crisp ascending chime signaling a hard-cleared pre-boss wave advancing. */
