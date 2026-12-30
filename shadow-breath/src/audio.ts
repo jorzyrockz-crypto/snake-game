@@ -486,6 +486,18 @@ export const DASH_SFX = {
   toneFrom: 240, toneTo: 620, toneDur: 0.16, toneVol: 0.02,
 };
 
+/** Jump stomp: planted-foot take-off thud + landing ground thud. */
+export const JUMP_STOMP_SFX = {
+  // take-off push-off: sine thud drop + lowpass scuff + toe-scrape tick
+  takeoffSubFrom: 130, takeoffSubTo: 48, takeoffSubDur: 0.13, takeoffSubVol: 0.11,
+  takeoffNoiseFreq: 520, takeoffNoiseDur: 0.09, takeoffNoiseVol: 0.055,
+  takeoffTickFreq: 2600, takeoffTickDur: 0.03, takeoffTickVol: 0.02,
+  // landing: deeper sine thud + lowpass impact + delayed crunch
+  landSubFrom: 105, landSubTo: 36, landSubDur: 0.18, landSubVol: 0.13,
+  landNoiseFreq: 340, landNoiseDur: 0.13, landNoiseVol: 0.075,
+  landCrunchFreq: 1800, landCrunchDur: 0.05, landCrunchVol: 0.025, landCrunchDelaySec: 0.015,
+};
+
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
@@ -2115,6 +2127,24 @@ export class AudioManager {
     this.noiseBurst(t.rushDur, t.rushFrom * j, t.rushQ, t.rushVol, 0, t.rushTo * j, false, 'bandpass', t.rushAttackSec, pan);
     this.noiseBurst(t.hissDur, t.hissFreq * j, 1.2, t.hissVol, t.hissDelaySec, undefined, false, 'highpass', t.hissAttackSec, pan);
     this.tone(t.toneFrom * j, t.toneDur, 'triangle', t.toneVol, t.toneTo * j, 0, false, pan);
+  }
+
+  /** Jump take-off stomp (JUMP_STOMP_SFX): planted-foot push-off thud + scuff. */
+  jumpStomp(): void {
+    const t = JUMP_STOMP_SFX;
+    const j = this.jitter(0.06);
+    this.tone(t.takeoffSubFrom * j, t.takeoffSubDur, 'sine', t.takeoffSubVol, t.takeoffSubTo * j);
+    this.noiseBurst(t.takeoffNoiseDur, t.takeoffNoiseFreq * j, 0.9, t.takeoffNoiseVol, 0, t.takeoffNoiseFreq * 0.5 * j, false, 'lowpass');
+    this.noiseBurst(t.takeoffTickDur, t.takeoffTickFreq * j, 2.2, t.takeoffTickVol, 0, undefined, false, 'bandpass');
+  }
+
+  /** Jump landing thud (JUMP_STOMP_SFX): deeper ground impact + crunch. */
+  landStomp(): void {
+    const t = JUMP_STOMP_SFX;
+    const j = this.jitter(0.06);
+    this.tone(t.landSubFrom * j, t.landSubDur, 'sine', t.landSubVol, t.landSubTo * j);
+    this.noiseBurst(t.landNoiseDur, t.landNoiseFreq * j, 0.9, t.landNoiseVol, 0, t.landNoiseFreq * 0.55 * j, false, 'lowpass');
+    this.noiseBurst(t.landCrunchDur, t.landCrunchFreq * j, 1.6, t.landCrunchVol, t.landCrunchDelaySec, undefined, false, 'bandpass');
   }
 
   ultimate(): void {

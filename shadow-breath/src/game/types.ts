@@ -394,6 +394,8 @@ export interface PlayerState {
   nextXp: number;
   dash: number;
   dashCd: number;
+  /** Post-dash speed boost seconds remaining (decays DASH_BOOST_DURATION -> 0). */
+  dashBoost?: number;
   heavyCd: number;
   frostCrescentCd: number;
   glacialSpireCd: number;

@@ -115,6 +115,8 @@ import {
   goalFor,
   groundY,
   LANE_HOP_DURATION,
+  DASH_BOOST_DURATION,
+  DASH_BOOST_PEAK,
   stageContentFor,
   stageFor,
   stageRewardScale,
@@ -303,6 +305,7 @@ export function createGameState(
       nextXp: 60,
       dash: 0,
       dashCd: 0,
+      dashBoost: 0,
       heavyCd: 0,
       frostCrescentCd: 0,
       glacialSpireCd: 0,
@@ -527,6 +530,7 @@ export function startDash(state: GameState, input: InputState): boolean {
   player.dash = 0.18;
   player.dashCd = 1.1;
   player.inv = 0.28;
+  player.dashBoost = DASH_BOOST_DURATION;
   return true;
 }
 
@@ -7362,6 +7366,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.inv = Math.max(0, player.inv - dt);
   player.hurtT = Math.max(0, (player.hurtT ?? 0) - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
+  player.dashBoost = Math.max(0, (player.dashBoost ?? 0) - dt);
   player.heavyCd = Math.max(0, player.heavyCd - dt);
   player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
   player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
@@ -7462,7 +7467,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const hexSurgeMultiplier = player.hexSpeedTimer > 0 ? 1 + PHANTOM_ECLIPSE.speedBuffPct : 1;
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
   const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier;
+  const dashBoostMultiplier = 1 + DASH_BOOST_PEAK * ((player.dashBoost ?? 0) / DASH_BOOST_DURATION);
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'

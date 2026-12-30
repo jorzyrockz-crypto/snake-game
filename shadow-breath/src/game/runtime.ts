@@ -101,6 +101,7 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  private previousJump = 0;
   /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
   private lowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
@@ -146,6 +147,7 @@ export class GameRuntime {
     this.state = createGameState(char, mode, difficulty, true, initialChapter);
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.previousJump = this.state.player.jump;
     this.lowHpArmed = true;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
@@ -370,6 +372,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.previousJump = this.state.player.jump;
     this.lowHpArmed = true;
     this.clearInput();
     this.callbacks.onPause(false);
@@ -380,7 +383,7 @@ export class GameRuntime {
   dispatch(action: GameAction): void {
     if (this.state.paused || this.state.over) return;
     if (action === 'jump') {
-      startJump(this.state);
+      if (startJump(this.state)) this.audio.jumpStomp();
       return;
     }
     if (action === 'dash') {
@@ -882,6 +885,9 @@ export class GameRuntime {
     const simStart = performance.now();
     if (!this.state.over) {
       updateGame(this.state, dt, this.input);
+      const jumpNow = this.state.player.jump;
+      if (this.previousJump > 0 && jumpNow <= 0) this.audio.landStomp();
+      this.previousJump = jumpNow;
       if (this.effectiveGraphics.ambientParticles !== 'off') {
         this.syncBackdropParticles(false);
         this.backdropParticles.update(dt);

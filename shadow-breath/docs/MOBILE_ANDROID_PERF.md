@@ -752,6 +752,20 @@ attack telegraphs, hurt flinch, Theo's brace and death still outrank it;
 the real Jump physics is untouched. Live in preview on PR #103 pending
 the user's verdict — tune duration/height in `config.ts` or revert.
 
+**Jump stomp + post-dash speed boost (candidates for user audition).**
+Jumping previously played no sound. `jumpStomp()` now fires on a
+successful take-off (runtime jump dispatch): sine thud 130→48Hz + lowpass
+scuff + toe tick (`JUMP_STOMP_SFX` in `audio.ts`); `landStomp()` fires
+when jump height returns to 0 (runtime landing detection): deeper thud
+105→36Hz + lowpass impact + delayed crunch. Dash now also grants a
+temporary speed boost: `startDash` refreshes `player.dashBoost` to
+`DASH_BOOST_DURATION` (5s), decaying in `updatePlayer` and applied as a
+linear `1 + DASH_BOOST_PEAK × remaining/duration` multiplier (+45% peak)
+inside `movementMultiplier` — stacks multiplicatively with storm/ward/
+hex/momentum below the dash burst itself. Live in preview on PR #103
+pending the user's verdict — knobs: `JUMP_STOMP_SFX` volumes in
+`audio.ts`, `DASH_BOOST_PEAK`/`DASH_BOOST_DURATION` in `config.ts`.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the
