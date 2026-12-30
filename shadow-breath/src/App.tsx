@@ -15,6 +15,7 @@ import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { earnedStatPointsFor, heroAllocationFor, type HeroStatAllocation } from './game/statUpgrades';
+import { episodeStageId, type EpisodePart } from './game/episodes';
 import { isRecordEligible } from './game/recordEligibility';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -94,6 +95,7 @@ export default function App() {
   const [bossMusic, setBossMusic] = useState<{ active: boolean; phase: 1 | 2 }>({ active: false, phase: 1 });
   const [previewMusicScene, setPreviewMusicScene] = useState<MusicScene | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
+  const [selectedEpisodePart, setSelectedEpisodePart] = useState<EpisodePart>(3);
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
   // One settings dialog for the whole app: every screen opens this same overlay
   // from the shared gear, so options are never buried behind a screen you left.
@@ -436,25 +438,47 @@ export default function App() {
     chapter: number,
     stars: number,
   ): { unlocked: DifficultyId | null; abyssUnlocked: boolean } => {
+    const part = selectedEpisodePart;
+    const epKey = episodeStageId(chapter, part);
+    if (part !== 3) {
+      setSave((current) => {
+        const prevMap = current.episodeStars ?? {};
+        const prevBucket = prevMap[difficulty] ?? {};
+        if ((prevBucket[epKey] ?? 0) >= stars) return current;
+        const next = {
+          ...current,
+          episodeStars: {
+            ...prevMap,
+            [difficulty]: { ...prevBucket, [epKey]: stars },
+          },
+        };
+        persistSave(next);
+        return next;
+      });
+      return { unlocked: null, abyssUnlocked: false };
+    }
     const before = chapterStarsRef.current;
     const recorded = recordChapterStars(before, difficulty, chapter, stars);
-    if (!recorded.improved) return { unlocked: null, abyssUnlocked: false };
-    chapterStarsRef.current = recorded.next;
     setSave((current) => {
+      const prevMap = current.episodeStars ?? {};
+      const prevBucket = prevMap[difficulty] ?? {};
+      const nextEpStars = (prevBucket[epKey] ?? 0) < stars
+        ? { ...prevMap, [difficulty]: { ...prevBucket, [epKey]: stars } }
+        : prevMap;
       const nextRec = recordChapterStars(current.chapterStars, difficulty, chapter, stars);
-      if (!nextRec.improved) return current;
-      const next = { ...current, chapterStars: nextRec.next };
+      if (!nextRec.improved && nextEpStars === prevMap) return current;
+      const next = { ...current, chapterStars: nextRec.next, episodeStars: nextEpStars };
       persistSave(next);
       chapterStarsRef.current = nextRec.next;
       return next;
     });
+    if (!recorded.improved) return { unlocked: null, abyssUnlocked: false };
+    chapterStarsRef.current = recorded.next;
     return {
       unlocked: recorded.unlocked,
-      // Finishing Chapter VI hands the hunter to that difficulty's Abyss: the clear
-      // that ends a Story run is the one worth acting on, on every tier.
       abyssUnlocked: chapterClearOpensAbyss(before, recorded.next, difficulty),
     };
-  }, []);
+  }, [selectedEpisodePart]);
 
   const enterUnlockedDifficulty = useCallback((difficulty: 'normal' | 'hell') => {
     setSave((current) => {
@@ -719,10 +743,11 @@ export default function App() {
     setScreen('title');
   }, [audio]);
 
-  const start = useCallback((chapter?: number) => {
+  const start = useCallback((chapter?: number, part?: EpisodePart) => {
     if (typeof chapter === 'number' && Number.isFinite(chapter)) {
       setSelectedChapter(Math.max(1, Math.min(6, Math.floor(chapter))));
     }
+    setSelectedEpisodePart(part ?? 3);
     assets.prioritizeHeroVfx(save.char);
     audio.startHunt();
     setScreen('battle');
@@ -908,6 +933,7 @@ export default function App() {
             mode={save.mode}
             difficulty={save.difficulty}
             initialChapter={selectedChapter}
+            episodePart={selectedEpisodePart}
             statAllocation={heroAllocationFor(save.heroAllocations, save.char)}
             assets={assets}
             audio={audio}

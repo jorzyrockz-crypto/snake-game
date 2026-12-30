@@ -40,6 +40,7 @@ import type { BossId, CharacterId } from './types';
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'boss-2-asura-atlas.webp': 'remodel1',
   'sfx/ui/level-up.mp3': 'lvl2',
+  'world-map.webp': 'continent2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
   'boss-3-dragon-oni-death.webp': 'kneel1',
   'boss-4-demon-god-atlas.webp': 'remodel1',

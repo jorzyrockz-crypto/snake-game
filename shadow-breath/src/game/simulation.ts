@@ -1,4 +1,5 @@
 import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
+import type { EpisodePart } from './episodes';
 import {
   BOSS_DEATH_DURATION,
   BOSS_DEATH_SPRITES,
@@ -191,6 +192,7 @@ export function createGameState(
   hardWaveMode = false,
   initialChapter = 1,
   statAllocation?: HeroStatAllocation,
+  episodePart?: EpisodePart,
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -219,6 +221,7 @@ export function createGameState(
     char,
     mode,
     statAllocation,
+    episodePart,
     elapsed: 0,
     kills: 0,
     score: 0,
@@ -9399,6 +9402,16 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
           state.bannerSub = `${stageContentFor(stage).name} · ${plan[waveIdx + 1]} enemies incoming`;
           state.bannerTime = 1.9;
           state.waveBannerSeq = (state.waveBannerSeq ?? 0) + 1;
+        } else if (state.mode === 'story' && (state.episodePart === 1 || state.episodePart === 2)) {
+          // Episode parts 1 (Approach) and 2 (Stronghold) clear after the final wave — no boss.
+          state.enemies = [];
+          state.effects = [];
+          state.bossHazards = [];
+          state.decoys = [];
+          state.minionVfxBursts = [];
+          state.stageCleared = true;
+          state.paused = true;
+          return;
         } else {
           // Final pre-boss wave hard-cleared -> launch cinematic Boss Intro!
           spawnEnemy(state, { cinematicIntro: true, forceBoss: true });

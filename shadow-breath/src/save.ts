@@ -15,6 +15,7 @@ import {
 } from './game/controls';
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
 import { sanitizeHeroAllocations } from './game/statUpgrades';
+import { sanitizeEpisodeStars } from './game/episodes';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -241,6 +242,7 @@ export function loadSave(): SaveData {
       survivalBestScore: invalidated ? 0 : nonNegativeNumber(raw.survivalBestScore),
       survivalBestWave: Math.floor(nonNegativeNumber(raw.survivalBestWave)),
       bossRushBestTime: invalidated || rushInvalidated ? 0 : nonNegativeNumber(raw.bossRushBestTime),
+      abyssBestTime: nonNegativeNumber(raw.abyssBestTime),
       lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
       runLog: sanitizeRunLog(raw.runLog),
       char,
@@ -259,6 +261,7 @@ export function loadSave(): SaveData {
       ),
       difficulty,
       chapterStars,
+      episodeStars: sanitizeEpisodeStars(raw.episodeStars),
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,
