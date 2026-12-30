@@ -323,6 +323,7 @@ export function MainMenu({
   const rootRef = useRef<HTMLElement>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const updateStackRef = useRef<HTMLDivElement>(null);
+  const updateStackRafRef = useRef(0);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
   const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
@@ -430,13 +431,20 @@ export function MainMenu({
   // card, and keep updateCardIndex (hence chevron disabled states) in sync
   // with touch/trackpad scrolling via onScroll.
   const handleUpdateStackScroll = () => {
-    const el = updateStackRef.current;
-    if (!el) return;
-    const first = el.firstElementChild as HTMLElement | null;
-    const step = first ? first.offsetWidth + 8 : el.clientWidth;
-    const total = selectedHeroUpdate?.changes.length ?? 1;
-    const idx = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / step)));
-    if (idx !== updateCardIndex) setUpdateCardIndex(idx);
+    // rAF-throttle: scroll events fire far faster than frames during a swipe
+    // fling, and the body reads offsetWidth (layout) — running it per event
+    // re-rendered the whole menu mid-swipe and made swiping feel heavy.
+    if (updateStackRafRef.current) return;
+    updateStackRafRef.current = requestAnimationFrame(() => {
+      updateStackRafRef.current = 0;
+      const el = updateStackRef.current;
+      if (!el) return;
+      const first = el.firstElementChild as HTMLElement | null;
+      const step = first ? first.offsetWidth + 8 : el.clientWidth;
+      const total = selectedHeroUpdate?.changes.length ?? 1;
+      const idx = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / step)));
+      if (idx !== updateCardIndex) setUpdateCardIndex(idx);
+    });
   };
 
   const scrollUpdateStack = (dir: number) => {

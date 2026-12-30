@@ -76,11 +76,14 @@ function canStartBackSwipe(target: EventTarget | null, screen: TouchSafeguardHos
 }
 
 function isScrollableY(node: HTMLElement): boolean {
+  // Cheap dimensional check first: most ancestors are not scrollable at all,
+  // and getComputedStyle on each of them forces style recalculation.
+  if (node.scrollHeight <= node.clientHeight + 1) return false;
   const style = window.getComputedStyle(node);
   const overflowY = style.overflowY;
   const canScroll = overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
   const isDocumentScroller = node === document.scrollingElement;
-  return (canScroll || isDocumentScroller) && node.scrollHeight > node.clientHeight + 1;
+  return canScroll || isDocumentScroller;
 }
 
 /** Finds the nearest vertically scrollable container, including the document. */
@@ -163,6 +166,14 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
     let gestureLocked: GestureMode = 'none';
     let lastTouchY = 0;
     let activeScrollEl: HTMLElement | null = null;
+    // Target classification cached once per gesture (the touch target cannot
+    // change mid-gesture). Previously every touchmove paid three closest()
+    // DOM walks — a big part of why scrolling felt heavy on touch devices:
+    // this listener is non-passive (it must be, to guard edges/overscroll),
+    // so the browser routes every move through here before scrolling.
+    let gestureEditable = false;
+    let gestureGameplay = false;
+    let gestureInteractive = false;
 
     const updateIndicator = (dx: number, visible: boolean) => {
       const el = indicatorRef.current;
@@ -197,7 +208,10 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
         activeScrollEl = null;
         return;
       }
-      if (isEditableTarget(e.target)) {
+      gestureEditable = isEditableTarget(e.target);
+      gestureGameplay = isGameplayControl(e.target);
+      gestureInteractive = isInteractiveTarget(e.target);
+      if (gestureEditable) {
         resetGesture();
         activeScrollEl = null;
         return;
@@ -208,8 +222,8 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
       const nearRightEdge = touch.clientX >= vw - EDGE_GUARD_PX;
       lastTouchY = touch.clientY;
       activeScrollEl = findScrollableY(e.target);
-      const gameplayControl = isGameplayControl(e.target);
-      const interactive = isInteractiveTarget(e.target);
+      const gameplayControl = gestureGameplay;
+      const interactive = gestureInteractive;
 
       if (
         (nearLeftEdge || nearRightEdge)
@@ -248,9 +262,9 @@ export function TouchSafeguardHost({ screen, onFallbackBack }: TouchSafeguardHos
       const touch = e.touches[0];
       const stepDy = touch.clientY - lastTouchY;
       lastTouchY = touch.clientY;
-      const editable = isEditableTarget(e.target);
-      const gameplayControl = isGameplayControl(e.target);
-      const interactive = isInteractiveTarget(e.target);
+      const editable = gestureEditable;
+      const gameplayControl = gestureGameplay;
+      const interactive = gestureInteractive;
       const canGuardPan = e.cancelable && !editable && !gameplayControl && !interactive;
 
       if (canGuardPan && activeScrollEl) {
