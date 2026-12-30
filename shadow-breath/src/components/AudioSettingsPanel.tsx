@@ -1,14 +1,11 @@
-import { useState } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings } from '../game/audioSettings';
 import type { MusicScene } from '../dungeonMusic';
-import { getStoredHeroEntranceCandidate, type HeroEntranceCandidateId } from '../audio';
 
 interface AudioSettingsPanelProps {
   settings: AudioSettings;
   onChange: (next: AudioSettings) => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
   onPreviewVoice?: () => void;
-  onPreviewHeroEntrance?: (id: HeroEntranceCandidateId) => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
   showTrackPreview?: boolean;
@@ -23,26 +20,17 @@ const PREVIEW_SCENES: readonly { id: MusicScene; label: string }[] = [
   { id: 'bossPhase2', label: 'Boss P2' },
 ];
 
-const ENTRANCE_CANDIDATES: readonly { id: HeroEntranceCandidateId; label: string }[] = [
-  { id: 'current', label: 'Original' },
-  { id: 'taiko', label: 'A · War Drums' },
-  { id: 'cinematic', label: 'B · Dark Brass' },
-  { id: 'storm', label: 'C · Storm' },
-  { id: 'radiant', label: 'D · Radiant' },
-];
 
 export function AudioSettingsPanel({
   settings,
   onChange,
   onPreviewSfx,
   onPreviewVoice,
-  onPreviewHeroEntrance,
   activePreviewScene = null,
   onPreviewScene,
   showTrackPreview = false,
   compact = false,
 }: AudioSettingsPanelProps) {
-  const [entrancePick, setEntrancePick] = useState<HeroEntranceCandidateId>(() => getStoredHeroEntranceCandidate());
 
   const update = (patch: Partial<AudioSettings>) => {
     onChange({ ...settings, ...patch });
@@ -231,33 +219,6 @@ export function AudioSettingsPanel({
         </div>
       )}
 
-      {/* Entrance Audition Bar (Home Settings): tap to hear; the pick becomes the battle-start sound. */}
-      {showTrackPreview && onPreviewHeroEntrance && (
-        <div className="audio-preview-block">
-          <span className="audio-preview-label">Battle-start entrance — tap to hear, becomes your fight intro</span>
-          <div className="audio-preview-chips">
-            {ENTRANCE_CANDIDATES.map((c) => {
-              const active = entrancePick === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-sfx="toggle"
-                  className={`audio-preview-chip${active ? ' is-active' : ''}`}
-                  disabled={sfxOff}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setEntrancePick(c.id);
-                    onPreviewHeroEntrance(c.id);
-                  }}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

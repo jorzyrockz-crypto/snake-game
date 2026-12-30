@@ -522,64 +522,6 @@ export const ARROW_SHOT_SFX = {
 };
 
 /** Lumi ult arrow rain (Celestial Soul Weaver frames 4-7): descending whistle volleys + impact patter, frame-8 sunburst EXPLOSION. */
-/** Hero battle-start entrance candidates (audition set): 'current' = original fight sting (drum + gong). */
-export type HeroEntranceCandidateId = 'current' | 'taiko' | 'cinematic' | 'storm' | 'radiant';
-
-const HERO_ENTRANCE_STORAGE_KEY = 'shadow-breath.heroEntrance';
-
-export function getStoredHeroEntranceCandidate(): HeroEntranceCandidateId {
-  try {
-    const v = localStorage.getItem(HERO_ENTRANCE_STORAGE_KEY);
-    return v === 'taiko' || v === 'cinematic' || v === 'storm' || v === 'radiant' ? v : 'current';
-  } catch {
-    return 'current';
-  }
-}
-
-export function storeHeroEntranceCandidate(id: HeroEntranceCandidateId): void {
-  try {
-    localStorage.setItem(HERO_ENTRANCE_STORAGE_KEY, id);
-  } catch {
-    return; // storage unavailable (privacy mode) — the audition preview still plays once
-  }
-}
-
-export const HERO_ENTRANCE_SFX = {
-  // A · War Drums: unsheathe -> three taiko statements -> accelerating roll -> thunder final (~2.1s)
-  taiko: {
-    duckTarget: 0.4, duckHoldSec: 1.6, duckRecoverSec: 1.1,
-    hitFrom: 115, hitTo: 42, hitDur: 0.5, skinFreq: 480,
-    statementDelays: [0.12, 0.34, 0.56], statementVols: [0.14, 0.17, 0.21], statementPans: [-0.25, 0.15, -0.1],
-    rollDelays: [0.78, 0.9, 1.0, 1.08, 1.15], rollVols: [0.1, 0.12, 0.14, 0.17, 0.2],
-    finalDelaySec: 1.32, finalFrom: 95, finalTo: 30, finalDur: 0.8, finalVol: 0.26,
-    blastFrom: 3200, blastTo: 160, blastDur: 0.6, blastVol: 0.14,
-  },
-  // B · Dark Brass: tension riser -> dead air -> brass stack + gong + sub drop (~2.3s)
-  cinematic: {
-    duckTarget: 0.3, duckHoldSec: 1.8, duckRecoverSec: 1.2,
-    riserDur: 1.05, riserFrom: 280, riserFreqTo: 2600, riserVol: 0.045,
-    subFrom: 38, subTo: 82, subVol: 0.06,
-    hitDelaySec: 1.22, stackFreqs: [55, 82.41, 110, 164.81], stackVol: 0.045,
-    dropFrom: 95, dropTo: 30, dropDur: 0.8, dropVol: 0.2,
-  },
-  // C · Storm: lightning crack -> rain bed -> rolling thunder -> final near strike (~2.2s)
-  storm: {
-    duckTarget: 0.35, duckHoldSec: 1.7, duckRecoverSec: 1.2,
-    crackVol: 0.16,
-    rainDur: 1.5, rainFreq: 1400, rainVol: 0.028,
-    roll1DelaySec: 0.4, roll1Freq: 240, roll1Vol: 0.1,
-    roll2DelaySec: 0.95, roll2Freq: 170, roll2Vol: 0.13,
-    finalDelaySec: 1.45, finalVol: 0.12, finalSubFrom: 110, finalSubTo: 32, finalSubVol: 0.18,
-  },
-  // D · Radiant: shimmer riser + bell arp -> warm stack landing on a soft taiko thump (~1.9s)
-  radiant: {
-    duckTarget: 0.5, duckHoldSec: 1.3, duckRecoverSec: 1.0,
-    bellNotes: [784, 1046.5, 1318.5, 1568],
-    stackNotes: [196, 293.66, 392, 587.33],
-    landDelaySec: 0.85, thumpFrom: 120, thumpTo: 52, thumpVol: 0.14,
-  },
-} as const;
-
 export const ARROW_RAIN_SFX = {
   volleyFrom: 2600, volleyTo: 750, volleyDur: 0.3, volleyVol: 0.04, volleyDelays: [0.33, 0.42, 0.5, 0.58],
   whistleFrom: 2100, whistleTo: 750, whistleDur: 0.28, whistleVol: 0.012,
@@ -2881,12 +2823,6 @@ export class AudioManager {
    * line (EVENT_STING_SFX.fight).
    */
   playFightStart(): void {
-    // Audition pick (Settings → Audio → entrance chips) replaces the sting when chosen.
-    const pick = getStoredHeroEntranceCandidate();
-    if (pick !== 'current') {
-      this.playHeroEntranceCandidate(pick);
-      return;
-    }
     this.playStageEnter();
     const t = EVENT_STING_SFX.fight;
     this.tone(t.drumSubFrom, t.drumSubDur, 'sine', t.drumSubVol, t.drumSubTo, t.drumDelaySec, true);
@@ -2899,92 +2835,6 @@ export class AudioManager {
   }
 
   /** VICTORY sting at the run-won instant: sub thump → rising D-major arp → chord bloom (results star chimes follow later). */
-  /** Store + audition a hero entrance candidate ('current' restores the original fight sting). */
-  previewHeroEntrance(id: HeroEntranceCandidateId): void {
-    storeHeroEntranceCandidate(id);
-    if (id === 'current') this.playFightStart();
-    else this.playHeroEntranceCandidate(id);
-  }
-
-  /** Hero battle-start entrance candidates (HERO_ENTRANCE_SFX) — audition set, picked in Settings. */
-  playHeroEntranceCandidate(id: Exclude<HeroEntranceCandidateId, 'current'>): void {
-    const j = this.jitter(0.05);
-    if (id === 'taiko') {
-      // A · War Drums: unsheathe -> three taiko statements -> accelerating roll -> thunder final
-      const t = HERO_ENTRANCE_SFX.taiko;
-      this.duckBgm(t.duckTarget, t.duckHoldSec, t.duckRecoverSec);
-      this.playStageEnter();
-      t.statementDelays.forEach((d, i) => {
-        const vol = t.statementVols[i] ?? 0.15;
-        const pan = t.statementPans[i] ?? 0;
-        this.tone(t.hitFrom * j, t.hitDur, 'sine', vol, t.hitTo * j, d, false, pan, 0.2, 2.5);
-        this.noiseBurst(0.25, t.skinFreq, 0.9, vol * 0.4, d, undefined, false, 'lowpass', 0.005, pan);
-      });
-      t.rollDelays.forEach((d, i) => {
-        this.tone(100 * j, 0.3, 'sine', t.rollVols[i] ?? 0.12, 40 * j, d, false, i % 2 === 0 ? -0.15 : 0.15, 0.15, 2.5);
-      });
-      this.tone(t.finalFrom * j, t.finalDur, 'sine', t.finalVol, t.finalTo * j, t.finalDelaySec, false, 0, 0.3, 3);
-      this.noiseBurst(t.blastDur, t.blastFrom * j, 0.8, t.blastVol, t.finalDelaySec, t.blastTo * j, false, 'lowpass', 0.004, 0, undefined, 0.45, 0.4, 2.5);
-      this.noiseBurst(0.4, 5200, 2.5, 0.014, t.finalDelaySec + 0.18, undefined, false, 'highpass', 0.05, 0, undefined, 0.45, 0.6);
-    } else if (id === 'cinematic') {
-      // B · Dark Brass: tension riser + sub ramp + ticks -> dead air -> brass stack + gong + sub drop
-      const t = HERO_ENTRANCE_SFX.cinematic;
-      this.duckBgm(t.duckTarget, t.duckHoldSec, t.duckRecoverSec);
-      this.noiseBurst(t.riserDur, t.riserFrom * j, 1.4, t.riserVol, 0, t.riserFreqTo * j, false, 'bandpass', 0.15, 0, undefined, 0.45, 0.3);
-      this.tone(t.subFrom * j, t.riserDur, 'sine', t.subVol, t.subTo * j, 0, false, 0, 0.25);
-      [0.2, 0.45, 0.7, 0.9].forEach((d, i) => {
-        this.noiseBurst(0.05, 4200 + i * 300, 2.5, 0.012, d, undefined, false, 'highpass', 0, i % 2 === 0 ? -0.3 : 0.3);
-      });
-      const hd = t.hitDelaySec;
-      t.stackFreqs.forEach((f) => {
-        this.sweepTone('sawtooth', f * j, 1.0, t.stackVol, hd, 'lowpass', 2400, undefined, 320, 0.7, 2.5, 0.35);
-      });
-      this.tone(t.dropFrom * j, t.dropDur, 'sine', t.dropVol, t.dropTo * j, hd, false, 0, 0.3, 2.5);
-      this.fmTone(98, 1.3, 0.045, hd, 1.51, 3, 0.8);
-      this.fmTone(196, 0.9, 0.02, hd, 2, 2, 0.6);
-      this.noiseBurst(0.3, 700, 1.2, 0.05, hd, 240, false, 'bandpass', 0.004, 0, undefined, 0.45, 0.4);
-    } else if (id === 'storm') {
-      // C · Storm: lightning crack + echo -> rain bed -> rolling thunder swells -> final near strike
-      const t = HERO_ENTRANCE_SFX.storm;
-      this.duckBgm(t.duckTarget, t.duckHoldSec, t.duckRecoverSec);
-      this.noiseBurst(0.22, 3200 * j, 0.7, t.crackVol, 0, 700 * j, false, 'bandpass', 0.002);
-      this.noiseBurst(0.05, 5200, 1, 0.1, 0, undefined, false, 'highpass');
-      this.noiseBurst(0.18, 2600 * j, 0.8, t.crackVol * 0.55, 0.07, 600 * j, false, 'bandpass', 0.002, 0.2);
-      this.noiseBurst(t.rainDur, t.rainFreq, 0.6, t.rainVol, 0.05, 900, false, 'lowpass', 0.35, 0, undefined, 0.45, 0.35);
-      this.noiseBurst(0.9, t.roll1Freq * j, 0.8, t.roll1Vol, t.roll1DelaySec, 55 * j, false, 'lowpass', 0.08, -0.15, undefined, 0.45, 0.5);
-      this.tone(55 * j, 0.8, 'sine', 0.08, 30 * j, t.roll1DelaySec, false, 0, 0.4);
-      this.noiseBurst(1.1, t.roll2Freq * j, 0.8, t.roll2Vol, t.roll2DelaySec, 42 * j, false, 'lowpass', 0.06, 0.15, undefined, 0.45, 0.6);
-      [1.05, 1.18, 1.34].forEach((d, i) => {
-        this.noiseBurst(0.04, 3600 * this.jitter(0.15), 2.5, 0.03, d, undefined, false, 'highpass', 0, [-0.35, 0.25, -0.1][i] ?? 0, undefined, 0.45, 0.5);
-      });
-      const fd = t.finalDelaySec;
-      this.noiseBurst(0.18, 3000 * j, 0.7, t.finalVol, fd, 650 * j, false, 'bandpass', 0.002);
-      this.tone(t.finalSubFrom * j, 0.7, 'sine', t.finalSubVol, t.finalSubTo * j, fd, false, 0, 0.35, 2.5);
-      this.noiseBurst(0.5, 2600 * j, 0.8, 0.12, fd, 140 * j, false, 'lowpass', 0.004, 0, undefined, 0.45, 0.45, 2.5);
-    } else {
-      // D · Radiant: shimmer riser + ascending ticks/bells -> warm fifth stack on a soft taiko thump
-      const t = HERO_ENTRANCE_SFX.radiant;
-      this.duckBgm(t.duckTarget, t.duckHoldSec, t.duckRecoverSec);
-      this.noiseBurst(0.9, 1400 * j, 1.6, 0.03, 0, 5600 * j, false, 'bandpass', 0.25, 0, undefined, 0.45, 0.3);
-      [0.1, 0.25, 0.4, 0.55, 0.7].forEach((d, i) => {
-        this.noiseBurst(0.05, 4200 + i * 550, 2.5, 0.014, d, undefined, false, 'highpass', 0, i % 2 === 0 ? -0.25 : 0.25, undefined, 0.45, 0.5);
-      });
-      t.bellNotes.forEach((f, i) => {
-        this.fmTone(f * j, 0.55, 0.018, 0.15 + i * 0.15, 2, 2, 0.7);
-      });
-      const ld = t.landDelaySec;
-      t.stackNotes.forEach((f, i) => {
-        this.tone(f * j, 1.0, 'triangle', 0.045, f * 0.999 * j, ld + i * 0.04, false, 0, 0.3);
-      });
-      this.tone(t.thumpFrom * j, 0.45, 'sine', t.thumpVol, t.thumpTo * j, ld, false, 0, 0.25, 2);
-      this.noiseBurst(0.2, 500, 0.9, 0.04, ld, undefined, false, 'lowpass', 0.005);
-      this.tone(98, 0.7, 'sine', 0.1, 49, ld, false, 0, 0.3);
-      this.fmTone(1046.5 * j, 0.7, 0.02, ld + 0.1, 2, 2, 0.9);
-      this.fmTone(1568 * j, 0.65, 0.018, ld + 0.16, 2, 2, 0.9);
-      this.noiseBurst(0.5, 5600, 2.5, 0.012, ld + 0.25, undefined, false, 'highpass', 0.2, 0, undefined, 0.45, 0.7);
-    }
-  }
-
   playVictorySting(): void {
     const t = EVENT_STING_SFX.victory;
     this.tone(t.thumpFrom, t.thumpDur, 'sine', t.thumpVol, t.thumpTo, 0, true);

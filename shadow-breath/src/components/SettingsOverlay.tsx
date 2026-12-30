@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MusicScene } from '../dungeonMusic';
-import type { HeroEntranceCandidateId } from '../audio';
 import type { AudioSettings } from '../game/audioSettings';
 import type { TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
@@ -29,7 +28,6 @@ interface SettingsOverlayProps {
   onEditTouchLayout: () => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
   onPreviewVoice?: () => void;
-  onPreviewHeroEntrance?: (id: HeroEntranceCandidateId) => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
 }
@@ -61,7 +59,6 @@ export function SettingsOverlay({
   onEditTouchLayout,
   onPreviewSfx,
   onPreviewVoice,
-  onPreviewHeroEntrance,
   activePreviewScene = null,
   onPreviewScene,
 }: SettingsOverlayProps) {
@@ -164,7 +161,6 @@ export function SettingsOverlay({
               onChange={onChangeAudio}
               onPreviewSfx={onPreviewSfx}
               onPreviewVoice={onPreviewVoice}
-              onPreviewHeroEntrance={onPreviewHeroEntrance}
               activePreviewScene={activePreviewScene}
               onPreviewScene={onPreviewScene}
               showTrackPreview
