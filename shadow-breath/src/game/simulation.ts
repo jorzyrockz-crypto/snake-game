@@ -2447,7 +2447,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const merged = [...sigils, ...created];
     state.joruxSigils = merged.slice(Math.max(0, merged.length - JORUX_TUNING.maxActiveSigils));
     burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#dc2626', 18, 175);
-    floatText(state, player.x, groundY(player.lane) - 145, 'Sigil Spread!', '#fb7185');
+    floatText(state, player.x, groundY(player.lane) - 145, 'Dragon Core Blast!', '#fb7185');
     return;
   }
   if (skill === 'rubyLance') {
@@ -2466,7 +2466,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
       }
     });
     state.shake = Math.max(state.shake, 5);
-    floatText(state, player.x, groundY(player.lane) - 152, 'Ruby Lance!', '#fb7185');
+    floatText(state, player.x, groundY(player.lane) - 152, 'Coiling Dragon Rush!', '#fb7185');
     return;
   }
   if (skill === 'crimsonSwap') {
@@ -2545,7 +2545,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
         }
       });
       burst(state, player.x, groundY(player.lane) - 55, '#dc2626', 18, 185);
-      floatText(state, player.x, groundY(player.lane) - 145, 'Crimson Swap!', '#fb7185');
+      floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Roar!', '#fb7185');
       state.shake = Math.max(state.shake, 5);
       return;
     }
@@ -2554,7 +2554,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     player.inv = Math.max(player.inv, 0.25);
     addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.9, 0, true);
     addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 0.95, 0, true);
-    floatText(state, player.x, groundY(player.lane) - 145, 'Crimson Swap!', '#fb7185');
+    floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Roar!', '#fb7185');
     return;
   }
   if (skill === 'blossomSnare') {

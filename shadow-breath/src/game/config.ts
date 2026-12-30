@@ -222,9 +222,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     range: 240,
     color: '#dc2626',
     secondary: '#d97706',
-    ultimate: 'Scarlet Starfall (Shadow Burst)',
-    description: 'A bare-handed crimson-and-gold wizard who commands ruby sigil traps, piercing crystalline lances, spatial swaps, and falling starlight.',
-    skillDescription: 'Sigils · Lance · Swap · Starfall',
+    ultimate: 'Inferno Dragon Descent (Shadow Burst)',
+    description: 'A fearless, hot-blooded prodigy who absorbed a rogue flame-dragon core bare-handed, binding its power beneath runic seals seared across his arm and chest. He ditches blades and staves entirely — every punch throws molten sparks, and every surge of his runic arm unleashes snapping spirit-dragons.',
+    skillDescription: 'Core Blast · Dragon Rush · Tri-Dragon · Descent',
   },
 };
 
@@ -904,8 +904,8 @@ export const JORUX_TUNING = {
 
 export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
   sigilSpread: {
-    name: 'Sigil Spread',
-    description: 'Fires 4 spinning crimson sigils that arm on the floor as traps. Triggering them erupts in a ruby pillar.',
+    name: 'Dragon Core Blast',
+    description: 'Compresses roaring fire between his hands into a swirling Dragonfire Spirit Orb and launches it down the lane, detonating in a high-impact starburst explosion.',
     key: 'U / 1',
     cooldown: 6.0,
     castDuration: 0.44,
@@ -913,8 +913,8 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     damage: JORUX_TUNING.sigilDamage,
   },
   rubyLance: {
-    name: 'Ruby Lance',
-    description: 'Charges triple muzzle rings and pierces every demon in the lane with a crystalline crimson lance.',
+    name: 'Coiling Dragon Rush',
+    description: 'Surrounds himself in a coiled serpentine flame dragon and rockets forward through enemies, knocking back demons in his path and leaving erupting flame pillars burning along his wake.',
     key: 'I / 2',
     cooldown: 6.5,
     castDuration: 0.42,
@@ -922,8 +922,8 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     damage: JORUX_TUNING.lanceDamage,
   },
   crimsonSwap: {
-    name: 'Crimson Swap',
-    description: 'Swaps places with the farthest foe and blasts them away — or warps directly onto a sigil-trapped foe for a double detonation.',
+    name: 'Tri-Dragon Roar',
+    description: 'Slams his runic forearm forward to summon three flaming dragon heads fanning outward across the upper, center, and lower lanes, tearing through clustered demon swarms.',
     key: 'O / 3',
     cooldown: 8.0,
     castDuration: 0.38,
@@ -933,7 +933,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
 };
 
 export const SCARLET_STARFALL = {
-  name: 'Scarlet Starfall (Shadow Burst)',
+  name: 'Inferno Dragon Descent (Shadow Burst)',
   key: 'E / K',
   damage: 110,
   radius: 1600,
@@ -970,7 +970,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
-  jorux: 'Scarlet Snap',
+  jorux: 'Crimson Flame Fist',
 };
 
 /** One-liner shown for each hero's basic attack in the dossier. */
@@ -982,7 +982,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
-  jorux: 'Bare-handed ruby bolts ending in a finger-snap rune burst and a 3-sigil heavy fan.',
+  jorux: 'Flaming right-hand punch, spinning rune sweep with twin bolts, and a dragon-head palm thrust finisher that knocks back light demons and stokes Dragonfire stacks (max 5).',
 };
 
 export interface HeroUpdateEntry {
@@ -1020,6 +1020,15 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
       'At full Momentum his orbiting sparks burn one projectile per stack — six shots per full charge, and blocking never refreshes the decay',
       'Skill hits feed Momentum, so his speed holds up between basic attacks',
       'Momentum shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',
+    ],
+  },
+  jorux: {
+    tag: 'Redesigned',
+    changes: [
+      'New look: bare-handed flame-dragon brawler — spiky crimson-tipped hair, chest runes, and a whipping waist sash replace the old noble coat',
+      'Complete art redraw: battle sprite sheets, hurt & death states, skill cast poses, and blue dragonfire effects all remade to match',
+      'Skills renamed around the dragon: Dragon Core Blast · Coiling Dragon Rush · Tri-Dragon Roar · Inferno Dragon Descent',
+      'Fresh roster bust portrait and skill icons in the new dragonfire style',
     ],
   },
 };
