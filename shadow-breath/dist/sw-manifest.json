@@ -1,7 +1,7 @@
 {
-  "version": "7d529f2edc73",
-  "totalFiles": 522,
-  "totalBytes": 223480932,
+  "version": "8fe9628b8860",
+  "totalFiles": 523,
+  "totalBytes": 223504401,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -452,6 +452,7 @@
     "./resources/voice/vexa/hurt-2.mp3": "f883888a33f5",
     "./resources/voice/vexa/hurt-3.mp3": "d6d90e8c438b",
     "./resources/voice/vexa/idle-1.mp3": "39a27810cd69",
+    "./resources/voice/vexa/idle-2.mp3": "57358ab1e086",
     "./resources/voice/vexa/lowhp-1.mp3": "0bc1bda9f998",
     "./resources/voice/vexa/lowhp-2.mp3": "3231288483e5",
     "./resources/voice/vexa/phantom-eclipse-1.mp3": "8b1c6c4d4247",

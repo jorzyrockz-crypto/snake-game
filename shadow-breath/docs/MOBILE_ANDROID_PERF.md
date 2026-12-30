@@ -708,4 +708,6 @@ British read — user selected `voice-19`; core batch (10 files,
 batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus `idle-1` were
 then recorded with `voice-19` (20/21 files, 313,284 B, `vexa1` tokens)
 and wired through the shared hero-aware runtime gates; `idle-2`
-remains to complete the set.
+(5.83s) was then recorded with `voice-19`, completing Vexa's **21/21**
+voice set (336,753 B) — six heroes now voiced on the shared
+multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo/Vexa 21/21).
