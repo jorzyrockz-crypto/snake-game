@@ -13,7 +13,7 @@ per-hero file sets.
   (`assets.ts`) — bump when a take is replaced.
 - **Voice:** `voice-16` — British masculine, user-selected (replacing
   the Russian `voice-11` set after the user felt this voice suited
-  Zeko; core batch swapped, reactive/idle re-record follows).
+  Zeko; core + reactive batches swapped; `idle-2` re-record follows).
 - **Playback:** `AudioManager.playVoice(line, delaySec, hero)` in
   `shadow-breath/src/audio.ts`; random variant, global cooldown, mute/SFX
   + Voice Lines slider aware, lazy-preloaded per hero.
@@ -73,10 +73,11 @@ New core durations: select ~3s/2.23s (select-1 re-taken punchier after
 the user flagged the first take's energy vs the audition sample;
 token `zeko3`), battle-start 2.11s, volt-dash
 2.83s/3.00s, stormbell-spin 3.31s/4.03s, crackling-barrage
-4.27s/4.03s, ult 4.99s (all `zeko2` tokens). Reactive/idle still carry
-the `voice-11` takes until re-recorded (hurt 0.71s/1.65s/1.65s, lowhp
-2.93s/2.30s, victory 2.30s/1.99s, death 2.61s/1.99s, idle
-3.27s/3.27s); mixed set currently 334,414 B.
+4.27s/4.03s, ult 4.99s (all `zeko2` tokens). Reactive batch re-recorded with `voice-16` too (hurt
+0.91s/2.76s/2.52s, lowhp 4.63s/2.95s, victory 2.88s/3.00s, death
+4.56s/2.71s, idle-1 4.51s; all `zeko2` tokens); only `idle-2` still
+carries the `voice-11` take (3.27s) pending the final swap batch.
+Mixed set currently 291,136 B.
 
 ## Trigger map (all buckets wired)
 

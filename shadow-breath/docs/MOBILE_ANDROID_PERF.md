@@ -685,8 +685,10 @@ shared multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo 21/21).
 remarking that a skipped Theo-audition voice suited him; the pair was
 re-played and the user selected `voice-16` (British masculine). Zeko's
 10 core lines were re-recorded with it (tokens `zeko1`→`zeko2`),
-replacing the Russian `voice-11` takes; reactive/idle follow in the
-next batches. SFX/recipes unchanged.
+replacing the Russian `voice-11` takes; the reactive batch (hurt ×3,
+low-HP ×2, victory ×2, death ×2) and `idle-1` were then re-recorded
+with `voice-16` (tokens `zeko2`), leaving only `idle-2` on the old
+Russian take. SFX/recipes unchanged.
 
 **Vexa SFX v1 + voice core (layered spec).** The user's Vexa sheet was
 implemented as `VEXA_SFX` in `audio.ts` with names mapped to the game's
