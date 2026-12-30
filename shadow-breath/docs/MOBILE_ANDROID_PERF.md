@@ -617,3 +617,12 @@ Barrage variant 2, Tempest Fang Overdrive — 9 files, 167,967 B,
 and reworded to "Crackling Barrage! Every last spark!"; it lands with
 the reactive (hurt/low-HP/victory/death) + idle batch, completing the
 21-line set.
+
+**Zeko reactive voice batch.** The reworded `crackling-barrage-1`
+("Crackling Barrage! Every last spark!") plus hurt ×3, low-HP ×2,
+victory ×2, death ×2 were recorded with `voice-11` (19 files,
+336,370 B, `zeko1` tokens) and wired through the shared hero-aware
+runtime gates. The MainMenu idle-linger effect now covers Ren and
+Zeko (12s first bark, 45s repeat, 20s `idleCooldownMs` gate) with
+Zeko's `idle` map/tokens pre-wired; the 2 idle takes land with the
+next generation batch to complete the 21-line set.

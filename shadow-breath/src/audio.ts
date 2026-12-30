@@ -246,9 +246,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     battleStart: ['battle-start-1.mp3'],
     voltDash: ['volt-dash-1.mp3', 'volt-dash-2.mp3'],
     stormbellSpin: ['stormbell-spin-1.mp3', 'stormbell-spin-2.mp3'],
-    // crackling-barrage-1.mp3 (reworded after a moderation block) lands with the reactive batch.
-    cracklingBarrage: ['crackling-barrage-2.mp3'],
+    cracklingBarrage: ['crackling-barrage-1.mp3', 'crackling-barrage-2.mp3'],
     tempestFangOverdrive: ['tempest-fang-overdrive-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    // idle takes land with the final generation batch (map pre-wired).
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
 };
 

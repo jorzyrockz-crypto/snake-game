@@ -53,7 +53,7 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 7 | `volt-dash-2.mp3` | Volt Dash cast | "Too slow! Volt Dash!" | Taunting grin on *Too slow!*, sharp ringing name. |
 | 8 | `stormbell-spin-1.mp3` | Stormbell Spin cast | "Stormbell Spin — strike!" | Fierce and biting; hard push on the name, whip-crack on *strike!* |
 | 9 | `stormbell-spin-2.mp3` | Stormbell Spin cast | "Feel the shock! Stormbell Spin!" | High-voltage two-beat: urgent first half into crisp loud name. |
-| 10 | `crackling-barrage-1.mp3` | Crackling Barrage cast | "Crackling Barrage! Every last spark!" | Wild energized grin; name surges up, punch on *every last spark!* (reworded from *fry 'em all!* — moderation blocked the original; take pending) |
+| 10 | `crackling-barrage-1.mp3` | Crackling Barrage cast | "Crackling Barrage! Every last spark!" | Wild energized grin; name surges up, punch on *every last spark!* (reworded from *fry 'em all!* — moderation blocked the original) |
 | 11 | `crackling-barrage-2.mp3` | Crackling Barrage cast | "No escape! Crackling Barrage!" | Commanding snap; *Lightning*-equivalent name crackles at top of range. |
 | 12 | `tempest-fang-overdrive-1.mp3` | Tempest Fang Overdrive (Ult) cast | "Ride the storm — Tempest Fang Overdrive!" | Fast soaring opener, razor-sharp breath, name slammed at maximum projection with booming syllable punch. |
 | 13 | `hurt-1.mp3` | Player hurt (light) | "Tch—!" | Sharp annoyed flinch, barely slowed. Quick/clipped. Dry. |
@@ -66,12 +66,14 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "No way… caught… off guard…" | Shocked breathless disbelief, voice cracking/fading on *off guard…* |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… my spark's… out…" | Weak pained exhale dropping to a whisper on *out…* |
 
-Core batch generated with `voice-11` (9 of 10; `crackling-barrage-1`
-pending with the reactive batch). Durations: select 2.61s/1.65s,
-battle-start 1.65s, volt-dash 1.99s/2.30s, stormbell-spin 2.30s/2.61s,
-crackling-barrage-2 2.61s, ult 3.27s; 9 files, 167,967 B.
+Core + reactive batches generated with `voice-11` (19/21; the 2 idle
+takes land with the final batch — map/tokens/trigger already wired).
+Durations: select 2.61s/1.65s, battle-start 1.65s, volt-dash
+1.99s/2.30s, stormbell-spin 2.30s/2.61s, crackling-barrage 2.93s/2.61s,
+ult 3.27s, hurt 0.71s/1.65s/1.65s, lowhp 2.93s/2.30s, victory
+2.30s/1.99s, death 2.61s/1.99s; 19 files, 336,370 B.
 
-## Trigger map (core wired; reactive/idle land with the next batch)
+## Trigger map (core + reactive wired; idle files land with the final 2 takes)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|
@@ -80,7 +82,7 @@ crackling-barrage-2 2.61s, ult 3.27s; 9 files, 167,967 B.
 | `voltDash` / `stormbellSpin` / `cracklingBarrage` | Skill successfully cast | `GameRuntime` dispatch via `HERO_CAST_VOICE.zeko` |
 | `tempestFangOverdrive` | Ult cast, delayed 0.18 s (`ZEKO_SFX.overdrive.voiceDelaySec`) | `AudioManager.playUltimate('zeko')` |
 | `hurt` / `lowHp` / `victory` / `death` | Same gates as Yuki/Ren | `GameRuntime.tick` hero-aware hooks |
-| `idle` | Hero-select linger (planned: 12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (added with idle batch) |
+| `idle` | Hero-select linger (12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (Ren/Zeko; files pending final batch) |
 
 ## Zeko SFX (layered spec)
 

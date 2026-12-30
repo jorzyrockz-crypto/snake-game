@@ -518,12 +518,13 @@ export function MainMenu({
     setUpdateCardIndex(0);
   }, [selectedChar.id]);
 
-  // Ren idle bark: linger on his select screen and he starts grumbling
-  // (first at 12s, then every 45s; reset whenever the selected hero changes).
+  // Ren/Zeko idle bark: linger on their select screen and they start
+  // grumbling (first at 12s, then every 45s; reset whenever the hero changes).
   useEffect(() => {
-    if (selectedChar.id !== 'ren') return;
-    const first = window.setTimeout(() => audio.playVoice('idle', 0, 'ren'), 12000);
-    const repeat = window.setInterval(() => audio.playVoice('idle', 0, 'ren'), 45000);
+    const id = selectedChar.id;
+    if (id !== 'ren' && id !== 'zeko') return;
+    const first = window.setTimeout(() => audio.playVoice('idle', 0, id), 12000);
+    const repeat = window.setInterval(() => audio.playVoice('idle', 0, id), 45000);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(repeat);
