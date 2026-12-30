@@ -715,9 +715,11 @@ combo scaling) and the implementation tips to share one pre-generated
 1-second noise buffer and keep the master compressor. Applied:
 `getNoiseBuffer` now builds a shared 1s buffer once; synthesized
 basics already route through the `getSfxBus` DynamicsCompressor.
-Recipe upgrades in `BASIC_COMBO_SFX`: Yuki high-Q (Q6) 4500→8500Hz
-shing + detuned 1800/2710Hz crystal chime (+10%/hit) + HP frost burst
-on hit3/heavy; Ren 3-point lowpass whoosh (300→1400/2200→200Hz, via a
+Recipe upgrades in `BASIC_COMBO_SFX`: Yuki slash-forward after user feedback ("make the slash more like a
+slash sound"): sharp edge tick + fast-attack down-sweep air cut
+(7000→1800Hz hit1, 8000→1200Hz hit3/heavy; hit2 sweeps up for the
+reverse cut) with the detuned crystal chime demoted to a softer tail
+(+10%/hit) + HP frost burst on hit3/heavy; Ren 3-point lowpass whoosh (300→1400/2200→200Hz, via a
 new optional mid-point sweep in `noiseBurst`) + sine punch + crackle
 with randomized spike timing; Zeko saw pitch-drop zips (hit2 fires a
 second micro-zip 45ms later), dense highpass ticks simulating the
