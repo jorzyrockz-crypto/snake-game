@@ -326,3 +326,16 @@ checklist viewport shrinks. On the home screen the dossier gained the same
 internal-scroll safety net the stage panel already had, so the CTA can no
 longer slide under the dock on very short screens, and coarse-pointer
 header/panel tap targets rose 40px → 44px. Desktop layout untouched.
+
+**Pre-battle loading, stage intro, and HUD customization (mobile only).**
+The battle LoadingScreen's edge strips had no safe-area padding at all —
+coarse pointers now add `env(safe-area-inset-*)` on the sides/bottom so the
+tip/bar/status clear the gesture bar and notch. The stage-intro column
+(`space-between` under `overflow:hidden`) gained an internal-scroll safety
+net on coarse-pointer short landscape so the progress tip cannot clip away
+on very short sideways screens. In the touch-layout editor, the
+short-landscape slim strip was secretly overridden by the later
+coarse-pointer 48px tap-target block (later rule wins), wrapping the bar
+tall over the buttons being dragged; the landscape rules now use higher
+specificity at a 36px compromise, sliders widen, and the bar width is capped
+inside the left/right safe areas.

@@ -505,3 +505,17 @@
 .sload-reading-name {
   color: #fde68a;
 }
+
+/* Coarse-pointer short landscape phones: if the head / versus / chips /
+   bottom stack exceeds the sideways height, scroll inside the column
+   instead of clipping the progress tip under overflow:hidden. */
+@media (pointer:coarse) and (max-height:520px) and (orientation:landscape) {
+  .sload-inner {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .sload-inner::-webkit-scrollbar {
+    display: none;
+  }
+}
