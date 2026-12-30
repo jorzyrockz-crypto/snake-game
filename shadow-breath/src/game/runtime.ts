@@ -1,8 +1,8 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
-import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
-import { clampToPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
+import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
+import { clampToPixelBudget, crispHeroPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
 import { frameGate } from './frameGate';
@@ -303,9 +303,17 @@ export class GameRuntime {
           : 1;
     // Mobile/tablet Android: degrade level ≥ 3 also drops the loop to 30fps
     // (see effectiveFrameCap) — halving fill-rate heat when thermally bound.
-    const frameCap = effectiveFrameCap(g, this.degradeLevel, this.isMobile);
+    // Crisp hero dial lifts the resolution caps in `g` (DPR cap + renderScale
+    // floor — including the low-tier-phone hard caps above): without this the
+    // backing store stays tiny and the browser's upscale to the physical
+    // screen blurs the crisp hero art away. Emergency degrade >= 4 overrides
+    // Crisp again (see withCrispHeroResolution), and levels 2-3 still scale
+    // the lifted renderScale down. Balanced/Performance are untouched. The
+    // pixel-budget ceiling is lifted separately in syncCanvasResolution.
+    const base = withCrispHeroResolution(g, this.degradeLevel);
+    const frameCap = effectiveFrameCap(base, this.degradeLevel, this.isMobile);
     if (this.degradeLevel === 0) {
-      this.effectiveGraphics = frameCap === g.frameCap ? g : { ...g, frameCap };
+      this.effectiveGraphics = frameCap === base.frameCap ? base : { ...base, frameCap };
       return;
     }
     // 2 = resolution ×0.8, 4 = resolution ×0.65, 5 = ×0.5 (mobile emergency
@@ -314,14 +322,14 @@ export class GameRuntime {
     const scaleFactor = this.degradeLevel >= 5 ? 0.5 : this.degradeLevel >= 4 ? 0.65 : this.degradeLevel >= 2 ? 0.8 : 1;
     const scaleFloor = this.isMobile && this.degradeLevel >= 5 ? 0.35 : 0.5;
     this.effectiveGraphics = {
-      ...g,
-      glowEnabled: this.degradeLevel >= 1 ? false : g.glowEnabled,
-      renderScale: scaleFactor === 1 ? g.renderScale : Math.max(scaleFloor, g.renderScale * scaleFactor),
-      ambientParticles: this.degradeLevel >= 3 ? 'off' : g.ambientParticles,
+      ...base,
+      glowEnabled: this.degradeLevel >= 1 ? false : base.glowEnabled,
+      renderScale: scaleFactor === 1 ? base.renderScale : Math.max(scaleFloor, base.renderScale * scaleFactor),
+      ambientParticles: this.degradeLevel >= 3 ? 'off' : base.ambientParticles,
       // Last-resort floor (mobile emergency degrade): halve effect particles
       // and drop floating damage numbers — the last per-frame dials left.
-      combatVfx: this.isMobile && this.degradeLevel >= 4 ? 'low' : g.combatVfx,
-      damageNumbers: this.isMobile && this.degradeLevel >= 4 ? false : g.damageNumbers,
+      combatVfx: this.isMobile && this.degradeLevel >= 4 ? 'low' : base.combatVfx,
+      damageNumbers: this.isMobile && this.degradeLevel >= 4 ? false : base.damageNumbers,
       frameCap,
     };
   }
@@ -664,7 +672,13 @@ export class GameRuntime {
       targetH = Math.round(minW / aspect);
     }
     targetH = Math.max(minH, targetH);
-    const budgeted = clampToPixelBudget(targetW, targetH, this.mobileProfile.maxCanvasPixels);
+    // Crisp hero lifts this ceiling too (see crispHeroPixelBudget); at
+    // emergency degrade the profile budget applies again unchanged.
+    const pixelBudget =
+      this.effectiveGraphics.heroSpriteQuality === 'crisp' && this.degradeLevel < 4
+        ? crispHeroPixelBudget(this.mobileProfile)
+        : this.mobileProfile.maxCanvasPixels;
+    const budgeted = clampToPixelBudget(targetW, targetH, pixelBudget);
     targetW = budgeted.width;
     targetH = budgeted.height;
 

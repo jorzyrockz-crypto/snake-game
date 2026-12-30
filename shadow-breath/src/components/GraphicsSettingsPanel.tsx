@@ -229,7 +229,7 @@ export function GraphicsSettingsPanel({
           <span className="audio-label">Hero Sprites</span>
           {!compact && (
             <span className="audio-sub">
-              Your character only · Crisp = full-res art + sharp filtering, even on Low
+              Your character only · Crisp = full-res art + lifts the DPR cap so it shows (auto-lowers if FPS collapses)
             </span>
           )}
         </div>

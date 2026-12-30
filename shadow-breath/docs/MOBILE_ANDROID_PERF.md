@@ -108,7 +108,7 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 697/697 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+- `npm test` — 699/699 pass (58 files), incl. 17 `mobilePerf` tests, pass-2 atlas
   eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
   Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling), the
   black-matte additive-blending regression tests and the hero-crisp test.
@@ -295,8 +295,17 @@ not the half-res mobile variant), `balanced` (high smoothing, standard
 half-res phone art), and `performance` (cheap `'low'` smoothing, standard art,
 for a struggling device). Switching presets preserves the dial; Reset restores
 `crisp`. Old saves without the field default to `crisp`, continuing the
-always-crisp behaviour above. Honest limit: the dial controls the hero art
-only — whole-frame sharpness (render scale/DPR) is still owned by the preset +
-governor, so Crisp cannot exceed the canvas resolution, and on phones it
-costs extra decoded-atlas memory (the full-res twins are evicted with the
-hero/state atlases).
+always-crisp behaviour above. First device test showed the flaw in that split: on a low-tier phone the
+DPR cap (forced 1.0) + renderScale cap (≤0.8) + 960×540 pixel budget shrank
+the backing store so far that the browser's upscale to the physical screen
+blurred the crisp hero art away — Crisp looked identical to Balanced.
+So Crisp now also lifts the *effective* resolution caps: DPR cap raised to
+3× (the device's native DPR), renderScale floored at 1.0, and the pixel
+budget ceiling raised to the sizer's mobile max (1920×1080) — applied to
+the runtime's effective copy only, never to the saved settings. The
+emergency governor still wins: at degrade level ≥ 4 Crisp yields and the
+old resolution floor applies, and levels 2–3 scale the lifted renderScale
+down as before. Balanced/Performance keep respecting every cap. The cost
+is honest: Crisp is a whole-frame fill-rate increase (up to ~3× the pixels
+of the low-tier budget) plus the full-res atlas memory (twins evicted with
+the hero/state atlases) — that is the opt-in the dial now actually offers.
