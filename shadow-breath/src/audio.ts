@@ -653,6 +653,27 @@ export class AudioManager {
     this.settings = typeof mutedOrSettings === 'boolean'
       ? { ...DEFAULT_AUDIO_SETTINGS, muted: mutedOrSettings }
       : { ...mutedOrSettings };
+    // Browsers suspend/interrupt the AudioContext when the tab hides or
+    // the OS interrupts audio (call, screen lock, headset switch); resume
+    // when visible again instead of staying silent until reload. Acts on
+    // an existing context only — never creates one here.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !this.context) return;
+        if (this.context.state === 'closed') this.discardContext();
+        else if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
+      });
+    }
+  }
+
+  /** Drop a closed context plus everything bound to it (buffers, routed voice elements) so a fresh one can be created. */
+  private discardContext(): void {
+    this.context = null;
+    this.noiseBuffer = null;
+    this.reverbBuffer = null;
+    this.voiceCache.clear();
+    this.voiceChainCache.clear();
+    this.yukiStorm = null;
   }
 
   setMuted(muted: boolean): void {
@@ -677,8 +698,11 @@ export class AudioManager {
     try {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextConstructor) return;
+      if (this.context?.state === 'closed') this.discardContext();
       if (!this.context) this.context = new AudioContextConstructor();
-      if (this.context.state === 'suspended') {
+      // Any non-running state ('suspended', iOS 'interrupted', ...): a
+      // sound scheduled into a non-running context never plays.
+      if (this.context.state !== 'running') {
         void this.context.resume().catch(() => undefined);
       }
     } catch {
@@ -695,8 +719,9 @@ export class AudioManager {
     try {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextConstructor) return null;
+      if (this.context?.state === 'closed') this.discardContext();
       if (!this.context) this.context = new AudioContextConstructor();
-      if (this.context.state === 'suspended') {
+      if (this.context.state !== 'running') {
         void this.context.resume().catch(() => undefined);
       }
       return this.context;

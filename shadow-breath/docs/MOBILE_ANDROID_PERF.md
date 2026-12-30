@@ -667,6 +667,19 @@ Both idle takes (3.27s each) were then recorded with `voice-11`,
 completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
 (19/19) and Ren (21/21) on the shared multi-hero voice system.
 
+**SFX dropout fix (AudioContext lifecycle).** The user reported SFX
+"sometimes wont work". Causes found in `AudioManager`: (1) resume was
+only attempted in the exact `'suspended'` state — iOS puts the context
+in `'interrupted'` after calls/notifications/screen-lock, and sounds
+scheduled there never play; (2) a `'closed'` context was returned
+forever (oscillator errors swallowed by the scheduling try/catch), so
+one closed context meant permanent silence until reload; (3) the App
+gesture unlock was once-only, so a mid-session suspension was never
+recovered. Fix: discard closed contexts together with their bound
+buffers/routed voice elements and recreate; resume any non-running
+state in `ensureContext`/`unlockAudio`; persistent (every-gesture)
+unlock in `App.tsx`; `visibilitychange` resume inside `AudioManager`.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

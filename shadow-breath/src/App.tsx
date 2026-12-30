@@ -321,19 +321,19 @@ export default function App() {
   // start AudioContext suspended and require a user gesture to resume; without
   // this, SFX/music silently fail until the user happens to trigger audio.
   useEffect(() => {
-    let unlocked = false;
-    const onFirstGesture = () => {
-      if (unlocked) return;
-      unlocked = true;
+    // Persistent (not once-only): browsers can suspend/interrupt the
+    // context mid-session (tab switch, call, screen lock) — every later
+    // gesture re-asserts the unlock instead of staying silent until reload.
+    const onGesture = () => {
       audioRef.current?.unlockAudio();
     };
-    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
-    window.addEventListener('touchstart', onFirstGesture, { once: true, capture: true });
-    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('pointerdown', onGesture, { capture: true });
+    window.addEventListener('touchstart', onGesture, { capture: true });
+    window.addEventListener('keydown', onGesture, { capture: true });
     return () => {
-      window.removeEventListener('pointerdown', onFirstGesture, true);
-      window.removeEventListener('touchstart', onFirstGesture, true);
-      window.removeEventListener('keydown', onFirstGesture, true);
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('touchstart', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
     };
   }, []);
 
