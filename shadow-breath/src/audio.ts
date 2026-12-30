@@ -630,6 +630,18 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
   jorux: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
 };
 
+/** Drop-in MP3 overrides for Jorux's skill SFX (resources/sfx/jorux/…). */
+export const JORUX_SKILL_SFX_FILES = {
+  coreCast: 'core-cast.mp3',
+  coreExplode: 'core-explode.mp3',
+  rush: 'rush.mp3',
+  roar: 'roar.mp3',
+  comets: 'comets.mp3',
+  surge: 'surge.mp3',
+  ignition: 'ignition.mp3',
+} as const;
+export type JoruxSkillSfxKey = keyof typeof JORUX_SKILL_SFX_FILES;
+
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
 export const BASIC_FILE_VOLUME = 1.0;
 
@@ -850,6 +862,9 @@ export class AudioManager {
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
   private lastKbVoiceAt = 0;
+  private joruxSfxBuffers = new Map<string, { buffer: AudioBuffer; startOffset: number }>();
+  private joruxSfxUnavailable = new Set<string>();
+  private joruxSfxLoading = new Set<string>();
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private resultLoopTimer: number | null = null;
@@ -1846,6 +1861,155 @@ export class AudioManager {
     if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
   }
 
+  /** Load (once) a drop-in Jorux skill SFX mp3; missing files fall back to synth. */
+  private preloadJoruxSfxFile(key: string): void {
+    if (this.joruxSfxBuffers.has(key) || this.joruxSfxLoading.has(key) || this.joruxSfxUnavailable.has(key)) return;
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
+    this.joruxSfxLoading.add(key);
+    void fetch(assetUrl(key))
+      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        // Trim leading silence like the basic tiers so hits land instantly.
+        let firstSample = 0;
+        const threshold = 0.02;
+        outer: for (let i = 0; i < buffer.length; i += 1) {
+          for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
+            if (Math.abs(buffer.getChannelData(ch)[i]) >= threshold) { firstSample = i; break outer; }
+          }
+        }
+        const backOff = Math.floor(buffer.sampleRate * 0.005);
+        const startOffset = Math.max(0, firstSample - backOff) / buffer.sampleRate;
+        this.joruxSfxBuffers.set(key, { buffer, startOffset });
+      })
+      .catch(() => { this.joruxSfxUnavailable.add(key); })
+      .finally(() => { this.joruxSfxLoading.delete(key); });
+  }
+
+  /** Drop-in Jorux skill SFX file first (once decoded); synth recipe otherwise. */
+  private tryPlayJoruxSfxFile(file: string, volume = 0.9, pan = 0, delaySec = 0): boolean {
+    const key = `sfx/jorux/${file}`;
+    if (this.joruxSfxUnavailable.has(key)) return false;
+    this.preloadJoruxSfxFile(key);
+    const entry = this.joruxSfxBuffers.get(key);
+    if (!entry) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = entry.buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = Math.max(0, Math.min(1, volume * this.gainFor(false)));
+      source.connect(gain);
+      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
+      source.onended = () => { try { source.disconnect(); gain.disconnect(); } catch { /* ignore */ } };
+      source.start(ctx.currentTime + Math.max(0, delaySec), entry.startOffset);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** S1 — Dragon Core Blast cast: inward flame suction (0–150ms) -> compressed plasma-fire launch. */
+  playJoruxCoreCast(): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.coreCast)) return;
+    const j = this.jitter(0.05);
+    this.noiseBurst(0.15, 420 * j, 2.2, 0.09, 0, 2600 * j, false, 'bandpass', 0.02);
+    this.tone(170 * j, 0.15, 'sine', 0.05, 540 * j, 0, false, 0, 0.2);
+    this.noiseBurst(0.38, 1500 * j, 1.1, 0.11, 0.15, 260 * j, false, 'bandpass', 0.01);
+    this.tone(210 * j, 0.34, 'triangle', 0.09, 62 * j, 0.15);
+    this.tone(84 * j, 0.4, 'sine', 0.07, 45 * j, 0.15);
+    for (let i = 0; i < 4; i += 1) {
+      this.noiseBurst(0.05, (3200 - i * 500) * j, 3.0, 0.035, 0.3 + i * 0.06, undefined, false, 'highpass');
+    }
+  }
+
+  /** S1 — starburst detonation: pop-crack transient + sub bloom + ember scatter. */
+  playJoruxCoreExplode(pan = 0): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.coreExplode, 0.95, pan)) return;
+    const j = this.jitter(0.05);
+    this.noiseBurst(0.07, 5200 * j, 1.2, 0.14, 0, undefined, false, 'highpass', 0, pan);
+    this.tone(160 * j, 0.1, 'square', 0.06, 60 * j, 0, false, pan);
+    this.tone(124 * j, 0.45, 'sine', 0.16, 30 * j, 0, false, pan);
+    this.noiseBurst(0.42, 900 * j, 0.8, 0.12, 0, 160 * j, false, 'lowpass', 0.005, pan);
+    for (let i = 0; i < 5; i += 1) {
+      this.noiseBurst(0.06, (3600 - i * 420) * j, 3.2, 0.04, 0.06 + i * 0.07, undefined, false, 'highpass', 0, pan * (1 - i * 0.12));
+    }
+  }
+
+  /** S2 — Coiling Dragon Rush: velocity whoosh + crackling flame pillars igniting in sequence. */
+  playJoruxRush(): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.rush)) return;
+    const j = this.jitter(0.05);
+    this.noiseBurst(0.3, 380 * j, 1.3, 0.12, 0, 3400 * j, false, 'bandpass', 0.015);
+    this.noiseBurst(0.26, 3000 * j, 1.1, 0.07, 0.06, 500 * j, false, 'bandpass', 0.01);
+    this.tone(150 * j, 0.22, 'sawtooth', 0.05, 55 * j, 0.05);
+    for (let i = 0; i < 5; i += 1) {
+      const at = 0.12 + i * 0.09;
+      this.noiseBurst(0.12, (2100 - i * 260) * j, 1.6, 0.075, at, 700 * j, false, 'bandpass', 0.008);
+      this.tone((170 - i * 18) * j, 0.14, 'triangle', 0.055, 70 * j, at);
+    }
+  }
+
+  /** S3 — Tri-Dragon Roar: triple panned dragon growls + wall-of-fire sweep. */
+  playJoruxRoar(): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.roar)) return;
+    const j = this.jitter(0.04);
+    const pans = [-0.65, 0, 0.65];
+    const freqs = [96, 118, 86];
+    for (let i = 0; i < 3; i += 1) {
+      const at = i * 0.045;
+      this.tone(freqs[i] * j, 0.72, 'sawtooth', 0.1, freqs[i] * 0.62 * j, at, false, pans[i], 0.25);
+      this.noiseBurst(0.66, (1500 - i * 220) * j, 1.4, 0.075, at, 420 * j, false, 'bandpass', 0.03, pans[i]);
+    }
+    this.noiseBurst(0.85, 520 * j, 0.8, 0.11, 0.02, 1900 * j, false, 'bandpass', 0.12);
+    this.noiseBurst(0.6, 2400 * j, 0.9, 0.06, 0.05, 700 * j, false, 'bandpass', 0.05);
+  }
+
+  /** One plunging comet inside the ult timeline: whistle descent + earth-shatter thud. */
+  private playJoruxCometHit(at: number, pitch: number): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.comets, 0.85, 0, at)) return;
+    const j = this.jitter(0.05);
+    this.noiseBurst(0.16, pitch * j, 2.4, 0.05, at, pitch * 0.3 * j, false, 'bandpass', 0.01);
+    this.tone((pitch * 0.92) * j, 0.15, 'triangle', 0.045, 240 * j, at);
+    this.tone(118 * j, 0.22, 'sine', 0.09, 40 * j, at + 0.09);
+    this.noiseBurst(0.2, 1400 * j, 0.8, 0.07, at + 0.09, 200 * j, false, 'lowpass', 0.005);
+  }
+
+  /** Ult climax: sub rumble build -> colossal dragon roar -> inferno sweep. */
+  private playJoruxUltSurge(at: number): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.surge, 1.0, 0, at)) return;
+    const j = this.jitter(0.04);
+    this.tone(56 * j, 1.5, 'sine', 0.13, 27 * j, at, false, 0, 0.2);
+    this.tone(72 * j, 1.3, 'sawtooth', 0.1, 38 * j, at + 0.05, false, 0, 0.3);
+    this.noiseBurst(1.35, 2100 * j, 0.9, 0.11, at + 0.05, 260 * j, false, 'bandpass', 0.09);
+    this.noiseBurst(1.1, 480 * j, 0.7, 0.12, at + 0.1, 150 * j, false, 'lowpass', 0.06);
+  }
+
+  /**
+   * Passive — 5-stack Dragon Ignition proc: metallic rune-seal chime ->
+   * vertical flame-pillar ignition. Public trigger for the Dragon-Seal Fury
+   * passive; no call site until the stack mechanic lands.
+   */
+  playJoruxIgnition(): void {
+    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.ignition)) return;
+    const j = this.jitter(0.03);
+    this.tone(1975 * j, 0.32, 'sine', 0.07, 1975 * j, 0, false, 0, 0.3);
+    this.tone(2637 * j, 0.26, 'sine', 0.05, 2637 * j, 0.05, false, 0, 0.3);
+    this.tone(3136 * j, 0.2, 'sine', 0.035, 3136 * j, 0.1, false, 0, 0.25);
+    this.noiseBurst(0.08, 6200 * j, 2.4, 0.07, 0, undefined, false, 'highpass');
+    this.noiseBurst(0.38, 320 * j, 1.3, 0.11, 0.08, 2200 * j, false, 'bandpass', 0.02);
+    this.tone(96 * j, 0.34, 'triangle', 0.09, 44 * j, 0.08);
+  }
+
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const nowMs = performance.now();
@@ -2224,29 +2388,20 @@ export class AudioManager {
         break;
       }
       // ── Jorux (The Crimson Dragon Fist) ──
+      // ── Jorux (The Crimson Dragon Fist) ── (skill ids unchanged; display names = new kit)
       case 'sigilSpread': {
-        this.noiseBurst(0.16, 2600 * j, 1.9, 0.085, 0, 900 * j, false, 'bandpass', 0.01);
-        for (let i = 0; i < 4; i += 1) {
-          this.tone((920 + i * 165) * j, 0.14, 'triangle', 0.036, (1480 + i * 190) * j, 0.03 + i * 0.032);
-        }
-        this.tone(130 * j, 0.24, 'triangle', 0.09, 48 * j, 0.14);
-        this.noiseBurst(0.22, 1100 * j, 1.1, 0.075, 0.15, 220 * j, false, 'lowpass');
+        // Dragon Core Blast: flame suction -> compressed orb launch.
+        this.playJoruxCoreCast();
         break;
       }
       case 'rubyLance': {
-        this.tone(420 * j, 0.16, 'sine', 0.055, 1680 * j, 0);
-        this.tone(840 * j, 0.14, 'triangle', 0.04, 2480 * j, 0.02);
-        this.noiseBurst(0.28, 3400 * j, 1.4, 0.1, 0.1, 780 * j, false, 'bandpass', 0.01);
-        this.tone(190 * j, 0.2, 'sawtooth', 0.06, 72 * j, 0.1);
-        this.tone(1760 * j, 0.24, 'sine', 0.038, 1319 * j, 0.13);
+        // Coiling Dragon Rush: velocity whoosh + sequential flame pillars.
+        this.playJoruxRush();
         break;
       }
       case 'crimsonSwap': {
-        this.tone(620 * j, 0.11, 'triangle', 0.06, 180 * j, 0);
-        this.noiseBurst(0.14, 2800 * j, 2.0, 0.08, 0.01, 640 * j, false, 'bandpass');
-        this.tone(110 * j, 0.22, 'sine', 0.11, 38 * j, 0.08);
-        this.noiseBurst(0.22, 1800 * j, 1.0, 0.09, 0.08, 280 * j, false, 'lowpass');
-        this.tone(1175 * j, 0.18, 'sine', 0.034, 880 * j, 0.09);
+        // Tri-Dragon Roar: triple panned growls + wall-of-fire sweep.
+        this.playJoruxRoar();
         break;
       }
     }
@@ -2431,18 +2586,17 @@ export class AudioManager {
         break;
       }
       case 'jorux': {
-        // Scarlet Starfall: finger snap + portal tear -> staggered meteor whistles -> heavy sub-drop impact at 1.6s.
+        // Inferno Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 1.6s.
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
         for (let i = 0; i < 6; i += 1) {
-          const at = 0.35 + i * 0.2;
-          this.tone((1480 - i * 80) * j, 0.16, 'triangle', 0.04, 240 * j, at);
-          this.tone(115 * j, 0.22, 'sine', 0.08, 42 * j, at + 0.08);
+          this.playJoruxCometHit(0.35 + i * 0.2, 1550 - i * 90);
         }
-        // Centerpiece meteor climax at 1.6s
+        // Centerpiece meteor (1.6s) + full-lane Inferno Dragon Surge
         this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
         this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
+        this.playJoruxUltSurge(1.6);
         if (includeVoice) this.playVoice('scarletStarfall', 0.06, 'jorux');
         break;
       }

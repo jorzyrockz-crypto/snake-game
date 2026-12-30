@@ -828,6 +828,11 @@ export class GameRuntime {
           this.seenPetEffects.add(effect);
           this.audio.lumiArrowHit(pan);
           break;
+        case 'joruxSigilErupt':
+          // Starburst detonation (previously silent): pop-crack + sub bloom.
+          this.seenPetEffects.add(effect);
+          this.audio.playJoruxCoreExplode(pan);
+          break;
         default:
           break;
       }
