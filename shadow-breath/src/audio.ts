@@ -649,6 +649,7 @@ export type VoiceLineId =
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
+  | 'atk1' | 'atk2' | 'atk3'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
@@ -745,17 +746,22 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  // Crimson Dragon Fist set (user cue sheet). atk1-3 are the basic-combo
+  // kiai fired from playBasic; idle has no recorded take yet.
   jorux: {
-    select: ['select-1.mp3', 'select-2.mp3'],
+    select: ['select-1.mp3'],
     battleStart: ['battle-start-1.mp3'],
-    sigilSpread: ['sigil-spread-1.mp3', 'sigil-spread-2.mp3'],
-    rubyLance: ['ruby-lance-1.mp3', 'ruby-lance-2.mp3'],
-    crimsonSwap: ['crimson-swap-1.mp3', 'crimson-swap-2.mp3'],
-    scarletStarfall: ['scarlet-starfall-1.mp3'],
-    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
-    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
-    victory: ['victory-1.mp3', 'victory-2.mp3'],
-    death: ['death-1.mp3', 'death-2.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    sigilSpread: ['dragon-core-blast-1.mp3'],
+    rubyLance: ['coiling-dragon-rush-1.mp3'],
+    crimsonSwap: ['tri-dragon-roar-1.mp3'],
+    scarletStarfall: ['inferno-dragon-descent-1.mp3'],
+    hurt: ['hurt-1.mp3'],
+    lowHp: ['lowhp-1.mp3'],
+    victory: ['victory-1.mp3'],
+    death: ['death-1.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
 };
@@ -841,6 +847,7 @@ export class AudioManager {
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
+  private lastAtkVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private resultLoopTimer: number | null = null;
@@ -1824,8 +1831,17 @@ export class AudioManager {
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
-    if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) return;
+    // Jorux's basic combo carries recorded kiai (atk1/2/3 by tier) over the
+    // punch SFX; heroes without a set stay silent here.
+    const atkVoice = characterId === 'jorux'
+      ? (tierKey === 'hit1' ? 'atk1' as const : tierKey === 'hit2' ? 'atk2' as const : 'atk3' as const)
+      : undefined;
+    if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) {
+      if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+      return;
+    }
     this.playBasicSynth(characterId, tier, j);
+    if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
@@ -2459,11 +2475,16 @@ export class AudioManager {
     // anti-spam gates.
     if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
-    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    // Basic-combo kiai (atk1-3) has its own short gate and never updates the
+    // shared voice clock, so mashing basics can't swallow a skill bark.
+    const isAtkVoice = line === 'atk1' || line === 'atk2' || line === 'atk3';
+    if (isAtkVoice && now - this.lastAtkVoiceAt < 280) return;
+    if (!isAtkVoice && line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'select') this.stopVoice();
     if (line === 'hurt') this.lastHurtVoiceAt = now;
     if (line === 'idle') this.lastIdleVoiceAt = now;
-    this.lastVoiceAt = now;
+    if (isAtkVoice) this.lastAtkVoiceAt = now;
+    else this.lastVoiceAt = now;
     this.preloadHeroVoice(hero);
     const src = files[Math.floor(Math.random() * files.length)];
     const key = `voice/${hero}/${src}`;
