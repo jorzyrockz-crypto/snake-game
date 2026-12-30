@@ -273,7 +273,7 @@ export function StageLoadingScreen({
     if (enteredRef.current) return;
     enteredRef.current = true;
     audio?.playStageEnter();
-    if (char === 'yuki' || char === 'ren') {
+    if (char === 'yuki' || char === 'ren' || char === 'zeko') {
       audio?.preloadHeroVoice(char);
       audio?.playVoice('battleStart', 0, char);
     }

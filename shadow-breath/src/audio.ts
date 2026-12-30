@@ -153,14 +153,67 @@ export const REN_SFX = {
   },
 };
 
+/**
+ * ── ZEKO SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered lightning recipes per the Zeko sound-design sheet (start → peak
+ * → tail, seconds; volumes pre-master). Ult detonation stays at cast —
+ * the Tempest Fang Overdrive visual bursts instantly, so the sheet's
+ * silent build-up is compressed to a quick charge swell.
+ */
+export const ZEKO_SFX = {
+  sparkJab: { // basic attack: electric snap jab
+    noiseFrom: 4200, noiseTo: 1800, noiseQ: 1.8, noiseDur: 0.07, noiseVol: 0.05,
+    tickFrom: 3400, tickTo: 2400, tickDur: 0.03, tickVol: 0.016,
+    bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.032,
+  },
+  voltDash: { // Skill 1 — Volt Dash (~0.8s): snap → plasma zip + crackle → ozone fizzle
+    snapFreq: 5200, snapQ: 2.8, snapDur: 0.05, snapVol: 0.07,
+    snapToneFrom: 2400, snapToneTo: 1600, snapToneDur: 0.04, snapToneVol: 0.02,
+    zipFrom: 1200, zipTo: 4200, zipQ: 1.2, zipDur: 0.38, zipVol: 0.085, zipDelaySec: 0.08, zipAttackSec: 0.03,
+    crackleTicks: 5, crackleFreq: 6000, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.12, crackleStepSec: 0.07,
+    fizzleFreq: 5200, fizzleDur: 0.35, fizzleVol: 0.03, fizzleDelaySec: 0.45, fizzleAttackSec: 0.06, // highpass hiss
+  },
+  stormbell: { // Skill 2 — Stormbell Spin (~1.1s): coil whine → thunderbolt crack → static + low rumble
+    coilNoiseFrom: 600, coilNoiseTo: 2200, coilNoiseQ: 2.0, coilNoiseDur: 0.2, coilNoiseVol: 0.05, coilAttackSec: 0.04,
+    coilToneFrom: 220, coilToneTo: 440, coilToneDur: 0.18, coilToneVol: 0.018,
+    crackFrom: 2600, crackTo: 700, crackQ: 1.1, crackDur: 0.3, crackVol: 0.11, crackDelaySec: 0.2,
+    arcFrom: 3400, arcTo: 1200, arcQ: 1.4, arcDur: 0.3, arcVol: 0.07, arcDelaySec: 0.26,
+    rumbleFrom: 300, rumbleTo: 120, rumbleDur: 0.55, rumbleVol: 0.06, rumbleDelaySec: 0.55, rumbleAttackSec: 0.08, // lowpass
+    staticTicks: 5, staticFreq: 5200, staticDur: 0.04, staticVol: 0.024, staticStartSec: 0.55, staticStepSec: 0.11,
+    lowFrom: 95, lowTo: 48, lowDur: 0.5, lowVol: 0.06, lowDelaySec: 0.55,
+  },
+  barrage: { // Skill 3 — Crackling Barrage (~1.6s): tesla ignition → 4 bouncing zap arcs (panning) → hum/sizzle tail
+    igniteFrom: 800, igniteTo: 2800, igniteQ: 1.4, igniteDur: 0.22, igniteVol: 0.06, igniteAttackSec: 0.03,
+    zapTicks: 4, zapFrom: 3600, zapTo: 1400, zapQ: 1.8, zapDur: 0.14, zapVol: 0.085, zapStartSec: 0.25, zapStepSec: 0.17,
+    zapPans: [-0.35, 0.3, -0.2, 0.35],
+    humFreq: 118, humDur: 0.55, humVol: 0.02, humDelaySec: 1.0,
+    sizzleFreq: 6000, sizzleDur: 0.5, sizzleVol: 0.022, sizzleDelaySec: 1.0, sizzleAttackSec: 0.1, // highpass
+    sparkTicks: 3, sparkFreq: 5000, sparkDur: 0.04, sparkVol: 0.02, sparkStartSec: 1.05, sparkStepSec: 0.2,
+  },
+  overdrive: { // Ult — Tempest Fang Overdrive (~2.8s): charge → detonation → rolling thunder → storm wash → ground arcs
+    chargeFrom: 500, chargeTo: 2600, chargeQ: 1.0, chargeDur: 0.22, chargeVol: 0.07, chargeAttackSec: 0.1,
+    windFrom: 700, windTo: 1800, windQ: 0.8, windDur: 0.3, windVol: 0.05, windAttackSec: 0.12,
+    boomSubFrom: 115, boomSubTo: 30, boomSubDur: 1.0, boomSubVol: 0.15, boomDelaySec: 0.18,
+    crackFrom: 3000, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.18,
+    thumpFrom: 1200, thumpTo: 110, thumpDur: 0.95, thumpVol: 0.12, thumpDelaySec: 0.18, // lowpass
+    rollFrom: 420, rollTo: 110, rollDur: 1.1, rollVol: 0.09, rollDelaySec: 0.35, rollAttackSec: 0.2, // lowpass rolling thunder
+    sparkTicks: 6, sparkFreq: 5800, sparkDur: 0.04, sparkVol: 0.026, sparkStartSec: 0.3, sparkStepSec: 0.13,
+    washFrom: 1500, washTo: 320, washQ: 0.7, washDur: 1.3, washVol: 0.045, washDelaySec: 1.45, washAttackSec: 0.4,
+    arcTicks: 5, arcFreq: 4200, arcDur: 0.05, arcVol: 0.02, arcStartSec: 1.6, arcStepSec: 0.2,
+    tailFrom: 72, tailTo: 34, tailDur: 1.0, tailVol: 0.05, tailDelaySec: 1.5,
+    voiceDelaySec: 0.18, // the ult line lands on the detonation
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
   | 'blazingLunge' | 'flameWheel' | 'dragonsBreath' | 'solarInferno'
+  | 'voltDash' | 'stormbellSpin' | 'cracklingBarrage' | 'tempestFangOverdrive'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -188,6 +241,9 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  zeko: {
+    // Voice set pending generation (see docs/ZEKO_VOICE_LINES.md); SFX shipped first.
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -204,6 +260,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     blazingLunge: 'blazingLunge',
     flameWheel: 'flameWheel',
     dragonsBreath: 'dragonsBreath',
+  },
+  zeko: {
+    voltDash: 'voltDash',
+    stormbellSpin: 'stormbellSpin',
+    cracklingBarrage: 'cracklingBarrage',
   },
 };
 
@@ -500,11 +561,14 @@ export class AudioManager {
         this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
       }
-      case 'zeko':
-        this.noiseBurst(0.065, 4100 * j, 2.0, 0.024, 0, 2200 * j);
-        this.tone(720 * j, 0.06, 'square', 0.016, 1520 * j);
-        this.tone(380 * j, 0.05, 'triangle', 0.02, 820 * j, 0.02);
+      case 'zeko': {
+        // Spark jab: electric snap noise + tick + dropping body.
+        const t = ZEKO_SFX.sparkJab;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
+      }
       case 'lumi':
         // Bowstring twang + whistling feathered spirit arrow
         this.tone(420 * j, 0.1, 'triangle', 0.028, 220 * j);
@@ -622,27 +686,47 @@ export class AudioManager {
       }
 
       // ── Zeko (Thunder-Spark) ──
-      case 'voltDash':
-        this.noiseBurst(0.13, 3900 * j, 2.2, 0.03, 0, 1500 * j);
-        this.tone(540 * j, 0.1, 'square', 0.024, 1880 * j);
-        this.tone(1120 * j, 0.11, 'triangle', 0.022, 460 * j, 0.05);
+      case 'voltDash': {
+        // Snap pop -> plasma zip whoosh + static crackle -> ozone fizzle tail.
+        const t = ZEKO_SFX.voltDash;
+        this.noiseBurst(t.snapDur, t.snapFreq * j, t.snapQ, t.snapVol);
+        this.tone(t.snapToneFrom * j, t.snapToneDur, 'sine', t.snapToneVol, t.snapToneTo * j);
+        this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipDelaySec, t.zipTo * j, false, 'bandpass', t.zipAttackSec);
+        for (let i = 0; i < t.crackleTicks; i += 1) {
+          this.noiseBurst(t.crackleDur, t.crackleFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackleVol, t.crackleStartSec + i * t.crackleStepSec);
+        }
+        this.noiseBurst(t.fizzleDur, t.fizzleFreq * j, 0.8, t.fizzleVol, t.fizzleDelaySec, undefined, false, 'highpass', t.fizzleAttackSec);
         break;
-      case 'stormbellSpin':
-        // Resonant bronze storm bell + circling electric ticks
-        this.tone(587 * j, 0.42, 'sine', 0.034, 582 * j);
-        this.tone(1175 * j, 0.34, 'triangle', 0.022, 1165 * j);
-        this.tone(1760 * j, 0.22, 'sine', 0.014, 1740 * j);
-        [0.05, 0.13, 0.21].forEach((d) => {
-          this.noiseBurst(0.055, 4200 * j, 2.6, 0.018, d, 2400 * j);
-        });
+      }
+      case 'stormbellSpin': {
+        // Coil whine charge -> thunderbolt crack + arc slash -> static discharge + low rumble.
+        const t = ZEKO_SFX.stormbell;
+        this.noiseBurst(t.coilNoiseDur, t.coilNoiseFrom * j, t.coilNoiseQ, t.coilNoiseVol, 0, t.coilNoiseTo * j, false, 'bandpass', t.coilAttackSec);
+        this.tone(t.coilToneFrom * j, t.coilToneDur, 'sine', t.coilToneVol, t.coilToneTo * j);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.arcDur, t.arcFrom * j, t.arcQ, t.arcVol, t.arcDelaySec, t.arcTo * j);
+        this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, t.rumbleDelaySec, t.rumbleTo * j, false, 'lowpass', t.rumbleAttackSec);
+        this.tone(t.lowFrom * j, t.lowDur, 'sine', t.lowVol, t.lowTo * j, t.lowDelaySec);
+        for (let i = 0; i < t.staticTicks; i += 1) {
+          this.noiseBurst(t.staticDur, t.staticFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.staticVol, t.staticStartSec + i * t.staticStepSec);
+        }
         break;
-      case 'cracklingBarrage':
-        // Rapid 5-bolt thunder staccato
-        [0, 0.06, 0.12, 0.18, 0.24].forEach((d, idx) => {
-          this.tone((780 + idx * 140) * j, 0.065, 'square', 0.018, (260 + idx * 60) * j, d);
-          this.noiseBurst(0.05, (3200 + idx * 380) * j, 2.4, 0.022, d, 1400 * j);
-        });
+      }
+      case 'cracklingBarrage': {
+        // Tesla ignition -> 4 bouncing zap arcs panning as they chain -> hum/sizzle/spark tail.
+        const t = ZEKO_SFX.barrage;
+        this.noiseBurst(t.igniteDur, t.igniteFrom * j, t.igniteQ, t.igniteVol, 0, t.igniteTo * j, false, 'bandpass', t.igniteAttackSec);
+        for (let i = 0; i < t.zapTicks; i += 1) {
+          const pan = t.zapPans[i % t.zapPans.length];
+          this.noiseBurst(t.zapDur, t.zapFrom * j * (0.9 + Math.random() * 0.2), t.zapQ, t.zapVol, t.zapStartSec + i * t.zapStepSec, t.zapTo * j, false, 'bandpass', 0, pan);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.98 * j, t.humDelaySec);
+        this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass', t.sizzleAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
         break;
+      }
 
       // ── Lumi (Spirit Weaver) ──
       case 'spiritBloomBarrage':
@@ -757,14 +841,27 @@ export class AudioManager {
         if (includeVoice) this.playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren');
         break;
       }
-      case 'zeko':
-        // Tempest Fang Overdrive: sky-splitting thunderclap + overclock cascade
-        this.tone(120 * j, 0.5, 'sine', 0.072, 38 * j);
-        this.noiseBurst(0.52, 2400 * j, 0.9, 0.05, 0, 680 * j);
-        [0, 0.06, 0.12, 0.18, 0.24, 0.3].forEach((d, idx) => {
-          this.tone((640 + idx * 170) * j, 0.11, 'square', 0.022, (1240 + idx * 190) * j, d);
-        });
+      case 'zeko': {
+        // Tempest Fang Overdrive: static charge + storm wind -> detonation at cast
+        // (visual bursts instantly) -> rolling thunder -> storm wash + ground arcs.
+        const t = ZEKO_SFX.overdrive;
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, t.chargeQ, t.chargeVol, 0, t.chargeTo * j, false, 'bandpass', t.chargeAttackSec);
+        this.noiseBurst(t.windDur, t.windFrom * j, t.windQ, t.windVol, 0, t.windTo * j, false, 'bandpass', t.windAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.rollDur, t.rollFrom * j, 0.7, t.rollVol, t.rollDelaySec, t.rollTo * j, false, 'lowpass', t.rollAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
+        for (let i = 0; i < t.arcTicks; i += 1) {
+          this.noiseBurst(t.arcDur, t.arcFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.arcVol, t.arcStartSec + i * t.arcStepSec);
+        }
+        if (includeVoice) this.playVoice('tempestFangOverdrive', t.voiceDelaySec, 'zeko');
         break;
+      }
       case 'lumi':
         // Celestial Soul Weaver: angelic spirit harp glissando + radiant chord
         [523, 659, 784, 988, 1175, 1568, 2093].forEach((f, idx) => {

@@ -437,7 +437,7 @@ export function MainMenu({
 
   const handleSelectHunter = (id: CharacterId) => {
     onSelectChar(id);
-    if (id === 'yuki' || id === 'ren') audio.playVoice('select', 0, id);
+    if (id === 'yuki' || id === 'ren' || id === 'zeko') audio.playVoice('select', 0, id);
     // Pressing any hero portrait reveals the hero dossier again
     setSelectingStage(false);
   };

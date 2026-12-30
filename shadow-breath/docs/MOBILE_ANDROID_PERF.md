@@ -592,3 +592,17 @@ bypass cooldowns at the result hook) — Ren set now 19 files (~241 KB,
 Ren becomes the selected hero, repeating every 45s, plus a 20s
 `idleCooldownMs` gate in `playVoice`) — Ren voice set complete at 21
 files (~268 KB).
+
+**Zeko SFX v1 (layered spec).** The user's Zeko sheet was implemented as
+`ZEKO_SFX` in `audio.ts` with names mapped to the game's skills (Thunder
+Fang→Stormbell Spin, Chain Lightning→Crackling Barrage, Heaven's
+Thunderclap→Tempest Fang Overdrive): Volt Dash snap → plasma zip +
+crackle → ozone fizzle (~0.8s); Stormbell Spin coil whine → thunderbolt
+crack at 0.2s → static discharge + low rumble (~1.1s); Crackling Barrage
+tesla ignition → 4 bouncing zap arcs panning L/R/L/R → hum/sizzle tail
+(~1.6s); Tempest Fang Overdrive charge/wind swell → detonation (sub +
+crack + lowpass thump, kept at cast for visual sync instead of the
+sheet's 0.55s silence) → rolling thunder → storm wash + ground arcs
+(~2.8s). Basic spark jab rebuilt noise-first. The voice system gained
+`zeko` as a third hero (`VoiceHeroId`/`HERO_VOICE_FILES.zeko` empty
+pending generation; all triggers hero-aware, silent until files land).
