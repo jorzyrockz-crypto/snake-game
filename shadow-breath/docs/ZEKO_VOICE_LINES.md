@@ -66,14 +66,13 @@ ahead**: a bright, sharp young male register with a playful, cocky edge.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "No way… caught… off guard…" | Shocked breathless disbelief, voice cracking/fading on *off guard…* |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… my spark's… out…" | Weak pained exhale dropping to a whisper on *out…* |
 
-Core + reactive batches generated with `voice-11` (19/21; the 2 idle
-takes land with the final batch — map/tokens/trigger already wired).
-Durations: select 2.61s/1.65s, battle-start 1.65s, volt-dash
-1.99s/2.30s, stormbell-spin 2.30s/2.61s, crackling-barrage 2.93s/2.61s,
-ult 3.27s, hurt 0.71s/1.65s/1.65s, lowhp 2.93s/2.30s, victory
-2.30s/1.99s, death 2.61s/1.99s; 19 files, 336,370 B.
+Full set generated with `voice-11` (21/21). Durations: select
+2.61s/1.65s, battle-start 1.65s, volt-dash 1.99s/2.30s, stormbell-spin
+2.30s/2.61s, crackling-barrage 2.93s/2.61s, ult 3.27s, hurt
+0.71s/1.65s/1.65s, lowhp 2.93s/2.30s, victory 2.30s/1.99s, death
+2.61s/1.99s, idle 3.27s/3.27s; 21 files, 388,650 B.
 
-## Trigger map (core + reactive wired; idle files land with the final 2 takes)
+## Trigger map (all buckets wired)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|
@@ -82,7 +81,7 @@ ult 3.27s, hurt 0.71s/1.65s/1.65s, lowhp 2.93s/2.30s, victory
 | `voltDash` / `stormbellSpin` / `cracklingBarrage` | Skill successfully cast | `GameRuntime` dispatch via `HERO_CAST_VOICE.zeko` |
 | `tempestFangOverdrive` | Ult cast, delayed 0.18 s (`ZEKO_SFX.overdrive.voiceDelaySec`) | `AudioManager.playUltimate('zeko')` |
 | `hurt` / `lowHp` / `victory` / `death` | Same gates as Yuki/Ren | `GameRuntime.tick` hero-aware hooks |
-| `idle` | Hero-select linger (12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (Ren/Zeko; files pending final batch) |
+| `idle` | Hero-select linger (12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (Ren/Zeko) |
 
 ## Zeko SFX (layered spec)
 

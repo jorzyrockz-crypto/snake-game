@@ -626,3 +626,6 @@ runtime gates. The MainMenu idle-linger effect now covers Ren and
 Zeko (12s first bark, 45s repeat, 20s `idleCooldownMs` gate) with
 Zeko's `idle` map/tokens pre-wired; the 2 idle takes land with the
 next generation batch to complete the 21-line set.
+Both idle takes (3.27s each) were then recorded with `voice-11`,
+completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
+(19/19) and Ren (21/21) on the shared multi-hero voice system.

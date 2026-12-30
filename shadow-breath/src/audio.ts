@@ -252,7 +252,6 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
     victory: ['victory-1.mp3', 'victory-2.mp3'],
     death: ['death-1.mp3', 'death-2.mp3'],
-    // idle takes land with the final generation batch (map pre-wired).
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
 };
