@@ -771,6 +771,9 @@ export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
  */
 export const SKILL_SFX_GAIN = 4.0;
 
+/** Enemy projectile sound families (runtime maps projectile style/color into these). */
+export type EnemyShotFamily = 'fire' | 'frost' | 'venom' | 'shadow' | 'bolt' | 'crescent';
+
 export class AudioManager {
   private context: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -2566,6 +2569,60 @@ export class AudioManager {
     // 0.07-0.18s reappearance: crisp shing (BP 5500Hz Q8) + low thump 110->45Hz
     this.noiseBurst(0.06, 5500 * j, 8, 0.05, 0.07, undefined, false, 'bandpass');
     this.tone(110 * j, 0.05, 'sine', 0.07, 45 * j, 0.07);
+  }
+
+  /** Enemy projectile launch sound by family (monster casters + boss shots). */
+  playEnemyProjectile(family: EnemyShotFamily, pan = 0): void {
+    const j = this.jitter(0.07);
+    if (family === 'fire') {
+      // firebolt launch: igniting whoosh + crackle + falling burn buzz + thump
+      this.noiseBurst(0.22, 400 * j, 1.6, 0.06, 0, 1700 * j, false, 'bandpass', 0.03, pan);
+      this.tone(700 * j, 0.18, 'sawtooth', 0.026, 180 * j, 0, false, pan);
+      this.tone(140 * j, 0.12, 'sine', 0.04, 60 * j, 0, false, pan);
+      [0.03, 0.09, 0.15, 0.2].forEach((d) => {
+        this.noiseBurst(0.03, 2400 * j, 2.5, 0.02, d, undefined, false, 'bandpass', 0, pan);
+      });
+    } else if (family === 'frost') {
+      // ice shard launch: bright shing + crystal tink
+      this.noiseBurst(0.14, 3000 * j, 4, 0.045, 0, 6500 * j, false, 'bandpass', 0.02, pan);
+      this.tone(3200 * j, 0.08, 'sine', 0.022, 2600 * j, 0, false, pan);
+      this.noiseBurst(0.05, 7000 * j, 3, 0.016, 0.05, undefined, false, 'highpass', 0, pan);
+    } else if (family === 'venom') {
+      // venom spit: wet lowpass squelch + falling bubble blips
+      this.noiseBurst(0.2, 900 * j, 1.2, 0.06, 0, 300 * j, false, 'lowpass', 0.04, pan);
+      this.tone(500 * j, 0.18, 'sine', 0.03, 140 * j, 0, false, pan);
+      [0.03, 0.1, 0.16].forEach((d) => {
+        this.noiseBurst(0.035, 700 * j, 3, 0.025, d, undefined, false, 'bandpass', 0, pan);
+      });
+    } else if (family === 'shadow') {
+      // soul bolt: reverse-swell breath + FM soul ping
+      this.noiseBurst(0.25, 1800 * j, 2, 0.05, 0, 500 * j, false, 'bandpass', 0.12, pan);
+      this.fmTone(392 * j, 0.3, 0.016, 0.02, 2.76, 2.5);
+      this.tone(330 * j, 0.22, 'triangle', 0.024, 180 * j, 0, false, pan);
+    } else if (family === 'crescent') {
+      // crescent wave shot: airy slice swell out and back
+      this.noiseBurst(0.2, 900 * j, 1.8, 0.055, 0, 700 * j, false, 'bandpass', 0.02, pan, 2400 * j, 0.4);
+      this.tone(600 * j, 0.16, 'sawtooth', 0.02, 180 * j, 0, false, pan);
+      this.noiseBurst(0.12, 4800 * j, 2, 0.014, 0.04, undefined, false, 'highpass', 0, pan);
+    } else {
+      // generic bolt / talisman zip: fast pitch-drop zap + static tick
+      this.tone(1600 * j, 0.12, 'sawtooth', 0.03, 300 * j, 0, false, pan);
+      this.noiseBurst(0.1, 4000 * j, 1.4, 0.03, 0, undefined, false, 'highpass', 0, pan);
+      this.tone(900 * j, 0.05, 'square', 0.018, 500 * j, 0, false, pan);
+    }
+  }
+
+  /** Enemy slash swing: airy bandpass cut (heavy = boss swing, lower + clipped + sub growl). */
+  enemySlash(pan = 0, heavy = false, volScale = 1): void {
+    const j = this.jitter(0.08);
+    const v = Math.max(0.05, Math.min(1.2, volScale));
+    if (heavy) {
+      this.noiseBurst(0.24, 700 * j, 1.4, 0.07 * v, 0, 300 * j, false, 'bandpass', 0.02, pan, 1800 * j, 0.45, 0, 2.5);
+      this.tone(220 * j, 0.18, 'sawtooth', 0.03 * v, 70 * j, 0, false, pan);
+    } else {
+      this.noiseBurst(0.16, 1400 * j, 1.6, 0.05 * v, 0, 500 * j, false, 'bandpass', 0.015, pan, 2600 * j, 0.45);
+      this.noiseBurst(0.04, 3200 * j, 3, 0.015 * v, 0.05, undefined, false, 'bandpass', 0, pan);
+    }
   }
 
   ultimate(): void {

@@ -797,7 +797,14 @@ breathy 300->900->250Hz bandpass body + detuned screech partials -> sub
 tail boom (72->26Hz), ~1.1s (`BOSS_ROAR_SFX`), then given a true sub bed
 (55->29Hz continuous fundamental + 95Hz lowpass rumble, stack/tail up) so
 the bass carries on full-range playback while the louder 82/110Hz stack
-keeps it audible on phone speakers; triggers unchanged
+keeps it audible on phone speakers; triggers unchanged. Enemy combat
+audio followed: `playEnemyProjectile(family, pan)` launch sounds (fire
+firebolt crackle/buzz, frost shing+tink, venom wet squelch, shadow
+reverse-swell + FM soul ping, crescent slice, bolt zap) fired by the
+runtime when new enemy projectile ids appear (style/color-mapped,
+50ms throttle, panned by offset), `enemySlash(pan, heavy, volScale)`
+airy cuts on generic melee windup entries (distance-attenuated) and
+heavier clipped boss swings on non-samurai boss attack starts.
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading

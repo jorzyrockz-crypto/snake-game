@@ -1,5 +1,6 @@
-import { AudioManager, HERO_CAST_VOICE } from '../audio';
-import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
+import { AudioManager, HERO_CAST_VOICE, type EnemyShotFamily } from '../audio';
+import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, RANGED_MINION_SPECS, SKILL_DEFINITIONS, stageFor } from './config';
+import { clamp } from './random';
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
 import { clampToPixelBudget, crispHeroPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
@@ -32,7 +33,7 @@ import {
   skillCooldown,
   updateGame,
 } from './simulation';
-import type { BossId, CharacterId, DojoHeroDifficulty, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
 export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
@@ -49,6 +50,20 @@ interface RuntimeCallbacks {
 }
 
 const MOVEMENT_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'shift']);
+
+/** Map an enemy projectile's style/color to its launch-sound family. */
+function enemyProjectileFamily(p: EnemyProjectile): EnemyShotFamily {
+  if (p.style === 'venom') return 'venom';
+  if (p.style === 'wisp' || p.style === 'magatama') return 'shadow';
+  if (p.style === 'crescent') return 'crescent';
+  if (p.style === 'counterLance') return 'bolt';
+  const r = parseInt(p.color.slice(1, 3), 16) || 0;
+  const g = parseInt(p.color.slice(3, 5), 16) || 0;
+  const b = parseInt(p.color.slice(5, 7), 16) || 0;
+  if (r > 180 && r > g + 40) return 'fire';
+  if (b > r + 40 && g > r) return 'frost';
+  return 'bolt';
+}
 
 export class GameRuntime {
   readonly state: GameState;
@@ -107,6 +122,11 @@ export class GameRuntime {
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousKurokagePhase: 1 | 2 | 3 = 1;
   private previousKurokageBlinkSeq = 0;
+  private seenProjectileIds = new Set<number>();
+  private lastEnemyShotAt = 0;
+  private lastEnemySlashAt = 0;
+  private enemyWindupStates = new Map<number, string>();
+  private previousBossAttackKey = '';
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
@@ -649,6 +669,52 @@ export class GameRuntime {
     }
     this.previousSamuraiPhase = phase;
     this.previousSamuraiAttack = attack;
+    this.syncEnemyAudio();
+  }
+
+  /** Enemy combat audio: projectile launches (new ids), melee windup slashes, boss attack swings. */
+  private syncEnemyAudio(): void {
+    const now = performance.now();
+    const player = this.state.player;
+    // Projectile launches — first unseen id this frame (a volley counts once).
+    const projectiles = this.state.enemyProjectiles ?? [];
+    const currentIds = new Set<number>();
+    let launch: EnemyProjectile | undefined;
+    for (const p of projectiles) {
+      currentIds.add(p.id);
+      if (!launch && !this.seenProjectileIds.has(p.id)) launch = p;
+    }
+    if (launch && now - this.lastEnemyShotAt > 50) {
+      this.lastEnemyShotAt = now;
+      this.audio.playEnemyProjectile(enemyProjectileFamily(launch), clamp((launch.x - player.x) / 420, -0.7, 0.7));
+    }
+    this.seenProjectileIds = currentIds;
+    // Melee windup entries for generic enemies -> slash whoosh at swing start.
+    if (now - this.lastEnemySlashAt > 70) {
+      for (const enemy of this.state.enemies) {
+        if (enemy.dead || enemy.kind === 'boss') continue;
+        const prev = this.enemyWindupStates.get(enemy.id);
+        if (enemy.state === 'windup' && prev !== 'windup' && !(enemy.minionId && RANGED_MINION_SPECS[enemy.minionId])) {
+          this.lastEnemySlashAt = now;
+          const dx = Math.abs(enemy.x - player.x);
+          this.audio.enemySlash(clamp((enemy.x - player.x) / 420, -0.7, 0.7), false, clamp(1.15 - dx / 900, 0.3, 1));
+          break;
+        }
+      }
+    }
+    if (this.enemyWindupStates.size > 512) this.enemyWindupStates.clear();
+    for (const enemy of this.state.enemies) {
+      if (enemy.dead) this.enemyWindupStates.delete(enemy.id);
+      else this.enemyWindupStates.set(enemy.id, enemy.state);
+    }
+    // Boss attack swings (non-samurai bosses keep their generic cue here; samurai is bespoke above).
+    const boss = this.state.enemies.find((e) => e.kind === 'boss' && e.bossId !== 'samurai' && !e.dead);
+    const bossKey = boss?.bossAttack ? `${boss.id}:${boss.bossAttack.kind}` : '';
+    if (boss && bossKey && bossKey !== this.previousBossAttackKey && now - this.lastEnemySlashAt > 70) {
+      this.lastEnemySlashAt = now;
+      this.audio.enemySlash(clamp((boss.x - player.x) / 420, -0.7, 0.7), true, 1);
+    }
+    if (bossKey) this.previousBossAttackKey = bossKey;
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {

@@ -31,6 +31,10 @@ describe('AudioManager.duckBgm', () => {
       audio.playPhase3Transition();
       audio.blinkStep();
       audio.bossRoar();
+      audio.playEnemyProjectile('fire', 0.3);
+      audio.playEnemyProjectile('venom', -0.3);
+      audio.enemySlash(0.2);
+      audio.enemySlash(-0.2, true);
     }).not.toThrow();
   });
 });
