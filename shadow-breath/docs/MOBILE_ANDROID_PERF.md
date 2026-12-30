@@ -555,6 +555,20 @@ tails were lengthened — sub/thump ~1s, a lowpass settling-rubble aftermath
 spread over ~1s; swell slightly longer. Boom moment and voice timing
 unchanged (0.45s).
 
+**Event stings — FIGHT / VICTORY / DEFEAT (SFX phase 1).** Dedicated
+moment stingers synthesized from the `EVENT_STING_SFX` spec in
+`audio.ts` (UI-gain routed, like the results star chimes): `playFightStart`
+at battle enter in `StageLoadingScreen` (stage-enter unsheathe → war-drum
+sub + lowpass thump → gong stack [196/294/587] → tension riser + bell ping),
+`playVictorySting` at the run-won result hook (sub thump → rising D-major
+arp → chord bloom + highpass sparkle; the results-screen star fly/stamp/
+chord sequence still follows on its own cues), and `playDefeatSting` on
+every run loss (sub drop → descending notes [392/311/262/196] → lowpass
+wash → 65 Hz toll). Defeat now sounds even for lantern-escort failure,
+where previously only damage deaths got the hero death line. Hero
+battle-start/victory/death voice slots and timings unchanged in this
+phase; an announcer voice for the three moments follows.
+
 **Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
 Hunter) voice direction guide; skill names were mapped to the game's actual
 skills (Flame Slash→Blazing Lunge, Ember Rush→Flame Wheel, Blazing

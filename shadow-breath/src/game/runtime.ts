@@ -951,14 +951,18 @@ export class GameRuntime {
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
-      // Hero end-of-run line: death by damage (not lantern-escort failure /
-      // training respawn) gets the final line, delayed so the killing blow
-      // lands first; a won run gets the victory line as results arrive.
-      if (tickVoiceHero) {
-        if (!this.state.victory && this.state.player.hp <= 0) {
+      // Event stings fire on every outcome (victory/defeat land even when
+      // the hero line doesn't); the hero end-of-run line follows: death by
+      // damage (not lantern-escort failure / training respawn) gets the
+      // final line, delayed so the killing blow lands first; a won run
+      // gets the victory line as results arrive.
+      if (this.state.victory) {
+        this.audio.playVictorySting();
+        if (tickVoiceHero) this.audio.playVoice('victory', 0.5, tickVoiceHero);
+      } else {
+        this.audio.playDefeatSting();
+        if (tickVoiceHero && this.state.player.hp <= 0) {
           this.audio.playVoice('death', 0.4, tickVoiceHero);
-        } else if (this.state.victory) {
-          this.audio.playVoice('victory', 0.5, tickVoiceHero);
         }
       }
       this.callbacks.onResult(resultForState(this.state));
