@@ -1155,13 +1155,19 @@
   .vres-cta { padding: 8px 22px; }
 }
 
-/* Landscape phones: NO-SCROLL victory layout. Header collapses to one grid
-   row (emblem | kicker/title/subtitle | stars), body keeps all three columns
-   with the chart tucked inside Stats, and actions pin to a fixed bottom bar.
-   Everything fits a ~360px-tall phone screen; overflow-y remains as backup. */
+/* Landscape phones (redesigned): the old no-scroll 3-column layout squeezed
+   the centre column to ~300px, so the gauge overlapped the combat-profile
+   header, stat labels truncated into neighbouring columns, and the spoils /
+   XP block collided with the app gear button. New arrangement: hunter and
+   stats share row 1 (stats gets the full remaining width — gauge + combat
+   profile side by side, stat list as a two-column grid), spoils + XP take a
+   full-width row 2 (spoil rows in two columns, XP block beside them), and
+   the page scrolls cleanly on the overlay instead of crushing. Everything
+   truncates or wraps inside its own cell, so nothing can overlap. The
+   action bar stays pinned to the bottom. Portrait/tablet/desktop untouched. */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 980px) {
-  .vres-scroll { padding: 6px 16px 82px; }
-  .vres-stage { gap: 8px; }
+  .vres-scroll { padding: 6px 16px 86px; align-items: flex-start; }
+  .vres-stage { gap: 10px; }
   .vres-header {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1169,7 +1175,7 @@
     align-items: center;
     text-align: left;
   }
-  .vres-emblem { grid-row: 1 / span 3; width: 88px; margin-bottom: 0; }
+  .vres-emblem { grid-row: 1 / span 3; width: 72px; margin-bottom: 0; }
   .vres-kicker { grid-column: 2; grid-row: 1; }
   .vres-title { grid-column: 2; grid-row: 2; font-size: clamp(24px, 6vh, 34px); margin: 0; }
   .vres-subtitle { grid-column: 2; grid-row: 3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1177,37 +1183,82 @@
   .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
   .vres-body,
   .vres-body.no-rewards {
-    grid-template-columns: 176px minmax(0, 1fr) 204px;
+    grid-template-columns: 176px minmax(0, 1fr);
     max-width: none;
     margin: 0;
     width: 100%;
-    gap: 14px;
-    padding: 8px 0 0;
+    gap: 12px 18px;
+    padding: 10px 0 0;
   }
-  .vres-body.no-rewards { grid-template-columns: 176px minmax(0, 1fr); }
-  .vres-mvp { padding-bottom: 0; border-bottom: none; }
-  .vres-portrait-stage { width: 84px; height: 84px; }
-  .vres-rank-seal { width: 40px; height: 40px; }
-  .vres-rank-letter { font-size: 19px; }
-  .vres-mvp-name { font-size: 17px; margin-top: 4px; }
-  .vres-mvp-class { font-size: 9.5px; }
-  .vres-mvp-level { font-size: 11px; }
-  .vres-stats { flex-direction: row; gap: 14px; align-items: flex-start; }
-  .vres-chart-strip { grid-template-columns: 1fr; width: 148px; flex: 0 0 auto; gap: 4px; padding: 0; border-bottom: none; }
-  .vres-gauge-wrap { width: 62px; height: 62px; margin: 0 auto; }
-  .vres-mini-chart-head { font-size: 8.5px; }
-  .vres-mini-bar-row { padding: 1px 0; }
-  .vres-mini-label { font-size: 8.5px; }
-  .vres-stat-list { flex: 1; min-width: 0; }
-  .vres-stat-row { padding: 3px 0; }
+  .vres-mvp {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    padding-bottom: 0;
+    padding-right: 14px;
+    border-bottom: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .vres-portrait-stage { width: 92px; height: 92px; }
+  .vres-rank-seal { width: 38px; height: 38px; }
+  .vres-rank-letter { font-size: 18px; }
+  .vres-rank-caption { display: none; }
+  .vres-mvp-name { font-size: 18px; margin-top: 6px; }
+  .vres-mvp-class { font-size: 9.5px; margin-top: 1px; }
+  .vres-mvp-level { font-size: 11.5px; margin-top: 6px; line-height: 1.3; }
+  .vres-rank-note { font-size: 12px; margin-top: 2px; }
+  .vres-stats {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .vres-rewards {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 6px 28px;
+    align-items: start;
+  }
+  .vres-rewards > .vres-section-head { grid-column: 1; }
+  .vres-reward-list {
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 22px;
+  }
+  .vres-xp-block { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; gap: 7px; }
+  .vres-chart-strip {
+    grid-template-columns: 76px minmax(0, 1fr);
+    width: auto;
+    gap: 14px;
+    padding: 0 0 8px;
+  }
+  .vres-gauge-wrap { width: 68px; height: 68px; }
+  .vres-gauge-num { font-size: 17px; }
+  .vres-gauge-cap { font-size: 7.5px; }
+  .vres-mini-chart { min-width: 0; gap: 5px; }
+  .vres-mini-chart-head { font-size: 9px; }
+  .vres-mini-chart-head > span { flex: 0 0 auto; }
+  .vres-mini-chart-head em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-mini-bars { gap: 4px; }
+  .vres-mini-bar-row { grid-template-columns: 56px minmax(0, 1fr) 34px; gap: 8px; }
+  .vres-mini-label { font-size: 9px; }
+  .vres-stat-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 22px;
+  }
+  .vres-stat-row { padding: 4px 0; min-width: 0; }
   .vres-stat-top { margin-bottom: 2px; }
-  .vres-stat-label { max-width: 54%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vres-stat-value { font-size: 14px; }
-  .vres-rewards { gap: 8px; }
+  .vres-stat-label { max-width: 56%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-stat-value { font-size: 15px; flex-wrap: wrap; justify-content: flex-end; row-gap: 1px; }
+  .vres-stat-sub { margin-top: 3px; font-size: 10px; }
   .vres-section-head { padding-bottom: 5px; }
-  .vres-reward-row { padding: 4px 0; gap: 7px; }
-  .vres-reward-name { font-size: 12px; }
-  .vres-xp-block { margin-top: 4px; gap: 6px; }
+  .vres-reward-row { padding: 4px 0; gap: 8px; min-width: 0; }
+  .vres-reward-name { font-size: 12.5px; }
   .vres-actions {
     position: fixed;
     left: 0;
@@ -1224,14 +1275,14 @@
 }
 
 @media (orientation: landscape) and (max-height: 440px) {
-  .vres-emblem { width: 72px; }
+  .vres-emblem { width: 64px; }
   .vres-title { font-size: clamp(21px, 5.4vh, 28px); }
-  .vres-portrait-stage { width: 72px; height: 72px; }
+  .vres-portrait-stage { width: 80px; height: 80px; }
   .vres-body,
-  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr) 188px; }
-  .vres-body.no-rewards { grid-template-columns: 160px minmax(0, 1fr); }
-  .vres-chart-strip { width: 128px; }
-  .vres-gauge-wrap { width: 52px; height: 52px; }
+  .vres-body.no-rewards { grid-template-columns: 168px minmax(0, 1fr); }
+  .vres-chart-strip { grid-template-columns: 64px minmax(0, 1fr); }
+  .vres-gauge-wrap { width: 56px; height: 56px; }
+  .vres-gauge-num { font-size: 15px; }
 }
 
 /* Shortest landscape phones (~360px tall): last tightening tier so the
@@ -1256,7 +1307,6 @@
   .vres-stat-value { flex: 0 0 auto; white-space: nowrap; }
   .vres-record-tag { white-space: nowrap; }
   .vres-stat-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .vres-rewards .vres-section-head { padding-right: 42px; }
   .vres-section-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vres-section-head em { flex: 0 0 auto; }
   .vres-reward-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1266,8 +1316,9 @@
 
 @media (orientation: landscape) and (max-height: 380px) {
   .vres-stat-row .vres-track { display: none; }
-  .vres-chart-strip { width: 112px; }
+  .vres-chart-strip { grid-template-columns: 56px minmax(0, 1fr); }
   .vres-gauge-wrap { width: 48px; height: 48px; }
+  .vres-gauge-num { font-size: 13px; }
   .vres-rank-caption { display: none; }
   .vres-subtitle { font-size: 10px; }
   .vres-mvp-level { line-height: 1.25; }

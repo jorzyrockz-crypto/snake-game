@@ -409,3 +409,28 @@ rAF-throttled. The non-passive listener itself stays (it powers the
 edge-back and pull-to-refresh guards); making it passive + CSS-only
 overscroll would be a bigger behavior change, held in reserve if this
 still feels heavy on device.
+
+**Title buttons above the description (short landscape).** In device shots
+the one-row actions sat below the description, pinning the text block
+against the bottom row. In the ready state the row now moves above the
+description (buttons just under the subtitle, description last in the
+column, via flex `order` — the loading panel and portrait/desktop layouts
+are untouched), and the short-landscape size caps that were compensating
+for the old stacking are lifted a notch (title `11vh`/54px, description
+12.5px; ≤420px: `10.5vh`/46px, 11.5px) so the title and description can
+grow naturally now that they are no longer sandwiched around the row.
+
+**Results screen mobile redesign (landscape phones).** Device shots showed
+the desktop 3-column victory layout crushed into phone width: the centre
+column was ~300px, so the score gauge overlapped the combat-profile header,
+stat labels truncated into neighbouring columns, the "New Record" badge
+collided with rows below, and the spoils/EXP block ran under the settings
+gear. The landscape-phone tiers now use a two-row arrangement instead of the
+no-scroll squeeze: hunter spotlight (portrait, rank seal, identity) shares
+row 1 with Stats, which gets the full remaining width — gauge and combat
+profile side by side, the seven stat rows as a two-column grid — and
+Spoils + Hunter Progression take a full-width row below (spoil rows in two
+columns, XP block beside them). The page scrolls cleanly on the overlay
+with the action bar still pinned fixed at the bottom; every label/value
+truncates or wraps inside its own cell, so overlaps are structurally
+impossible. Portrait, tablet, and desktop layouts are unchanged.
