@@ -511,7 +511,7 @@ total ~133 KB. Catalog in `docs/YUKI_VOICE_LINES.md`.
 
 **Hurt & death lines.** Five more lines in the same selected voice: three
 hurt barks cut back (per feedback) to pure interjections
-("Tch...", "Ah!", "Hngh...") and two death lines ("The cold... takes me...", "My blade... rests
+("Tch...", "Gah!", "Hngh...") and two death lines ("The cold... takes me...", "My blade... rests
 here now."). Hurt fires from the runtime's existing HP-drop check
 (`runtime.ts` tick, alongside the hurt SFX) but is heavily gated in
 `playVoice` — a dedicated 4.5 s hurt cooldown over the global 1.5 s one, at

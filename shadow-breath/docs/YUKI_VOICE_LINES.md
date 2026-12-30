@@ -45,7 +45,7 @@ Durations are full file lengths (generated files include head/tail silence).
 | 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.84 s | 15,501 B |
 | 11 | `hurt-1.mp3` | Player hurt | "Tch..." | Pure interjection (sharp, clipped) | 1.03 s | 4,269 B |
-| 12 | `hurt-2.mp3` | Player hurt | "Ah!" | Pure interjection (sharp, clipped) | 1.27 s | 5,229 B |
+| 12 | `hurt-2.mp3` | Player hurt | "Gah!" | Pure interjection (sharp, clipped) | 1.13 s | 4,653 B |
 | 13 | `hurt-3.mp3` | Player hurt | "Hngh..." | Pure interjection (sharp, clipped) | 1.44 s | 5,901 B |
 | 14 | `death-1.mp3` | Death (defeat by damage) | "The cold... takes me..." | Quiet, fading | 2.81 s | 11,373 B |
 | 15 | `death-2.mp3` | Death (defeat by damage) | "My blade... rests here now." | Quiet, fading | 3.65 s | 14,733 B |
@@ -120,8 +120,9 @@ fading, each ending with a slight downward fall as if the words cost effort.
 
 11. **"Tch..."** — a quick, dismissive click of annoyance; she refuses to
     show pain.
-12. **"Ah!"** — one sharp *ah* on the hit: tight push, no screech, over
-    instantly.
+12. **"Gah!"** — a sharp pained grunt on the hit (hard *g* attack, tight
+    push, no screech), over instantly. (Replaced an "Ah!" take that read
+    as pleasure rather than pain.)
 13. **"Hngh..."** — a suppressed grunt through clenched effort, trailing
     off.
 14. **"The cold... takes me..."** — slow, breath thinning across the ellipses;
