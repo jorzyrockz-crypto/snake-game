@@ -568,3 +568,17 @@ user-selected Asian (Indian English) male voice: select ×2, battle start,
 each skill ×2, Solar Inferno — `?v=ren1` tokens. Reactive batch (idle ×2,
 hurt ×3, low-HP ×2, victory ×2, death ×2) pending next generation pass.
 Catalog in `docs/REN_VOICE_LINES.md`.
+
+**Ren SFX v1 (layered spec).** The user's Ren sound-design sheet (layer
+timelines per skill) was implemented as `REN_SFX` in `audio.ts`: Blazing
+Lunge draw ticks → ignition fwoosh → whoosh → ember tail (~1s, no sub
+content); Flame Wheel jet pop → left-to-right panning rush → skid thud +
+sparks (~1.2s, new optional `pan` on `tone`/`noiseBurst`); Dragon's Breath
+sub rumble/charge → lowpass furnace roar (keeps the 1–3 kHz voice band
+clear — spectral ducking) → ember/ash tail (~1.8s); Solar Inferno hum/
+charge → detonation → roar + spark bursts → firestorm wash → cinders
+(~2.8s). One adaptation: the ult's silent build-up was compressed to the
+cast instant because the Solar Inferno visual bursts immediately (a 0.55s
+gap would boom after the on-screen explosion); voice delay stays 0.12s.
+Ren's basic Ember Slash was also rebuilt noise-first. Non-Ren SFX
+unchanged.

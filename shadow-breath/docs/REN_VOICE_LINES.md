@@ -150,3 +150,21 @@ Shared with Yuki (single voice spec in `YUKI_SFX`):
 - **Other heroes (future):** same pattern — folder `voice/<hero>/`, a
   `HERO_VOICE_FILES` entry, cast map entry in `HERO_CAST_VOICE`, triggers
   at the same hooks (reactive triggers are already hero-aware).
+
+## Ren SFX (layered spec)
+
+Skill sounds are synthesized from the `REN_SFX` spec in `audio.ts`
+(user-supplied layer sheet; names mapped as above):
+
+| Sound | Layers (start → peak → tail) | Total |
+|---|---|---|
+| Ember Slash (basic) | noise whoosh + steel tick + dropping body | ~0.1s |
+| Blazing Lunge | draw ticks → ignition fwoosh → flame whoosh (syncs "burn through!") → ember tail; no sub content | ~1.0s |
+| Flame Wheel | jet-ignition pop → rushing streak panned L→R → skid thud + spark crackles | ~1.2s |
+| Dragon's Breath | sub rumble + charge whirl → lowpass furnace roar (1–3 kHz kept clear for the voice) → embers, ash hiss, low tail | ~1.8s |
+| Solar Inferno | magma hum + charge swell → detonation (sub + lowpass thump) → furnace roar + spark bursts → firestorm wash → cinders | ~2.8s |
+
+Adaptation: the sheet's silent build-up before the ult detonation was
+compressed to the cast instant — the Solar Inferno visual bursts
+immediately, so a 0.55s gap would desync sound from picture. Voice line
+delay remains 0.12s (`renUlt.voiceDelaySec`).

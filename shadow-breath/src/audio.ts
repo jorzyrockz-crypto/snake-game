@@ -101,6 +101,57 @@ export const YUKI_SFX = {
 };
 
 /** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
+/**
+ * ── REN SFX TUNING SPEC ──────────────────────────────────────────────────
+ * Layered fire recipes per the Ren sound-design sheet: timings are
+ * start→peak→tail in seconds, volumes pre-master gain. Notes: the ult
+ * detonation stays at cast (the Solar Inferno visual bursts instantly —
+ * a silent build-up would boom after the explosion on screen); the
+ * Dragon's Breath roar is lowpass so the 1–3 kHz voice band stays clear
+ * (spectral ducking); Flame Wheel's rush pans left→right.
+ */
+export const REN_SFX = {
+  emberSlash: {
+    noiseFrom: 3200, noiseTo: 900, noiseQ: 1.3, noiseDur: 0.09, noiseVol: 0.055,
+    tickFrom: 2600, tickTo: 1900, tickDur: 0.035, tickVol: 0.018,
+    bodyFrom: 220, bodyTo: 95, bodyDur: 0.08, bodyVol: 0.04,
+  },
+  lunge: { // Skill 1 — Blazing Lunge (~1.0s): draw → ignite → whoosh → ember tail
+    drawTicks: 2, drawFreq: 5200, drawDur: 0.03, drawVol: 0.022, drawStepSec: 0.05,
+    igniteFrom: 500, igniteTo: 2600, igniteQ: 1.0, igniteDur: 0.22, igniteVol: 0.07, igniteAttackSec: 0.05,
+    whooshFrom: 900, whooshTo: 3200, whooshQ: 1.0, whooshDur: 0.34, whooshVol: 0.09, whooshDelaySec: 0.18, whooshAttackSec: 0.05,
+    crackTicks: 3, crackFreq: 4600, crackDur: 0.04, crackVol: 0.028, crackDelaySec: 0.28, crackStepSec: 0.09,
+    emberFrom: 2400, emberTo: 700, emberQ: 0.9, emberDur: 0.5, emberVol: 0.04, emberDelaySec: 0.5, emberAttackSec: 0.08,
+  },
+  wheel: { // Skill 2 — Flame Wheel (~1.2s): jet pop → rushing pan → skid thud + sparks
+    popFrom: 150, popTo: 55, popDur: 0.16, popVol: 0.11, // lowpass noise burst
+    popBodyFrom: 180, popBodyTo: 60, popBodyDur: 0.14, popBodyVol: 0.07,
+    rushFrom: 700, rushTo: 3800, rushQ: 0.9, rushDur: 0.55, rushVol: 0.1, rushDelaySec: 0.14, rushAttackSec: 0.08, rushPan: -0.3,
+    rush2From: 3200, rush2To: 1400, rush2Q: 1.2, rush2Dur: 0.45, rush2Vol: 0.055, rush2DelaySec: 0.3, rush2Pan: 0.3,
+    skidFrom: 210, skidTo: 58, skidDur: 0.22, skidVol: 0.09, skidDelaySec: 0.7, // lowpass thud
+    sparkTicks: 4, sparkFreq: 5400, sparkDur: 0.04, sparkVol: 0.024, sparkDelaySec: 0.72, sparkStepSec: 0.09,
+  },
+  breath: { // Skill 3 — Dragon's Breath (~1.8s): sub rumble → charge → roar → embers/ash tail
+    rumbleFrom: 130, rumbleTo: 52, rumbleDur: 0.35, rumbleVol: 0.09,
+    chargeFrom: 300, chargeTo: 1500, chargeDur: 0.3, chargeVol: 0.07, chargeAttackSec: 0.18, // lowpass whirl
+    roarFrom: 950, roarTo: 240, roarDur: 0.85, roarVol: 0.12, roarDelaySec: 0.28, roarAttackSec: 0.12, // lowpass furnace roar
+    columnFrom: 1800, columnTo: 600, columnQ: 0.8, columnDur: 0.6, columnVol: 0.05, columnDelaySec: 0.35, columnAttackSec: 0.15,
+    emberTicks: 6, emberFreq: 4800, emberDur: 0.045, emberVol: 0.024, emberStartSec: 0.85, emberStepSec: 0.14,
+    ashFrom: 3000, ashTo: 800, ashQ: 0.9, ashDur: 0.8, ashVol: 0.03, ashDelaySec: 0.95, ashAttackSec: 0.2,
+    tailFrom: 112, tailTo: 44, tailDur: 0.7, tailVol: 0.06, tailDelaySec: 1.0,
+  },
+  inferno: { // Ult — Solar Inferno (~2.8s): hum/charge → detonation → roar → firestorm wash → cinders
+    humFrom: 48, humTo: 96, humDur: 0.22, humVol: 0.055,
+    chargeFrom: 260, chargeTo: 1700, chargeDur: 0.25, chargeVol: 0.08, chargeAttackSec: 0.18, // lowpass swell
+    boomSubFrom: 118, boomSubTo: 30, boomSubDur: 0.95, boomSubVol: 0.15, boomDelaySec: 0.1,
+    boomThumpFrom: 1400, boomThumpTo: 120, boomThumpDur: 0.9, boomThumpVol: 0.13, // lowpass, shares boomDelaySec
+    roarFrom: 1000, roarTo: 220, roarDur: 1.35, roarVol: 0.11, roarDelaySec: 0.16, roarAttackSec: 0.15, // lowpass furnace roar
+    sparkTicks: 7, sparkFreq: 5600, sparkDur: 0.04, sparkVol: 0.028, sparkStartSec: 0.25, sparkStepSec: 0.12,
+    washFrom: 1600, washTo: 350, washQ: 0.7, washDur: 1.5, washVol: 0.055, washDelaySec: 1.15, washAttackSec: 0.35,
+    cinderTicks: 6, cinderFreq: 4300, cinderDur: 0.05, cinderVol: 0.02, cinderStartSec: 1.7, cinderStepSec: 0.17,
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -249,6 +300,7 @@ export class AudioManager {
     endFrequency?: number,
     delay = 0,
     isUiClick = false,
+    pan = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -268,7 +320,14 @@ export class AudioManager {
       gain.gain.linearRampToValueAtTime(scaledVol, now + Math.min(0.006, duration * 0.25));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       oscillator.connect(gain);
-      gain.connect(ctx.destination);
+      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       oscillator.start(now);
       oscillator.stop(now + duration + 0.025);
     } catch {
@@ -286,6 +345,7 @@ export class AudioManager {
     isUiClick = false,
     filterType: BiquadFilterType = 'bandpass',
     attackSec = 0,
+    pan = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -315,7 +375,14 @@ export class AudioManager {
       }
       source.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       source.start(now);
       source.stop(now + duration + 0.02);
     } catch {
@@ -419,11 +486,14 @@ export class AudioManager {
         this.tone(t.bodyFrom * pitch, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * pitch);
         break;
       }
-      case 'ren':
-        this.noiseBurst(0.1, 1650 * j, 1.2, 0.028, 0, 620 * j);
-        this.tone(240 * j, 0.1, 'sawtooth', 0.028, 490 * j);
-        this.tone(140 * j, 0.07, 'square', 0.015, 78 * j);
+      case 'ren': {
+        // Ember Slash: noise whoosh + steel tick + dropping body (no cartoon tones).
+        const t = REN_SFX.emberSlash;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
+      }
       case 'zeko':
         this.noiseBurst(0.065, 4100 * j, 2.0, 0.024, 0, 2200 * j);
         this.tone(720 * j, 0.06, 'square', 0.016, 1520 * j);
@@ -503,22 +573,47 @@ export class AudioManager {
       }
 
       // ── Ren (Flame Striker) ──
-      case 'blazingLunge':
-        this.noiseBurst(0.2, 1100 * j, 1.1, 0.036, 0, 2900 * j);
-        this.tone(180 * j, 0.18, 'sawtooth', 0.036, 560 * j);
-        this.tone(92 * j, 0.18, 'sine', 0.044, 52 * j, 0.06);
+      case 'blazingLunge': {
+        // Draw ticks -> ignition fwoosh -> flame whoosh (syncs "burn through!") -> ember tail.
+        const t = REN_SFX.lunge;
+        for (let i = 0; i < t.drawTicks; i += 1) {
+          this.noiseBurst(t.drawDur, t.drawFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.drawVol, i * t.drawStepSec);
+        }
+        this.noiseBurst(t.igniteDur, t.igniteFrom * j, t.igniteQ, t.igniteVol, 0, t.igniteTo * j, false, 'bandpass', t.igniteAttackSec);
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, t.whooshDelaySec, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        for (let i = 0; i < t.crackTicks; i += 1) {
+          this.noiseBurst(t.crackDur, t.crackFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
+        }
+        this.noiseBurst(t.emberDur, t.emberFrom * j, t.emberQ, t.emberVol, t.emberDelaySec, t.emberTo * j, false, 'bandpass', t.emberAttackSec);
         break;
-      case 'flameWheel':
-        [0, 0.1, 0.2].forEach((delay, idx) => {
-          this.noiseBurst(0.16, (1200 + idx * 320) * j, 1.3, 0.028, delay, 680 * j);
-          this.tone((240 + idx * 60) * j, 0.14, 'sawtooth', 0.024, (420 + idx * 70) * j, delay);
-        });
+      }
+      case 'flameWheel': {
+        // Jet-ignition pop -> rushing flame streak panning left-to-right -> skid thud + sparks.
+        const t = REN_SFX.wheel;
+        this.noiseBurst(t.popDur, t.popFrom * j, 0.7, t.popVol, 0, t.popTo * j, false, 'lowpass');
+        this.tone(t.popBodyFrom * j, t.popBodyDur, 'sine', t.popBodyVol, t.popBodyTo * j);
+        this.noiseBurst(t.rushDur, t.rushFrom * j, t.rushQ, t.rushVol, t.rushDelaySec, t.rushTo * j, false, 'bandpass', t.rushAttackSec, t.rushPan);
+        this.noiseBurst(0.45, t.rush2From * j, t.rush2Q, t.rush2Vol, t.rush2DelaySec, t.rush2To * j, false, 'bandpass', 0.08, t.rush2Pan);
+        this.noiseBurst(t.skidDur, t.skidFrom * j, 0.7, t.skidVol, t.skidDelaySec, t.skidTo * j, false, 'lowpass');
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.sparkVol, t.sparkDelaySec + i * t.sparkStepSec);
+        }
         break;
-      case 'dragonsBreath':
-        this.noiseBurst(0.52, 820 * j, 0.85, 0.044, 0, 1750 * j);
-        this.tone(125 * j, 0.44, 'sawtooth', 0.036, 260 * j);
-        this.tone(86 * j, 0.42, 'square', 0.022, 62 * j, 0.05);
+      }
+      case 'dragonsBreath': {
+        // Sub rumble + charge whirl -> lowpass furnace roar (voice band stays clear) -> embers/ash tail.
+        const t = REN_SFX.breath;
+        this.tone(t.rumbleFrom * j, t.rumbleDur, 'sine', t.rumbleVol, t.rumbleTo * j);
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, 0.7, t.chargeVol, 0, t.chargeTo * j, false, 'lowpass', t.chargeAttackSec);
+        this.noiseBurst(t.roarDur, t.roarFrom * j, 0.7, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'lowpass', t.roarAttackSec);
+        this.noiseBurst(t.columnDur, t.columnFrom * j, t.columnQ, t.columnVol, t.columnDelaySec, t.columnTo * j, false, 'bandpass', t.columnAttackSec);
+        for (let i = 0; i < t.emberTicks; i += 1) {
+          this.noiseBurst(t.emberDur, t.emberFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.emberVol, t.emberStartSec + i * t.emberStepSec);
+        }
+        this.noiseBurst(t.ashDur, t.ashFrom * j, t.ashQ, t.ashVol, t.ashDelaySec, t.ashTo * j, false, 'bandpass', t.ashAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
         break;
+      }
 
       // ── Zeko (Thunder-Spark) ──
       case 'voltDash':
@@ -637,14 +732,25 @@ export class AudioManager {
         if (includeVoice) this.playVoice('glacialNova', t.voiceDelaySec);
         break;
       }
-      case 'ren':
-        // Solar Inferno: colossal sunfire detonation + roaring sweep
-        this.tone(110 * j, 0.58, 'sine', 0.072, 34 * j);
-        this.noiseBurst(0.68, 920 * j, 0.75, 0.052, 0, 2600 * j);
-        this.tone(220 * j, 0.48, 'sawtooth', 0.042, 660 * j, 0.04);
-        this.tone(330 * j, 0.46, 'sawtooth', 0.028, 990 * j, 0.1);
+      case 'ren': {
+        // Solar Inferno: sub hum + charge swell -> detonation at cast (visual bursts
+        // instantly) -> furnace roar + spark bursts -> firestorm wash -> cinders.
+        const t = REN_SFX.inferno;
+        this.tone(t.humFrom * j, t.humDur, 'sine', t.humVol, t.humTo * j);
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, 0.7, t.chargeVol, 0, t.chargeTo * j, false, 'lowpass', t.chargeAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.boomThumpDur, t.boomThumpFrom * j, 0.7, t.boomThumpVol, t.boomDelaySec, t.boomThumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.roarDur, t.roarFrom * j, 0.7, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'lowpass', t.roarAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        for (let i = 0; i < t.cinderTicks; i += 1) {
+          this.noiseBurst(t.cinderDur, t.cinderFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.cinderVol, t.cinderStartSec + i * t.cinderStepSec);
+        }
         if (includeVoice) this.playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren');
         break;
+      }
       case 'zeko':
         // Tempest Fang Overdrive: sky-splitting thunderclap + overclock cascade
         this.tone(120 * j, 0.5, 'sine', 0.072, 38 * j);
