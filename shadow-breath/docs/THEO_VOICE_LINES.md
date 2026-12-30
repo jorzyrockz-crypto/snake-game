@@ -75,12 +75,14 @@ encouraging; in battle he's booming and immovable.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "Run… Pebble… I'm… sorry…" | Breathless, heavy whisper — last strength spent warning Pebble. |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ugh… the mountain… falls…" | Deep, hollow exhale trailing off slowly into silence. |
 
-Core batch generated with `voice-15` (10 files, 147,810 B).
-Durations: select 3.24s/3.36s, battle-start 3.24s, spirit-fist-barrage
-3.53s/4.25s, seismic-counter 4.27s/3.07s, earth-spirit-aegis
-3.41s/3.84s, ult 4.39s. Reactive + idle batches follow (≤10 per turn).
+Core + reactive batches generated with `voice-15` (20/21; `idle-2`
+lands with the final take — tokens pre-wired). Durations: select
+3.24s/3.36s, battle-start 3.24s, spirit-fist-barrage 3.53s/4.25s,
+seismic-counter 4.27s/3.07s, earth-spirit-aegis 3.41s/3.84s, ult
+4.39s, hurt 1.13s/3.24s/2.11s, lowhp 4.49s/4.63s, victory 4.13s/3.31s,
+death 5.71s/4.68s, idle-1 3.72s; 20 files, 297,828 B.
 
-## Trigger map (core wired; reactive/idle land with later batches)
+## Trigger map (core + reactive wired; idle-2 lands with the final take)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|

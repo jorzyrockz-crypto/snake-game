@@ -674,3 +674,7 @@ landslide detonation on the quake frame (0.5s, voice at 0.48s through
 the shared ult reverb) → panning boulders, canyon rumble, gravel tail
 (~2.6s). The voice system gained `theo` as a fifth hero (core voice batch recorded with the selected warm British
 `voice-15` (10 files wired; reactive/idle pending)).
+The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
+`idle-1` were then recorded with `voice-15` (20/21 files, 297,828 B,
+`theo1` tokens) and wired through the shared hero-aware runtime
+gates; `idle-2` remains to complete the set.

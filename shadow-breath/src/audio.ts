@@ -388,6 +388,12 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     seismicCounter: ['seismic-counter-1.mp3', 'seismic-counter-2.mp3'],
     earthAegis: ['earth-spirit-aegis-1.mp3', 'earth-spirit-aegis-2.mp3'],
     golemAwakening: ['colossal-golem-awakening-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    // idle-2 lands with the final take (map pre-wired below once recorded).
+    idle: ['idle-1.mp3'],
   },
 };
 
