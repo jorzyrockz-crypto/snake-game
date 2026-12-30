@@ -58,6 +58,11 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'skills/hana-skill2.webp': 'icon1',
   'skills/hana-skill3.webp': 'icon1',
   'skills/hana-ult.webp': 'icon1',
+  'skills/jorux-basic.webp': 'joruxicon2',
+  'skills/jorux-skill1.webp': 'joruxicon2',
+  'skills/jorux-skill2.webp': 'joruxicon2',
+  'skills/jorux-skill3.webp': 'joruxicon2',
+  'skills/jorux-ult.webp': 'joruxicon2',
   // Replaced in place: the old plate was opaque, so a cached copy would keep
   // drawing a black badge over the Chapter VII card.
   'ui/crest-abyss.webp': 'alpha1',

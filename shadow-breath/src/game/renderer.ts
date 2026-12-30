@@ -7511,7 +7511,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   theo: { x: 132, y: 18, size: 225 },
   vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },
-  jorux: { x: 64, y: 10, size: 128 },
+  jorux: { x: 157, y: 0, size: 215 },
 };
 
 export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
