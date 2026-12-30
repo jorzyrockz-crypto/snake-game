@@ -211,7 +211,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   jorux: {
     id: 'jorux',
     name: 'Jorux',
-    className: 'Astral Noble',
+    className: 'The Crimson Dragon Fist',
     age: 32,
     asset: 'jorux',
     cellSize: 512,
