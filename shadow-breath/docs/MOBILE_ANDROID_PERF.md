@@ -313,3 +313,16 @@ itself, only in menus/light scenes. Balanced/Performance keep respecting every c
 is honest: Crisp is a whole-frame fill-rate increase (up to ~3× the pixels
 of the low-tier budget) plus the full-res atlas memory (twins evicted with
 the hero/state atlases) — that is the opt-in the dial now actually offers.
+
+**Loading → home layout pass (mobile only).** The boot/title loading screen's
+narrow and short-landscape padding queries were overriding the base
+safe-area-aware padding with fixed values, so notch/gesture-bar insets were
+lost on phones; they now add `env(safe-area-inset-*)` again (zero on
+desktop). On coarse-pointer short landscape the loading stack (file
+checklist + art-download rows) could exceed the visible title area and clip
+under `overflow:hidden`; the content column now scrolls internally (still
+centered when it fits), the description hides while loading, and the
+checklist viewport shrinks. On the home screen the dossier gained the same
+internal-scroll safety net the stage panel already had, so the CTA can no
+longer slide under the dock on very short screens, and coarse-pointer
+header/panel tap targets rose 40px → 44px. Desktop layout untouched.

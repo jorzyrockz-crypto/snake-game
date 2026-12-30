@@ -1184,7 +1184,17 @@
   }
   .spotlight-dossier {
     gap: 6px;
-    justify-content: center;
+    overflow-y: auto;
+    min-height: 0;
+    scrollbar-width: none;
+    /* Safety net like the stage panel below: on very short screens the
+       dossier (name/stats/skills/CTA) can exceed its grid cell; scroll
+       internally instead of sliding under the dock. `safe center` keeps
+       the centered look when it fits and top-aligns when it must scroll. */
+    justify-content: safe center;
+  }
+  .spotlight-dossier::-webkit-scrollbar {
+    display: none;
   }
   /* Phones: the five-tab pill becomes a customized dropdown — one compact
      button in the header, options pop over the stage when tapped. */
@@ -2071,16 +2081,16 @@
   .stage-back-link {
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .stage-diff-tab {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .spotlight-update-icon-btn,
   .spotlight-update-card-close {
-    min-width: 40px;
+    min-width: 44px;
   }
 }
 
