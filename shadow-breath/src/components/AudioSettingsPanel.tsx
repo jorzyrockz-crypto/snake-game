@@ -5,6 +5,7 @@ interface AudioSettingsPanelProps {
   settings: AudioSettings;
   onChange: (next: AudioSettings) => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
+  onPreviewVoice?: () => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
   showTrackPreview?: boolean;
@@ -23,6 +24,7 @@ export function AudioSettingsPanel({
   settings,
   onChange,
   onPreviewSfx,
+  onPreviewVoice,
   activePreviewScene = null,
   onPreviewScene,
   showTrackPreview = false,
@@ -36,6 +38,7 @@ export function AudioSettingsPanel({
   const masterOff = settings.muted;
   const musicOff = masterOff || !settings.musicEnabled;
   const sfxOff = masterOff || !settings.sfxEnabled;
+  const voiceOff = sfxOff; // voice lines follow the master + SFX switches
 
   return (
     <div className={`audio-panel${compact ? ' is-compact' : ''}`}>
@@ -145,6 +148,28 @@ export function AudioSettingsPanel({
           disabled={sfxOff}
           onChange={(e) => update({ sfxVolume: Number(e.target.value) / 100 })}
           onPointerUp={() => onPreviewSfx?.('slash')}
+        />
+      </div>
+
+      {/* Voice Lines */}
+      <div className={`audio-row${voiceOff ? ' is-dim' : ''}`}>
+        <div className="audio-row-top">
+          <span className="audio-label">Voice Lines</span>
+          <span className="audio-row-actions">
+            <strong className="audio-pct">{voiceOff ? 'Off' : pct(settings.voiceVolume)}</strong>
+          </span>
+        </div>
+        <input
+          className="audio-slider"
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          aria-label="Voice volume"
+          value={Math.round(settings.voiceVolume * 100)}
+          disabled={voiceOff}
+          onChange={(e) => update({ voiceVolume: Number(e.target.value) / 100 })}
+          onPointerUp={() => onPreviewVoice?.()}
         />
       </div>
 

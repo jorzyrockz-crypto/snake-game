@@ -1,4 +1,4 @@
-import { AudioManager } from '../audio';
+import { AudioManager, HERO_CAST_VOICE } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
@@ -101,6 +101,8 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
+  private lowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
@@ -110,6 +112,7 @@ export class GameRuntime {
   private resultSent = false;
   private stageClearedHudSent = false;
   private disposed = false;
+  private yukiShadowArtReadyPlayed = false;
   /** Mobile/tablet Android profile (phone vs tablet, GPU tier, pixel budget).
    *  Desktop gets the desktop profile so its canvas size and governor cadence
    *  are byte-identical to before. */
@@ -143,6 +146,7 @@ export class GameRuntime {
     this.state = createGameState(char, mode, difficulty, true, initialChapter);
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.lowHpArmed = true;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
     this.mobileProfile = detectMobilePerfProfile();
@@ -169,6 +173,7 @@ export class GameRuntime {
 
   destroy(): void {
     this.disposed = true;
+    this.audio.stopYukiStorm();
     cancelAnimationFrame(this.animationFrame);
     window.removeEventListener('resize', this.onViewportChange);
     window.removeEventListener('orientationchange', this.onViewportChange);
@@ -365,6 +370,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.lowHpArmed = true;
     this.clearInput();
     this.callbacks.onPause(false);
     this.callbacks.onHud(hudForState(this.state));
@@ -382,7 +388,7 @@ export class GameRuntime {
       return;
     }
     if (action === 'slash') {
-      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char);
+      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char, this.state.player.combo);
       return;
     }
     if (action === 'heavy') {
@@ -406,6 +412,9 @@ export class GameRuntime {
       // simply do not cast.
       if (startSkill(this.state, skill)) {
         this.audio.playSkill(skill);
+        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+        const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
+        if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
       }
       return;
     }
@@ -753,6 +762,16 @@ export class GameRuntime {
   };
 
   private tick(timestamp: number): void {
+    // Yuki only: crystal chime the moment Shadow Art fills (once per charge).
+    if (this.state.char === 'yuki' && !this.state.paused) {
+      const shadowFull = this.state.player.energy >= 100;
+      if (shadowFull && !this.yukiShadowArtReadyPlayed) {
+        this.yukiShadowArtReadyPlayed = true;
+        this.audio.playShadowArtReady();
+      } else if (!shadowFull) {
+        this.yukiShadowArtReadyPlayed = false;
+      }
+    }
     if (this.state.paused) {
       // Strictly freeze simulation, audio, particles, shake & redraws while paused.
       // Only repaint once on entering pause or when the canvas viewport resizes.
@@ -911,10 +930,37 @@ export class GameRuntime {
       }
     }
 
-    if (this.state.player.hp < this.previousHp) this.audio.hurt();
+    const tookDamage = this.state.player.hp < this.previousHp;
+    if (tookDamage) this.audio.hurt();
+    // Hero hurt bark (heavily cooldown-gated in AudioManager); never on the
+    // killing blow — the death line below owns that moment. Crossing into
+    // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
+    // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
+    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+    if (!this.state.over && tickVoiceHero) {
+      const maxHp = this.state.player.maxHp;
+      const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;
+      if (hpFrac >= 0.4) this.lowHpArmed = true;
+      if (tookDamage && hpFrac <= 0.3 && this.lowHpArmed) {
+        this.lowHpArmed = false;
+        this.audio.playVoice('lowHp', 0, tickVoiceHero);
+      } else if (tookDamage) {
+        this.audio.playVoice('hurt', 0, tickVoiceHero);
+      }
+    }
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
+      // Hero end-of-run line: death by damage (not lantern-escort failure /
+      // training respawn) gets the final line, delayed so the killing blow
+      // lands first; a won run gets the victory line as results arrive.
+      if (tickVoiceHero) {
+        if (!this.state.victory && this.state.player.hp <= 0) {
+          this.audio.playVoice('death', 0.4, tickVoiceHero);
+        } else if (this.state.victory) {
+          this.audio.playVoice('victory', 0.5, tickVoiceHero);
+        }
+      }
       this.callbacks.onResult(resultForState(this.state));
     }
     // Deliver the stage-cleared snapshot on the very frame it happens: the

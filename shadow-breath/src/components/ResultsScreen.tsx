@@ -145,7 +145,7 @@ function MvpPortrait({ char, assets }: { char: CharacterId; assets: AssetLibrary
     return () => cancelAnimationFrame(frame);
   }, [assets, char]);
 
-  return <canvas className="vres-portrait" ref={canvasRef} width={280} height={280} aria-hidden="true" />;
+  return <canvas className="vres-portrait" ref={canvasRef} width={512} height={512} aria-hidden="true" />;
 }
 
 const STAR_FLIGHT_START_MS = [340, 720, 1100] as const;

@@ -434,3 +434,323 @@ columns, XP block beside them). The page scrolls cleanly on the overlay
 with the action bar still pinned fixed at the bottom; every label/value
 truncates or wraps inside its own cell, so overlaps are structurally
 impossible. Portrait, tablet, and desktop layouts are unchanged.
+
+**Title screen element removal + order (all devices).** Per device-shot
+feedback using a numbered element map: the seal icon (影 mark) and the
+"THE NIGHT IS NOT YOURS" eyebrow line are removed from the title screen on
+every viewport — the big title is now the first element in the column. The
+short-landscape buttons-above-description swap from the previous change is
+reverted: top-to-bottom order is big title → subtitle → description just
+below it → button row, with the row sitting above the bottom tagline
+("SIX HUNTERS. ONE FRONTIER."). Removing the seal/eyebrow also frees ~45px
+in short landscape, so the taller title/description caps keep breathing
+room.
+
+**Taller results hero (landscape phones).** The results MVP portrait was a
+280×280 canvas displayed at 92px (64px on the shortest phones), so the
+figure inside it read tiny next to the rank seal — unlike hero selection,
+which draws on a 512×512 canvas at up to ~470px tall. The results portrait
+now uses the same 512 buffer and the stage grows to 180px (≤440px: 156px;
+≤380px: 124px) with a wider hunter column (208px / 192px), so the hero
+stands at selection-like presence while the stats column keeps the full
+remaining width. Rank seal scaled up slightly to match (44px).
+
+**Title buttons semantics: ENTER / CONTINUE / ENDLESS SURVIVAL.** The old
+"NEW GAME" button (which never actually reset anything) is now **ENTER**:
+it opens Story mode with the first hunter (Yuki, head of the roster order)
+preselected. **CONTINUE** keeps its previous meaning made explicit — last
+played hero + mode (`save.char` / `save.mode`, already the menu defaults).
+**ENDLESS SURVIVAL** now carries a one-shot entry intent
+(`startSelectingStage`) so the menu opens with the arena/wave selector
+already visible instead of the hunter dossier; MainMenu consumes and
+clears the intent on mount, so returning from battle later still lands on
+the dossier as before.
+
+**Yuki skill sounds + voice lines (first hero pass).** Her combat audio was
+rebuilt around a single tunable spec block (`YUKI_SFX` in `audio.ts` — edit
+values there to retune; other heroes keep their existing recipes). Katana
+Slash now climbs in pitch per combo step (`playBasic` takes the combo step
+from the runtime); Frost Crescent gained a travel shimmer + chill crackle
+ticks; Glacial Spire fires five staggered eruptions synced to the spires;
+Blizzard Tempest runs a real sustained 3s storm bed (looped noise through a
+wandering bandpass, auto-stops with the skill, torn down on battle exit /
+mute); Glacial Nova has a charge riser into a sub-boom + ice-shatter
+cascade, and a crystal chime now marks Shadow Art reaching full. Voice:
+10 generated lines (`public/resources/voice/yuki/`, ~13–24KB each) —
+select (×2), battle start, each skill cast (×2 variants), and the Nova
+line synced to the boom — played through a dedicated channel with a 1.5s
+global cooldown, random variants, lazy preload on first use, and the
+master mute / SFX switch respected. Basic attacks stay unvoiced.
+
+Device feedback after the first pass: the skill SFX sat too quiet under
+voice/music on phone speakers, and the calm cast deliveries read flat.
+Skill-layer volumes in `YUKI_SFX` roughly doubled (slash ping 0.02→0.05,
+spire rumble 0.05→0.11, Tempest storm bed 0.05→0.11, Nova sub 0.075→0.14),
+skill voice lines got their own lower channel (`voice.skillVolume` 0.38 vs
+0.7 for select/battle-start), and the seven cast lines were re-recorded
+with fierce delivery ("Frost Crescent — tear through them!", "Glacial
+Spire — rise and impale them!", "Freeze to death! Glacial Nova!"). Select
+and battle-start lines keep the calm identity delivery. All still retunable
+from the one spec block.
+
+**Voice volume control.** Settings → Audio gained a dedicated **Voice
+Lines** slider (`AudioSettings.voiceVolume`, default 100%, persisted in the
+save and clamped by `sanitizeAudioSettings`). Playback scales each line's
+spec volume by `effectiveVoiceMultiplier` (master × voice slider, gated by
+mute/SFX-enable like other voice playback), and releasing the slider
+previews Yuki's select line at the new level. SFX slider changes alone no
+longer affect voice loudness beyond the on/off gate.
+
+**Asian voice pass.** The user rejected the original British-sounding Yuki
+voice and selected an Asian (Indian English) voice instead; all 10 lines
+were re-recorded with it (same texts/delivery guide), including the pending
+`spire-1.mp3` replacement ("Glacial Spire! Rise from the ground!"). Filipino
+(`en-PH`) and Singaporean (`en-SG`) accents were not available in the voice
+pool; Indian English (`en-IN`) was the supported Asian option. New files
+total ~133 KB. Catalog in `docs/YUKI_VOICE_LINES.md`.
+
+**Hurt & death lines.** Five more lines in the same selected voice: three
+hurt barks cut back (per feedback) to pure interjections
+("Ugh!", "Gah!", "Hngh...") and two death lines ("The cold... takes me...", "My blade... rests
+here now."). Hurt fires from the runtime's existing HP-drop check
+(`runtime.ts` tick, alongside the hurt SFX) but is heavily gated in
+`playVoice` — a dedicated 4.5 s hurt cooldown over the global 1.5 s one, at
+`hurtVolume` 0.34, and never on the killing blow. Death fires once at the
+result-sent hook, only on defeat by damage (`!victory && hp <= 0` — lantern
+failures and training respawns excluded), delayed 0.4 s, at `deathVolume`
+0.55, and bypasses the cooldown gates so the final line always lands.
+Voice set was 15 files (~188 KB); two low-HP lines followed ("I'm... still
+standing...", "This body... still moves...") firing once when HP crosses
+to ≤30% (re-arm at ≥40% hysteresis, priority over the hurt bark on the
+crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 19 files; two victory lines followed ("The cold... prevails.", "Done.
+Sheathe the blade.") firing once on any won run at the result-sent hook
+(0.5 s delay as results arrive, bypasses cooldowns, `victoryVolume` 0.6) —
+~224 KB total.
+Voice files now carry `?v=asian1` cache-bust tokens in `assets.ts`
+(previously untokenized: a re-recorded take at the same filename could be
+masked by browser/element caches — why the Nova line seemed unchanged
+after the Asian voice pass while other lines updated).
+
+**Yuki SFX v2 (de-funnying).** User feedback: the synthesized skill sounds
+read cartoonish ("funny") on device — ascending sine glissandi (slash ping,
+Crescent's whistle gliss/echo/travel tones, Spire's shimmer-note arpeggio,
+Tempest's crystal arpeggio, Nova's sine riser + upward boom sweep) sound
+like lasers and harps. Recipes rebuilt noise-first: bandpass/lowpass noise
+whooshes, cracks and pitch-dropping body thumps; ice sparkle is now short
+randomized tick clusters instead of arpeggios; Nova's riser is a filtered
+noise swell into a lowpass thump + crack snap + inharmonic glass cluster +
+highpass sizzle; the Shadow Art chime is shorter with a noise tick on each
+note. `noiseBurst` gained optional `filterType`/`attackSec` params
+(defaults preserve existing callers). All knobs remain in `YUKI_SFX`;
+non-Yuki SFX untouched.
+
+Nova v3 tweak: on device the v2 swell/glass pings still squeaked
+("squick") — the swell is now lowpass noise (no bandpass whistle) and the
+glass cluster is pure noise ticks (no sine pings); crack shortened/
+softened, sizzle quieter. Nova is now sub + filtered noise only.
+
+Nova v4 (scale): the impact still read short for a huge explosion, so the
+tails were lengthened — sub/thump ~1s, a lowpass settling-rubble aftermath
+(~1.7s), cold mist linger, a secondary shockwave-roll sine, and glass ticks
+spread over ~1s; swell slightly longer. Boom moment and voice timing
+unchanged (0.45s).
+
+**Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
+Hunter) voice direction guide; skill names were mapped to the game's actual
+skills (Flame Slash→Blazing Lunge, Ember Rush→Flame Wheel, Blazing
+Pillar→Dragon's Breath, Crimson Inferno→Solar Inferno). The voice system
+was generalized to multi-hero (`HERO_VOICE_FILES`/`HERO_CAST_VOICE`,
+`playVoice(line, delay, hero)`, `preloadHeroVoice`), with all existing
+triggers (select, battle start, casts, hurt/low-HP, death/victory)
+hero-aware and the ult hall-reverb routing shared by Glacial Nova and
+Solar Inferno (`renUlt` spec: 0.12s delay, wet 0.12). Recorded with a
+user-selected Asian (Indian English) male voice: select ×2, battle start,
+each skill ×2, Solar Inferno — `?v=ren1` tokens. Reactive batch (idle ×2,
+hurt ×3, low-HP ×2, victory ×2, death ×2) pending next generation pass.
+Catalog in `docs/REN_VOICE_LINES.md`.
+
+**Ren voice redo (core, handsome warrior).** At the user's request Ren
+was re-auditioned as a 20-year-old handsome warrior — a young adult
+male, warm/confident and heroic (`voice-31`, user-selected in battle
+31). The core 10 (select ×2, battle-start, each skill ×2, Solar
+Inferno) were re-recorded (`?v=ren2` tokens, 197,661 B); the reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) and
+`idle-1` were then re-recorded with `voice-31` (`?v=ren2`); `idle-2`
+followed, completing Ren's full handsome-warrior re-record (21/21,
+427,732 B). Lines, SFX, and recipes unchanged.
+
+**Ren SFX v1 (layered spec).** The user's Ren sound-design sheet (layer
+timelines per skill) was implemented as `REN_SFX` in `audio.ts`: Blazing
+Lunge draw ticks → ignition fwoosh → whoosh → ember tail (~1s, no sub
+content); Flame Wheel jet pop → left-to-right panning rush → skid thud +
+sparks (~1.2s, new optional `pan` on `tone`/`noiseBurst`); Dragon's Breath
+sub rumble/charge → lowpass furnace roar (keeps the 1–3 kHz voice band
+clear — spectral ducking) → ember/ash tail (~1.8s); Solar Inferno hum/
+charge → detonation → roar + spark bursts → firestorm wash → cinders
+(~2.8s). One adaptation: the ult's silent build-up was compressed to the
+cast instant because the Solar Inferno visual bursts immediately (a 0.55s
+gap would boom after the on-screen explosion); voice delay stays 0.12s.
+Ren's basic Ember Slash was also rebuilt noise-first. Non-Ren SFX
+unchanged.
+
+**Ren reactive voice batch.** Hurt ×3, low-HP ×2, victory ×2, death ×2
+recorded in the selected voice and wired via the hero-aware runtime
+triggers (hurt 4.5s dedicated + 1.5s global cooldown, never on killing
+blow; low-HP once per ≤30% crossing re-arming at ≥40%; death/victory
+bypass cooldowns at the result hook) — Ren set now 19 files (~241 KB,
+`?v=ren1`). Idle ×2 followed, wired via a MainMenu linger timer (first bark 12s after
+Ren becomes the selected hero, repeating every 45s, plus a 20s
+`idleCooldownMs` gate in `playVoice`) — Ren voice set complete at 21
+files (~268 KB).
+
+**Zeko SFX v1 (layered spec).** The user's Zeko sheet was implemented as
+`ZEKO_SFX` in `audio.ts` with names mapped to the game's skills (Thunder
+Fang→Stormbell Spin, Chain Lightning→Crackling Barrage, Heaven's
+Thunderclap→Tempest Fang Overdrive): Volt Dash snap → plasma zip +
+crackle → ozone fizzle (~0.8s); Stormbell Spin coil whine → thunderbolt
+crack at 0.2s → static discharge + low rumble (~1.1s); Crackling Barrage
+tesla ignition → 4 bouncing zap arcs panning L/R/L/R → hum/sizzle tail
+(~1.6s); Tempest Fang Overdrive charge/wind swell → detonation (sub +
+crack + lowpass thump, kept at cast for visual sync instead of the
+sheet's 0.55s silence) → rolling thunder → storm wash + ground arcs
+(~2.8s). Basic spark jab rebuilt noise-first. The voice system gained
+`zeko` as a third hero (`VoiceHeroId`/`HERO_VOICE_FILES.zeko` empty
+pending generation; all triggers hero-aware, silent until files land).
+
+**Zeko voice core (Russian voice).** Indian-English audition candidates
+were tried first and rejected by the user in favor of a Russian voice;
+the user selected `voice-11` (Russian-accented male). The core batch
+(select ×2, battle-start, Volt Dash ×2, Stormbell Spin ×2, Crackling
+Barrage variant 2, Tempest Fang Overdrive — 9 files, 167,967 B,
+`zeko1` cache tokens) is wired through the hero-aware voice system.
+`crackling-barrage-1` ("fry 'em all") was blocked by content moderation
+and reworded to "Crackling Barrage! Every last spark!"; it lands with
+the reactive (hurt/low-HP/victory/death) + idle batch, completing the
+21-line set.
+
+**Zeko reactive voice batch.** The reworded `crackling-barrage-1`
+("Crackling Barrage! Every last spark!") plus hurt ×3, low-HP ×2,
+victory ×2, death ×2 were recorded with `voice-11` (19 files,
+336,370 B, `zeko1` tokens) and wired through the shared hero-aware
+runtime gates. The MainMenu idle-linger effect now covers Ren and
+Zeko (12s first bark, 45s repeat, 20s `idleCooldownMs` gate) with
+Zeko's `idle` map/tokens pre-wired; the 2 idle takes land with the
+next generation batch to complete the 21-line set.
+Both idle takes (3.27s each) were then recorded with `voice-11`,
+completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
+(19/19) and Ren (21/21) on the shared multi-hero voice system.
+
+**Skill SFX loudness pass.** The user reported skill SFX still reading
+low, so a global `SKILL_SFX_GAIN = 1.6` now multiplies every layer
+scheduled by `playSkill`/`playUltimate` (all heroes, including the
+hero-select cast previews) inside `tone()`/`noiseBurst()`. Basic
+attacks, UI clicks and voice lines are unaffected. Per-recipe volumes
+in `YUKI_SFX`/`REN_SFX`/`ZEKO_SFX` remain the fine-tuning surface;
+the constant is the single global level knob.
+
+**Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
+as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills
+(Starlight Arrow→Spirit Bloom Barrage, Spirit Volley→Spirit Lattice,
+Radiant Sanctuary→Faerie Ward, Celestial Luminescence→Celestial Soul
+Weaver): harp draw → panning arrow zips → bloom chime detonation
+(~0.9s); thread-weave glissando → snare shimmer → bind chime → shatter
+sparkles (~1.3s); choir-pad swell + bell → warm harmonic bloom →
+flutter chimes → aura tail with no harsh transients (~1.8s); ult
+choir rise → 0.6s hush → radiant eruption (roar, panning lance zips,
+cathedral chimes, sunburst sub at 0.78s) → stardust wash (~2.9s). Her
+ult visual unfolds over 1.33s, so the sheet's build-up shape survives
+unlike the instant-burst ults; the voice line lands on the eruption at
+0.62s and routes through the shared light ult reverb. The voice system
+gained `lumi` as a fourth hero (core voice batch recorded with the selected youthful British
+`voice-13` (10 files wired; reactive/idle pending)).
+The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
+`idle-1` were then recorded with `voice-13` (20/21 files, 282,852 B,
+`lumi1` tokens) and wired through the shared hero-aware runtime
+gates; `idle-2` (3.79s) was then recorded with `voice-13`,
+completing Lumi's **21/21** voice set (298,161 B) — four heroes now
+voiced on the shared multi-hero system (Yuki 19/19, Ren 21/21,
+Zeko 21/21, Lumi 21/21).
+
+**Theo SFX v1 (layered spec).** The user's Theo sheet was implemented
+as `THEO_SFX` in `audio.ts` with names mapped by concept to the game's
+skills (Stone Slam→Spirit Fist Barrage finisher, Quake Breaker→Seismic
+Counter, Earthen Bastion→Earth-Spirit Aegis, Mountain's Wrath→Colossal
+Golem Awakening): Pebble stone-chirp ticks + rock-drag whoosh →
+flurry thuds → finisher sub slam + granite crack → pebble rattle/dust
+(~1.0s); tectonic groan → slab-lock clacks → seismic hum → mineral
+tail (~1.4s); rising slab locks → warm hum-chord bloom → dome shimmer
+(~1.6s); ult subterranean rumble rise + Pebble echo-chirp → hush →
+landslide detonation on the quake frame (0.5s, voice at 0.48s through
+the shared ult reverb) → panning boulders, canyon rumble, gravel tail
+(~2.6s). The voice system gained `theo` as a fifth hero (core voice batch recorded with the selected warm British
+`voice-15` (10 files wired; reactive/idle pending)).
+The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
+`idle-1` were then recorded with `voice-15` (20/21 files, 297,828 B,
+`theo1` tokens) and wired through the shared hero-aware runtime
+gates; `idle-2` (4.44s) was then recorded with `voice-15`, completing
+Theo's **21/21** voice set (315,729 B) — five heroes now voiced on the
+shared multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo 21/21).
+
+**Zeko voice swap (core).** The user asked to revisit Zeko after
+remarking that a skipped Theo-audition voice suited him; the pair was
+re-played and the user selected `voice-16` (British masculine). Zeko's
+10 core lines were re-recorded with it (tokens `zeko1`→`zeko2`),
+replacing the Russian `voice-11` takes; the reactive batch (hurt ×3,
+low-HP ×2, victory ×2, death ×2) and `idle-1` were then re-recorded
+with `voice-16` (tokens `zeko2`); `idle-2` (4.56s) followed,
+completing Zeko's full-set British re-record (21/21, 283,377 B).
+SFX/recipes unchanged.
+
+**Vexa SFX v1 + voice core (layered spec).** The user's Vexa sheet was
+implemented as `VEXA_SFX` in `audio.ts` with names mapped to the game's
+skills (Hex Lash→Shadow Blink, Phantom Grasp→Crescent Sweep, Soul
+Siphon→Hall of Mirrors, Abyssal Requiem→Phantom Eclipse): whisper
+whoosh + crackle + Grim chitter → vacuum warp snap → decoy chime →
+smoky hiss (~0.9s); void groan → crescent slash → panning spectral
+claw ticks → snare lock + hex chime → whisper tail (~1.3s); suction
+swell → splitting mirror chimes panning L→R → spectral hum → mirror
+echoes → decoy lock chimes → shimmer tail (~1.6s); ult Grim
+echo-shriek + gravity swell → void detonation (sub + crack + tolling
+dark bell + rift roar at 0.15s, compressed from the sheet's 0.65s
+build-up because the eclipse bursts at cast; voice rides it through
+the shared ult reverb) → sub drone + panning ghost whispers (~2.8s).
+The voice system gained `vexa` as a sixth hero; two Slavic-inflected
+audition pairs were skipped by the user in favor of a velvet Gothic
+British read — user selected `voice-19`; core batch (10 files,
+155,970 B, `vexa1` tokens) wired; reactive/idle pending. The reactive
+batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus `idle-1` were
+then recorded with `voice-19` (20/21 files, 313,284 B, `vexa1` tokens)
+and wired through the shared hero-aware runtime gates; `idle-2`
+(5.83s) was then recorded with `voice-19`, completing Vexa's **21/21**
+voice set (336,753 B) — six heroes now voiced on the shared
+multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo/Vexa 21/21).
+
+**Hana SFX v1 (layered spec).** The user's Hana sheet (already locked
+to canon names/timings — verified against `config.ts`) was implemented
+as `HANA_SFX` in `audio.ts`; her skill cases didn't exist in
+`playSkill` before (silent), so they were added: staff flick + bead
+clink + petal zing basic (~0.45s); staff butt-tap at 0.0s → bloom
+chime → floral snare snap locked to the 0.14s hit frame + petal wraps
++ harp chord → tether fade (~1.05s); moon shimmer → ribbon slice at
+0.12s layered with cascading glassy star bells (4–9 kHz) → stardust +
+bead tinkle (~1.15s); instant chime blink → plush petal burst at the
+0.08s hit frame + lunar ping → dreamy echo tail (~0.85s); ult lunar
+bell + lotus swell → sakura cyclone peak locked inside the 0.2–1.05s
+active window (harp arpeggio + heal-lantern chime + sub bloom, voice
+at 0.2s through the shared ult reverb) → night-breeze/temple-chime
+tail (~2.0s). The voice system gained `hana` as a seventh hero (files
+pending voice selection). After many skipped pairs (user direction
+refined to younger/thinner/playful/anime), the user selected
+`voice-30` (young high-pitch anime-style Japanese character voice);
+core batch wired (10 files, 707,572 B, `hana1` tokens) — note this
+model speaks extremely slowly (skill lines 6–18s by waveform analysis,
+67–85% voiced), shipped as-picked pending the user's in-game verdict;
+the core was re-recorded in English mode (`language='en'`, tokens
+`hana2`) restoring normal pace (skills 2.5–3.1s; one drawn outlier
+re-take queued); reactive/idle follow. The reactive batch (hurt ×3,
+low-HP ×2, victory ×2, death ×2) was then recorded in English mode —
+including the `dreamstep-bloom-2` re-take (10.2s→2.35s, token `hana3`)
+— wired through the shared hero-aware runtime gates (19/21 files,
+494,361 B); idle takes remain. Both idle takes (4.23s/3.68s) were then
+recorded in English mode, completing Hana's **21/21** voice set
+(557,717 B) and the full roster — all seven heroes voiced on the shared
+multi-hero system (Yuki 19/19; Ren/Zeko/Lumi/Theo/Vexa/Hana 21/21).

@@ -18,7 +18,7 @@ interface TitleScreenProps {
   bootRetrying?: boolean;
   bootFailures?: number;
   onRetryBoot?: () => void;
-  onNewGame: () => void;
+  onEnter: () => void;
   onContinue: () => void;
   onSurvival: () => void;
   onToggleMute: () => void;
@@ -42,7 +42,7 @@ export function TitleScreen({
   bootRetrying = false,
   bootFailures = 0,
   onRetryBoot,
-  onNewGame,
+  onEnter,
   onContinue,
   onSurvival,
   onToggleMute,
@@ -83,8 +83,6 @@ export function TitleScreen({
       <TitleBackdropParticles mode={save.graphics.ambientParticles} />
       <div className="title-topline"><span>AN ORIGINAL ACTION RPG</span><span>WISTERIA FRONTIER</span></div>
       <div className="title-content">
-        <div className="title-mark">影</div>
-        <div className="title-eyebrow">THE NIGHT IS NOT YOURS</div>
         <h1>SHADOW<br/><em>BREATH</em></h1>
         <div className="title-subtitle">DEMON HUNTER</div>
         <p className="title-description">When darkness rises, the blade remembers.<br/>Choose your path. Defy the night.</p>
@@ -118,7 +116,7 @@ export function TitleScreen({
           </div>
         ) : (
           <div className="title-actions">
-            <button className="title-primary cta-pulse" onClick={onNewGame}>NEW GAME <b>→</b></button>
+            <button className="title-primary cta-pulse" onClick={onEnter}>ENTER <b>→</b></button>
             <button className="title-secondary" onClick={onContinue}>CONTINUE <b>↗</b></button>
             <button className="title-secondary" onClick={onSurvival}>ENDLESS SURVIVAL <b>↗</b></button>
           </div>

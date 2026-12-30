@@ -1,5 +1,6 @@
-import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, type AudioSettings } from './game/audioSettings';
+import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, effectiveVoiceMultiplier, type AudioSettings } from './game/audioSettings';
 import { HERO_SKILL_IDS } from './game/config';
+import { assetUrl } from './game/assets';
 import type { CharacterId, SkillId } from './game/types';
 
 export type ClickVariant = 'soft' | 'toggle' | 'cta' | 'danger' | 'canvas';
@@ -24,12 +25,584 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
 };
 
+/**
+ * ── YUKI SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Every Yuki combat sound + voice behaviour is built from these numbers.
+ * To retune her kit, edit values HERE only — recipes below read from this
+ * spec. Frequencies are Hz, durations are seconds, volumes are pre-master
+ * gain (0.01–0.15 is the usable range; the settings SFX volume scales all).
+ * `stormDurationSec` must stay matched to the Blizzard Tempest skill
+ * duration (3s) in config.ts.
+ */
+export const YUKI_SFX = {
+  slash: {
+    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.4, noiseDur: 0.1, noiseVol: 0.075,
+    tickFrom: 2900, tickTo: 2100, tickDur: 0.04, tickVol: 0.022,
+    bodyFrom: 260, bodyTo: 118, bodyDur: 0.09, bodyVol: 0.055,
+    comboPitchStep: 1.059463, // × per combo step (+1 semitone): steps 1→2→3 climb
+    comboSteps: 3,
+  },
+  crescent: {
+    launchNoiseFrom: 3600, launchNoiseTo: 1100, launchNoiseQ: 1.2, launchNoiseDur: 0.24, launchNoiseVol: 0.085,
+    launchThumpFrom: 210, launchThumpTo: 72, launchThumpDur: 0.2, launchThumpVol: 0.06, launchThumpDelaySec: 0.02,
+    echoNoiseFrom: 1500, echoNoiseTo: 3400, echoNoiseQ: 1.0, echoDelaySec: 0.05, echoDur: 0.3, echoVol: 0.045, echoAttackSec: 0.06,
+    travelNoiseFrom: 1700, travelNoiseTo: 2700, travelNoiseQ: 1.4, travelDelaySec: 0.07, travelDur: 0.36, travelVol: 0.018, travelAttackSec: 0.12,
+    crackTicks: 4, crackFreq: 6200, crackQ: 3.2, crackDur: 0.045, crackVol: 0.032,
+    crackDelaySec: 0.16, crackStepSec: 0.08,
+  },
+  spire: {
+    eruptions: 5, eruptionGapSec: 0.065, // one rumble+body+crack+ticks per ice spire
+    rumbleFrom: 320, rumbleTo: 90, rumbleDur: 0.22, rumbleVol: 0.12, // lowpass noise
+    bodyFrom: 150, bodyTo: 46, bodyDur: 0.18, bodyVol: 0.055,
+    crackFrom: 4200, crackTo: 6200, crackQ: 2.4, crackDur: 0.16, crackVol: 0.07, crackDelaySec: 0.02,
+    tickFreq: 3800, tickDur: 0.05, tickVol: 0.028, tickDelaySec: 0.05,
+    lingerFrom: 2600, lingerTo: 900, lingerQ: 1.2, lingerDelaySec: 0.05, lingerDur: 0.55, lingerVol: 0.025,
+  },
+  tempest: {
+    gustFrom: 1700, gustTo: 3600, gustQ: 0.9, gustDur: 0.55, gustVol: 0.095,
+    gust2From: 4400, gust2To: 2400, gust2DelaySec: 0.08, gust2Dur: 0.45, gust2Vol: 0.05,
+    crystalTicks: 4, crystalFreq: 5200, crystalDur: 0.05, crystalVol: 0.026, crystalStepSec: 0.09,
+    debrisTicks: 5, debrisFreq: 5000, debrisDur: 0.04, debrisVol: 0.02, debrisStartSec: 0.3, debrisStepSec: 0.5,
+    stormDurationSec: 3.0, stormFadeSec: 0.35, // sustained storm bed (matches skill duration)
+    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.6, stormVol: 0.11,
+  },
+  nova: {
+    swellFrom: 240, swellTo: 1800, swellQ: 0.7, swellDur: 0.55, swellVol: 0.09, swellAttackSec: 0.4, // lowpass noise swell (no bandpass whistle)
+    subFrom: 92, subTo: 30, subDur: 1.05, subVol: 0.15, subDelaySec: 0.45,
+    thumpFrom: 1150, thumpTo: 90, thumpDur: 1.05, thumpVol: 0.12, thumpDelaySec: 0.45, // lowpass noise
+    afterFrom: 1300, afterTo: 240, afterDur: 1.7, afterVol: 0.055, afterDelaySec: 0.52, afterAttackSec: 0.12, // settling ice/rubble tail (lowpass)
+    mistFrom: 2600, mistTo: 700, mistQ: 0.8, mistDur: 1.25, mistVol: 0.022, mistDelaySec: 0.58, mistAttackSec: 0.2, // cold mist linger (bandpass)
+    rollFrom: 88, rollTo: 30, rollDur: 0.95, rollVol: 0.07, rollDelaySec: 0.6, // secondary shockwave roll
+    crackFrom: 3800, crackTo: 700, crackQ: 0.9, crackDur: 0.18, crackVol: 0.085, crackDelaySec: 0.47,
+    shatterTicks: 9, shatterFreq: 4200, shatterDur: 0.05, shatterVol: 0.026, // noise ticks, not sine pings
+    shatterStartSec: 0.5, shatterSpreadSec: 0.95,
+    sizzleFreq: 6500, sizzleDur: 0.55, sizzleVol: 0.018, sizzleDelaySec: 0.48, sizzleAttackSec: 0.05, // highpass noise
+    voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
+    reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
+  },
+  renUlt: {
+    voiceDelaySec: 0.12, // Solar Inferno line lands just after the detonation transient
+    reverbWet: 0.12, // slight warm hall on the ult line (guide: 10–15%)
+  },
+  shadowArtReady: {
+    notes: [1568, 2093], noteDur: 0.13, noteVol: 0.04, noteGapSec: 0.07,
+    tickFreq: 6200, tickQ: 3.0, tickDur: 0.035, tickVol: 0.015,
+  },
+  voice: {
+    volume: 0.7, // select / battle-start lines (HTMLAudio volume 0..1)
+    skillVolume: 0.38, // skill-cast lines sit UNDER the skill SFX on purpose
+    hurtVolume: 0.34, // short hurt barks — reactive, never louder than the hit SFX
+    deathVolume: 0.55, // final line: present but fading, below select volume
+    lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
+    victoryVolume: 0.6, // run-won line as results arrive (once per victory)
+    cooldownMs: 1500, // minimum gap between any two voice lines
+    hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
+    idleCooldownMs: 20000, // idle barks: menu-linger only, kept sparse
+  },
+};
+
+/** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
+/**
+ * ── REN SFX TUNING SPEC ──────────────────────────────────────────────────
+ * Layered fire recipes per the Ren sound-design sheet: timings are
+ * start→peak→tail in seconds, volumes pre-master gain. Notes: the ult
+ * detonation stays at cast (the Solar Inferno visual bursts instantly —
+ * a silent build-up would boom after the explosion on screen); the
+ * Dragon's Breath roar is lowpass so the 1–3 kHz voice band stays clear
+ * (spectral ducking); Flame Wheel's rush pans left→right.
+ */
+export const REN_SFX = {
+  emberSlash: {
+    noiseFrom: 3200, noiseTo: 900, noiseQ: 1.3, noiseDur: 0.09, noiseVol: 0.055,
+    tickFrom: 2600, tickTo: 1900, tickDur: 0.035, tickVol: 0.018,
+    bodyFrom: 220, bodyTo: 95, bodyDur: 0.08, bodyVol: 0.04,
+  },
+  lunge: { // Skill 1 — Blazing Lunge (~1.0s): draw → ignite → whoosh → ember tail
+    drawTicks: 2, drawFreq: 5200, drawDur: 0.03, drawVol: 0.022, drawStepSec: 0.05,
+    igniteFrom: 500, igniteTo: 2600, igniteQ: 1.0, igniteDur: 0.22, igniteVol: 0.07, igniteAttackSec: 0.05,
+    whooshFrom: 900, whooshTo: 3200, whooshQ: 1.0, whooshDur: 0.34, whooshVol: 0.09, whooshDelaySec: 0.18, whooshAttackSec: 0.05,
+    crackTicks: 3, crackFreq: 4600, crackDur: 0.04, crackVol: 0.028, crackDelaySec: 0.28, crackStepSec: 0.09,
+    emberFrom: 2400, emberTo: 700, emberQ: 0.9, emberDur: 0.5, emberVol: 0.04, emberDelaySec: 0.5, emberAttackSec: 0.08,
+  },
+  wheel: { // Skill 2 — Flame Wheel (~1.2s): jet pop → rushing pan → skid thud + sparks
+    popFrom: 150, popTo: 55, popDur: 0.16, popVol: 0.11, // lowpass noise burst
+    popBodyFrom: 180, popBodyTo: 60, popBodyDur: 0.14, popBodyVol: 0.07,
+    rushFrom: 700, rushTo: 3800, rushQ: 0.9, rushDur: 0.55, rushVol: 0.1, rushDelaySec: 0.14, rushAttackSec: 0.08, rushPan: -0.3,
+    rush2From: 3200, rush2To: 1400, rush2Q: 1.2, rush2Dur: 0.45, rush2Vol: 0.055, rush2DelaySec: 0.3, rush2Pan: 0.3,
+    skidFrom: 210, skidTo: 58, skidDur: 0.22, skidVol: 0.09, skidDelaySec: 0.7, // lowpass thud
+    sparkTicks: 4, sparkFreq: 5400, sparkDur: 0.04, sparkVol: 0.024, sparkDelaySec: 0.72, sparkStepSec: 0.09,
+  },
+  breath: { // Skill 3 — Dragon's Breath (~1.8s): sub rumble → charge → roar → embers/ash tail
+    rumbleFrom: 130, rumbleTo: 52, rumbleDur: 0.35, rumbleVol: 0.09,
+    chargeFrom: 300, chargeTo: 1500, chargeDur: 0.3, chargeVol: 0.07, chargeAttackSec: 0.18, // lowpass whirl
+    roarFrom: 950, roarTo: 240, roarDur: 0.85, roarVol: 0.12, roarDelaySec: 0.28, roarAttackSec: 0.12, // lowpass furnace roar
+    columnFrom: 1800, columnTo: 600, columnQ: 0.8, columnDur: 0.6, columnVol: 0.05, columnDelaySec: 0.35, columnAttackSec: 0.15,
+    emberTicks: 6, emberFreq: 4800, emberDur: 0.045, emberVol: 0.024, emberStartSec: 0.85, emberStepSec: 0.14,
+    ashFrom: 3000, ashTo: 800, ashQ: 0.9, ashDur: 0.8, ashVol: 0.03, ashDelaySec: 0.95, ashAttackSec: 0.2,
+    tailFrom: 112, tailTo: 44, tailDur: 0.7, tailVol: 0.06, tailDelaySec: 1.0,
+  },
+  inferno: { // Ult — Solar Inferno (~2.8s): hum/charge → detonation → roar → firestorm wash → cinders
+    humFrom: 48, humTo: 96, humDur: 0.22, humVol: 0.055,
+    chargeFrom: 260, chargeTo: 1700, chargeDur: 0.25, chargeVol: 0.08, chargeAttackSec: 0.18, // lowpass swell
+    boomSubFrom: 118, boomSubTo: 30, boomSubDur: 0.95, boomSubVol: 0.15, boomDelaySec: 0.1,
+    boomThumpFrom: 1400, boomThumpTo: 120, boomThumpDur: 0.9, boomThumpVol: 0.13, // lowpass, shares boomDelaySec
+    roarFrom: 1000, roarTo: 220, roarDur: 1.35, roarVol: 0.11, roarDelaySec: 0.16, roarAttackSec: 0.15, // lowpass furnace roar
+    sparkTicks: 7, sparkFreq: 5600, sparkDur: 0.04, sparkVol: 0.028, sparkStartSec: 0.25, sparkStepSec: 0.12,
+    washFrom: 1600, washTo: 350, washQ: 0.7, washDur: 1.5, washVol: 0.055, washDelaySec: 1.15, washAttackSec: 0.35,
+    cinderTicks: 6, cinderFreq: 4300, cinderDur: 0.05, cinderVol: 0.02, cinderStartSec: 1.7, cinderStepSec: 0.17,
+  },
+};
+
+/**
+ * ── ZEKO SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered lightning recipes per the Zeko sound-design sheet (start → peak
+ * → tail, seconds; volumes pre-master). Ult detonation stays at cast —
+ * the Tempest Fang Overdrive visual bursts instantly, so the sheet's
+ * silent build-up is compressed to a quick charge swell.
+ */
+export const ZEKO_SFX = {
+  sparkJab: { // basic attack: electric snap jab
+    noiseFrom: 4200, noiseTo: 1800, noiseQ: 1.8, noiseDur: 0.07, noiseVol: 0.05,
+    tickFrom: 3400, tickTo: 2400, tickDur: 0.03, tickVol: 0.016,
+    bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.032,
+  },
+  voltDash: { // Skill 1 — Volt Dash (~0.8s): snap → plasma zip + crackle → ozone fizzle
+    snapFreq: 5200, snapQ: 2.8, snapDur: 0.05, snapVol: 0.07,
+    snapToneFrom: 2400, snapToneTo: 1600, snapToneDur: 0.04, snapToneVol: 0.02,
+    zipFrom: 1200, zipTo: 4200, zipQ: 1.2, zipDur: 0.38, zipVol: 0.085, zipDelaySec: 0.08, zipAttackSec: 0.03,
+    crackleTicks: 5, crackleFreq: 6000, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.12, crackleStepSec: 0.07,
+    fizzleFreq: 5200, fizzleDur: 0.35, fizzleVol: 0.03, fizzleDelaySec: 0.45, fizzleAttackSec: 0.06, // highpass hiss
+  },
+  stormbell: { // Skill 2 — Stormbell Spin (~1.1s): coil whine → thunderbolt crack → static + low rumble
+    coilNoiseFrom: 600, coilNoiseTo: 2200, coilNoiseQ: 2.0, coilNoiseDur: 0.2, coilNoiseVol: 0.05, coilAttackSec: 0.04,
+    coilToneFrom: 220, coilToneTo: 440, coilToneDur: 0.18, coilToneVol: 0.018,
+    crackFrom: 2600, crackTo: 700, crackQ: 1.1, crackDur: 0.3, crackVol: 0.11, crackDelaySec: 0.2,
+    arcFrom: 3400, arcTo: 1200, arcQ: 1.4, arcDur: 0.3, arcVol: 0.07, arcDelaySec: 0.26,
+    rumbleFrom: 300, rumbleTo: 120, rumbleDur: 0.55, rumbleVol: 0.06, rumbleDelaySec: 0.55, rumbleAttackSec: 0.08, // lowpass
+    staticTicks: 5, staticFreq: 5200, staticDur: 0.04, staticVol: 0.024, staticStartSec: 0.55, staticStepSec: 0.11,
+    lowFrom: 95, lowTo: 48, lowDur: 0.5, lowVol: 0.06, lowDelaySec: 0.55,
+  },
+  barrage: { // Skill 3 — Crackling Barrage (~1.6s): tesla ignition → 4 bouncing zap arcs (panning) → hum/sizzle tail
+    igniteFrom: 800, igniteTo: 2800, igniteQ: 1.4, igniteDur: 0.22, igniteVol: 0.06, igniteAttackSec: 0.03,
+    zapTicks: 4, zapFrom: 3600, zapTo: 1400, zapQ: 1.8, zapDur: 0.14, zapVol: 0.085, zapStartSec: 0.25, zapStepSec: 0.17,
+    zapPans: [-0.35, 0.3, -0.2, 0.35],
+    humFreq: 118, humDur: 0.55, humVol: 0.02, humDelaySec: 1.0,
+    sizzleFreq: 6000, sizzleDur: 0.5, sizzleVol: 0.022, sizzleDelaySec: 1.0, sizzleAttackSec: 0.1, // highpass
+    sparkTicks: 3, sparkFreq: 5000, sparkDur: 0.04, sparkVol: 0.02, sparkStartSec: 1.05, sparkStepSec: 0.2,
+  },
+  overdrive: { // Ult — Tempest Fang Overdrive (~2.8s): charge → detonation → rolling thunder → storm wash → ground arcs
+    chargeFrom: 500, chargeTo: 2600, chargeQ: 1.0, chargeDur: 0.22, chargeVol: 0.07, chargeAttackSec: 0.1,
+    windFrom: 700, windTo: 1800, windQ: 0.8, windDur: 0.3, windVol: 0.05, windAttackSec: 0.12,
+    boomSubFrom: 115, boomSubTo: 30, boomSubDur: 1.0, boomSubVol: 0.15, boomDelaySec: 0.18,
+    crackFrom: 3000, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.18,
+    thumpFrom: 1200, thumpTo: 110, thumpDur: 0.95, thumpVol: 0.12, thumpDelaySec: 0.18, // lowpass
+    rollFrom: 420, rollTo: 110, rollDur: 1.1, rollVol: 0.09, rollDelaySec: 0.35, rollAttackSec: 0.2, // lowpass rolling thunder
+    sparkTicks: 6, sparkFreq: 5800, sparkDur: 0.04, sparkVol: 0.026, sparkStartSec: 0.3, sparkStepSec: 0.13,
+    washFrom: 1500, washTo: 320, washQ: 0.7, washDur: 1.3, washVol: 0.045, washDelaySec: 1.45, washAttackSec: 0.4,
+    arcTicks: 5, arcFreq: 4200, arcDur: 0.05, arcVol: 0.02, arcStartSec: 1.6, arcStepSec: 0.2,
+    tailFrom: 72, tailTo: 34, tailDur: 1.0, tailVol: 0.05, tailDelaySec: 1.5,
+    voiceDelaySec: 0.18, // the ult line lands on the detonation
+  },
+};
+
+/**
+ * ── LUMI SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered celestial-light recipes per the Lumi sound-design sheet
+ * (start → peak → tail, seconds; volumes pre-master). Her ult unfolds
+ * over ~1.33s on screen, so the sheet's build-up / hush / eruption shape
+ * survives intact: hush gap at ~0.6s, eruption + voice line at ~0.65s.
+ */
+export const LUMI_SFX = {
+  spiritArrow: { // basic attack: bowstring twang + whistling zip + sparkle head
+    twangFrom: 420, twangTo: 215, twangDur: 0.09, twangVol: 0.03,
+    zipFrom: 2600, zipTo: 5200, zipQ: 2.2, zipDur: 0.12, zipVol: 0.022, zipDelaySec: 0.015, zipAttackSec: 0.02,
+    sparkFrom: 1568, sparkTo: 2093, sparkDur: 0.1, sparkVol: 0.012, sparkDelaySec: 0.03,
+  },
+  bloomBarrage: { // Skill 1 — Spirit Bloom Barrage (~0.9s): harp draw → arrow zips → bloom detonation
+    drawNotes: [659, 784, 988, 1318], drawDur: 0.18, drawVol: 0.016, drawStepSec: 0.04,
+    zipTicks: 3, zipFrom: 2400, zipTo: 4600, zipQ: 2.0, zipDur: 0.16, zipVol: 0.05, zipStartSec: 0.1, zipStepSec: 0.11, zipPans: [-0.3, 0, 0.3],
+    trailFreq: 5200, trailDur: 0.3, trailVol: 0.018, trailDelaySec: 0.15, trailAttackSec: 0.08, // highpass sparkle trail
+    bloomNotes: [1046, 1318, 1568, 2093], bloomDur: 0.3, bloomVol: 0.016, bloomDelaySec: 0.38, bloomStepSec: 0.03,
+    bloomThumpFrom: 180, bloomThumpTo: 70, bloomThumpDur: 0.25, bloomThumpVol: 0.04, bloomThumpDelaySec: 0.38,
+    bloomNoiseFrom: 500, bloomNoiseTo: 180, bloomNoiseDur: 0.25, bloomNoiseVol: 0.04, bloomNoiseDelaySec: 0.38, // lowpass
+  },
+  lattice: { // Skill 2 — Spirit Lattice (~1.3s): thread-weave gliss → shimmer ticks → bind chime → shatter sparkles
+    weaveNotes: [523, 659, 784, 988, 1175, 1568], weaveDur: 0.25, weaveVol: 0.018, weaveStepSec: 0.05,
+    shimmerTicks: 6, shimmerFreq: 4600, shimmerDur: 0.05, shimmerVol: 0.016, shimmerStartSec: 0.1, shimmerStepSec: 0.09, shimmerPans: [-0.4, 0.4, -0.3, 0.3, -0.2, 0.2],
+    bindNotes: [1175, 1568], bindDur: 0.3, bindVol: 0.02, bindDelaySec: 0.45,
+    shatterTicks: 4, shatterFreq: 5400, shatterDur: 0.06, shatterVol: 0.02, shatterStartSec: 0.75, shatterStepSec: 0.06,
+    shatterNotes: [1760, 2093], shatterNoteDur: 0.25, shatterNoteVol: 0.014, shatterNoteDelaySec: 0.75,
+    tailFrom: 1800, tailTo: 900, tailQ: 0.9, tailDur: 0.5, tailVol: 0.016, tailDelaySec: 0.8, tailAttackSec: 0.15,
+  },
+  faerieWard: { // Skill 3 — Faerie Ward (~1.8s): choir-pad swell + bell → harmonic bloom → flutter chimes → aura tail
+    padFrom: 400, padTo: 900, padDur: 0.7, padVol: 0.05, padAttackSec: 0.3, // lowpass pad swell
+    bellFrom: 1175, bellTo: 1760, bellDur: 0.8, bellVol: 0.02, bellDelaySec: 0.05,
+    bell2From: 1760, bell2Dur: 0.6, bell2Vol: 0.012, bell2DelaySec: 0.12,
+    chordNotes: [523, 659, 784], chordDur: 1.1, chordVol: 0.02, chordDelaySec: 0.25, chordStepSec: 0.04,
+    flutterTicks: 3, flutterNotes: [2093, 2349, 2637], flutterDur: 0.18, flutterVol: 0.01, flutterStartSec: 0.5, flutterStepSec: 0.18,
+    warmFrom: 196, warmTo: 147, warmDur: 1.2, warmVol: 0.02, warmDelaySec: 0.2,
+    auraFreq: 5000, auraDur: 0.9, auraVol: 0.012, auraDelaySec: 0.9, auraAttackSec: 0.3, // highpass aura tail
+  },
+  soulWeaver: { // Ult — Celestial Soul Weaver (~2.9s): rise → hush ~0.6s → eruption 0.65s → stardust wash
+    riseFrom: 600, riseTo: 2200, riseQ: 0.9, riseDur: 0.55, riseVol: 0.06, riseAttackSec: 0.2,
+    haloNotes: [392, 587, 784], haloDur: 0.5, haloVol: 0.016, haloStepSec: 0.08, haloRise: 1.5,
+    roarFrom: 1200, roarTo: 3000, roarQ: 0.8, roarDur: 1.0, roarVol: 0.1, roarDelaySec: 0.65, roarAttackSec: 0.03,
+    lanceTicks: 5, lanceFrom: 3000, lanceTo: 5200, lanceQ: 2.0, lanceDur: 0.12, lanceVol: 0.04, lanceStartSec: 0.7, lanceStepSec: 0.12, lancePans: [-0.5, -0.25, 0, 0.25, 0.5],
+    chimeNotes: [1046, 1318, 1568, 2093], chimeDur: 0.9, chimeVol: 0.02, chimeDelaySec: 0.65, chimeStepSec: 0.05,
+    overtoneNotes: [523, 659, 784], overtoneDur: 1.2, overtoneVol: 0.016, overtoneDelaySec: 0.7,
+    boomSubFrom: 110, boomSubTo: 32, boomSubDur: 0.8, boomSubVol: 0.12, boomSubDelaySec: 0.78,
+    boomNoiseFrom: 900, boomNoiseTo: 120, boomNoiseDur: 0.7, boomNoiseVol: 0.1, boomNoiseDelaySec: 0.78, // lowpass sunburst thump
+    washFreq: 4500, washDur: 1.2, washVol: 0.03, washDelaySec: 1.7, washAttackSec: 0.4, // highpass stardust wash
+    sparkleTicks: 5, sparkleFreq: 5600, sparkleDur: 0.06, sparkleVol: 0.018, sparkleStartSec: 1.8, sparkleStepSec: 0.2,
+    voiceDelaySec: 0.62, // the ult line lands on the eruption
+  },
+};
+
+/**
+ * ── THEO SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered earth recipes per the Theo sound-design sheet (start → peak →
+ * tail, seconds; volumes pre-master). Pebble's stone-chitter is voiced by
+ * short pitched tick layers. His ult visual runs ~1.07s with the quake
+ * frame at ~0.5s, so the sheet's rise/hush/eruption shape is compressed
+ * to land the detonation + voice line on the quake frame.
+ */
+export const THEO_SFX = {
+  stoneFist: { // basic attack: heavy spirit-fist palm thud + tick
+    bodyFrom: 175, bodyTo: 62, bodyDur: 0.1, bodyVol: 0.05,
+    noiseFrom: 980, noiseTo: 420, noiseQ: 1.2, noiseDur: 0.06, noiseVol: 0.03,
+    tickFrom: 2400, tickTo: 1600, tickDur: 0.03, tickVol: 0.014, tickDelaySec: 0.01,
+  },
+  fistBarrage: { // Skill 1 — Spirit Fist Barrage (~1.0s): Pebble chirp → flurry thuds → finisher slam → pebble rattle
+    chirpTicks: 3, chirpFreq: 2600, chirpDur: 0.05, chirpVol: 0.03, chirpStartSec: 0.02, chirpStepSec: 0.06, // pitched stone chitter
+    dragFrom: 500, dragTo: 1400, dragDur: 0.2, dragVol: 0.045, dragDelaySec: 0.02, dragAttackSec: 0.04, // lowpass rock-drag whoosh
+    punchTicks: 4, punchFrom: 200, punchTo: 70, punchDur: 0.09, punchVol: 0.05,
+    punchNoiseFrom: 1100, punchNoiseDur: 0.05, punchNoiseVol: 0.03, punchStartSec: 0.08, punchStepSec: 0.08,
+    finisherSubFrom: 120, finisherSubTo: 36, finisherSubDur: 0.4, finisherSubVol: 0.11, finisherDelaySec: 0.42,
+    crackFrom: 2400, crackTo: 700, crackQ: 1.2, crackDur: 0.16, crackVol: 0.07, crackDelaySec: 0.42,
+    rattleTicks: 5, rattleFreq: 2000, rattleDur: 0.04, rattleVol: 0.022, rattleStartSec: 0.55, rattleStepSec: 0.09,
+    dustFrom: 700, dustTo: 240, dustDur: 0.4, dustVol: 0.028, dustDelaySec: 0.5, dustAttackSec: 0.08, // lowpass settling dust
+  },
+  seismicCounter: { // Skill 2 — Seismic Counter (~1.4s): tectonic groan → slab-lock clacks → seismic hum → mineral tail
+    groanFrom: 160, groanTo: 90, groanDur: 0.5, groanVol: 0.06, groanAttackSec: 0.12, // lowpass sub-bass groan
+    groanToneFrom: 82, groanToneTo: 49, groanToneDur: 0.45, groanToneVol: 0.06,
+    slabTicks: 3, slabFrom: 1500, slabTo: 700, slabQ: 1.4, slabDur: 0.12, slabVol: 0.07, slabStartSec: 0.15, slabStepSec: 0.14,
+    slabThudFrom: 150, slabThudTo: 60, slabThudDur: 0.18, slabThudVol: 0.06, slabThudStartSec: 0.15, slabThudStepSec: 0.14,
+    humFreq: 55, humDur: 0.7, humVol: 0.035, humDelaySec: 0.3,
+    grindFrom: 800, grindTo: 300, grindDur: 0.4, grindVol: 0.03, grindDelaySec: 0.35, grindAttackSec: 0.1, // lowpass stone grinding
+    tailFrom: 1100, tailTo: 500, tailQ: 1.6, tailDur: 0.5, tailVol: 0.02, tailDelaySec: 0.85, tailAttackSec: 0.15, // mineral resonance
+  },
+  earthAegis: { // Skill 3 — Earth-Spirit Aegis (~1.6s): groan → rising slab locks → warm hum chord → dome shimmer tail
+    groanFrom: 180, groanTo: 110, groanDur: 0.45, groanVol: 0.05, groanAttackSec: 0.1, // lowpass
+    slabTicks: 4, slabFrom: 1200, slabTo: 2000, slabQ: 1.3, slabDur: 0.14, slabVol: 0.065, slabStartSec: 0.12, slabStepSec: 0.13,
+    slabThudFrom: 140, slabThudTo: 55, slabThudDur: 0.2, slabThudVol: 0.055, slabThudStartSec: 0.12, slabThudStepSec: 0.13,
+    chordNotes: [196, 294, 392], chordDur: 1.0, chordVol: 0.024, chordDelaySec: 0.35, chordStepSec: 0.05,
+    humFreq: 98, humDur: 0.9, humVol: 0.03, humDelaySec: 0.3,
+    shimmerTicks: 4, shimmerFreq: 3200, shimmerDur: 0.05, shimmerVol: 0.016, shimmerStartSec: 0.55, shimmerStepSec: 0.16,
+    tailFrom: 900, tailTo: 400, tailQ: 1.2, tailDur: 0.6, tailVol: 0.018, tailDelaySec: 1.0, tailAttackSec: 0.2, // mineral resonance tail
+  },
+  golemAwakening: { // Ult — Colossal Golem Awakening (~2.6s): rumble rise → hush ~0.45s → eruption at quake frame 0.5s → landslide/canyon tail
+    riseFrom: 120, riseTo: 300, riseDur: 0.45, riseVol: 0.08, riseAttackSec: 0.15, // lowpass subterranean rumble
+    riseToneFrom: 65, riseToneTo: 98, riseToneDur: 0.45, riseToneVol: 0.07,
+    chirpTicks: 4, chirpFreq: 2800, chirpDur: 0.05, chirpVol: 0.028, chirpStartSec: 0.18, chirpStepSec: 0.07, // Pebble echo-chirp
+    grindFrom: 600, grindTo: 1600, grindQ: 0.9, grindDur: 0.4, grindVol: 0.05, grindAttackSec: 0.12, // stone-grinding crescendo
+    boomSubFrom: 105, boomSubTo: 28, boomSubDur: 1.0, boomSubVol: 0.15, boomSubDelaySec: 0.5,
+    crackFrom: 2000, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.5,
+    thumpFrom: 1100, thumpTo: 100, thumpDur: 0.9, thumpVol: 0.12, thumpDelaySec: 0.5, // lowpass bass shockwave
+    slideFrom: 900, slideTo: 250, slideQ: 0.8, slideDur: 0.8, slideVol: 0.07, slideDelaySec: 0.6, slideAttackSec: 0.15, // landslide
+    boulderTicks: 5, boulderFrom: 300, boulderTo: 120, boulderDur: 0.12, boulderVol: 0.05, boulderStartSec: 0.85, boulderStepSec: 0.16, boulderPans: [-0.45, 0.4, -0.25, 0.3, 0],
+    canyonFrom: 500, canyonTo: 140, canyonDur: 0.9, canyonVol: 0.05, canyonDelaySec: 1.3, canyonAttackSec: 0.25, // lowpass echoing canyon rumble
+    gravelTicks: 6, gravelFreq: 1800, gravelDur: 0.04, gravelVol: 0.02, gravelStartSec: 1.5, gravelStepSec: 0.12,
+    tailFrom: 60, tailTo: 30, tailDur: 0.8, tailVol: 0.05, tailDelaySec: 1.6,
+    voiceDelaySec: 0.48, // the ult line lands on the eruption (quake frame ~0.5s)
+  },
+};
+
+/**
+ * ── VEXA SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered shadow recipes per the Vexa sound-design sheet (start → peak →
+ * tail, seconds; volumes pre-master). Grim's presence is voiced by short
+ * shadow-chitter/shriek tick layers. Her ult detonates screen-wide at
+ * cast, so the sheet's build-up compresses to a quick swell with the
+ * detonation (and voice line) at ~0.15s.
+ */
+export const VEXA_SFX = {
+  hexDart: { // basic attack: dark-glass hex dart (ping + tick + body)
+    pingFrom: 880, pingTo: 520, pingDur: 0.08, pingVol: 0.02,
+    tickFreq: 3600, tickDur: 0.04, tickVol: 0.016, tickDelaySec: 0.01,
+    bodyFrom: 240, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.028,
+  },
+  shadowBlink: { // Skill 1 — Shadow Blink (~0.9s): whisper whoosh + crackle → warp snap → decoy chime → smoky hiss
+    whooshFrom: 900, whooshTo: 2400, whooshQ: 1.1, whooshDur: 0.18, whooshVol: 0.05, whooshAttackSec: 0.05,
+    crackleTicks: 4, crackleFreq: 4800, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.02, crackleStepSec: 0.04, // highpass
+    chitterTicks: 2, chitterFreq: 3000, chitterDur: 0.05, chitterVol: 0.02, chitterStartSec: 0.05, chitterStepSec: 0.07, // Grim chitter
+    warpFrom: 720, warpTo: 160, warpDur: 0.22, warpVol: 0.04, warpDelaySec: 0.12,
+    snapFrom: 1400, snapTo: 4200, snapQ: 1.6, snapDur: 0.14, snapVol: 0.055, snapDelaySec: 0.12,
+    chimeNotes: [1568, 2093], chimeDur: 0.25, chimeVol: 0.016, chimeDelaySec: 0.2, chimeStepSec: 0.04,
+    hissFreq: 5000, hissDur: 0.5, hissVol: 0.02, hissDelaySec: 0.45, hissAttackSec: 0.12, // highpass smoky tail
+  },
+  crescentSweep: { // Skill 2 — Crescent Sweep (~1.3s): void groan → crescent slash → claw snare ticks → hex chime → whisper tail
+    groanFrom: 200, groanTo: 90, groanDur: 0.5, groanVol: 0.06, groanAttackSec: 0.1, // lowpass
+    groanToneFrom: 98, groanToneTo: 55, groanToneDur: 0.45, groanToneVol: 0.05,
+    slashFrom: 2600, slashTo: 700, slashQ: 1.3, slashDur: 0.3, slashVol: 0.09, slashDelaySec: 0.1,
+    clawTicks: 5, clawFrom: 1800, clawTo: 900, clawQ: 1.8, clawDur: 0.07, clawVol: 0.04, clawStartSec: 0.25, clawStepSec: 0.1, clawPans: [-0.35, 0.3, -0.25, 0.25, 0],
+    lockFrom: 180, lockTo: 70, lockDur: 0.3, lockVol: 0.06, lockDelaySec: 0.45,
+    lockNoiseFrom: 600, lockNoiseTo: 200, lockNoiseDur: 0.25, lockNoiseVol: 0.05, lockNoiseDelaySec: 0.45, // lowpass
+    hexChime: 1318, hexChimeDur: 0.3, hexChimeVol: 0.018, hexChimeDelaySec: 0.5,
+    whisperFrom: 1600, whisperTo: 800, whisperQ: 0.9, whisperDur: 0.6, whisperVol: 0.02, whisperDelaySec: 0.7, whisperAttackSec: 0.2, whisperPan: 0.2,
+  },
+  hallOfMirrors: { // Skill 3 — Hall of Mirrors (~1.6s): suction swell → splitting mirror chimes (panning) → decoy lock → shimmer tail
+    swellFrom: 500, swellTo: 2600, swellQ: 1.2, swellDur: 0.3, swellVol: 0.05, swellAttackSec: 0.18,
+    splitNotes: [1108, 1396, 1661, 2093], splitDur: 0.3, splitVol: 0.018, splitDelaySec: 0.15, splitStepSec: 0.06, splitPans: [-0.4, -0.15, 0.15, 0.4],
+    humFreq: 110, humDur: 0.8, humVol: 0.02, humDelaySec: 0.25,
+    echoTicks: 4, echoFreq: 5200, echoDur: 0.05, echoVol: 0.016, echoStartSec: 0.4, echoStepSec: 0.12, echoPans: [-0.3, 0.3, -0.2, 0.2], // highpass mirror echoes
+    lockFrom: 880, lockDur: 0.25, lockVol: 0.02, lockDelaySec: 0.55,
+    lock2From: 1320, lock2Dur: 0.3, lock2Vol: 0.014, lock2DelaySec: 0.6,
+    shimmerFreq: 4800, shimmerDur: 0.6, shimmerVol: 0.016, shimmerDelaySec: 0.9, shimmerAttackSec: 0.25, // highpass tail
+  },
+  phantomEclipse: { // Ult — Phantom Eclipse (~2.8s): Grim shriek → gravity swell → void detonation + bell → drone/whisper tail
+    shriekTicks: 3, shriekFrom: 3200, shriekTo: 1800, shriekQ: 2.4, shriekDur: 0.12, shriekVol: 0.035, shriekStartSec: 0.0, shriekStepSec: 0.07, // Grim echo-shriek chirps
+    swellFrom: 400, swellTo: 1800, swellQ: 1.0, swellDur: 0.18, swellVol: 0.07, swellAttackSec: 0.08,
+    boomSubFrom: 100, boomSubTo: 26, boomSubDur: 1.1, boomSubVol: 0.15, boomDelaySec: 0.15,
+    crackFrom: 2600, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.15,
+    bellNotes: [196, 294, 392], bellDur: 1.6, bellVol: 0.03, bellDelaySec: 0.15, bellStepSec: 0.02, // dark cathedral toll
+    roarFrom: 800, roarTo: 2400, roarQ: 0.9, roarDur: 0.9, roarVol: 0.08, roarDelaySec: 0.15, roarAttackSec: 0.05,
+    droneFreq: 55, droneDur: 1.4, droneVol: 0.05, droneDelaySec: 1.2,
+    washFrom: 1200, washTo: 400, washQ: 0.8, washDur: 1.2, washVol: 0.03, washDelaySec: 1.4, washAttackSec: 0.4,
+    whisperTicks: 5, whisperFreq: 5000, whisperDur: 0.06, whisperVol: 0.018, whisperStartSec: 1.6, whisperStepSec: 0.22, whisperPans: [-0.35, 0.3, -0.2, 0.25, 0], // highpass ghost whispers
+    voiceDelaySec: 0.15, // the ult line lands on the detonation
+  },
+};
+
+/**
+ * ── HANA SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered lunar-sakura recipes per Hana's sound-design sheet, locked to
+ * her code hit frames (start → peak → tail, seconds; volumes
+ * pre-master): snare snap at 0.14s, ribbon slice at 0.12s, blink burst
+ * at 0.08s; the ult's cyclone peak sits inside its 0.2–1.05s active
+ * window with the voice line landing at 0.2s.
+ */
+export const HANA_SFX = {
+  petalBolt: { // basic attack: wooden staff flick + bead clink + petal zing + sparkle
+    flickFrom: 180, flickTo: 90, flickDur: 0.08, flickVol: 0.045,
+    flickNoiseFreq: 900, flickNoiseDur: 0.06, flickNoiseVol: 0.035,
+    clinkNotes: [3200, 3800], clinkDur: 0.05, clinkVol: 0.012, clinkStepSec: 0.02,
+    zingFrom: 3000, zingTo: 5200, zingQ: 2.0, zingDur: 0.14, zingVol: 0.035, zingAttackSec: 0.02,
+    sparkFrom: 1568, sparkTo: 2093, sparkDur: 0.12, sparkVol: 0.014, sparkDelaySec: 0.03,
+  },
+  blossomSnare: { // Skill 1 — Blossom Snare (~1.05s): staff tap 0.0s → bloom chime → snare snap at hit 0.14s → harp chord → tether fade
+    tapFrom: 180, tapTo: 90, tapDur: 0.08, tapVol: 0.06,
+    tapNoiseFreq: 700, tapNoiseDur: 0.06, tapNoiseVol: 0.05,
+    bloomNotes: [1318, 1760], bloomDur: 0.3, bloomVol: 0.016, bloomDelaySec: 0.02, bloomStepSec: 0.04,
+    snapFrom: 2400, snapTo: 900, snapQ: 1.4, snapDur: 0.18, snapVol: 0.08, snapDelaySec: 0.14, // hit frame
+    snapToneFrom: 520, snapToneTo: 260, snapToneDur: 0.15, snapToneVol: 0.04, snapToneDelaySec: 0.14,
+    wrapTicks: 4, wrapFrom: 3200, wrapTo: 1800, wrapQ: 1.8, wrapDur: 0.07, wrapVol: 0.03, wrapStartSec: 0.18, wrapStepSec: 0.09, wrapPans: [-0.3, 0.3, -0.2, 0.2],
+    chordNotes: [523, 659, 784], chordDur: 0.5, chordVol: 0.02, chordDelaySec: 0.2, chordStepSec: 0.03,
+    tetherFreq: 196, tetherDur: 0.7, tetherVol: 0.018, tetherDelaySec: 0.3,
+    fadeFreq: 4800, fadeDur: 0.5, fadeVol: 0.016, fadeDelaySec: 0.6, fadeAttackSec: 0.15, // highpass arcane tether fade
+  },
+  starfallRibbon: { // Skill 2 — Starfall Ribbon (~1.15s): moon shimmer → ribbon slice at hit 0.12s → cascading star bells → stardust + bead tinkle
+    shimNotes: [2093, 2637], shimDur: 0.25, shimVol: 0.014, shimStepSec: 0.03,
+    swishFrom: 1800, swishTo: 3400, swishQ: 1.2, swishDur: 0.18, swishVol: 0.05, swishAttackSec: 0.03,
+    sliceFrom: 3200, sliceTo: 1200, sliceQ: 1.3, sliceDur: 0.25, sliceVol: 0.09, sliceDelaySec: 0.12, // hit frame
+    sliceToneFrom: 880, sliceToneTo: 440, sliceToneDur: 0.2, sliceToneVol: 0.03, sliceToneDelaySec: 0.12,
+    bellNotes: [2637, 3136, 3520, 4186, 4699], bellDur: 0.12, bellVol: 0.012, bellStartSec: 0.14, bellStepSec: 0.08, bellPans: [-0.3, 0.3, -0.2, 0.2, 0],
+    dustFreq: 5600, dustDur: 0.6, dustVol: 0.018, dustDelaySec: 0.5, dustAttackSec: 0.15, // highpass stardust trail
+    tinkleTicks: 3, tinkleFreq: 4200, tinkleDur: 0.05, tinkleVol: 0.014, tinkleStartSec: 0.55, tinkleStepSec: 0.15, // highpass bead tinkle
+  },
+  dreamstepBloom: { // Skill 3 — Dreamstep Bloom (~0.85s): instant chime blink → petal burst at hit 0.08s → lunar ping → echo tail
+    blinkFrom: 2637, blinkDur: 0.18, blinkVol: 0.02,
+    blinkNoiseFreq: 6000, blinkNoiseDur: 0.08, blinkNoiseVol: 0.03, // highpass instant transient
+    flutterFrom: 1200, flutterTo: 2400, flutterQ: 1.2, flutterDur: 0.12, flutterVol: 0.03, flutterAttackSec: 0.02,
+    burstFrom: 2600, burstTo: 1400, burstQ: 1.3, burstDur: 0.2, burstVol: 0.06, burstDelaySec: 0.08, // hit frame
+    pingFrom: 3136, pingTo: 3520, pingDur: 0.3, pingVol: 0.02, pingDelaySec: 0.08,
+    petalTicks: 4, petalFreq: 3600, petalDur: 0.05, petalVol: 0.02, petalStartSec: 0.12, petalStepSec: 0.07, petalPans: [-0.35, 0.35, -0.2, 0.2],
+    echoFrom: 1800, echoTo: 900, echoQ: 0.9, echoDur: 0.45, echoVol: 0.016, echoDelaySec: 0.4, echoAttackSec: 0.15, echoPan: 0.15,
+  },
+  thousandPetal: { // Ult — Thousand-Petal Eclipse (~2.0s): lunar bell → lotus swell → cyclone peak inside 0.2–1.05s active window → night-breeze tail
+    bellFrom: 784, bellDur: 0.9, bellVol: 0.025,
+    bell2From: 1175, bell2Dur: 0.8, bell2Vol: 0.016, bell2DelaySec: 0.02,
+    swellFrom: 700, swellTo: 2000, swellQ: 1.0, swellDur: 0.25, swellVol: 0.05, swellAttackSec: 0.08,
+    roarFrom: 1000, roarTo: 2800, roarQ: 0.8, roarDur: 0.85, roarVol: 0.09, roarDelaySec: 0.2, roarAttackSec: 0.03,
+    subFrom: 98, subTo: 49, subDur: 0.8, subVol: 0.07, subDelaySec: 0.2,
+    arpNotes: [659, 784, 988, 1175, 1318, 1568], arpDur: 0.35, arpVol: 0.016, arpDelaySec: 0.25, arpStepSec: 0.05,
+    healNotes: [1318, 1760], healDur: 0.6, healVol: 0.018, healDelaySec: 0.35, healStepSec: 0.08,
+    stormTicks: 6, stormFrom: 3400, stormTo: 1800, stormQ: 1.5, stormDur: 0.09, stormVol: 0.03, stormStartSec: 0.3, stormStepSec: 0.11, stormPans: [-0.4, 0.4, -0.3, 0.3, -0.15, 0.15],
+    breezeFrom: 1500, breezeTo: 700, breezeQ: 0.8, breezeDur: 0.9, breezeVol: 0.03, breezeDelaySec: 1.1, breezeAttackSec: 0.3,
+    templeNotes: [2093, 2637, 3136, 2637], templeDur: 0.25, templeVol: 0.014, templeStartSec: 1.25, templeStepSec: 0.18,
+    driftTicks: 4, driftFreq: 5200, driftDur: 0.06, driftVol: 0.016, driftStartSec: 1.3, driftStepSec: 0.14, // highpass drifting petals
+    voiceDelaySec: 0.2, // the ult line lands as the cyclone peaks (active window opens)
+  },
+};
+
+export type VoiceLineId =
+  | 'select' | 'battleStart' | 'idle'
+  | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
+  | 'blazingLunge' | 'flameWheel' | 'dragonsBreath' | 'solarInferno'
+  | 'voltDash' | 'stormbellSpin' | 'cracklingBarrage' | 'tempestFangOverdrive'
+  | 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard' | 'celestialSoulWeaver'
+  | 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis' | 'golemAwakening'
+  | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
+  | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
+  | 'hurt' | 'death' | 'lowHp' | 'victory';
+
+/** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
+
+export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
+  yuki: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    frostCrescent: ['crescent-1.mp3', 'crescent-2.mp3'],
+    glacialSpire: ['spire-1.mp3', 'spire-2.mp3'],
+    blizzardTempest: ['tempest-1.mp3', 'tempest-2.mp3'],
+    glacialNova: ['nova-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+  },
+  ren: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    blazingLunge: ['blazing-lunge-1.mp3', 'blazing-lunge-2.mp3'],
+    flameWheel: ['flame-wheel-1.mp3', 'flame-wheel-2.mp3'],
+    dragonsBreath: ['dragons-breath-1.mp3', 'dragons-breath-2.mp3'],
+    solarInferno: ['solar-inferno-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+  zeko: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    voltDash: ['volt-dash-1.mp3', 'volt-dash-2.mp3'],
+    stormbellSpin: ['stormbell-spin-1.mp3', 'stormbell-spin-2.mp3'],
+    cracklingBarrage: ['crackling-barrage-1.mp3', 'crackling-barrage-2.mp3'],
+    tempestFangOverdrive: ['tempest-fang-overdrive-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+  lumi: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    spiritBloomBarrage: ['spirit-bloom-barrage-1.mp3', 'spirit-bloom-barrage-2.mp3'],
+    spiritLattice: ['spirit-lattice-1.mp3', 'spirit-lattice-2.mp3'],
+    faerieWard: ['faerie-ward-1.mp3', 'faerie-ward-2.mp3'],
+    celestialSoulWeaver: ['celestial-soul-weaver-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+  theo: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    spiritFistBarrage: ['spirit-fist-barrage-1.mp3', 'spirit-fist-barrage-2.mp3'],
+    seismicCounter: ['seismic-counter-1.mp3', 'seismic-counter-2.mp3'],
+    earthAegis: ['earth-spirit-aegis-1.mp3', 'earth-spirit-aegis-2.mp3'],
+    golemAwakening: ['colossal-golem-awakening-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+  vexa: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    shadowBlink: ['shadow-blink-1.mp3', 'shadow-blink-2.mp3'],
+    crescentSweep: ['crescent-sweep-1.mp3', 'crescent-sweep-2.mp3'],
+    hallOfMirrors: ['hall-of-mirrors-1.mp3', 'hall-of-mirrors-2.mp3'],
+    phantomEclipse: ['phantom-eclipse-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+  hana: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    blossomSnare: ['blossom-snare-1.mp3', 'blossom-snare-2.mp3'],
+    starfallRibbon: ['starfall-ribbon-1.mp3', 'starfall-ribbon-2.mp3'],
+    dreamstepBloom: ['dreamstep-bloom-1.mp3', 'dreamstep-bloom-2.mp3'],
+    thousandPetalEclipse: ['thousand-petal-eclipse-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
+};
+
+/** Back-compat alias for Yuki's set. */
+export const YUKI_VOICE_FILES = HERO_VOICE_FILES.yuki;
+
+/** Skill cast → voice line, per hero (heroes without a set stay silent). */
+export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId, VoiceLineId>>>> = {
+  yuki: {
+    frostCrescent: 'frostCrescent',
+    glacialSpire: 'glacialSpire',
+    blizzardTempest: 'blizzardTempest',
+  },
+  ren: {
+    blazingLunge: 'blazingLunge',
+    flameWheel: 'flameWheel',
+    dragonsBreath: 'dragonsBreath',
+  },
+  zeko: {
+    voltDash: 'voltDash',
+    stormbellSpin: 'stormbellSpin',
+    cracklingBarrage: 'cracklingBarrage',
+  },
+  lumi: {
+    spiritBloomBarrage: 'spiritBloomBarrage',
+    spiritLattice: 'spiritLattice',
+    faerieWard: 'faerieWard',
+  },
+  theo: {
+    spiritFistBarrage: 'spiritFistBarrage',
+    seismicCounter: 'seismicCounter',
+    earthAegis: 'earthAegis',
+  },
+  vexa: {
+    shadowBlink: 'shadowBlink',
+    crescentSweep: 'crescentSweep',
+    hallOfMirrors: 'hallOfMirrors',
+  },
+  hana: {
+    blossomSnare: 'blossomSnare',
+    starfallRibbon: 'starfallRibbon',
+    dreamstepBloom: 'dreamstepBloom',
+  },
+};
+
+/** Back-compat alias. */
+export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
+
+/** Global loudness multiplier for hero skill/ult SFX (all heroes; basics, UI and voice lines unaffected). */
+export const SKILL_SFX_GAIN = 1.6;
+
 export class AudioManager {
   private context: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private settings: AudioSettings;
   private lastClickAt = 0;
   private lastHoverAt = 0;
+  private voiceCache = new Map<string, HTMLAudioElement>();
+  private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode }>();
+  private reverbBuffer: AudioBuffer | null = null;
+  private lastVoiceAt = 0;
+  private lastHurtVoiceAt = 0;
+  private lastIdleVoiceAt = 0;
+  private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
+  private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
@@ -39,10 +612,12 @@ export class AudioManager {
 
   setMuted(muted: boolean): void {
     this.settings = { ...this.settings, muted };
+    if (muted) this.stopYukiStorm();
   }
 
   applySettings(settings: AudioSettings): void {
     this.settings = { ...settings };
+    if (settings.muted) this.stopYukiStorm();
   }
 
   /**
@@ -111,6 +686,7 @@ export class AudioManager {
     endFrequency?: number,
     delay = 0,
     isUiClick = false,
+    pan = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -120,7 +696,7 @@ export class AudioManager {
       const now = ctx.currentTime + delay;
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
-      const scaledVol = Math.max(0.0002, volume * scale);
+      const scaledVol = Math.max(0.0002, volume * scale * (isUiClick ? 1 : this.skillBoost));
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(Math.max(24, frequency), now);
       if (endFrequency !== undefined) {
@@ -130,7 +706,14 @@ export class AudioManager {
       gain.gain.linearRampToValueAtTime(scaledVol, now + Math.min(0.006, duration * 0.25));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       oscillator.connect(gain);
-      gain.connect(ctx.destination);
+      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       oscillator.start(now);
       oscillator.stop(now + duration + 0.025);
     } catch {
@@ -146,6 +729,9 @@ export class AudioManager {
     delay = 0,
     endFreq?: number,
     isUiClick = false,
+    filterType: BiquadFilterType = 'bandpass',
+    attackSec = 0,
+    pan = 0,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -156,18 +742,33 @@ export class AudioManager {
       const source = ctx.createBufferSource();
       source.buffer = this.getNoiseBuffer(ctx);
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
+      filter.type = filterType;
       filter.frequency.setValueAtTime(Math.max(80, centerFreq), now);
       if (endFreq !== undefined) {
         filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
       }
       filter.Q.setValueAtTime(q, now);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(Math.max(0.0002, volume * scale), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      const peak = Math.max(0.0002, volume * scale * (isUiClick ? 1 : this.skillBoost));
+      if (attackSec > 0) {
+        // Swell envelope (Nova riser, echo rushes): fade in, then decay out.
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + Math.min(attackSec, duration * 0.9));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      } else {
+        gain.gain.setValueAtTime(peak, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      }
       source.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       source.start(now);
       source.stop(now + duration + 0.02);
     } catch {
@@ -248,7 +849,7 @@ export class AudioManager {
       return;
     }
     if (slot === 'ult') {
-      this.playUltimate(characterId);
+      this.playUltimate(characterId, false);
       return;
     }
     const idx = slot === 'skill1' ? 0 : slot === 'skill2' ? 1 : 2;
@@ -257,243 +858,802 @@ export class AudioManager {
   }
 
   /** Signature basic attack sound per hunter. */
-  playBasic(characterId: CharacterId): void {
+  playBasic(characterId: CharacterId, comboStep = 1): void {
     const j = this.jitter(0.06);
     switch (characterId) {
-      case 'yuki':
-        this.noiseBurst(0.08, 3600 * j, 1.8, 0.022, 0, 1400 * j);
-        this.tone(1180 * j, 0.09, 'sine', 0.018, 1760 * j);
-        this.tone(320 * j, 0.08, 'triangle', 0.024, 580 * j);
+      case 'yuki': {
+        // Katana slash v2: airy noise whoosh + short steel tick + pitch-dropping
+        // body (no rising sine ping — that read cartoonish). Pitch climbs per combo step.
+        const t = YUKI_SFX.slash;
+        const step = Math.max(1, Math.min(t.comboSteps, comboStep));
+        const pitch = Math.pow(t.comboPitchStep, step - 1) * j;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * pitch, t.noiseQ, t.noiseVol, 0, t.noiseTo * pitch);
+        this.tone(t.tickFrom * pitch, t.tickDur, 'sine', t.tickVol, t.tickTo * pitch);
+        this.tone(t.bodyFrom * pitch, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * pitch);
         break;
-      case 'ren':
-        this.noiseBurst(0.1, 1650 * j, 1.2, 0.028, 0, 620 * j);
-        this.tone(240 * j, 0.1, 'sawtooth', 0.028, 490 * j);
-        this.tone(140 * j, 0.07, 'square', 0.015, 78 * j);
+      }
+      case 'ren': {
+        // Ember Slash: noise whoosh + steel tick + dropping body (no cartoon tones).
+        const t = REN_SFX.emberSlash;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
-      case 'zeko':
-        this.noiseBurst(0.065, 4100 * j, 2.0, 0.024, 0, 2200 * j);
-        this.tone(720 * j, 0.06, 'square', 0.016, 1520 * j);
-        this.tone(380 * j, 0.05, 'triangle', 0.02, 820 * j, 0.02);
+      }
+      case 'zeko': {
+        // Spark jab: electric snap noise + tick + dropping body.
+        const t = ZEKO_SFX.sparkJab;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
-      case 'lumi':
-        // Bowstring twang + whistling feathered spirit arrow
-        this.tone(420 * j, 0.1, 'triangle', 0.028, 220 * j);
-        this.noiseBurst(0.11, 3200 * j, 2.4, 0.016, 0.015, 5200 * j);
-        this.tone(1046 * j, 0.12, 'sine', 0.016, 1396 * j, 0.02);
+      }
+      case 'lumi': {
+        // Bowstring twang + whistling spirit arrow + sparkle head.
+        const t = LUMI_SFX.spiritArrow;
+        this.tone(t.twangFrom * j, t.twangDur, 'triangle', t.twangVol, t.twangTo * j);
+        this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipDelaySec, t.zipTo * j, false, 'bandpass', t.zipAttackSec);
+        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
         break;
-      case 'theo':
-        // Heavy martial palm punch thud
-        this.tone(175 * j, 0.1, 'triangle', 0.044, 62 * j);
-        this.noiseBurst(0.06, 980 * j, 1.2, 0.028, 0, 420 * j);
+      }
+      case 'theo': {
+        // Heavy spirit-fist palm thud + stone tick.
+        const t = THEO_SFX.stoneFist;
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
+        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
+        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j, t.tickDelaySec);
         break;
-      case 'vexa':
-        // Dark-glass hex dart launch
-        this.tone(480 * j, 0.11, 'sawtooth', 0.022, 240 * j);
-        this.tone(960 * j, 0.09, 'sine', 0.016, 620 * j, 0.015);
-        this.noiseBurst(0.09, 2500 * j, 2.1, 0.018, 0, 1100 * j);
+      }
+      case 'vexa': {
+        // Dark-glass hex dart: glassy ping + tick + soft body.
+        const t = VEXA_SFX.hexDart;
+        this.tone(t.pingFrom * j, t.pingDur, 'triangle', t.pingVol, t.pingTo * j);
+        this.noiseBurst(t.tickDur, t.tickFreq * j, 2.6, t.tickVol, t.tickDelaySec, undefined, false, 'highpass');
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
-      case 'hana':
-        // Crystalline sakura petal bolt chime
-        this.tone(988 * j, 0.1, 'sine', 0.028, 1480 * j);
-        this.tone(1319 * j, 0.08, 'triangle', 0.018, 1760 * j, 0.02);
-        this.noiseBurst(0.06, 4400 * j, 3.0, 0.012, 0, 2200 * j);
+      }
+      case 'hana': {
+        // Wooden staff flick + bead-tassel clink + airy petal zing + sparkle.
+        const t = HANA_SFX.petalBolt;
+        this.tone(t.flickFrom * j, t.flickDur, 'triangle', t.flickVol, t.flickTo * j);
+        this.noiseBurst(t.flickNoiseDur, t.flickNoiseFreq * j, 0.8, t.flickNoiseVol, 0, undefined, false, 'lowpass');
+        t.clinkNotes.forEach((f, idx) => {
+          this.tone(f * j, t.clinkDur, 'sine', t.clinkVol, f * 0.99 * j, idx * t.clinkStepSec);
+        });
+        this.noiseBurst(t.zingDur, t.zingFrom * j, t.zingQ, t.zingVol, 0.01, t.zingTo * j, false, 'bandpass', t.zingAttackSec);
+        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
         break;
+      }
     }
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const j = this.jitter(0.045);
+    this.skillBoost = SKILL_SFX_GAIN;
     switch (skill) {
       // ── Yuki (Frostblade) ──
-      case 'frostCrescent':
-        this.noiseBurst(0.2, 3400 * j, 1.6, 0.03, 0, 1200 * j);
-        this.tone(980 * j, 0.22, 'sine', 0.03, 1820 * j);
-        this.tone(1480 * j, 0.26, 'triangle', 0.022, 2220 * j, 0.04);
+      case 'frostCrescent': {
+        // Launch whoosh + low thump, airy echo swell, soft travel rush, ice-crackle ticks.
+        const t = YUKI_SFX.crescent;
+        this.noiseBurst(t.launchNoiseDur, t.launchNoiseFrom * j, t.launchNoiseQ, t.launchNoiseVol, 0, t.launchNoiseTo * j);
+        this.tone(t.launchThumpFrom * j, t.launchThumpDur, 'triangle', t.launchThumpVol, t.launchThumpTo * j, t.launchThumpDelaySec);
+        this.noiseBurst(t.echoDur, t.echoNoiseFrom * j, t.echoNoiseQ, t.echoVol, t.echoDelaySec, t.echoNoiseTo * j, false, 'bandpass', t.echoAttackSec);
+        this.noiseBurst(t.travelDur, t.travelNoiseFrom * j, t.travelNoiseQ, t.travelVol, t.travelDelaySec, t.travelNoiseTo * j, false, 'bandpass', t.travelAttackSec);
+        for (let i = 0; i < t.crackTicks; i += 1) {
+          this.noiseBurst(t.crackDur, t.crackFreq * j * (0.85 + Math.random() * 0.35), t.crackQ, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
+        }
         break;
-      case 'glacialSpire':
-        this.tone(110 * j, 0.18, 'triangle', 0.046, 56 * j);
-        this.noiseBurst(0.22, 4200 * j, 2.6, 0.03, 0.03, 6200 * j);
-        this.tone(660 * j, 0.2, 'sine', 0.026, 1320 * j, 0.05);
-        this.tone(1760 * j, 0.24, 'sine', 0.022, 2349 * j, 0.09);
+      }
+      case 'glacialSpire': {
+        // Five staggered eruptions: lowpass rumble + body drop + crack + ice ticks, + cold linger.
+        const t = YUKI_SFX.spire;
+        for (let i = 0; i < t.eruptions; i += 1) {
+          const at = i * t.eruptionGapSec;
+          this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, at, t.rumbleTo * j, false, 'lowpass');
+          this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, at);
+          this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, at + t.crackDelaySec, t.crackTo * j);
+          for (let k = 0; k < 2; k += 1) {
+            this.noiseBurst(t.tickDur, t.tickFreq * j * (0.8 + Math.random() * 0.5), 3.0, t.tickVol, at + t.tickDelaySec + k * 0.03);
+          }
+        }
+        this.noiseBurst(t.lingerDur, t.lingerFrom * j, t.lingerQ, t.lingerVol, t.lingerDelaySec, t.lingerTo * j);
         break;
-      case 'blizzardTempest':
-        this.noiseBurst(0.45, 1900 * j, 1.1, 0.034, 0, 3800 * j);
-        this.noiseBurst(0.42, 4600 * j, 2.2, 0.02, 0.08, 2600 * j);
-        [1046, 1318, 1568, 2093].forEach((f, idx) => {
-          this.tone(f * j, 0.22, 'sine', 0.018, f * 1.06 * j, idx * 0.065);
-        });
+      }
+      case 'blizzardTempest': {
+        // Gust front + ice-tick sparkle, then the sustained 3s storm bed underneath.
+        const t = YUKI_SFX.tempest;
+        this.noiseBurst(t.gustDur, t.gustFrom * j, t.gustQ, t.gustVol, 0, t.gustTo * j);
+        this.noiseBurst(t.gust2Dur, t.gust2From * j, 1.6, t.gust2Vol, t.gust2DelaySec, t.gust2To * j);
+        for (let i = 0; i < t.crystalTicks; i += 1) {
+          this.noiseBurst(t.crystalDur, t.crystalFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.crystalVol, i * t.crystalStepSec);
+        }
+        for (let i = 0; i < t.debrisTicks; i += 1) {
+          this.noiseBurst(t.debrisDur, t.debrisFreq * j, 3.0, t.debrisVol, t.debrisStartSec + i * t.debrisStepSec + Math.random() * 0.15);
+        }
+        this.startYukiStorm();
         break;
+      }
 
       // ── Ren (Flame Striker) ──
-      case 'blazingLunge':
-        this.noiseBurst(0.2, 1100 * j, 1.1, 0.036, 0, 2900 * j);
-        this.tone(180 * j, 0.18, 'sawtooth', 0.036, 560 * j);
-        this.tone(92 * j, 0.18, 'sine', 0.044, 52 * j, 0.06);
+      case 'blazingLunge': {
+        // Draw ticks -> ignition fwoosh -> flame whoosh (syncs "burn through!") -> ember tail.
+        const t = REN_SFX.lunge;
+        for (let i = 0; i < t.drawTicks; i += 1) {
+          this.noiseBurst(t.drawDur, t.drawFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.drawVol, i * t.drawStepSec);
+        }
+        this.noiseBurst(t.igniteDur, t.igniteFrom * j, t.igniteQ, t.igniteVol, 0, t.igniteTo * j, false, 'bandpass', t.igniteAttackSec);
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, t.whooshDelaySec, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        for (let i = 0; i < t.crackTicks; i += 1) {
+          this.noiseBurst(t.crackDur, t.crackFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
+        }
+        this.noiseBurst(t.emberDur, t.emberFrom * j, t.emberQ, t.emberVol, t.emberDelaySec, t.emberTo * j, false, 'bandpass', t.emberAttackSec);
         break;
-      case 'flameWheel':
-        [0, 0.1, 0.2].forEach((delay, idx) => {
-          this.noiseBurst(0.16, (1200 + idx * 320) * j, 1.3, 0.028, delay, 680 * j);
-          this.tone((240 + idx * 60) * j, 0.14, 'sawtooth', 0.024, (420 + idx * 70) * j, delay);
-        });
+      }
+      case 'flameWheel': {
+        // Jet-ignition pop -> rushing flame streak panning left-to-right -> skid thud + sparks.
+        const t = REN_SFX.wheel;
+        this.noiseBurst(t.popDur, t.popFrom * j, 0.7, t.popVol, 0, t.popTo * j, false, 'lowpass');
+        this.tone(t.popBodyFrom * j, t.popBodyDur, 'sine', t.popBodyVol, t.popBodyTo * j);
+        this.noiseBurst(t.rushDur, t.rushFrom * j, t.rushQ, t.rushVol, t.rushDelaySec, t.rushTo * j, false, 'bandpass', t.rushAttackSec, t.rushPan);
+        this.noiseBurst(0.45, t.rush2From * j, t.rush2Q, t.rush2Vol, t.rush2DelaySec, t.rush2To * j, false, 'bandpass', 0.08, t.rush2Pan);
+        this.noiseBurst(t.skidDur, t.skidFrom * j, 0.7, t.skidVol, t.skidDelaySec, t.skidTo * j, false, 'lowpass');
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.sparkVol, t.sparkDelaySec + i * t.sparkStepSec);
+        }
         break;
-      case 'dragonsBreath':
-        this.noiseBurst(0.52, 820 * j, 0.85, 0.044, 0, 1750 * j);
-        this.tone(125 * j, 0.44, 'sawtooth', 0.036, 260 * j);
-        this.tone(86 * j, 0.42, 'square', 0.022, 62 * j, 0.05);
+      }
+      case 'dragonsBreath': {
+        // Sub rumble + charge whirl -> lowpass furnace roar (voice band stays clear) -> embers/ash tail.
+        const t = REN_SFX.breath;
+        this.tone(t.rumbleFrom * j, t.rumbleDur, 'sine', t.rumbleVol, t.rumbleTo * j);
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, 0.7, t.chargeVol, 0, t.chargeTo * j, false, 'lowpass', t.chargeAttackSec);
+        this.noiseBurst(t.roarDur, t.roarFrom * j, 0.7, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'lowpass', t.roarAttackSec);
+        this.noiseBurst(t.columnDur, t.columnFrom * j, t.columnQ, t.columnVol, t.columnDelaySec, t.columnTo * j, false, 'bandpass', t.columnAttackSec);
+        for (let i = 0; i < t.emberTicks; i += 1) {
+          this.noiseBurst(t.emberDur, t.emberFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.emberVol, t.emberStartSec + i * t.emberStepSec);
+        }
+        this.noiseBurst(t.ashDur, t.ashFrom * j, t.ashQ, t.ashVol, t.ashDelaySec, t.ashTo * j, false, 'bandpass', t.ashAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
         break;
+      }
 
       // ── Zeko (Thunder-Spark) ──
-      case 'voltDash':
-        this.noiseBurst(0.13, 3900 * j, 2.2, 0.03, 0, 1500 * j);
-        this.tone(540 * j, 0.1, 'square', 0.024, 1880 * j);
-        this.tone(1120 * j, 0.11, 'triangle', 0.022, 460 * j, 0.05);
+      case 'voltDash': {
+        // Snap pop -> plasma zip whoosh + static crackle -> ozone fizzle tail.
+        const t = ZEKO_SFX.voltDash;
+        this.noiseBurst(t.snapDur, t.snapFreq * j, t.snapQ, t.snapVol);
+        this.tone(t.snapToneFrom * j, t.snapToneDur, 'sine', t.snapToneVol, t.snapToneTo * j);
+        this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipDelaySec, t.zipTo * j, false, 'bandpass', t.zipAttackSec);
+        for (let i = 0; i < t.crackleTicks; i += 1) {
+          this.noiseBurst(t.crackleDur, t.crackleFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackleVol, t.crackleStartSec + i * t.crackleStepSec);
+        }
+        this.noiseBurst(t.fizzleDur, t.fizzleFreq * j, 0.8, t.fizzleVol, t.fizzleDelaySec, undefined, false, 'highpass', t.fizzleAttackSec);
         break;
-      case 'stormbellSpin':
-        // Resonant bronze storm bell + circling electric ticks
-        this.tone(587 * j, 0.42, 'sine', 0.034, 582 * j);
-        this.tone(1175 * j, 0.34, 'triangle', 0.022, 1165 * j);
-        this.tone(1760 * j, 0.22, 'sine', 0.014, 1740 * j);
-        [0.05, 0.13, 0.21].forEach((d) => {
-          this.noiseBurst(0.055, 4200 * j, 2.6, 0.018, d, 2400 * j);
-        });
+      }
+      case 'stormbellSpin': {
+        // Coil whine charge -> thunderbolt crack + arc slash -> static discharge + low rumble.
+        const t = ZEKO_SFX.stormbell;
+        this.noiseBurst(t.coilNoiseDur, t.coilNoiseFrom * j, t.coilNoiseQ, t.coilNoiseVol, 0, t.coilNoiseTo * j, false, 'bandpass', t.coilAttackSec);
+        this.tone(t.coilToneFrom * j, t.coilToneDur, 'sine', t.coilToneVol, t.coilToneTo * j);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.arcDur, t.arcFrom * j, t.arcQ, t.arcVol, t.arcDelaySec, t.arcTo * j);
+        this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, t.rumbleDelaySec, t.rumbleTo * j, false, 'lowpass', t.rumbleAttackSec);
+        this.tone(t.lowFrom * j, t.lowDur, 'sine', t.lowVol, t.lowTo * j, t.lowDelaySec);
+        for (let i = 0; i < t.staticTicks; i += 1) {
+          this.noiseBurst(t.staticDur, t.staticFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.staticVol, t.staticStartSec + i * t.staticStepSec);
+        }
         break;
-      case 'cracklingBarrage':
-        // Rapid 5-bolt thunder staccato
-        [0, 0.06, 0.12, 0.18, 0.24].forEach((d, idx) => {
-          this.tone((780 + idx * 140) * j, 0.065, 'square', 0.018, (260 + idx * 60) * j, d);
-          this.noiseBurst(0.05, (3200 + idx * 380) * j, 2.4, 0.022, d, 1400 * j);
-        });
+      }
+      case 'cracklingBarrage': {
+        // Tesla ignition -> 4 bouncing zap arcs panning as they chain -> hum/sizzle/spark tail.
+        const t = ZEKO_SFX.barrage;
+        this.noiseBurst(t.igniteDur, t.igniteFrom * j, t.igniteQ, t.igniteVol, 0, t.igniteTo * j, false, 'bandpass', t.igniteAttackSec);
+        for (let i = 0; i < t.zapTicks; i += 1) {
+          const pan = t.zapPans[i % t.zapPans.length];
+          this.noiseBurst(t.zapDur, t.zapFrom * j * (0.9 + Math.random() * 0.2), t.zapQ, t.zapVol, t.zapStartSec + i * t.zapStepSec, t.zapTo * j, false, 'bandpass', 0, pan);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.98 * j, t.humDelaySec);
+        this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass', t.sizzleAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
         break;
+      }
 
       // ── Lumi (Spirit Weaver) ──
-      case 'spiritBloomBarrage':
-        // Luminous harp / petal chime cascade
-        [659, 784, 988, 1318].forEach((f, idx) => {
-          this.tone(f * j, 0.28, 'triangle', 0.026, f * 1.03 * j, idx * 0.055);
-          this.noiseBurst(0.07, 3600 * j, 3.0, 0.012, idx * 0.055, 5400 * j);
+      case 'spiritBloomBarrage': {
+        // Harp draw gliss -> arrow zips (panning) -> bloom detonation chimes + soft thump.
+        const t = LUMI_SFX.bloomBarrage;
+        t.drawNotes.forEach((f, idx) => {
+          this.tone(f * j, t.drawDur, 'triangle', t.drawVol, f * 1.03 * j, idx * t.drawStepSec);
         });
-        break;
-      case 'spiritLattice':
-        // Geometric crystalline shield chord
-        this.tone(523 * j, 0.38, 'sine', 0.028, 523 * j);
-        this.tone(784 * j, 0.36, 'triangle', 0.024, 784 * j, 0.02);
-        this.tone(1175 * j, 0.34, 'sine', 0.02, 1318 * j, 0.05);
-        this.noiseBurst(0.22, 4800 * j, 3.2, 0.016, 0, 2800 * j);
-        break;
-      case 'faerieWard':
-        // Gentle ascending celestial healing shimmer
-        [587, 880, 1175, 1760].forEach((f, idx) => {
-          this.tone(f * j, 0.32, 'sine', 0.022, f * 1.05 * j, idx * 0.07);
+        for (let i = 0; i < t.zipTicks; i += 1) {
+          const pan = t.zipPans[i % t.zipPans.length];
+          this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipStartSec + i * t.zipStepSec, t.zipTo * j, false, 'bandpass', 0.02, pan);
+        }
+        this.noiseBurst(t.trailDur, t.trailFreq * j, 0.8, t.trailVol, t.trailDelaySec, undefined, false, 'highpass', t.trailAttackSec);
+        t.bloomNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bloomDur, 'sine', t.bloomVol, f * 1.01 * j, t.bloomDelaySec + idx * t.bloomStepSec);
         });
+        this.tone(t.bloomThumpFrom * j, t.bloomThumpDur, 'triangle', t.bloomThumpVol, t.bloomThumpTo * j, t.bloomThumpDelaySec);
+        this.noiseBurst(t.bloomNoiseDur, t.bloomNoiseFrom * j, 0.7, t.bloomNoiseVol, t.bloomNoiseDelaySec, t.bloomNoiseTo * j, false, 'lowpass');
         break;
+      }
+      case 'spiritLattice': {
+        // Thread-weave glissando -> shimmering snare ticks -> bind chime -> shatter sparkles -> airy tail.
+        const t = LUMI_SFX.lattice;
+        t.weaveNotes.forEach((f, idx) => {
+          this.tone(f * j, t.weaveDur, 'triangle', t.weaveVol, f * 1.02 * j, idx * t.weaveStepSec);
+        });
+        for (let i = 0; i < t.shimmerTicks; i += 1) {
+          const pan = t.shimmerPans[i % t.shimmerPans.length];
+          this.noiseBurst(t.shimmerDur, t.shimmerFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.shimmerVol, t.shimmerStartSec + i * t.shimmerStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        t.bindNotes.forEach((f) => {
+          this.tone(f * j, t.bindDur, 'sine', t.bindVol, f * 0.99 * j, t.bindDelaySec);
+        });
+        for (let i = 0; i < t.shatterTicks; i += 1) {
+          this.noiseBurst(t.shatterDur, t.shatterFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.shatterVol, t.shatterStartSec + i * t.shatterStepSec, undefined, false, 'highpass');
+        }
+        t.shatterNotes.forEach((f, idx) => {
+          this.tone(f * j, t.shatterNoteDur, 'sine', t.shatterNoteVol, f * 1.01 * j, t.shatterNoteDelaySec + idx * 0.04);
+        });
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        break;
+      }
+      case 'faerieWard': {
+        // Choir-pad swell + bell ignition -> warm harmonic bloom -> flutter chimes -> aura tail. No harsh transients.
+        const t = LUMI_SFX.faerieWard;
+        this.noiseBurst(t.padDur, t.padFrom * j, 0.7, t.padVol, 0, t.padTo * j, false, 'lowpass', t.padAttackSec);
+        this.tone(t.bellFrom * j, t.bellDur, 'sine', t.bellVol, t.bellTo * j, t.bellDelaySec);
+        this.tone(t.bell2From * j, t.bell2Dur, 'sine', t.bell2Vol, t.bell2From * 1.01 * j, t.bell2DelaySec);
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'sine', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
+        });
+        this.tone(t.warmFrom * j, t.warmDur, 'triangle', t.warmVol, t.warmTo * j, t.warmDelaySec);
+        for (let i = 0; i < t.flutterTicks; i += 1) {
+          const f = t.flutterNotes[i % t.flutterNotes.length];
+          this.tone(f * j, t.flutterDur, 'sine', t.flutterVol, f * 1.02 * j, t.flutterStartSec + i * t.flutterStepSec);
+        }
+        this.noiseBurst(t.auraDur, t.auraFreq * j, 0.8, t.auraVol, t.auraDelaySec, undefined, false, 'highpass', t.auraAttackSec);
+        break;
+      }
 
       // ── Theo (Spirit Fist) ──
-      case 'spiritFistBarrage':
-        // 4-hit martial arts combo: pow-pow-pow-BOOM
-        [0, 0.08, 0.16].forEach((d, idx) => {
-          this.tone((190 + idx * 24) * j, 0.09, 'triangle', 0.04, 68 * j, d);
-          this.noiseBurst(0.05, (1100 + idx * 180) * j, 1.3, 0.024, d);
+      case 'spiritFistBarrage': {
+        // Pebble chirp + rock-drag whoosh -> flurry thuds -> finisher slam thud + granite crack -> pebble rattle + dust.
+        const t = THEO_SFX.fistBarrage;
+        for (let i = 0; i < t.chirpTicks; i += 1) {
+          this.noiseBurst(t.chirpDur, t.chirpFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chirpVol, t.chirpStartSec + i * t.chirpStepSec);
+        }
+        this.noiseBurst(t.dragDur, t.dragFrom * j, 0.7, t.dragVol, t.dragDelaySec, t.dragTo * j, false, 'lowpass', t.dragAttackSec);
+        for (let i = 0; i < t.punchTicks; i += 1) {
+          const d = t.punchStartSec + i * t.punchStepSec;
+          this.tone((t.punchFrom + i * 18) * j, t.punchDur, 'triangle', t.punchVol, t.punchTo * j, d);
+          this.noiseBurst(t.punchNoiseDur, (t.punchNoiseFrom + i * 160) * j, 1.3, t.punchNoiseVol, d);
+        }
+        this.tone(t.finisherSubFrom * j, t.finisherSubDur, 'sine', t.finisherSubVol, t.finisherSubTo * j, t.finisherDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        for (let i = 0; i < t.rattleTicks; i += 1) {
+          this.noiseBurst(t.rattleDur, t.rattleFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.rattleVol, t.rattleStartSec + i * t.rattleStepSec);
+        }
+        this.noiseBurst(t.dustDur, t.dustFrom * j, 0.7, t.dustVol, t.dustDelaySec, t.dustTo * j, false, 'lowpass', t.dustAttackSec);
+        break;
+      }
+      case 'seismicCounter': {
+        // Tectonic groan -> granite slab-lock clacks -> bent-knee seismic hum -> mineral resonance.
+        const t = THEO_SFX.seismicCounter;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        this.tone(t.groanToneFrom * j, t.groanToneDur, 'sine', t.groanToneVol, t.groanToneTo * j);
+        for (let i = 0; i < t.slabTicks; i += 1) {
+          const d = t.slabStartSec + i * t.slabStepSec;
+          this.noiseBurst(t.slabDur, (t.slabFrom - i * 220) * j, t.slabQ, t.slabVol, d, t.slabTo * j);
+          this.tone(t.slabThudFrom * j, t.slabThudDur, 'triangle', t.slabThudVol, t.slabThudTo * j, d);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.97 * j, t.humDelaySec);
+        this.noiseBurst(t.grindDur, t.grindFrom * j, 0.7, t.grindVol, t.grindDelaySec, t.grindTo * j, false, 'lowpass', t.grindAttackSec);
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        break;
+      }
+      case 'earthAegis': {
+        // Tectonic groan -> rising granite slab locks -> warm hum chord bloom -> dome shimmer + mineral tail.
+        const t = THEO_SFX.earthAegis;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        for (let i = 0; i < t.slabTicks; i += 1) {
+          const d = t.slabStartSec + i * t.slabStepSec;
+          this.noiseBurst(t.slabDur, (t.slabFrom + i * 220) * j, t.slabQ, t.slabVol, d, t.slabTo * j);
+          this.tone(t.slabThudFrom * j, t.slabThudDur, 'triangle', t.slabThudVol, t.slabThudTo * j, d);
+        }
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.99 * j, t.humDelaySec);
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
         });
-        this.tone(140 * j, 0.22, 'triangle', 0.058, 46 * j, 0.25);
-        this.noiseBurst(0.14, 760 * j, 1.0, 0.036, 0.25, 280 * j);
+        for (let i = 0; i < t.shimmerTicks; i += 1) {
+          this.noiseBurst(t.shimmerDur, t.shimmerFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.shimmerVol, t.shimmerStartSec + i * t.shimmerStepSec, undefined, false, 'highpass');
+        }
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
         break;
-      case 'seismicCounter':
-        // Crisp parry ping -> tectonic earth-slam shockwave
-        this.tone(1320 * j, 0.14, 'sine', 0.03, 1980 * j);
-        this.tone(110 * j, 0.36, 'triangle', 0.064, 38 * j, 0.07);
-        this.noiseBurst(0.28, 620 * j, 0.9, 0.042, 0.07, 190 * j);
-        break;
-      case 'earthAegis':
-        // Resonant jade-stone barrier lock
-        this.tone(165 * j, 0.34, 'triangle', 0.048, 128 * j);
-        this.tone(330 * j, 0.28, 'sine', 0.028, 392 * j, 0.04);
-        this.noiseBurst(0.12, 920 * j, 1.8, 0.024, 0, 520 * j);
-        break;
+      }
 
       // ── Vexa (Mirage Trickster) ──
-      case 'shadowBlink':
-        // Vacuum phase warp + glassy snap
-        this.tone(680 * j, 0.16, 'sine', 0.028, 160 * j);
-        this.noiseBurst(0.14, 1400 * j, 2.0, 0.024, 0, 4200 * j);
-        this.tone(1240 * j, 0.1, 'triangle', 0.02, 420 * j, 0.09);
-        break;
-      case 'crescentSweep':
-        // Wide cursed scythe-crescent whine
-        this.noiseBurst(0.26, 2200 * j, 1.4, 0.032, 0, 820 * j);
-        this.tone(420 * j, 0.24, 'sawtooth', 0.028, 185 * j);
-        this.tone(840 * j, 0.2, 'sine', 0.02, 520 * j, 0.04);
-        break;
-      case 'hallOfMirrors':
-        // Shimmering disorienting glass-mirror echo triad
-        [0, 0.07, 0.15].forEach((d, idx) => {
-          const f = [1108, 1396, 1661][idx];
-          this.tone(f * j, 0.3, 'sine', 0.022, (f * 0.94) * j, d);
-          this.noiseBurst(0.08, (3600 + idx * 700) * j, 3.2, 0.014, d);
+      case 'shadowBlink': {
+        // Whisper-whoosh + dark crackle + Grim chitter -> vacuum warp snap -> decoy chime -> smoky hiss tail.
+        const t = VEXA_SFX.shadowBlink;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        for (let i = 0; i < t.crackleTicks; i += 1) {
+          this.noiseBurst(t.crackleDur, t.crackleFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackleVol, t.crackleStartSec + i * t.crackleStepSec, undefined, false, 'highpass');
+        }
+        for (let i = 0; i < t.chitterTicks; i += 1) {
+          this.noiseBurst(t.chitterDur, t.chitterFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chitterVol, t.chitterStartSec + i * t.chitterStepSec);
+        }
+        this.tone(t.warpFrom * j, t.warpDur, 'sine', t.warpVol, t.warpTo * j, t.warpDelaySec);
+        this.noiseBurst(t.snapDur, t.snapFrom * j, t.snapQ, t.snapVol, t.snapDelaySec, t.snapTo * j, false, 'bandpass', 0.01);
+        t.chimeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chimeDur, 'sine', t.chimeVol, f * 1.01 * j, t.chimeDelaySec + idx * t.chimeStepSec);
         });
-        this.tone(220 * j, 0.32, 'triangle', 0.024, 146 * j);
+        this.noiseBurst(t.hissDur, t.hissFreq * j, 0.8, t.hissVol, t.hissDelaySec, undefined, false, 'highpass', t.hissAttackSec);
         break;
+      }
+      case 'crescentSweep': {
+        // Void groan -> crescent slash whoosh -> spectral claw ticks (panning) -> snare lock -> hex chime -> whisper tail.
+        const t = VEXA_SFX.crescentSweep;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        this.tone(t.groanToneFrom * j, t.groanToneDur, 'sine', t.groanToneVol, t.groanToneTo * j);
+        this.noiseBurst(t.slashDur, t.slashFrom * j, t.slashQ, t.slashVol, t.slashDelaySec, t.slashTo * j);
+        for (let i = 0; i < t.clawTicks; i += 1) {
+          const pan = t.clawPans[i % t.clawPans.length];
+          this.noiseBurst(t.clawDur, (t.clawFrom - i * 160) * j, t.clawQ, t.clawVol, t.clawStartSec + i * t.clawStepSec, t.clawTo * j, false, 'bandpass', 0, pan);
+        }
+        this.tone(t.lockFrom * j, t.lockDur, 'triangle', t.lockVol, t.lockTo * j, t.lockDelaySec);
+        this.noiseBurst(t.lockNoiseDur, t.lockNoiseFrom * j, 0.7, t.lockNoiseVol, t.lockNoiseDelaySec, t.lockNoiseTo * j, false, 'lowpass');
+        this.tone(t.hexChime * j, t.hexChimeDur, 'sine', t.hexChimeVol, t.hexChime * 0.99 * j, t.hexChimeDelaySec);
+        this.noiseBurst(t.whisperDur, t.whisperFrom * j, t.whisperQ, t.whisperVol, t.whisperDelaySec, t.whisperTo * j, false, 'bandpass', t.whisperAttackSec, t.whisperPan);
+        break;
+      }
+      case 'hallOfMirrors': {
+        // Suction swell -> splitting mirror chimes panning L->R -> spectral hum -> mirror echoes -> decoy lock chimes -> shimmer tail.
+        const t = VEXA_SFX.hallOfMirrors;
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        t.splitNotes.forEach((f, idx) => {
+          const pan = t.splitPans[idx % t.splitPans.length];
+          this.tone(f * j, t.splitDur, 'sine', t.splitVol, f * 0.98 * j, t.splitDelaySec + idx * t.splitStepSec, false, pan);
+        });
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.98 * j, t.humDelaySec);
+        for (let i = 0; i < t.echoTicks; i += 1) {
+          const pan = t.echoPans[i % t.echoPans.length];
+          this.noiseBurst(t.echoDur, t.echoFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.echoVol, t.echoStartSec + i * t.echoStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        this.tone(t.lockFrom * j, t.lockDur, 'sine', t.lockVol, t.lockFrom * 1.01 * j, t.lockDelaySec);
+        this.tone(t.lock2From * j, t.lock2Dur, 'sine', t.lock2Vol, t.lock2From * 0.99 * j, t.lock2DelaySec);
+        this.noiseBurst(t.shimmerDur, t.shimmerFreq * j, 0.8, t.shimmerVol, t.shimmerDelaySec, undefined, false, 'highpass', t.shimmerAttackSec);
+        break;
+      }
+
+      // ── Hana (Sakura Arcanist) ──
+      case 'blossomSnare': {
+        // Staff butt-tap at 0.0s + lotus-bloom chime -> floral snare snap at hit 0.14s -> petal wraps + harp chord -> tether fade.
+        const t = HANA_SFX.blossomSnare;
+        this.tone(t.tapFrom * j, t.tapDur, 'triangle', t.tapVol, t.tapTo * j);
+        this.noiseBurst(t.tapNoiseDur, t.tapNoiseFreq * j, 0.8, t.tapNoiseVol, 0, undefined, false, 'lowpass');
+        t.bloomNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bloomDur, 'sine', t.bloomVol, f * 1.01 * j, t.bloomDelaySec + idx * t.bloomStepSec);
+        });
+        this.noiseBurst(t.snapDur, t.snapFrom * j, t.snapQ, t.snapVol, t.snapDelaySec, t.snapTo * j);
+        this.tone(t.snapToneFrom * j, t.snapToneDur, 'triangle', t.snapToneVol, t.snapToneTo * j, t.snapToneDelaySec);
+        for (let i = 0; i < t.wrapTicks; i += 1) {
+          const pan = t.wrapPans[i % t.wrapPans.length];
+          this.noiseBurst(t.wrapDur, (t.wrapFrom - i * 280) * j, t.wrapQ, t.wrapVol, t.wrapStartSec + i * t.wrapStepSec, t.wrapTo * j, false, 'bandpass', 0, pan);
+        }
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
+        });
+        this.tone(t.tetherFreq * j, t.tetherDur, 'sine', t.tetherVol, t.tetherFreq * 0.99 * j, t.tetherDelaySec);
+        this.noiseBurst(t.fadeDur, t.fadeFreq * j, 0.8, t.fadeVol, t.fadeDelaySec, undefined, false, 'highpass', t.fadeAttackSec);
+        break;
+      }
+      case 'starfallRibbon': {
+        // Crescent moon shimmer + silk swish -> ribbon slice at hit 0.12s layered with cascading star bells -> stardust trail + bead tinkle.
+        const t = HANA_SFX.starfallRibbon;
+        t.shimNotes.forEach((f, idx) => {
+          this.tone(f * j, t.shimDur, 'sine', t.shimVol, f * 1.01 * j, idx * t.shimStepSec);
+        });
+        this.noiseBurst(t.swishDur, t.swishFrom * j, t.swishQ, t.swishVol, 0, t.swishTo * j, false, 'bandpass', t.swishAttackSec);
+        this.noiseBurst(t.sliceDur, t.sliceFrom * j, t.sliceQ, t.sliceVol, t.sliceDelaySec, t.sliceTo * j);
+        this.tone(t.sliceToneFrom * j, t.sliceToneDur, 'sine', t.sliceToneVol, t.sliceToneTo * j, t.sliceToneDelaySec);
+        t.bellNotes.forEach((f, idx) => {
+          const pan = t.bellPans[idx % t.bellPans.length];
+          this.tone(f * j, t.bellDur, 'sine', t.bellVol, f * 1.01 * j, t.bellStartSec + idx * t.bellStepSec, false, pan);
+        });
+        this.noiseBurst(t.dustDur, t.dustFreq * j, 0.8, t.dustVol, t.dustDelaySec, undefined, false, 'highpass', t.dustAttackSec);
+        for (let i = 0; i < t.tinkleTicks; i += 1) {
+          this.noiseBurst(t.tinkleDur, t.tinkleFreq * j * (0.9 + Math.random() * 0.2), 3.0, t.tinkleVol, t.tinkleStartSec + i * t.tinkleStepSec, undefined, false, 'highpass');
+        }
+        break;
+      }
+      case 'dreamstepBloom': {
+        // Instant wind-chime blink + cloth flutter -> plush petal burst at hit 0.08s + lunar bell ping -> dreamy echo tail.
+        const t = HANA_SFX.dreamstepBloom;
+        this.tone(t.blinkFrom * j, t.blinkDur, 'sine', t.blinkVol, t.blinkFrom * 1.01 * j);
+        this.noiseBurst(t.blinkNoiseDur, t.blinkNoiseFreq * j, 0.8, t.blinkNoiseVol, 0, undefined, false, 'highpass');
+        this.noiseBurst(t.flutterDur, t.flutterFrom * j, t.flutterQ, t.flutterVol, 0, t.flutterTo * j, false, 'bandpass', t.flutterAttackSec);
+        this.noiseBurst(t.burstDur, t.burstFrom * j, t.burstQ, t.burstVol, t.burstDelaySec, t.burstTo * j);
+        this.tone(t.pingFrom * j, t.pingDur, 'sine', t.pingVol, t.pingTo * j, t.pingDelaySec);
+        for (let i = 0; i < t.petalTicks; i += 1) {
+          const pan = t.petalPans[i % t.petalPans.length];
+          this.noiseBurst(t.petalDur, t.petalFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.petalVol, t.petalStartSec + i * t.petalStepSec, undefined, false, 'bandpass', 0, pan);
+        }
+        this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
+        break;
+      }
     }
+    this.skillBoost = 1;
   }
 
   /** Signature dramatic Ultimate sound per hunter. */
-  playUltimate(characterId: CharacterId): void {
+  playUltimate(characterId: CharacterId, includeVoice = true): void {
     const j = this.jitter(0.03);
+    this.skillBoost = SKILL_SFX_GAIN;
     switch (characterId) {
-      case 'yuki':
-        // Glacial Nova: deep freeze drop -> crystal nova explosion
-        this.tone(92 * j, 0.55, 'sine', 0.068, 36 * j);
-        this.noiseBurst(0.55, 3200 * j, 1.5, 0.04, 0.04, 6400 * j);
-        [1046, 1318, 1568, 2093, 2637].forEach((f, idx) => {
-          this.tone(f * j, 0.42, 'sine', 0.024, f * 1.04 * j, 0.08 + idx * 0.045);
+      case 'yuki': {
+        // Glacial Nova v4: lowpass noise swell -> freeze beat -> sub drop + lowpass
+        // thump, then a long settling tail (rubble aftermath, cold mist, shockwave
+        // roll, glass ticks spread over ~1s) so the explosion reads huge. No tonal
+        // elements left to squeak. The voice line lands on the boom.
+        const t = YUKI_SFX.nova;
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'lowpass', t.swellAttackSec);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.afterDur, t.afterFrom * j, 0.7, t.afterVol, t.afterDelaySec, t.afterTo * j, false, 'lowpass', t.afterAttackSec);
+        this.noiseBurst(t.mistDur, t.mistFrom * j, t.mistQ, t.mistVol, t.mistDelaySec, t.mistTo * j, false, 'bandpass', t.mistAttackSec);
+        this.tone(t.rollFrom * j, t.rollDur, 'sine', t.rollVol, t.rollTo * j, t.rollDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        for (let i = 0; i < t.shatterTicks; i += 1) {
+          this.noiseBurst(t.shatterDur, t.shatterFreq * j * (0.75 + Math.random() * 0.6), 2.6, t.shatterVol, t.shatterStartSec + Math.random() * t.shatterSpreadSec);
+        }
+        this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass', t.sizzleAttackSec);
+        if (includeVoice) this.playVoice('glacialNova', t.voiceDelaySec);
+        break;
+      }
+      case 'ren': {
+        // Solar Inferno: sub hum + charge swell -> detonation at cast (visual bursts
+        // instantly) -> furnace roar + spark bursts -> firestorm wash -> cinders.
+        const t = REN_SFX.inferno;
+        this.tone(t.humFrom * j, t.humDur, 'sine', t.humVol, t.humTo * j);
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, 0.7, t.chargeVol, 0, t.chargeTo * j, false, 'lowpass', t.chargeAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.boomThumpDur, t.boomThumpFrom * j, 0.7, t.boomThumpVol, t.boomDelaySec, t.boomThumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.roarDur, t.roarFrom * j, 0.7, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'lowpass', t.roarAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        for (let i = 0; i < t.cinderTicks; i += 1) {
+          this.noiseBurst(t.cinderDur, t.cinderFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.cinderVol, t.cinderStartSec + i * t.cinderStepSec);
+        }
+        if (includeVoice) this.playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren');
+        break;
+      }
+      case 'zeko': {
+        // Tempest Fang Overdrive: static charge + storm wind -> detonation at cast
+        // (visual bursts instantly) -> rolling thunder -> storm wash + ground arcs.
+        const t = ZEKO_SFX.overdrive;
+        this.noiseBurst(t.chargeDur, t.chargeFrom * j, t.chargeQ, t.chargeVol, 0, t.chargeTo * j, false, 'bandpass', t.chargeAttackSec);
+        this.noiseBurst(t.windDur, t.windFrom * j, t.windQ, t.windVol, 0, t.windTo * j, false, 'bandpass', t.windAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.rollDur, t.rollFrom * j, 0.7, t.rollVol, t.rollDelaySec, t.rollTo * j, false, 'lowpass', t.rollAttackSec);
+        for (let i = 0; i < t.sparkTicks; i += 1) {
+          this.noiseBurst(t.sparkDur, t.sparkFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.sparkVol, t.sparkStartSec + i * t.sparkStepSec);
+        }
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
+        for (let i = 0; i < t.arcTicks; i += 1) {
+          this.noiseBurst(t.arcDur, t.arcFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.arcVol, t.arcStartSec + i * t.arcStepSec);
+        }
+        if (includeVoice) this.playVoice('tempestFangOverdrive', t.voiceDelaySec, 'zeko');
+        break;
+      }
+      case 'lumi': {
+        // Celestial Soul Weaver: choir rise -> hush at ~0.6s -> radiant eruption at
+        // 0.65s (lance rain + cathedral chimes over the sunburst) -> stardust wash.
+        const t = LUMI_SFX.soulWeaver;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, t.riseQ, t.riseVol, 0, t.riseTo * j, false, 'bandpass', t.riseAttackSec);
+        t.haloNotes.forEach((f, idx) => {
+          this.tone(f * j, t.haloDur, 'sine', t.haloVol, f * t.haloRise * j, idx * t.haloStepSec);
         });
-        break;
-      case 'ren':
-        // Solar Inferno: colossal sunfire detonation + roaring sweep
-        this.tone(110 * j, 0.58, 'sine', 0.072, 34 * j);
-        this.noiseBurst(0.68, 920 * j, 0.75, 0.052, 0, 2600 * j);
-        this.tone(220 * j, 0.48, 'sawtooth', 0.042, 660 * j, 0.04);
-        this.tone(330 * j, 0.46, 'sawtooth', 0.028, 990 * j, 0.1);
-        break;
-      case 'zeko':
-        // Tempest Fang Overdrive: sky-splitting thunderclap + overclock cascade
-        this.tone(120 * j, 0.5, 'sine', 0.072, 38 * j);
-        this.noiseBurst(0.52, 2400 * j, 0.9, 0.05, 0, 680 * j);
-        [0, 0.06, 0.12, 0.18, 0.24, 0.3].forEach((d, idx) => {
-          this.tone((640 + idx * 170) * j, 0.11, 'square', 0.022, (1240 + idx * 190) * j, d);
+        // (deliberate hush: nothing scheduled ~0.58-0.63s)
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        for (let i = 0; i < t.lanceTicks; i += 1) {
+          const pan = t.lancePans[i % t.lancePans.length];
+          this.noiseBurst(t.lanceDur, t.lanceFrom * j, t.lanceQ, t.lanceVol, t.lanceStartSec + i * t.lanceStepSec, t.lanceTo * j, false, 'bandpass', 0.01, pan);
+        }
+        t.chimeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chimeDur, 'sine', t.chimeVol, f * 1.005 * j, t.chimeDelaySec + idx * t.chimeStepSec);
         });
-        break;
-      case 'lumi':
-        // Celestial Soul Weaver: angelic spirit harp glissando + radiant chord
-        [523, 659, 784, 988, 1175, 1568, 2093].forEach((f, idx) => {
-          this.tone(f * j, 0.48, 'triangle', 0.026, f * 1.02 * j, idx * 0.055);
+        t.overtoneNotes.forEach((f, idx) => {
+          this.tone(f * j, t.overtoneDur, 'triangle', t.overtoneVol, f * 1.01 * j, t.overtoneDelaySec + idx * 0.03);
         });
-        this.noiseBurst(0.55, 4200 * j, 2.2, 0.022, 0.08, 6200 * j);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomSubDelaySec);
+        this.noiseBurst(t.boomNoiseDur, t.boomNoiseFrom * j, 0.7, t.boomNoiseVol, t.boomNoiseDelaySec, t.boomNoiseTo * j, false, 'lowpass');
+        this.noiseBurst(t.washDur, t.washFreq * j, 0.8, t.washVol, t.washDelaySec, undefined, false, 'highpass', t.washAttackSec);
+        for (let i = 0; i < t.sparkleTicks; i += 1) {
+          this.noiseBurst(t.sparkleDur, t.sparkleFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.sparkleVol, t.sparkleStartSec + i * t.sparkleStepSec, undefined, false, 'highpass');
+        }
+        if (includeVoice) this.playVoice('celestialSoulWeaver', t.voiceDelaySec, 'lumi');
         break;
-      case 'theo':
-        // Golem Awakening: titanic earth rumble + monolith chord
-        this.tone(78 * j, 0.65, 'triangle', 0.08, 30 * j);
-        this.noiseBurst(0.6, 520 * j, 0.8, 0.052, 0, 180 * j);
-        this.tone(196 * j, 0.52, 'sawtooth', 0.032, 294 * j, 0.1);
-        this.tone(392 * j, 0.48, 'triangle', 0.03, 587 * j, 0.18);
+      }
+      case 'theo': {
+        // Colossal Golem Awakening: subterranean rumble rise + Pebble chirp -> hush
+        // at ~0.45s -> landslide detonation on the quake frame (0.5s) -> canyon tail.
+        const t = THEO_SFX.golemAwakening;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, 0.7, t.riseVol, 0, t.riseTo * j, false, 'lowpass', t.riseAttackSec);
+        this.tone(t.riseToneFrom * j, t.riseToneDur, 'sine', t.riseToneVol, t.riseToneTo * j);
+        for (let i = 0; i < t.chirpTicks; i += 1) {
+          this.noiseBurst(t.chirpDur, t.chirpFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chirpVol, t.chirpStartSec + i * t.chirpStepSec);
+        }
+        this.noiseBurst(t.grindDur, t.grindFrom * j, t.grindQ, t.grindVol, 0.05, t.grindTo * j, false, 'bandpass', t.grindAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomSubDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
+        this.noiseBurst(t.slideDur, t.slideFrom * j, t.slideQ, t.slideVol, t.slideDelaySec, t.slideTo * j, false, 'lowpass', t.slideAttackSec);
+        for (let i = 0; i < t.boulderTicks; i += 1) {
+          const pan = t.boulderPans[i % t.boulderPans.length];
+          this.noiseBurst(t.boulderDur, (t.boulderFrom - i * 30) * j, 0.9, t.boulderVol, t.boulderStartSec + i * t.boulderStepSec, t.boulderTo * j, false, 'lowpass', 0, pan);
+        }
+        this.noiseBurst(t.canyonDur, t.canyonFrom * j, 0.7, t.canyonVol, t.canyonDelaySec, t.canyonTo * j, false, 'lowpass', t.canyonAttackSec);
+        this.tone(t.tailFrom * j, t.tailDur, 'sine', t.tailVol, t.tailTo * j, t.tailDelaySec);
+        for (let i = 0; i < t.gravelTicks; i += 1) {
+          this.noiseBurst(t.gravelDur, t.gravelFreq * j * (0.8 + Math.random() * 0.45), 2.8, t.gravelVol, t.gravelStartSec + i * t.gravelStepSec);
+        }
+        if (includeVoice) this.playVoice('golemAwakening', t.voiceDelaySec, 'theo');
         break;
-      case 'vexa':
-        // Phantom Eclipse: ominous eclipse gong + dissonant glass shatter
-        this.tone(86 * j, 0.72, 'sine', 0.068, 42 * j);
-        this.tone(246 * j, 0.56, 'sawtooth', 0.032, 174 * j, 0.04);
-        this.tone(349 * j, 0.54, 'triangle', 0.026, 233 * j, 0.08);
-        [0.12, 0.19, 0.27].forEach((d, idx) => {
-          this.noiseBurst(0.18, (3200 + idx * 800) * j, 2.8, 0.024, d, 1400 * j);
+      }
+      case 'vexa': {
+        // Phantom Eclipse: Grim echo-shriek + gravity swell -> void detonation
+        // (sub + crack + tolling dark bell + rift roar) -> sub drone + ghost-whisper tail.
+        const t = VEXA_SFX.phantomEclipse;
+        for (let i = 0; i < t.shriekTicks; i += 1) {
+          this.noiseBurst(t.shriekDur, (t.shriekFrom - i * 350) * j, t.shriekQ, t.shriekVol, t.shriekStartSec + i * t.shriekStepSec, t.shriekTo * j);
+        }
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0.05, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        t.bellNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bellDur, 'sine', t.bellVol, f * 0.995 * j, t.bellDelaySec + idx * t.bellStepSec);
         });
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        this.tone(t.droneFreq * j, t.droneDur, 'sine', t.droneVol, t.droneFreq * 0.96 * j, t.droneDelaySec);
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        for (let i = 0; i < t.whisperTicks; i += 1) {
+          const pan = t.whisperPans[i % t.whisperPans.length];
+          this.noiseBurst(t.whisperDur, t.whisperFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.whisperVol, t.whisperStartSec + i * t.whisperStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        if (includeVoice) this.playVoice('phantomEclipse', t.voiceDelaySec, 'vexa');
         break;
-      case 'hana':
-        // Thousand-Petal Eclipse: shimmering sakura harp arpeggio + warm bell swell
-        [523, 659, 784, 1047, 1319].forEach((f, idx) => {
-          this.tone(f * j, 0.44, 'sine', 0.034, f * 1.12 * j, idx * 0.065);
+      }
+      case 'hana': {
+        // Thousand-Petal Eclipse: lunar-bell toll + lotus swell -> sakura cyclone
+        // peak inside the 0.2-1.05s active window (harp arpeggio + heal lantern
+        // chime + sub bloom) -> night-breeze + temple-chime tail past 1.05s.
+        const t = HANA_SFX.thousandPetal;
+        this.tone(t.bellFrom * j, t.bellDur, 'sine', t.bellVol, t.bellFrom * 0.995 * j);
+        this.tone(t.bell2From * j, t.bell2Dur, 'sine', t.bell2Vol, t.bell2From * 0.995 * j, t.bell2DelaySec);
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+        t.arpNotes.forEach((f, idx) => {
+          this.tone(f * j, t.arpDur, 'triangle', t.arpVol, f * 1.01 * j, t.arpDelaySec + idx * t.arpStepSec);
         });
-        this.tone(262 * j, 0.7, 'triangle', 0.04, 196 * j, 0.05);
-        this.noiseBurst(0.42, 4600 * j, 2.4, 0.022, 0.08, 1800 * j);
+        t.healNotes.forEach((f, idx) => {
+          this.tone(f * j, t.healDur, 'sine', t.healVol, f * 1.005 * j, t.healDelaySec + idx * t.healStepSec);
+        });
+        for (let i = 0; i < t.stormTicks; i += 1) {
+          const pan = t.stormPans[i % t.stormPans.length];
+          this.noiseBurst(t.stormDur, (t.stormFrom - i * 220) * j, t.stormQ, t.stormVol, t.stormStartSec + i * t.stormStepSec, t.stormTo * j, false, 'bandpass', 0, pan);
+        }
+        this.noiseBurst(t.breezeDur, t.breezeFrom * j, t.breezeQ, t.breezeVol, t.breezeDelaySec, t.breezeTo * j, false, 'bandpass', t.breezeAttackSec);
+        t.templeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.templeDur, 'sine', t.templeVol, f * 1.01 * j, t.templeStartSec + idx * t.templeStepSec);
+        });
+        for (let i = 0; i < t.driftTicks; i += 1) {
+          this.noiseBurst(t.driftDur, t.driftFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.driftVol, t.driftStartSec + i * t.driftStepSec, undefined, false, 'highpass');
+        }
+        if (includeVoice) this.playVoice('thousandPetalEclipse', t.voiceDelaySec, 'hana');
         break;
+      }
+    }
+    this.skillBoost = 1;
+  }
+
+  /** Yuki: two-note crystal chime when Shadow Art reaches full charge. */
+  playShadowArtReady(): void {
+    const t = YUKI_SFX.shadowArtReady;
+    const j = this.jitter(0.03);
+    t.notes.forEach((f, idx) => {
+      this.tone(f * j, t.noteDur, 'sine', t.noteVol, f * 0.995 * j, idx * t.noteGapSec);
+      this.noiseBurst(t.tickDur, t.tickFreq * j, t.tickQ, t.tickVol, idx * t.noteGapSec);
+    });
+  }
+
+  /**
+   * Play a hero voice line (random variant) through a plain audio element.
+   * Voice follows the SFX enable/mute switch (see gainFor) and is rate
+   * limited by YUKI_SFX.voice.cooldownMs so barks never machine-gun.
+   */
+  playVoice(line: VoiceLineId, delaySec = 0, hero: VoiceHeroId = 'yuki'): void {
+    const voiceScale = effectiveVoiceMultiplier(this.settings);
+    if (voiceScale <= 0.0005) return;
+    const files = HERO_VOICE_FILES[hero]?.[line];
+    if (!files || files.length === 0) return;
+    const now = performance.now();
+    // Hurt barks get a much longer dedicated cooldown (damage ticks would
+    // otherwise spam them); the death, low-HP and victory lines always cut through —
+    // a killing blow (or a one-shot warning) must never be swallowed by the
+    // anti-spam gates.
+    if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
+    if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
+    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line === 'hurt') this.lastHurtVoiceAt = now;
+    if (line === 'idle') this.lastIdleVoiceAt = now;
+    this.lastVoiceAt = now;
+    this.preloadHeroVoice(hero);
+    const src = files[Math.floor(Math.random() * files.length)];
+    const key = `voice/${hero}/${src}`;
+    let el = this.voiceCache.get(key);
+    if (!el) {
+      el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      this.voiceCache.set(key, el);
+    }
+    const baseVolume =
+      line === 'hurt' ? YUKI_SFX.voice.hurtVolume
+      : line === 'death' ? YUKI_SFX.voice.deathVolume
+      : line === 'lowHp' ? YUKI_SFX.voice.lowHpVolume
+      : line === 'victory' ? YUKI_SFX.voice.victoryVolume
+      : line === 'select' || line === 'battleStart' || line === 'idle' ? YUKI_SFX.voice.volume
+      : YUKI_SFX.voice.skillVolume;
+    const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
+    el.volume = targetVolume;
+    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening / Phantom Eclipse / Thousand-Petal Eclipse): route through a light
+    // hall reverb (wet mix per spec) so the ult name rings over the impact;
+    // gains replace el.volume there.
+    const playWithReverb = (): boolean => {
+      const ctx = this.ensureContext();
+      if (!ctx) return false;
+      try {
+        let chain = this.voiceChainCache.get(key);
+        if (!chain) {
+          const srcNode = ctx.createMediaElementSource(el);
+          const dry = ctx.createGain();
+          const wet = ctx.createGain();
+          const verb = ctx.createConvolver();
+          verb.buffer = this.getReverbBuffer(ctx);
+          srcNode.connect(dry);
+          dry.connect(ctx.destination);
+          srcNode.connect(verb);
+          verb.connect(wet);
+          wet.connect(ctx.destination);
+          chain = { dry, wet };
+          this.voiceChainCache.set(key, chain);
+        }
+        chain.dry.gain.value = Math.max(0.0002, targetVolume);
+        chain.wet.gain.value = Math.max(0, (line === 'solarInferno' ? YUKI_SFX.renUlt.reverbWet : YUKI_SFX.nova.reverbWet) * targetVolume);
+        el.volume = 1;
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const play = () => {
+      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse') && playWithReverb()) return;
+      try {
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+      } catch {
+        // Voice is optional; gameplay continues silently.
+      }
+    };
+    if (delaySec > 0) window.setTimeout(play, delaySec * 1000);
+    else play();
+  }
+
+  /** Fetch a hero's voice files once (first select/cast) so lines never lag. */
+  preloadHeroVoice(hero: VoiceHeroId = 'yuki'): void {
+    const files = HERO_VOICE_FILES[hero];
+    if (!files) return;
+    Object.values(files).flat().forEach((src) => {
+      const key = `voice/${hero}/${src}`;
+      if (!this.voiceCache.has(key)) {
+        const el = new Audio(assetUrl(key));
+        el.preload = 'auto';
+        this.voiceCache.set(key, el);
+      }
+    });
+  }
+
+  preloadYukiVoice(): void {
+    this.preloadHeroVoice('yuki');
+  }
+
+  /** Short decaying-noise impulse for the Nova line's hall reverb. */
+  private getReverbBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.reverbBuffer && this.reverbBuffer.sampleRate === ctx.sampleRate) {
+      return this.reverbBuffer;
+    }
+    const length = Math.max(1, Math.floor(ctx.sampleRate * YUKI_SFX.nova.reverbDecaySec));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      const t = i / length;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.5);
+    }
+    this.reverbBuffer = buffer;
+    return buffer;
+  }
+
+  /** Sustained Blizzard Tempest wind bed; auto-stops after the skill ends. */
+  private startYukiStorm(): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.stopYukiStorm(0.05);
+    const t = YUKI_SFX.tempest;
+    try {
+      const now = ctx.currentTime;
+      const source = ctx.createBufferSource();
+      source.buffer = this.getNoiseBuffer(ctx);
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(t.stormQ, now);
+      filter.frequency.setValueAtTime(t.stormFilterFrom, now);
+      filter.frequency.linearRampToValueAtTime(t.stormFilterTo, now + t.stormDurationSec * 0.35);
+      filter.frequency.linearRampToValueAtTime(t.stormFilterFrom * 0.8, now + t.stormDurationSec);
+      const gain = ctx.createGain();
+      const peak = Math.max(0.0002, t.stormVol * scale);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.25);
+      gain.gain.linearRampToValueAtTime(peak * 0.7, now + t.stormDurationSec * 0.55);
+      gain.gain.linearRampToValueAtTime(peak * 1.05, now + t.stormDurationSec * 0.8);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t.stormDurationSec + t.stormFadeSec);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(now);
+      const timer = window.setTimeout(
+        () => this.stopYukiStorm(),
+        (t.stormDurationSec + t.stormFadeSec) * 1000,
+      );
+      this.yukiStorm = { source, gain, timer };
+    } catch {
+      // Storm bed is optional; the one-shot gust layers still play.
+    }
+  }
+
+  /** Fade out + tear down the Tempest storm bed (battle exit, mute, recast). */
+  stopYukiStorm(fadeSec = 0.12): void {
+    if (!this.yukiStorm) return;
+    const { source, gain, timer } = this.yukiStorm;
+    this.yukiStorm = null;
+    window.clearTimeout(timer);
+    try {
+      const ctx = this.context;
+      if (ctx) {
+        const now = ctx.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.02, fadeSec));
+        source.stop(now + fadeSec + 0.05);
+      } else {
+        source.stop();
+      }
+    } catch {
+      // Already stopped.
     }
   }
 

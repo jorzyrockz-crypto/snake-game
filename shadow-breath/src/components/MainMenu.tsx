@@ -37,6 +37,11 @@ interface MainMenuProps {
   /** Chapter VII in the Story grid: teleport into the selected tier's Abyss. */
   onEnterAbyss: () => void;
   onResetSave: () => void;
+  /** One-shot title entry intent: open straight on the stage/arena selector
+   *  (the title screen's ENDLESS SURVIVAL button). Consumed via the callback
+   *  so returning from battle later lands on the hunter dossier as usual. */
+  startSelectingStage?: boolean;
+  onStartSelectingStageConsumed?: () => void;
 }
 
 const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana'];
@@ -293,6 +298,8 @@ export function MainMenu({
   onStart,
   onEnterAbyss,
   onResetSave,
+  startSelectingStage,
+  onStartSelectingStageConsumed,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
@@ -332,7 +339,14 @@ export function MainMenu({
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
-  const [selectingStage, setSelectingStage] = useState(false);
+  const [selectingStage, setSelectingStage] = useState(startSelectingStage ?? false);
+  const stageSelectConsumedRef = useRef(false);
+  useEffect(() => {
+    if (startSelectingStage && !stageSelectConsumedRef.current) {
+      stageSelectConsumedRef.current = true;
+      onStartSelectingStageConsumed?.();
+    }
+  }, [startSelectingStage, onStartSelectingStageConsumed]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // ── The gauntlet rail is themed by the boss, not the hunter ───────────────
@@ -423,6 +437,7 @@ export function MainMenu({
 
   const handleSelectHunter = (id: CharacterId) => {
     onSelectChar(id);
+    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana') audio.playVoice('select', 0, id);
     // Pressing any hero portrait reveals the hero dossier again
     setSelectingStage(false);
   };
@@ -502,6 +517,19 @@ export function MainMenu({
   useEffect(() => {
     setUpdateCardIndex(0);
   }, [selectedChar.id]);
+
+  // Ren/Zeko/Lumi/Theo/Vexa/Hana idle bark: linger on their select screen and they start
+  // grumbling (first at 12s, then every 45s; reset whenever the hero changes).
+  useEffect(() => {
+    const id = selectedChar.id;
+    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi' && id !== 'theo' && id !== 'vexa' && id !== 'hana') return;
+    const first = window.setTimeout(() => audio.playVoice('idle', 0, id), 12000);
+    const repeat = window.setInterval(() => audio.playVoice('idle', 0, id), 45000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(repeat);
+    };
+  }, [audio, selectedChar.id]);
 
   // Reset highlighted skill, cancel any active preview cast, and prioritize
   // this hunter's real VFX sheets so clicking skills plays them instantly.
