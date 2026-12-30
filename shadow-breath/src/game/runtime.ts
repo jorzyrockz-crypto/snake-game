@@ -128,6 +128,7 @@ export class GameRuntime {
   private enemyWindupStates = new Map<number, string>();
   private previousBossAttackKey = '';
   private previousSpiritArrowCount = 0;
+  private previousWeaverCount = 0;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
@@ -723,6 +724,10 @@ export class GameRuntime {
       this.audio.arrowShot(clamp((arrow.x - player.x) / 420, -0.7, 0.7), (arrow.knockback ?? 0) >= 14);
     }
     this.previousSpiritArrowCount = arrows.length;
+    // Lumi ult arrow rain: a fresh Celestial Soul Weaver effect schedules the synced rain sound.
+    const weavers = this.state.effects.filter((e) => e.kind === 'celestialSoulWeaver' && !e.hostile).length;
+    if (weavers > this.previousWeaverCount) this.audio.lumiUltRain();
+    this.previousWeaverCount = weavers;
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {

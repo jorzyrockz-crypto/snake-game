@@ -810,7 +810,12 @@ pluck + accelerating launch whoosh (spirit FM bell kept lighter, heavy =
 draw-rise then delayed bigger release; generated `sfx/basic/lumi/*` files
 still override), plus `arrowShot()` fired when a non-hostile Spirit Arrow
 effect spawns (release snap + string creak -> launch whoosh -> 0.32s
-flight whistle, panned by arrow offset, heavy arrows bigger).
+flight whistle, panned by arrow offset, heavy arrows bigger). Her ult's
+arrow-rain finale got `lumiUltRain()` synced to Celestial Soul Weaver's
+frames: four descending whistle volleys on rain frames 4-7 (0.33-0.58s,
+panning across the field) with landing patter, then the frame-8 sunburst
+boom + reverbed bells + sparkle tail — fired when a non-hostile weaver
+effect spawns.
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading

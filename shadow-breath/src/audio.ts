@@ -521,6 +521,14 @@ export const ARROW_SHOT_SFX = {
   whistleFrom: 1900, whistleTo: 950, whistleDur: 0.26, whistleVol: 0.013, whistleDelaySec: 0.04,
 };
 
+/** Lumi ult arrow rain (Celestial Soul Weaver frames 4-7): descending whistle volleys + impact patter, frame-8 sunburst boom/chime. */
+export const ARROW_RAIN_SFX = {
+  volleyFrom: 2600, volleyTo: 750, volleyDur: 0.3, volleyVol: 0.04, volleyDelays: [0.33, 0.42, 0.5, 0.58],
+  whistleFrom: 2100, whistleTo: 750, whistleDur: 0.28, whistleVol: 0.012,
+  impactDelaySec: 0.18, impactFreq: 3200, impactVol: 0.02, thudFrom: 200, thudTo: 80, thudVol: 0.02,
+  burstDelaySec: 0.67, burstSubFrom: 392, burstSubTo: 98, burstSubDur: 0.5, burstSubVol: 0.07,
+};
+
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
@@ -2644,6 +2652,32 @@ export class AudioManager {
     this.noiseBurst(t.launchDur, t.launchFrom * j, 1.7, t.launchVol * v, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec, pan);
     this.noiseBurst(t.flyDur, t.flyFrom * j, 2.2, t.flyVol * v, t.flyDelaySec, t.flyTo * j, false, 'bandpass', 0.05, pan, t.flyMid * j, 0.45);
     this.tone(t.whistleFrom * j, t.whistleDur, 'sine', t.whistleVol * v, t.whistleTo * j, t.whistleDelaySec, false, pan);
+  }
+
+  /** Lumi ultimate arrow rain (ARROW_RAIN_SFX): four descending whistle volleys synced to rain frames 4-7 (0.33-0.58s) with impact patter, then frame-8 (0.67s) sunburst boom + bells. */
+  lumiUltRain(): void {
+    const t = ARROW_RAIN_SFX;
+    // pre-rain shimmer as the first arrows leave the sky
+    this.noiseBurst(0.25, 4000, 1.6, 0.02, 0.05, undefined, false, 'highpass', 0.1);
+    this.fmTone(1568, 0.4, 0.012, 0.08, 2, 2);
+    // rain volleys: falling-arrow whistles sweeping across the field, patter on landing
+    const pans = [-0.35, -0.12, 0.15, 0.38];
+    t.volleyDelays.forEach((d, i) => {
+      const j = this.jitter(0.08);
+      const pan = pans[i] ?? 0;
+      this.noiseBurst(t.volleyDur, t.volleyFrom * j, 2.2, t.volleyVol, d, t.volleyTo * j, false, 'bandpass', 0.02, pan);
+      this.tone(t.whistleFrom * j, t.whistleDur, 'sine', t.whistleVol, t.whistleTo * j, d, false, pan);
+      this.noiseBurst(0.03, t.impactFreq * j, 2.5, t.impactVol, d + t.impactDelaySec, undefined, false, 'highpass', 0, pan);
+      this.tone(t.thudFrom * j, 0.08, 'sine', t.thudVol, t.thudTo * j, d + t.impactDelaySec, false, pan);
+    });
+    // frame-8 sunburst: chime boom + bells to reverb + sparkle tail
+    this.tone(t.burstSubFrom, t.burstSubDur, 'sine', t.burstSubVol, t.burstSubTo, t.burstDelaySec);
+    this.noiseBurst(0.4, 1200, 1, 0.05, t.burstDelaySec, 200, false, 'lowpass', 0.02);
+    this.fmTone(1046, 0.5, 0.028, t.burstDelaySec, 2, 3, 0.7);
+    this.fmTone(1568, 0.45, 0.024, t.burstDelaySec + 0.04, 2, 3, 0.7);
+    [0.75, 0.85, 0.95].forEach((d) => {
+      this.noiseBurst(0.04, 5200, 2.5, 0.016, d, undefined, false, 'highpass');
+    });
   }
 
   ultimate(): void {

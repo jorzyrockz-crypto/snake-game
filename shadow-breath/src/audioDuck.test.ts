@@ -37,6 +37,7 @@ describe('AudioManager.duckBgm', () => {
       audio.enemySlash(-0.2, true);
       audio.arrowShot(0.3);
       audio.arrowShot(-0.3, true);
+      audio.lumiUltRain();
     }).not.toThrow();
   });
 });
