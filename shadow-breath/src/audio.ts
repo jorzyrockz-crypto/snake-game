@@ -1093,16 +1093,51 @@ export class AudioManager {
 
   previewSfx(kind: 'click' | 'slash' = 'slash'): void {
     if (kind === 'click') {
-      this.tone(520, 0.05, 'triangle', 0.032, 740, 0, false);
-      this.noiseBurst(0.022, 3000, 2.2, 0.014, 0, undefined, false);
+      this.cinematicClick('soft', this.jitter(0.045), false);
       return;
     }
     this.slash();
   }
 
   /**
-   * Dynamic tactile click with organic pitch jitter, optional horizontal pan-pitch
-   * shift (`panHint` in 0..1), and crisp filtered micro-transient.
+   * Cinematic UI click recipe: sub thump (timber knock) + metallic latch tick +
+   * air-edge sheen + hall shimmer tail. `danger` goes deep (double sub boom +
+   * dull tick), `canvas` stays a quiet tap, `toggle` latches brighter with a
+   * second tick. All variants keep the organic jitter / pan-pitch bias.
+   */
+  private cinematicClick(variant: 'soft' | 'toggle' | 'danger' | 'canvas', j: number, ui: boolean): void {
+    if (variant === 'danger') {
+      this.tone(110 * j, 0.14, 'sine', 0.055, 48 * j, 0, ui, 0, 0.3, 2);
+      this.tone(95 * j, 0.11, 'sine', 0.032, 44 * j, 0.09, ui, 0, 0.3, 2);
+      this.noiseBurst(0.04, 900 * j, 1.4, 0.02, 0, undefined, ui, 'bandpass', 0.002);
+      this.tone(220 * j, 0.08, 'triangle', 0.02, 160 * j, 0, ui);
+      return;
+    }
+    if (variant === 'canvas') {
+      this.tone(130 * j, 0.05, 'sine', 0.02, 70 * j, 0, ui, 0, 0.2);
+      this.tone(520 * j, 0.03, 'triangle', 0.01, 700 * j, 0, ui);
+      this.noiseBurst(0.018, 2400 * j, 2.5, 0.012, 0, undefined, ui, 'bandpass', 0.001);
+      return;
+    }
+    const latch = variant === 'toggle';
+    const jb = latch ? j * 1.12 : j;
+    // sub thump — the cinematic knock under the tick
+    this.tone((latch ? 165 : 150) * jb, latch ? 0.07 : 0.09, 'sine', latch ? 0.04 : 0.045, 62 * jb, 0, ui, 0, 0.25, 1.5);
+    // warm ping rising through the click
+    this.tone(660 * jb, 0.05, 'triangle', 0.024, 990 * jb, 0, ui);
+    // metallic latch tick (+ a second latch snap on toggles)
+    this.noiseBurst(0.03, 2600 * jb, 2.5, 0.026, 0, undefined, ui, 'bandpass', 0.001);
+    if (latch) this.noiseBurst(0.025, 3100 * jb, 2.5, 0.015, 0.035, undefined, ui, 'bandpass', 0.001);
+    // air-edge sheen
+    this.noiseBurst(0.07, 800 * jb, 1.2, 0.011, 0.004, 2600 * jb, ui, 'bandpass', 0.008);
+    // hall shimmer tail
+    this.tone(1568 * jb, 0.12, 'sine', 0.008, 1568 * jb, 0.02, ui, 0, 0.5);
+  }
+
+  /**
+   * Cinematic click for every control (global delegated handler + direct calls):
+   * organic pitch jitter, optional horizontal pan-pitch shift (`panHint` in 0..1).
+   * `cta` keeps the bigger `startHunt` unsheathe impact.
    */
   click(variant: ClickVariant = 'soft', panHint = 0.5): void {
     if (this.gainFor(true) <= 0.0005) return;
@@ -1113,31 +1148,11 @@ export class AudioManager {
     const pitchBias = 0.92 + Math.max(0, Math.min(1, panHint)) * 0.16;
     const j = this.jitter(0.045) * pitchBias;
 
-    if (variant === 'toggle') {
-      this.tone(520 * j, 0.048, 'triangle', 0.032, 760 * j, 0, true);
-      this.noiseBurst(0.024, 2900 * j, 2.2, 0.014, 0, undefined, true);
-      return;
-    }
     if (variant === 'cta') {
       this.startHunt();
       return;
     }
-    if (variant === 'danger') {
-      this.tone(240 * j, 0.075, 'triangle', 0.034, 150 * j, 0, true);
-      this.tone(180 * j, 0.085, 'sine', 0.026, 110 * j, 0.055, true);
-      this.noiseBurst(0.03, 950, 1.4, 0.012, 0, undefined, true);
-      return;
-    }
-    if (variant === 'canvas') {
-      this.tone(360 * j, 0.032, 'sine', 0.014, 260 * j, 0, true);
-      this.noiseBurst(0.018, 2200 * j, 3.0, 0.008, 0, undefined, true);
-      return;
-    }
-
-    // Default crisp UI button click: mechanical transient + warm tonal tick
-    this.tone(440 * j, 0.055, 'triangle', 0.028, 610 * j, 0, true);
-    this.tone(880 * j, 0.032, 'sine', 0.014, 1080 * j, 0, true);
-    this.noiseBurst(0.022, 3200 * j, 2.4, 0.013, 0, undefined, true);
+    this.cinematicClick(variant, j, true);
   }
 
   hover(panHint = 0.5): void {

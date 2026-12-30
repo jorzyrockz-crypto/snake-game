@@ -38,6 +38,11 @@ describe('AudioManager.duckBgm', () => {
       audio.arrowShot(0.3);
       audio.arrowShot(-0.3, true);
       audio.lumiUltRain();
+      audio.click();
+      audio.click('toggle');
+      audio.click('danger');
+      audio.click('canvas');
+      audio.previewSfx('click');
     }).not.toThrow();
   });
 });

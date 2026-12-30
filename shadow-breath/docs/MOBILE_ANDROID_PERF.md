@@ -817,7 +817,7 @@ panning across the field) with landing patter, then the frame-8 sunburst
 EXPLOSION (soft-clipped 135→28Hz sub boom + 4200→110Hz blast sweep + air
 whoosh + rolling rumble + panning debris crackle, soul bells ringing
 through the tail) — fired when a non-hostile weaver
-effect spawns.
+effect spawns. UI clicks were replaced with a cinematic recipe (sub thump + metallic latch tick + air-edge sheen + hall shimmer) in `cinematicClick()`, used by every `click()` variant and the settings preview; danger stays a deep double-boom, canvas a quiet tap, CTA keeps the `startHunt` unsheathe.
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
