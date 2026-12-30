@@ -794,7 +794,10 @@ was then rebuilt to match ("make a terrifying boss roar"): chest-inhale
 rumble -> 13Hz-tremolo-chopped guttural growl (110->36Hz, k3 clip) +
 detuned 55/58.3/82.4/110Hz stack darkening through a falling lowpass ->
 breathy 300->900->250Hz bandpass body + detuned screech partials -> sub
-tail boom (72->26Hz), ~1.1s (`BOSS_ROAR_SFX`); triggers unchanged
+tail boom (72->26Hz), ~1.1s (`BOSS_ROAR_SFX`), then given a true sub bed
+(55->29Hz continuous fundamental + 95Hz lowpass rumble, stack/tail up) so
+the bass carries on full-range playback while the louder 82/110Hz stack
+keeps it audible on phone speakers; triggers unchanged
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading

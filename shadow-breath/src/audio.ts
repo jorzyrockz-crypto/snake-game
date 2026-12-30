@@ -504,10 +504,12 @@ export const JUMP_STOMP_SFX = {
 export const BOSS_ROAR_SFX = {
   inhaleDur: 0.16, inhaleVol: 0.035,
   growlFrom: 110, growlTo: 36, growlDur: 0.95, growlVol: 0.075, growlTremHz: 13,
-  stackFreqs: [55, 58.27, 82.41, 110], stackDur: 0.9, stackVol: 0.04,
+  stackFreqs: [55, 58.27, 82.41, 110], stackDur: 0.9, stackVol: 0.05,
+  subFrom: 55, subTo: 29, subDur: 1.05, subVol: 0.16, subDelaySec: 0.08,
+  rumbleFreq: 95, rumbleDur: 0.9, rumbleVol: 0.06,
   breathFrom: 300, breathMid: 900, breathTo: 250, breathDur: 0.85, breathVol: 0.055,
   screechFrom: 740, screechTo: 480, screechDur: 0.45, screechDelaySec: 0.1, screechVol: 0.022,
-  tailFrom: 72, tailTo: 26, tailDur: 0.55, tailDelaySec: 0.55, tailVol: 0.11,
+  tailFrom: 72, tailTo: 26, tailDur: 0.7, tailDelaySec: 0.55, tailVol: 0.16,
 };
 
 interface BasicHitSpec {
@@ -2586,6 +2588,9 @@ export class AudioManager {
     const d = 0.08;
     // guttural growl: pitch collapse chopped by 13Hz tremolo (throat rattle), soft-clipped
     this.tremoloTone(t.growlFrom * j, t.growlTo * j, t.growlDur, 'sawtooth', t.growlVol, t.growlTremHz, d, 3);
+    // sub bed: continuous 55->29Hz fundamental under the whole roar (chest weight) + low rumble body
+    this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, d + t.subDelaySec);
+    this.noiseBurst(t.rumbleDur, t.rumbleFreq * j, 0.8, t.rumbleVol, d, 60 * j, false, 'lowpass', 0.12);
     // detuned low stack darkening through a falling lowpass, soft-clipped
     t.stackFreqs.forEach((f) => {
       this.sweepTone('sawtooth', f * j, t.stackDur, t.stackVol, d, 'lowpass', 900, undefined, 180, 0.8, 3);
