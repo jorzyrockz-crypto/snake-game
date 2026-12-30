@@ -667,6 +667,19 @@ Both idle takes (3.27s each) were then recorded with `voice-11`,
 completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
 (19/19) and Ren (21/21) on the shared multi-hero voice system.
 
+**SFX dropout fix (AudioContext lifecycle).** The user reported SFX
+"sometimes wont work". Causes found in `AudioManager`: (1) resume was
+only attempted in the exact `'suspended'` state — iOS puts the context
+in `'interrupted'` after calls/notifications/screen-lock, and sounds
+scheduled there never play; (2) a `'closed'` context was returned
+forever (oscillator errors swallowed by the scheduling try/catch), so
+one closed context meant permanent silence until reload; (3) the App
+gesture unlock was once-only, so a mid-session suspension was never
+recovered. Fix: discard closed contexts together with their bound
+buffers/routed voice elements and recreate; resume any non-running
+state in `ensureContext`/`unlockAudio`; persistent (every-gesture)
+unlock in `App.tsx`; `visibilitychange` resume inside `AudioManager`.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the
@@ -677,7 +690,16 @@ the constant is the single global level knob. Bombastic pass: at the
 user's request ("boombastic skill sounds, it too low") the constant was
 raised 1.6 → 2.5 (≈+56% skill/ult level across all seven heroes,
 including hero-select cast previews); basics, UI, and voice lines are
-unaffected. Trim the constant if peaks clip on small speakers.
+unaffected. Trim the constant if peaks clip on small speakers. Second bombastic
+pass: the user still perceived SFX at ~20% loudness — recipe layer
+volumes are 0.02–0.09 amplitudes against voice lines at 0.7–1.0 — so
+`SKILL_SFX_GAIN` went 2.5 → 4.0 and all synthesized SFX (tone/noise,
+incl. basics, UI, stings, boss cues) now route through a shared
+DynamicsCompressor bus (`getSfxBus`: threshold −14 dB, ratio 10,
+attack 2 ms, release 0.24 s, +1.7 makeup into the destination). The
+compressor tames summed peaks, so perceived level rises across the
+board without hard clipping; HTMLAudio voice lines bypass the bus
+unchanged. `discardContext` resets the bus with the context.
 
 **Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
 as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills

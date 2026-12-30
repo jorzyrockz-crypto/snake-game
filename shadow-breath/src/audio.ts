@@ -629,10 +629,11 @@ export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
 
 /**
  * Global loudness multiplier for hero skill/ult SFX (all heroes; basics,
- * UI and voice lines unaffected). Bombastic pass: raised 1.6 → 2.5 after
- * user feedback that skills still read low.
+ * UI and voice lines unaffected). Bombastic passes: 1.6 → 2.5 → 4.0 after
+ * repeated user feedback that skills still read low (~20% perceived).
+ * Summed peaks are tamed by the shared compressor bus (getSfxBus).
  */
-export const SKILL_SFX_GAIN = 2.5;
+export const SKILL_SFX_GAIN = 4.0;
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -647,12 +648,37 @@ export class AudioManager {
   private lastHurtVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
+  private sfxBus: GainNode | null = null;
+  private sfxBusContext: AudioContext | null = null;
   private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
       ? { ...DEFAULT_AUDIO_SETTINGS, muted: mutedOrSettings }
       : { ...mutedOrSettings };
+    // Browsers suspend/interrupt the AudioContext when the tab hides or
+    // the OS interrupts audio (call, screen lock, headset switch); resume
+    // when visible again instead of staying silent until reload. Acts on
+    // an existing context only — never creates one here.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !this.context) return;
+        if (this.context.state === 'closed') this.discardContext();
+        else if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
+      });
+    }
+  }
+
+  /** Drop a closed context plus everything bound to it (buffers, routed voice elements) so a fresh one can be created. */
+  private discardContext(): void {
+    this.context = null;
+    this.noiseBuffer = null;
+    this.reverbBuffer = null;
+    this.voiceCache.clear();
+    this.voiceChainCache.clear();
+    this.yukiStorm = null;
+    this.sfxBus = null;
+    this.sfxBusContext = null;
   }
 
   setMuted(muted: boolean): void {
@@ -677,8 +703,11 @@ export class AudioManager {
     try {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextConstructor) return;
+      if (this.context?.state === 'closed') this.discardContext();
       if (!this.context) this.context = new AudioContextConstructor();
-      if (this.context.state === 'suspended') {
+      // Any non-running state ('suspended', iOS 'interrupted', ...): a
+      // sound scheduled into a non-running context never plays.
+      if (this.context.state !== 'running') {
         void this.context.resume().catch(() => undefined);
       }
     } catch {
@@ -695,14 +724,42 @@ export class AudioManager {
     try {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextConstructor) return null;
+      if (this.context?.state === 'closed') this.discardContext();
       if (!this.context) this.context = new AudioContextConstructor();
-      if (this.context.state === 'suspended') {
+      if (this.context.state !== 'running') {
         void this.context.resume().catch(() => undefined);
       }
       return this.context;
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Shared synthesized-SFX bus: every tone/noise layer sums into one
+   * DynamicsCompressor (threshold -14dB, ratio 10) with +1.7 makeup gain
+   * before the destination. Recipe layer volumes are small amplitudes
+   * (0.02–0.09) next to voice lines at 0.7–1.0, so this lifts perceived
+   * SFX level across the board while the compressor — not hard clipping
+   * — tames summed peaks. Voice elements bypass the bus (direct output).
+   */
+  private getSfxBus(ctx: AudioContext): AudioNode {
+    if (this.sfxBus && this.sfxBusContext === ctx) return this.sfxBus;
+    const input = ctx.createGain();
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -14;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 10;
+    compressor.attack.value = 0.002;
+    compressor.release.value = 0.24;
+    const makeup = ctx.createGain();
+    makeup.gain.value = 1.7;
+    input.connect(compressor);
+    compressor.connect(makeup);
+    makeup.connect(ctx.destination);
+    this.sfxBus = input;
+    this.sfxBusContext = ctx;
+    return input;
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -755,9 +812,9 @@ export class AudioManager {
         const panner = ctx.createStereoPanner();
         panner.pan.value = Math.max(-1, Math.min(1, pan));
         gain.connect(panner);
-        panner.connect(ctx.destination);
+        panner.connect(this.getSfxBus(ctx));
       } else {
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxBus(ctx));
       }
       oscillator.start(now);
       oscillator.stop(now + duration + 0.025);
@@ -810,9 +867,9 @@ export class AudioManager {
         const panner = ctx.createStereoPanner();
         panner.pan.value = Math.max(-1, Math.min(1, pan));
         gain.connect(panner);
-        panner.connect(ctx.destination);
+        panner.connect(this.getSfxBus(ctx));
       } else {
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxBus(ctx));
       }
       source.start(now);
       source.stop(now + duration + 0.02);

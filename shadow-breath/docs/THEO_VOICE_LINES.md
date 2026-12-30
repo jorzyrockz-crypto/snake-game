@@ -116,7 +116,7 @@ Shared voice spec (`YUKI_SFX.voice`): `volume` 0.7 (select/battle/idle),
 `skillVolume` 0.38 (skills/ult, under the SFX), `hurtVolume` 0.34,
 `lowHpVolume` 0.42, `victoryVolume` 0.6, `deathVolume` 0.55,
 `cooldownMs` 1500, `hurtCooldownMs` 4500, `idleCooldownMs` 20000.
-Skill/ult SFX loudness rides the global `SKILL_SFX_GAIN` (2.5×).
+Skill/ult SFX loudness rides the global `SKILL_SFX_GAIN` (4.0×).
 Settings → Audio → Voice Lines slider scales all Theo lines identically.
 
 ## File management
