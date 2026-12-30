@@ -211,7 +211,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   jorux: {
     id: 'jorux',
     name: 'Jorux',
-    className: 'The Crimson Dragon Fist',
+    className: 'The Azure Dragon Fist',
     age: 32,
     asset: 'jorux',
     cellSize: 512,
@@ -221,10 +221,10 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     damage: 18,
     range: 240,
     color: '#dc2626',
-    secondary: '#d97706',
-    ultimate: 'Inferno Dragon Descent (Shadow Burst)',
-    description: 'A fearless, hot-blooded prodigy who absorbed a rogue flame-dragon core bare-handed, binding its power beneath runic seals seared across his arm and chest. He ditches blades and staves entirely — every punch throws molten sparks, and every surge of his runic arm unleashes snapping spirit-dragons.',
-    skillDescription: 'Core Blast · Dragon Rush · Tri-Dragon · Descent',
+    secondary: '#38bdf8',
+    ultimate: 'Sky Dragon Descent (Shadow Burst)',
+    description: 'Jorux wears the crimson sash of a borderland demon hunter, but the power burning inside him is pure azure lightning-flame — the unbound spirit of an ancient sky-dragon he tamed bare-handed. Refusing blades or staves, he channels the dragon’s ki directly through his fists and kicks, sending glowing blue spirit-dragons tearing across the battlefield.',
+    skillDescription: 'Sphere · Rush · Barrage · Descent',
   },
 };
 
@@ -904,8 +904,8 @@ export const JORUX_TUNING = {
 
 export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
   sigilSpread: {
-    name: 'Dragon Core Blast',
-    description: 'Compresses roaring fire between his hands into a swirling Dragonfire Spirit Orb and launches it down the lane, detonating in a high-impact starburst explosion.',
+    name: 'Azure Dragon Sphere',
+    description: 'Gathers swirling blue ki between both palms and fires a compressed Dragon Sphere straight across the lane — it drags light enemies along its swirling tail before detonating in a crisp azure starburst explosion on heavy impact.',
     key: 'U / 1',
     cooldown: 6.0,
     castDuration: 0.44,
@@ -914,7 +914,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
   },
   rubyLance: {
     name: 'Coiling Dragon Rush',
-    description: 'Surrounds himself in a coiled serpentine flame dragon and rockets forward through enemies, knocking back demons in his path and leaving erupting flame pillars burning along his wake.',
+    description: 'Surges forward in a high-speed Dragon Sprint wrapped in a coiled blue serpent-dragon, finishing with a flying spinning dragon kick that knocks enemies back — brief damage reduction mid-dash, sizzling blue ground flames left in his wake.',
     key: 'I / 2',
     cooldown: 6.5,
     castDuration: 0.42,
@@ -922,8 +922,8 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     damage: JORUX_TUNING.lanceDamage,
   },
   crimsonSwap: {
-    name: 'Tri-Dragon Roar',
-    description: 'Slams his runic forearm forward to summon three flaming dragon heads fanning outward across the upper, center, and lower lanes, tearing through clustered demon swarms.',
+    name: 'Tri-Dragon Barrage',
+    description: 'Plants his stance and drives a triple-dragon punch forward, unleashing three roaring azure dragon heads fanning across the upper, center, and lower lanes — tearing through clustered demon waves with heavy knockback.',
     key: 'O / 3',
     cooldown: 8.0,
     castDuration: 0.38,
@@ -933,7 +933,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
 };
 
 export const SCARLET_STARFALL = {
-  name: 'Inferno Dragon Descent (Shadow Burst)',
+  name: 'Sky Dragon Descent (Shadow Burst)',
   key: 'E / K',
   damage: 110,
   radius: 1600,
@@ -970,7 +970,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
-  jorux: 'Crimson Flame Fist',
+  jorux: 'Dragon-Fang Martial Arts',
 };
 
 /** One-liner shown for each hero's basic attack in the dossier. */
@@ -982,7 +982,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
-  jorux: 'Flaming right-hand punch, spinning rune sweep with twin bolts, and a dragon-head palm thrust finisher that knocks back light demons and stokes Dragonfire stacks (max 5).',
+  jorux: 'Rising dragon uppercut, sweeping roundhouse kick, and a forward dragon-palm thrust that fires a roaring azure dragon head down the lane — combo finishers build Dragon Ki stacks (max 5).',
 };
 
 export interface HeroUpdateEntry {
@@ -1025,9 +1025,10 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
   jorux: {
     tag: 'Redesigned',
     changes: [
-      'New look: bare-handed flame-dragon brawler — spiky crimson-tipped hair, chest runes, and a whipping waist sash replace the old noble coat',
-      'Complete art redraw: battle sprite sheets, hurt & death states, skill cast poses, and blue dragonfire effects all remade to match',
-      'Skills renamed around the dragon: Dragon Core Blast · Coiling Dragon Rush · Tri-Dragon Roar · Inferno Dragon Descent',
+      'New look: crimson-and-black hunter gear with red sash and tattoos — a bare-handed brawler who refuses blades and staves',
+      'Complete art redraw: battle sprite sheets, hurt & death states, skill cast poses, and azure dragonfire effects all remade to match',
+      'Skills rebuilt around the martial kit: Azure Dragon Sphere · Coiling Dragon Rush · Tri-Dragon Barrage · Sky Dragon Descent',
+      'Dragon Ki builds to 5 stacks; at full stacks Azure Overdrive flares — Dragon Barrier protection plus empowered blue flame pillars under his next skill’s impacts',
       'Fresh roster bust portrait and skill icons in the new dragonfire style',
     ],
   },

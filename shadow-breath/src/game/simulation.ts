@@ -1936,7 +1936,7 @@ function joruxUltimateHit(state: GameState): void {
     centerX,
   };
   state.shake = Math.max(state.shake, 8);
-  burst(state, player.x, groundY(player.lane) - 90, '#dc2626', 22, 220);
+  burst(state, player.x, groundY(player.lane) - 90, '#38bdf8', 22, 220);
 }
 
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
@@ -2446,8 +2446,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     state.nextJoruxSigilId = nextIdBase + created.length;
     const merged = [...sigils, ...created];
     state.joruxSigils = merged.slice(Math.max(0, merged.length - JORUX_TUNING.maxActiveSigils));
-    burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#dc2626', 18, 175);
-    floatText(state, player.x, groundY(player.lane) - 145, 'Dragon Core Blast!', '#fb7185');
+    burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#38bdf8', 18, 175);
+    floatText(state, player.x, groundY(player.lane) - 145, 'Azure Dragon Sphere!', '#38bdf8');
     return;
   }
   if (skill === 'rubyLance') {
@@ -2462,11 +2462,11 @@ function triggerSkill(state: GameState, skill: SkillId): void {
       if (dx >= -20 - body && dx <= 640 + body && Math.abs(enemy.lane - player.lane) <= 0.85) {
         damageEnemy(state, enemy, dmg, player.facing, true);
         addSkillEffect(state, 'joruxLanceShatter', enemy.x, enemy.lane, player.facing, 0.85, 0, true);
-        burst(state, enemy.x, groundY(enemy.lane) - 60, '#fb7185', 9, 155);
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#38bdf8', 9, 155);
       }
     });
     state.shake = Math.max(state.shake, 5);
-    floatText(state, player.x, groundY(player.lane) - 152, 'Coiling Dragon Rush!', '#fb7185');
+    floatText(state, player.x, groundY(player.lane) - 152, 'Coiling Dragon Rush!', '#38bdf8');
     return;
   }
   if (skill === 'crimsonSwap') {
@@ -2544,8 +2544,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
           damageEnemy(state, enemy, swapDmg, dir, true, enemy.kind === 'boss' ? 0 : JORUX_TUNING.swapKnockback);
         }
       });
-      burst(state, player.x, groundY(player.lane) - 55, '#dc2626', 18, 185);
-      floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Roar!', '#fb7185');
+      burst(state, player.x, groundY(player.lane) - 55, '#38bdf8', 18, 185);
+      floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Barrage!', '#38bdf8');
       state.shake = Math.max(state.shake, 5);
       return;
     }
@@ -2554,7 +2554,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     player.inv = Math.max(player.inv, 0.25);
     addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.9, 0, true);
     addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 0.95, 0, true);
-    floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Roar!', '#fb7185');
+    floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Barrage!', '#38bdf8');
     return;
   }
   if (skill === 'blossomSnare') {

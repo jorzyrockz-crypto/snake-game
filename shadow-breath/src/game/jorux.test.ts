@@ -9,19 +9,19 @@ function step(state: ReturnType<typeof createGameState>, seconds: number, dt = 1
   }
 }
 
-describe('Jorux (The Crimson Dragon Fist)', () => {
+describe('Jorux (The Azure Dragon Fist)', () => {
   it('registers metadata, stats, palette, and 3 skills + ultimate', () => {
     const j = CHARACTERS.jorux;
     expect(j.id).toBe('jorux');
     expect(j.name).toBe('Jorux');
-    expect(j.className).toBe('The Crimson Dragon Fist');
+    expect(j.className).toBe('The Azure Dragon Fist');
     expect(j.age).toBe(32);
     expect(j.hp).toBe(96);
     expect(j.speed).toBe(228);
     expect(j.damage).toBe(18);
     expect(j.range).toBe(240);
     expect(j.color).toBe('#dc2626');
-    expect(j.secondary).toBe('#d97706');
+    expect(j.secondary).toBe('#38bdf8');
     expect(HERO_SKILL_IDS.jorux).toEqual(['sigilSpread', 'rubyLance', 'crimsonSwap']);
     expect(JORUX_SKILLS.sigilSpread.cooldown).toBe(6.0);
     expect(JORUX_SKILLS.rubyLance.cooldown).toBe(6.5);

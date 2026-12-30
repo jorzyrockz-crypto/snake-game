@@ -158,7 +158,7 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
   if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
   if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
-  if (char === 'jorux') return 'Dragonfire stacks (max 5) — at full stacks, his next skill detonates Dragon Ignition';
+  if (char === 'jorux') return 'Dragon Ki stacks (max 5) — at full stacks, Azure Overdrive grants a barrier and empowers his next skill';
   return undefined;
 }
 

@@ -439,15 +439,15 @@ export const HANA_SFX = {
 
 /**
  * ── JORUX SFX TUNING SPEC ─────────────────────────────────────────────────
- * The Crimson Dragon Fist: bare-handed dragonfire per the Jorux sound sheet.
+ * The Azure Dragon Fist: azure dragonfire per the Jorux sound sheet.
  * Timings are start→peak→tail in seconds, volumes pre-master gain. Skill ids
  * are unchanged (sigilSpread/rubyLance/crimsonSwap/scarletStarfall); display
  * names are the new kit. coreExplode fires from the runtime effect sync on
  * detonation (like other heroes' one-shot impact sounds); ignition is the
- * Dragon Ignition passive proc, triggered when the stack passive lands.
+ * Azure Overdrive passive proc, triggered when the stack passive lands.
  */
 export const JORUX_SFX = {
-  coreCast: { // S1 Dragon Core Blast (~0.6s): flame suction -> compressed launch
+  coreCast: { // S1 Azure Dragon Sphere (~0.6s): flame suction -> compressed launch
     suctionFrom: 420, suctionTo: 2600, suctionQ: 2.2, suctionDur: 0.15, suctionVol: 0.09, suctionAttackSec: 0.02,
     chargeFrom: 170, chargeTo: 540, chargeDur: 0.15, chargeVol: 0.05, chargeReverb: 0.2,
     launchFrom: 1500, launchTo: 260, launchQ: 1.1, launchDur: 0.38, launchVol: 0.11, launchDelaySec: 0.15, launchAttackSec: 0.01,
@@ -469,7 +469,7 @@ export const JORUX_SFX = {
     pillarTicks: 5, pillarFreq: 2100, pillarStepFreq: 260, pillarQ: 1.6, pillarDur: 0.12, pillarVol: 0.075, pillarStartSec: 0.12, pillarStepSec: 0.09, pillarTo: 700, pillarAttackSec: 0.008,
     thumpFrom: 170, thumpStepFrom: 18, thumpTo: 70, thumpDur: 0.14, thumpVol: 0.055,
   },
-  roar: { // S3 Tri-Dragon Roar (~0.9s): three panned growls + flame wall
+  roar: { // S3 Tri-Dragon Barrage (~0.9s): three panned growls + flame wall
     growlFreqs: [96, 118, 86], growlPans: [-0.65, 0, 0.65], growlDur: 0.72, growlVol: 0.1, growlStepSec: 0.045, growlReverb: 0.25,
     breathFrom: 1500, breathStepFreq: 220, breathTo: 420, breathQ: 1.4, breathDur: 0.66, breathVol: 0.075, breathAttackSec: 0.03,
     wallFrom: 520, wallTo: 1900, wallQ: 0.8, wallDur: 0.85, wallVol: 0.11, wallDelaySec: 0.02, wallAttackSec: 0.12,
@@ -489,7 +489,7 @@ export const JORUX_SFX = {
     washFrom: 480, washTo: 150, washQ: 0.7, washDur: 1.1, washVol: 0.12, washDelaySec: 0.1, washAttackSec: 0.06,
     atSec: 1.6,
   },
-  ignition: { // passive proc (~0.5s): rune-seal chime -> flame pillar
+  ignition: { // Azure Overdrive passive proc (~0.5s): rune-seal chime -> flame pillar
     chimeNotes: [1975, 2637, 3136], chimeDurs: [0.32, 0.26, 0.2], chimeVols: [0.07, 0.05, 0.035], chimeStepSec: 0.05, chimeReverb: 0.3,
     pingFreq: 6200, pingQ: 2.4, pingDur: 0.08, pingVol: 0.07,
     pillarFrom: 320, pillarTo: 2200, pillarQ: 1.3, pillarDur: 0.38, pillarVol: 0.11, pillarDelaySec: 0.08, pillarAttackSec: 0.02,
@@ -806,7 +806,7 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
-  // Crimson Dragon Fist set (user cue sheet). atk1-3 are the basic-combo
+  // Azure Dragon Fist set (user cue sheet). atk1-3 are the basic-combo
   // kiai fired from playBasic; idle has no recorded take yet.
   jorux: {
     select: ['select-1.mp3'],
@@ -2283,9 +2283,9 @@ export class AudioManager {
         this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
         break;
       }
-      // ── Jorux (The Crimson Dragon Fist) ──
+      // ── Jorux (The Azure Dragon Fist) ──
       case 'sigilSpread': {
-        // Dragon Core Blast: flame suction (0-150ms) -> compressed orb launch.
+        // Azure Dragon Sphere: flame suction (0-150ms) -> compressed orb launch.
         const t = JORUX_SFX.coreCast;
         this.noiseBurst(t.suctionDur, t.suctionFrom * j, t.suctionQ, t.suctionVol, 0, t.suctionTo * j, false, 'bandpass', t.suctionAttackSec);
         this.tone(t.chargeFrom * j, t.chargeDur, 'sine', t.chargeVol, t.chargeTo * j, 0, false, 0, t.chargeReverb);
@@ -2311,7 +2311,7 @@ export class AudioManager {
         break;
       }
       case 'crimsonSwap': {
-        // Tri-Dragon Roar: triple panned growls + wall-of-fire sweep.
+        // Tri-Dragon Barrage: triple panned growls + wall-of-fire sweep.
         const t = JORUX_SFX.roar;
         for (let i = 0; i < 3; i += 1) {
           const at = i * t.growlStepSec;
@@ -2504,7 +2504,7 @@ export class AudioManager {
         break;
       }
       case 'jorux': {
-        // Inferno Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 1.6s.
+        // Sky Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 1.6s.
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
@@ -2517,7 +2517,7 @@ export class AudioManager {
           this.tone(comet.thudFrom * j, comet.thudDur, 'sine', comet.thudVol, comet.thudTo * j, at + comet.thudDelaySec);
           this.noiseBurst(comet.shatterDur, comet.shatterFrom * j, comet.shatterQ, comet.shatterVol, at + comet.thudDelaySec, comet.shatterTo * j, false, 'lowpass', comet.shatterAttackSec);
         }
-        // Centerpiece meteor (1.6s) + full-lane Inferno Dragon Surge
+        // Centerpiece meteor (1.6s) + full-lane Sky Dragon Surge
         this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
         this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
         const surge = JORUX_SFX.surge;
@@ -3271,7 +3271,7 @@ export class AudioManager {
     }
   }
 
-  /** Jorux Dragon Ignition proc (passive): rune-seal chime -> flame pillar. Trigger lands with the stack passive. */
+  /** Jorux Azure Overdrive proc (passive): rune-seal chime -> flame pillar. Trigger lands with the stack passive. */
   playJoruxIgnition(): void {
     const t = JORUX_SFX.ignition;
     const j = this.jitter(0.03);
