@@ -108,9 +108,10 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 692/692 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
-  eviction tests, pass-2 music-manifest tests, emergency-governor tests and the
-  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling).
+- `npm test` — 694/694 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+  eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
+  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling) and
+  the black-matte additive-blending regression tests.
 - `eslint` on touched files — 0 errors (repo-wide warnings are pre-existing).
 - `npm run build` — pass; `dist/` regenerated (split chunks, see §8.1) and is
   committed for GitHub Pages.
@@ -256,3 +257,17 @@ Test-verified (692/692) but, again, **not device-verified** — retest Chapter 5
 on the Camon with Show FPS on. If it still collapses, the badge's
 `draw Xms · sim Yms` split is the next diagnostic: draw-bound points at the
 sheet/hazard raster above; sim-bound would point at particle/enemy counts.
+
+**Black-background demon sprites (follow-up report).** On glow-off devices the
+mobile additive fallback (`additiveOp()`/`screenOp()` → `source-over`) was also
+routed to sheets that are *opaque pure-black art with no alpha channel* — all
+18 minion VFX sheets (attack bursts and the row-3 defeat bursts, hence demons
+dying inside a black square), the Arachnid and Kurokage boss sheets, and the
+Kurokage projectile sheets. Pixel inspection confirmed those 31 sheet families
+(62 files with mobile variants) are the only alpha-less sprites besides the
+backdrops; every body/hero/Kitsune sheet already carries real alpha. Those
+draw sites now composite with `'lighter'`/`'screen'` unconditionally — for
+black-matte art the blend is correctness, not a glow effect — while
+transparent sprites and procedural glow keep the cheap source-over fallback.
+Regression tests pin the composite op used for a minion defeat burst and an
+Arachnid boss sheet on the Low preset.
