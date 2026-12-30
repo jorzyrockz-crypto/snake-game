@@ -81,12 +81,15 @@ export const YUKI_SFX = {
   voice: {
     volume: 0.7, // select / battle-start lines (HTMLAudio volume 0..1)
     skillVolume: 0.38, // skill-cast lines sit UNDER the skill SFX on purpose
+    hurtVolume: 0.34, // short hurt barks — reactive, never louder than the hit SFX
+    deathVolume: 0.55, // final line: present but fading, below select volume
     cooldownMs: 1500, // minimum gap between any two voice lines
+    hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
   },
 };
 
 /** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
-export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova';
+export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova' | 'hurt' | 'death';
 
 export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
   select: ['select-1.mp3', 'select-2.mp3'],
@@ -95,6 +98,8 @@ export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
   glacialSpire: ['spire-1.mp3', 'spire-2.mp3'],
   blizzardTempest: ['tempest-1.mp3', 'tempest-2.mp3'],
   glacialNova: ['nova-1.mp3'],
+  hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+  death: ['death-1.mp3', 'death-2.mp3'],
 };
 
 /** Skill cast → voice line (Yuki-only for now; roll out per hero). */
@@ -114,6 +119,7 @@ export class AudioManager {
   private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode }>();
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
+  private lastHurtVoiceAt = 0;
   private yukiVoicePreloaded = false;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
 
@@ -637,7 +643,12 @@ export class AudioManager {
     const files = YUKI_VOICE_FILES[line];
     if (!files || files.length === 0) return;
     const now = performance.now();
-    if (now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    // Hurt barks get a much longer dedicated cooldown (damage ticks would
+    // otherwise spam them); the death line always cuts through — a killing
+    // blow must never be swallowed by the anti-spam gates.
+    if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
+    if (line !== 'death' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line === 'hurt') this.lastHurtVoiceAt = now;
     this.lastVoiceAt = now;
     this.preloadYukiVoice();
     const src = files[Math.floor(Math.random() * files.length)];
@@ -648,8 +659,12 @@ export class AudioManager {
       el.preload = 'auto';
       this.voiceCache.set(key, el);
     }
-    const isSkillLine = line !== 'select' && line !== 'battleStart';
-    const targetVolume = Math.max(0, Math.min(1, (isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume) * voiceScale));
+    const baseVolume =
+      line === 'hurt' ? YUKI_SFX.voice.hurtVolume
+      : line === 'death' ? YUKI_SFX.voice.deathVolume
+      : line === 'select' || line === 'battleStart' ? YUKI_SFX.voice.volume
+      : YUKI_SFX.voice.skillVolume;
+    const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
     // Nova line only: route through a light hall reverb (wet mix per spec) so
     // the ultimate name rings over the impact; gains replace el.volume there.

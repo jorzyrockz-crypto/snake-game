@@ -508,3 +508,15 @@ were re-recorded with it (same texts/delivery guide), including the pending
 (`en-PH`) and Singaporean (`en-SG`) accents were not available in the voice
 pool; Indian English (`en-IN`) was the supported Asian option. New files
 total ~133 KB. Catalog in `docs/YUKI_VOICE_LINES.md`.
+
+**Hurt & death lines.** Five more lines in the same selected voice: three
+hurt barks ("Tch... I'm fine!", "Ah! That won't stop me!", "Hngh... stay
+back!") and two death lines ("The cold... takes me...", "My blade... rests
+here now."). Hurt fires from the runtime's existing HP-drop check
+(`runtime.ts` tick, alongside the hurt SFX) but is heavily gated in
+`playVoice` — a dedicated 4.5 s hurt cooldown over the global 1.5 s one, at
+`hurtVolume` 0.34, and never on the killing blow. Death fires once at the
+result-sent hook, only on defeat by damage (`!victory && hp <= 0` — lantern
+failures and training respawns excluded), delayed 0.4 s, at `deathVolume`
+0.55, and bypasses the cooldown gates so the final line always lands.
+Voice set is now 15 files, ~188 KB.

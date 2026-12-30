@@ -925,10 +925,21 @@ export class GameRuntime {
       }
     }
 
-    if (this.state.player.hp < this.previousHp) this.audio.hurt();
+    const tookDamage = this.state.player.hp < this.previousHp;
+    if (tookDamage) this.audio.hurt();
+    // Yuki hurt bark (heavily cooldown-gated in AudioManager); never on the
+    // killing blow — the death line below owns that moment.
+    if (tookDamage && !this.state.over && this.state.char === 'yuki') {
+      this.audio.playVoice('hurt');
+    }
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
+      // Death by damage (not lantern-escort failure / training respawn):
+      // Yuki's final line, slightly delayed so the killing blow lands first.
+      if (!this.state.victory && this.state.player.hp <= 0 && this.state.char === 'yuki') {
+        this.audio.playVoice('death', 0.4);
+      }
       this.callbacks.onResult(resultForState(this.state));
     }
     // Deliver the stage-cleared snapshot on the very frame it happens: the

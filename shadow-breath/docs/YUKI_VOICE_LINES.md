@@ -4,8 +4,8 @@ Reference for all of Yuki's (Frostblade) spoken voice lines: exact text,
 trigger, delivery style, file specs, and playback/tuning rules.
 
 - **Hero:** Yuki — Frostblade (age 25).
-- **Files:** 10 MP3s in `public/resources/voice/yuki/` (copied to
-  `dist/resources/voice/yuki/` on build), ~133 KB total, precached by the
+- **Files:** 15 MP3s in `public/resources/voice/yuki/` (copied to
+  `dist/resources/voice/yuki/` on build), ~188 KB total, precached by the
   service-worker manifest (`sw-manifest.json`).
 - **Playback:** `AudioManager.playVoice(line, delaySec)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
@@ -44,6 +44,11 @@ Durations are full file lengths (generated files include head/tail silence).
 | 8 | `tempest-1.mp3` | Blizzard Tempest cast | "Blizzard Tempest — bury them all!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.84 s | 15,501 B |
+| 11 | `hurt-1.mp3` | Player hurt | "Tch... I'm fine!" | Sharp, controlled (pained) | 2.40 s | 9,741 B |
+| 12 | `hurt-2.mp3` | Player hurt | "Ah! That won't stop me!" | Sharp, controlled (pained) | 2.47 s | 10,029 B |
+| 13 | `hurt-3.mp3` | Player hurt | "Hngh... stay back!" | Sharp, controlled (pained) | 2.16 s | 8,781 B |
+| 14 | `death-1.mp3` | Death (defeat by damage) | "The cold... takes me..." | Quiet, fading | 2.81 s | 11,373 B |
+| 15 | `death-2.mp3` | Death (defeat by damage) | "My blade... rests here now." | Quiet, fading | 3.65 s | 14,733 B |
 
 > **Voice pass (user-selected Asian voice):** all 10 lines were re-recorded
 > with a user-selected Asian (Indian English) voice after the user rejected
@@ -101,13 +106,32 @@ never screaming.
     Nova!* at maximum projection, holding the "No-" syllable a fraction
     longer so it rings over the impact SFX.
 
+### Hurt lines (11–13) & death lines (14–15)
+
+Hurt barks are short, sharp reactions — pained but composed: a clipped
+exhalation plus a defiant or dismissive word, never a scream or a yelp.
+Death lines are the inverse of the fierce skill lines: quiet, breathy, and
+fading, each ending with a slight downward fall as if the words cost effort.
+
+11. **"Tch... I'm fine!"** — the *tch* is a quick dismissive click, then
+    reassurance kept cool and even; she refuses to show pain.
+12. **"Ah! That won't stop me!"** — one sharp *ah* on the hit (tight push,
+    no screech), then defiance with a hard edge.
+13. **"Hngh... stay back!"** — a suppressed grunt through clenched effort,
+    warding the attacker off.
+14. **"The cold... takes me..."** — slow, breath thinning across the ellipses;
+    the final word trails off downward.
+15. **"My blade... rests here now."** — composed acceptance, very quiet, the
+    last syllable released rather than pushed.
+
 ## Recording & mix notes
 
 - **Presence:** lines 1–3 carry a slightly closer, intimate calm presence;
   lines 4–10 are stepped back and projected so the fierce delivery reads
-  powerful without clipping.
-- **Dry mix:** lines 1–9 are kept dry and crisp so they cut through battle
-  SFX.
+  powerful without clipping. Hurt lines (11–13) sit close and clipped;
+  death lines (14–15) are intimate, almost whispered.
+- **Dry mix:** lines 1–9 and 11–15 are kept dry and crisp so they cut
+  through battle SFX.
 - **Nova reverb:** line 10 only gets a very light, bright hall reverb
   (default wet 0.12, decay 1.4 s) applied in the playback chain
   (`AudioManager.playVoice` routes `glacialNova` through a generated
@@ -124,6 +148,8 @@ never screaming.
 | `glacialSpire` | Glacial Spire successfully cast | `GameRuntime` skill dispatch via `YUKI_CAST_VOICE` |
 | `blizzardTempest` | Blizzard Tempest successfully cast | `GameRuntime` skill dispatch via `YUKI_CAST_VOICE` |
 | `glacialNova` | Glacial Nova ultimate cast, delayed 0.45 s so the line lands on the boom | `AudioManager.playUltimate('yuki')` → `playVoice('glacialNova', YUKI_SFX.nova.voiceDelaySec)` |
+| `hurt` | Yuki takes damage (HP drops within a tick) | `GameRuntime.tick` HP-drop check → `audio.playVoice('hurt')` |
+| `death` | Run ends in defeat **by damage** (`hp <= 0`), delayed 0.4 s so the killing blow lands first | `GameRuntime.tick` result-sent hook → `audio.playVoice('death', 0.4)` |
 
 Notes:
 
@@ -133,6 +159,13 @@ Notes:
 - Casting during the global voice cooldown, or while muted / SFX disabled,
   skips the line silently.
 - The menu skill-preview (dossier cast preview) plays SFX only, no voice.
+- Hurt barks are **heavily gated**: a dedicated 4.5 s cooldown on top of the
+  global 1.5 s voice cooldown, and never on the killing blow (the death line
+  owns that moment).
+- The death line **bypasses** the cooldown gates so a killing blow right
+  after a skill cast can't swallow it. It only fires on defeat by damage —
+  lantern-escort failures (Yuki still standing) and training respawns stay
+  silent.
 
 ## Playback & tuning specs
 
@@ -144,6 +177,9 @@ All voice behavior is tuned in the `YUKI_SFX` block in
 | `voice.volume` | 0.7 | HTMLAudio volume for select / battle-start lines (0–1) |
 | `voice.skillVolume` | 0.38 | HTMLAudio volume for skill-cast + Nova lines — deliberately under the skill SFX |
 | `voice.cooldownMs` | 1500 | Minimum gap between any two voice lines (anti-spam) |
+| `voice.hurtVolume` | 0.34 | HTMLAudio volume for hurt barks — reactive, under the hit SFX |
+| `voice.deathVolume` | 0.55 | HTMLAudio volume for the death line — present but fading |
+| `voice.hurtCooldownMs` | 4500 | Dedicated hurt-bark cooldown (on top of the global cooldown) |
 | Settings → Audio → Voice Lines slider (`voiceVolume` in the save) | 100% default | Player-facing multiplier: final line volume = spec volume × master × this slider. 0% silences voice lines (skill SFX keep playing). Lives in `AudioSettings`, persisted in the save, sanitized on load |
 | `nova.voiceDelaySec` | 0.45 s | Delay before the Nova line so it lands on the boom |
 | `nova.reverbWet` | 0.12 | Wet level of the Nova line's hall reverb (0 = dry) |
@@ -177,6 +213,5 @@ voice/music on phone speakers).
 ## Not voiced yet (backlog)
 
 - Basic attack slash lines — intentionally silent.
-- Hurt reactions — planned as rare, heavily cooldown-gated barks.
-- Victory / defeat lines on the results screen — planned.
+- Victory line on the results screen — planned (death lines shipped; see catalog).
 - Shadow Art full — crystal chime only (no voice), by design.
