@@ -738,4 +738,7 @@ re-take queued); reactive/idle follow. The reactive batch (hurt ×3,
 low-HP ×2, victory ×2, death ×2) was then recorded in English mode —
 including the `dreamstep-bloom-2` re-take (10.2s→2.35s, token `hana3`)
 — wired through the shared hero-aware runtime gates (19/21 files,
-494,361 B); idle takes remain.
+494,361 B); idle takes remain. Both idle takes (4.23s/3.68s) were then
+recorded in English mode, completing Hana's **21/21** voice set
+(557,717 B) and the full roster — all seven heroes voiced on the shared
+multi-hero system (Yuki 19/19; Ren/Zeko/Lumi/Theo/Vexa/Hana 21/21).

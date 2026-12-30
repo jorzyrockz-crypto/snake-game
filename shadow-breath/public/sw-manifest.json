@@ -1,7 +1,7 @@
 {
-  "version": "2e7a945dc859",
-  "totalFiles": 542,
-  "totalBytes": 223998762,
+  "version": "19acd10d80cf",
+  "totalFiles": 544,
+  "totalBytes": 224062118,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -388,6 +388,8 @@
     "./resources/voice/hana/hurt-1.mp3": "c794b632f3f9",
     "./resources/voice/hana/hurt-2.mp3": "f77613efc77f",
     "./resources/voice/hana/hurt-3.mp3": "ba4b19879990",
+    "./resources/voice/hana/idle-1.mp3": "4499b2aef417",
+    "./resources/voice/hana/idle-2.mp3": "94fd2e8360d8",
     "./resources/voice/hana/lowhp-1.mp3": "326f873ef510",
     "./resources/voice/hana/lowhp-2.mp3": "ae91d00bcb63",
     "./resources/voice/hana/select-1.mp3": "5dbcc2f80eec",
