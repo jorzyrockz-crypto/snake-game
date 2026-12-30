@@ -656,4 +656,7 @@ gained `lumi` as a fourth hero (core voice batch recorded with the selected yout
 The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
 `idle-1` were then recorded with `voice-13` (20/21 files, 282,852 B,
 `lumi1` tokens) and wired through the shared hero-aware runtime
-gates; `idle-2` remains to complete the set.
+gates; `idle-2` (3.79s) was then recorded with `voice-13`,
+completing Lumi's **21/21** voice set (298,161 B) — four heroes now
+voiced on the shared multi-hero system (Yuki 19/19, Ren 21/21,
+Zeko 21/21, Lumi 21/21).

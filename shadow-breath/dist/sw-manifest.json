@@ -1,7 +1,7 @@
 {
-  "version": "9d1e0f57c1a4",
-  "totalFiles": 480,
-  "totalBytes": 222890174,
+  "version": "ae962bcf0994",
+  "totalFiles": 481,
+  "totalBytes": 222905483,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -388,6 +388,7 @@
     "./resources/voice/lumi/hurt-2.mp3": "74c78a9ffc5d",
     "./resources/voice/lumi/hurt-3.mp3": "7ec3ddec4ada",
     "./resources/voice/lumi/idle-1.mp3": "e4048ebe5947",
+    "./resources/voice/lumi/idle-2.mp3": "255ec4d24791",
     "./resources/voice/lumi/lowhp-1.mp3": "fe24174b588a",
     "./resources/voice/lumi/lowhp-2.mp3": "f6d3aadd2661",
     "./resources/voice/lumi/select-1.mp3": "3352f6133e59",
