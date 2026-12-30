@@ -4,15 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6fd0cce",
+    "version": "#857538a",
+    "date": "Dec 30, 2026",
+    "tag": "COMBAT",
+    "title": "Phase 2 of Kitsune now rotates only its own…",
+    "highlights": [
+      "Phase 2 of Kitsune now rotates only its own skills",
+      "Audit boss sprites and preload the opening lord's body sheet",
+      "Stage 6 Arachnid sheet budget + crisp hero on Low",
+      "Keep additive blending for opaque black-matte demon VFX sheets"
+    ]
+  },
+  {
+    "version": "#f0ef5eb",
     "date": "Dec 29, 2026",
     "tag": "COMBAT",
-    "title": "self-heal missing boss skill/body atlas art…",
+    "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
+      "Optimize Shadow Breath for mobile/tablet Android",
+      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
-      "Show the Abyss record on Chapter VII",
-      "One gate for the Abyss: Story VII, no mode tile",
-      "simplify Stage 2 Asura hazard rendering on mobile (richEffectsEnabled off)"
+      "Show the Abyss record on Chapter VII"
     ]
   },
   {

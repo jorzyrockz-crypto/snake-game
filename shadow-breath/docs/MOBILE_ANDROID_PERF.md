@@ -108,7 +108,7 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 699/699 pass (58 files), incl. 17 `mobilePerf` tests, pass-2 atlas
+- `npm test` — 716/716 pass (59 files; count after merging #88's Kitsune/sprite-audit tests), incl. 17 `mobilePerf` tests, pass-2 atlas
   eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
   Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling), the
   black-matte additive-blending regression tests and the hero-crisp test.
