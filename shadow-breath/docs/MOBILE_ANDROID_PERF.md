@@ -709,6 +709,28 @@ synthesized `BASIC_COMBO_SFX` recipes, so each generated MP3 goes live
 independently the moment it is dropped in (add `sfx/basic/*` cache
 tokens when files land).
 
+**Basic combo recipes v2 (exact synth layers).** The user supplied
+exact Web Audio recipes per hero (transient + elemental body +
+combo scaling) and the implementation tips to share one pre-generated
+1-second noise buffer and keep the master compressor. Applied:
+`getNoiseBuffer` now builds a shared 1s buffer once; synthesized
+basics already route through the `getSfxBus` DynamicsCompressor.
+Recipe upgrades in `BASIC_COMBO_SFX`: Yuki high-Q (Q6) 4500→8500Hz
+shing + detuned 1800/2710Hz crystal chime (+10%/hit) + HP frost burst
+on hit3/heavy; Ren 3-point lowpass whoosh (300→1400/2200→200Hz, via a
+new optional mid-point sweep in `noiseBurst`) + sine punch + crackle
+with randomized spike timing; Zeko saw pitch-drop zips (hit2 fires a
+second micro-zip 45ms later), dense highpass ticks simulating the
+45–60Hz gated static, 2200→90Hz crack transient on hit3/heavy; Lumi
+triangle pluck + true FM bell pair stepping C6→D6→G6 (heavy C6+G6
+fifth); Theo sub thud pitch-drop (95→28Hz hit3) + 600→950Hz Pebble
+chirp; Vexa Q4 cloth swish + detuned 220/226Hz swell drone (slow
+attack), hit3 up-down screech pair, heavy 330Hz FM metallic bell;
+Hana Q8 wood tap + 3200Hz bead clink, wind + lunar bells, hit3 rising
+1320→1760Hz chime, heavy 1046Hz bell + 4200Hz ting. New primitives:
+`fmTone` (index-decaying FM), `swellTone` (slow-attack drone),
+second gliss, 3-point noise sweeps.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

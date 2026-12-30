@@ -481,61 +481,66 @@ export const EVENT_STING_SFX = {
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
-  whooshFilter?: BiquadFilterType;
+  whooshFilter?: BiquadFilterType; whooshMidFreq?: number; whooshMidFrac?: number;
   bodyFrom?: number; bodyTo?: number; bodyDur?: number; bodyVol?: number; bodyType?: OscillatorType;
   subFrom?: number; subTo?: number; subDur?: number; subVol?: number; subDelaySec?: number;
   tickFrom?: number; tickTo?: number; tickDur?: number; tickVol?: number; tickDelaySec?: number;
   glissFrom?: number; glissTo?: number; glissDur?: number; glissVol?: number;
   glissType?: OscillatorType; glissDelaySec?: number;
+  gliss2From?: number; gliss2To?: number; gliss2Dur?: number; gliss2Vol?: number;
+  gliss2Type?: OscillatorType; gliss2DelaySec?: number;
   crackleTicks?: number; crackleFreq?: number; crackleDur?: number; crackleVol?: number;
   crackleStartSec?: number; crackleStepSec?: number; crackleFilter?: BiquadFilterType;
   chimeNotes?: number[]; chimeDur?: number; chimeVol?: number; chimeStepSec?: number; chimeDelaySec?: number;
+  fmNotes?: number[]; fmDur?: number; fmVol?: number; fmDelaySec?: number; fmRatio?: number; fmIndex?: number;
+  swellNotes?: number[]; swellDur?: number; swellVol?: number; swellDelaySec?: number; swellAttackSec?: number;
   shimmerFreq?: number; shimmerDur?: number; shimmerVol?: number; shimmerDelaySec?: number; shimmerAttackSec?: number;
   totalDur?: number;
 }
 
+
 export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: BasicHitSpec; hit3: BasicHitSpec; heavy: BasicHitSpec }> = {
-  yuki: { // Ice Katana (0.20–0.30s hits, 0.45s heavy): crisp 4–8kHz, thin lows
-    hit1: { whooshFrom: 5200, whooshTo: 1500, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.07, tickFrom: 3400, tickTo: 2600, tickDur: 0.04, tickVol: 0.025, bodyFrom: 300, bodyTo: 150, bodyDur: 0.09, bodyVol: 0.045, crackleTicks: 2, crackleFreq: 6000, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.02, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.22 },
-    hit2: { whooshFrom: 1600, whooshTo: 4800, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.075, whooshAttackSec: 0.02, tickFrom: 3800, tickTo: 3000, tickDur: 0.04, tickVol: 0.022, bodyFrom: 320, bodyTo: 160, bodyDur: 0.09, bodyVol: 0.042, chimeNotes: [3520, 4640], chimeDur: 0.14, chimeVol: 0.014, chimeStepSec: 0.04, chimeDelaySec: 0.02, totalDur: 0.24 },
-    hit3: { whooshFrom: 5600, whooshTo: 1200, whooshQ: 1.3, whooshDur: 0.16, whooshVol: 0.09, tickFrom: 4200, tickTo: 3000, tickDur: 0.045, tickVol: 0.028, bodyFrom: 280, bodyTo: 120, bodyDur: 0.12, bodyVol: 0.055, crackleTicks: 3, crackleFreq: 6400, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.28 },
-    heavy: { glissFrom: 1800, glissTo: 3600, glissDur: 0.18, glissVol: 0.03, whooshFrom: 6000, whooshTo: 900, whooshQ: 1.1, whooshDur: 0.22, whooshVol: 0.11, whooshDelaySec: 0.05, bodyFrom: 240, bodyTo: 90, bodyDur: 0.25, bodyVol: 0.07, crackleTicks: 4, crackleFreq: 7000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, crackleFilter: 'highpass', shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.15, shimmerAttackSec: 0.1, totalDur: 0.48 },
+  yuki: { // Ice Katana v2: high-Q shing noise + detuned crystal chime (+10%/hit), frost burst on hit3/heavy
+    hit1: { whooshFrom: 4500, whooshTo: 8500, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.06, tickFrom: 3400, tickTo: 2600, tickDur: 0.04, tickVol: 0.02, chimeNotes: [1800, 2710], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.015, chimeDelaySec: 0.02, totalDur: 0.22 },
+    hit2: { whooshFrom: 4800, whooshTo: 8800, whooshQ: 6, whooshDur: 0.06, whooshVol: 0.065, tickFrom: 3600, tickTo: 2800, tickDur: 0.04, tickVol: 0.02, bodyFrom: 320, bodyTo: 160, bodyDur: 0.09, bodyVol: 0.04, chimeNotes: [1980, 2981], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.015, chimeDelaySec: 0.02, totalDur: 0.24 },
+    hit3: { whooshFrom: 5200, whooshTo: 9000, whooshQ: 5, whooshDur: 0.09, whooshVol: 0.08, tickFrom: 4000, tickTo: 3000, tickDur: 0.04, tickVol: 0.024, bodyFrom: 280, bodyTo: 120, bodyDur: 0.11, bodyVol: 0.05, chimeNotes: [2178, 3281], chimeDur: 0.2, chimeVol: 0.022, chimeStepSec: 0.015, chimeDelaySec: 0.02, crackleTicks: 3, crackleFreq: 8000, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.03, crackleFilter: 'highpass', totalDur: 0.28 },
+    heavy: { glissFrom: 1800, glissTo: 3600, glissDur: 0.15, glissVol: 0.025, whooshFrom: 4500, whooshTo: 8500, whooshQ: 5, whooshDur: 0.12, whooshVol: 0.09, whooshDelaySec: 0.04, bodyFrom: 240, bodyTo: 90, bodyDur: 0.22, bodyVol: 0.065, chimeNotes: [2178, 3281], chimeDur: 0.3, chimeVol: 0.024, chimeStepSec: 0.015, chimeDelaySec: 0.06, crackleTicks: 4, crackleFreq: 8000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.07, crackleStepSec: 0.04, crackleFilter: 'highpass', shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.015, shimmerDelaySec: 0.15, shimmerAttackSec: 0.1, totalDur: 0.48 },
   },
-  ren: { // Flame Blade (0.22–0.32s hits, 0.50s heavy): warm low-mid punch
-    hit1: { whooshFrom: 700, whooshTo: 2600, whooshQ: 1.0, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.03, tickFrom: 2600, tickTo: 1900, tickDur: 0.035, tickVol: 0.018, bodyFrom: 220, bodyTo: 95, bodyDur: 0.1, bodyVol: 0.05, crackleTicks: 2, crackleFreq: 3800, crackleDur: 0.03, crackleVol: 0.012, crackleStartSec: 0.03, crackleStepSec: 0.06, totalDur: 0.24 },
-    hit2: { whooshFrom: 1200, whooshTo: 2800, whooshQ: 0.9, whooshDur: 0.2, whooshVol: 0.085, whooshAttackSec: 0.04, tickFrom: 2300, tickTo: 1700, tickDur: 0.035, tickVol: 0.016, tickDelaySec: 0.02, bodyFrom: 200, bodyTo: 85, bodyDur: 0.12, bodyVol: 0.058, crackleTicks: 4, crackleFreq: 4200, crackleDur: 0.035, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.05, totalDur: 0.28 },
-    hit3: { whooshFrom: 800, whooshTo: 3400, whooshQ: 0.9, whooshDur: 0.24, whooshVol: 0.1, whooshAttackSec: 0.04, bodyFrom: 190, bodyTo: 75, bodyDur: 0.14, bodyVol: 0.065, crackleTicks: 6, crackleFreq: 4800, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.05, crackleStepSec: 0.04, totalDur: 0.32 },
-    heavy: { subFrom: 120, subTo: 40, subDur: 0.4, subVol: 0.1, whooshFrom: 600, whooshTo: 2800, whooshQ: 0.8, whooshDur: 0.34, whooshVol: 0.12, whooshAttackSec: 0.05, bodyFrom: 180, bodyTo: 60, bodyDur: 0.3, bodyVol: 0.08, crackleTicks: 6, crackleFreq: 5000, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.1, crackleStepSec: 0.05, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.018, shimmerDelaySec: 0.2, shimmerAttackSec: 0.12, totalDur: 0.52 },
+  ren: { // Flame Blade v2: 3-point lowpass whoosh (300→peak→200) + sine punch + random-spike crackle
+    hit1: { whooshFrom: 300, whooshMidFreq: 1400, whooshMidFrac: 0.45, whooshTo: 200, whooshQ: 2, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 55, bodyDur: 0.08, bodyVol: 0.06, bodyType: 'sine', crackleTicks: 6, crackleFreq: 1200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.03, crackleStepSec: 0.032, totalDur: 0.24 },
+    hit2: { whooshFrom: 350, whooshMidFreq: 1700, whooshMidFrac: 0.45, whooshTo: 220, whooshQ: 2, whooshDur: 0.18, whooshVol: 0.08, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 52, bodyDur: 0.09, bodyVol: 0.065, bodyType: 'sine', crackleTicks: 7, crackleFreq: 1300, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.03, totalDur: 0.28 },
+    hit3: { whooshFrom: 300, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 180, whooshQ: 2, whooshDur: 0.2, whooshVol: 0.09, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 48, bodyDur: 0.1, bodyVol: 0.07, bodyType: 'sine', crackleTicks: 8, crackleFreq: 1400, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.028, totalDur: 0.32 },
+    heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sawtooth', subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
   },
-  zeko: { // Lightning Strikes (0.15–0.25s hits, 0.40s heavy): shortest transients
-    hit1: { whooshFrom: 4200, whooshTo: 5200, whooshQ: 2.4, whooshDur: 0.07, whooshVol: 0.055, tickFrom: 3400, tickTo: 2400, tickDur: 0.03, tickVol: 0.02, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.03, crackleTicks: 1, crackleFreq: 6000, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.04, totalDur: 0.18 },
-    hit2: { whooshFrom: 3800, whooshTo: 5600, whooshQ: 2.0, whooshDur: 0.1, whooshVol: 0.065, glissFrom: 2800, glissTo: 3800, glissDur: 0.08, glissVol: 0.018, glissType: 'sawtooth', glissDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.032, crackleTicks: 2, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.028, crackleStartSec: 0.01, crackleStepSec: 0.055, totalDur: 0.2 },
-    hit3: { whooshFrom: 5000, whooshTo: 1600, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.085, tickFrom: 4200, tickTo: 2600, tickDur: 0.035, tickVol: 0.024, bodyFrom: 280, bodyTo: 110, bodyDur: 0.09, bodyVol: 0.04, crackleTicks: 3, crackleFreq: 6400, crackleDur: 0.025, crackleVol: 0.022, crackleStartSec: 0.02, crackleStepSec: 0.04, shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
-    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 4500, whooshTo: 1200, whooshQ: 1.5, whooshDur: 0.18, whooshVol: 0.1, whooshDelaySec: 0.14, crackleTicks: 5, crackleFreq: 6200, crackleDur: 0.03, crackleVol: 0.024, crackleStartSec: 0.16, crackleStepSec: 0.045, totalDur: 0.42 },
+  zeko: { // Lightning v2: saw pitch-drop zip + LFO-gated-feel static (dense HP ticks); hit2 double-zip
+    hit1: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', whooshFrom: 5000, whooshTo: 7000, whooshQ: 3, whooshDur: 0.05, whooshVol: 0.045, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.028, crackleTicks: 6, crackleFreq: 3500, crackleDur: 0.025, crackleVol: 0.018, crackleStartSec: 0.01, crackleStepSec: 0.02, crackleFilter: 'highpass', totalDur: 0.18 },
+    hit2: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', gliss2From: 1500, gliss2To: 200, gliss2Dur: 0.04, gliss2Vol: 0.03, gliss2Type: 'sawtooth', gliss2DelaySec: 0.045, whooshFrom: 5200, whooshTo: 7200, whooshQ: 3, whooshDur: 0.06, whooshVol: 0.05, whooshDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.03, crackleTicks: 6, crackleFreq: 3600, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.015, crackleStepSec: 0.02, crackleFilter: 'highpass', totalDur: 0.2 },
+    hit3: { whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.07, whooshVol: 0.075, whooshDelaySec: 0.01, glissFrom: 1600, glissTo: 200, glissDur: 0.045, glissVol: 0.034, glissType: 'sawtooth', bodyFrom: 280, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.036, crackleTicks: 7, crackleFreq: 3800, crackleDur: 0.025, crackleVol: 0.022, crackleStartSec: 0.02, crackleStepSec: 0.02, crackleFilter: 'highpass', shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
+    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.1, whooshVol: 0.1, whooshDelaySec: 0.14, crackleTicks: 6, crackleFreq: 4000, crackleDur: 0.03, crackleVol: 0.024, crackleStartSec: 0.16, crackleStepSec: 0.025, crackleFilter: 'highpass', totalDur: 0.42 },
   },
-  lumi: { // Celestial Spirit Bow (0.20–0.30s hits, 0.45s heavy): light, melodic, no harshness
-    hit1: { bodyFrom: 420, bodyTo: 215, bodyDur: 0.1, bodyVol: 0.042, whooshFrom: 2600, whooshTo: 5200, whooshQ: 2.2, whooshDur: 0.13, whooshVol: 0.03, whooshDelaySec: 0.015, whooshAttackSec: 0.02, glissFrom: 1568, glissTo: 2093, glissDur: 0.1, glissVol: 0.016, glissDelaySec: 0.03, totalDur: 0.22 },
-    hit2: { bodyFrom: 460, bodyTo: 230, bodyDur: 0.1, bodyVol: 0.044, whooshFrom: 3000, whooshTo: 5600, whooshQ: 2.2, whooshDur: 0.14, whooshVol: 0.034, whooshDelaySec: 0.015, whooshAttackSec: 0.02, chimeNotes: [2093, 2637], chimeDur: 0.16, chimeVol: 0.015, chimeStepSec: 0.05, chimeDelaySec: 0.03, totalDur: 0.26 },
-    hit3: { bodyFrom: 500, bodyTo: 240, bodyDur: 0.11, bodyVol: 0.048, whooshFrom: 3200, whooshTo: 6000, whooshQ: 2.0, whooshDur: 0.15, whooshVol: 0.038, chimeNotes: [2637, 3136], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.04, chimeDelaySec: 0.03, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
-    heavy: { glissFrom: 392, glissTo: 784, glissDur: 0.3, glissVol: 0.03, bodyFrom: 330, bodyTo: 165, bodyDur: 0.22, bodyVol: 0.05, bodyType: 'triangle', whooshFrom: 2800, whooshTo: 6400, whooshQ: 1.8, whooshDur: 0.25, whooshVol: 0.055, whooshDelaySec: 0.1, whooshAttackSec: 0.04, chimeNotes: [1568, 2093, 2637, 3136], chimeDur: 0.4, chimeVol: 0.02, chimeStepSec: 0.06, chimeDelaySec: 0.16, totalDur: 0.48 },
+  lumi: { // Spirit Bow v2: triangle pluck + FM bell pair stepping C6→D6→G6; heavy fifth chord
+    hit1: { bodyFrom: 520, bodyTo: 280, bodyDur: 0.06, bodyVol: 0.05, bodyType: 'triangle', fmNotes: [1046], fmDur: 0.2, fmVol: 0.022, fmDelaySec: 0.015, whooshFrom: 2600, whooshTo: 5200, whooshQ: 2.2, whooshDur: 0.12, whooshVol: 0.028, whooshDelaySec: 0.015, whooshAttackSec: 0.02, shimmerFreq: 5000, shimmerDur: 0.16, shimmerVol: 0.011, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, totalDur: 0.22 },
+    hit2: { bodyFrom: 520, bodyTo: 280, bodyDur: 0.06, bodyVol: 0.052, bodyType: 'triangle', fmNotes: [1175], fmDur: 0.2, fmVol: 0.024, fmDelaySec: 0.015, whooshFrom: 3000, whooshTo: 5600, whooshQ: 2.2, whooshDur: 0.13, whooshVol: 0.032, whooshDelaySec: 0.015, whooshAttackSec: 0.02, shimmerFreq: 5000, shimmerDur: 0.18, shimmerVol: 0.012, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, totalDur: 0.26 },
+    hit3: { bodyFrom: 540, bodyTo: 285, bodyDur: 0.06, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1568], fmDur: 0.22, fmVol: 0.026, fmDelaySec: 0.015, whooshFrom: 3200, whooshTo: 6000, whooshQ: 2.0, whooshDur: 0.14, whooshVol: 0.036, shimmerFreq: 5200, shimmerDur: 0.2, shimmerVol: 0.013, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
+    heavy: { glissFrom: 392, glissTo: 784, glissDur: 0.28, glissVol: 0.028, bodyFrom: 520, bodyTo: 280, bodyDur: 0.07, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1046, 1568], fmDur: 0.35, fmVol: 0.024, fmDelaySec: 0.08, whooshFrom: 2800, whooshTo: 6400, whooshQ: 1.8, whooshDur: 0.24, whooshVol: 0.05, whooshDelaySec: 0.1, whooshAttackSec: 0.04, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.014, shimmerDelaySec: 0.14, shimmerAttackSec: 0.1, totalDur: 0.48 },
   },
-  theo: { // Earth Gauntlets + Pebble (0.28–0.38s hits, 0.55s heavy): 70–150Hz weight
-    hit1: { bodyFrom: 175, bodyTo: 62, bodyDur: 0.12, bodyVol: 0.065, whooshFrom: 980, whooshTo: 420, whooshQ: 1.2, whooshDur: 0.1, whooshVol: 0.038, whooshFilter: 'lowpass', tickFrom: 2400, tickTo: 1600, tickDur: 0.03, tickVol: 0.016, tickDelaySec: 0.01, totalDur: 0.3 },
-    hit2: { subFrom: 110, subTo: 55, subDur: 0.18, subVol: 0.05, subDelaySec: 0.01, bodyFrom: 160, bodyTo: 58, bodyDur: 0.14, bodyVol: 0.075, whooshFrom: 850, whooshTo: 360, whooshQ: 1.2, whooshDur: 0.13, whooshVol: 0.045, whooshFilter: 'lowpass', crackleTicks: 5, crackleFreq: 1800, crackleDur: 0.04, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.05, totalDur: 0.34 },
-    hit3: { subFrom: 120, subTo: 38, subDur: 0.3, subVol: 0.09, bodyFrom: 150, bodyTo: 50, bodyDur: 0.2, bodyVol: 0.085, whooshFrom: 900, whooshTo: 300, whooshQ: 1.2, whooshDur: 0.18, whooshVol: 0.05, whooshFilter: 'lowpass', crackleTicks: 4, crackleFreq: 2600, crackleDur: 0.035, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.05, tickFrom: 3000, tickTo: 2400, tickDur: 0.05, tickVol: 0.02, tickDelaySec: 0.1, totalDur: 0.4 },
-    heavy: { subFrom: 100, subTo: 30, subDur: 0.5, subVol: 0.13, bodyFrom: 140, bodyTo: 45, bodyDur: 0.35, bodyVol: 0.09, bodyType: 'triangle', whooshFrom: 700, whooshTo: 180, whooshQ: 1.0, whooshDur: 0.35, whooshVol: 0.06, whooshFilter: 'lowpass', crackleTicks: 6, crackleFreq: 2400, crackleDur: 0.04, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.05, totalDur: 0.58 },
+  theo: { // Earth + Pebble v2: sub thud + lowpass granite; hit3 pitch-drop + Pebble chirp
+    hit1: { subFrom: 110, subTo: 32, subDur: 0.14, subVol: 0.075, whooshFrom: 600, whooshTo: 120, whooshQ: 1.4, whooshDur: 0.15, whooshVol: 0.05, whooshFilter: 'lowpass', bodyFrom: 175, bodyTo: 62, bodyDur: 0.12, bodyVol: 0.06, crackleTicks: 3, crackleFreq: 1100, crackleDur: 0.04, crackleVol: 0.02, crackleStartSec: 0.04, crackleStepSec: 0.06, totalDur: 0.3 },
+    hit2: { subFrom: 102, subTo: 30, subDur: 0.16, subVol: 0.085, whooshFrom: 620, whooshTo: 110, whooshQ: 1.4, whooshDur: 0.16, whooshVol: 0.055, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 58, bodyDur: 0.14, bodyVol: 0.07, crackleTicks: 3, crackleFreq: 1250, crackleDur: 0.04, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.055, totalDur: 0.34 },
+    hit3: { subFrom: 95, subTo: 28, subDur: 0.2, subVol: 0.095, whooshFrom: 650, whooshTo: 100, whooshQ: 1.4, whooshDur: 0.18, whooshVol: 0.06, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 50, bodyDur: 0.18, bodyVol: 0.08, crackleTicks: 4, crackleFreq: 1800, crackleDur: 0.035, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.045, glissFrom: 600, glissTo: 950, glissDur: 0.05, glissVol: 0.026, glissDelaySec: 0.08, totalDur: 0.4 },
+    heavy: { subFrom: 95, subTo: 26, subDur: 0.45, subVol: 0.12, whooshFrom: 600, whooshTo: 90, whooshQ: 1.2, whooshDur: 0.3, whooshVol: 0.065, whooshDelaySec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 45, bodyDur: 0.3, bodyVol: 0.085, crackleTicks: 6, crackleFreq: 2000, crackleDur: 0.04, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.05, totalDur: 0.55 },
   },
-  vexa: { // Shadow Magic + Grim (0.22–0.32s hits, 0.48s heavy): swelling tails fake reverse-reverb
-    hit1: { whooshFrom: 900, whooshTo: 2400, whooshQ: 1.1, whooshDur: 0.16, whooshVol: 0.055, whooshAttackSec: 0.06, bodyFrom: 240, bodyTo: 140, bodyDur: 0.09, bodyVol: 0.036, crackleTicks: 1, crackleFreq: 3000, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.24 },
-    hit2: { whooshFrom: 1400, whooshTo: 700, whooshQ: 1.2, whooshDur: 0.18, whooshVol: 0.065, whooshAttackSec: 0.03, glissFrom: 900, glissTo: 300, glissDur: 0.14, glissVol: 0.028, glissType: 'sawtooth', glissDelaySec: 0.02, chimeNotes: [1175], chimeDur: 0.2, chimeVol: 0.014, chimeStepSec: 0.04, chimeDelaySec: 0.04, crackleTicks: 2, crackleFreq: 3600, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.05, crackleStepSec: 0.06, crackleFilter: 'highpass', totalDur: 0.28 },
-    hit3: { glissFrom: 880, glissTo: 520, glissDur: 0.08, glissVol: 0.03, glissType: 'triangle', whooshFrom: 1100, whooshTo: 2600, whooshQ: 1.1, whooshDur: 0.18, whooshVol: 0.06, whooshAttackSec: 0.04, crackleTicks: 3, crackleFreq: 3000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.045, crackleFilter: 'highpass', shimmerFreq: 4800, shimmerDur: 0.22, shimmerVol: 0.014, shimmerDelaySec: 0.08, shimmerAttackSec: 0.15, totalDur: 0.32 },
-    heavy: { whooshFrom: 2600, whooshTo: 300, whooshQ: 1.0, whooshDur: 0.3, whooshVol: 0.09, whooshAttackSec: 0.1, subFrom: 90, subTo: 35, subDur: 0.35, subVol: 0.08, subDelaySec: 0.12, glissFrom: 587, glissTo: 580, glissDur: 0.3, glissVol: 0.03, glissDelaySec: 0.14, crackleTicks: 3, crackleFreq: 3400, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.15, crackleStepSec: 0.05, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.2, shimmerAttackSec: 0.15, totalDur: 0.5 },
+  vexa: { // Shadow + Grim v2: Q4 cloth swish + detuned swell drone; hit3 screech pair; heavy FM bell 330
+    hit1: { whooshFrom: 900, whooshTo: 350, whooshQ: 4, whooshDur: 0.12, whooshVol: 0.06, whooshAttackSec: 0.03, swellNotes: [220], swellDur: 0.16, swellVol: 0.014, swellDelaySec: 0.03, swellAttackSec: 0.05, bodyFrom: 240, bodyTo: 140, bodyDur: 0.09, bodyVol: 0.034, crackleTicks: 1, crackleFreq: 3000, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.24 },
+    hit2: { whooshFrom: 1000, whooshTo: 320, whooshQ: 4, whooshDur: 0.14, whooshVol: 0.07, whooshAttackSec: 0.03, swellNotes: [220, 226], swellDur: 0.2, swellVol: 0.02, swellDelaySec: 0.02, swellAttackSec: 0.09, glissFrom: 900, glissTo: 300, glissDur: 0.13, glissVol: 0.026, glissType: 'sawtooth', glissDelaySec: 0.02, chimeNotes: [1175], chimeDur: 0.18, chimeVol: 0.013, chimeStepSec: 0.04, chimeDelaySec: 0.04, totalDur: 0.28 },
+    hit3: { whooshFrom: 1100, whooshTo: 300, whooshQ: 4, whooshDur: 0.15, whooshVol: 0.075, whooshAttackSec: 0.03, glissFrom: 900, glissTo: 1300, glissDur: 0.035, glissVol: 0.02, glissType: 'sawtooth', glissDelaySec: 0.02, gliss2From: 1300, gliss2To: 700, gliss2Dur: 0.045, gliss2Vol: 0.02, gliss2Type: 'sawtooth', gliss2DelaySec: 0.055, bodyFrom: 880, bodyTo: 520, bodyDur: 0.08, bodyVol: 0.03, crackleTicks: 3, crackleFreq: 3000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.045, crackleFilter: 'highpass', shimmerFreq: 4800, shimmerDur: 0.2, shimmerVol: 0.013, shimmerDelaySec: 0.08, shimmerAttackSec: 0.14, totalDur: 0.32 },
+    heavy: { whooshFrom: 2600, whooshTo: 300, whooshQ: 1, whooshDur: 0.3, whooshVol: 0.09, whooshAttackSec: 0.1, subFrom: 90, subTo: 35, subDur: 0.35, subVol: 0.08, subDelaySec: 0.12, fmNotes: [330], fmDur: 0.35, fmVol: 0.026, fmDelaySec: 0.14, fmRatio: 3.0, fmIndex: 2.2, crackleTicks: 3, crackleFreq: 3400, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.15, crackleStepSec: 0.05, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.015, shimmerDelaySec: 0.2, shimmerAttackSec: 0.15, totalDur: 0.5 },
   },
-  hana: { // Crescent-Moon Lotus Staff (0.22–0.32s hits, 0.50s heavy): hit3/heavy brightest
-    hit1: { bodyFrom: 180, bodyTo: 90, bodyDur: 0.08, bodyVol: 0.05, whooshFrom: 900, whooshTo: 700, whooshQ: 0.8, whooshDur: 0.06, whooshVol: 0.035, whooshFilter: 'lowpass', chimeNotes: [3200, 3800], chimeDur: 0.05, chimeVol: 0.016, chimeStepSec: 0.02, glissFrom: 3000, glissTo: 5200, glissDur: 0.14, glissVol: 0.032, glissDelaySec: 0.01, totalDur: 0.24 },
-    hit2: { whooshFrom: 1400, whooshTo: 3200, whooshQ: 1.2, whooshDur: 0.16, whooshVol: 0.06, whooshAttackSec: 0.04, bodyFrom: 200, bodyTo: 100, bodyDur: 0.09, bodyVol: 0.045, chimeNotes: [2637, 3136], chimeDur: 0.12, chimeVol: 0.018, chimeStepSec: 0.04, crackleTicks: 3, crackleFreq: 4200, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.03, crackleStepSec: 0.05, totalDur: 0.28 },
-    hit3: { whooshFrom: 1600, whooshTo: 3600, whooshQ: 1.2, whooshDur: 0.2, whooshVol: 0.075, whooshAttackSec: 0.04, bodyFrom: 220, bodyTo: 90, bodyDur: 0.12, bodyVol: 0.055, chimeNotes: [3136, 3951], chimeDur: 0.16, chimeVol: 0.02, chimeStepSec: 0.04, chimeDelaySec: 0.02, crackleTicks: 4, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.045, totalDur: 0.34 },
-    heavy: { chimeNotes: [1568, 2093], chimeDur: 0.4, chimeVol: 0.024, chimeStepSec: 0.06, whooshFrom: 1800, whooshTo: 4200, whooshQ: 1.2, whooshDur: 0.28, whooshVol: 0.085, whooshAttackSec: 0.05, whooshDelaySec: 0.03, bodyFrom: 240, bodyTo: 100, bodyDur: 0.18, bodyVol: 0.06, glissFrom: 2637, glissTo: 3520, glissDur: 0.15, glissVol: 0.018, glissDelaySec: 0.18, crackleTicks: 5, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, totalDur: 0.52 },
+  hana: { // Lotus Staff v2: wood tap + bead clink, wind + lunar bells; hit3 rising chime, heavy bell + ting
+    hit1: { whooshFrom: 1100, whooshTo: 900, whooshQ: 8, whooshDur: 0.03, whooshVol: 0.05, bodyFrom: 180, bodyTo: 90, bodyDur: 0.08, bodyVol: 0.045, chimeNotes: [3200, 3800], chimeDur: 0.05, chimeVol: 0.016, chimeStepSec: 0.02, totalDur: 0.24 },
+    hit2: { whooshFrom: 2800, whooshTo: 4200, whooshQ: 1.4, whooshDur: 0.18, whooshVol: 0.045, whooshAttackSec: 0.05, whooshDelaySec: 0.01, chimeNotes: [1046, 1568], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.02, chimeDelaySec: 0.03, bodyFrom: 200, bodyTo: 100, bodyDur: 0.09, bodyVol: 0.045, glissFrom: 3000, glissTo: 5200, glissDur: 0.12, glissVol: 0.028, glissDelaySec: 0.02, crackleTicks: 3, crackleFreq: 4200, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.04, crackleStepSec: 0.05, totalDur: 0.28 },
+    hit3: { whooshFrom: 2800, whooshTo: 4200, whooshQ: 1.4, whooshDur: 0.2, whooshVol: 0.055, whooshAttackSec: 0.05, chimeNotes: [1175, 1568], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.02, chimeDelaySec: 0.02, glissFrom: 1320, glissTo: 1760, glissDur: 0.12, glissVol: 0.02, glissDelaySec: 0.05, bodyFrom: 220, bodyTo: 90, bodyDur: 0.12, bodyVol: 0.052, crackleTicks: 4, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.045, totalDur: 0.34 },
+    heavy: { chimeNotes: [1046, 1568], chimeDur: 0.4, chimeVol: 0.024, chimeStepSec: 0.03, glissFrom: 4200, glissTo: 4600, glissDur: 0.1, glissVol: 0.016, glissDelaySec: 0.18, whooshFrom: 1800, whooshTo: 4200, whooshQ: 1.2, whooshDur: 0.28, whooshVol: 0.08, whooshAttackSec: 0.05, whooshDelaySec: 0.03, bodyFrom: 240, bodyTo: 100, bodyDur: 0.18, bodyVol: 0.058, crackleTicks: 5, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, totalDur: 0.52 },
   },
 };
 
@@ -867,7 +872,7 @@ export class AudioManager {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
-    const length = Math.max(1, Math.floor(ctx.sampleRate * 0.25));
+    const length = Math.max(1, ctx.sampleRate); // shared 1s white-noise buffer, generated once (never per hit)
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i += 1) {
@@ -936,6 +941,8 @@ export class AudioManager {
     filterType: BiquadFilterType = 'bandpass',
     attackSec = 0,
     pan = 0,
+    midFreq?: number,
+    midFrac = 0.45,
   ): void {
     const scale = this.gainFor(isUiClick);
     if (scale <= 0.0005) return;
@@ -948,7 +955,11 @@ export class AudioManager {
       const filter = ctx.createBiquadFilter();
       filter.type = filterType;
       filter.frequency.setValueAtTime(Math.max(80, centerFreq), now);
-      if (endFreq !== undefined) {
+      if (midFreq !== undefined && endFreq !== undefined) {
+        // 3-point sweep (e.g. Ren's whoosh 300→1400→200): rise to the peak, then fall.
+        filter.frequency.exponentialRampToValueAtTime(Math.max(80, midFreq), now + duration * midFrac);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
+      } else if (endFreq !== undefined) {
         filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
       }
       filter.Q.setValueAtTime(q, now);
@@ -1062,10 +1073,72 @@ export class AudioManager {
     if (skillId) this.playSkill(skillId);
   }
 
+  /** FM bell voice (carrier + modulator, index decays over the ring) — Lumi bells, Vexa heavy clang. */
+  private fmTone(carrierFreq: number, duration: number, volume: number, delay = 0, modRatio = 2, index = 3): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(false);
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const carrier = ctx.createOscillator();
+      carrier.type = 'sine';
+      carrier.frequency.setValueAtTime(Math.max(24, carrierFreq), now);
+      const mod = ctx.createOscillator();
+      mod.type = 'sine';
+      mod.frequency.setValueAtTime(Math.max(24, carrierFreq * modRatio), now);
+      const modGain = ctx.createGain();
+      modGain.gain.setValueAtTime(carrierFreq * index, now);
+      modGain.gain.exponentialRampToValueAtTime(Math.max(24, carrierFreq * 0.05), now + duration);
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      const gain = ctx.createGain();
+      const vol = Math.max(0.0002, volume * scale * this.skillBoost);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.006, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      carrier.connect(gain);
+      gain.connect(this.getSfxBus(ctx));
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
+      carrier.start(now);
+      mod.start(now);
+      carrier.stop(now + duration + 0.025);
+      mod.stop(now + duration + 0.025);
+    } catch {
+      // Audio is optional; gameplay must continue if a browser blocks it.
+    }
+  }
+
+  /** Slow-swell triangle (detuned pairs swell then cut — Vexa's reverse-reverb drone feel). */
+  private swellTone(freq: number, duration: number, volume: number, delay = 0, attackSec = 0.09): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext(false);
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(Math.max(24, freq), now);
+      const gain = ctx.createGain();
+      const vol = Math.max(0.0002, volume * scale * this.skillBoost);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + Math.min(attackSec, duration * 0.8));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.getSfxBus(ctx));
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
+      osc.start(now);
+      osc.stop(now + duration + 0.025);
+    } catch {
+      // Audio is optional; gameplay must continue if a browser blocks it.
+    }
+  }
+
   /** One basic-combo tier layer stack (BASIC_COMBO_SFX), jittered by the caller's micro-pitch factor. */
   private playBasicLayer(t: BasicHitSpec, j: number): void {
     if (t.whooshVol) {
-      this.noiseBurst(t.whooshDur ?? 0.12, (t.whooshFrom ?? 2000) * j, t.whooshQ ?? 1.3, t.whooshVol, t.whooshDelaySec ?? 0, (t.whooshTo ?? t.whooshFrom ?? 2000) * j, false, t.whooshFilter ?? 'bandpass', t.whooshAttackSec ?? 0);
+      this.noiseBurst(t.whooshDur ?? 0.12, (t.whooshFrom ?? 2000) * j, t.whooshQ ?? 1.3, t.whooshVol, t.whooshDelaySec ?? 0, (t.whooshTo ?? t.whooshFrom ?? 2000) * j, false, t.whooshFilter ?? 'bandpass', t.whooshAttackSec ?? 0, 0, t.whooshMidFreq !== undefined ? t.whooshMidFreq * j : undefined, t.whooshMidFrac ?? 0.45);
     }
     if (t.bodyVol) {
       this.tone((t.bodyFrom ?? 220) * j, t.bodyDur ?? 0.1, t.bodyType ?? 'triangle', t.bodyVol, (t.bodyTo ?? t.bodyFrom ?? 220) * j);
@@ -1079,10 +1152,16 @@ export class AudioManager {
     if (t.glissVol) {
       this.tone((t.glissFrom ?? 800) * j, t.glissDur ?? 0.15, t.glissType ?? 'sine', t.glissVol, (t.glissTo ?? t.glissFrom ?? 800) * j, t.glissDelaySec ?? 0);
     }
+    if (t.gliss2Vol) {
+      this.tone((t.gliss2From ?? 800) * j, t.gliss2Dur ?? 0.1, t.gliss2Type ?? 'sawtooth', t.gliss2Vol, (t.gliss2To ?? t.gliss2From ?? 800) * j, t.gliss2DelaySec ?? 0);
+    }
     if (t.crackleVol && t.crackleTicks) {
       const vol = t.crackleVol;
+      const step = t.crackleStepSec ?? 0.05;
       for (let idx = 0; idx < t.crackleTicks; idx += 1) {
-        this.noiseBurst(t.crackleDur ?? 0.03, (t.crackleFreq ?? 5000) * j, 2.2, vol, (t.crackleStartSec ?? 0) + idx * (t.crackleStepSec ?? 0.05), undefined, false, t.crackleFilter ?? 'bandpass');
+        // Random gain-spike timing (±30% of step) so crackle never ticks mechanically.
+        const delay = Math.max(0, (t.crackleStartSec ?? 0) + idx * step + (Math.random() - 0.5) * step * 0.6);
+        this.noiseBurst(t.crackleDur ?? 0.03, (t.crackleFreq ?? 5000) * j, 2.2, vol, delay, undefined, false, t.crackleFilter ?? 'bandpass');
       }
     }
     if (t.chimeVol && t.chimeNotes && t.chimeNotes.length > 0) {
@@ -1093,6 +1172,27 @@ export class AudioManager {
       const delay0 = t.chimeDelaySec ?? 0;
       notes.forEach((f, idx) => {
         this.tone(f * j, dur, 'sine', vol, f * 0.995 * j, delay0 + idx * step);
+      });
+    }
+    if (t.fmVol && t.fmNotes && t.fmNotes.length > 0) {
+      const vol = t.fmVol;
+      const notes = t.fmNotes;
+      const dur = t.fmDur ?? 0.2;
+      const delay0 = t.fmDelaySec ?? 0;
+      const ratio = t.fmRatio ?? 2;
+      const index = t.fmIndex ?? 3;
+      notes.forEach((f, idx) => {
+        this.fmTone(f * j, dur, vol, delay0 + idx * 0.015, ratio, index);
+      });
+    }
+    if (t.swellVol && t.swellNotes && t.swellNotes.length > 0) {
+      const vol = t.swellVol;
+      const notes = t.swellNotes;
+      const dur = t.swellDur ?? 0.2;
+      const delay0 = t.swellDelaySec ?? 0;
+      const attack = t.swellAttackSec ?? 0.09;
+      notes.forEach((f) => {
+        this.swellTone(f * j, dur, vol, delay0, attack);
       });
     }
     if (t.shimmerVol) {
