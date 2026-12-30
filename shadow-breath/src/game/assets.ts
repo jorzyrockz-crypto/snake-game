@@ -107,7 +107,7 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/zeko/hurt-2.mp3': 'zeko2',
   'voice/zeko/hurt-3.mp3': 'zeko2',
   'voice/zeko/idle-1.mp3': 'zeko2',
-  'voice/zeko/idle-2.mp3': 'zeko1',
+  'voice/zeko/idle-2.mp3': 'zeko2',
   'voice/zeko/lowhp-1.mp3': 'zeko2',
   'voice/zeko/lowhp-2.mp3': 'zeko2',
   'voice/zeko/select-1.mp3': 'zeko3',
