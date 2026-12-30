@@ -12,8 +12,9 @@ to `YUKI_VOICE_LINES.md` — same playback system, per-hero file sets.
 - **Voice:** core re-recorded at the user's request with a young,
   handsome warrior voice (`voice-31`, battle 31: 20-year-old heroic
   young adult male) — replaces the original user-selected Asian
-  (Indian English) `voice-05` core. Reactive/idle still carry the
-  `voice-05` takes pending swap batches; core tokens are `ren2`.
+  (Indian English) `voice-05` core. Reactive + idle-1 also re-recorded with `voice-31`
+  (tokens `ren2`); only `idle-2` still carries the `voice-05` take
+  pending the final swap.
 - **Playback:** `AudioManager.playVoice(line, delaySec, hero)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
   respects mute + SFX enable and the Settings → Audio → Voice Lines slider,
@@ -64,20 +65,22 @@ Durations are full file lengths (generated files include head/tail silence).
 | 8 | `dragons-breath-1.mp3` | Dragon's Breath cast | "Dragon's Breath — scorch the earth!" | Fierce/explosive | 3.06 s | 24,468 B |
 | 9 | `dragons-breath-2.mp3` | Dragon's Breath cast | "Burn to ash! Dragon's Breath!" | Fierce/explosive | 2.40 s | 19,244 B |
 | 10 | `solar-inferno-1.mp3` | Solar Inferno (Ult) cast | "Feel the fire of my soul — Solar Inferno!" | Peak intensity + hall reverb | 4.21 s | 33,663 B |
-| 11 | `hurt-1.mp3` | Player hurt | "Ghk—!" | Sharp gut grunt | 1.15 s | 4,749 B |
-| 12 | `hurt-2.mp3` | Player hurt | "Tch— that's nothing!" | Annoyed/gritted | 2.16 s | 8,781 B |
-| 13 | `hurt-3.mp3` | Player hurt | "Agh—! Damn it!" | Strained/angry | 2.04 s | 8,301 B |
-| 14 | `lowhp-1.mp3` | Low HP (≤30% crossing) | "Haa… not done yet! My fire's still burning!" | Breathless → defiant | 4.99 s | 20,109 B |
-| 15 | `lowhp-2.mp3` | Low HP (≤30% crossing) | "Tch… one more hit and I'm in trouble…" | Tense/quiet | 3.79 s | 15,309 B |
-| 16 | `victory-1.mp3` | Victory (run won) | "Nothing left but ashes." | Cool/satisfied | 2.59 s | 10,509 B |
-| 17 | `victory-2.mp3` | Victory (run won) | "Heh… barely broke a sweat!" | Warm chuckle | 2.81 s | 11,373 B |
-| 18 | `death-1.mp3` | Death (defeat by damage) | "No… my flame… is fading…" | Breathless/fading | 4.61 s | 18,573 B |
-| 19 | `death-2.mp3` | Death (defeat by damage) | "Gah… I couldn't… hold on…" | Pained/trailing | 3.41 s | 13,773 B |
-| 20 | `idle-1.mp3` | Idle (hero-select linger) | "Hmph… waiting around makes my blade restless." | Casual/impatient | 4.03 s | 16,269 B |
+| 11 | `hurt-1.mp3` | Player hurt | "Ghk—!" | Sharp gut grunt | 0.97 s | 7,750 B |
+| 12 | `hurt-2.mp3` | Player hurt | "Tch— that's nothing!" | Annoyed/gritted | 1.91 s | 15,273 B |
+| 13 | `hurt-3.mp3` | Player hurt | "Agh—! Damn it!" | Strained/angry | 1.80 s | 14,437 B |
+| 14 | `lowhp-1.mp3` | Low HP (≤30% crossing) | "Haa… not done yet! My fire's still burning!" | Breathless → defiant | 3.47 s | 27,812 B |
+| 15 | `lowhp-2.mp3` | Low HP (≤30% crossing) | "Tch… one more hit and I'm in trouble…" | Tense/quiet | 2.98 s | 23,841 B |
+| 16 | `victory-1.mp3` | Victory (run won) | "Nothing left but ashes." | Cool/satisfied | 1.85 s | 14,855 B |
+| 17 | `victory-2.mp3` | Victory (run won) | "Heh… barely broke a sweat!" | Warm chuckle | 2.19 s | 17,572 B |
+| 18 | `death-1.mp3` | Death (defeat by damage) | "No… my flame… is fading…" | Breathless/fading | 5.02 s | 40,142 B |
+| 19 | `death-2.mp3` | Death (defeat by damage) | "Gah… I couldn't… hold on…" | Pained/trailing | 3.47 s | 27,812 B |
+| 20 | `idle-1.mp3` | Idle (hero-select linger) | "Hmph… waiting around makes my blade restless." | Casual/impatient | 3.08 s | 24,677 B |
 | 21 | `idle-2.mp3` | Idle (hero-select linger) | "Don't let the embers die down." | Low/reflective | 2.45 s | 9,933 B |
 
-Batch 1 (core) total: 197,661 B (voice-31 re-record). Reactive + idle:
-137,679 B (voice-05, pending swap). Mixed set: 21 files, 335,340 B.
+Batch 1 (core) total: 197,661 B. Reactive batch (voice-31): hurt
+0.97s/1.91s/1.80s, lowhp 3.47s/2.98s, victory 1.85s/2.19s, death
+5.02s/3.47s, idle-1 3.08s. `idle-2` still voice-05 (2.45s) pending
+final swap. Mixed set: 21 files, 421,765 B.
 
 ## Delivery guide (recorded lines)
 
