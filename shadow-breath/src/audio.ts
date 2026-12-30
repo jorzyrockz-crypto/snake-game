@@ -438,6 +438,66 @@ export const HANA_SFX = {
 
 
 /**
+ * ── JORUX SFX TUNING SPEC ─────────────────────────────────────────────────
+ * The Crimson Dragon Fist: bare-handed dragonfire per the Jorux sound sheet.
+ * Timings are start→peak→tail in seconds, volumes pre-master gain. Skill ids
+ * are unchanged (sigilSpread/rubyLance/crimsonSwap/scarletStarfall); display
+ * names are the new kit. coreExplode fires from the runtime effect sync on
+ * detonation (like other heroes' one-shot impact sounds); ignition is the
+ * Dragon Ignition passive proc, triggered when the stack passive lands.
+ */
+export const JORUX_SFX = {
+  coreCast: { // S1 Dragon Core Blast (~0.6s): flame suction -> compressed launch
+    suctionFrom: 420, suctionTo: 2600, suctionQ: 2.2, suctionDur: 0.15, suctionVol: 0.09, suctionAttackSec: 0.02,
+    chargeFrom: 170, chargeTo: 540, chargeDur: 0.15, chargeVol: 0.05, chargeReverb: 0.2,
+    launchFrom: 1500, launchTo: 260, launchQ: 1.1, launchDur: 0.38, launchVol: 0.11, launchDelaySec: 0.15, launchAttackSec: 0.01,
+    bodyFrom: 210, bodyTo: 62, bodyDur: 0.34, bodyVol: 0.09,
+    subFrom: 84, subTo: 45, subDur: 0.4, subVol: 0.07,
+    emberTicks: 4, emberFreq: 3200, emberStepFreq: 500, emberDur: 0.05, emberQ: 3.0, emberVol: 0.035, emberStartSec: 0.3, emberStepSec: 0.06,
+  },
+  coreExplode: { // S1 starburst detonation (~0.5s)
+    crackDur: 0.07, crackFreq: 5200, crackQ: 1.2, crackVol: 0.14,
+    snapFrom: 160, snapTo: 60, snapDur: 0.1, snapVol: 0.06,
+    subFrom: 124, subTo: 30, subDur: 0.45, subVol: 0.16,
+    bodyDur: 0.42, bodyFrom: 900, bodyTo: 160, bodyQ: 0.8, bodyVol: 0.12, bodyAttackSec: 0.005,
+    emberTicks: 5, emberFreq: 3600, emberStepFreq: 420, emberDur: 0.06, emberQ: 3.2, emberVol: 0.04, emberStartSec: 0.06, emberStepSec: 0.07,
+  },
+  rush: { // S2 Coiling Dragon Rush (~0.55s)
+    whooshFrom: 380, whooshTo: 3400, whooshQ: 1.3, whooshDur: 0.3, whooshVol: 0.12, whooshAttackSec: 0.015,
+    tailFrom: 3000, tailTo: 500, tailQ: 1.1, tailDur: 0.26, tailVol: 0.07, tailDelaySec: 0.06, tailAttackSec: 0.01,
+    bodyFrom: 150, bodyTo: 55, bodyDur: 0.22, bodyVol: 0.05, bodyDelaySec: 0.05,
+    pillarTicks: 5, pillarFreq: 2100, pillarStepFreq: 260, pillarQ: 1.6, pillarDur: 0.12, pillarVol: 0.075, pillarStartSec: 0.12, pillarStepSec: 0.09, pillarTo: 700, pillarAttackSec: 0.008,
+    thumpFrom: 170, thumpStepFrom: 18, thumpTo: 70, thumpDur: 0.14, thumpVol: 0.055,
+  },
+  roar: { // S3 Tri-Dragon Roar (~0.9s): three panned growls + flame wall
+    growlFreqs: [96, 118, 86], growlPans: [-0.65, 0, 0.65], growlDur: 0.72, growlVol: 0.1, growlStepSec: 0.045, growlReverb: 0.25,
+    breathFrom: 1500, breathStepFreq: 220, breathTo: 420, breathQ: 1.4, breathDur: 0.66, breathVol: 0.075, breathAttackSec: 0.03,
+    wallFrom: 520, wallTo: 1900, wallQ: 0.8, wallDur: 0.85, wallVol: 0.11, wallDelaySec: 0.02, wallAttackSec: 0.12,
+    washFrom: 2400, washTo: 700, washQ: 0.9, washDur: 0.6, washVol: 0.06, washDelaySec: 0.05, washAttackSec: 0.05,
+  },
+  comet: { // one plunging comet inside the ult timeline (whistle -> shatter)
+    whistleFrom: 1550, whistleStepFrom: 90, whistleQ: 2.4, whistleDur: 0.16, whistleVol: 0.05, whistleAttackSec: 0.01,
+    diveRatio: 0.92, diveTo: 240, diveDur: 0.15, diveVol: 0.045,
+    thudFrom: 118, thudTo: 40, thudDur: 0.22, thudVol: 0.09, thudDelaySec: 0.09,
+    shatterFrom: 1400, shatterTo: 200, shatterQ: 0.8, shatterDur: 0.2, shatterVol: 0.07, shatterAttackSec: 0.005,
+    ticks: 6, startSec: 0.35, stepSec: 0.2,
+  },
+  surge: { // ult climax (~1.6s): sub rumble -> colossal roar -> inferno sweep
+    rumbleFrom: 56, rumbleTo: 27, rumbleDur: 1.5, rumbleVol: 0.13, rumbleReverb: 0.2,
+    roarFrom: 72, roarTo: 38, roarDur: 1.3, roarVol: 0.1, roarDelaySec: 0.05, roarReverb: 0.3,
+    sweepFrom: 2100, sweepTo: 260, sweepQ: 0.9, sweepDur: 1.35, sweepVol: 0.11, sweepDelaySec: 0.05, sweepAttackSec: 0.09,
+    washFrom: 480, washTo: 150, washQ: 0.7, washDur: 1.1, washVol: 0.12, washDelaySec: 0.1, washAttackSec: 0.06,
+    atSec: 1.6,
+  },
+  ignition: { // passive proc (~0.5s): rune-seal chime -> flame pillar
+    chimeNotes: [1975, 2637, 3136], chimeDurs: [0.32, 0.26, 0.2], chimeVols: [0.07, 0.05, 0.035], chimeStepSec: 0.05, chimeReverb: 0.3,
+    pingFreq: 6200, pingQ: 2.4, pingDur: 0.08, pingVol: 0.07,
+    pillarFrom: 320, pillarTo: 2200, pillarQ: 1.3, pillarDur: 0.38, pillarVol: 0.11, pillarDelaySec: 0.08, pillarAttackSec: 0.02,
+    thumpFrom: 96, thumpTo: 44, thumpDur: 0.34, thumpVol: 0.09, thumpDelaySec: 0.08,
+  },
+};
+
+/**
  * ── EVENT STING TUNING SPEC ──────────────────────────────────────────────
  * FIGHT / VICTORY / DEFEAT moment stingers (synthesized, UI-gain routed):
  * fight = stage-enter unsheathe → war drum + gong layers; victory = sub
@@ -629,18 +689,6 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
   hana: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   jorux: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
 };
-
-/** Drop-in MP3 overrides for Jorux's skill SFX (resources/sfx/jorux/…). */
-export const JORUX_SKILL_SFX_FILES = {
-  coreCast: 'core-cast.mp3',
-  coreExplode: 'core-explode.mp3',
-  rush: 'rush.mp3',
-  roar: 'roar.mp3',
-  comets: 'comets.mp3',
-  surge: 'surge.mp3',
-  ignition: 'ignition.mp3',
-} as const;
-export type JoruxSkillSfxKey = keyof typeof JORUX_SKILL_SFX_FILES;
 
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
 export const BASIC_FILE_VOLUME = 1.0;
@@ -862,9 +910,6 @@ export class AudioManager {
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
   private lastKbVoiceAt = 0;
-  private joruxSfxBuffers = new Map<string, { buffer: AudioBuffer; startOffset: number }>();
-  private joruxSfxUnavailable = new Set<string>();
-  private joruxSfxLoading = new Set<string>();
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private resultLoopTimer: number | null = null;
@@ -1861,155 +1906,6 @@ export class AudioManager {
     if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
   }
 
-  /** Load (once) a drop-in Jorux skill SFX mp3; missing files fall back to synth. */
-  private preloadJoruxSfxFile(key: string): void {
-    if (this.joruxSfxBuffers.has(key) || this.joruxSfxLoading.has(key) || this.joruxSfxUnavailable.has(key)) return;
-    const ctx = this.ensureContext();
-    if (!ctx || typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
-    this.joruxSfxLoading.add(key);
-    void fetch(assetUrl(key))
-      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => {
-        // Trim leading silence like the basic tiers so hits land instantly.
-        let firstSample = 0;
-        const threshold = 0.02;
-        outer: for (let i = 0; i < buffer.length; i += 1) {
-          for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
-            if (Math.abs(buffer.getChannelData(ch)[i]) >= threshold) { firstSample = i; break outer; }
-          }
-        }
-        const backOff = Math.floor(buffer.sampleRate * 0.005);
-        const startOffset = Math.max(0, firstSample - backOff) / buffer.sampleRate;
-        this.joruxSfxBuffers.set(key, { buffer, startOffset });
-      })
-      .catch(() => { this.joruxSfxUnavailable.add(key); })
-      .finally(() => { this.joruxSfxLoading.delete(key); });
-  }
-
-  /** Drop-in Jorux skill SFX file first (once decoded); synth recipe otherwise. */
-  private tryPlayJoruxSfxFile(file: string, volume = 0.9, pan = 0, delaySec = 0): boolean {
-    const key = `sfx/jorux/${file}`;
-    if (this.joruxSfxUnavailable.has(key)) return false;
-    this.preloadJoruxSfxFile(key);
-    const entry = this.joruxSfxBuffers.get(key);
-    if (!entry) return false;
-    const ctx = this.ensureContext();
-    if (!ctx) return false;
-    try {
-      const source = ctx.createBufferSource();
-      source.buffer = entry.buffer;
-      const gain = ctx.createGain();
-      gain.gain.value = Math.max(0, Math.min(1, volume * this.gainFor(false)));
-      source.connect(gain);
-      if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
-        const panner = ctx.createStereoPanner();
-        panner.pan.value = Math.max(-1, Math.min(1, pan));
-        gain.connect(panner);
-        panner.connect(ctx.destination);
-      } else {
-        gain.connect(ctx.destination);
-      }
-      source.onended = () => { try { source.disconnect(); gain.disconnect(); } catch { /* ignore */ } };
-      source.start(ctx.currentTime + Math.max(0, delaySec), entry.startOffset);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** S1 — Dragon Core Blast cast: inward flame suction (0–150ms) -> compressed plasma-fire launch. */
-  playJoruxCoreCast(): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.coreCast)) return;
-    const j = this.jitter(0.05);
-    this.noiseBurst(0.15, 420 * j, 2.2, 0.09, 0, 2600 * j, false, 'bandpass', 0.02);
-    this.tone(170 * j, 0.15, 'sine', 0.05, 540 * j, 0, false, 0, 0.2);
-    this.noiseBurst(0.38, 1500 * j, 1.1, 0.11, 0.15, 260 * j, false, 'bandpass', 0.01);
-    this.tone(210 * j, 0.34, 'triangle', 0.09, 62 * j, 0.15);
-    this.tone(84 * j, 0.4, 'sine', 0.07, 45 * j, 0.15);
-    for (let i = 0; i < 4; i += 1) {
-      this.noiseBurst(0.05, (3200 - i * 500) * j, 3.0, 0.035, 0.3 + i * 0.06, undefined, false, 'highpass');
-    }
-  }
-
-  /** S1 — starburst detonation: pop-crack transient + sub bloom + ember scatter. */
-  playJoruxCoreExplode(pan = 0): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.coreExplode, 0.95, pan)) return;
-    const j = this.jitter(0.05);
-    this.noiseBurst(0.07, 5200 * j, 1.2, 0.14, 0, undefined, false, 'highpass', 0, pan);
-    this.tone(160 * j, 0.1, 'square', 0.06, 60 * j, 0, false, pan);
-    this.tone(124 * j, 0.45, 'sine', 0.16, 30 * j, 0, false, pan);
-    this.noiseBurst(0.42, 900 * j, 0.8, 0.12, 0, 160 * j, false, 'lowpass', 0.005, pan);
-    for (let i = 0; i < 5; i += 1) {
-      this.noiseBurst(0.06, (3600 - i * 420) * j, 3.2, 0.04, 0.06 + i * 0.07, undefined, false, 'highpass', 0, pan * (1 - i * 0.12));
-    }
-  }
-
-  /** S2 — Coiling Dragon Rush: velocity whoosh + crackling flame pillars igniting in sequence. */
-  playJoruxRush(): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.rush)) return;
-    const j = this.jitter(0.05);
-    this.noiseBurst(0.3, 380 * j, 1.3, 0.12, 0, 3400 * j, false, 'bandpass', 0.015);
-    this.noiseBurst(0.26, 3000 * j, 1.1, 0.07, 0.06, 500 * j, false, 'bandpass', 0.01);
-    this.tone(150 * j, 0.22, 'sawtooth', 0.05, 55 * j, 0.05);
-    for (let i = 0; i < 5; i += 1) {
-      const at = 0.12 + i * 0.09;
-      this.noiseBurst(0.12, (2100 - i * 260) * j, 1.6, 0.075, at, 700 * j, false, 'bandpass', 0.008);
-      this.tone((170 - i * 18) * j, 0.14, 'triangle', 0.055, 70 * j, at);
-    }
-  }
-
-  /** S3 — Tri-Dragon Roar: triple panned dragon growls + wall-of-fire sweep. */
-  playJoruxRoar(): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.roar)) return;
-    const j = this.jitter(0.04);
-    const pans = [-0.65, 0, 0.65];
-    const freqs = [96, 118, 86];
-    for (let i = 0; i < 3; i += 1) {
-      const at = i * 0.045;
-      this.tone(freqs[i] * j, 0.72, 'sawtooth', 0.1, freqs[i] * 0.62 * j, at, false, pans[i], 0.25);
-      this.noiseBurst(0.66, (1500 - i * 220) * j, 1.4, 0.075, at, 420 * j, false, 'bandpass', 0.03, pans[i]);
-    }
-    this.noiseBurst(0.85, 520 * j, 0.8, 0.11, 0.02, 1900 * j, false, 'bandpass', 0.12);
-    this.noiseBurst(0.6, 2400 * j, 0.9, 0.06, 0.05, 700 * j, false, 'bandpass', 0.05);
-  }
-
-  /** One plunging comet inside the ult timeline: whistle descent + earth-shatter thud. */
-  private playJoruxCometHit(at: number, pitch: number): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.comets, 0.85, 0, at)) return;
-    const j = this.jitter(0.05);
-    this.noiseBurst(0.16, pitch * j, 2.4, 0.05, at, pitch * 0.3 * j, false, 'bandpass', 0.01);
-    this.tone((pitch * 0.92) * j, 0.15, 'triangle', 0.045, 240 * j, at);
-    this.tone(118 * j, 0.22, 'sine', 0.09, 40 * j, at + 0.09);
-    this.noiseBurst(0.2, 1400 * j, 0.8, 0.07, at + 0.09, 200 * j, false, 'lowpass', 0.005);
-  }
-
-  /** Ult climax: sub rumble build -> colossal dragon roar -> inferno sweep. */
-  private playJoruxUltSurge(at: number): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.surge, 1.0, 0, at)) return;
-    const j = this.jitter(0.04);
-    this.tone(56 * j, 1.5, 'sine', 0.13, 27 * j, at, false, 0, 0.2);
-    this.tone(72 * j, 1.3, 'sawtooth', 0.1, 38 * j, at + 0.05, false, 0, 0.3);
-    this.noiseBurst(1.35, 2100 * j, 0.9, 0.11, at + 0.05, 260 * j, false, 'bandpass', 0.09);
-    this.noiseBurst(1.1, 480 * j, 0.7, 0.12, at + 0.1, 150 * j, false, 'lowpass', 0.06);
-  }
-
-  /**
-   * Passive — 5-stack Dragon Ignition proc: metallic rune-seal chime ->
-   * vertical flame-pillar ignition. Public trigger for the Dragon-Seal Fury
-   * passive; no call site until the stack mechanic lands.
-   */
-  playJoruxIgnition(): void {
-    if (this.tryPlayJoruxSfxFile(JORUX_SKILL_SFX_FILES.ignition)) return;
-    const j = this.jitter(0.03);
-    this.tone(1975 * j, 0.32, 'sine', 0.07, 1975 * j, 0, false, 0, 0.3);
-    this.tone(2637 * j, 0.26, 'sine', 0.05, 2637 * j, 0.05, false, 0, 0.3);
-    this.tone(3136 * j, 0.2, 'sine', 0.035, 3136 * j, 0.1, false, 0, 0.25);
-    this.noiseBurst(0.08, 6200 * j, 2.4, 0.07, 0, undefined, false, 'highpass');
-    this.noiseBurst(0.38, 320 * j, 1.3, 0.11, 0.08, 2200 * j, false, 'bandpass', 0.02);
-    this.tone(96 * j, 0.34, 'triangle', 0.09, 44 * j, 0.08);
-  }
-
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const nowMs = performance.now();
@@ -2388,20 +2284,42 @@ export class AudioManager {
         break;
       }
       // ── Jorux (The Crimson Dragon Fist) ──
-      // ── Jorux (The Crimson Dragon Fist) ── (skill ids unchanged; display names = new kit)
       case 'sigilSpread': {
-        // Dragon Core Blast: flame suction -> compressed orb launch.
-        this.playJoruxCoreCast();
+        // Dragon Core Blast: flame suction (0-150ms) -> compressed orb launch.
+        const t = JORUX_SFX.coreCast;
+        this.noiseBurst(t.suctionDur, t.suctionFrom * j, t.suctionQ, t.suctionVol, 0, t.suctionTo * j, false, 'bandpass', t.suctionAttackSec);
+        this.tone(t.chargeFrom * j, t.chargeDur, 'sine', t.chargeVol, t.chargeTo * j, 0, false, 0, t.chargeReverb);
+        this.noiseBurst(t.launchDur, t.launchFrom * j, t.launchQ, t.launchVol, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, t.launchDelaySec);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.launchDelaySec);
+        for (let i = 0; i < t.emberTicks; i += 1) {
+          this.noiseBurst(t.emberDur, (t.emberFreq - i * t.emberStepFreq) * j, t.emberQ, t.emberVol, t.emberStartSec + i * t.emberStepSec, undefined, false, 'highpass');
+        }
         break;
       }
       case 'rubyLance': {
-        // Coiling Dragon Rush: velocity whoosh + sequential flame pillars.
-        this.playJoruxRush();
+        // Coiling Dragon Rush: velocity whoosh + crackling pillars in sequence.
+        const t = JORUX_SFX.rush;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'sawtooth', t.bodyVol, t.bodyTo * j, t.bodyDelaySec);
+        for (let i = 0; i < t.pillarTicks; i += 1) {
+          const at = t.pillarStartSec + i * t.pillarStepSec;
+          this.noiseBurst(t.pillarDur, (t.pillarFreq - i * t.pillarStepFreq) * j, t.pillarQ, t.pillarVol, at, t.pillarTo * j, false, 'bandpass', t.pillarAttackSec);
+          this.tone((t.thumpFrom - i * t.thumpStepFrom) * j, t.thumpDur, 'triangle', t.thumpVol, t.thumpTo * j, at);
+        }
         break;
       }
       case 'crimsonSwap': {
         // Tri-Dragon Roar: triple panned growls + wall-of-fire sweep.
-        this.playJoruxRoar();
+        const t = JORUX_SFX.roar;
+        for (let i = 0; i < 3; i += 1) {
+          const at = i * t.growlStepSec;
+          this.tone(t.growlFreqs[i] * j, t.growlDur, 'sawtooth', t.growlVol, t.growlFreqs[i] * 0.62 * j, at, false, t.growlPans[i], t.growlReverb);
+          this.noiseBurst(t.breathDur, (t.breathFrom - i * t.breathStepFreq) * j, t.breathQ, t.breathVol, at, t.breathTo * j, false, 'bandpass', t.breathAttackSec, t.growlPans[i]);
+        }
+        this.noiseBurst(t.wallDur, t.wallFrom * j, t.wallQ, t.wallVol, t.wallDelaySec, t.wallTo * j, false, 'bandpass', t.wallAttackSec);
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
         break;
       }
     }
@@ -2590,13 +2508,23 @@ export class AudioManager {
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
-        for (let i = 0; i < 6; i += 1) {
-          this.playJoruxCometHit(0.35 + i * 0.2, 1550 - i * 90);
+        const comet = JORUX_SFX.comet;
+        for (let i = 0; i < comet.ticks; i += 1) {
+          const at = comet.startSec + i * comet.stepSec;
+          const pitch = (comet.whistleFrom - i * comet.whistleStepFrom) * j;
+          this.noiseBurst(comet.whistleDur, pitch, comet.whistleQ, comet.whistleVol, at, pitch * 0.3, false, 'bandpass', comet.whistleAttackSec);
+          this.tone(pitch * comet.diveRatio, comet.diveDur, 'triangle', comet.diveVol, comet.diveTo * j, at);
+          this.tone(comet.thudFrom * j, comet.thudDur, 'sine', comet.thudVol, comet.thudTo * j, at + comet.thudDelaySec);
+          this.noiseBurst(comet.shatterDur, comet.shatterFrom * j, comet.shatterQ, comet.shatterVol, at + comet.thudDelaySec, comet.shatterTo * j, false, 'lowpass', comet.shatterAttackSec);
         }
         // Centerpiece meteor (1.6s) + full-lane Inferno Dragon Surge
         this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
         this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
-        this.playJoruxUltSurge(1.6);
+        const surge = JORUX_SFX.surge;
+        this.tone(surge.rumbleFrom * j, surge.rumbleDur, 'sine', surge.rumbleVol, surge.rumbleTo * j, surge.atSec, false, 0, surge.rumbleReverb);
+        this.tone(surge.roarFrom * j, surge.roarDur, 'sawtooth', surge.roarVol, surge.roarTo * j, surge.atSec + surge.roarDelaySec, false, 0, surge.roarReverb);
+        this.noiseBurst(surge.sweepDur, surge.sweepFrom * j, surge.sweepQ, surge.sweepVol, surge.atSec + surge.sweepDelaySec, surge.sweepTo * j, false, 'bandpass', surge.sweepAttackSec);
+        this.noiseBurst(surge.washDur, surge.washFrom * j, surge.washQ, surge.washVol, surge.atSec + surge.washDelaySec, surge.washTo * j, false, 'lowpass', surge.washAttackSec);
         if (includeVoice) this.playVoice('scarletStarfall', 0.06, 'jorux');
         break;
       }
@@ -3319,6 +3247,43 @@ export class AudioManager {
       this.fmTone(1568 * j, 0.2, 0.028, 0.005, 2.0, 1.6);
       this.tone(2093 * j, 0.18, 'sine', 0.022, 2080 * j, 0.02, false, pan);
       this.noiseBurst(0.04, 5800 * j, 1.8, 0.022, 0.02, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Jorux starburst detonation (S1): pop-crack transient + sub bloom + ember scatter. */
+  playJoruxCoreExplode(pan = 0): void {
+    const t = JORUX_SFX.coreExplode;
+    const j = this.jitter(0.05);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.noiseBurst(t.crackDur, t.crackFreq * j, t.crackQ, t.crackVol, 0, undefined, false, 'highpass', 0, pan);
+      this.tone(t.snapFrom * j, t.snapDur, 'square', t.snapVol, t.snapTo * j, 0, false, pan);
+      this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, 0, false, pan);
+      this.noiseBurst(t.bodyDur, t.bodyFrom * j, t.bodyQ, t.bodyVol, 0, t.bodyTo * j, false, 'lowpass', t.bodyAttackSec, pan);
+      for (let i = 0; i < t.emberTicks; i += 1) {
+        this.noiseBurst(t.emberDur, (t.emberFreq - i * t.emberStepFreq) * j, t.emberQ, t.emberVol, t.emberStartSec + i * t.emberStepSec, undefined, false, 'highpass', 0, pan * (1 - i * 0.12));
+      }
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Jorux Dragon Ignition proc (passive): rune-seal chime -> flame pillar. Trigger lands with the stack passive. */
+  playJoruxIgnition(): void {
+    const t = JORUX_SFX.ignition;
+    const j = this.jitter(0.03);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      t.chimeNotes.forEach((f, idx) => {
+        this.tone(f * j, t.chimeDurs[idx], 'sine', t.chimeVols[idx], f * j, idx * t.chimeStepSec, false, 0, t.chimeReverb);
+      });
+      this.noiseBurst(t.pingDur, t.pingFreq * j, t.pingQ, t.pingVol, 0, undefined, false, 'highpass');
+      this.noiseBurst(t.pillarDur, t.pillarFrom * j, t.pillarQ, t.pillarVol, t.pillarDelaySec, t.pillarTo * j, false, 'bandpass', t.pillarAttackSec);
+      this.tone(t.thumpFrom * j, t.thumpDur, 'triangle', t.thumpVol, t.thumpTo * j, t.thumpDelaySec);
     } finally {
       this.skillBoost = prevBoost;
     }

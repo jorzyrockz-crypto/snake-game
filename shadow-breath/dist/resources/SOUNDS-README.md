@@ -93,20 +93,6 @@ in `src/audio.ts`.
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.
 
-## 3b. Jorux skill SFX — `sfx/jorux/`
-
-Drop-in MP3s (synth recipes play until a file decodes):
-
-| Cue | File | Trigger |
-| --- | --- | --- |
-| S1 cast | `core-cast.mp3` | Dragon Core Blast launch |
-| S1 explode | `core-explode.mp3` | starburst detonation |
-| S2 rush | `rush.mp3` | Coiling Dragon Rush |
-| S3 roar | `roar.mp3` | Tri-Dragon Roar |
-| Ult comets | `comets.mp3` | each plunging comet hit |
-| Ult surge | `surge.mp3` | Inferno Dragon Descent climax |
-| Passive | `ignition.mp3` | Dragon Ignition proc (passive not live yet) |
-
 ## 4. Announcer — `voice/announcer/`
 
 | Filename | Moment |
