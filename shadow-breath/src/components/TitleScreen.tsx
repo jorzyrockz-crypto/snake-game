@@ -57,7 +57,7 @@ export function TitleScreen({
     ? Math.min(100, Math.round((artProgress.done / artProgress.total) * 100))
     : null;
   const style = {
-    backgroundImage: `linear-gradient(90deg,rgba(3,7,15,.94) 0%,rgba(3,7,15,.72) 42%,rgba(3,7,15,.22) 72%,rgba(3,7,15,.62) 100%),linear-gradient(0deg,rgba(3,7,15,.72),transparent 55%),url("${assetUrl('splash-screen.webp')}")`,
+    backgroundImage: `linear-gradient(90deg,rgba(3,7,15,.94) 0%,rgba(3,7,15,.74) 34%,rgba(3,7,15,.28) 64%,rgba(3,7,15,.55) 100%),linear-gradient(0deg,rgba(3,7,15,.92) 0%,rgba(3,7,15,.55) 20%,transparent 52%),url("${assetUrl('splash-screen.webp')}")`,
   };
 
   useEffect(() => {
