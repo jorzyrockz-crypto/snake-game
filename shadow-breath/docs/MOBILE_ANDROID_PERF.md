@@ -687,3 +687,21 @@ re-played and the user selected `voice-16` (British masculine). Zeko's
 10 core lines were re-recorded with it (tokens `zeko1`→`zeko2`),
 replacing the Russian `voice-11` takes; reactive/idle follow in the
 next batches. SFX/recipes unchanged.
+
+**Vexa SFX v1 + voice core (layered spec).** The user's Vexa sheet was
+implemented as `VEXA_SFX` in `audio.ts` with names mapped to the game's
+skills (Hex Lash→Shadow Blink, Phantom Grasp→Crescent Sweep, Soul
+Siphon→Hall of Mirrors, Abyssal Requiem→Phantom Eclipse): whisper
+whoosh + crackle + Grim chitter → vacuum warp snap → decoy chime →
+smoky hiss (~0.9s); void groan → crescent slash → panning spectral
+claw ticks → snare lock + hex chime → whisper tail (~1.3s); suction
+swell → splitting mirror chimes panning L→R → spectral hum → mirror
+echoes → decoy lock chimes → shimmer tail (~1.6s); ult Grim
+echo-shriek + gravity swell → void detonation (sub + crack + tolling
+dark bell + rift roar at 0.15s, compressed from the sheet's 0.65s
+build-up because the eclipse bursts at cast; voice rides it through
+the shared ult reverb) → sub drone + panning ghost whispers (~2.8s).
+The voice system gained `vexa` as a sixth hero; two Slavic-inflected
+audition pairs were skipped by the user in favor of a velvet Gothic
+British read — user selected `voice-19`; core batch (10 files,
+155,970 B, `vexa1` tokens) wired; reactive/idle pending.

@@ -317,6 +317,62 @@ export const THEO_SFX = {
   },
 };
 
+/**
+ * ── VEXA SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered shadow recipes per the Vexa sound-design sheet (start → peak →
+ * tail, seconds; volumes pre-master). Grim's presence is voiced by short
+ * shadow-chitter/shriek tick layers. Her ult detonates screen-wide at
+ * cast, so the sheet's build-up compresses to a quick swell with the
+ * detonation (and voice line) at ~0.15s.
+ */
+export const VEXA_SFX = {
+  hexDart: { // basic attack: dark-glass hex dart (ping + tick + body)
+    pingFrom: 880, pingTo: 520, pingDur: 0.08, pingVol: 0.02,
+    tickFreq: 3600, tickDur: 0.04, tickVol: 0.016, tickDelaySec: 0.01,
+    bodyFrom: 240, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.028,
+  },
+  shadowBlink: { // Skill 1 — Shadow Blink (~0.9s): whisper whoosh + crackle → warp snap → decoy chime → smoky hiss
+    whooshFrom: 900, whooshTo: 2400, whooshQ: 1.1, whooshDur: 0.18, whooshVol: 0.05, whooshAttackSec: 0.05,
+    crackleTicks: 4, crackleFreq: 4800, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.02, crackleStepSec: 0.04, // highpass
+    chitterTicks: 2, chitterFreq: 3000, chitterDur: 0.05, chitterVol: 0.02, chitterStartSec: 0.05, chitterStepSec: 0.07, // Grim chitter
+    warpFrom: 720, warpTo: 160, warpDur: 0.22, warpVol: 0.04, warpDelaySec: 0.12,
+    snapFrom: 1400, snapTo: 4200, snapQ: 1.6, snapDur: 0.14, snapVol: 0.055, snapDelaySec: 0.12,
+    chimeNotes: [1568, 2093], chimeDur: 0.25, chimeVol: 0.016, chimeDelaySec: 0.2, chimeStepSec: 0.04,
+    hissFreq: 5000, hissDur: 0.5, hissVol: 0.02, hissDelaySec: 0.45, hissAttackSec: 0.12, // highpass smoky tail
+  },
+  crescentSweep: { // Skill 2 — Crescent Sweep (~1.3s): void groan → crescent slash → claw snare ticks → hex chime → whisper tail
+    groanFrom: 200, groanTo: 90, groanDur: 0.5, groanVol: 0.06, groanAttackSec: 0.1, // lowpass
+    groanToneFrom: 98, groanToneTo: 55, groanToneDur: 0.45, groanToneVol: 0.05,
+    slashFrom: 2600, slashTo: 700, slashQ: 1.3, slashDur: 0.3, slashVol: 0.09, slashDelaySec: 0.1,
+    clawTicks: 5, clawFrom: 1800, clawTo: 900, clawQ: 1.8, clawDur: 0.07, clawVol: 0.04, clawStartSec: 0.25, clawStepSec: 0.1, clawPans: [-0.35, 0.3, -0.25, 0.25, 0],
+    lockFrom: 180, lockTo: 70, lockDur: 0.3, lockVol: 0.06, lockDelaySec: 0.45,
+    lockNoiseFrom: 600, lockNoiseTo: 200, lockNoiseDur: 0.25, lockNoiseVol: 0.05, lockNoiseDelaySec: 0.45, // lowpass
+    hexChime: 1318, hexChimeDur: 0.3, hexChimeVol: 0.018, hexChimeDelaySec: 0.5,
+    whisperFrom: 1600, whisperTo: 800, whisperQ: 0.9, whisperDur: 0.6, whisperVol: 0.02, whisperDelaySec: 0.7, whisperAttackSec: 0.2, whisperPan: 0.2,
+  },
+  hallOfMirrors: { // Skill 3 — Hall of Mirrors (~1.6s): suction swell → splitting mirror chimes (panning) → decoy lock → shimmer tail
+    swellFrom: 500, swellTo: 2600, swellQ: 1.2, swellDur: 0.3, swellVol: 0.05, swellAttackSec: 0.18,
+    splitNotes: [1108, 1396, 1661, 2093], splitDur: 0.3, splitVol: 0.018, splitDelaySec: 0.15, splitStepSec: 0.06, splitPans: [-0.4, -0.15, 0.15, 0.4],
+    humFreq: 110, humDur: 0.8, humVol: 0.02, humDelaySec: 0.25,
+    echoTicks: 4, echoFreq: 5200, echoDur: 0.05, echoVol: 0.016, echoStartSec: 0.4, echoStepSec: 0.12, echoPans: [-0.3, 0.3, -0.2, 0.2], // highpass mirror echoes
+    lockFrom: 880, lockDur: 0.25, lockVol: 0.02, lockDelaySec: 0.55,
+    lock2From: 1320, lock2Dur: 0.3, lock2Vol: 0.014, lock2DelaySec: 0.6,
+    shimmerFreq: 4800, shimmerDur: 0.6, shimmerVol: 0.016, shimmerDelaySec: 0.9, shimmerAttackSec: 0.25, // highpass tail
+  },
+  phantomEclipse: { // Ult — Phantom Eclipse (~2.8s): Grim shriek → gravity swell → void detonation + bell → drone/whisper tail
+    shriekTicks: 3, shriekFrom: 3200, shriekTo: 1800, shriekQ: 2.4, shriekDur: 0.12, shriekVol: 0.035, shriekStartSec: 0.0, shriekStepSec: 0.07, // Grim echo-shriek chirps
+    swellFrom: 400, swellTo: 1800, swellQ: 1.0, swellDur: 0.18, swellVol: 0.07, swellAttackSec: 0.08,
+    boomSubFrom: 100, boomSubTo: 26, boomSubDur: 1.1, boomSubVol: 0.15, boomDelaySec: 0.15,
+    crackFrom: 2600, crackTo: 500, crackQ: 1.0, crackDur: 0.35, crackVol: 0.12, crackDelaySec: 0.15,
+    bellNotes: [196, 294, 392], bellDur: 1.6, bellVol: 0.03, bellDelaySec: 0.15, bellStepSec: 0.02, // dark cathedral toll
+    roarFrom: 800, roarTo: 2400, roarQ: 0.9, roarDur: 0.9, roarVol: 0.08, roarDelaySec: 0.15, roarAttackSec: 0.05,
+    droneFreq: 55, droneDur: 1.4, droneVol: 0.05, droneDelaySec: 1.2,
+    washFrom: 1200, washTo: 400, washQ: 0.8, washDur: 1.2, washVol: 0.03, washDelaySec: 1.4, washAttackSec: 0.4,
+    whisperTicks: 5, whisperFreq: 5000, whisperDur: 0.06, whisperVol: 0.018, whisperStartSec: 1.6, whisperStepSec: 0.22, whisperPans: [-0.35, 0.3, -0.2, 0.25, 0], // highpass ghost whispers
+    voiceDelaySec: 0.15, // the ult line lands on the detonation
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -324,10 +380,11 @@ export type VoiceLineId =
   | 'voltDash' | 'stormbellSpin' | 'cracklingBarrage' | 'tempestFangOverdrive'
   | 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard' | 'celestialSoulWeaver'
   | 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis' | 'golemAwakening'
+  | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -394,6 +451,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  vexa: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    shadowBlink: ['shadow-blink-1.mp3', 'shadow-blink-2.mp3'],
+    crescentSweep: ['crescent-sweep-1.mp3', 'crescent-sweep-2.mp3'],
+    hallOfMirrors: ['hall-of-mirrors-1.mp3', 'hall-of-mirrors-2.mp3'],
+    phantomEclipse: ['phantom-eclipse-1.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -425,6 +490,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     spiritFistBarrage: 'spiritFistBarrage',
     seismicCounter: 'seismicCounter',
     earthAegis: 'earthAegis',
+  },
+  vexa: {
+    shadowBlink: 'shadowBlink',
+    crescentSweep: 'crescentSweep',
+    hallOfMirrors: 'hallOfMirrors',
   },
 };
 
@@ -749,12 +819,14 @@ export class AudioManager {
         this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j, t.tickDelaySec);
         break;
       }
-      case 'vexa':
-        // Dark-glass hex dart launch
-        this.tone(480 * j, 0.11, 'sawtooth', 0.022, 240 * j);
-        this.tone(960 * j, 0.09, 'sine', 0.016, 620 * j, 0.015);
-        this.noiseBurst(0.09, 2500 * j, 2.1, 0.018, 0, 1100 * j);
+      case 'vexa': {
+        // Dark-glass hex dart: glassy ping + tick + soft body.
+        const t = VEXA_SFX.hexDart;
+        this.tone(t.pingFrom * j, t.pingDur, 'triangle', t.pingVol, t.pingTo * j);
+        this.noiseBurst(t.tickDur, t.tickFreq * j, 2.6, t.tickVol, t.tickDelaySec, undefined, false, 'highpass');
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
+      }
       case 'hana':
         // Crystalline sakura petal bolt chime
         this.tone(988 * j, 0.1, 'sine', 0.028, 1480 * j);
@@ -1014,27 +1086,58 @@ export class AudioManager {
       }
 
       // ── Vexa (Mirage Trickster) ──
-      case 'shadowBlink':
-        // Vacuum phase warp + glassy snap
-        this.tone(680 * j, 0.16, 'sine', 0.028, 160 * j);
-        this.noiseBurst(0.14, 1400 * j, 2.0, 0.024, 0, 4200 * j);
-        this.tone(1240 * j, 0.1, 'triangle', 0.02, 420 * j, 0.09);
-        break;
-      case 'crescentSweep':
-        // Wide cursed scythe-crescent whine
-        this.noiseBurst(0.26, 2200 * j, 1.4, 0.032, 0, 820 * j);
-        this.tone(420 * j, 0.24, 'sawtooth', 0.028, 185 * j);
-        this.tone(840 * j, 0.2, 'sine', 0.02, 520 * j, 0.04);
-        break;
-      case 'hallOfMirrors':
-        // Shimmering disorienting glass-mirror echo triad
-        [0, 0.07, 0.15].forEach((d, idx) => {
-          const f = [1108, 1396, 1661][idx];
-          this.tone(f * j, 0.3, 'sine', 0.022, (f * 0.94) * j, d);
-          this.noiseBurst(0.08, (3600 + idx * 700) * j, 3.2, 0.014, d);
+      case 'shadowBlink': {
+        // Whisper-whoosh + dark crackle + Grim chitter -> vacuum warp snap -> decoy chime -> smoky hiss tail.
+        const t = VEXA_SFX.shadowBlink;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        for (let i = 0; i < t.crackleTicks; i += 1) {
+          this.noiseBurst(t.crackleDur, t.crackleFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackleVol, t.crackleStartSec + i * t.crackleStepSec, undefined, false, 'highpass');
+        }
+        for (let i = 0; i < t.chitterTicks; i += 1) {
+          this.noiseBurst(t.chitterDur, t.chitterFreq * j * (0.9 + Math.random() * 0.25), 3.0, t.chitterVol, t.chitterStartSec + i * t.chitterStepSec);
+        }
+        this.tone(t.warpFrom * j, t.warpDur, 'sine', t.warpVol, t.warpTo * j, t.warpDelaySec);
+        this.noiseBurst(t.snapDur, t.snapFrom * j, t.snapQ, t.snapVol, t.snapDelaySec, t.snapTo * j, false, 'bandpass', 0.01);
+        t.chimeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chimeDur, 'sine', t.chimeVol, f * 1.01 * j, t.chimeDelaySec + idx * t.chimeStepSec);
         });
-        this.tone(220 * j, 0.32, 'triangle', 0.024, 146 * j);
+        this.noiseBurst(t.hissDur, t.hissFreq * j, 0.8, t.hissVol, t.hissDelaySec, undefined, false, 'highpass', t.hissAttackSec);
         break;
+      }
+      case 'crescentSweep': {
+        // Void groan -> crescent slash whoosh -> spectral claw ticks (panning) -> snare lock -> hex chime -> whisper tail.
+        const t = VEXA_SFX.crescentSweep;
+        this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
+        this.tone(t.groanToneFrom * j, t.groanToneDur, 'sine', t.groanToneVol, t.groanToneTo * j);
+        this.noiseBurst(t.slashDur, t.slashFrom * j, t.slashQ, t.slashVol, t.slashDelaySec, t.slashTo * j);
+        for (let i = 0; i < t.clawTicks; i += 1) {
+          const pan = t.clawPans[i % t.clawPans.length];
+          this.noiseBurst(t.clawDur, (t.clawFrom - i * 160) * j, t.clawQ, t.clawVol, t.clawStartSec + i * t.clawStepSec, t.clawTo * j, false, 'bandpass', 0, pan);
+        }
+        this.tone(t.lockFrom * j, t.lockDur, 'triangle', t.lockVol, t.lockTo * j, t.lockDelaySec);
+        this.noiseBurst(t.lockNoiseDur, t.lockNoiseFrom * j, 0.7, t.lockNoiseVol, t.lockNoiseDelaySec, t.lockNoiseTo * j, false, 'lowpass');
+        this.tone(t.hexChime * j, t.hexChimeDur, 'sine', t.hexChimeVol, t.hexChime * 0.99 * j, t.hexChimeDelaySec);
+        this.noiseBurst(t.whisperDur, t.whisperFrom * j, t.whisperQ, t.whisperVol, t.whisperDelaySec, t.whisperTo * j, false, 'bandpass', t.whisperAttackSec, t.whisperPan);
+        break;
+      }
+      case 'hallOfMirrors': {
+        // Suction swell -> splitting mirror chimes panning L->R -> spectral hum -> mirror echoes -> decoy lock chimes -> shimmer tail.
+        const t = VEXA_SFX.hallOfMirrors;
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        t.splitNotes.forEach((f, idx) => {
+          const pan = t.splitPans[idx % t.splitPans.length];
+          this.tone(f * j, t.splitDur, 'sine', t.splitVol, f * 0.98 * j, t.splitDelaySec + idx * t.splitStepSec, false, pan);
+        });
+        this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.98 * j, t.humDelaySec);
+        for (let i = 0; i < t.echoTicks; i += 1) {
+          const pan = t.echoPans[i % t.echoPans.length];
+          this.noiseBurst(t.echoDur, t.echoFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.echoVol, t.echoStartSec + i * t.echoStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        this.tone(t.lockFrom * j, t.lockDur, 'sine', t.lockVol, t.lockFrom * 1.01 * j, t.lockDelaySec);
+        this.tone(t.lock2From * j, t.lock2Dur, 'sine', t.lock2Vol, t.lock2From * 0.99 * j, t.lock2DelaySec);
+        this.noiseBurst(t.shimmerDur, t.shimmerFreq * j, 0.8, t.shimmerVol, t.shimmerDelaySec, undefined, false, 'highpass', t.shimmerAttackSec);
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -1159,15 +1262,29 @@ export class AudioManager {
         if (includeVoice) this.playVoice('golemAwakening', t.voiceDelaySec, 'theo');
         break;
       }
-      case 'vexa':
-        // Phantom Eclipse: ominous eclipse gong + dissonant glass shatter
-        this.tone(86 * j, 0.72, 'sine', 0.068, 42 * j);
-        this.tone(246 * j, 0.56, 'sawtooth', 0.032, 174 * j, 0.04);
-        this.tone(349 * j, 0.54, 'triangle', 0.026, 233 * j, 0.08);
-        [0.12, 0.19, 0.27].forEach((d, idx) => {
-          this.noiseBurst(0.18, (3200 + idx * 800) * j, 2.8, 0.024, d, 1400 * j);
+      case 'vexa': {
+        // Phantom Eclipse: Grim echo-shriek + gravity swell -> void detonation
+        // (sub + crack + tolling dark bell + rift roar) -> sub drone + ghost-whisper tail.
+        const t = VEXA_SFX.phantomEclipse;
+        for (let i = 0; i < t.shriekTicks; i += 1) {
+          this.noiseBurst(t.shriekDur, (t.shriekFrom - i * 350) * j, t.shriekQ, t.shriekVol, t.shriekStartSec + i * t.shriekStepSec, t.shriekTo * j);
+        }
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0.05, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomDelaySec);
+        this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
+        t.bellNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bellDur, 'sine', t.bellVol, f * 0.995 * j, t.bellDelaySec + idx * t.bellStepSec);
         });
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        this.tone(t.droneFreq * j, t.droneDur, 'sine', t.droneVol, t.droneFreq * 0.96 * j, t.droneDelaySec);
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
+        for (let i = 0; i < t.whisperTicks; i += 1) {
+          const pan = t.whisperPans[i % t.whisperPans.length];
+          this.noiseBurst(t.whisperDur, t.whisperFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.whisperVol, t.whisperStartSec + i * t.whisperStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        if (includeVoice) this.playVoice('phantomEclipse', t.voiceDelaySec, 'vexa');
         break;
+      }
       case 'hana':
         // Thousand-Petal Eclipse: shimmering sakura harp arpeggio + warm bell swell
         [523, 659, 784, 1047, 1319].forEach((f, idx) => {
@@ -1229,7 +1346,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening): route through a light
+    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening / Phantom Eclipse): route through a light
     // hall reverb (wet mix per spec) so the ult name rings over the impact;
     // gains replace el.volume there.
     const playWithReverb = (): boolean => {
@@ -1262,7 +1379,7 @@ export class AudioManager {
       }
     };
     const play = () => {
-      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening') && playWithReverb()) return;
+      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse') && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
