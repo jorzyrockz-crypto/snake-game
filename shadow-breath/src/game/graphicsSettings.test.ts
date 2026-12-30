@@ -86,6 +86,27 @@ describe('graphicsSettings', () => {
     expect(sanitizeGraphicsSettings({ frameCap: 30 }).frameCap).toBe(30);
   });
 
+  it('keeps Hero Sprite Quality as a separate dial: crisp by default, preset-independent, sanitized', () => {
+    // Every preset defaults to crisp (the always-crisp hero behaviour).
+    for (const id of ['low', 'medium', 'mobile', 'high', 'ultra'] as const) {
+      expect(GRAPHICS_PRESETS[id].heroSpriteQuality).toBe('crisp');
+    }
+    // Changing only the hero dial does not flip the preset to Custom...
+    const lowPerformance = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'performance' });
+    expect(lowPerformance.heroSpriteQuality).toBe('performance');
+    expect(lowPerformance.preset).toBe('low');
+    // ...and switching presets with the keep-flag preserves the dial.
+    expect(applyGraphicsPreset('ultra', undefined, 'performance').heroSpriteQuality).toBe('performance');
+    expect(applyGraphicsPreset('low', true, 'balanced').heroSpriteQuality).toBe('balanced');
+    // Old saves without the field (or with garbage) sanitize to crisp.
+    expect(sanitizeGraphicsSettings({}).heroSpriteQuality).toBe('crisp');
+    expect(sanitizeGraphicsSettings({ heroSpriteQuality: 'ultra-hd' }).heroSpriteQuality).toBe('crisp');
+    expect(sanitizeGraphicsSettings({ heroSpriteQuality: 'balanced' }).heroSpriteQuality).toBe('balanced');
+    // Device migrations preserve a deliberate hero pick.
+    const deliberate = patchGraphicsSettings(applyGraphicsPreset('mobile'), { heroSpriteQuality: 'performance' });
+    expect(migrateGraphicsForDevice(deliberate, 'low').heroSpriteQuality).toBe('performance');
+  });
+
   it('maps ambient particle modes to density multipliers', () => {
     expect(ambientParticleDensity('off')).toBe(0);
     expect(ambientParticleDensity('low')).toBe(0.45);

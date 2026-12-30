@@ -108,7 +108,7 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 695/695 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+- `npm test` — 697/697 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
   eviction tests, pass-2 music-manifest tests, emergency-governor tests, the
   Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling), the
   black-matte additive-blending regression tests and the hero-crisp test.
@@ -286,3 +286,17 @@ the atlas downscale step, not the backing-store resolution — on Low the whole
 scene still renders at the governor's pixel budget, so the hero is crisper at
 the edges but the frame is not 1080p. Raising the Low render scale instead
 would spend the Stage-6 frame budget that is already exhausted.
+
+**Hero Sprite Quality dial (follow-up).** “Crisp hero” is now its own setting
+(Settings → Graphics → Hero Sprites), independent of the scene preset and the
+adaptive governor: `crisp` (default on every preset — high-quality smoothing
+**plus** the full-resolution hero/state atlases on phones, so the hero art is
+not the half-res mobile variant), `balanced` (high smoothing, standard
+half-res phone art), and `performance` (cheap `'low'` smoothing, standard art,
+for a struggling device). Switching presets preserves the dial; Reset restores
+`crisp`. Old saves without the field default to `crisp`, continuing the
+always-crisp behaviour above. Honest limit: the dial controls the hero art
+only — whole-frame sharpness (render scale/DPR) is still owned by the preset +
+governor, so Crisp cannot exceed the canvas resolution, and on phones it
+costs extra decoded-atlas memory (the full-res twins are evicted with the
+hero/state atlases).

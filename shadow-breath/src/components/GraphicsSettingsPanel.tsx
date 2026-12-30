@@ -7,6 +7,7 @@ import {
   type CombatVfxMode,
   type FrameCap,
   type GraphicsPresetId,
+  type HeroSpriteQuality,
   type GraphicsSettings,
 } from '../game/graphicsSettings';
 
@@ -35,6 +36,12 @@ const FRAME_CAP_OPTIONS: readonly { id: FrameCap; label: string }[] = [
   { id: 60, label: '60' },
 ];
 
+const HERO_SPRITE_OPTIONS: readonly { id: HeroSpriteQuality; label: string }[] = [
+  { id: 'crisp', label: 'Crisp' },
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'performance', label: 'Performance' },
+];
+
 const VFX_OPTIONS: readonly { id: CombatVfxMode; label: string }[] = [
   { id: 'low', label: 'Low' },
   { id: 'full', label: 'Full' },
@@ -53,7 +60,8 @@ export function GraphicsSettingsPanel({
   };
 
   const selectPreset = (preset: GraphicsPresetId) => {
-    onChange(applyGraphicsPreset(preset, settings.showFps));
+    // Hero Sprite Quality is a separate dial: preset switches keep it.
+    onChange(applyGraphicsPreset(preset, settings.showFps, settings.heroSpriteQuality));
   };
 
   return (
@@ -208,6 +216,33 @@ export function GraphicsSettingsPanel({
               aria-checked={settings.combatVfx === opt.id}
               className={`controls-overlay-tab${settings.combatVfx === opt.id ? ' active' : ''}`}
               onClick={() => patch({ combatVfx: opt.id })}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Hero Sprites — separate dial, independent of preset/governor */}
+      <div className="graphics-inline-row">
+        <div className="audio-row-title">
+          <span className="audio-label">Hero Sprites</span>
+          {!compact && (
+            <span className="audio-sub">
+              Your character only · Crisp = full-res art + sharp filtering, even on Low
+            </span>
+          )}
+        </div>
+        <div className="controls-overlay-tabs" role="radiogroup" aria-label="Hero sprite quality">
+          {HERO_SPRITE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              data-sfx="toggle"
+              aria-checked={settings.heroSpriteQuality === opt.id}
+              className={`controls-overlay-tab${settings.heroSpriteQuality === opt.id ? ' active' : ''}`}
+              onClick={() => patch({ heroSpriteQuality: opt.id })}
             >
               {opt.label}
             </button>

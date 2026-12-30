@@ -4,6 +4,18 @@ export type GraphicsPresetId = 'low' | 'medium' | 'mobile' | 'high' | 'ultra';
 export type GraphicsPreset = GraphicsPresetId | 'custom';
 export type AmbientParticlesMode = 'off' | 'low' | 'full';
 export type CombatVfxMode = 'low' | 'full';
+/** Hero-sprite quality, deliberately SEPARATE from the scene preset and the
+ *  adaptive governor: the hero is the one sprite the player always looks at,
+ *  so its filter/art resolution gets its own dial that preset switches and
+ *  degrade levels never overwrite (only the player changing it, or Reset).
+ *  - 'crisp': high-quality image smoothing + full-resolution hero/state
+ *    atlas art even on phones/Low (full sheet self-heals in on first use;
+ *    the mobile variant draws until it lands).
+ *  - 'balanced': high-quality smoothing with the device-default art variant
+ *    (mobile half-res sheets on phones, full sheets elsewhere).
+ *  - 'performance': low-quality smoothing (the pre-crisp-hero behaviour) —
+ *    an escape hatch for the heaviest fights on the weakest GPUs. */
+export type HeroSpriteQuality = 'crisp' | 'balanced' | 'performance';
 /** Canvas loop cap. Two vsync divisors only: every display rate lands on one
  *  cleanly (60Hz→60, 120Hz→60, 90Hz→60 average), and 30 is the battery dial. */
 export type FrameCap = 60 | 30;
@@ -19,6 +31,9 @@ export interface GraphicsSettings {
   /** Camera screen-shake multiplier (0 .. 1). */
   shakeIntensity: number;
   combatVfx: CombatVfxMode;
+  /** Independent hero-sprite dial (see HeroSpriteQuality). Ignored by preset
+   *  matching, like showFps, so picking Low + Crisp hero stays 'Low'. */
+  heroSpriteQuality: HeroSpriteQuality;
   damageNumbers: boolean;
   showFps: boolean;
   /** Upper bound on canvas repaints per second. Uncapped, a 90/120Hz phone
@@ -37,6 +52,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: false,
     shakeIntensity: 0.5,
     combatVfx: 'low',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     frameCap: 30,
@@ -48,6 +64,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: false,
     shakeIntensity: 0.75,
     combatVfx: 'full',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     frameCap: 60,
@@ -66,6 +83,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: false,
     shakeIntensity: 0.75,
     combatVfx: 'full',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     frameCap: 60,
@@ -77,6 +95,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: true,
     shakeIntensity: 1.0,
     combatVfx: 'full',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     frameCap: 60,
@@ -88,6 +107,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: true,
     shakeIntensity: 1.0,
     combatVfx: 'full',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     frameCap: 60,
@@ -122,16 +142,24 @@ export function detectRecommendedGraphicsPreset(): GraphicsPresetId {
   return detectMobilePerfProfile().recommendedPreset;
 }
 
-export function applyGraphicsPreset(preset: GraphicsPresetId, keepShowFps?: boolean): GraphicsSettings {
+export function applyGraphicsPreset(
+  preset: GraphicsPresetId,
+  keepShowFps?: boolean,
+  keepHeroSpriteQuality?: HeroSpriteQuality,
+): GraphicsSettings {
   const base = GRAPHICS_PRESETS[preset];
   return {
     preset,
     ...base,
     ...(keepShowFps !== undefined ? { showFps: keepShowFps } : {}),
+    // Hero quality is a separate dial: preset switches preserve it unless
+    // the caller is a full Reset (which passes neither keep-flag).
+    ...(keepHeroSpriteQuality !== undefined ? { heroSpriteQuality: keepHeroSpriteQuality } : {}),
   };
 }
 
-/** Match a concrete settings object back to one of the 4 named presets (ignoring showFps). */
+/** Match a concrete settings object back to one of the 4 named presets
+ *  (ignoring showFps and heroSpriteQuality — both are independent dials). */
 export function detectMatchingPreset(settings: Omit<GraphicsSettings, 'preset'>): GraphicsPreset {
   for (const id of GRAPHICS_PRESET_ORDER) {
     const p = GRAPHICS_PRESETS[id];
@@ -163,6 +191,10 @@ export function patchGraphicsSettings(
     glowEnabled: patch.glowEnabled ?? current.glowEnabled,
     shakeIntensity: clamp(roundStep(patch.shakeIntensity ?? current.shakeIntensity, 0.05), 0, 1),
     combatVfx: patch.combatVfx ?? current.combatVfx,
+    heroSpriteQuality:
+      patch.heroSpriteQuality === 'crisp' || patch.heroSpriteQuality === 'balanced' || patch.heroSpriteQuality === 'performance'
+        ? patch.heroSpriteQuality
+        : current.heroSpriteQuality,
     damageNumbers: patch.damageNumbers ?? current.damageNumbers,
     showFps: patch.showFps ?? current.showFps,
     frameCap: patch.frameCap === 30 ? 30 : patch.frameCap === 60 ? 60 : current.frameCap,
@@ -189,6 +221,12 @@ export function sanitizeGraphicsSettings(
       : fallback.ambientParticles;
   const combatVfx: CombatVfxMode =
     input.combatVfx === 'low' || input.combatVfx === 'full' ? input.combatVfx : fallback.combatVfx;
+  // Existing saves have no hero dial: default to 'crisp' so the hero stays
+  // sharp after the update, exactly as the always-crisp build behaved.
+  const heroSpriteQuality: HeroSpriteQuality =
+    input.heroSpriteQuality === 'balanced' || input.heroSpriteQuality === 'performance' || input.heroSpriteQuality === 'crisp'
+      ? input.heroSpriteQuality
+      : 'crisp';
   const renderScale =
     typeof input.renderScale === 'number' && Number.isFinite(input.renderScale)
       ? clamp(roundStep(input.renderScale, 0.05), 0.65, 1.25)
@@ -209,6 +247,7 @@ export function sanitizeGraphicsSettings(
     glowEnabled: typeof input.glowEnabled === 'boolean' ? input.glowEnabled : fallback.glowEnabled,
     shakeIntensity,
     combatVfx,
+    heroSpriteQuality,
     damageNumbers: typeof input.damageNumbers === 'boolean' ? input.damageNumbers : fallback.damageNumbers,
     showFps: typeof input.showFps === 'boolean' ? input.showFps : fallback.showFps,
     frameCap: input.frameCap === 30 ? 30 : input.frameCap === 60 ? 60 : fallback.frameCap,
@@ -252,12 +291,12 @@ export function migrateGraphicsForDevice(
   // Skipped once the wave-1 marker exists: a 'high' picked deliberately
   // after migration must stick.
   if (!alreadyMigratedDefault && isUntouchedDefaultGraphics(settings)) {
-    return applyGraphicsPreset(recommended, settings.showFps);
+    return applyGraphicsPreset(recommended, settings.showFps, settings.heroSpriteQuality);
   }
   // Wave 2: saves auto-defaulted to 'medium' before the dedicated Mobile
   // preset existed adopt it — same cost profile (glow off), sharper canvas.
   if (recommended === 'mobile' && detectMatchingPreset(settings) === 'medium') {
-    return applyGraphicsPreset('mobile', settings.showFps);
+    return applyGraphicsPreset('mobile', settings.showFps, settings.heroSpriteQuality);
   }
   // Wave 3: devices reclassified DOWN to 'low' (e.g. Mali-G57 phones, proven
   // at ~9fps on the mobile preset by a real-device report) move auto-defaulted
@@ -267,7 +306,7 @@ export function migrateGraphicsForDevice(
   if (recommended === 'low') {
     const current = detectMatchingPreset(settings);
     if (current === 'mobile' || current === 'medium') {
-      return applyGraphicsPreset('low', settings.showFps);
+      return applyGraphicsPreset('low', settings.showFps, settings.heroSpriteQuality);
     }
   }
   return settings;
