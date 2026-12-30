@@ -95,6 +95,7 @@ export const YUKI_SFX = {
     deathVolume: 0.55, // final line: present but fading, below select volume
     lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
     victoryVolume: 0.6, // run-won line as results arrive (once per victory)
+    announcerVolume: 1.0, // fight/victory/defeat callouts own their moment: full voice gain
     cooldownMs: 1500, // minimum gap between any two voice lines
     hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
     idleCooldownMs: 20000, // idle barks: menu-linger only, kept sparse
@@ -1632,7 +1633,7 @@ export class AudioManager {
       el.preload = 'auto';
       this.voiceCache.set(key, el);
     }
-    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.volume * voiceScale));
+    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.announcerVolume * voiceScale));
     const play = () => {
       try {
         el.currentTime = 0;

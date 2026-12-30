@@ -577,7 +577,10 @@ slider aware, preloaded at battle enter). Sequencing: FIGHT announcer
 at +0.15s with the hero battle-start line staggered to 1.0s; VICTORY
 announcer at +0.1s, hero victory line at 1.2s; DEFEAT announcer at
 +0.1s on every loss, hero death line (damage deaths only) at 1.1s.
-The event stings sit underneath each callout.
+The event stings sit underneath each callout. Loudness pass after
+user feedback ("the voice feel weak"): announcer gain raised from
+`voice.volume` (0.7) to the dedicated `announcerVolume` 1.0 so the
+callout cuts through the sting.
 
 **Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
 Hunter) voice direction guide; skill names were mapped to the game's actual
