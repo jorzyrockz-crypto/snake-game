@@ -533,6 +533,10 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     starfallRibbon: ['starfall-ribbon-1.mp3', 'starfall-ribbon-2.mp3'],
     dreamstepBloom: ['dreamstep-bloom-1.mp3', 'dreamstep-bloom-2.mp3'],
     thousandPetalEclipse: ['thousand-petal-eclipse-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
   },
 };
 

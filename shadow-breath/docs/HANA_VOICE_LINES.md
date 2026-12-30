@@ -83,14 +83,15 @@ window). No swaps needed.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "My lotus… is closing…" | Soft, wistful whisper — voice fading like a dying glow. |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Ah… time to… sleep…" | Airy, peaceful sigh drifting gently into silence. |
 
-Core batch generated with `voice-30` in English mode (10 files,
-336,842 B, `hana2` tokens). Durations: select 6.30s/5.77s,
-battle-start 2.46s, blossom-snare 3.06s/2.87s, starfall-ribbon
-2.56s/3.06s, dreamstep-bloom 2.61s/10.21s (variant 2 drew out —
-re-take queued with the reactive batch), ult 3.19s. Reactive + idle
-batches follow.
+Core + reactive batches generated with `voice-30` in English mode
+(19/21 files, 494,361 B; `dreamstep-bloom-2` re-taken at 2.35s, token
+`hana3`). Durations: select 6.30s/5.77s, battle-start 2.46s,
+blossom-snare 3.06s/2.87s, starfall-ribbon 2.56s/3.06s, dreamstep-bloom
+2.61s/2.35s, ult 3.19s, hurt 0.84s/1.80s/2.93s, lowhp 3.81s/3.74s,
+victory 4.55s/2.93s, death 4.02s/2.93s. Idle takes land with the final
+batch (tokens pre-wired).
 
-## Trigger map (core wired; reactive/idle land with later batches)
+## Trigger map (core + reactive wired; idle lands with the final takes)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|

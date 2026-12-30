@@ -734,4 +734,8 @@ model speaks extremely slowly (skill lines 6–18s by waveform analysis,
 67–85% voiced), shipped as-picked pending the user's in-game verdict;
 the core was re-recorded in English mode (`language='en'`, tokens
 `hana2`) restoring normal pace (skills 2.5–3.1s; one drawn outlier
-re-take queued); reactive/idle follow.
+re-take queued); reactive/idle follow. The reactive batch (hurt ×3,
+low-HP ×2, victory ×2, death ×2) was then recorded in English mode —
+including the `dreamstep-bloom-2` re-take (10.2s→2.35s, token `hana3`)
+— wired through the shared hero-aware runtime gates (19/21 files,
+494,361 B); idle takes remain.
