@@ -1201,7 +1201,7 @@
   .vres-stat-list { flex: 1; min-width: 0; }
   .vres-stat-row { padding: 3px 0; }
   .vres-stat-top { margin-bottom: 2px; }
-  .vres-stat-label { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-stat-label { max-width: 54%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vres-stat-value { font-size: 14px; }
   .vres-rewards { gap: 8px; }
   .vres-section-head { padding-bottom: 5px; }
@@ -1244,6 +1244,34 @@
   .vres-mvp-name { font-size: 15px; }
   .vres-stat-row { padding: 2px 0; }
   .vres-reward-row { padding: 3px 0; }
+}
+
+/* Device-screenshot fixes (736x337 landscape): the NEW RECORD badge wrapped
+   to two lines and collided with the next stat row; stat subtexts wrapped
+   into neighbours; reward name/tag/amount squeezed; and the app-level gear
+   button sat on the Spoils header. Keep values on one line, truncate
+   gracefully, and clear the gear. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 980px) {
+  .vres-scroll { align-items: flex-start; }
+  .vres-stat-value { flex: 0 0 auto; white-space: nowrap; }
+  .vres-record-tag { white-space: nowrap; }
+  .vres-stat-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vres-rewards .vres-section-head { padding-right: 42px; }
+  .vres-section-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-section-head em { flex: 0 0 auto; }
+  .vres-reward-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vres-reward-tag, .vres-reward-amount { flex: 0 0 auto; }
+  .vres-reward-amount { white-space: nowrap; }
+}
+
+@media (orientation: landscape) and (max-height: 380px) {
+  .vres-stat-row .vres-track { display: none; }
+  .vres-chart-strip { width: 112px; }
+  .vres-gauge-wrap { width: 48px; height: 48px; }
+  .vres-rank-caption { display: none; }
+  .vres-subtitle { font-size: 10px; }
+  .vres-mvp-level { line-height: 1.25; }
+  .vres-stat-sub { font-size: 9.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

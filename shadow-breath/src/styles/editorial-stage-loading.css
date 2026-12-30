@@ -440,11 +440,33 @@
   }
 
   .sload-hunter-canvas {
-    width: clamp(96px, 24vh, 130px);
+    width: clamp(84px, 21vh, 116px);
   }
 
   .sload-boss-canvas {
-    width: clamp(108px, 28vh, 146px);
+    width: clamp(94px, 24vh, 128px);
+  }
+
+  /* The bottom stack (tip/bar/cancel/status) overflowed the column on very
+     short screens and clipped under overflow:hidden — scroll internally
+     instead, and slim the cancel pill to match the short bar. */
+  .sload-inner {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .sload-inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sload-bottom {
+    gap: 6px;
+  }
+
+  .sload-cancel {
+    min-height: 32px;
+    padding: 4px 14px;
+    font-size: 11px;
   }
 
   .sload-ahead {
@@ -504,18 +526,4 @@
 
 .sload-reading-name {
   color: #fde68a;
-}
-
-/* Coarse-pointer short landscape phones: if the head / versus / chips /
-   bottom stack exceeds the sideways height, scroll inside the column
-   instead of clipping the progress tip under overflow:hidden. */
-@media (pointer:coarse) and (max-height:520px) and (orientation:landscape) {
-  .sload-inner {
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .sload-inner::-webkit-scrollbar {
-    display: none;
-  }
 }
