@@ -555,6 +555,34 @@ tails were lengthened — sub/thump ~1s, a lowpass settling-rubble aftermath
 spread over ~1s; swell slightly longer. Boom moment and voice timing
 unchanged (0.45s).
 
+**Event stings — FIGHT / VICTORY / DEFEAT (SFX phase 1).** Dedicated
+moment stingers synthesized from the `EVENT_STING_SFX` spec in
+`audio.ts` (UI-gain routed, like the results star chimes): `playFightStart`
+at battle enter in `StageLoadingScreen` (stage-enter unsheathe → war-drum
+sub + lowpass thump → gong stack [196/294/587] → tension riser + bell ping),
+`playVictorySting` at the run-won result hook (sub thump → rising D-major
+arp → chord bloom + highpass sparkle; the results-screen star fly/stamp/
+chord sequence still follows on its own cues), and `playDefeatSting` on
+every run loss (sub drop → descending notes [392/311/262/196] → lowpass
+wash → 65 Hz toll). Defeat now sounds even for lantern-escort failure,
+where previously only damage deaths got the hero death line. Hero battle-start/victory/death lines kept their slots; the announcer
+phase below staggers them behind the callouts.
+
+**Announcer voice (phase 2).** `voice-39` (user-selected, battle 39) recorded "Fight!" / "Victory!" /
+"Defeat." ×2 takes each; after user feedback that the voice felt weak,
+the stronger `voice-40` (user-selected, battle 40) re-recorded all six
+(`voice/announcer/<moment>-[12].mp3`, tokens `ann2`, 35,406 B;
+durations fight 1.44s/1.20s, victory 1.49s/1.63s, defeat
+1.44s/1.44s), played via `playAnnouncer` (random take, Voice Lines
+slider aware, preloaded at battle enter). Sequencing: FIGHT announcer
+at +0.15s with the hero battle-start line staggered to 1.0s; VICTORY
+announcer at +0.1s, hero victory line at 1.2s; DEFEAT announcer at
++0.1s on every loss, hero death line (damage deaths only) at 1.1s.
+The event stings sit underneath each callout. Loudness pass after
+user feedback ("the voice feel weak"): announcer gain raised from
+`voice.volume` (0.7) to the dedicated `announcerVolume` 1.0 so the
+callout cuts through the sting.
+
 **Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
 Hunter) voice direction guide; skill names were mapped to the game's actual
 skills (Flame Slash→Blazing Lunge, Ember Rush→Flame Wheel, Blazing
@@ -640,12 +668,16 @@ completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
 (19/19) and Ren (21/21) on the shared multi-hero voice system.
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading
-low, so a global `SKILL_SFX_GAIN = 1.6` now multiplies every layer
+low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the
 hero-select cast previews) inside `tone()`/`noiseBurst()`. Basic
 attacks, UI clicks and voice lines are unaffected. Per-recipe volumes
 in `YUKI_SFX`/`REN_SFX`/`ZEKO_SFX` remain the fine-tuning surface;
-the constant is the single global level knob.
+the constant is the single global level knob. Bombastic pass: at the
+user's request ("boombastic skill sounds, it too low") the constant was
+raised 1.6 → 2.5 (≈+56% skill/ult level across all seven heroes,
+including hero-select cast previews); basics, UI, and voice lines are
+unaffected. Trim the constant if peaks clip on small speakers.
 
 **Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
 as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills

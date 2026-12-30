@@ -1,7 +1,7 @@
 {
-  "version": "f1a5cf391a2c",
-  "totalFiles": 544,
-  "totalBytes": 224170604,
+  "version": "71eee9ffb2bc",
+  "totalFiles": 550,
+  "totalBytes": 224206010,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -378,6 +378,12 @@
     "./resources/vexa-shadow-blink-atlas.webp": "a47db5d4d648",
     "./resources/vexa-states-mobile.webp": "f61be7aeb7f9",
     "./resources/vexa-states.webp": "f27ab76771ad",
+    "./resources/voice/announcer/defeat-1.mp3": "81a4a7cd203c",
+    "./resources/voice/announcer/defeat-2.mp3": "4199c0006400",
+    "./resources/voice/announcer/fight-1.mp3": "41535933ef5d",
+    "./resources/voice/announcer/fight-2.mp3": "e62eead74d8f",
+    "./resources/voice/announcer/victory-1.mp3": "f9b7a78526e2",
+    "./resources/voice/announcer/victory-2.mp3": "25d69a240cc6",
     "./resources/voice/hana/battle-start-1.mp3": "1b83adfd6762",
     "./resources/voice/hana/blossom-snare-1.mp3": "4bdc145cf6f6",
     "./resources/voice/hana/blossom-snare-2.mp3": "ad2443212a9a",

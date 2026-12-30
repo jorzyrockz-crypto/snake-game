@@ -95,6 +95,7 @@ export const YUKI_SFX = {
     deathVolume: 0.55, // final line: present but fading, below select volume
     lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
     victoryVolume: 0.6, // run-won line as results arrive (once per victory)
+    announcerVolume: 1.0, // fight/victory/defeat callouts own their moment: full voice gain
     cooldownMs: 1500, // minimum gap between any two voice lines
     hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
     idleCooldownMs: 20000, // idle barks: menu-linger only, kept sparse
@@ -434,6 +435,38 @@ export const HANA_SFX = {
   },
 };
 
+
+/**
+ * ── EVENT STING TUNING SPEC ──────────────────────────────────────────────
+ * FIGHT / VICTORY / DEFEAT moment stingers (synthesized, UI-gain routed):
+ * fight = stage-enter unsheathe → war drum + gong layers; victory = sub
+ * thump → rising D-major arp → chord bloom + sparkle; defeat = sub drop →
+ * descending minor notes → low wash + final toll. Hero voice lines keep
+ * their existing slots (battleStart at enter, victory/death at the result
+ * hook); these stings sit under them.
+ */
+export const EVENT_STING_SFX = {
+  fight: { // battle start (~1.1s): unsheathe (playStageEnter) → drum + gong
+    drumSubFrom: 98, drumSubTo: 49, drumSubDur: 0.55, drumSubVol: 0.1, drumDelaySec: 0.12,
+    drumNoiseFreq: 420, drumNoiseDur: 0.3, drumNoiseVol: 0.05, drumNoiseDelaySec: 0.12, // lowpass
+    gongNotes: [196, 293.66, 587.33], gongDur: 0.95, gongVol: 0.03, gongDelaySec: 0.14, gongStepSec: 0.03,
+    tensionFrom: 800, tensionTo: 2400, tensionQ: 1.2, tensionDur: 0.55, tensionVol: 0.022, tensionDelaySec: 0.05, tensionAttackSec: 0.2,
+    pingFreq: 1174.66, pingDur: 0.5, pingVol: 0.018, pingDelaySec: 0.3,
+  },
+  victory: { // run won (~1.6s): thump → rising arp → chord bloom + sparkle
+    thumpFrom: 132, thumpTo: 44, thumpDur: 0.35, thumpVol: 0.08,
+    riseNotes: [587.33, 739.99, 880, 1174.66], riseDur: 0.7, riseVol: 0.028, riseDelaySec: 0.05, riseStepSec: 0.09,
+    chordNotes: [587.33, 739.99, 880], chordDur: 1.1, chordVol: 0.026, chordDelaySec: 0.45, chordStepSec: 0.04,
+    sparkleFrom: 4200, sparkleTo: 6400, sparkleDur: 0.9, sparkleVol: 0.014, sparkleDelaySec: 0.3, sparkleAttackSec: 0.3, // highpass
+  },
+  defeat: { // run lost (~2.6s): sub drop → descending notes → wash + toll
+    dropFrom: 110, dropTo: 36, dropDur: 1.2, dropVol: 0.06,
+    fallNotes: [392, 311.13, 261.63, 196], fallDur: 0.8, fallVol: 0.032, fallDelaySec: 0.05, fallStepSec: 0.22,
+    washFrom: 900, washTo: 220, washDur: 1.4, washVol: 0.03, washDelaySec: 0.1, washAttackSec: 0.25, // lowpass
+    tollFreq: 65.41, tollDur: 1.6, tollVol: 0.045, tollDelaySec: 0.95,
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -544,6 +577,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
 /** Back-compat alias for Yuki's set. */
 export const YUKI_VOICE_FILES = HERO_VOICE_FILES.yuki;
 
+/** Announcer callouts for the fight/victory/defeat moments (voice/announcer/). */
+export const ANNOUNCER_VOICE_FILES = {
+  fight: ['fight-1.mp3', 'fight-2.mp3'],
+  victory: ['victory-1.mp3', 'victory-2.mp3'],
+  defeat: ['defeat-1.mp3', 'defeat-2.mp3'],
+} as const;
+export type AnnouncerLineId = keyof typeof ANNOUNCER_VOICE_FILES;
+
 /** Skill cast → voice line, per hero (heroes without a set stay silent). */
 export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId, VoiceLineId>>>> = {
   yuki: {
@@ -586,8 +627,12 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
 /** Back-compat alias. */
 export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
 
-/** Global loudness multiplier for hero skill/ult SFX (all heroes; basics, UI and voice lines unaffected). */
-export const SKILL_SFX_GAIN = 1.6;
+/**
+ * Global loudness multiplier for hero skill/ult SFX (all heroes; basics,
+ * UI and voice lines unaffected). Bombastic pass: raised 1.6 → 2.5 after
+ * user feedback that skills still read low.
+ */
+export const SKILL_SFX_GAIN = 2.5;
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -1579,6 +1624,44 @@ export class AudioManager {
     this.preloadHeroVoice('yuki');
   }
 
+  /** Announcer callout (random take; Voice Lines slider aware, no cooldown gate). */
+  playAnnouncer(line: AnnouncerLineId, delaySec = 0): void {
+    const voiceScale = effectiveVoiceMultiplier(this.settings);
+    if (voiceScale <= 0.0005) return;
+    const files = ANNOUNCER_VOICE_FILES[line];
+    const src = files[Math.floor(Math.random() * files.length)];
+    const key = `voice/announcer/${src}`;
+    let el = this.voiceCache.get(key);
+    if (!el) {
+      el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      this.voiceCache.set(key, el);
+    }
+    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.announcerVolume * voiceScale));
+    const play = () => {
+      try {
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+      } catch {
+        // Announcer voice is optional; gameplay continues silently.
+      }
+    };
+    if (delaySec > 0) window.setTimeout(play, delaySec * 1000);
+    else play();
+  }
+
+  /** Fetch the announcer callouts once so the fight shout never lags. */
+  preloadAnnouncerVoice(): void {
+    Object.values(ANNOUNCER_VOICE_FILES).flat().forEach((src) => {
+      const key = `voice/announcer/${src}`;
+      if (!this.voiceCache.has(key)) {
+        const el = new Audio(assetUrl(key));
+        el.preload = 'auto';
+        this.voiceCache.set(key, el);
+      }
+    });
+  }
+
   /** Short decaying-noise impulse for the Nova line's hall reverb. */
   private getReverbBuffer(ctx: AudioContext): AudioBuffer {
     if (this.reverbBuffer && this.reverbBuffer.sampleRate === ctx.sampleRate) {
@@ -1791,6 +1874,47 @@ export class AudioManager {
     this.noiseBurst(0.22, 2600, 2.2, 0.02, 0, 5200, true);
     this.tone(293.66, 0.55, 'sine', 0.028, 291, 0.04, true);
     this.tone(587.33, 0.42, 'triangle', 0.018, 585, 0.06, true);
+  }
+
+  /**
+   * FIGHT sting at battle enter: stage-enter unsheathe/chime, then a war
+   * drum thump + gong stack + tension riser under the hero's battle-start
+   * line (EVENT_STING_SFX.fight).
+   */
+  playFightStart(): void {
+    this.playStageEnter();
+    const t = EVENT_STING_SFX.fight;
+    this.tone(t.drumSubFrom, t.drumSubDur, 'sine', t.drumSubVol, t.drumSubTo, t.drumDelaySec, true);
+    this.noiseBurst(t.drumNoiseDur, t.drumNoiseFreq, 0.9, t.drumNoiseVol, t.drumNoiseDelaySec, undefined, true, 'lowpass');
+    t.gongNotes.forEach((freq, i) => {
+      this.tone(freq, t.gongDur, i === 2 ? 'sine' : 'triangle', t.gongVol, freq * 0.998, t.gongDelaySec + i * t.gongStepSec, true);
+    });
+    this.noiseBurst(t.tensionDur, t.tensionFrom, t.tensionQ, t.tensionVol, t.tensionDelaySec, t.tensionTo, true, 'bandpass', t.tensionAttackSec);
+    this.tone(t.pingFreq, t.pingDur, 'sine', t.pingVol, t.pingFreq * 0.999, t.pingDelaySec, true);
+  }
+
+  /** VICTORY sting at the run-won instant: sub thump → rising D-major arp → chord bloom (results star chimes follow later). */
+  playVictorySting(): void {
+    const t = EVENT_STING_SFX.victory;
+    this.tone(t.thumpFrom, t.thumpDur, 'sine', t.thumpVol, t.thumpTo, 0, true);
+    t.riseNotes.forEach((freq, i) => {
+      this.tone(freq, t.riseDur, i < 2 ? 'triangle' : 'sine', t.riseVol, freq * 1.001, t.riseDelaySec + i * t.riseStepSec, true);
+    });
+    t.chordNotes.forEach((freq, i) => {
+      this.tone(freq, t.chordDur, 'sine', t.chordVol, freq * 0.999, t.chordDelaySec + i * t.chordStepSec, true);
+    });
+    this.noiseBurst(t.sparkleDur, t.sparkleFrom, 2.0, t.sparkleVol, t.sparkleDelaySec, t.sparkleTo, true, 'highpass', t.sparkleAttackSec);
+  }
+
+  /** DEFEAT sting on any run loss: sub drop → descending minor notes → low wash → final toll. Plays even when the hero death line doesn't (lantern failure). */
+  playDefeatSting(): void {
+    const t = EVENT_STING_SFX.defeat;
+    this.tone(t.dropFrom, t.dropDur, 'sawtooth', t.dropVol, t.dropTo, 0, true);
+    t.fallNotes.forEach((freq, i) => {
+      this.tone(freq, t.fallDur, 'triangle', t.fallVol, freq * 0.997, t.fallDelaySec + i * t.fallStepSec, true);
+    });
+    this.noiseBurst(t.washDur, t.washFrom, 0.8, t.washVol, t.washDelaySec, t.washTo, true, 'lowpass', t.washAttackSec);
+    this.tone(t.tollFreq, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99, t.tollDelaySec, true);
   }
 
   /** Ceremonial reveal cue when unlocking Normal (luminous gold) or Hell (crimson iron). */
