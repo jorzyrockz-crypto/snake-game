@@ -48,6 +48,7 @@ import {
   VEXA_BOLT_ATLAS,
   LUMI_ARROW_VFX_ATLAS,
   HANA_BOLT_VFX_ATLAS,
+  JORUX_SKILLS_ATLAS,
   FAERIE_WARD,
   isGrimmVfxKind,
   pebbleVfxFor,
@@ -960,6 +961,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       effect.kind === 'joruxStarfallMeteor' ||
       effect.kind === 'joruxStarfallBigMeteor' ||
       effect.kind === 'joruxStarfallCrater' ||
+      effect.kind === 'joruxDragonOrb' ||
+      effect.kind === 'joruxDragonHead' ||
+      effect.kind === 'joruxFlamePillar' ||
       effect.kind === 'scarletStarfall'
     ) {
       drawJoruxSkillEffect(ctx, assets, effect, local);
@@ -1649,6 +1653,14 @@ export function pickHeroState(
   return null;
 }
 
+/** Jorux skill-pose sheet rows by cast kind (see JORUX_SKILLS_ATLAS). */
+const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
+  sigilSpread: 0,
+  rubyLance: 1,
+  crimsonSwap: 2,
+  ultimate: 3,
+};
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -1973,6 +1985,17 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     requestAtlasArt(assets, `${character.asset}-full`);
   }
   const image = heroFullImage ?? usableImage(assets.get(character.asset), atlas.width, atlas.height);
+  // Jorux casts his skills out of the dedicated skill-pose sheet (same cell
+  // size, baseline and progress→frame mapping as the base attack rows).
+  // Basic light/heavy keep the main sheet; until the pose sheet lands, a
+  // cast falls through to the main attack/special rows below.
+  const joruxCastRow = state.char === 'jorux' && player.attack
+    ? JORUX_SKILL_CAST_ROWS[player.attack.kind]
+    : undefined;
+  const joruxCastImage = joruxCastRow !== undefined
+    ? usableImage(assets.get(JORUX_SKILLS_ATLAS.asset), JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height)
+    : undefined;
+  if (joruxCastRow !== undefined && !joruxCastImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
   if (statePick && stateImage && stateMeta) {
     // Reaction pose from the second sheet: same transform, scale and anchor as
     // the base atlas (both are 512px cells normalized to one ground baseline).
@@ -2002,6 +2025,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       stateMeta.rowMap[statePick.slot] * stateCell,
       stateCell,
       stateCell,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (joruxCastImage && joruxCastRow !== undefined) {
+    // Skill cast pose from Jorux's pose sheet: identical transform, scale
+    // and ground anchor as the base atlas branch below.
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(player.facing, 1);
+    if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = heroSmoothing;
+    const castCell = cellOf(joruxCastImage, JORUX_SKILLS_ATLAS.columns);
+    ctx.drawImage(
+      joruxCastImage,
+      frame * castCell,
+      joruxCastRow * castCell,
+      castCell,
+      castCell,
       -size / 2,
       -size,
       size,
@@ -5157,6 +5202,34 @@ function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): 
   }
 }
 
+/** Jorux Dragon Ki pips + Dragon Barrier bubble (Azure Overdrive state). */
+function drawJoruxKiAura(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.char !== 'jorux') return;
+  const player = state.player;
+  const ki = player.joruxKi ?? 0;
+  const barrier = player.joruxBarrier ?? 0;
+  if (ki <= 0 && barrier <= 0) return;
+  const x = player.x;
+  const y = groundY(player.lane) - player.jump - 62;
+  ctx.save();
+  for (let i = 0; i < 5; i += 1) {
+    ctx.fillStyle = i < ki ? (ki >= 5 ? '#7dd3fc' : '#38bdf8') : 'rgba(125,211,252,0.25)';
+    ctx.beginPath();
+    ctx.arc(x + (i - 2) * 16, y - 82, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (barrier > 0) {
+    ctx.strokeStyle = 'rgba(125,211,252,0.75)';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 68, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawPlayerWebSnare(ctx: CanvasRenderingContext2D, state: GameState): void {
   if ((state.player.webSnareTimer ?? 0) <= 0) return;
   const x = state.player.x;
@@ -7227,6 +7300,7 @@ export function drawGame(
     drawDecoys(ctx, state, assets);
     drawPlayer(ctx, state, assets, overT);
     drawPlayerWebSnare(ctx, state);
+    drawJoruxKiAura(ctx, state);
     drawPlayerCloneMarks(ctx, state);
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
@@ -7467,6 +7541,9 @@ const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: nu
   joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
   joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
   scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
+  joruxDragonOrb: { row: 0, col: 1, w: 150, h: 150, yOff: -62 },
+  joruxDragonHead: { row: 0, col: 0, w: 220, h: 120, yOff: -60 },
+  joruxFlamePillar: { row: 1, col: 3, w: 150, h: 200, yOff: -70 },
 };
 
 function drawJoruxSkillEffect(
@@ -7482,8 +7559,25 @@ function drawJoruxSkillEffect(
   const t = Math.min(1, Math.max(0, local / duration));
   const y = groundY(effect.lane) + cell.yOff;
   const scale = effect.pulse || 1;
+  // Sky Dragon Descent choreography: comets and the centerpiece meteor PLUNGE
+  // from the sky (ease-in fall) instead of popping in at ground level; the
+  // sky portal tears open and the crater erupts outward on impact.
+  let fallLift = 0;
+  let extraScale = 1;
+  if (effect.kind === 'joruxStarfallMeteor') {
+    const fall = Math.min(1, t / 0.5);
+    fallLift = (1 - fall * fall) * 340;
+  } else if (effect.kind === 'joruxStarfallBigMeteor') {
+    const fall = Math.min(1, t / 0.42);
+    fallLift = (1 - fall * fall) * 430;
+    extraScale = 0.85 + 0.15 * fall;
+  } else if (effect.kind === 'joruxStarfallPortal' || effect.kind === 'scarletStarfall') {
+    extraScale = 0.55 + 0.5 * Math.min(1, t / 0.28);
+  } else if (effect.kind === 'joruxStarfallCrater') {
+    extraScale = 0.65 + 0.55 * Math.min(1, t / 0.16);
+  }
   ctx.save();
-  ctx.translate(effect.x, y);
+  ctx.translate(effect.x, y - fallLift);
   ctx.scale(effect.facing || 1, 1);
   ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
   if (img) {
@@ -7491,8 +7585,8 @@ function drawJoruxSkillEffect(
     const ch = img.height / 4;
     const sx = cell.col * cw;
     const sy = cell.row * ch;
-    const dw = cell.w * scale * (0.94 + t * 0.14);
-    const dh = cell.h * scale * (0.94 + t * 0.14);
+    const dw = cell.w * scale * extraScale * (0.94 + t * 0.14);
+    const dh = cell.h * scale * extraScale * (0.94 + t * 0.14);
     ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
@@ -7511,7 +7605,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   theo: { x: 132, y: 18, size: 225 },
   vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },
-  jorux: { x: 145, y: 18, size: 225 },
+  jorux: { x: 150, y: 0, size: 215 },
 };
 
 export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -7618,6 +7712,71 @@ function drawPreviewSkillVfx(
       if (characterId === 'hana') ctx.scale(-1, 1);
       ctx.drawImage(image, col * cellOf(image, atlas.columns), row * cellOf(image, atlas.columns), cellOf(image, atlas.columns), cellOf(image, atlas.columns), -size * 0.5, -size * 0.5, size, size);
       ctx.restore();
+      return;
+    }
+  }
+
+  // Jorux plays his shipped dragonfire VFX cells (single-element 4x4 atlas)
+  // per slot: palm-dragon basic, orb->starburst S1, rush streak S2,
+  // triple-headed barrage S3, plunging Sky Dragon Descent ult.
+  if (characterId === 'jorux') {
+    const vfx = assets.get('joruxVfx');
+    if (vfx) {
+      const cell = vfx.width / 4;
+      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number) => {
+        ctx.save();
+        ctx.globalCompositeOperation = additiveOp();
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, px - w / 2, py - h / 2, w, h);
+        ctx.restore();
+      };
+      const groundPy = height - 104 * scale;
+      if (action.slot === 'basic') {
+        const px = centerX + (24 + progress * 104) * scale;
+        const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
+        drawCell(0, 0, px, groundPy, 128 * scale, 72 * scale, alpha);
+      } else if (action.slot === 'skill1') {
+        const travel = Math.min(progress / 0.62, 1);
+        const px = centerX + (16 + travel * 118) * scale;
+        const orbAlpha = progress < 0.62 ? 1 : Math.max(0, 1 - (progress - 0.62) / 0.1);
+        drawCell(0, 1, px, groundPy, 104 * scale, 104 * scale, orbAlpha);
+        if (progress >= 0.62) {
+          const bp = (progress - 0.62) / 0.38;
+          const grow = 0.7 + bp * 0.55;
+          drawCell(0, 3, px, groundPy - 6 * scale, 150 * scale * grow, 140 * scale * grow, Math.max(0, 1 - bp * bp));
+        }
+      } else if (action.slot === 'skill2') {
+        const travel = Math.min(progress / 0.6, 1);
+        const px = centerX + (10 + travel * 150) * scale;
+        const alpha = progress < 0.6 ? 1 : Math.max(0, 1 - (progress - 0.6) / 0.25);
+        drawCell(1, 1, px, groundPy, 196 * scale, 104 * scale, alpha);
+        if (progress >= 0.45) {
+          const bp = (progress - 0.45) / 0.55;
+          drawCell(1, 3, centerX + 120 * scale, groundPy + 16 * scale, 120 * scale * (0.8 + bp * 0.3), 150 * scale * (0.8 + bp * 0.3), Math.max(0, 1 - bp));
+        }
+      } else if (action.slot === 'skill3') {
+        const px = centerX + (18 + progress * 106) * scale;
+        const alpha = progress < 0.72 ? 1 : (1 - progress) / 0.28;
+        for (const off of [-1, 0, 1]) {
+          const spread = off * (10 + progress * 26) * scale;
+          drawCell(0, 0, px, groundPy + spread, 132 * scale, 76 * scale, alpha);
+        }
+      } else {
+        // Sky Dragon Descent: comet plunge, then the ground-slam starburst.
+        if (progress < 0.58) {
+          const dp = progress / 0.58;
+          const px = centerX + (128 - dp * 72) * scale;
+          const py = height - (292 - dp * 188) * scale;
+          drawCell(3, 1, px, py, 150 * scale, 118 * scale, Math.min(1, dp * 3));
+        }
+        if (progress >= 0.55) {
+          const bp = (progress - 0.55) / 0.45;
+          drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
+          drawCell(0, 3, centerX + 56 * scale, groundPy, 170 * scale * (0.8 + bp * 0.4), 150 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
+        }
+      }
       return;
     }
   }

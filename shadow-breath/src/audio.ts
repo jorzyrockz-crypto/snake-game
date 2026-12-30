@@ -438,6 +438,66 @@ export const HANA_SFX = {
 
 
 /**
+ * ── JORUX SFX TUNING SPEC ─────────────────────────────────────────────────
+ * The Azure Dragon Fist: azure dragonfire per the Jorux sound sheet.
+ * Timings are start→peak→tail in seconds, volumes pre-master gain. Skill ids
+ * are unchanged (sigilSpread/rubyLance/crimsonSwap/scarletStarfall); display
+ * names are the new kit. coreExplode fires from the runtime effect sync on
+ * detonation (like other heroes' one-shot impact sounds); ignition is the
+ * Azure Overdrive passive proc, triggered when the stack passive lands.
+ */
+export const JORUX_SFX = {
+  coreCast: { // S1 Azure Dragon Sphere (~0.6s): flame suction -> compressed launch
+    suctionFrom: 420, suctionTo: 2600, suctionQ: 2.2, suctionDur: 0.15, suctionVol: 0.09, suctionAttackSec: 0.02,
+    chargeFrom: 170, chargeTo: 540, chargeDur: 0.15, chargeVol: 0.05, chargeReverb: 0.2,
+    launchFrom: 1500, launchTo: 260, launchQ: 1.1, launchDur: 0.38, launchVol: 0.11, launchDelaySec: 0.15, launchAttackSec: 0.01,
+    bodyFrom: 210, bodyTo: 62, bodyDur: 0.34, bodyVol: 0.09,
+    subFrom: 84, subTo: 45, subDur: 0.4, subVol: 0.07,
+    emberTicks: 4, emberFreq: 3200, emberStepFreq: 500, emberDur: 0.05, emberQ: 3.0, emberVol: 0.035, emberStartSec: 0.3, emberStepSec: 0.06,
+  },
+  coreExplode: { // S1 starburst detonation (~0.5s)
+    crackDur: 0.07, crackFreq: 5200, crackQ: 1.2, crackVol: 0.14,
+    snapFrom: 160, snapTo: 60, snapDur: 0.1, snapVol: 0.06,
+    subFrom: 124, subTo: 30, subDur: 0.45, subVol: 0.16,
+    bodyDur: 0.42, bodyFrom: 900, bodyTo: 160, bodyQ: 0.8, bodyVol: 0.12, bodyAttackSec: 0.005,
+    emberTicks: 5, emberFreq: 3600, emberStepFreq: 420, emberDur: 0.06, emberQ: 3.2, emberVol: 0.04, emberStartSec: 0.06, emberStepSec: 0.07,
+  },
+  rush: { // S2 Coiling Dragon Rush (~0.55s)
+    whooshFrom: 380, whooshTo: 3400, whooshQ: 1.3, whooshDur: 0.3, whooshVol: 0.12, whooshAttackSec: 0.015,
+    tailFrom: 3000, tailTo: 500, tailQ: 1.1, tailDur: 0.26, tailVol: 0.07, tailDelaySec: 0.06, tailAttackSec: 0.01,
+    bodyFrom: 150, bodyTo: 55, bodyDur: 0.22, bodyVol: 0.05, bodyDelaySec: 0.05,
+    pillarTicks: 5, pillarFreq: 2100, pillarStepFreq: 260, pillarQ: 1.6, pillarDur: 0.12, pillarVol: 0.075, pillarStartSec: 0.12, pillarStepSec: 0.09, pillarTo: 700, pillarAttackSec: 0.008,
+    thumpFrom: 170, thumpStepFrom: 18, thumpTo: 70, thumpDur: 0.14, thumpVol: 0.055,
+  },
+  roar: { // S3 Tri-Dragon Barrage (~0.9s): three panned growls + flame wall
+    growlFreqs: [96, 118, 86], growlPans: [-0.65, 0, 0.65], growlDur: 0.72, growlVol: 0.1, growlStepSec: 0.045, growlReverb: 0.25,
+    breathFrom: 1500, breathStepFreq: 220, breathTo: 420, breathQ: 1.4, breathDur: 0.66, breathVol: 0.075, breathAttackSec: 0.03,
+    wallFrom: 520, wallTo: 1900, wallQ: 0.8, wallDur: 0.85, wallVol: 0.11, wallDelaySec: 0.02, wallAttackSec: 0.12,
+    washFrom: 2400, washTo: 700, washQ: 0.9, washDur: 0.6, washVol: 0.06, washDelaySec: 0.05, washAttackSec: 0.05,
+  },
+  comet: { // one plunging comet inside the ult timeline (whistle -> shatter)
+    whistleFrom: 1550, whistleStepFrom: 90, whistleQ: 2.4, whistleDur: 0.16, whistleVol: 0.05, whistleAttackSec: 0.01,
+    diveRatio: 0.92, diveTo: 240, diveDur: 0.15, diveVol: 0.045,
+    thudFrom: 118, thudTo: 40, thudDur: 0.22, thudVol: 0.09, thudDelaySec: 0.09,
+    shatterFrom: 1400, shatterTo: 200, shatterQ: 0.8, shatterDur: 0.2, shatterVol: 0.07, shatterAttackSec: 0.005,
+    ticks: 6, startSec: 0.35, stepSec: 0.2,
+  },
+  surge: { // ult climax (~1.6s): sub rumble -> colossal roar -> inferno sweep
+    rumbleFrom: 56, rumbleTo: 27, rumbleDur: 1.5, rumbleVol: 0.13, rumbleReverb: 0.2,
+    roarFrom: 72, roarTo: 38, roarDur: 1.3, roarVol: 0.1, roarDelaySec: 0.05, roarReverb: 0.3,
+    sweepFrom: 2100, sweepTo: 260, sweepQ: 0.9, sweepDur: 1.35, sweepVol: 0.11, sweepDelaySec: 0.05, sweepAttackSec: 0.09,
+    washFrom: 480, washTo: 150, washQ: 0.7, washDur: 1.1, washVol: 0.12, washDelaySec: 0.1, washAttackSec: 0.06,
+    atSec: 1.6,
+  },
+  ignition: { // Azure Overdrive passive proc (~0.5s): rune-seal chime -> flame pillar
+    chimeNotes: [1975, 2637, 3136], chimeDurs: [0.32, 0.26, 0.2], chimeVols: [0.07, 0.05, 0.035], chimeStepSec: 0.05, chimeReverb: 0.3,
+    pingFreq: 6200, pingQ: 2.4, pingDur: 0.08, pingVol: 0.07,
+    pillarFrom: 320, pillarTo: 2200, pillarQ: 1.3, pillarDur: 0.38, pillarVol: 0.11, pillarDelaySec: 0.08, pillarAttackSec: 0.02,
+    thumpFrom: 96, thumpTo: 44, thumpDur: 0.34, thumpVol: 0.09, thumpDelaySec: 0.08,
+  },
+};
+
+/**
  * ── EVENT STING TUNING SPEC ──────────────────────────────────────────────
  * FIGHT / VICTORY / DEFEAT moment stingers (synthesized, UI-gain routed):
  * fight = stage-enter unsheathe → war drum + gong layers; victory = sub
@@ -649,6 +709,7 @@ export type VoiceLineId =
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
+  | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
@@ -745,17 +806,23 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  // Azure Dragon Fist set (user cue sheet). atk1-3 are the basic-combo
+  // kiai fired from playBasic; idle has no recorded take yet.
   jorux: {
-    select: ['select-1.mp3', 'select-2.mp3'],
+    select: ['select-1.mp3'],
     battleStart: ['battle-start-1.mp3'],
-    sigilSpread: ['sigil-spread-1.mp3', 'sigil-spread-2.mp3'],
-    rubyLance: ['ruby-lance-1.mp3', 'ruby-lance-2.mp3'],
-    crimsonSwap: ['crimson-swap-1.mp3', 'crimson-swap-2.mp3'],
-    scarletStarfall: ['scarlet-starfall-1.mp3'],
-    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
-    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
-    victory: ['victory-1.mp3', 'victory-2.mp3'],
-    death: ['death-1.mp3', 'death-2.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    sigilSpread: ['dragon-core-blast-1.mp3'],
+    rubyLance: ['coiling-dragon-rush-1.mp3'],
+    crimsonSwap: ['tri-dragon-roar-1.mp3'],
+    scarletStarfall: ['inferno-dragon-descent-1.mp3'],
+    hurt: ['hurt-1.mp3'],
+    kb: ['knockback-1.mp3'],
+    lowHp: ['lowhp-1.mp3'],
+    victory: ['victory-1.mp3'],
+    death: ['death-1.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
 };
@@ -841,6 +908,8 @@ export class AudioManager {
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
+  private lastAtkVoiceAt = 0;
+  private lastKbVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private resultLoopTimer: number | null = null;
@@ -1824,8 +1893,17 @@ export class AudioManager {
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
-    if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) return;
+    // Jorux's basic combo carries recorded kiai (atk1/2/3 by tier) over the
+    // punch SFX; heroes without a set stay silent here.
+    const atkVoice = characterId === 'jorux'
+      ? (tierKey === 'hit1' ? 'atk1' as const : tierKey === 'hit2' ? 'atk2' as const : 'atk3' as const)
+      : undefined;
+    if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) {
+      if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+      return;
+    }
     this.playBasicSynth(characterId, tier, j);
+    if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
@@ -2205,30 +2283,43 @@ export class AudioManager {
         this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
         break;
       }
-      // ── Jorux (Astral Noble) ──
+      // ── Jorux (The Azure Dragon Fist) ──
       case 'sigilSpread': {
-        this.noiseBurst(0.16, 2600 * j, 1.9, 0.085, 0, 900 * j, false, 'bandpass', 0.01);
-        for (let i = 0; i < 4; i += 1) {
-          this.tone((920 + i * 165) * j, 0.14, 'triangle', 0.036, (1480 + i * 190) * j, 0.03 + i * 0.032);
+        // Azure Dragon Sphere: flame suction (0-150ms) -> compressed orb launch.
+        const t = JORUX_SFX.coreCast;
+        this.noiseBurst(t.suctionDur, t.suctionFrom * j, t.suctionQ, t.suctionVol, 0, t.suctionTo * j, false, 'bandpass', t.suctionAttackSec);
+        this.tone(t.chargeFrom * j, t.chargeDur, 'sine', t.chargeVol, t.chargeTo * j, 0, false, 0, t.chargeReverb);
+        this.noiseBurst(t.launchDur, t.launchFrom * j, t.launchQ, t.launchVol, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, t.launchDelaySec);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.launchDelaySec);
+        for (let i = 0; i < t.emberTicks; i += 1) {
+          this.noiseBurst(t.emberDur, (t.emberFreq - i * t.emberStepFreq) * j, t.emberQ, t.emberVol, t.emberStartSec + i * t.emberStepSec, undefined, false, 'highpass');
         }
-        this.tone(130 * j, 0.24, 'triangle', 0.09, 48 * j, 0.14);
-        this.noiseBurst(0.22, 1100 * j, 1.1, 0.075, 0.15, 220 * j, false, 'lowpass');
         break;
       }
       case 'rubyLance': {
-        this.tone(420 * j, 0.16, 'sine', 0.055, 1680 * j, 0);
-        this.tone(840 * j, 0.14, 'triangle', 0.04, 2480 * j, 0.02);
-        this.noiseBurst(0.28, 3400 * j, 1.4, 0.1, 0.1, 780 * j, false, 'bandpass', 0.01);
-        this.tone(190 * j, 0.2, 'sawtooth', 0.06, 72 * j, 0.1);
-        this.tone(1760 * j, 0.24, 'sine', 0.038, 1319 * j, 0.13);
+        // Coiling Dragon Rush: velocity whoosh + crackling pillars in sequence.
+        const t = JORUX_SFX.rush;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        this.tone(t.bodyFrom * j, t.bodyDur, 'sawtooth', t.bodyVol, t.bodyTo * j, t.bodyDelaySec);
+        for (let i = 0; i < t.pillarTicks; i += 1) {
+          const at = t.pillarStartSec + i * t.pillarStepSec;
+          this.noiseBurst(t.pillarDur, (t.pillarFreq - i * t.pillarStepFreq) * j, t.pillarQ, t.pillarVol, at, t.pillarTo * j, false, 'bandpass', t.pillarAttackSec);
+          this.tone((t.thumpFrom - i * t.thumpStepFrom) * j, t.thumpDur, 'triangle', t.thumpVol, t.thumpTo * j, at);
+        }
         break;
       }
       case 'crimsonSwap': {
-        this.tone(620 * j, 0.11, 'triangle', 0.06, 180 * j, 0);
-        this.noiseBurst(0.14, 2800 * j, 2.0, 0.08, 0.01, 640 * j, false, 'bandpass');
-        this.tone(110 * j, 0.22, 'sine', 0.11, 38 * j, 0.08);
-        this.noiseBurst(0.22, 1800 * j, 1.0, 0.09, 0.08, 280 * j, false, 'lowpass');
-        this.tone(1175 * j, 0.18, 'sine', 0.034, 880 * j, 0.09);
+        // Tri-Dragon Barrage: triple panned growls + wall-of-fire sweep.
+        const t = JORUX_SFX.roar;
+        for (let i = 0; i < 3; i += 1) {
+          const at = i * t.growlStepSec;
+          this.tone(t.growlFreqs[i] * j, t.growlDur, 'sawtooth', t.growlVol, t.growlFreqs[i] * 0.62 * j, at, false, t.growlPans[i], t.growlReverb);
+          this.noiseBurst(t.breathDur, (t.breathFrom - i * t.breathStepFreq) * j, t.breathQ, t.breathVol, at, t.breathTo * j, false, 'bandpass', t.breathAttackSec, t.growlPans[i]);
+        }
+        this.noiseBurst(t.wallDur, t.wallFrom * j, t.wallQ, t.wallVol, t.wallDelaySec, t.wallTo * j, false, 'bandpass', t.wallAttackSec);
+        this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
         break;
       }
     }
@@ -2413,18 +2504,27 @@ export class AudioManager {
         break;
       }
       case 'jorux': {
-        // Scarlet Starfall: finger snap + portal tear -> staggered meteor whistles -> heavy sub-drop impact at 1.6s.
+        // Sky Dragon Descent: snap + portal tear -> plunging comet hits -> full-lane surge climax at 1.6s.
         this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
         this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
         this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
-        for (let i = 0; i < 6; i += 1) {
-          const at = 0.35 + i * 0.2;
-          this.tone((1480 - i * 80) * j, 0.16, 'triangle', 0.04, 240 * j, at);
-          this.tone(115 * j, 0.22, 'sine', 0.08, 42 * j, at + 0.08);
+        const comet = JORUX_SFX.comet;
+        for (let i = 0; i < comet.ticks; i += 1) {
+          const at = comet.startSec + i * comet.stepSec;
+          const pitch = (comet.whistleFrom - i * comet.whistleStepFrom) * j;
+          this.noiseBurst(comet.whistleDur, pitch, comet.whistleQ, comet.whistleVol, at, pitch * 0.3, false, 'bandpass', comet.whistleAttackSec);
+          this.tone(pitch * comet.diveRatio, comet.diveDur, 'triangle', comet.diveVol, comet.diveTo * j, at);
+          this.tone(comet.thudFrom * j, comet.thudDur, 'sine', comet.thudVol, comet.thudTo * j, at + comet.thudDelaySec);
+          this.noiseBurst(comet.shatterDur, comet.shatterFrom * j, comet.shatterQ, comet.shatterVol, at + comet.thudDelaySec, comet.shatterTo * j, false, 'lowpass', comet.shatterAttackSec);
         }
-        // Centerpiece meteor climax at 1.6s
+        // Centerpiece meteor (1.6s) + full-lane Sky Dragon Surge
         this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
         this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
+        const surge = JORUX_SFX.surge;
+        this.tone(surge.rumbleFrom * j, surge.rumbleDur, 'sine', surge.rumbleVol, surge.rumbleTo * j, surge.atSec, false, 0, surge.rumbleReverb);
+        this.tone(surge.roarFrom * j, surge.roarDur, 'sawtooth', surge.roarVol, surge.roarTo * j, surge.atSec + surge.roarDelaySec, false, 0, surge.roarReverb);
+        this.noiseBurst(surge.sweepDur, surge.sweepFrom * j, surge.sweepQ, surge.sweepVol, surge.atSec + surge.sweepDelaySec, surge.sweepTo * j, false, 'bandpass', surge.sweepAttackSec);
+        this.noiseBurst(surge.washDur, surge.washFrom * j, surge.washQ, surge.washVol, surge.atSec + surge.washDelaySec, surge.washTo * j, false, 'lowpass', surge.washAttackSec);
         if (includeVoice) this.playVoice('scarletStarfall', 0.06, 'jorux');
         break;
       }
@@ -2459,11 +2559,18 @@ export class AudioManager {
     // anti-spam gates.
     if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
-    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line === 'kb' && now - this.lastKbVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
+    // Basic-combo kiai (atk1-3) has its own short gate and never updates the
+    // shared voice clock, so mashing basics can't swallow a skill bark.
+    const isAtkVoice = line === 'atk1' || line === 'atk2' || line === 'atk3';
+    if (isAtkVoice && now - this.lastAtkVoiceAt < 280) return;
+    if (!isAtkVoice && line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'select') this.stopVoice();
     if (line === 'hurt') this.lastHurtVoiceAt = now;
+    if (line === 'kb') this.lastKbVoiceAt = now;
     if (line === 'idle') this.lastIdleVoiceAt = now;
-    this.lastVoiceAt = now;
+    if (isAtkVoice) this.lastAtkVoiceAt = now;
+    else this.lastVoiceAt = now;
     this.preloadHeroVoice(hero);
     const src = files[Math.floor(Math.random() * files.length)];
     const key = `voice/${hero}/${src}`;
@@ -2474,7 +2581,7 @@ export class AudioManager {
       this.voiceCache.set(key, el);
     }
     const baseVolume =
-      line === 'hurt' ? YUKI_SFX.voice.hurtVolume
+      line === 'hurt' || line === 'kb' ? YUKI_SFX.voice.hurtVolume
       : line === 'death' ? YUKI_SFX.voice.deathVolume
       : line === 'lowHp' ? YUKI_SFX.voice.lowHpVolume
       : line === 'victory' ? YUKI_SFX.voice.victoryVolume
@@ -2484,7 +2591,7 @@ export class AudioManager {
     el.volume = targetVolume;
     const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse';
     const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
-    const isReactive = line === 'hurt' || line === 'lowHp';
+    const isReactive = line === 'hurt' || line === 'lowHp' || line === 'kb';
     const isFinish = line === 'victory' || line === 'death';
     const reverbWet = isUlt ? 0.38 : isFinish ? 0.26 : isReactive ? 0.18 : isSelectOrIdle ? 0.14 : 0.28;
     const echoSend = isUlt ? 0.30 : isFinish ? 0.18 : isReactive ? 0.10 : isSelectOrIdle ? 0.08 : 0.24;
@@ -3140,6 +3247,43 @@ export class AudioManager {
       this.fmTone(1568 * j, 0.2, 0.028, 0.005, 2.0, 1.6);
       this.tone(2093 * j, 0.18, 'sine', 0.022, 2080 * j, 0.02, false, pan);
       this.noiseBurst(0.04, 5800 * j, 1.8, 0.022, 0.02, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Jorux starburst detonation (S1): pop-crack transient + sub bloom + ember scatter. */
+  playJoruxCoreExplode(pan = 0): void {
+    const t = JORUX_SFX.coreExplode;
+    const j = this.jitter(0.05);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.noiseBurst(t.crackDur, t.crackFreq * j, t.crackQ, t.crackVol, 0, undefined, false, 'highpass', 0, pan);
+      this.tone(t.snapFrom * j, t.snapDur, 'square', t.snapVol, t.snapTo * j, 0, false, pan);
+      this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, 0, false, pan);
+      this.noiseBurst(t.bodyDur, t.bodyFrom * j, t.bodyQ, t.bodyVol, 0, t.bodyTo * j, false, 'lowpass', t.bodyAttackSec, pan);
+      for (let i = 0; i < t.emberTicks; i += 1) {
+        this.noiseBurst(t.emberDur, (t.emberFreq - i * t.emberStepFreq) * j, t.emberQ, t.emberVol, t.emberStartSec + i * t.emberStepSec, undefined, false, 'highpass', 0, pan * (1 - i * 0.12));
+      }
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Jorux Azure Overdrive proc (passive): rune-seal chime -> flame pillar. Trigger lands with the stack passive. */
+  playJoruxIgnition(): void {
+    const t = JORUX_SFX.ignition;
+    const j = this.jitter(0.03);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      t.chimeNotes.forEach((f, idx) => {
+        this.tone(f * j, t.chimeDurs[idx], 'sine', t.chimeVols[idx], f * j, idx * t.chimeStepSec, false, 0, t.chimeReverb);
+      });
+      this.noiseBurst(t.pingDur, t.pingFreq * j, t.pingQ, t.pingVol, 0, undefined, false, 'highpass');
+      this.noiseBurst(t.pillarDur, t.pillarFrom * j, t.pillarQ, t.pillarVol, t.pillarDelaySec, t.pillarTo * j, false, 'bandpass', t.pillarAttackSec);
+      this.tone(t.thumpFrom * j, t.thumpDur, 'triangle', t.thumpVol, t.thumpTo * j, t.thumpDelaySec);
     } finally {
       this.skillBoost = prevBoost;
     }

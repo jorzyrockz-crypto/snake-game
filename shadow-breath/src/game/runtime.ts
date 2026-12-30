@@ -118,6 +118,7 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  private previousKnockT = 0;
   private previousLevel = 1;
   private previousJump = 0;
   private previousLane = 1;
@@ -181,6 +182,7 @@ export class GameRuntime {
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -418,6 +420,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -470,7 +473,7 @@ export class GameRuntime {
       if (startSkill(this.state, skill)) {
         this.previousAttackRef = this.state.player.attack;
         this.audio.playSkill(skill);
-        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
         const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
         if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
       }
@@ -827,6 +830,11 @@ export class GameRuntime {
           this.seenPetEffects.add(effect);
           this.audio.lumiArrowHit(pan);
           break;
+        case 'joruxSigilErupt':
+          // Starburst detonation (previously silent): pop-crack + sub bloom.
+          this.seenPetEffects.add(effect);
+          this.audio.playJoruxCoreExplode(pan);
+          break;
         default:
           break;
       }
@@ -1097,7 +1105,7 @@ export class GameRuntime {
         } else {
           const skill = atkNow.kind as SkillId;
           this.audio.playSkill(skill);
-          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
           const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
           if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
         }
@@ -1174,7 +1182,7 @@ export class GameRuntime {
     // killing blow — the death line below owns that moment. Crossing into
     // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
     // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
-    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
     if (!this.state.over && tickVoiceHero) {
       const maxHp = this.state.player.maxHp;
       const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;
@@ -1182,11 +1190,16 @@ export class GameRuntime {
       if (tookDamage && hpFrac <= 0.3 && this.lowHpArmed) {
         this.lowHpArmed = false;
         this.audio.playVoice('lowHp', 0, tickVoiceHero);
+      } else if (tookDamage && tickVoiceHero === 'jorux' && (this.state.player.knockTimer ?? 0) > 0 && this.previousKnockT <= 0) {
+        // Jorux's knockback bark replaces the hurt grunt on hits that shove
+        // him ("Not done yet!"); ordinary hits keep the hurt line.
+        this.audio.playVoice('kb', 0, tickVoiceHero);
       } else if (tookDamage) {
         this.audio.playVoice('hurt', 0, tickVoiceHero);
       }
     }
     this.previousHp = this.state.player.hp;
+    this.previousKnockT = this.state.player.knockTimer ?? 0;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
       // Event stings fire on every outcome (victory/defeat land even when
