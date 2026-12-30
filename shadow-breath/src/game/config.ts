@@ -409,7 +409,7 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   jorux: {
     asset: 'jorux',
-    file: 'jorux_skills.webp',
+    file: 'jorux_spritesheet.webp',
     width: 1024,
     height: 1024,
     columns: 4,
