@@ -7565,18 +7565,26 @@ function drawJoruxSkillEffect(
   // impact; portals tear open and the crater erupts outward.
   let fallLift = 0;
   let motionX = 0;
+  let rot = 0;
   let extraScale = 1;
   let stretchY = 1;
   let stretchX = 1;
   if (effect.kind === 'joruxStarfallMeteor') {
+    // Angled entry: screams in diagonally (drift + tilt along the path),
+    // settling upright exactly on impact.
     const fall = Math.min(1, t / 0.42);
     fallLift = (1 - fall * fall) * 520;
-    stretchY = 1 + 0.35 * (1 - fall);
-    stretchX = 1 - 0.12 * (1 - fall);
+    motionX = (effect.facing || 1) * (1 - fall) * 190;
+    rot = -0.5 * (1 - fall);
+    stretchY = 1 + 0.55 * (1 - fall);
+    stretchX = 1 - 0.18 * (1 - fall);
   } else if (effect.kind === 'joruxStarfallBigMeteor') {
     const fall = Math.min(1, t / 0.42);
     fallLift = (1 - fall * fall) * 430;
+    motionX = (effect.facing || 1) * (1 - fall) * 130;
+    rot = -0.38 * (1 - fall);
     extraScale = 0.85 + 0.15 * fall;
+    stretchY = 1 + 0.3 * (1 - fall);
   } else if (effect.kind === 'scarletStarfall') {
     // Dragon flight path (effect.x = finisher impact, duration spans the ult):
     // enter from high sky -> hover/drift over the shower -> dive to impact.
@@ -7598,6 +7606,7 @@ function drawJoruxSkillEffect(
       fallLift = 110 * (1 - p * p);
       extraScale = 1.05 - p * 0.1;
       stretchY = 1 + 0.18 * p;
+      rot = -0.32 * p; // nose-down pitch into the slam
     } else {
       motionX = 0;
       fallLift = 0;
@@ -7611,6 +7620,7 @@ function drawJoruxSkillEffect(
   ctx.save();
   ctx.translate(effect.x + motionX, y - fallLift);
   ctx.scale(effect.facing || 1, 1);
+  if (rot) ctx.rotate(rot);
   ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
   if (img) {
     const cw = img.width / 4;
@@ -7619,6 +7629,14 @@ function drawJoruxSkillEffect(
     const sy = cell.row * ch;
     const dw = cell.w * scale * extraScale * stretchX * (0.94 + t * 0.14);
     const dh = cell.h * scale * extraScale * stretchY * (0.94 + t * 0.14);
+    // Blue-fire streak trailing angled comets while airborne.
+    if ((effect.kind === 'joruxStarfallMeteor' || effect.kind === 'joruxStarfallBigMeteor') && fallLift > 12) {
+      const streak = ctx.createLinearGradient(0, -dh * 1.7, 0, -dh * 0.1);
+      streak.addColorStop(0, 'rgba(56,189,248,0)');
+      streak.addColorStop(1, 'rgba(125,211,252,0.5)');
+      ctx.fillStyle = streak;
+      ctx.fillRect(-dw * 0.16, -dh * 1.7, dw * 0.32, dh * 1.6);
+    }
     ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
@@ -7755,13 +7773,15 @@ function drawPreviewSkillVfx(
     const vfx = assets.get('joruxVfx');
     if (vfx) {
       const cell = vfx.width / 4;
-      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number) => {
+      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number, angle = 0) => {
         ctx.save();
         ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = clamp(alpha, 0, 1);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, px - w / 2, py - h / 2, w, h);
+        ctx.translate(px, py);
+        if (angle) ctx.rotate(angle);
+        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, -w / 2, -h / 2, w, h);
         ctx.restore();
       };
       const groundPy = height - 104 * scale;
@@ -7803,9 +7823,9 @@ function drawPreviewSkillVfx(
           const local = (progress - start) / 0.3;
           if (local <= 0 || local >= 1) continue;
           const fall = local * local;
-          const px = centerX + ((i - 1.5) * 52 + local * 26) * scale;
+          const px = centerX + ((i - 1.5) * 52 + local * 68) * scale;
           const py = height - (300 - fall * 196) * scale;
-          drawCell(3, 1, px, py, 92 * scale, (74 + (1 - fall) * 30) * scale, Math.min(1, local * 4) * (1 - Math.max(0, local - 0.8) / 0.2));
+          drawCell(3, 1, px, py, 92 * scale, (70 + (1 - fall) * 64) * scale, Math.min(1, local * 4) * (1 - Math.max(0, local - 0.8) / 0.2), -0.5 * (1 - fall));
         }
         // Dragon: enter high -> hover -> dive to the impact point.
         let dpx = centerX + 56 * scale;
@@ -7826,7 +7846,8 @@ function drawPreviewSkillVfx(
           dpx = centerX + 56 * (1 - p) * scale;
           dpy = groundPy - 40 * scale - (1 - p * p) * 86 * scale;
         }
-        drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18));
+        const divePitch = progress >= 0.64 && progress < 0.8 ? -0.32 * ((progress - 0.64) / 0.16) : 0;
+        drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18), divePitch);
         if (progress >= 0.78) {
           const bp = (progress - 0.78) / 0.22;
           drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
