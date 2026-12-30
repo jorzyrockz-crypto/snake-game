@@ -1,7 +1,7 @@
 import { AudioManager } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
-import { DEFAULT_GRAPHICS_SETTINGS, effectiveFrameCap, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
+import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, type GraphicsSettings } from './graphicsSettings';
 import { clampToPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
@@ -68,6 +68,12 @@ export class GameRuntime {
   private effectiveGraphics: GraphicsSettings = { ...DEFAULT_GRAPHICS_SETTINGS };
   private degradeLevel = 0;
   private frameEmaMs = 16.7;
+  /** Consecutive drawn frames at >=100ms (<=10fps) on mobile. The governor
+   *  EMA clamps samples at 50ms, so a true 3fps collapse is indistinguishable
+   *  from ~18fps there and took seconds of slideshow to reach the emergency
+   *  floor; this streak (reset by any healthy frame, so tab-refocus stalls
+   *  cannot trip it) jumps straight to level 4/5. */
+  private severeFrameStreak = 0;
   /** Deadline for the next repaint. The loop used to run on every rAF tick, so
    *  a 90/120Hz phone painted 90–120 full-canvas frames a second — the single
    *  biggest heat/battery cost on mobile, and invisible next to 60. */
@@ -261,7 +267,40 @@ export class GameRuntime {
   }
 
   private refreshEffectiveGraphics(): void {
-    const g = this.graphics;
+    // Hard cap on low-tier GPUs (incl. Mali-G57): glow/shadow-blur must never
+    // be on, whatever preset was picked — on those drivers the governor
+    // would otherwise need seconds of slideshow (the reported ~3–9fps
+    // collapses) before level 1 turns it off. Ambient particles are capped
+    // at 'low' for the same reason. Desktop never reaches this branch.
+    // Low-tier PHONES additionally get the profile's own floor dials (30fps
+    // cap, low combat VFX, no ambient, DPR 1.0, renderScale <= 0.8): the
+    // Chapter-5 Kitsune fight at a hand-picked Mobile/High preset (60fps,
+    // full particle stepping) is exactly the reported 3fps collapse, and
+    // the pixel budget alone does not fix the per-frame effect count.
+    const lowTierCap = this.isMobile && this.mobileProfile.gpuTier === 'low';
+    const lowPhoneCap = lowTierCap && this.mobileProfile.formFactor === 'phone';
+    const g: GraphicsSettings = lowPhoneCap
+      ? {
+          ...this.graphics,
+          glowEnabled: false,
+          ambientParticles: 'off',
+          combatVfx: 'low',
+          dprCap: 1.0,
+          renderScale: Math.min(this.graphics.renderScale, 0.8),
+          frameCap: 30,
+        }
+      : lowTierCap
+        ? {
+            ...this.graphics,
+            glowEnabled: false,
+            ambientParticles: this.graphics.ambientParticles === 'full' ? 'low' : this.graphics.ambientParticles,
+          }
+        : this.graphics;
+    // Sim-side decorative particle spawn scale under emergency degrade.
+    this.state.fxParticleScale =
+      this.isMobile && this.degradeLevel >= 5 ? 0.15
+        : this.isMobile && this.degradeLevel >= 4 ? 0.35
+          : 1;
     // Mobile/tablet Android: degrade level ≥ 3 also drops the loop to 30fps
     // (see effectiveFrameCap) — halving fill-rate heat when thermally bound.
     const frameCap = effectiveFrameCap(g, this.degradeLevel, this.isMobile);
@@ -290,6 +329,7 @@ export class GameRuntime {
   private resetDegrade(): void {
     this.degradeLevel = 0;
     this.framesSinceAdjust = 0;
+    this.severeFrameStreak = 0;
     this.refreshEffectiveGraphics();
   }
 
@@ -781,13 +821,22 @@ export class GameRuntime {
     // sustained slowness. Runs before the sim so syncCanvasResolution and the
     // draw below already see the reduced settings this very frame.
     this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
-    const nextLevel = nextDegradeLevel(
+    // Severe-collapse streak (mobile): three consecutive >=100ms drawn frames
+    // is a genuine <=10fps collapse, not a hitch — jump straight to the
+    // emergency floor instead of waiting for the clamped EMA to saturate.
+    // A single healthy frame (<=50ms) resets the streak, and the paused /
+    // tab-hidden paths reset lastTime, so refocus stalls cannot trip it.
+    if (this.isMobile && rawFrameMs >= 100) this.severeFrameStreak += 1;
+    else if (rawFrameMs <= 50) this.severeFrameStreak = 0;
+    let nextLevel = nextDegradeLevel(
       this.degradeLevel,
       this.frameEmaMs,
       this.framesSinceAdjust,
       1000 / (this.effectiveGraphics.frameCap === 30 ? 30 : 60),
       this.isMobile,
     );
+    if (this.isMobile && this.severeFrameStreak >= 3) nextLevel = Math.max(nextLevel, 4);
+    if (this.isMobile && this.severeFrameStreak >= 6) nextLevel = MAX_DEGRADE_LEVEL;
     if (nextLevel !== this.degradeLevel) {
       this.degradeLevel = nextLevel;
       this.framesSinceAdjust = 0;

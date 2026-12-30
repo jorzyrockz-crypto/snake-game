@@ -108,8 +108,9 @@ Android device immediately.
 
 ## 7. Verification performed here
 - `npm run typecheck` — pass.
-- `npm test` — 690/690 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
-  eviction tests, pass-2 music-manifest tests and emergency-governor tests.
+- `npm test` — 692/692 pass (58 files), incl. 16 `mobilePerf` tests, pass-2 atlas
+  eviction tests, pass-2 music-manifest tests, emergency-governor tests and the
+  Chapter-5 Kitsune FX-budget tests (particle scale + sheet-size scaling).
 - `eslint` on touched files — 0 errors (repo-wide warnings are pre-existing).
 - `npm run build` — pass; `dist/` regenerated (split chunks, see §8.1) and is
   committed for GitHub Pages.
@@ -222,3 +223,36 @@ device/GPU tier and preset shown, and the remaining dials are: lower the
 pixel budgets in `mobilePerf.ts`, or add a level-5 floor (0.5× scale,
 particles off entirely).
 
+
+**Chapter 5 follow-up (real-device report: “in chapter 5 it dropped to 3 fps”,
+same Camon 20 Pro 4G / Mali-G57).** Chapter 5 is the Kitsune boss — the heaviest
+draw load in the game — and the static audit found the remaining per-frame costs
+concentrated there, all now gated to the glow-off (mobile/low) path so desktop
+rendering is unchanged:
+
+- **Skill sheets**: Kitsune's six VFX sheets blit at 480–980px every frame of an
+  attack. With rich effects off they now render at 72% size (55% at the
+  emergency floor) — they are decorative overlays on the procedural hazards
+  that carry the hitboxes, so gameplay readability is unchanged.
+- **Hazard/projectile gradients**: fox-fire pillars, phantom thrusts, soul
+  wisps (30+ live during the Requiem surge) and caster projectiles built fresh
+  `CanvasGradient`s per hazard per frame. Glow-off they are solid fills now.
+- **Boss intro/death cinematics**: full-screen vignette/beam/scorch gradients
+  were allocated per frame and blended additively even with glow off. They are
+  cached per boss/size (envelope via `globalAlpha`) and use the same
+  source-over fallback as the fight path.
+- **Smoothing**: battle-path sprite blits forced `imageSmoothingQuality =
+  'high'`; glow-off they use `'low'` (the boss-atlas path already did).
+- **Governor reaction time**: the frame EMA clamps samples at 50ms, so a true
+  333ms (3fps) frame looked like ~18fps to the emergency floor and took
+  seconds of slideshow (at 3fps, ~15 rendered frames ≈ 5s) to bottom out. A
+  severe-frame streak (≥100ms drawn frames; 3 → level 4, 6 → level 5, reset by
+  any healthy frame or tab pause) now reaches the floor within ~1–2s of
+  wall-clock collapse. Low-tier phones also get a hard floor dial set
+  (30fps cap, low combat VFX, ambient off, DPR 1.0, renderScale ≤ 0.8)
+  regardless of the picked preset, and `burst()` particle spawns scale down
+  at degrade ≥4.
+Test-verified (692/692) but, again, **not device-verified** — retest Chapter 5
+on the Camon with Show FPS on. If it still collapses, the badge's
+`draw Xms · sim Yms` split is the next diagnostic: draw-bound points at the
+sheet/hazard raster above; sim-bound would point at particle/enemy counts.
