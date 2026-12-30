@@ -281,6 +281,9 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
 /** Back-compat alias. */
 export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
 
+/** Global loudness multiplier for hero skill/ult SFX (all heroes; basics, UI and voice lines unaffected). */
+export const SKILL_SFX_GAIN = 1.6;
+
 export class AudioManager {
   private context: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -294,6 +297,7 @@ export class AudioManager {
   private lastHurtVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
+  private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
@@ -387,7 +391,7 @@ export class AudioManager {
       const now = ctx.currentTime + delay;
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
-      const scaledVol = Math.max(0.0002, volume * scale);
+      const scaledVol = Math.max(0.0002, volume * scale * (isUiClick ? 1 : this.skillBoost));
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(Math.max(24, frequency), now);
       if (endFrequency !== undefined) {
@@ -440,7 +444,7 @@ export class AudioManager {
       }
       filter.Q.setValueAtTime(q, now);
       const gain = ctx.createGain();
-      const peak = Math.max(0.0002, volume * scale);
+      const peak = Math.max(0.0002, volume * scale * (isUiClick ? 1 : this.skillBoost));
       if (attackSec > 0) {
         // Swell envelope (Nova riser, echo rushes): fade in, then decay out.
         gain.gain.setValueAtTime(0.0001, now);
@@ -608,6 +612,7 @@ export class AudioManager {
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const j = this.jitter(0.045);
+    this.skillBoost = SKILL_SFX_GAIN;
     switch (skill) {
       // ── Yuki (Frostblade) ──
       case 'frostCrescent': {
@@ -806,11 +811,13 @@ export class AudioManager {
         this.tone(220 * j, 0.32, 'triangle', 0.024, 146 * j);
         break;
     }
+    this.skillBoost = 1;
   }
 
   /** Signature dramatic Ultimate sound per hunter. */
   playUltimate(characterId: CharacterId, includeVoice = true): void {
     const j = this.jitter(0.03);
+    this.skillBoost = SKILL_SFX_GAIN;
     switch (characterId) {
       case 'yuki': {
         // Glacial Nova v4: lowpass noise swell -> freeze beat -> sub drop + lowpass
@@ -904,6 +911,7 @@ export class AudioManager {
         this.noiseBurst(0.42, 4600 * j, 2.4, 0.022, 0.08, 1800 * j);
         break;
     }
+    this.skillBoost = 1;
   }
 
   /** Yuki: two-note crystal chime when Shadow Art reaches full charge. */

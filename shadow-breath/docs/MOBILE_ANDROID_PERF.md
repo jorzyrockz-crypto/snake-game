@@ -629,3 +629,11 @@ next generation batch to complete the 21-line set.
 Both idle takes (3.27s each) were then recorded with `voice-11`,
 completing Zeko's **21/21** voice set (388,650 B) alongside Yuki
 (19/19) and Ren (21/21) on the shared multi-hero voice system.
+
+**Skill SFX loudness pass.** The user reported skill SFX still reading
+low, so a global `SKILL_SFX_GAIN = 1.6` now multiplies every layer
+scheduled by `playSkill`/`playUltimate` (all heroes, including the
+hero-select cast previews) inside `tone()`/`noiseBurst()`. Basic
+attacks, UI clicks and voice lines are unaffected. Per-recipe volumes
+in `YUKI_SFX`/`REN_SFX`/`ZEKO_SFX` remain the fine-tuning surface;
+the constant is the single global level knob.
