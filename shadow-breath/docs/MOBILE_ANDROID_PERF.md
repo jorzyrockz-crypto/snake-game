@@ -548,3 +548,9 @@ Nova v3 tweak: on device the v2 swell/glass pings still squeaked
 ("squick") — the swell is now lowpass noise (no bandpass whistle) and the
 glass cluster is pure noise ticks (no sine pings); crack shortened/
 softened, sizzle quieter. Nova is now sub + filtered noise only.
+
+Nova v4 (scale): the impact still read short for a huge explosion, so the
+tails were lengthened — sub/thump ~1s, a lowpass settling-rubble aftermath
+(~1.7s), cold mist linger, a secondary shockwave-roll sine, and glass ticks
+spread over ~1s; swell slightly longer. Boom moment and voice timing
+unchanged (0.45s).
