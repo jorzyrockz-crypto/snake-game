@@ -10,7 +10,11 @@ export type CombatVfxMode = 'low' | 'full';
  *  degrade levels never overwrite (only the player changing it, or Reset).
  *  - 'crisp': high-quality image smoothing + full-resolution hero/state
  *    atlas art even on phones/Low (full sheet self-heals in on first use;
- *    the mobile variant draws until it lands).
+ *    the mobile variant draws until it lands). Crisp ALSO lifts the
+ *    effective DPR cap / renderScale floor (withCrispHeroResolution) —
+ *    on a high-DPR phone screen the backing store is otherwise upscaled
+ *    so far that the sharper hero art is invisible. The emergency
+ *    governor (degrade >= 4) overrides Crisp again: shot FPS beats sharpness.
  *  - 'balanced': high-quality smoothing with the device-default art variant
  *    (mobile half-res sheets on phones, full sheets elsewhere).
  *  - 'performance': low-quality smoothing (the pre-crisp-hero behaviour) —
@@ -382,6 +386,32 @@ export function nextDegradeLevel(
 export function effectiveFrameCap(settings: GraphicsSettings, degradeLevel: number, isMobile: boolean): FrameCap {
   if (isMobile && degradeLevel >= 3) return 30;
   return settings.frameCap;
+}
+
+/** Effective DPR ceiling while the Crisp hero dial is active: the device's
+ *  own DPR (the canvas sizer takes min(devicePixelRatio, dprCap)), i.e.
+ *  native backing pixels up to this cap. Deliberately above the settings
+ *  sliders' 2.0 max — Crisp is the "make it actually look crisp" opt-in. */
+export const CRISP_HERO_DPR_CAP = 3;
+
+/**
+ * Resolution side of the Crisp hero dial, applied to the runtime's EFFECTIVE
+ * settings copy only (the saved settings — and preset matching — keep the
+ * user's own dprCap/renderScale). Without this, a Low preset / low-tier
+ * phone hard cap (DPR 1.0, renderScale <= 0.8) shrinks the backing store,
+ * the browser upscales it ~2-3x to the physical screen, and the full-res
+ * hero art + 'high' smoothing are blurred away by that final upscale — the
+ * exact "Crisp looks the same" report this fixes. At emergency degrade
+ * (>= 4) Crisp yields completely: the governor's resolution floor wins.
+ */
+export function withCrispHeroResolution(settings: GraphicsSettings, degradeLevel: number): GraphicsSettings {
+  if (settings.heroSpriteQuality !== 'crisp' || degradeLevel >= 4) return settings;
+  if (settings.dprCap >= CRISP_HERO_DPR_CAP && settings.renderScale >= 1) return settings;
+  return {
+    ...settings,
+    dprCap: Math.max(settings.dprCap, CRISP_HERO_DPR_CAP),
+    renderScale: Math.max(settings.renderScale, 1),
+  };
 }
 
 export function ambientParticleDensity(mode: AmbientParticlesMode): number {

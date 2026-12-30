@@ -302,6 +302,19 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
 }
 
 /** Clamp a canvas size to the pixel budget, preserving aspect ratio. */
+/**
+ * Pixel ceiling while the Crisp hero dial lifts the DPR cap: the device
+ * profile budget (e.g. 960x540 on a low-GPU phone) would otherwise clamp
+ * the raised DPR straight back down and Crisp would stay invisible. Crisp
+ * is an explicit opt-in, so the ceiling rises to the same 1920x1080 the
+ * canvas sizer already allows on mobile; the emergency governor still
+ * wins (the runtime only uses this below degrade level 4).
+ */
+export function crispHeroPixelBudget(profile: MobilePerfProfile): number {
+  if (profile.formFactor === 'desktop') return profile.maxCanvasPixels;
+  return Math.max(profile.maxCanvasPixels, 1920 * 1080);
+}
+
 export function clampToPixelBudget(width: number, height: number, budget: number): { width: number; height: number } {
   const pixels = width * height;
   if (pixels <= budget || pixels <= 0) return { width, height };

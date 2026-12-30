@@ -11,6 +11,7 @@ import {
   nextDegradeLevel,
   patchGraphicsSettings,
   sanitizeGraphicsSettings,
+  withCrispHeroResolution,
 } from './graphicsSettings';
 
 describe('graphicsSettings', () => {
@@ -105,6 +106,27 @@ describe('graphicsSettings', () => {
     // Device migrations preserve a deliberate hero pick.
     const deliberate = patchGraphicsSettings(applyGraphicsPreset('mobile'), { heroSpriteQuality: 'performance' });
     expect(migrateGraphicsForDevice(deliberate, 'low').heroSpriteQuality).toBe('performance');
+  });
+
+  it('Crisp hero lifts the DPR/renderScale caps; emergency degrade (>=4) overrides it again', () => {
+    const low = applyGraphicsPreset('low'); // dprCap 1.0, renderScale 0.75, hero crisp
+    const lifted = withCrispHeroResolution(low, 0);
+    expect(lifted.dprCap).toBeGreaterThanOrEqual(3);
+    expect(lifted.renderScale).toBe(1);
+    // Mild degrade still sees the lifted caps (the runtime scales them).
+    expect(withCrispHeroResolution(low, 3).dprCap).toBeGreaterThanOrEqual(3);
+    // Emergency governor wins over Crisp: settings pass through untouched.
+    expect(withCrispHeroResolution(low, 4)).toEqual(low);
+    expect(withCrispHeroResolution(low, 5)).toEqual(low);
+    // Balanced / Performance never lift caps.
+    const balanced = patchGraphicsSettings(low, { heroSpriteQuality: 'balanced' });
+    expect(withCrispHeroResolution(balanced, 0)).toEqual(balanced);
+    const performance = patchGraphicsSettings(low, { heroSpriteQuality: 'performance' });
+    expect(withCrispHeroResolution(performance, 0)).toEqual(performance);
+    // Higher user settings are preserved, never lowered.
+    const ultra = withCrispHeroResolution(applyGraphicsPreset('ultra'), 0);
+    expect(ultra.dprCap).toBeGreaterThanOrEqual(3);
+    expect(ultra.renderScale).toBe(1.25);
   });
 
   it('maps ambient particle modes to density multipliers', () => {

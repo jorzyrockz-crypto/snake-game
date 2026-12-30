@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canvasPixelBudget,
   clampToPixelBudget,
+  crispHeroPixelBudget,
   classifyGpuRenderer,
   detectAndroidFormFactor,
   detectMobilePerfProfile,
@@ -166,6 +167,24 @@ describe('mobilePerf — profile & pixel budget', () => {
     expect(clamped.width / clamped.height).toBeCloseTo(2560 / 1600, 1);
     // Already under budget → untouched.
     expect(clampToPixelBudget(800, 450, 960 * 540)).toEqual({ width: 800, height: 450 });
+  });
+
+  it('Crisp hero budget lifts the low-tier phone ceiling (Camon profile), desktop unchanged', () => {
+    const camon = detectMobilePerfProfile({
+      maxTouchPoints: 5,
+      pointerCoarse: true,
+      screenWidth: 412,
+      screenHeight: 915,
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      gpuRenderer: 'Mali-G57 MC2',
+    });
+    expect(camon.maxCanvasPixels).toBe(960 * 540);
+    // Crisp opt-in: ceiling rises to the canvas sizer's mobile max (1920x1080),
+    // so the lifted DPR is not clamped straight back to the 960x540 budget.
+    expect(crispHeroPixelBudget(camon)).toBe(1920 * 1080);
+    const desktop = detectMobilePerfProfile({ maxTouchPoints: 0, pointerCoarse: false, screenWidth: 1920, screenHeight: 1080 });
+    expect(crispHeroPixelBudget(desktop)).toBe(desktop.maxCanvasPixels);
   });
 
   it('budgets are ordered phone < tablet < desktop', () => {
