@@ -677,4 +677,6 @@ the shared ult reverb) → panning boulders, canyon rumble, gravel tail
 The reactive batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus
 `idle-1` were then recorded with `voice-15` (20/21 files, 297,828 B,
 `theo1` tokens) and wired through the shared hero-aware runtime
-gates; `idle-2` remains to complete the set.
+gates; `idle-2` (4.44s) was then recorded with `voice-15`, completing
+Theo's **21/21** voice set (315,729 B) — five heroes now voiced on the
+shared multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo 21/21).

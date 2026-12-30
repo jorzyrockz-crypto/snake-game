@@ -1,7 +1,7 @@
 {
-  "version": "b63b2d3e7002",
-  "totalFiles": 501,
-  "totalBytes": 223203311,
+  "version": "929a02bda857",
+  "totalFiles": 502,
+  "totalBytes": 223221212,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -430,6 +430,7 @@
     "./resources/voice/theo/hurt-2.mp3": "9c9eb496e7fc",
     "./resources/voice/theo/hurt-3.mp3": "1a964e60f02d",
     "./resources/voice/theo/idle-1.mp3": "ec257164b589",
+    "./resources/voice/theo/idle-2.mp3": "2476becfd55e",
     "./resources/voice/theo/lowhp-1.mp3": "0d2fb5c284a4",
     "./resources/voice/theo/lowhp-2.mp3": "3a647ed13a2c",
     "./resources/voice/theo/seismic-counter-1.mp3": "ae8745cec3e2",
