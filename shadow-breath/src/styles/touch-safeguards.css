@@ -172,6 +172,9 @@ select,
    panels must remain swipe-scrollable on phones. */
 @media (pointer: coarse), (any-pointer: coarse) {
   .loading-inner,
+  .sload-inner,
+  .spotlight-dossier,
+  .vres-lords-list,
   .stage-loading-inner,
   .load-files-list,
   .results-overlay,
@@ -191,6 +194,27 @@ select,
     touch-action: manipulation;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+  }
+}
+
+/* Horizontal rails: declare pan-x so the browser starts the swipe-scroll
+   immediately instead of waiting to disambiguate the gesture (a major part
+   of the "heavy swipe" feel). Vertical scrollers above use manipulation,
+   which already includes pan-y. */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .br-rail,
+  .stage-grid,
+  .spotlight-update-stack-wrap {
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Animated blurred backdrops repaint every frame behind a scroller.
+     Freeze them on touch devices: one static composite instead. */
+  .vres-backdrop-art,
+  .sload-bg {
+    animation: none;
   }
 }
 

@@ -389,3 +389,23 @@ its arrow squeezed edge-to-edge. Short-landscape gaps are now 18px, buttons
 46px tall with roomier padding/type, and widths are proportional
 (0.85 / 1 / 1.35) so the long label gets the room it needs while the row
 stays on one line; the description also gains bottom margin above the row.
+
+**Why touch scrolling/swiping felt heavy.** Three compounding causes: (1)
+the touch safeguard's `touchmove` listener is non-passive on `window`
+(required for its edge/overscroll guards), so Android Chrome cannot scroll
+on the compositor thread and routes every move through JS — and that
+handler ran three `closest()` DOM walks per move plus `getComputedStyle`
+walks per ancestor on touchstart. Target classification is now cached once
+per gesture and the scrollable check is dimensionally gated. (2) Animated
+blurred backdrops behind scrollers (`vres-backdrop-art` breathing over
+`blur(18px)`, the stage-intro ken-burns) repainted every frame during
+scroll — frozen on coarse pointers. (3) Horizontal rails (boss-rush rail,
+stage grid, update-stack wrap) lacked `touch-action: pan-x`, so the browser
+waited to disambiguate gestures; they now declare it (the real stage-intro
+scroller `.sload-inner`, `.spotlight-dossier` and `.vres-lords-list` also
+joined the vertical pan list). Finally, the Hero Updates stack's scroll
+handler read `offsetWidth` and set state per scroll event — now
+rAF-throttled. The non-passive listener itself stays (it powers the
+edge-back and pull-to-refresh guards); making it passive + CSS-only
+overscroll would be a bigger behavior change, held in reserve if this
+still feels heavy on device.
