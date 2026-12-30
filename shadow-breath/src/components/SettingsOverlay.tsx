@@ -27,6 +27,7 @@ interface SettingsOverlayProps {
   onChangeShowTouchKeyHints: (next: boolean) => void;
   onEditTouchLayout: () => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
+  onPreviewVoice?: () => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
 }
@@ -57,6 +58,7 @@ export function SettingsOverlay({
   onChangeShowTouchKeyHints,
   onEditTouchLayout,
   onPreviewSfx,
+  onPreviewVoice,
   activePreviewScene = null,
   onPreviewScene,
 }: SettingsOverlayProps) {
@@ -158,6 +160,7 @@ export function SettingsOverlay({
               settings={audio}
               onChange={onChangeAudio}
               onPreviewSfx={onPreviewSfx}
+              onPreviewVoice={onPreviewVoice}
               activePreviewScene={activePreviewScene}
               onPreviewScene={onPreviewScene}
               showTrackPreview

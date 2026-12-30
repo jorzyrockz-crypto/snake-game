@@ -5,6 +5,7 @@ export interface AudioSettings {
   musicVolume: number;
   sfxEnabled: boolean;
   sfxVolume: number;
+  voiceVolume: number;
   uiClicksEnabled: boolean;
 }
 
@@ -15,6 +16,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   musicVolume: 0.8,
   sfxEnabled: true,
   sfxVolume: 0.9,
+  voiceVolume: 1,
   uiClicksEnabled: true,
 };
 
@@ -40,6 +42,7 @@ export function sanitizeAudioSettings(raw: unknown, legacyMuted?: boolean): Audi
     musicVolume: clamp01(r.musicVolume, DEFAULT_AUDIO_SETTINGS.musicVolume),
     sfxEnabled: typeof r.sfxEnabled === 'boolean' ? r.sfxEnabled : DEFAULT_AUDIO_SETTINGS.sfxEnabled,
     sfxVolume: clamp01(r.sfxVolume, DEFAULT_AUDIO_SETTINGS.sfxVolume),
+    voiceVolume: clamp01(r.voiceVolume, DEFAULT_AUDIO_SETTINGS.voiceVolume),
     uiClicksEnabled: typeof r.uiClicksEnabled === 'boolean' ? r.uiClicksEnabled : DEFAULT_AUDIO_SETTINGS.uiClicksEnabled,
   };
 }
@@ -53,4 +56,14 @@ export function effectiveSfxMultiplier(settings: AudioSettings, isUiClick = fals
   if (settings.muted || !settings.sfxEnabled) return 0;
   if (isUiClick && !settings.uiClicksEnabled) return 0;
   return clamp01(settings.masterVolume, 1) * clamp01(settings.sfxVolume, 0.9);
+}
+
+/**
+ * Voice lines follow the master mute + SFX enable switch (their channel
+ * gate), then scale by master × the dedicated voice volume — adjusting
+ * the SFX slider alone does not change voice loudness.
+ */
+export function effectiveVoiceMultiplier(settings: AudioSettings): number {
+  if (settings.muted || !settings.sfxEnabled) return 0;
+  return clamp01(settings.masterVolume, 1) * clamp01(settings.voiceVolume, 1);
 }

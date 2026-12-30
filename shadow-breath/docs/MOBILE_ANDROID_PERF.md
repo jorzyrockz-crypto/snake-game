@@ -492,3 +492,11 @@ with fierce delivery ("Frost Crescent — tear through them!", "Glacial
 Spire — rise and impale them!", "Freeze to death! Glacial Nova!"). Select
 and battle-start lines keep the calm identity delivery. All still retunable
 from the one spec block.
+
+**Voice volume control.** Settings → Audio gained a dedicated **Voice
+Lines** slider (`AudioSettings.voiceVolume`, default 100%, persisted in the
+save and clamped by `sanitizeAudioSettings`). Playback scales each line's
+spec volume by `effectiveVoiceMultiplier` (master × voice slider, gated by
+mute/SFX-enable like other voice playback), and releasing the slider
+previews Yuki's select line at the new level. SFX slider changes alone no
+longer affect voice loudness beyond the on/off gate.

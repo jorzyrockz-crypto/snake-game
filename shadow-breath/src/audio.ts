@@ -1,4 +1,4 @@
-import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, type AudioSettings } from './game/audioSettings';
+import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, effectiveVoiceMultiplier, type AudioSettings } from './game/audioSettings';
 import { HERO_SKILL_IDS } from './game/config';
 import { assetUrl } from './game/assets';
 import type { CharacterId, SkillId } from './game/types';
@@ -632,7 +632,8 @@ export class AudioManager {
    * limited by YUKI_SFX.voice.cooldownMs so barks never machine-gun.
    */
   playVoice(line: VoiceLineId, delaySec = 0): void {
-    if (this.gainFor(false) <= 0.0005) return;
+    const voiceScale = effectiveVoiceMultiplier(this.settings);
+    if (voiceScale <= 0.0005) return;
     const files = YUKI_VOICE_FILES[line];
     if (!files || files.length === 0) return;
     const now = performance.now();
@@ -648,7 +649,7 @@ export class AudioManager {
       this.voiceCache.set(key, el);
     }
     const isSkillLine = line !== 'select' && line !== 'battleStart';
-    const targetVolume = Math.max(0, Math.min(1, isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume));
+    const targetVolume = Math.max(0, Math.min(1, (isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume) * voiceScale));
     el.volume = targetVolume;
     // Nova line only: route through a light hall reverb (wet mix per spec) so
     // the ultimate name rings over the impact; gains replace el.volume there.

@@ -915,6 +915,7 @@ export default function App() {
           onChangeShowTouchKeyHints={updateShowTouchKeyHints}
           onEditTouchLayout={openTouchLayoutEditor}
           onPreviewSfx={(kind) => audio.previewSfx(kind)}
+          onPreviewVoice={() => audio.playVoice('select')}
           activePreviewScene={previewMusicScene}
           onPreviewScene={setPreviewMusicScene}
         />

@@ -31,6 +31,7 @@ const AUDIO_SETTINGS: AudioSettings = {
   masterVolume: 1,
   musicVolume: 1,
   sfxVolume: 1,
+  voiceVolume: 1,
   musicEnabled: true,
   sfxEnabled: true,
   uiClicksEnabled: true,

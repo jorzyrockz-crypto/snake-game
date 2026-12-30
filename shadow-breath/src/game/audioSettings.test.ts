@@ -3,6 +3,7 @@ import {
   DEFAULT_AUDIO_SETTINGS,
   effectiveMusicMultiplier,
   effectiveSfxMultiplier,
+  effectiveVoiceMultiplier,
   sanitizeAudioSettings,
 } from './audioSettings';
 
@@ -21,6 +22,7 @@ describe('audioSettings', () => {
       masterVolume: 2.5,
       musicVolume: -0.4,
       sfxVolume: Number.NaN,
+      voiceVolume: 1.7,
       musicEnabled: false,
       sfxEnabled: true,
       uiClicksEnabled: false,
@@ -28,6 +30,7 @@ describe('audioSettings', () => {
     expect(out.masterVolume).toBe(1);
     expect(out.musicVolume).toBe(0);
     expect(out.sfxVolume).toBe(DEFAULT_AUDIO_SETTINGS.sfxVolume);
+    expect(out.voiceVolume).toBe(1);
     expect(out.musicEnabled).toBe(false);
     expect(out.uiClicksEnabled).toBe(false);
   });
@@ -49,5 +52,15 @@ describe('audioSettings', () => {
 
     expect(effectiveSfxMultiplier({ ...active, uiClicksEnabled: false }, false)).toBeCloseTo(0.3);
     expect(effectiveSfxMultiplier({ ...active, uiClicksEnabled: false }, true)).toBe(0);
+  });
+
+  it('computes the voice multiplier from master × voice volume, gated by mute/SFX', () => {
+    const active = { ...DEFAULT_AUDIO_SETTINGS, masterVolume: 0.5, voiceVolume: 0.4 };
+    expect(effectiveVoiceMultiplier(active)).toBeCloseTo(0.2);
+    expect(DEFAULT_AUDIO_SETTINGS.voiceVolume).toBe(1);
+    expect(effectiveVoiceMultiplier({ ...active, sfxVolume: 0.1 })).toBeCloseTo(0.2);
+    expect(effectiveVoiceMultiplier({ ...active, muted: true })).toBe(0);
+    expect(effectiveVoiceMultiplier({ ...active, sfxEnabled: false })).toBe(0);
+    expect(effectiveVoiceMultiplier({ ...active, voiceVolume: 0 })).toBe(0);
   });
 });

@@ -144,9 +144,16 @@ All voice behavior is tuned in the `YUKI_SFX` block in
 | `voice.volume` | 0.7 | HTMLAudio volume for select / battle-start lines (0–1) |
 | `voice.skillVolume` | 0.38 | HTMLAudio volume for skill-cast + Nova lines — deliberately under the skill SFX |
 | `voice.cooldownMs` | 1500 | Minimum gap between any two voice lines (anti-spam) |
+| Settings → Audio → Voice Lines slider (`voiceVolume` in the save) | 100% default | Player-facing multiplier: final line volume = spec volume × master × this slider. 0% silences voice lines (skill SFX keep playing). Lives in `AudioSettings`, persisted in the save, sanitized on load |
 | `nova.voiceDelaySec` | 0.45 s | Delay before the Nova line so it lands on the boom |
 | `nova.reverbWet` | 0.12 | Wet level of the Nova line's hall reverb (0 = dry) |
 | `nova.reverbDecaySec` | 1.4 s | Hall impulse decay length for the Nova reverb |
+
+The in-game slider is the player's control; the spec values above are the
+*relative* mix (skill lines deliberately quieter than select/battle lines).
+Effective playback volume = spec volume × `effectiveVoiceMultiplier`
+(master × voice slider; gated off entirely by mute or the SFX switch).
+Dragging the slider previews a select line at the new volume.
 
 Related skill-SFX tuning lives in the same `YUKI_SFX` block (volumes roughly
 doubled from the first pass after device testing showed them inaudible under
