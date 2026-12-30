@@ -804,7 +804,13 @@ reverse-swell + FM soul ping, crescent slice, bolt zap) fired by the
 runtime when new enemy projectile ids appear (style/color-mapped,
 50ms throttle, panned by offset), `enemySlash(pan, heavy, volScale)`
 airy cuts on generic melee windup entries (distance-attenuated) and
-heavier clipped boss swings on non-samurai boss attack starts.
+heavier clipped boss swings on non-samurai boss attack starts. Lumi got a
+proper arrow shot: her basic tiers retuned to bowstring snap + sharper
+pluck + accelerating launch whoosh (spirit FM bell kept lighter, heavy =
+draw-rise then delayed bigger release; generated `sfx/basic/lumi/*` files
+still override), plus `arrowShot()` fired when a non-hostile Spirit Arrow
+effect spawns (release snap + string creak -> launch whoosh -> 0.32s
+flight whistle, panned by arrow offset, heavy arrows bigger).
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading

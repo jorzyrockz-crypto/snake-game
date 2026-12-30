@@ -35,6 +35,8 @@ describe('AudioManager.duckBgm', () => {
       audio.playEnemyProjectile('venom', -0.3);
       audio.enemySlash(0.2);
       audio.enemySlash(-0.2, true);
+      audio.arrowShot(0.3);
+      audio.arrowShot(-0.3, true);
     }).not.toThrow();
   });
 });

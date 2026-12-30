@@ -127,6 +127,7 @@ export class GameRuntime {
   private lastEnemySlashAt = 0;
   private enemyWindupStates = new Map<number, string>();
   private previousBossAttackKey = '';
+  private previousSpiritArrowCount = 0;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
@@ -715,6 +716,13 @@ export class GameRuntime {
       this.audio.enemySlash(clamp((boss.x - player.x) / 420, -0.7, 0.7), true, 1);
     }
     if (bossKey) this.previousBossAttackKey = bossKey;
+    // Lumi arrow launches: spirit-arrow count rising = a shot loosed this frame (heavy = knockback 14).
+    const arrows = this.state.effects.filter((e) => e.kind === 'spiritArrow' && !e.hostile);
+    if (arrows.length > this.previousSpiritArrowCount) {
+      const arrow = arrows[arrows.length - 1];
+      this.audio.arrowShot(clamp((arrow.x - player.x) / 420, -0.7, 0.7), (arrow.knockback ?? 0) >= 14);
+    }
+    this.previousSpiritArrowCount = arrows.length;
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {

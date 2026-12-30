@@ -512,6 +512,15 @@ export const BOSS_ROAR_SFX = {
   tailFrom: 72, tailTo: 26, tailDur: 0.7, tailDelaySec: 0.55, tailVol: 0.16,
 };
 
+/** Lumi arrow shot: bowstring release snap -> launch whoosh -> travelling whistle over the flight. */
+export const ARROW_SHOT_SFX = {
+  snapFreq: 1900, snapDur: 0.035, snapVol: 0.05,
+  creakFrom: 300, creakTo: 170, creakDur: 0.06, creakVol: 0.03,
+  launchFrom: 650, launchTo: 2400, launchDur: 0.14, launchVol: 0.055, launchAttackSec: 0.012, launchDelaySec: 0.01,
+  flyFrom: 950, flyMid: 2300, flyTo: 800, flyDur: 0.32, flyVol: 0.038, flyDelaySec: 0.03,
+  whistleFrom: 1900, whistleTo: 950, whistleDur: 0.26, whistleVol: 0.013, whistleDelaySec: 0.04,
+};
+
 interface BasicHitSpec {
   whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
   whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
@@ -555,11 +564,11 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     hit3: { whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.07, whooshVol: 0.075, whooshDelaySec: 0.01, glissFrom: 1600, glissTo: 200, glissDur: 0.045, glissVol: 0.034, glissType: 'sawtooth', bodyFrom: 280, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.036, gateFreq: 3800, gateLfoHz: 60, gateDur: 0.12, gateVol: 0.036, gateDelaySec: 0.015, shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
     heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.1, whooshVol: 0.1, whooshDelaySec: 0.14, gateFreq: 4000, gateLfoHz: 48, gateDur: 0.14, gateVol: 0.04, gateDelaySec: 0.15, totalDur: 0.42 },
   },
-  lumi: { // Spirit Bow v2: triangle pluck + FM bell pair stepping C6→D6→G6; heavy fifth chord
-    hit1: { bodyFrom: 520, bodyTo: 280, bodyDur: 0.06, bodyVol: 0.05, bodyType: 'triangle', fmNotes: [1046], fmDur: 0.2, fmVol: 0.022, fmDelaySec: 0.015, whooshFrom: 2600, whooshTo: 5200, whooshQ: 2.2, whooshDur: 0.12, whooshVol: 0.028, whooshDelaySec: 0.015, whooshAttackSec: 0.02, shimmerFreq: 5000, shimmerDur: 0.16, shimmerVol: 0.011, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, totalDur: 0.22 },
-    hit2: { bodyFrom: 520, bodyTo: 280, bodyDur: 0.06, bodyVol: 0.052, bodyType: 'triangle', fmNotes: [1175], fmDur: 0.2, fmVol: 0.024, fmDelaySec: 0.015, whooshFrom: 3000, whooshTo: 5600, whooshQ: 2.2, whooshDur: 0.13, whooshVol: 0.032, whooshDelaySec: 0.015, whooshAttackSec: 0.02, shimmerFreq: 5000, shimmerDur: 0.18, shimmerVol: 0.012, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, totalDur: 0.26 },
-    hit3: { bodyFrom: 540, bodyTo: 285, bodyDur: 0.06, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1568], fmDur: 0.22, fmVol: 0.026, fmDelaySec: 0.015, whooshFrom: 3200, whooshTo: 6000, whooshQ: 2.0, whooshDur: 0.14, whooshVol: 0.036, shimmerFreq: 5200, shimmerDur: 0.2, shimmerVol: 0.013, shimmerDelaySec: 0.02, shimmerAttackSec: 0.05, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
-    heavy: { glissFrom: 392, glissTo: 784, glissDur: 0.28, glissVol: 0.028, bodyFrom: 520, bodyTo: 280, bodyDur: 0.07, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1046, 1568], fmDur: 0.35, fmVol: 0.024, fmDelaySec: 0.08, whooshFrom: 2800, whooshTo: 6400, whooshQ: 1.8, whooshDur: 0.24, whooshVol: 0.05, whooshDelaySec: 0.1, whooshAttackSec: 0.04, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.014, shimmerDelaySec: 0.14, shimmerAttackSec: 0.1, totalDur: 0.48 },
+  lumi: { // Spirit Bow v3: bowstring release snap + pluck + arrow launch whoosh; spirit FM bell steps C6→D6→G6 (lighter); heavy draw-rise then bigger release
+    hit1: { tickFrom: 1500, tickTo: 520, tickDur: 0.03, tickVol: 0.032, bodyFrom: 420, bodyTo: 180, bodyDur: 0.05, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1046], fmDur: 0.18, fmVol: 0.016, fmDelaySec: 0.02, whooshFrom: 700, whooshTo: 2600, whooshQ: 1.8, whooshDur: 0.12, whooshVol: 0.05, whooshDelaySec: 0.008, whooshAttackSec: 0.01, shimmerFreq: 5000, shimmerDur: 0.14, shimmerVol: 0.01, shimmerDelaySec: 0.03, shimmerAttackSec: 0.05, totalDur: 0.22 },
+    hit2: { tickFrom: 1550, tickTo: 540, tickDur: 0.03, tickVol: 0.034, bodyFrom: 430, bodyTo: 185, bodyDur: 0.05, bodyVol: 0.057, bodyType: 'triangle', fmNotes: [1175], fmDur: 0.18, fmVol: 0.017, fmDelaySec: 0.02, whooshFrom: 750, whooshTo: 2800, whooshQ: 1.8, whooshDur: 0.13, whooshVol: 0.054, whooshDelaySec: 0.008, whooshAttackSec: 0.01, shimmerFreq: 5000, shimmerDur: 0.16, shimmerVol: 0.011, shimmerDelaySec: 0.03, shimmerAttackSec: 0.05, totalDur: 0.26 },
+    hit3: { tickFrom: 1600, tickTo: 560, tickDur: 0.03, tickVol: 0.036, bodyFrom: 440, bodyTo: 190, bodyDur: 0.055, bodyVol: 0.06, bodyType: 'triangle', fmNotes: [1568], fmDur: 0.2, fmVol: 0.018, fmDelaySec: 0.02, whooshFrom: 800, whooshTo: 3000, whooshQ: 1.8, whooshDur: 0.14, whooshVol: 0.058, whooshDelaySec: 0.008, whooshAttackSec: 0.01, shimmerFreq: 5200, shimmerDur: 0.18, shimmerVol: 0.012, shimmerDelaySec: 0.03, shimmerAttackSec: 0.05, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
+    heavy: { glissFrom: 300, glissTo: 900, glissDur: 0.16, glissVol: 0.03, glissType: 'triangle', tickFrom: 1400, tickTo: 480, tickDur: 0.035, tickVol: 0.045, tickDelaySec: 0.1, bodyFrom: 380, bodyTo: 150, bodyDur: 0.06, bodyVol: 0.04, bodyType: 'triangle', fmNotes: [1046, 1568], fmDur: 0.32, fmVol: 0.02, fmDelaySec: 0.14, whooshFrom: 600, whooshTo: 3200, whooshQ: 1.7, whooshDur: 0.2, whooshVol: 0.07, whooshDelaySec: 0.12, whooshAttackSec: 0.02, shimmerFreq: 5200, shimmerDur: 0.28, shimmerVol: 0.014, shimmerDelaySec: 0.18, shimmerAttackSec: 0.1, totalDur: 0.48 },
   },
   theo: { // Earth + Pebble v2: sub thud + lowpass granite; hit3 pitch-drop + Pebble chirp
     hit1: { subFrom: 110, subTo: 32, subDur: 0.14, subVol: 0.075, whooshFrom: 600, whooshTo: 120, whooshQ: 1.4, whooshDur: 0.15, whooshVol: 0.05, whooshFilter: 'lowpass', bodyFrom: 175, bodyTo: 62, bodyDur: 0.12, bodyVol: 0.06, crackleTicks: 3, crackleFreq: 1100, crackleDur: 0.04, crackleVol: 0.02, crackleStartSec: 0.04, crackleStepSec: 0.06, totalDur: 0.3 },
@@ -2623,6 +2632,18 @@ export class AudioManager {
       this.noiseBurst(0.16, 1400 * j, 1.6, 0.05 * v, 0, 500 * j, false, 'bandpass', 0.015, pan, 2600 * j, 0.45);
       this.noiseBurst(0.04, 3200 * j, 3, 0.015 * v, 0.05, undefined, false, 'bandpass', 0, pan);
     }
+  }
+
+  /** Lumi arrow projectile sound (ARROW_SHOT_SFX): release snap + string creak -> launch whoosh -> flight whistle. Heavy arrows release bigger. */
+  arrowShot(pan = 0, heavy = false): void {
+    const t = ARROW_SHOT_SFX;
+    const j = this.jitter(0.06);
+    const v = heavy ? 1.35 : 1;
+    this.noiseBurst(t.snapDur, t.snapFreq * j, 3, t.snapVol * v, 0, undefined, false, 'bandpass', 0, pan);
+    this.tone(t.creakFrom * j, t.creakDur, 'triangle', t.creakVol * v, t.creakTo * j, 0, false, pan);
+    this.noiseBurst(t.launchDur, t.launchFrom * j, 1.7, t.launchVol * v, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec, pan);
+    this.noiseBurst(t.flyDur, t.flyFrom * j, 2.2, t.flyVol * v, t.flyDelaySec, t.flyTo * j, false, 'bandpass', 0.05, pan, t.flyMid * j, 0.45);
+    this.tone(t.whistleFrom * j, t.whistleDur, 'sine', t.whistleVol * v, t.whistleTo * j, t.whistleDelaySec, false, pan);
   }
 
   ultimate(): void {
