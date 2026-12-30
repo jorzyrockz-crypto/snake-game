@@ -108,15 +108,19 @@ describe('graphicsSettings', () => {
     expect(migrateGraphicsForDevice(deliberate, 'low').heroSpriteQuality).toBe('performance');
   });
 
-  it('Crisp hero lifts the DPR/renderScale caps; emergency degrade (>=4) overrides it again', () => {
+  it('Crisp hero lifts the DPR/renderScale caps through degrade 4; only the level-5 hard floor overrides it', () => {
     const low = applyGraphicsPreset('low'); // dprCap 1.0, renderScale 0.75, hero crisp
     const lifted = withCrispHeroResolution(low, 0);
     expect(lifted.dprCap).toBeGreaterThanOrEqual(3);
     expect(lifted.renderScale).toBe(1);
     // Mild degrade still sees the lifted caps (the runtime scales them).
     expect(withCrispHeroResolution(low, 3).dprCap).toBeGreaterThanOrEqual(3);
-    // Emergency governor wins over Crisp: settings pass through untouched.
-    expect(withCrispHeroResolution(low, 4)).toEqual(low);
+    // Degrade 4 (engages within a few slow frames in borderline fights) keeps
+    // the lift — the runtime still scales renderScale x0.65 there — so Crisp
+    // does not vanish mid-gameplay.
+    expect(withCrispHeroResolution(low, 4).dprCap).toBeGreaterThanOrEqual(3);
+    expect(withCrispHeroResolution(low, 4).renderScale).toBe(1);
+    // Emergency hard floor wins over Crisp: settings pass through untouched.
     expect(withCrispHeroResolution(low, 5)).toEqual(low);
     // Balanced / Performance never lift caps.
     const balanced = patchGraphicsSettings(low, { heroSpriteQuality: 'balanced' });
