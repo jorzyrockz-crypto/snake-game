@@ -704,4 +704,8 @@ the shared ult reverb) → sub drone + panning ghost whispers (~2.8s).
 The voice system gained `vexa` as a sixth hero; two Slavic-inflected
 audition pairs were skipped by the user in favor of a velvet Gothic
 British read — user selected `voice-19`; core batch (10 files,
-155,970 B, `vexa1` tokens) wired; reactive/idle pending.
+155,970 B, `vexa1` tokens) wired; reactive/idle pending. The reactive
+batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus `idle-1` were
+then recorded with `voice-19` (20/21 files, 313,284 B, `vexa1` tokens)
+and wired through the shared hero-aware runtime gates; `idle-2`
+remains to complete the set.

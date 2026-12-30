@@ -74,12 +74,14 @@ eerie authority when she unleashes shadow magic.
 | 20 | `death-1.mp3` | Death (defeat by damage) | "No… the dark… is taking me…" | Hollow, echoing disbelief — voice slipping into a breathy whisper on *taking me…* |
 | 21 | `death-2.mp3` | Death (defeat by damage) | "Grim… back to the void…" | Faint, sorrowful exhale fading cleanly into silence. |
 
-Core batch generated with `voice-19` (10 files, 155,970 B).
-Durations: select 4.49s/4.32s, battle-start 4.44s, shadow-blink
-2.71s/2.93s, crescent-sweep 3.65s/4.32s, hall-of-mirrors 3.65s/3.65s,
-ult 4.49s. Reactive + idle batches follow (≤10 per turn).
+Core + reactive batches generated with `voice-19` (20/21; `idle-2`
+lands with the final take — tokens pre-wired). Durations: select
+4.49s/4.32s, battle-start 4.44s, shadow-blink 2.71s/2.93s,
+crescent-sweep 3.65s/4.32s, hall-of-mirrors 3.65s/3.65s, ult 4.49s,
+hurt 0.91s/2.69s/2.83s, lowhp 5.71s/5.40s, victory 4.03s/4.80s, death
+4.25s/3.24s, idle-1 5.11s; 20 files, 313,284 B.
 
-## Trigger map (core wired; reactive/idle land with later batches)
+## Trigger map (core + reactive wired; idle-2 lands with the final take)
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|

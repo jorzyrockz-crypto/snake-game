@@ -458,6 +458,12 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     crescentSweep: ['crescent-sweep-1.mp3', 'crescent-sweep-2.mp3'],
     hallOfMirrors: ['hall-of-mirrors-1.mp3', 'hall-of-mirrors-2.mp3'],
     phantomEclipse: ['phantom-eclipse-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    // idle-2 lands with the final take (map pre-wired below once recorded).
+    idle: ['idle-1.mp3'],
   },
 };
 
