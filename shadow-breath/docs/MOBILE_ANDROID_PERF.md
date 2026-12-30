@@ -500,3 +500,11 @@ spec volume by `effectiveVoiceMultiplier` (master × voice slider, gated by
 mute/SFX-enable like other voice playback), and releasing the slider
 previews Yuki's select line at the new level. SFX slider changes alone no
 longer affect voice loudness beyond the on/off gate.
+
+**Asian voice pass.** The user rejected the original British-sounding Yuki
+voice and selected an Asian (Indian English) voice instead; all 10 lines
+were re-recorded with it (same texts/delivery guide), including the pending
+`spire-1.mp3` replacement ("Glacial Spire! Rise from the ground!"). Filipino
+(`en-PH`) and Singaporean (`en-SG`) accents were not available in the voice
+pool; Indian English (`en-IN`) was the supported Asian option. New files
+total ~133 KB. Catalog in `docs/YUKI_VOICE_LINES.md`.

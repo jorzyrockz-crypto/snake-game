@@ -5,7 +5,7 @@ trigger, delivery style, file specs, and playback/tuning rules.
 
 - **Hero:** Yuki — Frostblade (age 25).
 - **Files:** 10 MP3s in `public/resources/voice/yuki/` (copied to
-  `dist/resources/voice/yuki/` on build), ~247 KB total, precached by the
+  `dist/resources/voice/yuki/` on build), ~133 KB total, precached by the
   service-worker manifest (`sw-manifest.json`).
 - **Playback:** `AudioManager.playVoice(line, delaySec)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
@@ -34,22 +34,22 @@ Durations are full file lengths (generated files include head/tail silence).
 
 | # | File | Trigger bucket | Spoken text (exact) | Delivery | Duration | Size |
 |---|------|----------------|---------------------|----------|----------|------|
-| 1 | `select-1.mp3` | Hero select | "Yuki... Frostblade." | Calm | 2.80 s | 22,378 B |
-| 2 | `select-2.mp3` | Hero select | "The cold is with me." | Calm | 2.19 s | 17,572 B |
-| 3 | `battle-start-1.mp3` | Battle start | "End this quickly." | Calm | 1.67 s | 13,392 B |
-| 4 | `crescent-1.mp3` | Frost Crescent cast | "Frost Crescent! Tear through them!" | Fierce (controlled) | 3.00 s | 24,050 B |
-| 5 | `crescent-2.mp3` | Frost Crescent cast | "Frozen slash! Frost Crescent!" | Fierce (controlled) | 3.89 s | 31,155 B |
-| 6 | `spire-1.mp3` | Glacial Spire cast | "Glacial Spire — rise and impale them!" | Fierce (controlled) | 3.08 s | 24,677 B |
-| 7 | `spire-2.mp3` | Glacial Spire cast | "Rise! Glacial Spire!" | Fierce (controlled) | 3.00 s | 24,050 B |
-| 8 | `tempest-1.mp3` | Blizzard Tempest cast | "Blizzard Tempest — bury them all!" | Fierce (controlled) | 2.48 s | 19,871 B |
-| 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 4.91 s | 39,306 B |
-| 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.76 s | 30,111 B |
+| 1 | `select-1.mp3` | Hero select | "Yuki... Frostblade." | Calm | 2.81 s | 11,373 B |
+| 2 | `select-2.mp3` | Hero select | "The cold is with me." | Calm | 2.23 s | 9,069 B |
+| 3 | `battle-start-1.mp3` | Battle start | "End this quickly." | Calm | 1.75 s | 7,149 B |
+| 4 | `crescent-1.mp3` | Frost Crescent cast | "Frost Crescent! Tear through them!" | Fierce (controlled) | 3.07 s | 12,429 B |
+| 5 | `crescent-2.mp3` | Frost Crescent cast | "Frozen slash! Frost Crescent!" | Fierce (controlled) | 3.96 s | 15,981 B |
+| 6 | `spire-1.mp3` | Glacial Spire cast | "Glacial Spire! Rise from the ground!" | Fierce (controlled) | 4.08 s | 16,461 B |
+| 7 | `spire-2.mp3` | Glacial Spire cast | "Rise! Glacial Spire!" | Fierce (controlled) | 3.60 s | 14,541 B |
+| 8 | `tempest-1.mp3` | Blizzard Tempest cast | "Blizzard Tempest — bury them all!" | Fierce (controlled) | 3.79 s | 15,309 B |
+| 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 3.79 s | 15,309 B |
+| 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.84 s | 15,501 B |
 
-> **Pending re-record:** `spire-1.mp3` still holds the previous take
-> ("…rise and impale them!"). Its replacement —
-> "Glacial Spire! Rise from the ground!" — is queued for the next
-> generation pass (per-turn cap was reached; the alternate phrasing also
-> avoids a content-moderation flag on the word "impale").
+> **Voice pass (user-selected Asian voice):** all 10 lines were re-recorded
+> with a user-selected Asian (Indian English) voice after the user rejected
+> the earlier British-sounding takes. This pass also delivered the pending
+> `spire-1.mp3` replacement — "Glacial Spire! Rise from the ground!" (the
+> alternate phrasing avoids a content-moderation flag on "impale").
 
 ## Line-by-line delivery guide
 
@@ -180,4 +180,3 @@ voice/music on phone speakers).
 - Hurt reactions — planned as rare, heavily cooldown-gated barks.
 - Victory / defeat lines on the results screen — planned.
 - Shadow Art full — crystal chime only (no voice), by design.
-- `spire-1.mp3` re-record ("Rise from the ground!") — pending, see catalog note.
