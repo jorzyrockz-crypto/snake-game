@@ -328,6 +328,18 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // (then kneeling), and the fall — the katana coming to rest beside her.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  jorux: {
+    asset: 'joruxStates',
+    file: 'jorux-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: hurt recoil in the air, hit and thrown to the ground,
+    // kneeling critical idle, then the collapse.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
