@@ -680,6 +680,21 @@ buffers/routed voice elements and recreate; resume any non-running
 state in `ensureContext`/`unlockAudio`; persistent (every-gesture)
 unlock in `App.tsx`; `visibilitychange` resume inside `AudioManager`.
 
+**Continuous basic combo SFX (all 7 heroes).** Implemented the user's
+basic-attack sheet as the `BASIC_COMBO_SFX` spec in `audio.ts`: each
+hero gets distinct hit1/hit2/hit3 tiers plus a heavy finisher tier
+(durations per sheet — Zeko snappiest 0.18–0.42s, Theo heaviest
+0.30–0.58s with 70–150Hz sub weight, Hana hit3/heavy brightest for the
+combo bonus). `playBasic(char, comboStep, isHeavy)` selects the tier
+from the sim's existing 1→2→3 combo cycle; player heavies now play the
+per-hero finisher (the generic `heavy()` remains for the boss samurai).
+Every hit gets ±5.5% micro-pitch jitter, and overlapping basic groups
+per hero are capped at 3 with a 40ms fade-out on voice steal
+(`basicVoices` registry fed by a group sink in `tone()`/`noiseBurst()`).
+Mix hierarchy: basics run at unity into the compressor bus while
+skills/ults carry `SKILL_SFX_GAIN`, keeping basics under skills.
+Basics stay unvoiced per the standing voice rules.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

@@ -467,6 +467,78 @@ export const EVENT_STING_SFX = {
   },
 };
 
+
+/**
+ * ── CONTINUOUS BASIC COMBO SPEC ──────────────────────────────────────────
+ * Per-hero 3-hit rhythmic basic combos + heavy finisher tiers (user sheet):
+ * hit durations ~0.15–0.38s (Theo heaviest, Zeko snappiest), heavy
+ * 0.40–0.58s. Layers are optional per tier; `totalDur` bounds the
+ * polyphony registry (max 3 overlapping basic groups per hero, 40ms
+ * steal fade). Micro-pitch jitter ±5.5% is applied in playBasicLayer.
+ * Basics sit under skills in the mix: skillBoost (SKILL_SFX_GAIN) applies
+ * to skills/ults only, basics run at unity into the compressor bus.
+ */
+interface BasicHitSpec {
+  whooshFrom?: number; whooshTo?: number; whooshQ?: number; whooshDur?: number;
+  whooshVol?: number; whooshDelaySec?: number; whooshAttackSec?: number;
+  whooshFilter?: BiquadFilterType;
+  bodyFrom?: number; bodyTo?: number; bodyDur?: number; bodyVol?: number; bodyType?: OscillatorType;
+  subFrom?: number; subTo?: number; subDur?: number; subVol?: number; subDelaySec?: number;
+  tickFrom?: number; tickTo?: number; tickDur?: number; tickVol?: number; tickDelaySec?: number;
+  glissFrom?: number; glissTo?: number; glissDur?: number; glissVol?: number;
+  glissType?: OscillatorType; glissDelaySec?: number;
+  crackleTicks?: number; crackleFreq?: number; crackleDur?: number; crackleVol?: number;
+  crackleStartSec?: number; crackleStepSec?: number; crackleFilter?: BiquadFilterType;
+  chimeNotes?: number[]; chimeDur?: number; chimeVol?: number; chimeStepSec?: number; chimeDelaySec?: number;
+  shimmerFreq?: number; shimmerDur?: number; shimmerVol?: number; shimmerDelaySec?: number; shimmerAttackSec?: number;
+  totalDur?: number;
+}
+
+export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: BasicHitSpec; hit3: BasicHitSpec; heavy: BasicHitSpec }> = {
+  yuki: { // Ice Katana (0.20–0.30s hits, 0.45s heavy): crisp 4–8kHz, thin lows
+    hit1: { whooshFrom: 5200, whooshTo: 1500, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.07, tickFrom: 3400, tickTo: 2600, tickDur: 0.04, tickVol: 0.025, bodyFrom: 300, bodyTo: 150, bodyDur: 0.09, bodyVol: 0.045, crackleTicks: 2, crackleFreq: 6000, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.02, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.22 },
+    hit2: { whooshFrom: 1600, whooshTo: 4800, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.075, whooshAttackSec: 0.02, tickFrom: 3800, tickTo: 3000, tickDur: 0.04, tickVol: 0.022, bodyFrom: 320, bodyTo: 160, bodyDur: 0.09, bodyVol: 0.042, chimeNotes: [3520, 4640], chimeDur: 0.14, chimeVol: 0.014, chimeStepSec: 0.04, chimeDelaySec: 0.02, totalDur: 0.24 },
+    hit3: { whooshFrom: 5600, whooshTo: 1200, whooshQ: 1.3, whooshDur: 0.16, whooshVol: 0.09, tickFrom: 4200, tickTo: 3000, tickDur: 0.045, tickVol: 0.028, bodyFrom: 280, bodyTo: 120, bodyDur: 0.12, bodyVol: 0.055, crackleTicks: 3, crackleFreq: 6400, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.28 },
+    heavy: { glissFrom: 1800, glissTo: 3600, glissDur: 0.18, glissVol: 0.03, whooshFrom: 6000, whooshTo: 900, whooshQ: 1.1, whooshDur: 0.22, whooshVol: 0.11, whooshDelaySec: 0.05, bodyFrom: 240, bodyTo: 90, bodyDur: 0.25, bodyVol: 0.07, crackleTicks: 4, crackleFreq: 7000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, crackleFilter: 'highpass', shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.15, shimmerAttackSec: 0.1, totalDur: 0.48 },
+  },
+  ren: { // Flame Blade (0.22–0.32s hits, 0.50s heavy): warm low-mid punch
+    hit1: { whooshFrom: 700, whooshTo: 2600, whooshQ: 1.0, whooshDur: 0.16, whooshVol: 0.07, whooshAttackSec: 0.03, tickFrom: 2600, tickTo: 1900, tickDur: 0.035, tickVol: 0.018, bodyFrom: 220, bodyTo: 95, bodyDur: 0.1, bodyVol: 0.05, crackleTicks: 2, crackleFreq: 3800, crackleDur: 0.03, crackleVol: 0.012, crackleStartSec: 0.03, crackleStepSec: 0.06, totalDur: 0.24 },
+    hit2: { whooshFrom: 1200, whooshTo: 2800, whooshQ: 0.9, whooshDur: 0.2, whooshVol: 0.085, whooshAttackSec: 0.04, tickFrom: 2300, tickTo: 1700, tickDur: 0.035, tickVol: 0.016, tickDelaySec: 0.02, bodyFrom: 200, bodyTo: 85, bodyDur: 0.12, bodyVol: 0.058, crackleTicks: 4, crackleFreq: 4200, crackleDur: 0.035, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.05, totalDur: 0.28 },
+    hit3: { whooshFrom: 800, whooshTo: 3400, whooshQ: 0.9, whooshDur: 0.24, whooshVol: 0.1, whooshAttackSec: 0.04, bodyFrom: 190, bodyTo: 75, bodyDur: 0.14, bodyVol: 0.065, crackleTicks: 6, crackleFreq: 4800, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.05, crackleStepSec: 0.04, totalDur: 0.32 },
+    heavy: { subFrom: 120, subTo: 40, subDur: 0.4, subVol: 0.1, whooshFrom: 600, whooshTo: 2800, whooshQ: 0.8, whooshDur: 0.34, whooshVol: 0.12, whooshAttackSec: 0.05, bodyFrom: 180, bodyTo: 60, bodyDur: 0.3, bodyVol: 0.08, crackleTicks: 6, crackleFreq: 5000, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.1, crackleStepSec: 0.05, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.018, shimmerDelaySec: 0.2, shimmerAttackSec: 0.12, totalDur: 0.52 },
+  },
+  zeko: { // Lightning Strikes (0.15–0.25s hits, 0.40s heavy): shortest transients
+    hit1: { whooshFrom: 4200, whooshTo: 5200, whooshQ: 2.4, whooshDur: 0.07, whooshVol: 0.055, tickFrom: 3400, tickTo: 2400, tickDur: 0.03, tickVol: 0.02, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.03, crackleTicks: 1, crackleFreq: 6000, crackleDur: 0.025, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.04, totalDur: 0.18 },
+    hit2: { whooshFrom: 3800, whooshTo: 5600, whooshQ: 2.0, whooshDur: 0.1, whooshVol: 0.065, glissFrom: 2800, glissTo: 3800, glissDur: 0.08, glissVol: 0.018, glissType: 'sawtooth', glissDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.032, crackleTicks: 2, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.028, crackleStartSec: 0.01, crackleStepSec: 0.055, totalDur: 0.2 },
+    hit3: { whooshFrom: 5000, whooshTo: 1600, whooshQ: 1.6, whooshDur: 0.12, whooshVol: 0.085, tickFrom: 4200, tickTo: 2600, tickDur: 0.035, tickVol: 0.024, bodyFrom: 280, bodyTo: 110, bodyDur: 0.09, bodyVol: 0.04, crackleTicks: 3, crackleFreq: 6400, crackleDur: 0.025, crackleVol: 0.022, crackleStartSec: 0.02, crackleStepSec: 0.04, shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
+    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 4500, whooshTo: 1200, whooshQ: 1.5, whooshDur: 0.18, whooshVol: 0.1, whooshDelaySec: 0.14, crackleTicks: 5, crackleFreq: 6200, crackleDur: 0.03, crackleVol: 0.024, crackleStartSec: 0.16, crackleStepSec: 0.045, totalDur: 0.42 },
+  },
+  lumi: { // Celestial Spirit Bow (0.20–0.30s hits, 0.45s heavy): light, melodic, no harshness
+    hit1: { bodyFrom: 420, bodyTo: 215, bodyDur: 0.1, bodyVol: 0.042, whooshFrom: 2600, whooshTo: 5200, whooshQ: 2.2, whooshDur: 0.13, whooshVol: 0.03, whooshDelaySec: 0.015, whooshAttackSec: 0.02, glissFrom: 1568, glissTo: 2093, glissDur: 0.1, glissVol: 0.016, glissDelaySec: 0.03, totalDur: 0.22 },
+    hit2: { bodyFrom: 460, bodyTo: 230, bodyDur: 0.1, bodyVol: 0.044, whooshFrom: 3000, whooshTo: 5600, whooshQ: 2.2, whooshDur: 0.14, whooshVol: 0.034, whooshDelaySec: 0.015, whooshAttackSec: 0.02, chimeNotes: [2093, 2637], chimeDur: 0.16, chimeVol: 0.015, chimeStepSec: 0.05, chimeDelaySec: 0.03, totalDur: 0.26 },
+    hit3: { bodyFrom: 500, bodyTo: 240, bodyDur: 0.11, bodyVol: 0.048, whooshFrom: 3200, whooshTo: 6000, whooshQ: 2.0, whooshDur: 0.15, whooshVol: 0.038, chimeNotes: [2637, 3136], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.04, chimeDelaySec: 0.03, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
+    heavy: { glissFrom: 392, glissTo: 784, glissDur: 0.3, glissVol: 0.03, bodyFrom: 330, bodyTo: 165, bodyDur: 0.22, bodyVol: 0.05, bodyType: 'triangle', whooshFrom: 2800, whooshTo: 6400, whooshQ: 1.8, whooshDur: 0.25, whooshVol: 0.055, whooshDelaySec: 0.1, whooshAttackSec: 0.04, chimeNotes: [1568, 2093, 2637, 3136], chimeDur: 0.4, chimeVol: 0.02, chimeStepSec: 0.06, chimeDelaySec: 0.16, totalDur: 0.48 },
+  },
+  theo: { // Earth Gauntlets + Pebble (0.28–0.38s hits, 0.55s heavy): 70–150Hz weight
+    hit1: { bodyFrom: 175, bodyTo: 62, bodyDur: 0.12, bodyVol: 0.065, whooshFrom: 980, whooshTo: 420, whooshQ: 1.2, whooshDur: 0.1, whooshVol: 0.038, whooshFilter: 'lowpass', tickFrom: 2400, tickTo: 1600, tickDur: 0.03, tickVol: 0.016, tickDelaySec: 0.01, totalDur: 0.3 },
+    hit2: { subFrom: 110, subTo: 55, subDur: 0.18, subVol: 0.05, subDelaySec: 0.01, bodyFrom: 160, bodyTo: 58, bodyDur: 0.14, bodyVol: 0.075, whooshFrom: 850, whooshTo: 360, whooshQ: 1.2, whooshDur: 0.13, whooshVol: 0.045, whooshFilter: 'lowpass', crackleTicks: 5, crackleFreq: 1800, crackleDur: 0.04, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.05, totalDur: 0.34 },
+    hit3: { subFrom: 120, subTo: 38, subDur: 0.3, subVol: 0.09, bodyFrom: 150, bodyTo: 50, bodyDur: 0.2, bodyVol: 0.085, whooshFrom: 900, whooshTo: 300, whooshQ: 1.2, whooshDur: 0.18, whooshVol: 0.05, whooshFilter: 'lowpass', crackleTicks: 4, crackleFreq: 2600, crackleDur: 0.035, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.05, tickFrom: 3000, tickTo: 2400, tickDur: 0.05, tickVol: 0.02, tickDelaySec: 0.1, totalDur: 0.4 },
+    heavy: { subFrom: 100, subTo: 30, subDur: 0.5, subVol: 0.13, bodyFrom: 140, bodyTo: 45, bodyDur: 0.35, bodyVol: 0.09, bodyType: 'triangle', whooshFrom: 700, whooshTo: 180, whooshQ: 1.0, whooshDur: 0.35, whooshVol: 0.06, whooshFilter: 'lowpass', crackleTicks: 6, crackleFreq: 2400, crackleDur: 0.04, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.05, totalDur: 0.58 },
+  },
+  vexa: { // Shadow Magic + Grim (0.22–0.32s hits, 0.48s heavy): swelling tails fake reverse-reverb
+    hit1: { whooshFrom: 900, whooshTo: 2400, whooshQ: 1.1, whooshDur: 0.16, whooshVol: 0.055, whooshAttackSec: 0.06, bodyFrom: 240, bodyTo: 140, bodyDur: 0.09, bodyVol: 0.036, crackleTicks: 1, crackleFreq: 3000, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.24 },
+    hit2: { whooshFrom: 1400, whooshTo: 700, whooshQ: 1.2, whooshDur: 0.18, whooshVol: 0.065, whooshAttackSec: 0.03, glissFrom: 900, glissTo: 300, glissDur: 0.14, glissVol: 0.028, glissType: 'sawtooth', glissDelaySec: 0.02, chimeNotes: [1175], chimeDur: 0.2, chimeVol: 0.014, chimeStepSec: 0.04, chimeDelaySec: 0.04, crackleTicks: 2, crackleFreq: 3600, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.05, crackleStepSec: 0.06, crackleFilter: 'highpass', totalDur: 0.28 },
+    hit3: { glissFrom: 880, glissTo: 520, glissDur: 0.08, glissVol: 0.03, glissType: 'triangle', whooshFrom: 1100, whooshTo: 2600, whooshQ: 1.1, whooshDur: 0.18, whooshVol: 0.06, whooshAttackSec: 0.04, crackleTicks: 3, crackleFreq: 3000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.02, crackleStepSec: 0.045, crackleFilter: 'highpass', shimmerFreq: 4800, shimmerDur: 0.22, shimmerVol: 0.014, shimmerDelaySec: 0.08, shimmerAttackSec: 0.15, totalDur: 0.32 },
+    heavy: { whooshFrom: 2600, whooshTo: 300, whooshQ: 1.0, whooshDur: 0.3, whooshVol: 0.09, whooshAttackSec: 0.1, subFrom: 90, subTo: 35, subDur: 0.35, subVol: 0.08, subDelaySec: 0.12, glissFrom: 587, glissTo: 580, glissDur: 0.3, glissVol: 0.03, glissDelaySec: 0.14, crackleTicks: 3, crackleFreq: 3400, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.15, crackleStepSec: 0.05, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.2, shimmerAttackSec: 0.15, totalDur: 0.5 },
+  },
+  hana: { // Crescent-Moon Lotus Staff (0.22–0.32s hits, 0.50s heavy): hit3/heavy brightest
+    hit1: { bodyFrom: 180, bodyTo: 90, bodyDur: 0.08, bodyVol: 0.05, whooshFrom: 900, whooshTo: 700, whooshQ: 0.8, whooshDur: 0.06, whooshVol: 0.035, whooshFilter: 'lowpass', chimeNotes: [3200, 3800], chimeDur: 0.05, chimeVol: 0.016, chimeStepSec: 0.02, glissFrom: 3000, glissTo: 5200, glissDur: 0.14, glissVol: 0.032, glissDelaySec: 0.01, totalDur: 0.24 },
+    hit2: { whooshFrom: 1400, whooshTo: 3200, whooshQ: 1.2, whooshDur: 0.16, whooshVol: 0.06, whooshAttackSec: 0.04, bodyFrom: 200, bodyTo: 100, bodyDur: 0.09, bodyVol: 0.045, chimeNotes: [2637, 3136], chimeDur: 0.12, chimeVol: 0.018, chimeStepSec: 0.04, crackleTicks: 3, crackleFreq: 4200, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.03, crackleStepSec: 0.05, totalDur: 0.28 },
+    hit3: { whooshFrom: 1600, whooshTo: 3600, whooshQ: 1.2, whooshDur: 0.2, whooshVol: 0.075, whooshAttackSec: 0.04, bodyFrom: 220, bodyTo: 90, bodyDur: 0.12, bodyVol: 0.055, chimeNotes: [3136, 3951], chimeDur: 0.16, chimeVol: 0.02, chimeStepSec: 0.04, chimeDelaySec: 0.02, crackleTicks: 4, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.045, totalDur: 0.34 },
+    heavy: { chimeNotes: [1568, 2093], chimeDur: 0.4, chimeVol: 0.024, chimeStepSec: 0.06, whooshFrom: 1800, whooshTo: 4200, whooshQ: 1.2, whooshDur: 0.28, whooshVol: 0.085, whooshAttackSec: 0.05, whooshDelaySec: 0.03, bodyFrom: 240, bodyTo: 100, bodyDur: 0.18, bodyVol: 0.06, glissFrom: 2637, glissTo: 3520, glissDur: 0.15, glissVol: 0.018, glissDelaySec: 0.18, crackleTicks: 5, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, totalDur: 0.52 },
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
@@ -650,6 +722,8 @@ export class AudioManager {
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
   private sfxBus: GainNode | null = null;
   private sfxBusContext: AudioContext | null = null;
+  private basicGroupSink: GainNode[] | null = null;
+  private basicVoices: { hero: CharacterId; gains: GainNode[]; endsAt: number }[] = [];
   private skillBoost = 1; // SKILL_SFX_GAIN while skill/ult recipes schedule their layers
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
@@ -679,6 +753,8 @@ export class AudioManager {
     this.yukiStorm = null;
     this.sfxBus = null;
     this.sfxBusContext = null;
+    this.basicGroupSink = null;
+    this.basicVoices = [];
   }
 
   setMuted(muted: boolean): void {
@@ -816,6 +892,7 @@ export class AudioManager {
       } else {
         gain.connect(this.getSfxBus(ctx));
       }
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
       oscillator.start(now);
       oscillator.stop(now + duration + 0.025);
     } catch {
@@ -871,6 +948,7 @@ export class AudioManager {
       } else {
         gain.connect(this.getSfxBus(ctx));
       }
+      if (this.basicGroupSink) this.basicGroupSink.push(gain);
       source.start(now);
       source.stop(now + duration + 0.02);
     } catch {
@@ -959,73 +1037,86 @@ export class AudioManager {
     if (skillId) this.playSkill(skillId);
   }
 
-  /** Signature basic attack sound per hunter. */
-  playBasic(characterId: CharacterId, comboStep = 1): void {
-    const j = this.jitter(0.06);
-    switch (characterId) {
-      case 'yuki': {
-        // Katana slash v2: airy noise whoosh + short steel tick + pitch-dropping
-        // body (no rising sine ping — that read cartoonish). Pitch climbs per combo step.
-        const t = YUKI_SFX.slash;
-        const step = Math.max(1, Math.min(t.comboSteps, comboStep));
-        const pitch = Math.pow(t.comboPitchStep, step - 1) * j;
-        this.noiseBurst(t.noiseDur, t.noiseFrom * pitch, t.noiseQ, t.noiseVol, 0, t.noiseTo * pitch);
-        this.tone(t.tickFrom * pitch, t.tickDur, 'sine', t.tickVol, t.tickTo * pitch);
-        this.tone(t.bodyFrom * pitch, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * pitch);
-        break;
+  /** One basic-combo tier layer stack (BASIC_COMBO_SFX), jittered by the caller's micro-pitch factor. */
+  private playBasicLayer(t: BasicHitSpec, j: number): void {
+    if (t.whooshVol) {
+      this.noiseBurst(t.whooshDur ?? 0.12, (t.whooshFrom ?? 2000) * j, t.whooshQ ?? 1.3, t.whooshVol, t.whooshDelaySec ?? 0, (t.whooshTo ?? t.whooshFrom ?? 2000) * j, false, t.whooshFilter ?? 'bandpass', t.whooshAttackSec ?? 0);
+    }
+    if (t.bodyVol) {
+      this.tone((t.bodyFrom ?? 220) * j, t.bodyDur ?? 0.1, t.bodyType ?? 'triangle', t.bodyVol, (t.bodyTo ?? t.bodyFrom ?? 220) * j);
+    }
+    if (t.subVol) {
+      this.tone((t.subFrom ?? 110) * j, t.subDur ?? 0.3, 'sine', t.subVol, (t.subTo ?? 40) * j, t.subDelaySec ?? 0);
+    }
+    if (t.tickVol) {
+      this.tone((t.tickFrom ?? 3000) * j, t.tickDur ?? 0.04, 'sine', t.tickVol, (t.tickTo ?? t.tickFrom ?? 3000) * j, t.tickDelaySec ?? 0);
+    }
+    if (t.glissVol) {
+      this.tone((t.glissFrom ?? 800) * j, t.glissDur ?? 0.15, t.glissType ?? 'sine', t.glissVol, (t.glissTo ?? t.glissFrom ?? 800) * j, t.glissDelaySec ?? 0);
+    }
+    if (t.crackleVol && t.crackleTicks) {
+      const vol = t.crackleVol;
+      for (let idx = 0; idx < t.crackleTicks; idx += 1) {
+        this.noiseBurst(t.crackleDur ?? 0.03, (t.crackleFreq ?? 5000) * j, 2.2, vol, (t.crackleStartSec ?? 0) + idx * (t.crackleStepSec ?? 0.05), undefined, false, t.crackleFilter ?? 'bandpass');
       }
-      case 'ren': {
-        // Ember Slash: noise whoosh + steel tick + dropping body (no cartoon tones).
-        const t = REN_SFX.emberSlash;
-        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
-        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
-        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
-        break;
-      }
-      case 'zeko': {
-        // Spark jab: electric snap noise + tick + dropping body.
-        const t = ZEKO_SFX.sparkJab;
-        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
-        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j);
-        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
-        break;
-      }
-      case 'lumi': {
-        // Bowstring twang + whistling spirit arrow + sparkle head.
-        const t = LUMI_SFX.spiritArrow;
-        this.tone(t.twangFrom * j, t.twangDur, 'triangle', t.twangVol, t.twangTo * j);
-        this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipDelaySec, t.zipTo * j, false, 'bandpass', t.zipAttackSec);
-        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
-        break;
-      }
-      case 'theo': {
-        // Heavy spirit-fist palm thud + stone tick.
-        const t = THEO_SFX.stoneFist;
-        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
-        this.noiseBurst(t.noiseDur, t.noiseFrom * j, t.noiseQ, t.noiseVol, 0, t.noiseTo * j);
-        this.tone(t.tickFrom * j, t.tickDur, 'sine', t.tickVol, t.tickTo * j, t.tickDelaySec);
-        break;
-      }
-      case 'vexa': {
-        // Dark-glass hex dart: glassy ping + tick + soft body.
-        const t = VEXA_SFX.hexDart;
-        this.tone(t.pingFrom * j, t.pingDur, 'triangle', t.pingVol, t.pingTo * j);
-        this.noiseBurst(t.tickDur, t.tickFreq * j, 2.6, t.tickVol, t.tickDelaySec, undefined, false, 'highpass');
-        this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
-        break;
-      }
-      case 'hana': {
-        // Wooden staff flick + bead-tassel clink + airy petal zing + sparkle.
-        const t = HANA_SFX.petalBolt;
-        this.tone(t.flickFrom * j, t.flickDur, 'triangle', t.flickVol, t.flickTo * j);
-        this.noiseBurst(t.flickNoiseDur, t.flickNoiseFreq * j, 0.8, t.flickNoiseVol, 0, undefined, false, 'lowpass');
-        t.clinkNotes.forEach((f, idx) => {
-          this.tone(f * j, t.clinkDur, 'sine', t.clinkVol, f * 0.99 * j, idx * t.clinkStepSec);
-        });
-        this.noiseBurst(t.zingDur, t.zingFrom * j, t.zingQ, t.zingVol, 0.01, t.zingTo * j, false, 'bandpass', t.zingAttackSec);
-        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
-        break;
-      }
+    }
+    if (t.chimeVol && t.chimeNotes && t.chimeNotes.length > 0) {
+      const vol = t.chimeVol;
+      const notes = t.chimeNotes;
+      const dur = t.chimeDur ?? 0.15;
+      const step = t.chimeStepSec ?? 0.04;
+      const delay0 = t.chimeDelaySec ?? 0;
+      notes.forEach((f, idx) => {
+        this.tone(f * j, dur, 'sine', vol, f * 0.995 * j, delay0 + idx * step);
+      });
+    }
+    if (t.shimmerVol) {
+      this.noiseBurst(t.shimmerDur ?? 0.2, (t.shimmerFreq ?? 5200) * j, 1.4, t.shimmerVol, t.shimmerDelaySec ?? 0, undefined, false, 'highpass', t.shimmerAttackSec ?? 0.08);
+    }
+  }
+
+  /**
+   * Polyphony cap for basics (sheet: 2–3 overlapping voices per hero):
+   * prune finished groups, then fade-steal the oldest group(s) at 40ms
+   * so at most 3 basic groups per hero sound at once.
+   */
+  private stealBasicVoice(hero: CharacterId): void {
+    const ctx = this.context;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.basicVoices = this.basicVoices.filter((v) => v.endsAt > now);
+    const active = this.basicVoices.filter((v) => v.hero === hero);
+    while (active.length >= 3) {
+      const oldest = active.shift();
+      if (!oldest) break;
+      this.basicVoices = this.basicVoices.filter((v) => v !== oldest);
+      oldest.gains.forEach((g) => {
+        try {
+          g.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+        } catch {
+          // Node already stopped — nothing to fade.
+        }
+      });
+    }
+  }
+
+  /**
+   * Continuous basic attacks: per-hero 3-hit rhythmic combo + heavy
+   * finisher (BASIC_COMBO_SFX). comboStep cycles 1→2→3 in the sim;
+   * isHeavy selects the finisher tier. Every hit gets ±5.5% micro-pitch
+   * jitter so rapid mashing never sounds robotic.
+   */
+  playBasic(characterId: CharacterId, comboStep = 1, isHeavy = false): void {
+    const j = this.jitter(0.055);
+    this.stealBasicVoice(characterId);
+    const tiers = BASIC_COMBO_SFX[characterId];
+    const tier = isHeavy ? tiers.heavy : comboStep >= 3 ? tiers.hit3 : comboStep === 2 ? tiers.hit2 : tiers.hit1;
+    const sink: GainNode[] = [];
+    this.basicGroupSink = sink;
+    this.playBasicLayer(tier, j);
+    this.basicGroupSink = null;
+    if (this.context && sink.length > 0) {
+      this.basicVoices.push({ hero: characterId, gains: sink, endsAt: this.context.currentTime + (tier.totalDur ?? 0.35) });
     }
   }
 

@@ -396,7 +396,7 @@ export class GameRuntime {
         this.callbacks.onToast('Heavy strike recharging');
         return;
       }
-      if (startAttack(this.state, 'heavy')) this.audio.heavy();
+      if (startAttack(this.state, 'heavy')) this.audio.playBasic(this.state.char, 3, true);
       return;
     }
     if (!['jump', 'slash', 'heavy', 'ultimate', 'dash'].includes(action)) {
