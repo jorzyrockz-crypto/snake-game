@@ -1,5 +1,6 @@
 import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, type AudioSettings } from './game/audioSettings';
 import { HERO_SKILL_IDS } from './game/config';
+import { assetUrl } from './game/assets';
 import type { CharacterId, SkillId } from './game/types';
 
 export type ClickVariant = 'soft' | 'toggle' | 'cta' | 'danger' | 'canvas';
@@ -24,12 +25,93 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
 };
 
+/**
+ * ── YUKI SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Every Yuki combat sound + voice behaviour is built from these numbers.
+ * To retune her kit, edit values HERE only — recipes below read from this
+ * spec. Frequencies are Hz, durations are seconds, volumes are pre-master
+ * gain (0.01–0.09 is the usable range; the settings SFX volume scales all).
+ * `stormDurationSec` must stay matched to the Blizzard Tempest skill
+ * duration (3s) in config.ts.
+ */
+export const YUKI_SFX = {
+  slash: {
+    noiseFrom: 5200, noiseTo: 1400, noiseQ: 1.8, noiseDur: 0.09, noiseVol: 0.028,
+    pingFrom: 1180, pingTo: 1760, pingDur: 0.09, pingVol: 0.02,
+    bodyFrom: 320, bodyTo: 580, bodyDur: 0.08, bodyVol: 0.026,
+    comboPitchStep: 1.059463, // × per combo step (+1 semitone): steps 1→2→3 climb
+    comboSteps: 3,
+  },
+  crescent: {
+    launchNoiseFrom: 3400, launchNoiseTo: 1200, launchNoiseQ: 1.6, launchNoiseDur: 0.22, launchNoiseVol: 0.032,
+    glissFrom: 980, glissTo: 1820, glissDur: 0.24, glissVol: 0.032,
+    echoFrom: 1480, echoTo: 2220, echoDelaySec: 0.04, echoDur: 0.26, echoVol: 0.022,
+    travelFreq: 2600, travelEndFreq: 3100, travelDelaySec: 0.06, travelDur: 0.38, travelVol: 0.009,
+    crackTicks: 3, crackFreq: 6200, crackQ: 3.2, crackDur: 0.05, crackVol: 0.013,
+    crackDelaySec: 0.14, crackStepSec: 0.09,
+  },
+  spire: {
+    eruptions: 5, eruptionGapSec: 0.065, // one rumble+crack+ping per ice spire
+    rumbleFrom: 120, rumbleTo: 48, rumbleDur: 0.2, rumbleVol: 0.05,
+    crackFrom: 4200, crackTo: 6200, crackQ: 2.6, crackDur: 0.18, crackVol: 0.028, crackDelaySec: 0.02,
+    shimmerNotes: [660, 990, 1320, 1760, 2349], shimmerDur: 0.24, shimmerVol: 0.02, shimmerDelaySec: 0.04,
+    lingerFrom: 2600, lingerTo: 900, lingerQ: 1.2, lingerDelaySec: 0.05, lingerDur: 0.55, lingerVol: 0.011,
+  },
+  tempest: {
+    gustFrom: 1900, gustTo: 3800, gustQ: 1.1, gustDur: 0.5, gustVol: 0.036,
+    gust2From: 4600, gust2To: 2600, gust2DelaySec: 0.08, gust2Dur: 0.42, gust2Vol: 0.02,
+    crystalNotes: [1046, 1318, 1568, 2093], crystalDur: 0.22, crystalVol: 0.017, crystalStepSec: 0.065,
+    debrisTicks: 5, debrisFreq: 5000, debrisDur: 0.04, debrisVol: 0.009, debrisStartSec: 0.3, debrisStepSec: 0.5,
+    stormDurationSec: 3.0, stormFadeSec: 0.35, // sustained storm bed (matches skill duration)
+    stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.8, stormVol: 0.05,
+  },
+  nova: {
+    riserFrom: 300, riserTo: 1800, riserDur: 0.45, riserVol: 0.028,
+    riserEchoFrom: 600, riserEchoTo: 2400, riserEchoVol: 0.012,
+    subFrom: 92, subTo: 34, subDur: 0.6, subVol: 0.075, subDelaySec: 0.45,
+    boomFrom: 3200, boomTo: 6400, boomQ: 1.5, boomDur: 0.6, boomVol: 0.045, boomDelaySec: 0.49,
+    shatterNotes: [1046, 1318, 1568, 2093, 2637], shatterDur: 0.42, shatterVol: 0.024,
+    shatterStartSec: 0.53, shatterStepSec: 0.045,
+    voiceDelaySec: 0.45, // the "Glacial Nova!" line lands on the boom
+  },
+  shadowArtReady: {
+    notes: [1568, 2093], noteDur: 0.2, noteVol: 0.02, noteGapSec: 0.07,
+  },
+  voice: {
+    volume: 0.9, // HTMLAudio element volume (0..1); muting follows the SFX switch
+    cooldownMs: 1500, // minimum gap between any two voice lines
+  },
+};
+
+/** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
+export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova';
+
+export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
+  select: ['select-1.mp3', 'select-2.mp3'],
+  battleStart: ['battle-start-1.mp3'],
+  frostCrescent: ['crescent-1.mp3', 'crescent-2.mp3'],
+  glacialSpire: ['spire-1.mp3', 'spire-2.mp3'],
+  blizzardTempest: ['tempest-1.mp3', 'tempest-2.mp3'],
+  glacialNova: ['nova-1.mp3'],
+};
+
+/** Skill cast → voice line (Yuki-only for now; roll out per hero). */
+export const YUKI_CAST_VOICE: Partial<Record<SkillId, VoiceLineId>> = {
+  frostCrescent: 'frostCrescent',
+  glacialSpire: 'glacialSpire',
+  blizzardTempest: 'blizzardTempest',
+};
+
 export class AudioManager {
   private context: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private settings: AudioSettings;
   private lastClickAt = 0;
   private lastHoverAt = 0;
+  private voiceCache = new Map<string, HTMLAudioElement>();
+  private lastVoiceAt = 0;
+  private yukiVoicePreloaded = false;
+  private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
     this.settings = typeof mutedOrSettings === 'boolean'
@@ -39,10 +121,12 @@ export class AudioManager {
 
   setMuted(muted: boolean): void {
     this.settings = { ...this.settings, muted };
+    if (muted) this.stopYukiStorm();
   }
 
   applySettings(settings: AudioSettings): void {
     this.settings = { ...settings };
+    if (settings.muted) this.stopYukiStorm();
   }
 
   /**
@@ -248,7 +332,7 @@ export class AudioManager {
       return;
     }
     if (slot === 'ult') {
-      this.playUltimate(characterId);
+      this.playUltimate(characterId, false);
       return;
     }
     const idx = slot === 'skill1' ? 0 : slot === 'skill2' ? 1 : 2;
@@ -257,14 +341,19 @@ export class AudioManager {
   }
 
   /** Signature basic attack sound per hunter. */
-  playBasic(characterId: CharacterId): void {
+  playBasic(characterId: CharacterId, comboStep = 1): void {
     const j = this.jitter(0.06);
     switch (characterId) {
-      case 'yuki':
-        this.noiseBurst(0.08, 3600 * j, 1.8, 0.022, 0, 1400 * j);
-        this.tone(1180 * j, 0.09, 'sine', 0.018, 1760 * j);
-        this.tone(320 * j, 0.08, 'triangle', 0.024, 580 * j);
+      case 'yuki': {
+        // Katana Slash: steel shing + ping + body, pitch climbing per combo step.
+        const t = YUKI_SFX.slash;
+        const step = Math.max(1, Math.min(t.comboSteps, comboStep));
+        const pitch = Math.pow(t.comboPitchStep, step - 1) * j;
+        this.noiseBurst(t.noiseDur, t.noiseFrom * pitch, t.noiseQ, t.noiseVol, 0, t.noiseTo * pitch);
+        this.tone(t.pingFrom * pitch, t.pingDur, 'sine', t.pingVol, t.pingTo * pitch);
+        this.tone(t.bodyFrom * pitch, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * pitch);
         break;
+      }
       case 'ren':
         this.noiseBurst(0.1, 1650 * j, 1.2, 0.028, 0, 620 * j);
         this.tone(240 * j, 0.1, 'sawtooth', 0.028, 490 * j);
@@ -306,24 +395,45 @@ export class AudioManager {
     const j = this.jitter(0.045);
     switch (skill) {
       // ── Yuki (Frostblade) ──
-      case 'frostCrescent':
-        this.noiseBurst(0.2, 3400 * j, 1.6, 0.03, 0, 1200 * j);
-        this.tone(980 * j, 0.22, 'sine', 0.03, 1820 * j);
-        this.tone(1480 * j, 0.26, 'triangle', 0.022, 2220 * j, 0.04);
+      case 'frostCrescent': {
+        // Launch gliss + echo, shimmering travel tail, ice-crackle ticks on chill hits.
+        const t = YUKI_SFX.crescent;
+        this.noiseBurst(t.launchNoiseDur, t.launchNoiseFrom * j, t.launchNoiseQ, t.launchNoiseVol, 0, t.launchNoiseTo * j);
+        this.tone(t.glissFrom * j, t.glissDur, 'sine', t.glissVol, t.glissTo * j);
+        this.tone(t.echoFrom * j, t.echoDur, 'triangle', t.echoVol, t.echoTo * j, t.echoDelaySec);
+        this.tone(t.travelFreq * j, t.travelDur, 'sine', t.travelVol, t.travelEndFreq * j, t.travelDelaySec);
+        for (let i = 0; i < t.crackTicks; i += 1) {
+          this.noiseBurst(t.crackDur, t.crackFreq * j, t.crackQ, t.crackVol, t.crackDelaySec + i * t.crackStepSec);
+        }
         break;
-      case 'glacialSpire':
-        this.tone(110 * j, 0.18, 'triangle', 0.046, 56 * j);
-        this.noiseBurst(0.22, 4200 * j, 2.6, 0.03, 0.03, 6200 * j);
-        this.tone(660 * j, 0.2, 'sine', 0.026, 1320 * j, 0.05);
-        this.tone(1760 * j, 0.24, 'sine', 0.022, 2349 * j, 0.09);
+      }
+      case 'glacialSpire': {
+        // Five staggered eruptions (rumble + crack + crystal ping each) + cold linger.
+        const t = YUKI_SFX.spire;
+        for (let i = 0; i < t.eruptions; i += 1) {
+          const at = i * t.eruptionGapSec;
+          this.tone(t.rumbleFrom * j, t.rumbleDur, 'triangle', t.rumbleVol, t.rumbleTo * j, at);
+          this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, at + t.crackDelaySec, t.crackTo * j);
+          const note = t.shimmerNotes[i % t.shimmerNotes.length];
+          this.tone(note * j, t.shimmerDur, 'sine', t.shimmerVol, note * 1.01 * j, at + t.shimmerDelaySec);
+        }
+        this.noiseBurst(t.lingerDur, t.lingerFrom * j, t.lingerQ, t.lingerVol, t.lingerDelaySec, t.lingerTo * j);
         break;
-      case 'blizzardTempest':
-        this.noiseBurst(0.45, 1900 * j, 1.1, 0.034, 0, 3800 * j);
-        this.noiseBurst(0.42, 4600 * j, 2.2, 0.02, 0.08, 2600 * j);
-        [1046, 1318, 1568, 2093].forEach((f, idx) => {
-          this.tone(f * j, 0.22, 'sine', 0.018, f * 1.06 * j, idx * 0.065);
+      }
+      case 'blizzardTempest': {
+        // Gust front + crystal arp, then the sustained 3s storm bed underneath.
+        const t = YUKI_SFX.tempest;
+        this.noiseBurst(t.gustDur, t.gustFrom * j, t.gustQ, t.gustVol, 0, t.gustTo * j);
+        this.noiseBurst(t.gust2Dur, t.gust2From * j, 2.2, t.gust2Vol, t.gust2DelaySec, t.gust2To * j);
+        t.crystalNotes.forEach((f, idx) => {
+          this.tone(f * j, t.crystalDur, 'sine', t.crystalVol, f * 1.06 * j, idx * t.crystalStepSec);
         });
+        for (let i = 0; i < t.debrisTicks; i += 1) {
+          this.noiseBurst(t.debrisDur, t.debrisFreq * j, 3.0, t.debrisVol, t.debrisStartSec + i * t.debrisStepSec + Math.random() * 0.15);
+        }
+        this.startYukiStorm();
         break;
+      }
 
       // ── Ren (Flame Striker) ──
       case 'blazingLunge':
@@ -437,17 +547,23 @@ export class AudioManager {
   }
 
   /** Signature dramatic Ultimate sound per hunter. */
-  playUltimate(characterId: CharacterId): void {
+  playUltimate(characterId: CharacterId, includeVoice = true): void {
     const j = this.jitter(0.03);
     switch (characterId) {
-      case 'yuki':
-        // Glacial Nova: deep freeze drop -> crystal nova explosion
-        this.tone(92 * j, 0.55, 'sine', 0.068, 36 * j);
-        this.noiseBurst(0.55, 3200 * j, 1.5, 0.04, 0.04, 6400 * j);
-        [1046, 1318, 1568, 2093, 2637].forEach((f, idx) => {
-          this.tone(f * j, 0.42, 'sine', 0.024, f * 1.04 * j, 0.08 + idx * 0.045);
+      case 'yuki': {
+        // Glacial Nova: shimmer riser -> freeze beat -> sub boom + ice shatter.
+        // The voice line lands on the boom (see YUKI_SFX.nova.voiceDelaySec).
+        const t = YUKI_SFX.nova;
+        this.tone(t.riserFrom * j, t.riserDur, 'sine', t.riserVol, t.riserTo * j);
+        this.tone(t.riserEchoFrom * j, t.riserDur, 'triangle', t.riserEchoVol, t.riserEchoTo * j);
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+        this.noiseBurst(t.boomDur, t.boomFrom * j, t.boomQ, t.boomVol, t.boomDelaySec, t.boomTo * j);
+        t.shatterNotes.forEach((f, idx) => {
+          this.tone(f * j, t.shatterDur, 'sine', t.shatterVol, f * 1.04 * j, t.shatterStartSec + idx * t.shatterStepSec);
         });
+        if (includeVoice) this.playVoice('glacialNova', t.voiceDelaySec);
         break;
+      }
       case 'ren':
         // Solar Inferno: colossal sunfire detonation + roaring sweep
         this.tone(110 * j, 0.58, 'sine', 0.072, 34 * j);
@@ -494,6 +610,125 @@ export class AudioManager {
         this.tone(262 * j, 0.7, 'triangle', 0.04, 196 * j, 0.05);
         this.noiseBurst(0.42, 4600 * j, 2.4, 0.022, 0.08, 1800 * j);
         break;
+    }
+  }
+
+  /** Yuki: two-note crystal chime when Shadow Art reaches full charge. */
+  playShadowArtReady(): void {
+    const t = YUKI_SFX.shadowArtReady;
+    const j = this.jitter(0.03);
+    t.notes.forEach((f, idx) => {
+      this.tone(f * j, t.noteDur, 'sine', t.noteVol, f * 1.01 * j, idx * t.noteGapSec);
+    });
+  }
+
+  /**
+   * Play a Yuki voice line (random variant) through a plain audio element.
+   * Voice follows the SFX enable/mute switch (see gainFor) and is rate
+   * limited by YUKI_SFX.voice.cooldownMs so barks never machine-gun.
+   */
+  playVoice(line: VoiceLineId, delaySec = 0): void {
+    if (this.gainFor(false) <= 0.0005) return;
+    const files = YUKI_VOICE_FILES[line];
+    if (!files || files.length === 0) return;
+    const now = performance.now();
+    if (now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    this.lastVoiceAt = now;
+    this.preloadYukiVoice();
+    const src = files[Math.floor(Math.random() * files.length)];
+    const key = `voice/yuki/${src}`;
+    let el = this.voiceCache.get(key);
+    if (!el) {
+      el = new Audio(assetUrl(key));
+      el.preload = 'auto';
+      this.voiceCache.set(key, el);
+    }
+    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.volume));
+    const play = () => {
+      try {
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+      } catch {
+        // Voice is optional; gameplay continues silently.
+      }
+    };
+    if (delaySec > 0) window.setTimeout(play, delaySec * 1000);
+    else play();
+  }
+
+  /** Fetch all Yuki voice files once (first select/cast) so lines never lag. */
+  preloadYukiVoice(): void {
+    if (this.yukiVoicePreloaded) return;
+    this.yukiVoicePreloaded = true;
+    Object.values(YUKI_VOICE_FILES).flat().forEach((src) => {
+      const key = `voice/yuki/${src}`;
+      if (!this.voiceCache.has(key)) {
+        const el = new Audio(assetUrl(key));
+        el.preload = 'auto';
+        this.voiceCache.set(key, el);
+      }
+    });
+  }
+
+  /** Sustained Blizzard Tempest wind bed; auto-stops after the skill ends. */
+  private startYukiStorm(): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.stopYukiStorm(0.05);
+    const t = YUKI_SFX.tempest;
+    try {
+      const now = ctx.currentTime;
+      const source = ctx.createBufferSource();
+      source.buffer = this.getNoiseBuffer(ctx);
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(t.stormQ, now);
+      filter.frequency.setValueAtTime(t.stormFilterFrom, now);
+      filter.frequency.linearRampToValueAtTime(t.stormFilterTo, now + t.stormDurationSec * 0.35);
+      filter.frequency.linearRampToValueAtTime(t.stormFilterFrom * 0.8, now + t.stormDurationSec);
+      const gain = ctx.createGain();
+      const peak = Math.max(0.0002, t.stormVol * scale);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.25);
+      gain.gain.linearRampToValueAtTime(peak * 0.7, now + t.stormDurationSec * 0.55);
+      gain.gain.linearRampToValueAtTime(peak * 1.05, now + t.stormDurationSec * 0.8);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t.stormDurationSec + t.stormFadeSec);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(now);
+      const timer = window.setTimeout(
+        () => this.stopYukiStorm(),
+        (t.stormDurationSec + t.stormFadeSec) * 1000,
+      );
+      this.yukiStorm = { source, gain, timer };
+    } catch {
+      // Storm bed is optional; the one-shot gust layers still play.
+    }
+  }
+
+  /** Fade out + tear down the Tempest storm bed (battle exit, mute, recast). */
+  stopYukiStorm(fadeSec = 0.12): void {
+    if (!this.yukiStorm) return;
+    const { source, gain, timer } = this.yukiStorm;
+    this.yukiStorm = null;
+    window.clearTimeout(timer);
+    try {
+      const ctx = this.context;
+      if (ctx) {
+        const now = ctx.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.02, fadeSec));
+        source.stop(now + fadeSec + 0.05);
+      } else {
+        source.stop();
+      }
+    } catch {
+      // Already stopped.
     }
   }
 

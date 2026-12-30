@@ -1,4 +1,4 @@
-import { AudioManager } from '../audio';
+import { AudioManager, YUKI_CAST_VOICE } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
@@ -110,6 +110,7 @@ export class GameRuntime {
   private resultSent = false;
   private stageClearedHudSent = false;
   private disposed = false;
+  private yukiShadowArtReadyPlayed = false;
   /** Mobile/tablet Android profile (phone vs tablet, GPU tier, pixel budget).
    *  Desktop gets the desktop profile so its canvas size and governor cadence
    *  are byte-identical to before. */
@@ -169,6 +170,7 @@ export class GameRuntime {
 
   destroy(): void {
     this.disposed = true;
+    this.audio.stopYukiStorm();
     cancelAnimationFrame(this.animationFrame);
     window.removeEventListener('resize', this.onViewportChange);
     window.removeEventListener('orientationchange', this.onViewportChange);
@@ -382,7 +384,7 @@ export class GameRuntime {
       return;
     }
     if (action === 'slash') {
-      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char);
+      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char, this.state.player.combo);
       return;
     }
     if (action === 'heavy') {
@@ -406,6 +408,8 @@ export class GameRuntime {
       // simply do not cast.
       if (startSkill(this.state, skill)) {
         this.audio.playSkill(skill);
+        const castVoice = YUKI_CAST_VOICE[skill];
+        if (castVoice && this.state.char === 'yuki') this.audio.playVoice(castVoice);
       }
       return;
     }
@@ -753,6 +757,16 @@ export class GameRuntime {
   };
 
   private tick(timestamp: number): void {
+    // Yuki only: crystal chime the moment Shadow Art fills (once per charge).
+    if (this.state.char === 'yuki' && !this.state.paused) {
+      const shadowFull = this.state.player.energy >= 100;
+      if (shadowFull && !this.yukiShadowArtReadyPlayed) {
+        this.yukiShadowArtReadyPlayed = true;
+        this.audio.playShadowArtReady();
+      } else if (!shadowFull) {
+        this.yukiShadowArtReadyPlayed = false;
+      }
+    }
     if (this.state.paused) {
       // Strictly freeze simulation, audio, particles, shake & redraws while paused.
       // Only repaint once on entering pause or when the canvas viewport resizes.

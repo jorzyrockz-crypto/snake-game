@@ -273,8 +273,12 @@ export function StageLoadingScreen({
     if (enteredRef.current) return;
     enteredRef.current = true;
     audio?.playStageEnter();
+    if (char === 'yuki') {
+      audio?.preloadYukiVoice();
+      audio?.playVoice('battleStart');
+    }
     onEnter();
-  }, [audio, onEnter]);
+  }, [audio, char, onEnter]);
 
   // Real readiness: decode this stage's backdrop/boss/pool art. Each file
   // queues its name on settle; the pacing effect below reveals them one at

@@ -465,3 +465,19 @@ played hero + mode (`save.char` / `save.mode`, already the menu defaults).
 already visible instead of the hunter dossier; MainMenu consumes and
 clears the intent on mount, so returning from battle later still lands on
 the dossier as before.
+
+**Yuki skill sounds + voice lines (first hero pass).** Her combat audio was
+rebuilt around a single tunable spec block (`YUKI_SFX` in `audio.ts` — edit
+values there to retune; other heroes keep their existing recipes). Katana
+Slash now climbs in pitch per combo step (`playBasic` takes the combo step
+from the runtime); Frost Crescent gained a travel shimmer + chill crackle
+ticks; Glacial Spire fires five staggered eruptions synced to the spires;
+Blizzard Tempest runs a real sustained 3s storm bed (looped noise through a
+wandering bandpass, auto-stops with the skill, torn down on battle exit /
+mute); Glacial Nova has a charge riser into a sub-boom + ice-shatter
+cascade, and a crystal chime now marks Shadow Art reaching full. Voice:
+10 generated lines (`public/resources/voice/yuki/`, ~13–24KB each) —
+select (×2), battle start, each skill cast (×2 variants), and the Nova
+line synced to the boom — played through a dedicated channel with a 1.5s
+global cooldown, random variants, lazy preload on first use, and the
+master mute / SFX switch respected. Basic attacks stay unvoiced.
