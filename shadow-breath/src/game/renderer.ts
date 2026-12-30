@@ -93,6 +93,8 @@ import {
   SKILL_ATLASES,
   backdropForStage,
   groundY,
+  LANE_HOP_DURATION,
+  LANE_HOP_HEIGHT,
   stageFor,
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
@@ -1582,6 +1584,8 @@ export function pickHeroState(
     hurtT: number;
     jump: number;
     jumpVy: number;
+    /** Lane-swap hop progress 0..1 while gliding lanes (see drawPlayer). */
+    laneHop?: number;
     attacking: boolean;
     moving: boolean;
     over: boolean;
@@ -1609,6 +1613,12 @@ export function pickHeroState(
     const frame = player.jumpVy > 180 ? 0 : player.jumpVy > 40 ? 1 : player.jumpVy > -40 ? 2 : 3;
     return { slot: 'air', frame };
   }
+  // Lane-swap hop (progress 0..1): borrows the same jump row so moving
+  // up/down a lane reads as a little hop instead of an instant snap.
+  // Gameplay already switched lanes; only the sprite glides (laneY).
+  if (player.laneHop !== undefined && player.laneHop > 0 && player.laneHop < 1) {
+    return { slot: 'air', frame: Math.min(3, Math.floor(player.laneHop * 4)) };
+  }
   // Critical idle replaces the idle bob only while she is standing still; a
   // moving hero still runs on the base row.
   if (!player.moving && player.maxHp > 0 && player.hp / player.maxHp < 0.3) {
@@ -1628,7 +1638,12 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ? Math.min(1, Math.max(0, (player.knockTimer ?? 0) / PLAYER_KNOCKBACK.duration))
     : 0;
   const hover = state.char === 'lumi' ? (12 + Math.sin(state.elapsed * 3.2) * 3) * (1 - knockDip) : 0;
-  const y = groundY(player.lane) - player.jump - hover;
+  const laneY = player.laneY ?? player.lane;
+  const hopProgress = (player.laneHop ?? 0) > 0
+    ? Math.min(1, Math.max(0, 1 - (player.laneHop ?? 0) / LANE_HOP_DURATION))
+    : 0;
+  const hopArc = (player.laneHop ?? 0) > 0 ? Math.sin(hopProgress * Math.PI) * LANE_HOP_HEIGHT : 0;
+  const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
   // Crispness: the hero is the one sprite the player always looks at, and a
@@ -1649,7 +1664,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // radial gradients so they fade to fully transparent at their edges — an
     // ellipse-clipped gradient/solid fill leaves a hard "puddle" outline. The
     // shadow shrinks and fades as they jump, like the generic one below.
-    const ground = groundY(player.lane);
+    const ground = groundY(laneY);
     const shadowScale = Math.max(0.45, 1 - player.jump / 240);
     const radiusX = 64 * shadowScale;
     const radiusY = 12 * shadowScale;
@@ -1675,8 +1690,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.fill();
     ctx.restore();
   } else {
-    const ground = groundY(player.lane);
-    const shadowScale = Math.max(0.42, 1 - player.jump / 240);
+    const ground = groundY(laneY);
+    const shadowScale = Math.max(0.42, 1 - (player.jump + hopArc) / 240);
     const radiusX = Math.max(22, 54 * shadowScale);
     const radiusY = 11 * shadowScale;
     ctx.save();
@@ -1901,6 +1916,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
           hurtT: player.hurtT ?? 0,
           jump: player.jump,
           jumpVy: player.jumpVy,
+          laneHop: (player.laneHop ?? 0) > 0 ? hopProgress : undefined,
           attacking: Boolean(player.attack),
           moving: player.moving,
           over: state.over,
@@ -2026,7 +2042,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 
   // Theo's brace glow and Earth-Spirit Aegis read as jade stone-spirit armor.
   if (state.char === 'theo') {
-    const py = groundY(player.lane) - player.jump;
+    const py = groundY(laneY) - player.jump - hopArc;
     if (player.guardTimer > 0) {
       ctx.save();
       ctx.translate(player.x, py - 62);

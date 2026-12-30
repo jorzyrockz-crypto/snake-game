@@ -64,6 +64,20 @@ describe('hero state sheet selection', () => {
     expect(pickHeroState({ ...base, jump: 12 })).toBeNull();
   });
 
+  it('plays the jump row during a lane-swap hop, without outranking swings or flinches', () => {
+    // Hop progress drives the same push-off -> rise -> apex -> fall frames.
+    expect(pickHeroState({ ...base, laneHop: 0.1 })).toEqual({ slot: 'air', frame: 0 });
+    expect(pickHeroState({ ...base, laneHop: 0.4 })).toEqual({ slot: 'air', frame: 1 });
+    expect(pickHeroState({ ...base, laneHop: 0.6 })).toEqual({ slot: 'air', frame: 2 });
+    expect(pickHeroState({ ...base, laneHop: 0.95 })).toEqual({ slot: 'air', frame: 3 });
+    // Landed / not hopping: no pose (and the low-HP idle still applies at rest).
+    expect(pickHeroState({ ...base, laneHop: 1 })).toBeNull();
+    expect(pickHeroState({ ...base, laneHop: 0 })).toBeNull();
+    // Attack telegraphs and hurt flinches still outrank the hop.
+    expect(pickHeroState({ ...base, laneHop: 0.4, attacking: true })).toBeNull();
+    expect(pickHeroState({ ...base, laneHop: 0.4, hurtT: 0.4 })?.slot).toBe('knock');
+  });
+
   it('substitutes the critical idle below 30% health while standing still', () => {
     const low = { ...base, hp: 29 };
     const first = pickHeroState(low);

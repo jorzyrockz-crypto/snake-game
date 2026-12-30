@@ -740,6 +740,18 @@ dash) → highpass hiss tail + soft rising motion tone, ±5% pitch jitter,
 panned ±0.35 toward travel direction (runtime passes facing). Live in
 preview on PR #103 pending the user's listen — not merged until approved.
 
+**Lane-swap hop (candidate for user audition).** Moving up/down a lane
+previously snapped the sprite 52px instantly in idle/run pose, while the
+jump row only played on the dedicated Jump key (rarely pressed — in a
+side-scroller "up" reads as a hop). Lane changes now switch the gameplay
+lane instantly (hit detection unchanged) while a cosmetic `laneY` float
+glides from→lane over `LANE_HOP_DURATION` (0.22s, smoothstep) with a
+`LANE_HOP_HEIGHT` (24px) arc, and `pickHeroState` borrows the jump (air)
+row frames push-off→rise→apex→fall during the hop. Priorities kept:
+attack telegraphs, hurt flinch, Theo's brace and death still outrank it;
+the real Jump physics is untouched. Live in preview on PR #103 pending
+the user's verdict — tune duration/height in `config.ts` or revert.
+
 **Skill SFX loudness pass.** The user reported skill SFX still reading
 low, so a global `SKILL_SFX_GAIN` (1.6 originally, raised to 2.5 in the bombastic pass below) now multiplies every layer
 scheduled by `playSkill`/`playUltimate` (all heroes, including the

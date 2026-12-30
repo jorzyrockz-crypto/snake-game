@@ -114,6 +114,7 @@ import {
   isZekoSkill,
   goalFor,
   groundY,
+  LANE_HOP_DURATION,
   stageContentFor,
   stageFor,
   stageRewardScale,
@@ -337,6 +338,9 @@ export function createGameState(
       basicAttackCount: 0,
       inv: 0,
       laneCd: 0,
+      laneY: 1,
+      laneHopFrom: 1,
+      laneHop: 0,
     },
     pet: char === 'theo' ? {
       id: 'pebble',
@@ -7424,6 +7428,15 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
     }
   }
   player.laneCd = Math.max(0, player.laneCd - dt);
+  player.laneHop = Math.max(0, (player.laneHop ?? 0) - dt);
+  if (player.laneHop > 0) {
+    const hopProgress = Math.min(1, Math.max(0, 1 - player.laneHop / LANE_HOP_DURATION));
+    const hopEase = hopProgress * hopProgress * (3 - 2 * hopProgress);
+    const hopFrom = player.laneHopFrom ?? player.lane;
+    player.laneY = hopFrom + (player.lane - hopFrom) * hopEase;
+  } else {
+    player.laneY = player.lane;
+  }
   player.guardFlash = Math.max(0, (player.guardFlash ?? 0) - dt);
   if (state.char === 'zeko') {
     player.momentumTimer = Math.max(0, player.momentumTimer - dt);
@@ -7468,7 +7481,14 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
       player.x += direction.x * player.speed * movementMultiplier * dt;
     }
     if (direction.y && player.laneCd <= 0) {
-      player.lane = clamp(player.lane + Math.sign(direction.y), 0, 2);
+      const nextLane = clamp(player.lane + Math.sign(direction.y), 0, 2);
+      if (nextLane !== player.lane) {
+        // Cosmetic hop: gameplay lane switches now; the sprite glides/hops
+        // there over LANE_HOP_DURATION (laneY) playing the jump row.
+        player.laneHopFrom = player.laneY ?? player.lane;
+        player.laneHop = LANE_HOP_DURATION;
+        player.lane = nextLane;
+      }
       player.laneCd = 0.14;
     }
   }

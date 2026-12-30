@@ -453,6 +453,11 @@ export interface PlayerState {
   basicAttackCount: number;
   inv: number;
   laneCd: number;
+  /** Cosmetic lane-swap hop: visual lane float (glides laneHopFrom -> lane),
+   *  its start lane, and seconds left. `lane` itself switches instantly. */
+  laneY?: number;
+  laneHopFrom?: number;
+  laneHop?: number;
   /** Boss-hit shove: seconds left on the impulse and its horizontal velocity. */
   knockTimer?: number;
   knockVx?: number;
