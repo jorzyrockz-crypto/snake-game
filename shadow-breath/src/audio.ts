@@ -67,13 +67,13 @@ export const YUKI_SFX = {
     stormFilterFrom: 700, stormFilterTo: 1600, stormQ: 0.6, stormVol: 0.11,
   },
   nova: {
-    swellFrom: 280, swellTo: 2400, swellQ: 0.8, swellDur: 0.45, swellVol: 0.09, swellAttackSec: 0.32,
+    swellFrom: 240, swellTo: 1800, swellQ: 0.7, swellDur: 0.45, swellVol: 0.085, swellAttackSec: 0.3, // lowpass noise swell (no bandpass whistle)
     subFrom: 92, subTo: 34, subDur: 0.6, subVol: 0.14, subDelaySec: 0.45,
     thumpFrom: 950, thumpTo: 140, thumpDur: 0.55, thumpVol: 0.11, thumpDelaySec: 0.45, // lowpass noise
-    crackFrom: 5200, crackTo: 900, crackQ: 1.4, crackDur: 0.28, crackVol: 0.09, crackDelaySec: 0.47,
-    shatterNotes: [2093, 2637, 3136, 3729, 4435], shatterDur: 0.09, shatterVol: 0.03,
-    shatterStartSec: 0.5, shatterSpreadSec: 0.07,
-    sizzleFreq: 6500, sizzleDur: 0.3, sizzleVol: 0.03, sizzleDelaySec: 0.48, // highpass noise
+    crackFrom: 3800, crackTo: 700, crackQ: 0.9, crackDur: 0.18, crackVol: 0.08, crackDelaySec: 0.47,
+    shatterTicks: 5, shatterFreq: 4200, shatterDur: 0.04, shatterVol: 0.03, // noise ticks, not sine pings
+    shatterStartSec: 0.5, shatterSpreadSec: 0.09,
+    sizzleFreq: 6500, sizzleDur: 0.22, sizzleVol: 0.02, sizzleDelaySec: 0.48, // highpass noise
     voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
     reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
   },
@@ -581,17 +581,17 @@ export class AudioManager {
     const j = this.jitter(0.03);
     switch (characterId) {
       case 'yuki': {
-        // Glacial Nova v2: noise swell -> freeze beat -> sub drop + lowpass thump
-        // + crack snap + glass cluster + sizzle. The voice line lands on the boom.
+        // Glacial Nova v3: lowpass noise swell -> freeze beat -> sub drop + lowpass
+        // thump + soft crack + noise-tick glass burst. No tonal elements left to
+        // squeak. The voice line lands on the boom.
         const t = YUKI_SFX.nova;
-        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
+        this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'lowpass', t.swellAttackSec);
         this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
         this.noiseBurst(t.thumpDur, t.thumpFrom * j, 0.7, t.thumpVol, t.thumpDelaySec, t.thumpTo * j, false, 'lowpass');
         this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
-        t.shatterNotes.forEach((f) => {
-          const fj = f * j * (0.94 + Math.random() * 0.12);
-          this.tone(fj, t.shatterDur, 'sine', t.shatterVol, fj * 0.8, t.shatterStartSec + Math.random() * t.shatterSpreadSec);
-        });
+        for (let i = 0; i < t.shatterTicks; i += 1) {
+          this.noiseBurst(t.shatterDur, t.shatterFreq * j * (0.75 + Math.random() * 0.6), 2.6, t.shatterVol, t.shatterStartSec + Math.random() * t.shatterSpreadSec);
+        }
         this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass');
         if (includeVoice) this.playVoice('glacialNova', t.voiceDelaySec);
         break;

@@ -543,3 +543,8 @@ highpass sizzle; the Shadow Art chime is shorter with a noise tick on each
 note. `noiseBurst` gained optional `filterType`/`attackSec` params
 (defaults preserve existing callers). All knobs remain in `YUKI_SFX`;
 non-Yuki SFX untouched.
+
+Nova v3 tweak: on device the v2 swell/glass pings still squeaked
+("squick") — the swell is now lowpass noise (no bandpass whistle) and the
+glass cluster is pure noise ticks (no sine pings); crack shortened/
+softened, sizzle quieter. Nova is now sub + filtered noise only.
