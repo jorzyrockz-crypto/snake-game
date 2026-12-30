@@ -205,15 +205,69 @@ export const ZEKO_SFX = {
   },
 };
 
+/**
+ * ── LUMI SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered celestial-light recipes per the Lumi sound-design sheet
+ * (start → peak → tail, seconds; volumes pre-master). Her ult unfolds
+ * over ~1.33s on screen, so the sheet's build-up / hush / eruption shape
+ * survives intact: hush gap at ~0.6s, eruption + voice line at ~0.65s.
+ */
+export const LUMI_SFX = {
+  spiritArrow: { // basic attack: bowstring twang + whistling zip + sparkle head
+    twangFrom: 420, twangTo: 215, twangDur: 0.09, twangVol: 0.03,
+    zipFrom: 2600, zipTo: 5200, zipQ: 2.2, zipDur: 0.12, zipVol: 0.022, zipDelaySec: 0.015, zipAttackSec: 0.02,
+    sparkFrom: 1568, sparkTo: 2093, sparkDur: 0.1, sparkVol: 0.012, sparkDelaySec: 0.03,
+  },
+  bloomBarrage: { // Skill 1 — Spirit Bloom Barrage (~0.9s): harp draw → arrow zips → bloom detonation
+    drawNotes: [659, 784, 988, 1318], drawDur: 0.18, drawVol: 0.016, drawStepSec: 0.04,
+    zipTicks: 3, zipFrom: 2400, zipTo: 4600, zipQ: 2.0, zipDur: 0.16, zipVol: 0.05, zipStartSec: 0.1, zipStepSec: 0.11, zipPans: [-0.3, 0, 0.3],
+    trailFreq: 5200, trailDur: 0.3, trailVol: 0.018, trailDelaySec: 0.15, trailAttackSec: 0.08, // highpass sparkle trail
+    bloomNotes: [1046, 1318, 1568, 2093], bloomDur: 0.3, bloomVol: 0.016, bloomDelaySec: 0.38, bloomStepSec: 0.03,
+    bloomThumpFrom: 180, bloomThumpTo: 70, bloomThumpDur: 0.25, bloomThumpVol: 0.04, bloomThumpDelaySec: 0.38,
+    bloomNoiseFrom: 500, bloomNoiseTo: 180, bloomNoiseDur: 0.25, bloomNoiseVol: 0.04, bloomNoiseDelaySec: 0.38, // lowpass
+  },
+  lattice: { // Skill 2 — Spirit Lattice (~1.3s): thread-weave gliss → shimmer ticks → bind chime → shatter sparkles
+    weaveNotes: [523, 659, 784, 988, 1175, 1568], weaveDur: 0.25, weaveVol: 0.018, weaveStepSec: 0.05,
+    shimmerTicks: 6, shimmerFreq: 4600, shimmerDur: 0.05, shimmerVol: 0.016, shimmerStartSec: 0.1, shimmerStepSec: 0.09, shimmerPans: [-0.4, 0.4, -0.3, 0.3, -0.2, 0.2],
+    bindNotes: [1175, 1568], bindDur: 0.3, bindVol: 0.02, bindDelaySec: 0.45,
+    shatterTicks: 4, shatterFreq: 5400, shatterDur: 0.06, shatterVol: 0.02, shatterStartSec: 0.75, shatterStepSec: 0.06,
+    shatterNotes: [1760, 2093], shatterNoteDur: 0.25, shatterNoteVol: 0.014, shatterNoteDelaySec: 0.75,
+    tailFrom: 1800, tailTo: 900, tailQ: 0.9, tailDur: 0.5, tailVol: 0.016, tailDelaySec: 0.8, tailAttackSec: 0.15,
+  },
+  faerieWard: { // Skill 3 — Faerie Ward (~1.8s): choir-pad swell + bell → harmonic bloom → flutter chimes → aura tail
+    padFrom: 400, padTo: 900, padDur: 0.7, padVol: 0.05, padAttackSec: 0.3, // lowpass pad swell
+    bellFrom: 1175, bellTo: 1760, bellDur: 0.8, bellVol: 0.02, bellDelaySec: 0.05,
+    bell2From: 1760, bell2Dur: 0.6, bell2Vol: 0.012, bell2DelaySec: 0.12,
+    chordNotes: [523, 659, 784], chordDur: 1.1, chordVol: 0.02, chordDelaySec: 0.25, chordStepSec: 0.04,
+    flutterTicks: 3, flutterNotes: [2093, 2349, 2637], flutterDur: 0.18, flutterVol: 0.01, flutterStartSec: 0.5, flutterStepSec: 0.18,
+    warmFrom: 196, warmTo: 147, warmDur: 1.2, warmVol: 0.02, warmDelaySec: 0.2,
+    auraFreq: 5000, auraDur: 0.9, auraVol: 0.012, auraDelaySec: 0.9, auraAttackSec: 0.3, // highpass aura tail
+  },
+  soulWeaver: { // Ult — Celestial Soul Weaver (~2.9s): rise → hush ~0.6s → eruption 0.65s → stardust wash
+    riseFrom: 600, riseTo: 2200, riseQ: 0.9, riseDur: 0.55, riseVol: 0.06, riseAttackSec: 0.2,
+    haloNotes: [392, 587, 784], haloDur: 0.5, haloVol: 0.016, haloStepSec: 0.08, haloRise: 1.5,
+    roarFrom: 1200, roarTo: 3000, roarQ: 0.8, roarDur: 1.0, roarVol: 0.1, roarDelaySec: 0.65, roarAttackSec: 0.03,
+    lanceTicks: 5, lanceFrom: 3000, lanceTo: 5200, lanceQ: 2.0, lanceDur: 0.12, lanceVol: 0.04, lanceStartSec: 0.7, lanceStepSec: 0.12, lancePans: [-0.5, -0.25, 0, 0.25, 0.5],
+    chimeNotes: [1046, 1318, 1568, 2093], chimeDur: 0.9, chimeVol: 0.02, chimeDelaySec: 0.65, chimeStepSec: 0.05,
+    overtoneNotes: [523, 659, 784], overtoneDur: 1.2, overtoneVol: 0.016, overtoneDelaySec: 0.7,
+    boomSubFrom: 110, boomSubTo: 32, boomSubDur: 0.8, boomSubVol: 0.12, boomSubDelaySec: 0.78,
+    boomNoiseFrom: 900, boomNoiseTo: 120, boomNoiseDur: 0.7, boomNoiseVol: 0.1, boomNoiseDelaySec: 0.78, // lowpass sunburst thump
+    washFreq: 4500, washDur: 1.2, washVol: 0.03, washDelaySec: 1.7, washAttackSec: 0.4, // highpass stardust wash
+    sparkleTicks: 5, sparkleFreq: 5600, sparkleDur: 0.06, sparkleVol: 0.018, sparkleStartSec: 1.8, sparkleStepSec: 0.2,
+    voiceDelaySec: 0.62, // the ult line lands on the eruption
+  },
+};
+
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
   | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
   | 'blazingLunge' | 'flameWheel' | 'dragonsBreath' | 'solarInferno'
   | 'voltDash' | 'stormbellSpin' | 'cracklingBarrage' | 'tempestFangOverdrive'
+  | 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard' | 'celestialSoulWeaver'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -254,6 +308,14 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  lumi: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    spiritBloomBarrage: ['spirit-bloom-barrage-1.mp3', 'spirit-bloom-barrage-2.mp3'],
+    spiritLattice: ['spirit-lattice-1.mp3', 'spirit-lattice-2.mp3'],
+    faerieWard: ['faerie-ward-1.mp3', 'faerie-ward-2.mp3'],
+    celestialSoulWeaver: ['celestial-soul-weaver-1.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -275,6 +337,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     voltDash: 'voltDash',
     stormbellSpin: 'stormbellSpin',
     cracklingBarrage: 'cracklingBarrage',
+  },
+  lumi: {
+    spiritBloomBarrage: 'spiritBloomBarrage',
+    spiritLattice: 'spiritLattice',
+    faerieWard: 'faerieWard',
   },
 };
 
@@ -583,12 +650,14 @@ export class AudioManager {
         this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j);
         break;
       }
-      case 'lumi':
-        // Bowstring twang + whistling feathered spirit arrow
-        this.tone(420 * j, 0.1, 'triangle', 0.028, 220 * j);
-        this.noiseBurst(0.11, 3200 * j, 2.4, 0.016, 0.015, 5200 * j);
-        this.tone(1046 * j, 0.12, 'sine', 0.016, 1396 * j, 0.02);
+      case 'lumi': {
+        // Bowstring twang + whistling spirit arrow + sparkle head.
+        const t = LUMI_SFX.spiritArrow;
+        this.tone(t.twangFrom * j, t.twangDur, 'triangle', t.twangVol, t.twangTo * j);
+        this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipDelaySec, t.zipTo * j, false, 'bandpass', t.zipAttackSec);
+        this.tone(t.sparkFrom * j, t.sparkDur, 'sine', t.sparkVol, t.sparkTo * j, t.sparkDelaySec);
         break;
+      }
       case 'theo':
         // Heavy martial palm punch thud
         this.tone(175 * j, 0.1, 'triangle', 0.044, 62 * j);
@@ -744,26 +813,63 @@ export class AudioManager {
       }
 
       // ── Lumi (Spirit Weaver) ──
-      case 'spiritBloomBarrage':
-        // Luminous harp / petal chime cascade
-        [659, 784, 988, 1318].forEach((f, idx) => {
-          this.tone(f * j, 0.28, 'triangle', 0.026, f * 1.03 * j, idx * 0.055);
-          this.noiseBurst(0.07, 3600 * j, 3.0, 0.012, idx * 0.055, 5400 * j);
+      case 'spiritBloomBarrage': {
+        // Harp draw gliss -> arrow zips (panning) -> bloom detonation chimes + soft thump.
+        const t = LUMI_SFX.bloomBarrage;
+        t.drawNotes.forEach((f, idx) => {
+          this.tone(f * j, t.drawDur, 'triangle', t.drawVol, f * 1.03 * j, idx * t.drawStepSec);
         });
-        break;
-      case 'spiritLattice':
-        // Geometric crystalline shield chord
-        this.tone(523 * j, 0.38, 'sine', 0.028, 523 * j);
-        this.tone(784 * j, 0.36, 'triangle', 0.024, 784 * j, 0.02);
-        this.tone(1175 * j, 0.34, 'sine', 0.02, 1318 * j, 0.05);
-        this.noiseBurst(0.22, 4800 * j, 3.2, 0.016, 0, 2800 * j);
-        break;
-      case 'faerieWard':
-        // Gentle ascending celestial healing shimmer
-        [587, 880, 1175, 1760].forEach((f, idx) => {
-          this.tone(f * j, 0.32, 'sine', 0.022, f * 1.05 * j, idx * 0.07);
+        for (let i = 0; i < t.zipTicks; i += 1) {
+          const pan = t.zipPans[i % t.zipPans.length];
+          this.noiseBurst(t.zipDur, t.zipFrom * j, t.zipQ, t.zipVol, t.zipStartSec + i * t.zipStepSec, t.zipTo * j, false, 'bandpass', 0.02, pan);
+        }
+        this.noiseBurst(t.trailDur, t.trailFreq * j, 0.8, t.trailVol, t.trailDelaySec, undefined, false, 'highpass', t.trailAttackSec);
+        t.bloomNotes.forEach((f, idx) => {
+          this.tone(f * j, t.bloomDur, 'sine', t.bloomVol, f * 1.01 * j, t.bloomDelaySec + idx * t.bloomStepSec);
         });
+        this.tone(t.bloomThumpFrom * j, t.bloomThumpDur, 'triangle', t.bloomThumpVol, t.bloomThumpTo * j, t.bloomThumpDelaySec);
+        this.noiseBurst(t.bloomNoiseDur, t.bloomNoiseFrom * j, 0.7, t.bloomNoiseVol, t.bloomNoiseDelaySec, t.bloomNoiseTo * j, false, 'lowpass');
         break;
+      }
+      case 'spiritLattice': {
+        // Thread-weave glissando -> shimmering snare ticks -> bind chime -> shatter sparkles -> airy tail.
+        const t = LUMI_SFX.lattice;
+        t.weaveNotes.forEach((f, idx) => {
+          this.tone(f * j, t.weaveDur, 'triangle', t.weaveVol, f * 1.02 * j, idx * t.weaveStepSec);
+        });
+        for (let i = 0; i < t.shimmerTicks; i += 1) {
+          const pan = t.shimmerPans[i % t.shimmerPans.length];
+          this.noiseBurst(t.shimmerDur, t.shimmerFreq * j * (0.9 + Math.random() * 0.2), 2.8, t.shimmerVol, t.shimmerStartSec + i * t.shimmerStepSec, undefined, false, 'highpass', 0, pan);
+        }
+        t.bindNotes.forEach((f) => {
+          this.tone(f * j, t.bindDur, 'sine', t.bindVol, f * 0.99 * j, t.bindDelaySec);
+        });
+        for (let i = 0; i < t.shatterTicks; i += 1) {
+          this.noiseBurst(t.shatterDur, t.shatterFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.shatterVol, t.shatterStartSec + i * t.shatterStepSec, undefined, false, 'highpass');
+        }
+        t.shatterNotes.forEach((f, idx) => {
+          this.tone(f * j, t.shatterNoteDur, 'sine', t.shatterNoteVol, f * 1.01 * j, t.shatterNoteDelaySec + idx * 0.04);
+        });
+        this.noiseBurst(t.tailDur, t.tailFrom * j, t.tailQ, t.tailVol, t.tailDelaySec, t.tailTo * j, false, 'bandpass', t.tailAttackSec);
+        break;
+      }
+      case 'faerieWard': {
+        // Choir-pad swell + bell ignition -> warm harmonic bloom -> flutter chimes -> aura tail. No harsh transients.
+        const t = LUMI_SFX.faerieWard;
+        this.noiseBurst(t.padDur, t.padFrom * j, 0.7, t.padVol, 0, t.padTo * j, false, 'lowpass', t.padAttackSec);
+        this.tone(t.bellFrom * j, t.bellDur, 'sine', t.bellVol, t.bellTo * j, t.bellDelaySec);
+        this.tone(t.bell2From * j, t.bell2Dur, 'sine', t.bell2Vol, t.bell2From * 1.01 * j, t.bell2DelaySec);
+        t.chordNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chordDur, 'sine', t.chordVol, f * 1.005 * j, t.chordDelaySec + idx * t.chordStepSec);
+        });
+        this.tone(t.warmFrom * j, t.warmDur, 'triangle', t.warmVol, t.warmTo * j, t.warmDelaySec);
+        for (let i = 0; i < t.flutterTicks; i += 1) {
+          const f = t.flutterNotes[i % t.flutterNotes.length];
+          this.tone(f * j, t.flutterDur, 'sine', t.flutterVol, f * 1.02 * j, t.flutterStartSec + i * t.flutterStepSec);
+        }
+        this.noiseBurst(t.auraDur, t.auraFreq * j, 0.8, t.auraVol, t.auraDelaySec, undefined, false, 'highpass', t.auraAttackSec);
+        break;
+      }
 
       // ── Theo (Spirit Fist) ──
       case 'spiritFistBarrage':
@@ -879,13 +985,35 @@ export class AudioManager {
         if (includeVoice) this.playVoice('tempestFangOverdrive', t.voiceDelaySec, 'zeko');
         break;
       }
-      case 'lumi':
-        // Celestial Soul Weaver: angelic spirit harp glissando + radiant chord
-        [523, 659, 784, 988, 1175, 1568, 2093].forEach((f, idx) => {
-          this.tone(f * j, 0.48, 'triangle', 0.026, f * 1.02 * j, idx * 0.055);
+      case 'lumi': {
+        // Celestial Soul Weaver: choir rise -> hush at ~0.6s -> radiant eruption at
+        // 0.65s (lance rain + cathedral chimes over the sunburst) -> stardust wash.
+        const t = LUMI_SFX.soulWeaver;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, t.riseQ, t.riseVol, 0, t.riseTo * j, false, 'bandpass', t.riseAttackSec);
+        t.haloNotes.forEach((f, idx) => {
+          this.tone(f * j, t.haloDur, 'sine', t.haloVol, f * t.haloRise * j, idx * t.haloStepSec);
         });
-        this.noiseBurst(0.55, 4200 * j, 2.2, 0.022, 0.08, 6200 * j);
+        // (deliberate hush: nothing scheduled ~0.58-0.63s)
+        this.noiseBurst(t.roarDur, t.roarFrom * j, t.roarQ, t.roarVol, t.roarDelaySec, t.roarTo * j, false, 'bandpass', t.roarAttackSec);
+        for (let i = 0; i < t.lanceTicks; i += 1) {
+          const pan = t.lancePans[i % t.lancePans.length];
+          this.noiseBurst(t.lanceDur, t.lanceFrom * j, t.lanceQ, t.lanceVol, t.lanceStartSec + i * t.lanceStepSec, t.lanceTo * j, false, 'bandpass', 0.01, pan);
+        }
+        t.chimeNotes.forEach((f, idx) => {
+          this.tone(f * j, t.chimeDur, 'sine', t.chimeVol, f * 1.005 * j, t.chimeDelaySec + idx * t.chimeStepSec);
+        });
+        t.overtoneNotes.forEach((f, idx) => {
+          this.tone(f * j, t.overtoneDur, 'triangle', t.overtoneVol, f * 1.01 * j, t.overtoneDelaySec + idx * 0.03);
+        });
+        this.tone(t.boomSubFrom * j, t.boomSubDur, 'sine', t.boomSubVol, t.boomSubTo * j, t.boomSubDelaySec);
+        this.noiseBurst(t.boomNoiseDur, t.boomNoiseFrom * j, 0.7, t.boomNoiseVol, t.boomNoiseDelaySec, t.boomNoiseTo * j, false, 'lowpass');
+        this.noiseBurst(t.washDur, t.washFreq * j, 0.8, t.washVol, t.washDelaySec, undefined, false, 'highpass', t.washAttackSec);
+        for (let i = 0; i < t.sparkleTicks; i += 1) {
+          this.noiseBurst(t.sparkleDur, t.sparkleFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.sparkleVol, t.sparkleStartSec + i * t.sparkleStepSec, undefined, false, 'highpass');
+        }
+        if (includeVoice) this.playVoice('celestialSoulWeaver', t.voiceDelaySec, 'lumi');
         break;
+      }
       case 'theo':
         // Golem Awakening: titanic earth rumble + monolith chord
         this.tone(78 * j, 0.65, 'triangle', 0.08, 30 * j);
@@ -963,7 +1091,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Ultimate lines only (Glacial Nova / Solar Inferno): route through a light
+    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver): route through a light
     // hall reverb (wet mix per spec) so the ult name rings over the impact;
     // gains replace el.volume there.
     const playWithReverb = (): boolean => {
@@ -996,7 +1124,7 @@ export class AudioManager {
       }
     };
     const play = () => {
-      if ((line === 'glacialNova' || line === 'solarInferno') && playWithReverb()) return;
+      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver') && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);

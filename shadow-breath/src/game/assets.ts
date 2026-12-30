@@ -119,6 +119,16 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/zeko/victory-2.mp3': 'zeko1',
   'voice/zeko/volt-dash-1.mp3': 'zeko1',
   'voice/zeko/volt-dash-2.mp3': 'zeko1',
+  'voice/lumi/battle-start-1.mp3': 'lumi1',
+  'voice/lumi/celestial-soul-weaver-1.mp3': 'lumi1',
+  'voice/lumi/faerie-ward-1.mp3': 'lumi1',
+  'voice/lumi/faerie-ward-2.mp3': 'lumi1',
+  'voice/lumi/select-1.mp3': 'lumi1',
+  'voice/lumi/select-2.mp3': 'lumi1',
+  'voice/lumi/spirit-bloom-barrage-1.mp3': 'lumi1',
+  'voice/lumi/spirit-bloom-barrage-2.mp3': 'lumi1',
+  'voice/lumi/spirit-lattice-1.mp3': 'lumi1',
+  'voice/lumi/spirit-lattice-2.mp3': 'lumi1',
 };
 
 export function assetUrl(file: string): string {

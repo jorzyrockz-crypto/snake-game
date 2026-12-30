@@ -437,7 +437,7 @@ export function MainMenu({
 
   const handleSelectHunter = (id: CharacterId) => {
     onSelectChar(id);
-    if (id === 'yuki' || id === 'ren' || id === 'zeko') audio.playVoice('select', 0, id);
+    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi') audio.playVoice('select', 0, id);
     // Pressing any hero portrait reveals the hero dossier again
     setSelectingStage(false);
   };
@@ -518,11 +518,11 @@ export function MainMenu({
     setUpdateCardIndex(0);
   }, [selectedChar.id]);
 
-  // Ren/Zeko idle bark: linger on their select screen and they start
+  // Ren/Zeko/Lumi idle bark: linger on their select screen and they start
   // grumbling (first at 12s, then every 45s; reset whenever the hero changes).
   useEffect(() => {
     const id = selectedChar.id;
-    if (id !== 'ren' && id !== 'zeko') return;
+    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi') return;
     const first = window.setTimeout(() => audio.playVoice('idle', 0, id), 12000);
     const repeat = window.setInterval(() => audio.playVoice('idle', 0, id), 45000);
     return () => {

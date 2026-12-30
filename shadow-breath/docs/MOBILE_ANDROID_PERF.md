@@ -637,3 +637,19 @@ hero-select cast previews) inside `tone()`/`noiseBurst()`. Basic
 attacks, UI clicks and voice lines are unaffected. Per-recipe volumes
 in `YUKI_SFX`/`REN_SFX`/`ZEKO_SFX` remain the fine-tuning surface;
 the constant is the single global level knob.
+
+**Lumi SFX v1 (layered spec).** The user's Lumi sheet was implemented
+as `LUMI_SFX` in `audio.ts` with names mapped to the game's skills
+(Starlight Arrow→Spirit Bloom Barrage, Spirit Volley→Spirit Lattice,
+Radiant Sanctuary→Faerie Ward, Celestial Luminescence→Celestial Soul
+Weaver): harp draw → panning arrow zips → bloom chime detonation
+(~0.9s); thread-weave glissando → snare shimmer → bind chime → shatter
+sparkles (~1.3s); choir-pad swell + bell → warm harmonic bloom →
+flutter chimes → aura tail with no harsh transients (~1.8s); ult
+choir rise → 0.6s hush → radiant eruption (roar, panning lance zips,
+cathedral chimes, sunburst sub at 0.78s) → stardust wash (~2.9s). Her
+ult visual unfolds over 1.33s, so the sheet's build-up shape survives
+unlike the instant-burst ults; the voice line lands on the eruption at
+0.62s and routes through the shared light ult reverb. The voice system
+gained `lumi` as a fourth hero (core voice batch recorded with the selected youthful British
+`voice-13` (10 files wired; reactive/idle pending)).
