@@ -445,3 +445,12 @@ below it → button row, with the row sitting above the bottom tagline
 ("SIX HUNTERS. ONE FRONTIER."). Removing the seal/eyebrow also frees ~45px
 in short landscape, so the taller title/description caps keep breathing
 room.
+
+**Taller results hero (landscape phones).** The results MVP portrait was a
+280×280 canvas displayed at 92px (64px on the shortest phones), so the
+figure inside it read tiny next to the rank seal — unlike hero selection,
+which draws on a 512×512 canvas at up to ~470px tall. The results portrait
+now uses the same 512 buffer and the stage grows to 180px (≤440px: 156px;
+≤380px: 124px) with a wider hunter column (208px / 192px), so the hero
+stands at selection-like presence while the stats column keeps the full
+remaining width. Rank seal scaled up slightly to match (44px).

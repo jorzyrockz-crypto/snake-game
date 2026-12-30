@@ -1183,7 +1183,7 @@
   .vres-unlock-line { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
   .vres-body,
   .vres-body.no-rewards {
-    grid-template-columns: 176px minmax(0, 1fr);
+    grid-template-columns: 208px minmax(0, 1fr);
     max-width: none;
     margin: 0;
     width: 100%;
@@ -1199,9 +1199,9 @@
     border-bottom: none;
     border-right: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .vres-portrait-stage { width: 92px; height: 92px; }
-  .vres-rank-seal { width: 38px; height: 38px; }
-  .vres-rank-letter { font-size: 18px; }
+  .vres-portrait-stage { width: 180px; height: 180px; }
+  .vres-rank-seal { width: 44px; height: 44px; }
+  .vres-rank-letter { font-size: 21px; }
   .vres-rank-caption { display: none; }
   .vres-mvp-name { font-size: 18px; margin-top: 6px; }
   .vres-mvp-class { font-size: 9.5px; margin-top: 1px; }
@@ -1277,9 +1277,9 @@
 @media (orientation: landscape) and (max-height: 440px) {
   .vres-emblem { width: 64px; }
   .vres-title { font-size: clamp(21px, 5.4vh, 28px); }
-  .vres-portrait-stage { width: 80px; height: 80px; }
+  .vres-portrait-stage { width: 156px; height: 156px; }
   .vres-body,
-  .vres-body.no-rewards { grid-template-columns: 168px minmax(0, 1fr); }
+  .vres-body.no-rewards { grid-template-columns: 192px minmax(0, 1fr); }
   .vres-chart-strip { grid-template-columns: 64px minmax(0, 1fr); }
   .vres-gauge-wrap { width: 56px; height: 56px; }
   .vres-gauge-num { font-size: 15px; }
@@ -1291,7 +1291,7 @@
   .vres-emblem { width: 64px; }
   .vres-title { font-size: clamp(19px, 5vh, 24px); }
   .vres-rank-note { display: none; }
-  .vres-portrait-stage { width: 64px; height: 64px; }
+  .vres-portrait-stage { width: 124px; height: 124px; }
   .vres-mvp-name { font-size: 15px; }
   .vres-stat-row { padding: 2px 0; }
   .vres-reward-row { padding: 3px 0; }
