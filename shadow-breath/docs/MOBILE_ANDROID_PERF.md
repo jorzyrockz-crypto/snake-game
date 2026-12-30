@@ -349,3 +349,17 @@ the baked-title zone (`.92` at the very bottom) behind the links, topline/
 bottomline text gains a soft shadow, and the short-landscape action column
 narrows slightly (44vw) to clear the centre figures. Coarse-pointer
 bottomline buttons get 44px tap targets.
+
+**Results / stage-intro / layout-editor compacting (device screenshots).**
+At 736×337 the victory screen's no-scroll landscape tier still overflowed
+internally: the NEW RECORD badge wrapped onto the next stat row, subtexts
+wrapped into neighbours, reward name/tag/amount squeezed, and the app gear
+button sat on the Spoils header. Values/badges now stay on one line
+(`flex: 0 0 auto`, `white-space: nowrap`), labels/subtexts/reward names
+truncate gracefully, section heads clear the gear, stat hairline tracks
+hide at ≤380px tall to reclaim row space, and the scroll column top-aligns
+so tall content scrolls instead of clipping. The stage-intro bottom stack
+(cancel + status) overflowed at 376px — figures shrink slightly, the pill
+slims, and the column scrolls internally. The touch-layout editor bar cap
+rose 560px → 720px in short landscape so its controls pack into two rows
+(~100px) instead of wrapping three rows over the playfield (~185px).
