@@ -2205,7 +2205,7 @@ export class AudioManager {
         this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
         break;
       }
-      // ── Jorux (Astral Noble) ──
+      // ── Jorux (The Crimson Dragon Fist) ──
       case 'sigilSpread': {
         this.noiseBurst(0.16, 2600 * j, 1.9, 0.085, 0, 900 * j, false, 'bandpass', 0.01);
         for (let i = 0; i < 4; i += 1) {

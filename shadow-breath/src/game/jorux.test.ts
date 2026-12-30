@@ -9,12 +9,12 @@ function step(state: ReturnType<typeof createGameState>, seconds: number, dt = 1
   }
 }
 
-describe('Jorux (Astral Noble)', () => {
+describe('Jorux (The Crimson Dragon Fist)', () => {
   it('registers metadata, stats, palette, and 3 skills + ultimate', () => {
     const j = CHARACTERS.jorux;
     expect(j.id).toBe('jorux');
     expect(j.name).toBe('Jorux');
-    expect(j.className).toBe('Astral Noble');
+    expect(j.className).toBe('The Crimson Dragon Fist');
     expect(j.age).toBe(32);
     expect(j.hp).toBe(96);
     expect(j.speed).toBe(228);
