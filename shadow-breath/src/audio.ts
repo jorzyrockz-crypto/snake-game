@@ -80,6 +80,10 @@ export const YUKI_SFX = {
     voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
     reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
   },
+  renUlt: {
+    voiceDelaySec: 0.12, // Solar Inferno line lands just after the detonation transient
+    reverbWet: 0.12, // slight warm hall on the ult line (guide: 10–15%)
+  },
   shadowArtReady: {
     notes: [1568, 2093], noteDur: 0.13, noteVol: 0.04, noteGapSec: 0.07,
     tickFreq: 6200, tickQ: 3.0, tickDur: 0.035, tickVol: 0.015,
@@ -97,27 +101,58 @@ export const YUKI_SFX = {
 };
 
 /** Voice line buckets for Yuki (files live in public/resources/voice/yuki/). */
-export type VoiceLineId = 'select' | 'battleStart' | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova' | 'hurt' | 'death' | 'lowHp' | 'victory';
+export type VoiceLineId =
+  | 'select' | 'battleStart' | 'idle'
+  | 'frostCrescent' | 'glacialSpire' | 'blizzardTempest' | 'glacialNova'
+  | 'blazingLunge' | 'flameWheel' | 'dragonsBreath' | 'solarInferno'
+  | 'hurt' | 'death' | 'lowHp' | 'victory';
 
-export const YUKI_VOICE_FILES: Record<VoiceLineId, string[]> = {
-  select: ['select-1.mp3', 'select-2.mp3'],
-  battleStart: ['battle-start-1.mp3'],
-  frostCrescent: ['crescent-1.mp3', 'crescent-2.mp3'],
-  glacialSpire: ['spire-1.mp3', 'spire-2.mp3'],
-  blizzardTempest: ['tempest-1.mp3', 'tempest-2.mp3'],
-  glacialNova: ['nova-1.mp3'],
-  hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
-  death: ['death-1.mp3', 'death-2.mp3'],
-  lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
-  victory: ['victory-1.mp3', 'victory-2.mp3'],
+/** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
+export type VoiceHeroId = 'yuki' | 'ren';
+
+export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
+  yuki: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    frostCrescent: ['crescent-1.mp3', 'crescent-2.mp3'],
+    glacialSpire: ['spire-1.mp3', 'spire-2.mp3'],
+    blizzardTempest: ['tempest-1.mp3', 'tempest-2.mp3'],
+    glacialNova: ['nova-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+  },
+  ren: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    blazingLunge: ['blazing-lunge-1.mp3', 'blazing-lunge-2.mp3'],
+    flameWheel: ['flame-wheel-1.mp3', 'flame-wheel-2.mp3'],
+    dragonsBreath: ['dragons-breath-1.mp3', 'dragons-breath-2.mp3'],
+    solarInferno: ['solar-inferno-1.mp3'],
+    // idle/hurt/lowHp/victory/death: reactive batch pending (see docs/REN_VOICE_LINES.md)
+  },
 };
 
-/** Skill cast → voice line (Yuki-only for now; roll out per hero). */
-export const YUKI_CAST_VOICE: Partial<Record<SkillId, VoiceLineId>> = {
-  frostCrescent: 'frostCrescent',
-  glacialSpire: 'glacialSpire',
-  blizzardTempest: 'blizzardTempest',
+/** Back-compat alias for Yuki's set. */
+export const YUKI_VOICE_FILES = HERO_VOICE_FILES.yuki;
+
+/** Skill cast → voice line, per hero (heroes without a set stay silent). */
+export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId, VoiceLineId>>>> = {
+  yuki: {
+    frostCrescent: 'frostCrescent',
+    glacialSpire: 'glacialSpire',
+    blizzardTempest: 'blizzardTempest',
+  },
+  ren: {
+    blazingLunge: 'blazingLunge',
+    flameWheel: 'flameWheel',
+    dragonsBreath: 'dragonsBreath',
+  },
 };
+
+/** Back-compat alias. */
+export const YUKI_CAST_VOICE = HERO_CAST_VOICE.yuki ?? {};
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -130,7 +165,6 @@ export class AudioManager {
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
-  private yukiVoicePreloaded = false;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
 
   constructor(mutedOrSettings: boolean | AudioSettings) {
@@ -609,6 +643,7 @@ export class AudioManager {
         this.noiseBurst(0.68, 920 * j, 0.75, 0.052, 0, 2600 * j);
         this.tone(220 * j, 0.48, 'sawtooth', 0.042, 660 * j, 0.04);
         this.tone(330 * j, 0.46, 'sawtooth', 0.028, 990 * j, 0.1);
+        if (includeVoice) this.playVoice('solarInferno', YUKI_SFX.renUlt.voiceDelaySec, 'ren');
         break;
       case 'zeko':
         // Tempest Fang Overdrive: sky-splitting thunderclap + overclock cascade
@@ -663,14 +698,14 @@ export class AudioManager {
   }
 
   /**
-   * Play a Yuki voice line (random variant) through a plain audio element.
+   * Play a hero voice line (random variant) through a plain audio element.
    * Voice follows the SFX enable/mute switch (see gainFor) and is rate
    * limited by YUKI_SFX.voice.cooldownMs so barks never machine-gun.
    */
-  playVoice(line: VoiceLineId, delaySec = 0): void {
+  playVoice(line: VoiceLineId, delaySec = 0, hero: VoiceHeroId = 'yuki'): void {
     const voiceScale = effectiveVoiceMultiplier(this.settings);
     if (voiceScale <= 0.0005) return;
-    const files = YUKI_VOICE_FILES[line];
+    const files = HERO_VOICE_FILES[hero]?.[line];
     if (!files || files.length === 0) return;
     const now = performance.now();
     // Hurt barks get a much longer dedicated cooldown (damage ticks would
@@ -681,9 +716,9 @@ export class AudioManager {
     if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
     if (line === 'hurt') this.lastHurtVoiceAt = now;
     this.lastVoiceAt = now;
-    this.preloadYukiVoice();
+    this.preloadHeroVoice(hero);
     const src = files[Math.floor(Math.random() * files.length)];
-    const key = `voice/yuki/${src}`;
+    const key = `voice/${hero}/${src}`;
     let el = this.voiceCache.get(key);
     if (!el) {
       el = new Audio(assetUrl(key));
@@ -695,12 +730,13 @@ export class AudioManager {
       : line === 'death' ? YUKI_SFX.voice.deathVolume
       : line === 'lowHp' ? YUKI_SFX.voice.lowHpVolume
       : line === 'victory' ? YUKI_SFX.voice.victoryVolume
-      : line === 'select' || line === 'battleStart' ? YUKI_SFX.voice.volume
+      : line === 'select' || line === 'battleStart' || line === 'idle' ? YUKI_SFX.voice.volume
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Nova line only: route through a light hall reverb (wet mix per spec) so
-    // the ultimate name rings over the impact; gains replace el.volume there.
+    // Ultimate lines only (Glacial Nova / Solar Inferno): route through a light
+    // hall reverb (wet mix per spec) so the ult name rings over the impact;
+    // gains replace el.volume there.
     const playWithReverb = (): boolean => {
       const ctx = this.ensureContext();
       if (!ctx) return false;
@@ -721,7 +757,7 @@ export class AudioManager {
           this.voiceChainCache.set(key, chain);
         }
         chain.dry.gain.value = Math.max(0.0002, targetVolume);
-        chain.wet.gain.value = Math.max(0, YUKI_SFX.nova.reverbWet * targetVolume);
+        chain.wet.gain.value = Math.max(0, (line === 'solarInferno' ? YUKI_SFX.renUlt.reverbWet : YUKI_SFX.nova.reverbWet) * targetVolume);
         el.volume = 1;
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -731,7 +767,7 @@ export class AudioManager {
       }
     };
     const play = () => {
-      if (line === 'glacialNova' && playWithReverb()) return;
+      if ((line === 'glacialNova' || line === 'solarInferno') && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -743,18 +779,22 @@ export class AudioManager {
     else play();
   }
 
-  /** Fetch all Yuki voice files once (first select/cast) so lines never lag. */
-  preloadYukiVoice(): void {
-    if (this.yukiVoicePreloaded) return;
-    this.yukiVoicePreloaded = true;
-    Object.values(YUKI_VOICE_FILES).flat().forEach((src) => {
-      const key = `voice/yuki/${src}`;
+  /** Fetch a hero's voice files once (first select/cast) so lines never lag. */
+  preloadHeroVoice(hero: VoiceHeroId = 'yuki'): void {
+    const files = HERO_VOICE_FILES[hero];
+    if (!files) return;
+    Object.values(files).flat().forEach((src) => {
+      const key = `voice/${hero}/${src}`;
       if (!this.voiceCache.has(key)) {
         const el = new Audio(assetUrl(key));
         el.preload = 'auto';
         this.voiceCache.set(key, el);
       }
     });
+  }
+
+  preloadYukiVoice(): void {
+    this.preloadHeroVoice('yuki');
   }
 
   /** Short decaying-noise impulse for the Nova line's hall reverb. */

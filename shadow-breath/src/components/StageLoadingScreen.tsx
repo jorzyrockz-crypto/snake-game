@@ -273,9 +273,9 @@ export function StageLoadingScreen({
     if (enteredRef.current) return;
     enteredRef.current = true;
     audio?.playStageEnter();
-    if (char === 'yuki') {
-      audio?.preloadYukiVoice();
-      audio?.playVoice('battleStart');
+    if (char === 'yuki' || char === 'ren') {
+      audio?.preloadHeroVoice(char);
+      audio?.playVoice('battleStart', 0, char);
     }
     onEnter();
   }, [audio, char, onEnter]);

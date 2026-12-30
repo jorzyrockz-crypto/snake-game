@@ -1,4 +1,4 @@
-import { AudioManager, YUKI_CAST_VOICE } from '../audio';
+import { AudioManager, HERO_CAST_VOICE } from '../audio';
 import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, SKILL_DEFINITIONS, stageFor } from './config';
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
@@ -102,7 +102,7 @@ export class GameRuntime {
   private rectTick = 0;
   private previousHp: number;
   /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
-  private yukiLowHpArmed = true;
+  private lowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
@@ -146,7 +146,7 @@ export class GameRuntime {
     this.state = createGameState(char, mode, difficulty, true, initialChapter);
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
-    this.yukiLowHpArmed = true;
+    this.lowHpArmed = true;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
     this.mobileProfile = detectMobilePerfProfile();
@@ -370,7 +370,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
-    this.yukiLowHpArmed = true;
+    this.lowHpArmed = true;
     this.clearInput();
     this.callbacks.onPause(false);
     this.callbacks.onHud(hudForState(this.state));
@@ -412,8 +412,9 @@ export class GameRuntime {
       // simply do not cast.
       if (startSkill(this.state, skill)) {
         this.audio.playSkill(skill);
-        const castVoice = YUKI_CAST_VOICE[skill];
-        if (castVoice && this.state.char === 'yuki') this.audio.playVoice(castVoice);
+        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' ? this.state.char : null;
+        const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
+        if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
       }
       return;
     }
@@ -931,32 +932,33 @@ export class GameRuntime {
 
     const tookDamage = this.state.player.hp < this.previousHp;
     if (tookDamage) this.audio.hurt();
-    // Yuki hurt bark (heavily cooldown-gated in AudioManager); never on the
+    // Hero hurt bark (heavily cooldown-gated in AudioManager); never on the
     // killing blow — the death line below owns that moment. Crossing into
     // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
     // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
-    if (!this.state.over && this.state.char === 'yuki') {
+    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' ? this.state.char : null;
+    if (!this.state.over && tickVoiceHero) {
       const maxHp = this.state.player.maxHp;
       const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;
-      if (hpFrac >= 0.4) this.yukiLowHpArmed = true;
-      if (tookDamage && hpFrac <= 0.3 && this.yukiLowHpArmed) {
-        this.yukiLowHpArmed = false;
-        this.audio.playVoice('lowHp');
+      if (hpFrac >= 0.4) this.lowHpArmed = true;
+      if (tookDamage && hpFrac <= 0.3 && this.lowHpArmed) {
+        this.lowHpArmed = false;
+        this.audio.playVoice('lowHp', 0, tickVoiceHero);
       } else if (tookDamage) {
-        this.audio.playVoice('hurt');
+        this.audio.playVoice('hurt', 0, tickVoiceHero);
       }
     }
     this.previousHp = this.state.player.hp;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
-      // Yuki's end-of-run line: death by damage (not lantern-escort failure
-      // / training respawn) gets her final line, delayed so the killing blow
+      // Hero end-of-run line: death by damage (not lantern-escort failure /
+      // training respawn) gets the final line, delayed so the killing blow
       // lands first; a won run gets the victory line as results arrive.
-      if (this.state.char === 'yuki') {
+      if (tickVoiceHero) {
         if (!this.state.victory && this.state.player.hp <= 0) {
-          this.audio.playVoice('death', 0.4);
+          this.audio.playVoice('death', 0.4, tickVoiceHero);
         } else if (this.state.victory) {
-          this.audio.playVoice('victory', 0.5);
+          this.audio.playVoice('victory', 0.5, tickVoiceHero);
         }
       }
       this.callbacks.onResult(resultForState(this.state));

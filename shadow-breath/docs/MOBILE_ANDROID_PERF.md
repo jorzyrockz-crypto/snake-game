@@ -554,3 +554,17 @@ tails were lengthened — sub/thump ~1s, a lowpass settling-rubble aftermath
 (~1.7s), cold mist linger, a secondary shockwave-roll sine, and glass ticks
 spread over ~1s; swell slightly longer. Boom moment and voice timing
 unchanged (0.45s).
+
+**Ren voice lines (batch 1).** The user supplied a full Ren (Fire Demon
+Hunter) voice direction guide; skill names were mapped to the game's actual
+skills (Flame Slash→Blazing Lunge, Ember Rush→Flame Wheel, Blazing
+Pillar→Dragon's Breath, Crimson Inferno→Solar Inferno). The voice system
+was generalized to multi-hero (`HERO_VOICE_FILES`/`HERO_CAST_VOICE`,
+`playVoice(line, delay, hero)`, `preloadHeroVoice`), with all existing
+triggers (select, battle start, casts, hurt/low-HP, death/victory)
+hero-aware and the ult hall-reverb routing shared by Glacial Nova and
+Solar Inferno (`renUlt` spec: 0.12s delay, wet 0.12). Recorded with a
+user-selected Asian (Indian English) male voice: select ×2, battle start,
+each skill ×2, Solar Inferno — `?v=ren1` tokens. Reactive batch (idle ×2,
+hurt ×3, low-HP ×2, victory ×2, death ×2) pending next generation pass.
+Catalog in `docs/REN_VOICE_LINES.md`.
