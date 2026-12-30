@@ -5,7 +5,7 @@ trigger, delivery style, file specs, and playback/tuning rules.
 
 - **Hero:** Yuki — Frostblade (age 25).
 - **Files:** 19 MP3s in `public/resources/voice/yuki/` (copied to
-  `dist/resources/voice/yuki/` on build), ~237 KB total, precached by the
+  `dist/resources/voice/yuki/` on build), ~223 KB total, precached by the
   service-worker manifest (`sw-manifest.json`).
 - **Playback:** `AudioManager.playVoice(line, delaySec)` in
   `shadow-breath/src/audio.ts`. Random variant per play, global cooldown,
@@ -44,9 +44,9 @@ Durations are full file lengths (generated files include head/tail silence).
 | 8 | `tempest-1.mp3` | Blizzard Tempest cast | "Blizzard Tempest — bury them all!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 9 | `tempest-2.mp3` | Blizzard Tempest cast | "Blizzard Tempest! Freeze everything!" | Fierce (controlled) | 3.79 s | 15,309 B |
 | 10 | `nova-1.mp3` | Glacial Nova (Ult) cast | "Freeze to death... Glacial Nova!" | Fierce (controlled) + hall reverb | 3.84 s | 15,501 B |
-| 11 | `hurt-1.mp3` | Player hurt | "Tch... I'm fine!" | Sharp, controlled (pained) | 2.40 s | 9,741 B |
-| 12 | `hurt-2.mp3` | Player hurt | "Ah! That won't stop me!" | Sharp, controlled (pained) | 2.47 s | 10,029 B |
-| 13 | `hurt-3.mp3` | Player hurt | "Hngh... stay back!" | Sharp, controlled (pained) | 2.16 s | 8,781 B |
+| 11 | `hurt-1.mp3` | Player hurt | "Tch..." | Pure interjection (sharp, clipped) | 1.03 s | 4,269 B |
+| 12 | `hurt-2.mp3` | Player hurt | "Ah!" | Pure interjection (sharp, clipped) | 1.27 s | 5,229 B |
+| 13 | `hurt-3.mp3` | Player hurt | "Hngh..." | Pure interjection (sharp, clipped) | 1.44 s | 5,901 B |
 | 14 | `death-1.mp3` | Death (defeat by damage) | "The cold... takes me..." | Quiet, fading | 2.81 s | 11,373 B |
 | 15 | `death-2.mp3` | Death (defeat by damage) | "My blade... rests here now." | Quiet, fading | 3.65 s | 14,733 B |
 | 16 | `lowhp-1.mp3` | Low HP (≤30% crossing) | "I'm... still standing..." | Strained, quiet (composed) | 3.05 s | 12,333 B |
@@ -112,17 +112,18 @@ never screaming.
 
 ### Hurt lines (11–13) & death lines (14–15)
 
-Hurt barks are short, sharp reactions — pained but composed: a clipped
-exhalation plus a defiant or dismissive word, never a scream or a yelp.
+Hurt barks are short, sharp reactions — pained but composed: pure
+interjections with no words at all (cut back per feedback), just the
+clipped exhalation, never a scream or a yelp.
 Death lines are the inverse of the fierce skill lines: quiet, breathy, and
 fading, each ending with a slight downward fall as if the words cost effort.
 
-11. **"Tch... I'm fine!"** — the *tch* is a quick dismissive click, then
-    reassurance kept cool and even; she refuses to show pain.
-12. **"Ah! That won't stop me!"** — one sharp *ah* on the hit (tight push,
-    no screech), then defiance with a hard edge.
-13. **"Hngh... stay back!"** — a suppressed grunt through clenched effort,
-    warding the attacker off.
+11. **"Tch..."** — a quick, dismissive click of annoyance; she refuses to
+    show pain.
+12. **"Ah!"** — one sharp *ah* on the hit: tight push, no screech, over
+    instantly.
+13. **"Hngh..."** — a suppressed grunt through clenched effort, trailing
+    off.
 14. **"The cold... takes me..."** — slow, breath thinning across the ellipses;
     the final word trails off downward.
 15. **"My blade... rests here now."** — composed acceptance, very quiet, the

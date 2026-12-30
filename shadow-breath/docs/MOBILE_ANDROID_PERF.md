@@ -510,8 +510,8 @@ pool; Indian English (`en-IN`) was the supported Asian option. New files
 total ~133 KB. Catalog in `docs/YUKI_VOICE_LINES.md`.
 
 **Hurt & death lines.** Five more lines in the same selected voice: three
-hurt barks ("Tch... I'm fine!", "Ah! That won't stop me!", "Hngh... stay
-back!") and two death lines ("The cold... takes me...", "My blade... rests
+hurt barks cut back (per feedback) to pure interjections
+("Tch...", "Ah!", "Hngh...") and two death lines ("The cold... takes me...", "My blade... rests
 here now."). Hurt fires from the runtime's existing HP-drop check
 (`runtime.ts` tick, alongside the hurt SFX) but is heavily gated in
 `playVoice` — a dedicated 4.5 s hurt cooldown over the global 1.5 s one, at
@@ -525,7 +525,7 @@ to ≤30% (re-arm at ≥40% hysteresis, priority over the hurt bark on the
 crossing tick, bypasses the global cooldown, `lowHpVolume` 0.42) — 19 files; two victory lines followed ("The cold... prevails.", "Done.
 Sheathe the blade.") firing once on any won run at the result-sent hook
 (0.5 s delay as results arrive, bypasses cooldowns, `victoryVolume` 0.6) —
-~237 KB total.
+~223 KB total.
 Voice files now carry `?v=asian1` cache-bust tokens in `assets.ts`
 (previously untokenized: a re-recorded take at the same filename could be
 masked by browser/element caches — why the Nova line seemed unchanged
