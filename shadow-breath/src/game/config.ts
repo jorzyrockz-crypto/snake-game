@@ -1765,6 +1765,16 @@ export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
 // attack/special rows while a skill casts): rows are sigilSpread /
 // rubyLance / crimsonSwap / ultimate, 4 cast frames each, baseline y=491
 // in 512px cells — same convention as the hero + state sheets.
+// Jorux ult finisher sequence (user sheet): 16 frames left->right,
+// top->bottom — vortex forms, sky dragon emerges/coils, dives, impact
+// explosion, flame residue and embers fading. Played piecewise across the
+// Sky Dragon Descent timeline (summon -> hover -> dive -> impact).
+export const JORUX_ULT_ATLAS: EffectAtlasDefinition = {
+  asset: 'joruxUlt',
+  file: 'jorux_ult.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
 export const JORUX_SKILLS_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxSkills',
   file: 'jorux_skills.webp',

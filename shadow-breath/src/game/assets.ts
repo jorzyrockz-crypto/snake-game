@@ -4,6 +4,7 @@ import {
   LUMI_ARROW_VFX_ATLAS,
   HANA_BOLT_VFX_ATLAS,
   JORUX_VFX_ATLAS,
+  JORUX_ULT_ATLAS,
   JORUX_SKILLS_ATLAS,
   PEBBLE_VFX_ATLAS,
   VEXA_BOLT_ATLAS,
@@ -47,6 +48,8 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'jorux_skills-mobile.webp': 'skillpose2',
   'jorux_vfx.webp': 'dragvfx1',
   'jorux_vfx-mobile.webp': 'dragvfx1',
+  'jorux_ult.webp': 'ultseq1',
+  'jorux_ult-mobile.webp': 'ultseq1',
   'sfx/ui/level-up.mp3': 'lvl2',
   'world-map.webp': 'continent2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
@@ -294,7 +297,7 @@ const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
   theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
   vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
   hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse'],
-  jorux: ['joruxVfx', 'joruxSkills'],
+  jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills'],
 };
 
 const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];
@@ -484,6 +487,7 @@ export class AssetLibrary {
       registerAtlas(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
       registerAtlas(HANA_BOLT_VFX_ATLAS.asset, HANA_BOLT_VFX_ATLAS.file, HANA_BOLT_VFX_ATLAS.width, HANA_BOLT_VFX_ATLAS.height),
       registerAtlas(JORUX_VFX_ATLAS.asset, JORUX_VFX_ATLAS.file, JORUX_VFX_ATLAS.width, JORUX_VFX_ATLAS.height),
+      registerAtlas(JORUX_ULT_ATLAS.asset, JORUX_ULT_ATLAS.file, JORUX_ULT_ATLAS.width, JORUX_ULT_ATLAS.height),
       registerAtlas(JORUX_SKILLS_ATLAS.asset, JORUX_SKILLS_ATLAS.file, JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height),
       registerAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       registerAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),

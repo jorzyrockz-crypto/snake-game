@@ -7557,6 +7557,32 @@ function drawJoruxSkillEffect(
   const img = assets.get('joruxVfx');
   const duration = Math.max(0.18, effect.duration || 0.45);
   const t = Math.min(1, Math.max(0, local / duration));
+  // Sky Dragon Descent finisher: play the dedicated 16-frame ult sheet
+  // (vortex -> dragon emerges/coils -> dive -> impact -> embers) piecewise
+  // across the whole ult timeline instead of the static summon cell.
+  if (effect.kind === 'scarletStarfall') {
+    const ultImg = assets.get('joruxUlt');
+    if (ultImg) {
+      const frame = t < 0.62
+        ? Math.min(4, Math.floor((t / 0.62) * 5))
+        : t < 0.76
+          ? 5 + Math.min(2, Math.floor(((t - 0.62) / 0.14) * 3))
+          : 8 + Math.min(7, Math.floor(((t - 0.76) / 0.24) * 8));
+      const ucell = ultImg.width / 4;
+      const size = 380 * (effect.pulse || 1);
+      ctx.save();
+      ctx.globalAlpha = t < 0.85 ? 1 : Math.max(0, 1 - (t - 0.85) / 0.15);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        ultImg,
+        (frame % 4) * ucell, Math.floor(frame / 4) * ucell, ucell, ucell,
+        effect.x - size / 2, groundY(effect.lane) - 160 - size / 2, size, size,
+      );
+      ctx.restore();
+      return;
+    }
+  }
   const y = groundY(effect.lane) + cell.yOff;
   const scale = effect.pulse || 1;
   // Sky Dragon Descent choreography: a shower of blue-fire comets PLUNGES
@@ -7771,6 +7797,7 @@ function drawPreviewSkillVfx(
   // triple-headed barrage S3, plunging Sky Dragon Descent ult.
   if (characterId === 'jorux') {
     const vfx = assets.get('joruxVfx');
+    const ultImg = assets.get('joruxUlt');
     if (vfx) {
       const cell = vfx.width / 4;
       const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number, angle = 0) => {
@@ -7847,7 +7874,28 @@ function drawPreviewSkillVfx(
           dpy = groundPy - 40 * scale - (1 - p * p) * 86 * scale;
         }
         const divePitch = progress >= 0.64 && progress < 0.8 ? -0.32 * ((progress - 0.64) / 0.16) : 0;
-        drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18), divePitch);
+        if (ultImg) {
+          // Same 16-frame sequence as battle, mapped to the preview beats.
+          const ultFrame = progress < 0.24
+            ? Math.floor((progress / 0.24) * 3)
+            : progress < 0.64
+              ? 2 + Math.floor(((progress - 0.24) / 0.4) * 3)
+              : progress < 0.8
+                ? 5 + Math.floor(((progress - 0.64) / 0.16) * 3)
+                : 8 + Math.min(7, Math.floor(((progress - 0.8) / 0.2) * 8));
+          const ucell = ultImg.width / 4;
+          ctx.save();
+          ctx.globalAlpha = progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const usize = 215 * scale * dScale;
+          ctx.translate(dpx, dpy);
+          if (divePitch) ctx.rotate(divePitch);
+          ctx.drawImage(ultImg, (ultFrame % 4) * ucell, Math.floor(ultFrame / 4) * ucell, ucell, ucell, -usize / 2, -usize / 2, usize, usize);
+          ctx.restore();
+        } else {
+          drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18), divePitch);
+        }
         if (progress >= 0.78) {
           const bp = (progress - 0.78) / 0.22;
           drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
