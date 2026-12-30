@@ -124,6 +124,16 @@ export function clearedCountFor(chapterStars: ChapterStarsMap | undefined, diffi
   return count;
 }
 
+export function twoStarCountFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
+  if (!chapterStars) return 0;
+  const bucket = chapterStars[difficulty] ?? {};
+  let count = 0;
+  for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
+    if ((bucket[ch] ?? 0) >= 2) count += 1;
+  }
+  return count;
+}
+
 export function threeStarCountFor(chapterStars: ChapterStarsMap | undefined, difficulty: DifficultyId): number {
   if (!chapterStars) return 0;
   const bucket = chapterStars[difficulty] ?? {};
@@ -180,7 +190,7 @@ export function isAbyssUnlockedFor(
   chapterStars: ChapterStarsMap | undefined,
   difficulty: DifficultyId,
 ): boolean {
-  return clearedCountFor(chapterStars, difficulty) >= STORY_CHAPTERS;
+  return twoStarCountFor(chapterStars, difficulty) >= STORY_CHAPTERS;
 }
 
 /** Does *any* difficulty have its Abyss open? (Progress readout, not a gate.) */

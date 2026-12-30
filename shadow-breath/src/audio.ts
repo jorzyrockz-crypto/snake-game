@@ -1,4 +1,4 @@
-import { DEFAULT_AUDIO_SETTINGS, effectiveSfxMultiplier, effectiveVoiceMultiplier, type AudioSettings } from './game/audioSettings';
+import { DEFAULT_AUDIO_SETTINGS, effectiveMusicMultiplier, effectiveSfxMultiplier, effectiveVoiceMultiplier, type AudioSettings } from './game/audioSettings';
 import { HERO_SKILL_IDS } from './game/config';
 import { assetUrl } from './game/assets';
 import type { CharacterId, SkillId } from './game/types';
@@ -23,6 +23,7 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   theo: { baseFreq: 138, endFreq: 74, harmonicFreq: 276, type: 'triangle', noiseFreq: 620, volume: 0.055 },
   vexa: { baseFreq: 340, endFreq: 185, harmonicFreq: 680, type: 'sawtooth', noiseFreq: 2100, volume: 0.03 },
   hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
+  jorux: { baseFreq: 420, endFreq: 880, harmonicFreq: 1260, type: 'triangle', noiseFreq: 3100, volume: 0.04 },
 };
 
 /**
@@ -90,7 +91,7 @@ export const YUKI_SFX = {
   },
   voice: {
     volume: 0.7, // select / battle-start lines (HTMLAudio volume 0..1)
-    skillVolume: 0.38, // skill-cast lines sit UNDER the skill SFX on purpose
+    skillVolume: 0.52, // skill-cast lines sit crisply with the skill SFX through the spirit bus
     hurtVolume: 0.34, // short hurt barks — reactive, never louder than the hit SFX
     deathVolume: 0.55, // final line: present but fading, below select volume
     lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
@@ -174,22 +175,22 @@ export const ZEKO_SFX = {
     crackleTicks: 5, crackleFreq: 6000, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.12, crackleStepSec: 0.07,
     fizzleFreq: 5200, fizzleDur: 0.35, fizzleVol: 0.03, fizzleDelaySec: 0.45, fizzleAttackSec: 0.06, // highpass hiss
   },
-  stormbell: { // Skill 2 — Stormbell Spin (~1.1s): coil whine → thunderbolt crack → static + low rumble
-    coilNoiseFrom: 600, coilNoiseTo: 2200, coilNoiseQ: 2.0, coilNoiseDur: 0.2, coilNoiseVol: 0.05, coilAttackSec: 0.04,
-    coilToneFrom: 220, coilToneTo: 440, coilToneDur: 0.18, coilToneVol: 0.018,
-    crackFrom: 2600, crackTo: 700, crackQ: 1.1, crackDur: 0.3, crackVol: 0.11, crackDelaySec: 0.2,
-    arcFrom: 3400, arcTo: 1200, arcQ: 1.4, arcDur: 0.3, arcVol: 0.07, arcDelaySec: 0.26,
-    rumbleFrom: 300, rumbleTo: 120, rumbleDur: 0.55, rumbleVol: 0.06, rumbleDelaySec: 0.55, rumbleAttackSec: 0.08, // lowpass
-    staticTicks: 5, staticFreq: 5200, staticDur: 0.04, staticVol: 0.024, staticStartSec: 0.55, staticStepSec: 0.11,
-    lowFrom: 95, lowTo: 48, lowDur: 0.5, lowVol: 0.06, lowDelaySec: 0.55,
+  stormbell: { // Skill 2 — Stormbell Spin (~1.2s): FM bell strike → L/R swirling vortex → thunderbolt crack + sub → rumble & ozone
+    coilNoiseFrom: 750, coilNoiseTo: 3200, coilNoiseQ: 1.8, coilNoiseDur: 0.22, coilNoiseVol: 0.068, coilAttackSec: 0.03,
+    coilToneFrom: 330, coilToneTo: 659, coilToneDur: 0.2, coilToneVol: 0.028,
+    crackFrom: 3000, crackTo: 620, crackQ: 1.0, crackDur: 0.34, crackVol: 0.145, crackDelaySec: 0.18,
+    arcFrom: 4200, arcTo: 1350, arcQ: 1.5, arcDur: 0.32, arcVol: 0.095, arcDelaySec: 0.22,
+    rumbleFrom: 360, rumbleTo: 100, rumbleDur: 0.65, rumbleVol: 0.085, rumbleDelaySec: 0.48, rumbleAttackSec: 0.06, // lowpass
+    staticTicks: 7, staticFreq: 5600, staticDur: 0.036, staticVol: 0.034, staticStartSec: 0.28, staticStepSec: 0.08,
+    lowFrom: 120, lowTo: 36, lowDur: 0.55, lowVol: 0.11, lowDelaySec: 0.18,
   },
-  barrage: { // Skill 3 — Crackling Barrage (~1.6s): tesla ignition → 4 bouncing zap arcs (panning) → hum/sizzle tail
-    igniteFrom: 800, igniteTo: 2800, igniteQ: 1.4, igniteDur: 0.22, igniteVol: 0.06, igniteAttackSec: 0.03,
-    zapTicks: 4, zapFrom: 3600, zapTo: 1400, zapQ: 1.8, zapDur: 0.14, zapVol: 0.085, zapStartSec: 0.25, zapStepSec: 0.17,
-    zapPans: [-0.35, 0.3, -0.2, 0.35],
-    humFreq: 118, humDur: 0.55, humVol: 0.02, humDelaySec: 1.0,
-    sizzleFreq: 6000, sizzleDur: 0.5, sizzleVol: 0.022, sizzleDelaySec: 1.0, sizzleAttackSec: 0.1, // highpass
-    sparkTicks: 3, sparkFreq: 5000, sparkDur: 0.04, sparkVol: 0.02, sparkStartSec: 1.05, sparkStepSec: 0.2,
+  barrage: { // Skill 3 — Crackling Barrage (~1.65s): Tesla coil charge → 6 panning lightning arcs + snaps → crescendo & ozone tail
+    igniteFrom: 800, igniteTo: 3800, igniteQ: 1.3, igniteDur: 0.22, igniteVol: 0.082, igniteAttackSec: 0.025,
+    zapTicks: 6, zapFrom: 4400, zapTo: 1200, zapQ: 1.6, zapDur: 0.15, zapVol: 0.115, zapStartSec: 0.18, zapStepSec: 0.125,
+    zapPans: [-0.5, 0.45, -0.35, 0.4, -0.25, 0.5],
+    humFreq: 120, humDur: 0.6, humVol: 0.028, humDelaySec: 0.92,
+    sizzleFreq: 6200, sizzleDur: 0.55, sizzleVol: 0.034, sizzleDelaySec: 0.92, sizzleAttackSec: 0.08, // highpass
+    sparkTicks: 6, sparkFreq: 5400, sparkDur: 0.035, sparkVol: 0.032, sparkStartSec: 0.94, sparkStepSec: 0.095,
   },
   overdrive: { // Ult — Tempest Fang Overdrive (~2.8s): charge → detonation → rolling thunder → storm wash → ground arcs
     chargeFrom: 500, chargeTo: 2600, chargeQ: 1.0, chargeDur: 0.22, chargeVol: 0.07, chargeAttackSec: 0.1,
@@ -475,8 +476,8 @@ export const EVENT_STING_SFX = {
  * 0.40–0.58s. Layers are optional per tier; `totalDur` bounds the
  * polyphony registry (max 3 overlapping basic groups per hero, 40ms
  * steal fade). Micro-pitch jitter ±5.5% is applied in playBasicLayer.
- * Basics sit under skills in the mix: skillBoost (SKILL_SFX_GAIN) applies
- * to skills/ults only, basics run at unity into the compressor bus.
+ * Basics match skills in the mix: skillBoost (SKILL_SFX_GAIN) applies
+ * inside playBasicSynth into the shared compressor bus.
  */
 /** Dash whoosh (~0.24s): cloth snap → bandpass air-rush swell → highpass hiss tail + soft motion tone. */
 export const DASH_SFX = {
@@ -571,11 +572,11 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     hit3: { whooshFrom: 300, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 180, whooshQ: 2, whooshDur: 0.2, whooshVol: 0.09, whooshAttackSec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 48, bodyDur: 0.1, bodyVol: 0.07, bodyType: 'sine', crackleTicks: 8, crackleFreq: 1400, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.028, totalDur: 0.32 },
     heavy: { whooshFrom: 250, whooshMidFreq: 2200, whooshMidFrac: 0.4, whooshTo: 160, whooshQ: 1.8, whooshDur: 0.3, whooshVol: 0.11, whooshAttackSec: 0.04, whooshFilter: 'lowpass', bodyFrom: 120, bodyTo: 40, bodyDur: 0.18, bodyVol: 0.07, bodyType: 'sine', bodyClipK: 2.5, subFrom: 110, subTo: 36, subDur: 0.35, subVol: 0.09, subDelaySec: 0.02, crackleTicks: 8, crackleFreq: 1500, crackleDur: 0.035, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.03, shimmerFreq: 6000, shimmerDur: 0.3, shimmerVol: 0.016, shimmerDelaySec: 0.18, shimmerAttackSec: 0.12, totalDur: 0.5 },
   },
-  zeko: { // Lightning v2: saw pitch-drop zip + LFO-gated-feel static (dense HP ticks); hit2 double-zip
-    hit1: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', whooshFrom: 5000, whooshTo: 7000, whooshQ: 3, whooshDur: 0.05, whooshVol: 0.045, bodyFrom: 300, bodyTo: 130, bodyDur: 0.06, bodyVol: 0.028, gateFreq: 3500, gateLfoHz: 52, gateDur: 0.12, gateVol: 0.032, gateDelaySec: 0.01, totalDur: 0.18 },
-    hit2: { glissFrom: 1400, glissTo: 180, glissDur: 0.04, glissVol: 0.032, glissType: 'sawtooth', gliss2From: 1500, gliss2To: 200, gliss2Dur: 0.04, gliss2Vol: 0.03, gliss2Type: 'sawtooth', gliss2DelaySec: 0.045, whooshFrom: 5200, whooshTo: 7200, whooshQ: 3, whooshDur: 0.06, whooshVol: 0.05, whooshDelaySec: 0.01, bodyFrom: 320, bodyTo: 140, bodyDur: 0.07, bodyVol: 0.03, gateFreq: 3600, gateLfoHz: 56, gateDur: 0.12, gateVol: 0.034, gateDelaySec: 0.01, totalDur: 0.2 },
-    hit3: { whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.07, whooshVol: 0.075, whooshDelaySec: 0.01, glissFrom: 1600, glissTo: 200, glissDur: 0.045, glissVol: 0.034, glissType: 'sawtooth', bodyFrom: 280, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.036, gateFreq: 3800, gateLfoHz: 60, gateDur: 0.12, gateVol: 0.036, gateDelaySec: 0.015, shimmerFreq: 5600, shimmerDur: 0.12, shimmerVol: 0.012, shimmerDelaySec: 0.05, shimmerAttackSec: 0.03, totalDur: 0.24 },
-    heavy: { glissFrom: 300, glissTo: 1800, glissDur: 0.16, glissVol: 0.03, glissType: 'sawtooth', subFrom: 140, subTo: 45, subDur: 0.28, subVol: 0.09, subDelaySec: 0.14, whooshFrom: 2200, whooshTo: 90, whooshQ: 1, whooshDur: 0.1, whooshVol: 0.1, whooshDelaySec: 0.14, gateFreq: 4000, gateLfoHz: 48, gateDur: 0.14, gateVol: 0.04, gateDelaySec: 0.15, totalDur: 0.42 },
+  zeko: { // Lightning Dagger v3: razor-sharp high air-cut + metallic edge tick + crisp spark crackle (no laser sawtooth)
+    hit1: { whooshFrom: 3400, whooshMidFreq: 6200, whooshMidFrac: 0.32, whooshTo: 950, whooshQ: 2.2, whooshDur: 0.095, whooshVol: 0.085, whooshAttackSec: 0.008, whooshFilter: 'bandpass', tickFrom: 4200, tickTo: 2800, tickDur: 0.024, tickVol: 0.032, bodyFrom: 260, bodyTo: 105, bodyDur: 0.055, bodyVol: 0.048, bodyType: 'triangle', crackleTicks: 3, crackleFreq: 5200, crackleDur: 0.02, crackleVol: 0.018, crackleStartSec: 0.02, crackleStepSec: 0.024, totalDur: 0.16 },
+    hit2: { whooshFrom: 3800, whooshMidFreq: 6800, whooshMidFrac: 0.3, whooshTo: 1100, whooshQ: 2.3, whooshDur: 0.1, whooshVol: 0.09, whooshAttackSec: 0.008, whooshFilter: 'bandpass', tickFrom: 4600, tickTo: 3100, tickDur: 0.026, tickVol: 0.036, bodyFrom: 290, bodyTo: 115, bodyDur: 0.06, bodyVol: 0.052, bodyType: 'triangle', crackleTicks: 4, crackleFreq: 5600, crackleDur: 0.02, crackleVol: 0.02, crackleStartSec: 0.018, crackleStepSec: 0.022, totalDur: 0.18 },
+    hit3: { whooshFrom: 2800, whooshMidFreq: 5600, whooshMidFrac: 0.35, whooshTo: 700, whooshQ: 1.9, whooshDur: 0.13, whooshVol: 0.1, whooshAttackSec: 0.01, whooshFilter: 'bandpass', tickFrom: 4800, tickTo: 2400, tickDur: 0.032, tickVol: 0.04, bodyFrom: 220, bodyTo: 72, bodyDur: 0.085, bodyVol: 0.065, bodyType: 'sine', bodyClipK: 1.8, crackleTicks: 5, crackleFreq: 4800, crackleDur: 0.024, crackleVol: 0.024, crackleStartSec: 0.025, crackleStepSec: 0.024, shimmerFreq: 5800, shimmerDur: 0.12, shimmerVol: 0.014, shimmerDelaySec: 0.045, shimmerAttackSec: 0.025, totalDur: 0.24 },
+    heavy: { glissFrom: 900, glissTo: 2600, glissDur: 0.08, glissVol: 0.018, glissType: 'triangle', whooshFrom: 2400, whooshMidFreq: 5800, whooshMidFrac: 0.28, whooshTo: 380, whooshQ: 1.6, whooshDur: 0.18, whooshVol: 0.11, whooshAttackSec: 0.012, whooshFilter: 'bandpass', whooshDelaySec: 0.075, tickFrom: 4400, tickTo: 2000, tickDur: 0.038, tickVol: 0.045, tickDelaySec: 0.075, bodyFrom: 185, bodyTo: 58, bodyDur: 0.12, bodyVol: 0.072, bodyType: 'sine', bodyClipK: 2.2, subFrom: 125, subTo: 42, subDur: 0.24, subVol: 0.085, subDelaySec: 0.08, crackleTicks: 7, crackleFreq: 4600, crackleDur: 0.026, crackleVol: 0.026, crackleStartSec: 0.09, crackleStepSec: 0.026, shimmerFreq: 5600, shimmerDur: 0.2, shimmerVol: 0.016, shimmerDelaySec: 0.12, shimmerAttackSec: 0.05, totalDur: 0.38 },
   },
   lumi: { // Spirit Bow v3: bowstring release snap + pluck + arrow launch whoosh; spirit FM bell steps C6→D6→G6 (lighter); heavy draw-rise then bigger release
     hit1: { tickFrom: 1500, tickTo: 520, tickDur: 0.03, tickVol: 0.032, bodyFrom: 420, bodyTo: 180, bodyDur: 0.05, bodyVol: 0.055, bodyType: 'triangle', fmNotes: [1046], fmDur: 0.18, fmVol: 0.016, fmDelaySec: 0.02, whooshFrom: 700, whooshTo: 2600, whooshQ: 1.8, whooshDur: 0.12, whooshVol: 0.05, whooshDelaySec: 0.008, whooshAttackSec: 0.01, shimmerFreq: 5000, shimmerDur: 0.14, shimmerVol: 0.01, shimmerDelaySec: 0.03, shimmerAttackSec: 0.05, totalDur: 0.22 },
@@ -583,23 +584,29 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     hit3: { tickFrom: 1600, tickTo: 560, tickDur: 0.03, tickVol: 0.036, bodyFrom: 440, bodyTo: 190, bodyDur: 0.055, bodyVol: 0.06, bodyType: 'triangle', fmNotes: [1568], fmDur: 0.2, fmVol: 0.018, fmDelaySec: 0.02, whooshFrom: 800, whooshTo: 3000, whooshQ: 1.8, whooshDur: 0.14, whooshVol: 0.058, whooshDelaySec: 0.008, whooshAttackSec: 0.01, shimmerFreq: 5200, shimmerDur: 0.18, shimmerVol: 0.012, shimmerDelaySec: 0.03, shimmerAttackSec: 0.05, crackleTicks: 2, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.01, crackleStartSec: 0.05, crackleStepSec: 0.05, totalDur: 0.3 },
     heavy: { glissFrom: 300, glissTo: 900, glissDur: 0.16, glissVol: 0.03, glissType: 'triangle', tickFrom: 1400, tickTo: 480, tickDur: 0.035, tickVol: 0.045, tickDelaySec: 0.1, bodyFrom: 380, bodyTo: 150, bodyDur: 0.06, bodyVol: 0.04, bodyType: 'triangle', fmNotes: [1046, 1568], fmDur: 0.32, fmVol: 0.02, fmDelaySec: 0.14, whooshFrom: 600, whooshTo: 3200, whooshQ: 1.7, whooshDur: 0.2, whooshVol: 0.07, whooshDelaySec: 0.12, whooshAttackSec: 0.02, shimmerFreq: 5200, shimmerDur: 0.28, shimmerVol: 0.014, shimmerDelaySec: 0.18, shimmerAttackSec: 0.1, totalDur: 0.48 },
   },
-  theo: { // Earth + Pebble v2: sub thud + lowpass granite; hit3 pitch-drop + Pebble chirp
-    hit1: { subFrom: 110, subTo: 32, subDur: 0.14, subVol: 0.075, whooshFrom: 600, whooshTo: 120, whooshQ: 1.4, whooshDur: 0.15, whooshVol: 0.05, whooshFilter: 'lowpass', bodyFrom: 175, bodyTo: 62, bodyDur: 0.12, bodyVol: 0.06, crackleTicks: 3, crackleFreq: 1100, crackleDur: 0.04, crackleVol: 0.02, crackleStartSec: 0.04, crackleStepSec: 0.06, totalDur: 0.3 },
-    hit2: { subFrom: 102, subTo: 30, subDur: 0.16, subVol: 0.085, whooshFrom: 620, whooshTo: 110, whooshQ: 1.4, whooshDur: 0.16, whooshVol: 0.055, whooshFilter: 'lowpass', bodyFrom: 160, bodyTo: 58, bodyDur: 0.14, bodyVol: 0.07, crackleTicks: 3, crackleFreq: 1250, crackleDur: 0.04, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.055, totalDur: 0.34 },
-    hit3: { subFrom: 95, subTo: 28, subDur: 0.2, subVol: 0.095, whooshFrom: 650, whooshTo: 100, whooshQ: 1.4, whooshDur: 0.18, whooshVol: 0.06, whooshFilter: 'lowpass', bodyFrom: 150, bodyTo: 50, bodyDur: 0.18, bodyVol: 0.08, crackleTicks: 4, crackleFreq: 1800, crackleDur: 0.035, crackleVol: 0.022, crackleStartSec: 0.04, crackleStepSec: 0.045, glissFrom: 600, glissTo: 950, glissDur: 0.05, glissVol: 0.026, glissDelaySec: 0.08, totalDur: 0.4 },
-    heavy: { subFrom: 95, subTo: 26, subDur: 0.45, subVol: 0.12, whooshFrom: 600, whooshTo: 90, whooshQ: 1.2, whooshDur: 0.3, whooshVol: 0.065, whooshDelaySec: 0.02, whooshFilter: 'lowpass', bodyFrom: 140, bodyTo: 45, bodyDur: 0.3, bodyVol: 0.085, crackleTicks: 6, crackleFreq: 2000, crackleDur: 0.04, crackleVol: 0.024, crackleStartSec: 0.06, crackleStepSec: 0.05, totalDur: 0.55 },
+  theo: { // Earth-Fist v3: crisp knuckle crack + clipped seismic punch + booming sub + flying granite chips (+ Pebble chirp on hit3)
+    hit1: { tickFrom: 2100, tickTo: 720, tickDur: 0.032, tickVol: 0.042, subFrom: 115, subTo: 38, subDur: 0.16, subVol: 0.095, whooshFrom: 720, whooshTo: 180, whooshQ: 1.4, whooshDur: 0.15, whooshVol: 0.072, whooshFilter: 'lowpass', bodyFrom: 185, bodyTo: 58, bodyDur: 0.13, bodyVol: 0.078, bodyType: 'sine', bodyClipK: 1.8, crackleTicks: 3, crackleFreq: 1500, crackleDur: 0.038, crackleVol: 0.028, crackleStartSec: 0.03, crackleStepSec: 0.05, totalDur: 0.3 },
+    hit2: { tickFrom: 2300, tickTo: 760, tickDur: 0.034, tickVol: 0.046, subFrom: 108, subTo: 34, subDur: 0.18, subVol: 0.105, whooshFrom: 780, whooshTo: 150, whooshQ: 1.3, whooshDur: 0.17, whooshVol: 0.08, whooshFilter: 'lowpass', bodyFrom: 170, bodyTo: 52, bodyDur: 0.15, bodyVol: 0.086, bodyType: 'sine', bodyClipK: 2.1, crackleTicks: 4, crackleFreq: 1700, crackleDur: 0.04, crackleVol: 0.03, crackleStartSec: 0.03, crackleStepSec: 0.046, totalDur: 0.34 },
+    hit3: { tickFrom: 2600, tickTo: 640, tickDur: 0.038, tickVol: 0.052, subFrom: 98, subTo: 28, subDur: 0.24, subVol: 0.125, whooshFrom: 840, whooshTo: 110, whooshQ: 1.3, whooshDur: 0.21, whooshVol: 0.092, whooshFilter: 'lowpass', bodyFrom: 155, bodyTo: 44, bodyDur: 0.19, bodyVol: 0.096, bodyType: 'sine', bodyClipK: 2.4, crackleTicks: 5, crackleFreq: 1950, crackleDur: 0.038, crackleVol: 0.032, crackleStartSec: 0.035, crackleStepSec: 0.04, glissFrom: 680, glissTo: 1180, glissDur: 0.06, glissVol: 0.04, glissType: 'triangle', glissDelaySec: 0.075, totalDur: 0.42 },
+    heavy: { glissFrom: 140, glissTo: 360, glissDur: 0.09, glissVol: 0.032, glissType: 'triangle', tickFrom: 2800, tickTo: 580, tickDur: 0.045, tickVol: 0.058, tickDelaySec: 0.075, subFrom: 96, subTo: 26, subDur: 0.48, subVol: 0.15, subDelaySec: 0.075, whooshFrom: 920, whooshTo: 90, whooshQ: 1.2, whooshDur: 0.34, whooshVol: 0.105, whooshDelaySec: 0.08, whooshFilter: 'lowpass', bodyFrom: 145, bodyTo: 40, bodyDur: 0.32, bodyVol: 0.11, bodyType: 'sine', bodyClipK: 2.8, crackleTicks: 7, crackleFreq: 2200, crackleDur: 0.042, crackleVol: 0.036, crackleStartSec: 0.095, crackleStepSec: 0.044, shimmerFreq: 3800, shimmerDur: 0.24, shimmerVol: 0.018, shimmerDelaySec: 0.14, shimmerAttackSec: 0.06, totalDur: 0.58 },
   },
-  vexa: { // Shadow + Grim v2: Q4 cloth swish + detuned swell drone; hit3 screech pair; heavy FM bell 330
-    hit1: { whooshFrom: 900, whooshTo: 350, whooshQ: 4, whooshDur: 0.12, whooshVol: 0.06, whooshAttackSec: 0.03, swellNotes: [220], swellDur: 0.16, swellVol: 0.014, swellDelaySec: 0.03, swellAttackSec: 0.05, bodyFrom: 240, bodyTo: 140, bodyDur: 0.09, bodyVol: 0.034, crackleTicks: 1, crackleFreq: 3000, crackleDur: 0.03, crackleVol: 0.016, crackleStartSec: 0.03, crackleStepSec: 0.05, crackleFilter: 'highpass', totalDur: 0.24 },
-    hit2: { whooshFrom: 1000, whooshTo: 320, whooshQ: 4, whooshDur: 0.14, whooshVol: 0.07, whooshAttackSec: 0.03, swellNotes: [220, 226], swellDur: 0.2, swellVol: 0.02, swellDelaySec: 0.02, swellAttackSec: 0.09, glissFrom: 900, glissTo: 300, glissDur: 0.13, glissVol: 0.026, glissType: 'sawtooth', glissDelaySec: 0.02, chimeNotes: [1175], chimeDur: 0.18, chimeVol: 0.013, chimeStepSec: 0.04, chimeDelaySec: 0.04, totalDur: 0.28 },
-    hit3: { whooshFrom: 1100, whooshTo: 300, whooshQ: 4, whooshDur: 0.15, whooshVol: 0.075, whooshAttackSec: 0.03, glissFrom: 900, glissTo: 1300, glissDur: 0.035, glissVol: 0.02, glissType: 'sawtooth', glissDelaySec: 0.02, gliss2From: 1300, gliss2To: 700, gliss2Dur: 0.045, gliss2Vol: 0.02, gliss2Type: 'sawtooth', gliss2DelaySec: 0.055, bodyFrom: 880, bodyTo: 520, bodyDur: 0.08, bodyVol: 0.03, crackleTicks: 3, crackleFreq: 3000, crackleDur: 0.035, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.045, crackleFilter: 'highpass', shimmerFreq: 4800, shimmerDur: 0.2, shimmerVol: 0.013, shimmerDelaySec: 0.08, shimmerAttackSec: 0.14, totalDur: 0.32 },
-    heavy: { whooshFrom: 2600, whooshTo: 300, whooshQ: 1, whooshDur: 0.3, whooshVol: 0.09, whooshAttackSec: 0.1, subFrom: 90, subTo: 35, subDur: 0.35, subVol: 0.08, subDelaySec: 0.12, fmNotes: [330], fmDur: 0.35, fmVol: 0.026, fmDelaySec: 0.14, fmRatio: 3.0, fmIndex: 2.2, crackleTicks: 3, crackleFreq: 3400, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.15, crackleStepSec: 0.05, shimmerFreq: 5200, shimmerDur: 0.3, shimmerVol: 0.015, shimmerDelaySec: 0.2, shimmerAttackSec: 0.15, totalDur: 0.5 },
+  vexa: { // Shadow Hex Bolt v3: dark mirror flick + falling hex-bolt projectile whistle + eerie FM glass & wisps
+    hit1: { whooshFrom: 1200, whooshMidFreq: 2100, whooshMidFrac: 0.3, whooshTo: 340, whooshQ: 2.2, whooshDur: 0.14, whooshVol: 0.08, whooshAttackSec: 0.015, whooshFilter: 'bandpass', glissFrom: 780, glissTo: 260, glissDur: 0.12, glissVol: 0.042, glissType: 'triangle', glissDelaySec: 0.01, tickFrom: 2400, tickTo: 1650, tickDur: 0.03, tickVol: 0.028, swellNotes: [220, 233], swellDur: 0.16, swellVol: 0.022, swellDelaySec: 0.02, swellAttackSec: 0.04, bodyFrom: 240, bodyTo: 110, bodyDur: 0.09, bodyVol: 0.046, crackleTicks: 2, crackleFreq: 3400, crackleDur: 0.028, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.24 },
+    hit2: { whooshFrom: 1300, whooshMidFreq: 2400, whooshMidFrac: 0.3, whooshTo: 360, whooshQ: 2.4, whooshDur: 0.16, whooshVol: 0.085, whooshAttackSec: 0.015, whooshFilter: 'bandpass', glissFrom: 960, glissTo: 310, glissDur: 0.12, glissVol: 0.044, glissType: 'triangle', glissDelaySec: 0.01, gliss2From: 1180, gliss2To: 440, gliss2Dur: 0.09, gliss2Vol: 0.026, gliss2Type: 'sine', gliss2DelaySec: 0.045, tickFrom: 2800, tickTo: 1800, tickDur: 0.03, tickVol: 0.03, chimeNotes: [988], chimeDur: 0.16, chimeVol: 0.018, chimeDelaySec: 0.035, bodyFrom: 260, bodyTo: 105, bodyDur: 0.1, bodyVol: 0.048, crackleTicks: 3, crackleFreq: 3600, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.03, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.28 },
+    hit3: { whooshFrom: 1500, whooshMidFreq: 2900, whooshMidFrac: 0.32, whooshTo: 240, whooshQ: 2.0, whooshDur: 0.19, whooshVol: 0.095, whooshAttackSec: 0.018, whooshFilter: 'bandpass', glissFrom: 620, glissTo: 1180, glissDur: 0.055, glissVol: 0.038, glissType: 'triangle', glissDelaySec: 0.01, gliss2From: 1180, gliss2To: 340, gliss2Dur: 0.14, gliss2Vol: 0.046, gliss2Type: 'sawtooth', gliss2DelaySec: 0.055, fmNotes: [330], fmDur: 0.22, fmVol: 0.026, fmDelaySec: 0.05, fmRatio: 3.0, fmIndex: 2.4, bodyFrom: 220, bodyTo: 82, bodyDur: 0.12, bodyVol: 0.058, crackleTicks: 4, crackleFreq: 3400, crackleDur: 0.032, crackleVol: 0.024, crackleStartSec: 0.03, crackleStepSec: 0.038, crackleFilter: 'highpass', shimmerFreq: 4400, shimmerDur: 0.22, shimmerVol: 0.018, shimmerDelaySec: 0.07, shimmerAttackSec: 0.08, totalDur: 0.34 },
+    heavy: { whooshFrom: 2400, whooshMidFreq: 1800, whooshMidFrac: 0.4, whooshTo: 280, whooshQ: 1.4, whooshDur: 0.32, whooshVol: 0.11, whooshAttackSec: 0.08, whooshFilter: 'bandpass', glissFrom: 1100, glissTo: 220, glissDur: 0.26, glissVol: 0.052, glissType: 'triangle', glissDelaySec: 0.08, subFrom: 98, subTo: 32, subDur: 0.34, subVol: 0.095, subDelaySec: 0.1, fmNotes: [294], fmDur: 0.36, fmVol: 0.036, fmDelaySec: 0.11, fmRatio: 3.0, fmIndex: 2.5, bodyFrom: 180, bodyTo: 65, bodyDur: 0.2, bodyVol: 0.06, crackleTicks: 5, crackleFreq: 3600, crackleDur: 0.032, crackleVol: 0.024, crackleStartSec: 0.12, crackleStepSec: 0.042, crackleFilter: 'highpass', shimmerFreq: 5000, shimmerDur: 0.3, shimmerVol: 0.02, shimmerDelaySec: 0.16, shimmerAttackSec: 0.1, totalDur: 0.5 },
   },
-  hana: { // Lotus Staff v2: wood tap + bead clink, wind + lunar bells; hit3 rising chime, heavy bell + ting
-    hit1: { whooshFrom: 1100, whooshTo: 900, whooshQ: 8, whooshDur: 0.03, whooshVol: 0.05, bodyFrom: 180, bodyTo: 90, bodyDur: 0.08, bodyVol: 0.045, chimeNotes: [3200, 3800], chimeDur: 0.05, chimeVol: 0.016, chimeStepSec: 0.02, totalDur: 0.24 },
-    hit2: { whooshFrom: 2800, whooshTo: 4200, whooshQ: 1.4, whooshDur: 0.18, whooshVol: 0.045, whooshAttackSec: 0.05, whooshDelaySec: 0.01, chimeNotes: [1046, 1568], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.02, chimeDelaySec: 0.03, bodyFrom: 200, bodyTo: 100, bodyDur: 0.09, bodyVol: 0.045, glissFrom: 3000, glissTo: 5200, glissDur: 0.12, glissVol: 0.028, glissDelaySec: 0.02, crackleTicks: 3, crackleFreq: 4200, crackleDur: 0.03, crackleVol: 0.014, crackleStartSec: 0.04, crackleStepSec: 0.05, totalDur: 0.28 },
-    hit3: { whooshFrom: 2800, whooshTo: 4200, whooshQ: 1.4, whooshDur: 0.2, whooshVol: 0.055, whooshAttackSec: 0.05, chimeNotes: [1175, 1568], chimeDur: 0.18, chimeVol: 0.02, chimeStepSec: 0.02, chimeDelaySec: 0.02, glissFrom: 1320, glissTo: 1760, glissDur: 0.12, glissVol: 0.02, glissDelaySec: 0.05, bodyFrom: 220, bodyTo: 90, bodyDur: 0.12, bodyVol: 0.052, crackleTicks: 4, crackleFreq: 5200, crackleDur: 0.03, crackleVol: 0.018, crackleStartSec: 0.04, crackleStepSec: 0.045, totalDur: 0.34 },
-    heavy: { chimeNotes: [1046, 1568], chimeDur: 0.4, chimeVol: 0.024, chimeStepSec: 0.03, glissFrom: 4200, glissTo: 4600, glissDur: 0.1, glissVol: 0.016, glissDelaySec: 0.18, whooshFrom: 1800, whooshTo: 4200, whooshQ: 1.2, whooshDur: 0.28, whooshVol: 0.08, whooshAttackSec: 0.05, whooshDelaySec: 0.03, bodyFrom: 240, bodyTo: 100, bodyDur: 0.18, bodyVol: 0.058, crackleTicks: 5, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.02, crackleStartSec: 0.08, crackleStepSec: 0.05, totalDur: 0.52 },
+  hana: { // Sakura Petal Bolt v3: bright lotus pulse + rising airy petal-bolt zip + sparkling pentatonic chimes
+    hit1: { whooshFrom: 1600, whooshMidFreq: 3600, whooshMidFrac: 0.4, whooshTo: 1400, whooshQ: 1.6, whooshDur: 0.15, whooshVol: 0.072, whooshAttackSec: 0.02, whooshFilter: 'bandpass', glissFrom: 1100, glissTo: 2400, glissDur: 0.13, glissVol: 0.04, glissType: 'sine', glissDelaySec: 0.012, bodyFrom: 260, bodyTo: 130, bodyDur: 0.085, bodyVol: 0.05, bodyType: 'triangle', chimeNotes: [1046, 1318], chimeDur: 0.18, chimeVol: 0.026, chimeStepSec: 0.025, chimeDelaySec: 0.02, crackleTicks: 2, crackleFreq: 4400, crackleDur: 0.026, crackleVol: 0.018, crackleStartSec: 0.035, crackleStepSec: 0.04, shimmerFreq: 5400, shimmerDur: 0.16, shimmerVol: 0.015, shimmerDelaySec: 0.04, shimmerAttackSec: 0.04, totalDur: 0.26 },
+    hit2: { whooshFrom: 1900, whooshMidFreq: 4200, whooshMidFrac: 0.38, whooshTo: 1600, whooshQ: 1.6, whooshDur: 0.17, whooshVol: 0.078, whooshAttackSec: 0.022, whooshFilter: 'bandpass', glissFrom: 1320, glissTo: 2960, glissDur: 0.14, glissVol: 0.044, glissType: 'sine', glissDelaySec: 0.012, bodyFrom: 280, bodyTo: 135, bodyDur: 0.09, bodyVol: 0.052, bodyType: 'triangle', chimeNotes: [1175, 1568], chimeDur: 0.2, chimeVol: 0.028, chimeStepSec: 0.024, chimeDelaySec: 0.02, fmNotes: [1318], fmDur: 0.18, fmVol: 0.02, fmDelaySec: 0.03, fmRatio: 2.0, fmIndex: 1.8, crackleTicks: 3, crackleFreq: 4800, crackleDur: 0.028, crackleVol: 0.02, crackleStartSec: 0.035, crackleStepSec: 0.038, totalDur: 0.29 },
+    hit3: { whooshFrom: 1700, whooshMidFreq: 4600, whooshMidFrac: 0.38, whooshTo: 1200, whooshQ: 1.5, whooshDur: 0.21, whooshVol: 0.088, whooshAttackSec: 0.025, whooshFilter: 'bandpass', glissFrom: 1568, glissTo: 3520, glissDur: 0.16, glissVol: 0.046, glissType: 'sine', glissDelaySec: 0.015, bodyFrom: 240, bodyTo: 95, bodyDur: 0.12, bodyVol: 0.06, bodyType: 'triangle', chimeNotes: [1046, 1318, 1568, 2093], chimeDur: 0.22, chimeVol: 0.03, chimeStepSec: 0.022, chimeDelaySec: 0.02, crackleTicks: 5, crackleFreq: 5200, crackleDur: 0.028, crackleVol: 0.022, crackleStartSec: 0.035, crackleStepSec: 0.035, shimmerFreq: 6000, shimmerDur: 0.22, shimmerVol: 0.018, shimmerDelaySec: 0.055, shimmerAttackSec: 0.05, totalDur: 0.36 },
+    heavy: { whooshFrom: 1400, whooshMidFreq: 4800, whooshMidFrac: 0.42, whooshTo: 900, whooshQ: 1.2, whooshDur: 0.3, whooshVol: 0.1, whooshAttackSec: 0.045, whooshFilter: 'bandpass', whooshDelaySec: 0.02, glissFrom: 1760, glissTo: 3951, glissDur: 0.24, glissVol: 0.048, glissType: 'sine', glissDelaySec: 0.03, subFrom: 130, subTo: 48, subDur: 0.28, subVol: 0.07, subDelaySec: 0.04, bodyFrom: 240, bodyTo: 96, bodyDur: 0.18, bodyVol: 0.064, bodyType: 'triangle', chimeNotes: [880, 1175, 1568, 1976], chimeDur: 0.38, chimeVol: 0.034, chimeStepSec: 0.028, chimeDelaySec: 0.02, fmNotes: [1046], fmDur: 0.34, fmVol: 0.026, fmDelaySec: 0.06, fmRatio: 2.0, fmIndex: 1.6, crackleTicks: 6, crackleFreq: 5600, crackleDur: 0.03, crackleVol: 0.024, crackleStartSec: 0.07, crackleStepSec: 0.04, shimmerFreq: 6400, shimmerDur: 0.28, shimmerVol: 0.022, shimmerDelaySec: 0.1, shimmerAttackSec: 0.08, totalDur: 0.52 },
+  },
+  jorux: { // Scarlet Snap: crisp ruby glass chime + finger-snap rune pop + 3-sigil fan chord
+    hit1: { whooshFrom: 1900, whooshMidFreq: 3200, whooshMidFrac: 0.35, whooshTo: 900, whooshQ: 2.2, whooshDur: 0.14, whooshVol: 0.068, whooshAttackSec: 0.014, whooshFilter: 'bandpass', glissFrom: 880, glissTo: 1760, glissDur: 0.11, glissVol: 0.036, glissType: 'sine', glissDelaySec: 0.01, bodyFrom: 240, bodyTo: 110, bodyDur: 0.08, bodyVol: 0.046, bodyType: 'triangle', chimeNotes: [1319, 1976], chimeDur: 0.16, chimeVol: 0.024, chimeStepSec: 0.02, chimeDelaySec: 0.015, crackleTicks: 2, crackleFreq: 4200, crackleDur: 0.024, crackleVol: 0.016, crackleStartSec: 0.025, crackleStepSec: 0.03, totalDur: 0.24 },
+    hit2: { whooshFrom: 2100, whooshMidFreq: 3600, whooshMidFrac: 0.34, whooshTo: 980, whooshQ: 2.1, whooshDur: 0.16, whooshVol: 0.072, whooshAttackSec: 0.014, whooshFilter: 'bandpass', glissFrom: 1046, glissTo: 2093, glissDur: 0.12, glissVol: 0.04, glissType: 'sine', glissDelaySec: 0.01, bodyFrom: 260, bodyTo: 118, bodyDur: 0.085, bodyVol: 0.05, bodyType: 'triangle', chimeNotes: [1480, 2217], chimeDur: 0.17, chimeVol: 0.026, chimeStepSec: 0.02, chimeDelaySec: 0.015, crackleTicks: 2, crackleFreq: 4500, crackleDur: 0.024, crackleVol: 0.018, crackleStartSec: 0.025, crackleStepSec: 0.03, totalDur: 0.26 },
+    hit3: { whooshFrom: 2400, whooshMidFreq: 4200, whooshMidFrac: 0.32, whooshTo: 650, whooshQ: 1.9, whooshDur: 0.2, whooshVol: 0.084, whooshAttackSec: 0.01, whooshFilter: 'highpass', glissFrom: 1319, glissTo: 2637, glissDur: 0.1, glissVol: 0.042, glissType: 'triangle', glissDelaySec: 0.01, bodyFrom: 220, bodyTo: 72, bodyDur: 0.14, bodyVol: 0.068, bodyType: 'triangle', chimeNotes: [1175, 1760, 2349], chimeDur: 0.22, chimeVol: 0.028, chimeStepSec: 0.024, chimeDelaySec: 0.075, crackleTicks: 4, crackleFreq: 5000, crackleDur: 0.022, crackleVol: 0.024, crackleStartSec: 0.0, crackleStepSec: 0.032, totalDur: 0.34 },
+    heavy: { whooshFrom: 1600, whooshMidFreq: 3800, whooshMidFrac: 0.4, whooshTo: 520, whooshQ: 1.3, whooshDur: 0.28, whooshVol: 0.098, whooshAttackSec: 0.035, whooshFilter: 'bandpass', glissFrom: 740, glissTo: 1480, glissDur: 0.22, glissVol: 0.046, glissType: 'triangle', glissDelaySec: 0.02, subFrom: 120, subTo: 42, subDur: 0.28, subVol: 0.078, subDelaySec: 0.04, bodyFrom: 220, bodyTo: 82, bodyDur: 0.18, bodyVol: 0.062, bodyType: 'triangle', chimeNotes: [587, 880, 1175, 1760], chimeDur: 0.36, chimeVol: 0.032, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 5600, shimmerDur: 0.26, shimmerVol: 0.02, shimmerDelaySec: 0.09, shimmerAttackSec: 0.06, totalDur: 0.48 },
   },
 };
 
@@ -620,10 +627,11 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
   theo: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   vexa: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   hana: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  jorux: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
 };
 
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
-export const BASIC_FILE_VOLUME = 0.65;
+export const BASIC_FILE_VOLUME = 1.0;
 
 /** Optional MP3 overrides for UI clicks (resources/sfx/ui/…); synth cinematic click is the fallback. */
 export const UI_CLICK_FILES = {
@@ -640,10 +648,11 @@ export type VoiceLineId =
   | 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis' | 'golemAwakening'
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
+  | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -736,6 +745,19 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  jorux: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    sigilSpread: ['sigil-spread-1.mp3', 'sigil-spread-2.mp3'],
+    rubyLance: ['ruby-lance-1.mp3', 'ruby-lance-2.mp3'],
+    crimsonSwap: ['crimson-swap-1.mp3', 'crimson-swap-2.mp3'],
+    scarletStarfall: ['scarlet-starfall-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -786,6 +808,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     starfallRibbon: 'starfallRibbon',
     dreamstepBloom: 'dreamstepBloom',
   },
+  jorux: {
+    sigilSpread: 'sigilSpread',
+    rubyLance: 'rubyLance',
+    crimsonSwap: 'crimsonSwap',
+  },
 };
 
 /** Back-compat alias. */
@@ -809,19 +836,38 @@ export class AudioManager {
   private lastClickAt = 0;
   private lastHoverAt = 0;
   private voiceCache = new Map<string, HTMLAudioElement>();
-  private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode }>();
+  private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode; echo: GainNode }>();
+  private activeVoiceEl: HTMLAudioElement | null = null;
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastHurtVoiceAt = 0;
   private lastIdleVoiceAt = 0;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
+  private resultLoopTimer: number | null = null;
+  private resultLoopDelay: number | null = null;
+  private resultLoopKind: 'victory' | 'defeat' | null = null;
+  private resultLoopGains: GainNode[] = [];
+  private resultLoopAudio: HTMLAudioElement | null = null;
+  private resultLoopCustomFailed = new Set<'victory' | 'defeat'>();
+  private levelUpAudio: HTMLAudioElement | null = null;
+  private levelUpFailed = false;
+  private waveClearAudio: HTMLAudioElement | null = null;
+  private waveClearFailed = false;
+  private transitionAudio: HTMLAudioElement | null = null;
+  private transitionFailed = false;
+  private bossDeathCache = new Map<'male' | 'female', HTMLAudioElement>();
   private sfxBus: GainNode | null = null;
   private sfxBusContext: AudioContext | null = null;
+  private voiceBusInput: GainNode | null = null;
+  private voiceBusVerbInput: GainNode | null = null;
+  private voiceBusEchoInput: GainNode | null = null;
+  private voiceBusContext: AudioContext | null = null;
   private basicGroupSink: GainNode[] | null = null;
   private basicVoices: { hero: CharacterId; gains: GainNode[]; endsAt: number }[] = [];
-  private basicSfxCache = new Map<string, HTMLAudioElement[]>();
-  private basicSfxPoolIndex = new Map<string, number>();
   private basicSfxUnavailable = new Set<string>();
+  private lastSkillPlayedAt = new Map<SkillId, number>();
+  private basicBufferCache = new Map<string, { buffer: AudioBuffer; startOffset: number }>();
+  private basicBufferLoading = new Set<string>();
   private uiClickCache = new Map<string, HTMLAudioElement[]>();
   private uiClickPoolIndex = new Map<string, number>();
   private uiClickUnavailable = new Set<string>();
@@ -856,9 +902,15 @@ export class AudioManager {
     this.reverbBuffer = null;
     this.voiceCache.clear();
     this.voiceChainCache.clear();
+    this.activeVoiceEl = null;
+    this.stopResultLoop();
     this.yukiStorm = null;
     this.sfxBus = null;
     this.sfxBusContext = null;
+    this.voiceBusInput = null;
+    this.voiceBusVerbInput = null;
+    this.voiceBusEchoInput = null;
+    this.voiceBusContext = null;
     this.sfxReverbNode = null;
     this.sfxReverbContext = null;
     this.basicGroupSink = null;
@@ -867,12 +919,35 @@ export class AudioManager {
 
   setMuted(muted: boolean): void {
     this.settings = { ...this.settings, muted };
-    if (muted) this.stopYukiStorm();
+    if (muted) {
+      this.stopYukiStorm();
+      this.stopVoice();
+      this.stopResultLoop();
+    }
   }
 
   applySettings(settings: AudioSettings): void {
     this.settings = { ...settings };
-    if (settings.muted) this.stopYukiStorm();
+    if (this.resultLoopAudio) {
+      this.resultLoopAudio.volume = Math.max(0, Math.min(1, effectiveMusicMultiplier(this.settings)));
+    }
+    if (settings.muted) {
+      this.stopYukiStorm();
+      this.stopVoice();
+      this.stopResultLoop();
+    }
+  }
+
+  /** Stop the currently playing hero voice line immediately (e.g. when switching heroes in the roster). */
+  stopVoice(): void {
+    if (!this.activeVoiceEl) return;
+    try {
+      this.activeVoiceEl.pause();
+      this.activeVoiceEl.currentTime = 0;
+    } catch {
+      // Ignore media teardown errors.
+    }
+    this.activeVoiceEl = null;
   }
 
   /**
@@ -932,13 +1007,13 @@ export class AudioManager {
     if (this.sfxBus && this.sfxBusContext === ctx) return this.sfxBus;
     const input = ctx.createGain();
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -14;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 10;
-    compressor.attack.value = 0.002;
-    compressor.release.value = 0.24;
+    compressor.threshold.value = -9;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.14;
     const makeup = ctx.createGain();
-    makeup.gain.value = 1.7;
+    makeup.gain.value = 1.5;
     input.connect(compressor);
     compressor.connect(makeup);
     makeup.connect(ctx.destination);
@@ -1239,6 +1314,7 @@ export class AudioManager {
   }
 
   selectHunter(characterId: CharacterId): void {
+    this.preloadBasicSfx(characterId);
     const v = HUNTER_VOICES[characterId];
     const j = this.jitter(0.035);
     this.noiseBurst(0.05, v.noiseFreq * j, 1.8, 0.018, 0, v.noiseFreq * 1.45 * j);
@@ -1614,7 +1690,7 @@ export class AudioManager {
     const now = ctx.currentTime;
     this.basicVoices = this.basicVoices.filter((v) => v.endsAt > now);
     const active = this.basicVoices.filter((v) => v.hero === hero);
-    while (active.length >= 3) {
+    while (active.length >= 6) {
       const oldest = active.shift();
       if (!oldest) break;
       this.basicVoices = this.basicVoices.filter((v) => v !== oldest);
@@ -1639,62 +1715,108 @@ export class AudioManager {
     this.stealBasicVoice(hero);
     const sink: GainNode[] = [];
     this.basicGroupSink = sink;
-    this.playBasicLayer(tier, j);
-    this.basicGroupSink = null;
+    const prevBoost = this.skillBoost;
+    this.skillBoost = SKILL_SFX_GAIN;
+    try {
+      this.playBasicLayer(tier, j);
+    } finally {
+      this.skillBoost = prevBoost;
+      this.basicGroupSink = null;
+    }
     if (this.context && sink.length > 0) {
       this.basicVoices.push({ hero, gains: sink, endsAt: this.context.currentTime + (tier.totalDur ?? 0.35) });
     }
+    return;
   }
 
-  private basicSfxPool(key: string): HTMLAudioElement[] {
-    let pool = this.basicSfxCache.get(key);
-    if (pool) return pool;
-    pool = [];
-    for (let i = 0; i < 3; i += 1) {
-      const el = new Audio(assetUrl(key));
-      el.preload = 'auto';
-      el.addEventListener('error', () => { this.basicSfxUnavailable.add(key); }, { once: true });
-      pool.push(el);
-    }
-    this.basicSfxCache.set(key, pool);
-    return pool;
+  private preloadBasicBuffer(key: string): void {
+    if (this.basicBufferCache.has(key) || this.basicBufferLoading.has(key) || this.basicSfxUnavailable.has(key)) return;
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
+    this.basicBufferLoading.add(key);
+    void fetch(assetUrl(key))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        // Trim leading silence so the sound starts right at the first audible transient.
+        let firstSample = 0;
+        const threshold = 0.02;
+        outer: for (let i = 0; i < buffer.length; i += 1) {
+          for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
+            if (Math.abs(buffer.getChannelData(ch)[i]) >= threshold) {
+              firstSample = i;
+              break outer;
+            }
+          }
+        }
+        const backOff = Math.floor(buffer.sampleRate * 0.005);
+        const startOffset = Math.max(0, firstSample - backOff) / buffer.sampleRate;
+        this.basicBufferCache.set(key, { buffer, startOffset });
+      })
+      .catch(() => {
+        this.basicSfxUnavailable.add(key);
+      })
+      .finally(() => {
+        this.basicBufferLoading.delete(key);
+      });
   }
 
   /**
-   * Generated-file basic tier: 3-element round-robin pool per tier (the
-   * polyphony cap), micro-pitch via playbackRate. Returns false when the
-   * file is known-missing so the synth tier plays instead; a failed first
-   * play marks it unavailable and falls back for that hit too.
+   * Generated-file basic tier: prefers pre-decoded Web Audio AudioBuffer with
+   * automatic leading-silence trim (zero latency & tight overlapping combos).
+   * Falls back to synth while decoding or if missing.
    */
-  private tryPlayBasicFile(hero: CharacterId, tierKey: BasicTierKey, tier: BasicHitSpec, j: number): boolean {
+  private tryPlayBasicFile(hero: CharacterId, tierKey: BasicTierKey, _tier: BasicHitSpec, j: number): boolean {
     const key = `sfx/basic/${hero}/${BASIC_SFX_FILES[hero][tierKey]}`;
     if (this.basicSfxUnavailable.has(key)) return false;
-    const pool = this.basicSfxPool(key);
-    const idx = (this.basicSfxPoolIndex.get(key) ?? 0) % pool.length;
-    this.basicSfxPoolIndex.set(key, idx + 1);
-    const el = pool[idx];
-    el.playbackRate = j;
-    el.volume = Math.max(0, Math.min(1, BASIC_FILE_VOLUME * this.gainFor(false)));
+    this.preloadBasicBuffer(key);
+    const entry = this.basicBufferCache.get(key);
+    if (!entry) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
     try {
-      el.currentTime = 0;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      const tierPitch =
+        hero === 'yuki' || hero === 'ren'
+          ? (tierKey === 'hit2' ? 1.14 : tierKey === 'hit3' ? 0.86 : tierKey === 'heavy' ? 0.78 : 1)
+          : hero === 'lumi'
+            ? (tierKey === 'hit2' ? 1.1 : tierKey === 'hit3' ? 0.92 : tierKey === 'heavy' ? 0.82 : 1)
+            : hero === 'vexa' || hero === 'hana'
+              ? (tierKey === 'hit2' ? 1.12 : tierKey === 'hit3' ? 0.88 : tierKey === 'heavy' ? 0.8 : 1)
+              : hero === 'theo'
+                ? (tierKey === 'hit2' ? 0.86 : tierKey === 'hit3' ? 0.74 : tierKey === 'heavy' ? 0.62 : 0.98)
+                : 1;
+      source.buffer = entry.buffer;
+      source.playbackRate.value = j * tierPitch;
+      const heroVol = hero === 'hana' ? 0.95 : 1;
+      gain.gain.value = Math.max(0, Math.min(1, BASIC_FILE_VOLUME * heroVol * this.gainFor(false)));
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => {
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore teardown errors.
+        }
+      };
+      source.start(ctx.currentTime, entry.startOffset);
+      return true;
     } catch {
-      // Not loaded yet — play() below still triggers the load.
+      return false;
     }
-    const played = el.play();
-    if (played) {
-      void played.catch(() => {
-        this.basicSfxUnavailable.add(key);
-        this.playBasicSynth(hero, tier, j);
-      });
-    }
-    return true;
   }
 
-  /** Warm the generated-basic pools for a hero (missing files just mark unavailable). */
+  /** Warm the generated-basic buffers for a hero (missing files just mark unavailable). */
   preloadBasicSfx(hero: CharacterId): void {
     (Object.keys(BASIC_SFX_FILES[hero]) as BasicTierKey[]).forEach((tierKey) => {
-      this.basicSfxPool(`sfx/basic/${hero}/${BASIC_SFX_FILES[hero][tierKey]}`);
+      this.preloadBasicBuffer(`sfx/basic/${hero}/${BASIC_SFX_FILES[hero][tierKey]}`);
     });
+    if (hero === 'lumi') this.preloadBasicBuffer('sfx/basic/lumi/impact.mp3');
   }
 
   playBasic(characterId: CharacterId, comboStep = 1, isHeavy = false): void {
@@ -1708,6 +1830,10 @@ export class AudioManager {
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
+    const nowMs = performance.now();
+    const prevAt = this.lastSkillPlayedAt.get(skill) ?? 0;
+    if (nowMs - prevAt < 45) return;
+    this.lastSkillPlayedAt.set(skill, nowMs);
     const j = this.jitter(0.045);
     this.skillBoost = SKILL_SFX_GAIN;
     switch (skill) {
@@ -1811,27 +1937,41 @@ export class AudioManager {
         break;
       }
       case 'stormbellSpin': {
-        // Coil whine charge -> thunderbolt crack + arc slash -> static discharge + low rumble.
+        // FM bronze-electric bell strike -> L/R spinning vortex slices -> thunderbolt crack + sub slam -> static & rumble.
         const t = ZEKO_SFX.stormbell;
+        this.fmTone(659.25 * j, 0.65, 0.042, 0, 2.4, 2.8);
         this.noiseBurst(t.coilNoiseDur, t.coilNoiseFrom * j, t.coilNoiseQ, t.coilNoiseVol, 0, t.coilNoiseTo * j, false, 'bandpass', t.coilAttackSec);
-        this.tone(t.coilToneFrom * j, t.coilToneDur, 'sine', t.coilToneVol, t.coilToneTo * j);
+        this.tone(t.coilToneFrom * j, t.coilToneDur, 'triangle', t.coilToneVol, t.coilToneTo * j);
+        // 3 swirling stereo blade-wind slices across the spin
+        [-0.45, 0.45, -0.3].forEach((pan, idx) => {
+          this.noiseBurst(0.14, (1400 + idx * 350) * j, 2.0, 0.072, 0.05 + idx * 0.11, (5200 + idx * 400) * j, false, 'bandpass', 0.015, pan);
+        });
         this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, t.crackDelaySec, t.crackTo * j);
         this.noiseBurst(t.arcDur, t.arcFrom * j, t.arcQ, t.arcVol, t.arcDelaySec, t.arcTo * j);
-        this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, t.rumbleDelaySec, t.rumbleTo * j, false, 'lowpass', t.rumbleAttackSec);
         this.tone(t.lowFrom * j, t.lowDur, 'sine', t.lowVol, t.lowTo * j, t.lowDelaySec);
+        this.noiseBurst(t.rumbleDur, t.rumbleFrom * j, 0.7, t.rumbleVol, t.rumbleDelaySec, t.rumbleTo * j, false, 'lowpass', t.rumbleAttackSec);
+        this.fmTone(987.77 * j, 0.55, 0.022, 0.24, 2.0, 1.8);
         for (let i = 0; i < t.staticTicks; i += 1) {
           this.noiseBurst(t.staticDur, t.staticFreq * j * (0.8 + Math.random() * 0.45), 3.0, t.staticVol, t.staticStartSec + i * t.staticStepSec);
         }
         break;
       }
       case 'cracklingBarrage': {
-        // Tesla ignition -> 4 bouncing zap arcs panning as they chain -> hum/sizzle/spark tail.
+        // Tesla coil charge -> 6 stereo-panning lightning arcs (whip + snap tone + punch) -> static bed -> crescendo & ozone tail.
         const t = ZEKO_SFX.barrage;
+        this.tone(420 * j, 0.2, 'triangle', 0.03, 1800 * j, 0);
         this.noiseBurst(t.igniteDur, t.igniteFrom * j, t.igniteQ, t.igniteVol, 0, t.igniteTo * j, false, 'bandpass', t.igniteAttackSec);
+        this.gatedNoiseBurst(0.78, 3800 * j, 1.2, 0.032, 48, 0.16, 'highpass');
         for (let i = 0; i < t.zapTicks; i += 1) {
+          const delay = t.zapStartSec + i * t.zapStepSec;
           const pan = t.zapPans[i % t.zapPans.length];
-          this.noiseBurst(t.zapDur, t.zapFrom * j * (0.9 + Math.random() * 0.2), t.zapQ, t.zapVol, t.zapStartSec + i * t.zapStepSec, t.zapTo * j, false, 'bandpass', 0, pan);
+          const pitchLift = 1 + i * 0.06;
+          this.noiseBurst(t.zapDur, t.zapFrom * j * pitchLift, t.zapQ, t.zapVol, delay, t.zapTo * j, false, 'bandpass', 0, pan);
+          this.tone(2400 * j * pitchLift, 0.075, 'triangle', 0.034, 520 * j, delay, false, pan);
+          this.tone(180 * j, 0.085, 'sine', 0.042, 64 * j, delay, false, pan);
         }
+        // Final crescendo discharge
+        this.tone(128 * j, 0.38, 'sine', 0.095, 38 * j, 0.9);
         this.tone(t.humFreq * j, t.humDur, 'sine', t.humVol, t.humFreq * 0.98 * j, t.humDelaySec);
         this.noiseBurst(t.sizzleDur, t.sizzleFreq * j, 0.8, t.sizzleVol, t.sizzleDelaySec, undefined, false, 'highpass', t.sizzleAttackSec);
         for (let i = 0; i < t.sparkTicks; i += 1) {
@@ -2065,6 +2205,32 @@ export class AudioManager {
         this.noiseBurst(t.echoDur, t.echoFrom * j, t.echoQ, t.echoVol, t.echoDelaySec, t.echoTo * j, false, 'bandpass', t.echoAttackSec, t.echoPan);
         break;
       }
+      // ── Jorux (Astral Noble) ──
+      case 'sigilSpread': {
+        this.noiseBurst(0.16, 2600 * j, 1.9, 0.085, 0, 900 * j, false, 'bandpass', 0.01);
+        for (let i = 0; i < 4; i += 1) {
+          this.tone((920 + i * 165) * j, 0.14, 'triangle', 0.036, (1480 + i * 190) * j, 0.03 + i * 0.032);
+        }
+        this.tone(130 * j, 0.24, 'triangle', 0.09, 48 * j, 0.14);
+        this.noiseBurst(0.22, 1100 * j, 1.1, 0.075, 0.15, 220 * j, false, 'lowpass');
+        break;
+      }
+      case 'rubyLance': {
+        this.tone(420 * j, 0.16, 'sine', 0.055, 1680 * j, 0);
+        this.tone(840 * j, 0.14, 'triangle', 0.04, 2480 * j, 0.02);
+        this.noiseBurst(0.28, 3400 * j, 1.4, 0.1, 0.1, 780 * j, false, 'bandpass', 0.01);
+        this.tone(190 * j, 0.2, 'sawtooth', 0.06, 72 * j, 0.1);
+        this.tone(1760 * j, 0.24, 'sine', 0.038, 1319 * j, 0.13);
+        break;
+      }
+      case 'crimsonSwap': {
+        this.tone(620 * j, 0.11, 'triangle', 0.06, 180 * j, 0);
+        this.noiseBurst(0.14, 2800 * j, 2.0, 0.08, 0.01, 640 * j, false, 'bandpass');
+        this.tone(110 * j, 0.22, 'sine', 0.11, 38 * j, 0.08);
+        this.noiseBurst(0.22, 1800 * j, 1.0, 0.09, 0.08, 280 * j, false, 'lowpass');
+        this.tone(1175 * j, 0.18, 'sine', 0.034, 880 * j, 0.09);
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -2073,6 +2239,10 @@ export class AudioManager {
   playUltimate(characterId: CharacterId, includeVoice = true): void {
     const j = this.jitter(0.03);
     this.skillBoost = SKILL_SFX_GAIN;
+    if (includeVoice) this.duckBgm(0.25, 1.8, 1.0);
+    // Universal cinematic ultimate activation hit: bass drop + brief air vacuum.
+    this.tone(110 * j, 0.34, 'sine', 0.085, 32 * j, 0);
+    this.noiseBurst(0.18, 2200 * j, 1.4, 0.055, 0, 480 * j, false, 'bandpass', 0.02);
     switch (characterId) {
       case 'yuki': {
         // Glacial Nova v4: lowpass noise swell -> freeze beat -> sub drop + lowpass
@@ -2242,6 +2412,22 @@ export class AudioManager {
         if (includeVoice) this.playVoice('thousandPetalEclipse', t.voiceDelaySec, 'hana');
         break;
       }
+      case 'jorux': {
+        // Scarlet Starfall: finger snap + portal tear -> staggered meteor whistles -> heavy sub-drop impact at 1.6s.
+        this.noiseBurst(0.05, 4800 * j, 2.2, 0.09, 0, undefined, false, 'highpass');
+        this.tone(240 * j, 0.45, 'sawtooth', 0.06, 52 * j, 0.06);
+        this.noiseBurst(0.55, 2200 * j, 0.9, 0.1, 0.08, 360 * j, false, 'bandpass', 0.08);
+        for (let i = 0; i < 6; i += 1) {
+          const at = 0.35 + i * 0.2;
+          this.tone((1480 - i * 80) * j, 0.16, 'triangle', 0.04, 240 * j, at);
+          this.tone(115 * j, 0.22, 'sine', 0.08, 42 * j, at + 0.08);
+        }
+        // Centerpiece meteor climax at 1.6s
+        this.tone(118 * j, 0.72, 'sine', 0.14, 30 * j, 1.6);
+        this.noiseBurst(0.65, 1600 * j, 0.75, 0.12, 1.6, 180 * j, false, 'lowpass');
+        if (includeVoice) this.playVoice('scarletStarfall', 0.06, 'jorux');
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -2273,7 +2459,8 @@ export class AudioManager {
     // anti-spam gates.
     if (line === 'idle' && now - this.lastIdleVoiceAt < YUKI_SFX.voice.idleCooldownMs) return;
     if (line === 'hurt' && now - this.lastHurtVoiceAt < YUKI_SFX.voice.hurtCooldownMs) return;
-    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line !== 'death' && line !== 'lowHp' && line !== 'victory' && line !== 'select' && now - this.lastVoiceAt < YUKI_SFX.voice.cooldownMs) return;
+    if (line === 'select') this.stopVoice();
     if (line === 'hurt') this.lastHurtVoiceAt = now;
     if (line === 'idle') this.lastIdleVoiceAt = now;
     this.lastVoiceAt = now;
@@ -2295,40 +2482,16 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    // Ultimate lines only (Glacial Nova / Solar Inferno / Celestial Soul Weaver / Golem Awakening / Phantom Eclipse / Thousand-Petal Eclipse): route through a light
-    // hall reverb (wet mix per spec) so the ult name rings over the impact;
-    // gains replace el.volume there.
-    const playWithReverb = (): boolean => {
-      const ctx = this.ensureContext();
-      if (!ctx) return false;
-      try {
-        let chain = this.voiceChainCache.get(key);
-        if (!chain) {
-          const srcNode = ctx.createMediaElementSource(el);
-          const dry = ctx.createGain();
-          const wet = ctx.createGain();
-          const verb = ctx.createConvolver();
-          verb.buffer = this.getReverbBuffer(ctx);
-          srcNode.connect(dry);
-          dry.connect(ctx.destination);
-          srcNode.connect(verb);
-          verb.connect(wet);
-          wet.connect(ctx.destination);
-          chain = { dry, wet };
-          this.voiceChainCache.set(key, chain);
-        }
-        chain.dry.gain.value = Math.max(0.0002, targetVolume);
-        chain.wet.gain.value = Math.max(0, (line === 'solarInferno' ? YUKI_SFX.renUlt.reverbWet : YUKI_SFX.nova.reverbWet) * targetVolume);
-        el.volume = 1;
-        el.currentTime = 0;
-        void el.play().catch(() => undefined);
-        return true;
-      } catch {
-        return false;
-      }
-    };
+    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse';
+    const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
+    const isReactive = line === 'hurt' || line === 'lowHp';
+    const isFinish = line === 'victory' || line === 'death';
+    const reverbWet = isUlt ? 0.38 : isFinish ? 0.26 : isReactive ? 0.18 : isSelectOrIdle ? 0.14 : 0.28;
+    const echoSend = isUlt ? 0.30 : isFinish ? 0.18 : isReactive ? 0.10 : isSelectOrIdle ? 0.08 : 0.24;
     const play = () => {
-      if ((line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse') && playWithReverb()) return;
+      if (this.activeVoiceEl && this.activeVoiceEl !== el) this.stopVoice();
+      this.activeVoiceEl = el;
+      if (this.routeCinematicVoice(key, el, targetVolume, reverbWet, echoSend)) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -2371,8 +2534,10 @@ export class AudioManager {
       el.preload = 'auto';
       this.voiceCache.set(key, el);
     }
-    el.volume = Math.max(0, Math.min(1, YUKI_SFX.voice.announcerVolume * voiceScale));
+    const targetVolume = Math.max(0, Math.min(1, YUKI_SFX.voice.announcerVolume * voiceScale));
+    el.volume = targetVolume;
     const play = () => {
+      if (this.routeCinematicVoice(key, el, targetVolume, 0.38, 0.30)) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -2396,17 +2561,143 @@ export class AudioManager {
     });
   }
 
-  /** Short decaying-noise impulse for the Nova line's hall reverb. */
+  /**
+   * Shared cinematic spirit vocal bus:
+   * - ONE dry chain: HPF (100 Hz) -> Warmth (+2 dB @ 200 Hz) -> Presence (+3.5 dB @ 3 kHz)
+   *   -> Air high-shelf (+3 dB @ 6.5 kHz) -> gentle compressor
+   * - ONE temple hall reverb chain: HPF (260 Hz) -> ConvolverNode (2.2s damped tail + 18ms pre-delay)
+   * - ONE subtle spirit echo chain: Delay (135ms) -> LP (3.2 kHz) -> feedback (0.18) -> return (0.28)
+   */
+  private getVoiceBus(ctx: AudioContext): { input: GainNode; verbInput: GainNode; echoInput: GainNode } {
+    if (this.voiceBusInput && this.voiceBusVerbInput && this.voiceBusEchoInput && this.voiceBusContext === ctx) {
+      return { input: this.voiceBusInput, verbInput: this.voiceBusVerbInput, echoInput: this.voiceBusEchoInput };
+    }
+    const input = ctx.createGain();
+    const hpf = ctx.createBiquadFilter();
+    hpf.type = 'highpass';
+    hpf.frequency.value = 100;
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = 'peaking';
+    warmth.frequency.value = 200;
+    warmth.Q.value = 1.0;
+    warmth.gain.value = 2.0;
+    const presence = ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 3000;
+    presence.Q.value = 1.1;
+    presence.gain.value = 3.5;
+    const air = ctx.createBiquadFilter();
+    air.type = 'highshelf';
+    air.frequency.value = 6500;
+    air.gain.value = 3.0;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 12;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.16;
+    input.connect(hpf);
+    hpf.connect(warmth);
+    warmth.connect(presence);
+    presence.connect(air);
+    air.connect(comp);
+    comp.connect(ctx.destination);
+
+    // Single shared temple reverb return (HPF 260Hz keeps low rumble out of the hall).
+    const verbInput = ctx.createGain();
+    const verbHpf = ctx.createBiquadFilter();
+    verbHpf.type = 'highpass';
+    verbHpf.frequency.value = 260;
+    const verb = ctx.createConvolver();
+    verb.buffer = this.getReverbBuffer(ctx);
+    verbInput.connect(verbHpf);
+    verbHpf.connect(verb);
+    verb.connect(ctx.destination);
+
+    // Single shared spirit slapback echo (135ms, warm LP 3.2kHz, gentle feedback).
+    const echoInput = ctx.createGain();
+    const delay = ctx.createDelay(0.5);
+    delay.delayTime.value = 0.135;
+    const echoLp = ctx.createBiquadFilter();
+    echoLp.type = 'lowpass';
+    echoLp.frequency.value = 3200;
+    const echoFb = ctx.createGain();
+    echoFb.gain.value = 0.18;
+    const echoReturn = ctx.createGain();
+    echoReturn.gain.value = 0.28;
+    echoInput.connect(delay);
+    delay.connect(echoLp);
+    echoLp.connect(echoFb);
+    echoFb.connect(delay);
+    echoLp.connect(echoReturn);
+    echoReturn.connect(ctx.destination);
+
+    this.voiceBusInput = input;
+    this.voiceBusVerbInput = verbInput;
+    this.voiceBusEchoInput = echoInput;
+    this.voiceBusContext = ctx;
+    return { input, verbInput, echoInput };
+  }
+
+  /**
+   * Route any voice or announcer element through the shared cinematic spirit vocal bus
+   * with per-line dry, temple-reverb, and spirit-echo send levels.
+   */
+  private routeCinematicVoice(
+    key: string,
+    el: HTMLAudioElement,
+    targetVolume: number,
+    reverbWet: number,
+    echoSend = 0.14,
+  ): boolean {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    try {
+      let chain = this.voiceChainCache.get(key);
+      if (!chain) {
+        const bus = this.getVoiceBus(ctx);
+        const srcNode = ctx.createMediaElementSource(el);
+        const dry = ctx.createGain();
+        const wet = ctx.createGain();
+        const echo = ctx.createGain();
+        srcNode.connect(dry);
+        dry.connect(bus.input);
+        srcNode.connect(wet);
+        wet.connect(bus.verbInput);
+        srcNode.connect(echo);
+        echo.connect(bus.echoInput);
+        chain = { dry, wet, echo };
+        this.voiceChainCache.set(key, chain);
+      }
+      chain.dry.gain.value = Math.max(0.0002, targetVolume);
+      chain.wet.gain.value = Math.max(0, reverbWet * targetVolume);
+      chain.echo.gain.value = Math.max(0, echoSend * targetVolume);
+      el.volume = 1;
+      el.currentTime = 0;
+      void el.play().catch(() => undefined);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Warm 2.2s shrine/temple hall impulse with 18ms pre-delay and damped tail. */
   private getReverbBuffer(ctx: AudioContext): AudioBuffer {
     if (this.reverbBuffer && this.reverbBuffer.sampleRate === ctx.sampleRate) {
       return this.reverbBuffer;
     }
-    const length = Math.max(1, Math.floor(ctx.sampleRate * YUKI_SFX.nova.reverbDecaySec));
+    const decaySec = 2.2;
+    const preDelaySamples = Math.floor(ctx.sampleRate * 0.018);
+    const length = Math.max(1, Math.floor(ctx.sampleRate * decaySec));
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) {
-      const t = i / length;
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.5);
+    let lp = 0;
+    for (let i = preDelaySamples; i < length; i += 1) {
+      const t = (i - preDelaySamples) / Math.max(1, length - preDelaySamples);
+      const raw = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.1);
+      // Gentle one-pole low-pass damping so the hall blooms warmly instead of hissing.
+      lp = lp * 0.55 + raw * 0.45;
+      data[i] = lp;
     }
     this.reverbBuffer = buffer;
     return buffer;
@@ -2511,24 +2802,60 @@ export class AudioManager {
     this.tone(t.toneFrom * j, t.toneDur, 'triangle', t.toneVol, t.toneTo * j, 0, false, pan);
   }
 
-  /** Jump take-off stomp (JUMP_STOMP_SFX): planted-foot push-off thud + scuff. */
+  /** Jump take-off stomp (JUMP_STOMP_SFX): punchy push-off thud + dash-like upward air rush. */
   jumpStomp(): void {
     const t = JUMP_STOMP_SFX;
     const j = this.jitter(0.06);
-    this.tone(t.takeoffSubFrom * j, t.takeoffSubDur, 'sine', t.takeoffSubVol, t.takeoffSubTo * j);
-    this.tone(t.takeoffBodyFrom * j, t.takeoffBodyDur, 'triangle', t.takeoffBodyVol, t.takeoffBodyTo * j);
-    this.noiseBurst(t.takeoffNoiseDur, t.takeoffNoiseFreq * j, 0.9, t.takeoffNoiseVol, 0, t.takeoffNoiseFreq * 0.5 * j, false, 'lowpass');
-    this.noiseBurst(t.takeoffTickDur, t.takeoffTickFreq * j, 2.2, t.takeoffTickVol, 0, undefined, false, 'bandpass');
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.4;
+    try {
+      this.tone(t.takeoffSubFrom * j, t.takeoffSubDur, 'sine', t.takeoffSubVol, t.takeoffSubTo * j);
+      this.tone(t.takeoffBodyFrom * j, t.takeoffBodyDur, 'triangle', t.takeoffBodyVol, t.takeoffBodyTo * j);
+      this.noiseBurst(t.takeoffNoiseDur, t.takeoffNoiseFreq * j, 0.9, t.takeoffNoiseVol, 0, t.takeoffNoiseFreq * 0.5 * j, false, 'lowpass');
+      this.noiseBurst(t.takeoffTickDur, t.takeoffTickFreq * j, 2.2, t.takeoffTickVol, 0, undefined, false, 'bandpass');
+      // Dash-like upward air-rush lift so jump reads clearly in combat.
+      this.noiseBurst(0.18, 460 * j, 1.5, 0.085, 0, 2400 * j, false, 'bandpass', 0.02);
+      this.tone(200 * j, 0.14, 'triangle', 0.024, 520 * j);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
   }
 
   /** Jump landing thud (JUMP_STOMP_SFX): deeper ground impact + crunch. */
   landStomp(): void {
     const t = JUMP_STOMP_SFX;
     const j = this.jitter(0.06);
-    this.tone(t.landSubFrom * j, t.landSubDur, 'sine', t.landSubVol, t.landSubTo * j);
-    this.tone(t.landBodyFrom * j, t.landBodyDur, 'triangle', t.landBodyVol, t.landBodyTo * j);
-    this.noiseBurst(t.landNoiseDur, t.landNoiseFreq * j, 0.9, t.landNoiseVol, 0, t.landNoiseFreq * 0.55 * j, false, 'lowpass');
-    this.noiseBurst(t.landCrunchDur, t.landCrunchFreq * j, 1.6, t.landCrunchVol, t.landCrunchDelaySec, undefined, false, 'bandpass');
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.2;
+    try {
+      this.tone(t.landSubFrom * j, t.landSubDur, 'sine', t.landSubVol, t.landSubTo * j);
+      this.tone(t.landBodyFrom * j, t.landBodyDur, 'triangle', t.landBodyVol, t.landBodyTo * j);
+      this.noiseBurst(t.landNoiseDur, t.landNoiseFreq * j, 0.9, t.landNoiseVol, 0, t.landNoiseFreq * 0.55 * j, false, 'lowpass');
+      this.noiseBurst(t.landCrunchDur, t.landCrunchFreq * j, 1.6, t.landCrunchVol, t.landCrunchDelaySec, undefined, false, 'bandpass');
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Lane-swap hop (▲/▼): snappy jump-style push-off + dash-like air rush. */
+  laneHop(dir: 'up' | 'down' = 'up'): void {
+    const t = JUMP_STOMP_SFX;
+    const bias = dir === 'up' ? 1.08 : 0.92;
+    const j = this.jitter(0.05) * bias;
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.4;
+    try {
+      this.tone(t.takeoffSubFrom * j, t.takeoffSubDur * 0.85, 'sine', t.takeoffSubVol * 0.85, t.takeoffSubTo * j);
+      this.tone(t.takeoffBodyFrom * j, t.takeoffBodyDur * 0.85, 'triangle', t.takeoffBodyVol * 0.9, t.takeoffBodyTo * j);
+      this.noiseBurst(t.takeoffNoiseDur * 0.85, t.takeoffNoiseFreq * j, 0.9, t.takeoffNoiseVol * 0.85, 0, t.takeoffNoiseFreq * 0.5 * j, false, 'lowpass');
+      this.noiseBurst(t.takeoffTickDur, t.takeoffTickFreq * j, 2.2, t.takeoffTickVol, 0, undefined, false, 'bandpass');
+      const fromFreq = dir === 'up' ? 480 : 1200;
+      const toFreq = dir === 'up' ? 2400 : 420;
+      this.noiseBurst(0.16, fromFreq * j, 1.5, 0.08, 0, toFreq * j, false, 'bandpass', 0.018);
+      this.tone((dir === 'up' ? 210 : 320) * j, 0.12, 'triangle', 0.022, (dir === 'up' ? 500 : 150) * j);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
   }
 
   /** Duck the BGM engine to a fraction of its target gain, hold, then recover. Wired by App to DungeonMusicEngine.duck; no-op when unwired. */
@@ -2599,6 +2926,26 @@ export class AudioManager {
   }
 
   /** Boss dying (~2.0s): power-down collapse + fracture pops -> collapse thud + crumble -> hollow wind. Ducks BGM to 0.3. */
+  /** Play the male or female boss/lord death MP3 (layered over the collapse SFX). */
+  playBossDeathVoice(gender: 'male' | 'female'): void {
+    const scale = effectiveVoiceMultiplier(this.settings);
+    if (scale <= 0.0005 || typeof Audio !== 'function') return;
+    try {
+      let el = this.bossDeathCache.get(gender);
+      if (!el) {
+        el = new Audio(assetUrl(gender === 'female' ? 'sfx/boss/death-female.mp3' : 'sfx/boss/death-male.mp3'));
+        el.preload = 'auto';
+        this.bossDeathCache.set(gender, el);
+      }
+      el.volume = Math.max(0, Math.min(1, scale));
+      el.currentTime = 0;
+      void el.play().catch(() => undefined);
+    } catch {
+      // Optional death vocal; collapse SFX still plays.
+    }
+  }
+
+  /** Play the bespoke 3-act boss defeat sound (power collapse + shatter burst + fading gong). */
   playBossDying(): void {
     this.duckBgm(0.3, 2.1, 1.3);
     // 0.00-0.55s power-down pitch collapse (saw + triangle, 18Hz tremolo) + 3 fracture pops
@@ -2740,11 +3087,264 @@ export class AudioManager {
     const t = ARROW_SHOT_SFX;
     const j = this.jitter(0.06);
     const v = heavy ? 1.35 : 1;
-    this.noiseBurst(t.snapDur, t.snapFreq * j, 3, t.snapVol * v, 0, undefined, false, 'bandpass', 0, pan);
-    this.tone(t.creakFrom * j, t.creakDur, 'triangle', t.creakVol * v, t.creakTo * j, 0, false, pan);
-    this.noiseBurst(t.launchDur, t.launchFrom * j, 1.7, t.launchVol * v, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec, pan);
-    this.noiseBurst(t.flyDur, t.flyFrom * j, 2.2, t.flyVol * v, t.flyDelaySec, t.flyTo * j, false, 'bandpass', 0.05, pan, t.flyMid * j, 0.45);
-    this.tone(t.whistleFrom * j, t.whistleDur, 'sine', t.whistleVol * v, t.whistleTo * j, t.whistleDelaySec, false, pan);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.0;
+    try {
+      this.noiseBurst(t.snapDur, t.snapFreq * j, 3, t.snapVol * v, 0, undefined, false, 'bandpass', 0, pan);
+      this.tone(t.creakFrom * j, t.creakDur, 'triangle', t.creakVol * v, t.creakTo * j, 0, false, pan);
+      this.noiseBurst(t.launchDur, t.launchFrom * j, 1.7, t.launchVol * v, t.launchDelaySec, t.launchTo * j, false, 'bandpass', t.launchAttackSec, pan);
+      this.noiseBurst(t.flyDur, t.flyFrom * j, 2.2, t.flyVol * v, t.flyDelaySec, t.flyTo * j, false, 'bandpass', 0.05, pan, t.flyMid * j, 0.45);
+      this.tone(t.whistleFrom * j, t.whistleDur, 'sine', t.whistleVol * v, t.whistleTo * j, t.whistleDelaySec, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Lumi Spirit Arrow impact: plays `sfx/basic/lumi/impact.mp3` (auto-trimmed buffer) with celestial synth fallback. */
+  lumiArrowHit(pan = 0): void {
+    const key = 'sfx/basic/lumi/impact.mp3';
+    this.preloadBasicBuffer(key);
+    const entry = this.basicBufferCache.get(key);
+    const scale = this.gainFor(false);
+    if (entry && scale > 0.0005) {
+      const ctx = this.ensureContext();
+      if (ctx) {
+        try {
+          const source = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          source.buffer = entry.buffer;
+          source.playbackRate.value = this.jitter(0.06);
+          gain.gain.value = Math.max(0, Math.min(1, BASIC_FILE_VOLUME * scale));
+          source.connect(gain);
+          if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+            const panner = ctx.createStereoPanner();
+            panner.pan.value = Math.max(-1, Math.min(1, pan));
+            gain.connect(panner);
+            panner.connect(ctx.destination);
+          } else {
+            gain.connect(ctx.destination);
+          }
+          source.start(ctx.currentTime, entry.startOffset);
+          return;
+        } catch {
+          // Fall through to synth impact.
+        }
+      }
+    }
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.tone(195 * j, 0.09, 'triangle', 0.058, 86 * j, 0, false, pan);
+      this.noiseBurst(0.065, 2900 * j, 2.0, 0.068, 0, 1200 * j, false, 'bandpass', 0, pan);
+      this.fmTone(1568 * j, 0.2, 0.028, 0.005, 2.0, 1.6);
+      this.tone(2093 * j, 0.18, 'sine', 0.022, 2080 * j, 0.02, false, pan);
+      this.noiseBurst(0.04, 5800 * j, 1.8, 0.022, 0.02, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Vexa Hex Bolt in flight: hollow shadow-veil whoosh + falling spectral whistle. */
+  hexBoltFly(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.noiseBurst(0.24, 1350 * j, 2.0, 0.065, 0.01, 260 * j, false, 'bandpass', 0.035, pan, 680 * j, 0.45);
+      this.tone(720 * j, 0.2, 'triangle', 0.036, 280 * j, 0.01, false, pan);
+      this.noiseBurst(0.18, 3200 * j, 1.4, 0.02, 0.03, undefined, false, 'highpass', 0.05, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Vexa Hex Bolt impact: mirror-glass crack + shadow thump + eerie FM ping + wisps. */
+  hexBoltHit(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.noiseBurst(0.09, 2800 * j, 2.2, 0.075, 0, 900 * j, false, 'bandpass', 0, pan);
+      this.noiseBurst(0.035, 3900 * j, 3.0, 0.04, 0, undefined, false, 'highpass', 0, pan);
+      this.tone(155 * j, 0.14, 'sine', 0.068, 48 * j, 0, false, pan);
+      this.fmTone(330 * j, 0.18, 0.026, 0.01, 3.0, 2.2);
+      this.noiseBurst(0.035, 3400 * j, 2.2, 0.024, 0.04, undefined, false, 'highpass', 0, pan);
+      this.noiseBurst(0.035, 2900 * j, 2.0, 0.02, 0.085, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Hana Petal Bolt in flight: airy blossom whoosh + rising crystalline flute-zip + shimmer. */
+  petalBoltFly(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.noiseBurst(0.22, 1800 * j, 1.7, 0.06, 0.01, 1500 * j, false, 'bandpass', 0.03, pan, 4200 * j, 0.4);
+      this.tone(1240 * j, 0.18, 'sine', 0.032, 2640 * j, 0.01, false, pan);
+      this.noiseBurst(0.18, 5600 * j, 1.3, 0.018, 0.03, undefined, false, 'highpass', 0.05, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Hana Petal Bolt impact: luminous floral pop + dual sakura chime + petal-dust sparkle. */
+  petalBoltHit(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.tone(220 * j, 0.11, 'triangle', 0.058, 110 * j, 0, false, pan);
+      this.noiseBurst(0.1, 2100 * j, 1.8, 0.065, 0, 4400 * j, false, 'bandpass', 0.008, pan);
+      this.tone(1318 * j, 0.2, 'sine', 0.03, 1310 * j, 0.005, false, pan);
+      this.tone(1760 * j, 0.22, 'sine', 0.026, 1750 * j, 0.03, false, pan);
+      this.noiseBurst(0.04, 5400 * j, 1.8, 0.022, 0.025, undefined, false, 'highpass', 0, pan);
+      this.noiseBurst(0.04, 6200 * j, 1.6, 0.018, 0.065, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  // ── Vexa's pet: Grimm (Shadow Fox) ──
+
+  /** Grimm assist pounce: shadow-blink snap + razor claw swipe + dark yip. */
+  grimmPounce(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.0;
+    try {
+      this.noiseBurst(0.06, 2200 * j, 2.0, 0.06, 0, 520 * j, false, 'bandpass', 0, pan);
+      this.noiseBurst(0.11, 3400 * j, 2.4, 0.072, 0.03, 950 * j, false, 'bandpass', 0.008, pan);
+      this.tone(420 * j, 0.09, 'triangle', 0.038, 190 * j, 0.02, false, pan);
+      this.tone(160 * j, 0.1, 'sine', 0.055, 62 * j, 0.03, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Grimm hex burst: eerie mirror-hex pop + descending FM ring + spectral hiss. */
+  grimmHexBurst(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.0;
+    try {
+      this.tone(140 * j, 0.18, 'sine', 0.065, 42 * j, 0, false, pan);
+      this.noiseBurst(0.14, 2400 * j, 1.8, 0.06, 0, 620 * j, false, 'bandpass', 0.01, pan);
+      this.fmTone(392 * j, 0.24, 0.028, 0.01, 2.7, 2.4);
+      this.noiseBurst(0.14, 3800 * j, 1.4, 0.022, 0.04, undefined, false, 'highpass', 0.02, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Grimm S3 sync (Eclipse Howl): ghostly shadow-wolf howl + cold wind swell. */
+  grimmEclipseHowl(pan = 0): void {
+    const j = this.jitter(0.04);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.8;
+    try {
+      // Rising-then-falling minor harmonic howl
+      this.tone(330 * j, 0.24, 'triangle', 0.032, 622 * j, 0, false, pan);
+      this.tone(622 * j, 0.42, 'sine', 0.036, 440 * j, 0.22, false, pan);
+      this.tone(466 * j, 0.36, 'sine', 0.018, 330 * j, 0.26, false, pan);
+      this.noiseBurst(0.55, 680 * j, 1.3, 0.048, 0, 1400 * j, false, 'bandpass', 0.14, pan);
+      this.tone(110 * j, 0.45, 'sine', 0.05, 58 * j, 0.08, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Grimm ult/decoy empower pulse: arcane surge + dark-violet bell chord + crackle. */
+  grimmEmpower(pan = 0): void {
+    const j = this.jitter(0.05);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.8;
+    try {
+      this.noiseBurst(0.2, 900 * j, 1.5, 0.055, 0, 2600 * j, false, 'bandpass', 0.04, pan);
+      this.fmTone(440 * j, 0.28, 0.026, 0.02, 2.0, 2.1);
+      this.tone(523 * j, 0.26, 'sine', 0.022, 518 * j, 0.05, false, pan);
+      this.noiseBurst(0.035, 3600 * j, 2.0, 0.022, 0.06, undefined, false, 'highpass', 0, pan);
+      this.noiseBurst(0.035, 4200 * j, 2.0, 0.018, 0.12, undefined, false, 'highpass', 0, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  // ── Theo's pet: Pebble (Earth-Sprite Guardian) ──
+
+  /** Pebble toss cast: cheerful earth-sprite chirp + quick sling whoosh. */
+  pebbleStoneCast(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.0;
+    try {
+      this.tone(680 * j, 0.065, 'triangle', 0.034, 1120 * j, 0, false, pan);
+      this.tone(980 * j, 0.06, 'sine', 0.026, 1380 * j, 0.045, false, pan);
+      this.noiseBurst(0.11, 1400 * j, 1.6, 0.05, 0.02, 620 * j, false, 'bandpass', 0.015, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Pebble crystal stone flying through the air. */
+  pebbleStoneFly(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.8;
+    try {
+      this.noiseBurst(0.18, 1600 * j, 2.2, 0.042, 0.01, 820 * j, false, 'bandpass', 0.03, pan);
+      this.tone(860 * j, 0.14, 'sine', 0.02, 540 * j, 0.01, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Pebble Earth Mark impact: jade-crystal clink + stone thud + rune hum. */
+  pebbleEarthMark(pan = 0): void {
+    const j = this.jitter(0.06);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 3.2;
+    try {
+      this.tone(170 * j, 0.12, 'sine', 0.068, 56 * j, 0, false, pan);
+      this.noiseBurst(0.075, 1100 * j, 1.4, 0.058, 0, 320 * j, false, 'lowpass', 0, pan);
+      this.tone(1480 * j, 0.14, 'triangle', 0.028, 1460 * j, 0.005, false, pan);
+      this.tone(2217 * j, 0.16, 'sine', 0.02, 2200 * j, 0.025, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Pebble S3/Ult sync (Earth-Spirit Resonance): warm earth chord + gentle rumble. */
+  pebbleResonance(pan = 0): void {
+    const j = this.jitter(0.04);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.8;
+    try {
+      this.tone(98 * j, 0.36, 'sine', 0.07, 46 * j, 0, false, pan);
+      this.noiseBurst(0.28, 540 * j, 1.0, 0.052, 0, 220 * j, false, 'lowpass', 0.05, pan);
+      this.tone(392 * j, 0.32, 'triangle', 0.026, 390 * j, 0.03, false, pan);
+      this.tone(494 * j, 0.34, 'sine', 0.022, 492 * j, 0.07, false, pan);
+      this.tone(587 * j, 0.36, 'sine', 0.02, 584 * j, 0.11, false, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
+  }
+
+  /** Pebble barrier shield: protective jade chime + mossy bass hum. */
+  pebbleShield(pan = 0): void {
+    const j = this.jitter(0.05);
+    const prevBoost = this.skillBoost;
+    this.skillBoost = 2.8;
+    try {
+      this.tone(130 * j, 0.28, 'triangle', 0.046, 110 * j, 0, false, pan);
+      this.fmTone(659 * j, 0.3, 0.026, 0.02, 2.0, 1.4);
+      this.tone(988 * j, 0.28, 'sine', 0.024, 982 * j, 0.055, false, pan);
+      this.noiseBurst(0.22, 4200 * j, 1.4, 0.016, 0.04, undefined, false, 'highpass', 0.06, pan);
+    } finally {
+      this.skillBoost = prevBoost;
+    }
   }
 
   /** Lumi ultimate arrow rain (ARROW_RAIN_SFX): four descending whistle volleys synced to rain frames 4-7 (0.33-0.58s) with impact patter, then frame-8 (0.67s) sunburst EXPLOSION: sub boom + lowpass blast + air whoosh + rolling rumble + debris crackle, soul bells ringing through the tail. */
@@ -2820,7 +3420,33 @@ export class AudioManager {
   }
 
   /** Crisp ascending chime signaling a hard-cleared pre-boss wave advancing. */
+  /** Wave clear cue: plays `sfx/ui/wave-clear.mp3` with ascending chime synth fallback. */
   playWaveAdvance(): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    if (!this.waveClearFailed && typeof Audio === 'function') {
+      try {
+        if (!this.waveClearAudio) {
+          this.waveClearAudio = new Audio(assetUrl('sfx/ui/wave-clear.mp3'));
+          this.waveClearAudio.preload = 'auto';
+        }
+        const el = this.waveClearAudio;
+        el.volume = Math.max(0, Math.min(1, 0.9 * scale));
+        el.currentTime = 0;
+        const played = el.play();
+        if (played) {
+          void played.catch(() => {
+            this.waveClearFailed = true;
+            this.tone(440, 0.14, 'triangle', 0.038, 554.37);
+            window.setTimeout(() => this.tone(587.33, 0.22, 'sine', 0.04, 659.25), 95);
+            window.setTimeout(() => this.tone(880, 0.28, 'sine', 0.026, 876), 185);
+          });
+        }
+        return;
+      } catch {
+        this.waveClearFailed = true;
+      }
+    }
     this.tone(440, 0.14, 'triangle', 0.038, 554.37);
     window.setTimeout(() => this.tone(587.33, 0.22, 'sine', 0.04, 659.25), 95);
     window.setTimeout(() => this.tone(880, 0.28, 'sine', 0.026, 876), 185);
@@ -2868,34 +3494,35 @@ export class AudioManager {
 
   /** Silk-air upward whoosh synced to a flying Victory star swooping in. */
   playStarFly(index: number): void {
-    const pitch = 1 + index * 0.12;
-    this.noiseBurst(0.32, 900 * pitch, 1.6, 0.024, 0, 3200 * pitch, true);
-    this.tone(360 * pitch, 0.28, 'sine', 0.016, 760 * pitch, 0, true);
+    const pitch = 1 + index * 0.14;
+    this.noiseBurst(0.4, 820 * pitch, 1.4, 0.048, 0, 3600 * pitch, true);
+    this.tone(320 * pitch, 0.36, 'triangle', 0.032, 880 * pitch, 0, true);
   }
 
   /** Resonant celestial seal stamp synced to a Victory star landing (pitch ascends 1 -> 2 -> 3). */
   playStarStamp(index: number): void {
     const bellNotes = [587.33, 739.99, 880]; // D5 -> F#5 -> A5
     const note = bellNotes[Math.min(bellNotes.length - 1, Math.max(0, index))];
-    // Low velvet impact stamp thud
-    this.tone(132 + index * 10, 0.24, 'triangle', 0.068, 44, 0, true);
-    this.tone(68, 0.28, 'sine', 0.072, 32, 0, true);
-    this.noiseBurst(0.11, 1850 + index * 260, 1.5, 0.03, 0, 520, true);
-    // Crisp antique-gold harmonic bell ring
-    this.tone(note, 0.62, 'triangle', 0.052, note * 0.996, 0.01, true);
-    this.tone(note * 2, 0.48, 'sine', 0.028, note * 2.004, 0.015, true);
-    this.tone(note * 3, 0.28, 'sine', 0.014, note * 2.98, 0.02, true);
+    // Big velvet impact stamp thud
+    this.tone(136 + index * 12, 0.32, 'triangle', 0.11, 40, 0, true);
+    this.tone(72, 0.38, 'sine', 0.12, 30, 0, true);
+    this.noiseBurst(0.14, 1950 + index * 280, 1.4, 0.055, 0, 480, true);
+    // Bright antique-gold harmonic bell ring
+    this.tone(note, 0.82, 'triangle', 0.088, note * 0.996, 0.01, true);
+    this.tone(note * 2, 0.62, 'sine', 0.048, note * 2.004, 0.015, true);
+    this.tone(note * 3, 0.38, 'sine', 0.026, note * 2.98, 0.02, true);
   }
 
   /** Warm triumphant chord shimmer played when all 3/3 Victory stars finish stamping. */
   playStarChord(): void {
     const chord = [587.33, 739.99, 880, 1174.66]; // D major luminous triad + octave
+    this.tone(73.42, 1.2, 'sine', 0.095, 68, 0, true); // deep D2 swell
     chord.forEach((freq, i) => {
       window.setTimeout(() => {
-        this.tone(freq, 1.05, 'sine', i === 3 ? 0.026 : 0.032, freq * 1.001, 0, true);
-      }, i * 38);
+        this.tone(freq, 1.35, 'sine', i === 3 ? 0.052 : 0.06, freq * 1.001, 0, true);
+      }, i * 44);
     });
-    this.noiseBurst(0.36, 4200, 2.8, 0.014, 0, 6400, true);
+    this.noiseBurst(0.48, 4200, 2.4, 0.028, 0, 6800, true);
   }
 
   /** Subtle steel-unsheathe + distant temple chime when entering a battle chapter. */
@@ -2944,6 +3571,259 @@ export class AudioManager {
     });
     this.noiseBurst(t.washDur, t.washFrom, 0.8, t.washVol, t.washDelaySec, t.washTo, true, 'lowpass', t.washAttackSec);
     this.tone(t.tollFreq, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99, t.tollDelaySec, true);
+  }
+
+  /** Dramatic rising tally tick played while results-screen stat numbers count up. */
+  playStatTick(progress = 0): void {
+    const p = Math.max(0, Math.min(1, progress));
+    const freq = 520 + p * 960;
+    this.tone(freq, 0.048, 'triangle', 0.046 + p * 0.018, freq * 1.18, 0, true);
+    this.tone(freq * 1.5, 0.028, 'sine', 0.022, freq * 1.62, 0, true);
+    this.noiseBurst(0.018, 2400 + p * 2200, 2.6, 0.02, 0, undefined, true);
+  }
+
+  /** Screen-transition whoosh: plays `sfx/ui/transition.mp3` with a soft airy sweep fallback. */
+  playScreenTransition(): void {
+    const scale = this.gainFor(true);
+    if (scale <= 0.0005) return;
+    if (!this.transitionFailed && typeof Audio === 'function') {
+      try {
+        if (!this.transitionAudio) {
+          this.transitionAudio = new Audio(assetUrl('sfx/ui/transition.mp3'));
+          this.transitionAudio.preload = 'auto';
+        }
+        const el = this.transitionAudio;
+        el.volume = Math.max(0, Math.min(1, 0.85 * scale));
+        el.currentTime = 0;
+        const played = el.play();
+        if (played) {
+          void played.catch(() => {
+            this.transitionFailed = true;
+            this.noiseBurst(0.28, 600, 1.4, 0.036, 0, 2200, true, 'bandpass', 0.05);
+          });
+        }
+        return;
+      } catch {
+        this.transitionFailed = true;
+      }
+    }
+    this.noiseBurst(0.28, 600, 1.4, 0.036, 0, 2200, true, 'bandpass', 0.05);
+  }
+
+  /** Hero level-up sound: plays `sfx/ui/level-up.mp3` with a bright rising chord synth fallback. */
+  playLevelUp(): void {
+    const scale = this.gainFor(false);
+    if (scale <= 0.0005) return;
+    if (!this.levelUpFailed && typeof Audio === 'function') {
+      try {
+        if (!this.levelUpAudio) {
+          this.levelUpAudio = new Audio(assetUrl('sfx/ui/level-up.mp3'));
+          this.levelUpAudio.preload = 'auto';
+        }
+        const el = this.levelUpAudio;
+        el.volume = Math.max(0, Math.min(1, 0.9 * scale));
+        el.currentTime = 0;
+        const played = el.play();
+        if (played) {
+          void played.catch(() => {
+            this.levelUpFailed = true;
+            this.tone(523.25, 0.14, 'triangle', 0.06, 659.25, 0, true);
+            this.tone(659.25, 0.18, 'sine', 0.055, 783.99, 0.08, true);
+            this.tone(1046.5, 0.34, 'sine', 0.06, 1040, 0.16, true);
+          });
+        }
+        return;
+      } catch {
+        this.levelUpFailed = true;
+      }
+    }
+    this.tone(523.25, 0.14, 'triangle', 0.06, 659.25, 0, true);
+    this.tone(659.25, 0.18, 'sine', 0.055, 783.99, 0.08, true);
+    this.tone(1046.5, 0.34, 'sine', 0.06, 1040, 0.16, true);
+  }
+
+  /** Grand triumphant lock-in chime played as the stat count-up finishes before the stars land. */
+  playStatDone(): void {
+    this.tone(146.83, 0.42, 'sine', 0.095, 73.42, 0, true); // D3 -> D2 lock-in thump
+    this.tone(1174.66, 0.46, 'triangle', 0.058, 1170, 0, true); // D6
+    this.tone(1479.98, 0.5, 'sine', 0.044, 1474, 0.035, true);  // F#6
+    this.tone(1760.0, 0.58, 'sine', 0.04, 1752, 0.07, true);    // A6
+    this.noiseBurst(0.22, 4800, 2.2, 0.022, 0.02, 7200, true);
+  }
+
+  /** Play one bar cycle of the Victory or Defeat ambient loop through its own tracked GainNodes. */
+  private scheduleResultLoopBar(kind: 'victory' | 'defeat'): void {
+    const musicScale = effectiveMusicMultiplier(this.settings);
+    if (musicScale <= 0.0005) return;
+    const ctx = this.ensureContext(true);
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const active: GainNode[] = [];
+    const playPad = (freq: number, dur: number, vol: number, type: OscillatorType, attack: number, delay = 0) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + delay;
+      const peak = Math.max(0.0002, vol * musicScale);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(peak, start + attack);
+      gain.gain.setValueAtTime(peak * 0.88, start + Math.max(attack, dur * 0.65));
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+      active.push(gain);
+    };
+    const playBell = (freq: number, dur: number, vol: number, delay: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + delay;
+      const peak = Math.max(0.0002, vol * musicScale);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.996, start + dur);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+      active.push(gain);
+    };
+
+    try {
+      if (kind === 'victory') {
+        // Warm D-major heroic bed (~6.2s bar) + shimmering bell arpeggio
+        playPad(146.83, 6.2, 0.088, 'triangle', 0.8); // D3
+        playPad(220.0, 6.2, 0.068, 'sine', 1.0);      // A3
+        playPad(293.66, 6.0, 0.06, 'sine', 1.1);      // D4
+        playPad(369.99, 5.8, 0.048, 'sine', 1.2);     // F#4
+        playPad(73.42, 2.4, 0.095, 'sine', 0.25);     // D2 ceremonial pulse
+        [587.33, 739.99, 880.0, 1174.66, 880.0, 739.99].forEach((freq, idx) => {
+          playBell(freq, 2.0, idx === 3 ? 0.072 : 0.056, 0.3 + idx * 0.85);
+        });
+      } else {
+        // Somber D-minor ambient drone (~7.0s bar) + sparse weeping bell notes + distant wind
+        playPad(73.42, 7.0, 0.095, 'sine', 1.2);      // D2
+        playPad(110.0, 7.0, 0.068, 'triangle', 1.4);  // A2
+        playPad(174.61, 6.8, 0.052, 'sine', 1.6);     // F3
+        [440.0, 349.23, 329.63, 293.66].forEach((freq, idx) => {
+          playBell(freq, 2.5, 0.058, 0.45 + idx * 1.55);
+        });
+        const src = ctx.createBufferSource();
+        src.buffer = this.getNoiseBuffer(ctx);
+        src.loop = true;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(380, now);
+        filter.frequency.linearRampToValueAtTime(220, now + 6.8);
+        const gain = ctx.createGain();
+        const peak = Math.max(0.0002, 0.042 * musicScale);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 1.8);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 7.0);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + 7.05);
+        active.push(gain);
+      }
+      this.resultLoopGains.push(...active);
+      if (this.resultLoopGains.length > 48) {
+        this.resultLoopGains = this.resultLoopGains.slice(-32);
+      }
+    } catch {
+      // Loop audio is optional; results screen continues silently.
+    }
+  }
+
+  /** Start the Victory (`music/victory.mp3`) or Defeat looping bed for the Results screen. */
+  startResultLoop(kind: 'victory' | 'defeat', delaySec = 1.4): void {
+    if (this.resultLoopKind === kind && (this.resultLoopTimer !== null || this.resultLoopDelay !== null || this.resultLoopAudio !== null)) return;
+    this.stopResultLoop();
+    this.resultLoopKind = kind;
+    // Silence the battle/boss BGM while the Results screen is up so the loop stands on its own.
+    this.duckBgm(0, 3600, 0.4);
+    const startSynthLoop = () => {
+      if (this.resultLoopKind !== kind) return;
+      const barMs = kind === 'victory' ? 6200 : 7000;
+      this.scheduleResultLoopBar(kind);
+      this.resultLoopTimer = window.setInterval(() => {
+        if (this.resultLoopKind === kind) this.scheduleResultLoopBar(kind);
+      }, barMs);
+    };
+    const begin = () => {
+      this.resultLoopDelay = null;
+      if (this.resultLoopKind !== kind) return;
+      // Play the custom MP3 for Victory (with automatic synth fallback on load/play error).
+      if (kind === 'victory' && !this.resultLoopCustomFailed.has('victory') && typeof Audio === 'function') {
+        const musicScale = effectiveMusicMultiplier(this.settings);
+        if (musicScale <= 0.0005) return;
+        try {
+          const el = new Audio(assetUrl('music/victory.mp3'));
+          el.loop = true;
+          el.preload = 'auto';
+          el.volume = Math.max(0, Math.min(1, musicScale));
+          this.resultLoopAudio = el;
+          const played = el.play();
+          if (played) {
+            void played.catch(() => {
+              if (this.resultLoopAudio === el) this.resultLoopAudio = null;
+              this.resultLoopCustomFailed.add('victory');
+              startSynthLoop();
+            });
+          }
+          return;
+        } catch {
+          this.resultLoopCustomFailed.add('victory');
+        }
+      }
+      startSynthLoop();
+    };
+    if (delaySec > 0) this.resultLoopDelay = window.setTimeout(begin, delaySec * 1000);
+    else begin();
+  }
+
+  /** Stop and gently fade out any active Victory / Defeat loop (MP3 or synth). */
+  stopResultLoop(): void {
+    const hadLoop = this.resultLoopKind !== null;
+    this.resultLoopKind = null;
+    if (this.resultLoopDelay !== null) {
+      window.clearTimeout(this.resultLoopDelay);
+      this.resultLoopDelay = null;
+    }
+    if (this.resultLoopTimer !== null) {
+      window.clearInterval(this.resultLoopTimer);
+      this.resultLoopTimer = null;
+    }
+    if (this.resultLoopAudio) {
+      try {
+        this.resultLoopAudio.pause();
+        this.resultLoopAudio.currentTime = 0;
+      } catch {
+        // Ignore media teardown errors.
+      }
+      this.resultLoopAudio = null;
+    }
+    if (hadLoop) this.duckBgm(1, 0, 0.35);
+    const ctx = this.context;
+    if (ctx && this.resultLoopGains.length > 0) {
+      const now = ctx.currentTime;
+      for (const gain of this.resultLoopGains) {
+        try {
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setTargetAtTime(0.0001, now, 0.08);
+        } catch {
+          // Node already ended.
+        }
+      }
+    }
+    this.resultLoopGains = [];
   }
 
   /** Ceremonial reveal cue when unlocking Normal (luminous gold) or Hell (crimson iron). */

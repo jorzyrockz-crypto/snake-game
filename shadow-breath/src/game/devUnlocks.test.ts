@@ -71,11 +71,11 @@ function hellUnlockedOnly() {
 }
 
 describe('the development unlock', () => {
-  it('is open on this branch before anyone asks', () => {
+  it('is closed by default until unlocked via progress or query string', () => {
     mount(fakeWindow(''));
-    expect(DEV_UNLOCK_DEFAULTS).toContain('abyss');
-    expect(readDevUnlocks()).toEqual(['abyss']);
-    expect(isDevUnlocked('abyss')).toBe(true);
+    expect(DEV_UNLOCK_DEFAULTS).toEqual([]);
+    expect(readDevUnlocks()).toEqual([]);
+    expect(isDevUnlocked('abyss')).toBe(false);
     // Nothing to announce: no parameter was applied.
     expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: false });
   });
@@ -94,9 +94,9 @@ describe('the development unlock', () => {
     const win = mount(fakeWindow('?unlock=none'));
     applyDevUnlockFromQuery();
     win.location.search = '?unlock=reset';
-    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: ['abyss'], cleared: true });
+    expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: true });
     expect(win.localStorage.getItem(DEV_UNLOCK_KEY)).toBeNull();
-    expect(isDevUnlocked('abyss')).toBe(true);
+    expect(isDevUnlocked('abyss')).toBe(false);
   });
 
   it('opens Abyss from the query string and remembers it', () => {
@@ -183,7 +183,7 @@ describe('the development unlock', () => {
       },
     };
     // No choice can be recorded, so the branch default stands — and nothing throws.
-    expect(readDevUnlocks()).toEqual(['abyss']);
+    expect(readDevUnlocks()).toEqual([]);
     expect(applyDevUnlockFromQuery()).toEqual({ unlocked: [], cleared: false });
     expect(() => clearDevUnlocks()).not.toThrow();
   });
@@ -220,7 +220,8 @@ describe('the real gate is unchanged underneath', () => {
   });
 
   it('closes again the moment the override is cleared', () => {
-    const win = mount(fakeWindow(''));
+    const win = mount(fakeWindow('?unlock=abyss'));
+    applyDevUnlockFromQuery();
     expect(isAbyssPlayable(emptyChapterStars(), 'hell')).toBe(true);
     clearDevUnlocks();
     win.location.search = '';

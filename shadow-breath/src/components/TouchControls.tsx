@@ -639,6 +639,7 @@ export function TouchControls({
               type="button"
               className="direction-button"
               data-action={action}
+              data-sfx="none"
               aria-label={`${label} (${keyLabel})`}
               title={`${label} (${keyLabel})`}
               onContextMenu={(event) => event.preventDefault()}
@@ -669,6 +670,7 @@ export function TouchControls({
                 className={`utility-btn touch-medallion is-utility${showCustom ? ' has-custom-icon' : ''}${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
                 data-action={item.action}
                 data-slot={item.slotId}
+                data-sfx="none"
                 style={buttonOffsetStyle(item.slotId)}
                 aria-label={editing ? `Drag to move ${item.label}` : item.title}
                 title={editing ? `Drag to move ${item.label}` : item.title}
@@ -721,6 +723,7 @@ export function TouchControls({
               className={`btn-attack touch-medallion is-primary${editing ? ' is-btn-editable' : ''}${editing && selectedButton === primary.slotId ? ' is-btn-selected' : ''}`}
               data-action={primary.action}
               data-slot={primary.slotId}
+              data-sfx="none"
               style={buttonOffsetStyle(primary.slotId)}
               aria-label={editing ? `Drag to move ${primary.label}` : primary.title}
               title={editing ? `Drag to move ${primary.label}` : primary.title}
@@ -744,6 +747,7 @@ export function TouchControls({
                 className={`btn-skill touch-medallion${item.action === 'ultimate' ? ' is-ult' : item.action === 'dash' ? ' is-dash' : ''}${editing ? ' is-btn-editable' : ''}${isBtnSelected ? ' is-btn-selected' : ''}`}
                 data-action={item.action}
                 data-slot={item.slotId}
+                data-sfx="none"
                 aria-label={editing ? `Drag to move ${item.label}` : item.title}
                 title={editing ? `Drag to move ${item.label}` : item.title}
                 style={radialStyle(item.slotId)}

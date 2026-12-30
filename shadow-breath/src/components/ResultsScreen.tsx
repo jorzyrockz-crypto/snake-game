@@ -89,7 +89,8 @@ function useCountUp(target: number, delayMs = 0, durationMs = 1050): { value: nu
         return;
       }
       const progress = Math.min(1, elapsed / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 4);
+      // Quintic ease-out: races fast, then suspensefully decelerates into the final number.
+      const eased = 1 - Math.pow(1 - progress, 5);
       const value = progress >= 1 ? target : Math.round(target * eased);
       setState({ value, done: progress >= 1 });
       if (progress < 1) raf = requestAnimationFrame(tick);
@@ -148,9 +149,11 @@ function MvpPortrait({ char, assets }: { char: CharacterId; assets: AssetLibrary
   return <canvas className="vres-portrait" ref={canvasRef} width={512} height={512} aria-hidden="true" />;
 }
 
-const STAR_FLIGHT_START_MS = [340, 720, 1100] as const;
-const STAR_FLIGHT_DURATION_MS = 460;
-const STAR_STAMP_IMPACT_OFFSET_MS = 340; // stamp happens at ~74% of flight keyframe
+const STAT_TALLY_START_MS = 100;
+const STAT_TALLY_DURATION_MS = 1400;
+const STAR_FLIGHT_START_MS = [1780, 2240, 2700] as const;
+const STAR_FLIGHT_DURATION_MS = 520;
+const STAR_STAMP_IMPACT_OFFSET_MS = 385; // stamp happens at ~74% of flight keyframe
 
 function CustomStars({
   stars,
@@ -255,7 +258,7 @@ function PerformanceChart({
   metrics: TelemetryMetric[];
   victory: boolean;
 }) {
-  const { value: animatedPct, done } = useCountUp(scorePct, 360, 1200);
+  const { value: animatedPct, done } = useCountUp(scorePct, STAT_TALLY_START_MS, 1350);
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - clamp01(scorePct / 100));
@@ -365,7 +368,7 @@ interface StatRowProps {
 function StatRow({
   icon, label, value, fill, subtext, badge, tone = 'gold', countTo, format = formatNumber, delay = 0,
 }: StatRowProps) {
-  const { value: animated, done } = useCountUp(countTo ?? 0, delay * 1000, 1000);
+  const { value: animated, done } = useCountUp(countTo ?? 0, Math.min(delay * 1000, 220), 1150);
   const shown = countTo === undefined ? value : format(animated);
   const clamped = clamp01(fill);
   return (
@@ -519,6 +522,34 @@ export function ResultsScreen({
   }, [recordKey, stats.clearTime, victory]);
 
   useEffect(() => {
+    if (!audio) return undefined;
+    audio.startResultLoop(victory ? 'victory' : 'defeat', 1.4);
+    return () => audio.stopResultLoop();
+  }, [audio, victory]);
+
+  // Dramatic decelerating tick cadence while stat numbers roll from 0 to their final values,
+  // finishing with a grand lock-in chime right before the 3 stars slam in.
+  useEffect(() => {
+    if (!audio || prefersReducedMotion()) return undefined;
+    const timers: number[] = [];
+    const totalTicks = 20;
+    for (let i = 0; i < totalTicks; i += 1) {
+      const p = i / Math.max(1, totalTicks - 1);
+      // Ease-in delay curve: rapid ticks at the start, suspensefully slowing down near the end.
+      const offsetMs = Math.round(Math.pow(p, 1.55) * STAT_TALLY_DURATION_MS);
+      timers.push(window.setTimeout(() => {
+        audio.playStatTick(p);
+      }, STAT_TALLY_START_MS + offsetMs));
+    }
+    timers.push(window.setTimeout(() => {
+      audio.playStatDone();
+    }, STAT_TALLY_START_MS + STAT_TALLY_DURATION_MS + 60));
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [audio]);
+
+  useEffect(() => {
     if (suppressEnterShortcut) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.repeat) return;
@@ -557,8 +588,8 @@ export function ResultsScreen({
   const damagePool = Math.max(1, maxHp * 6);
   const xpPct = nextXp > 0 ? clamp01(xp / nextXp) : 0;
 
-  const expCount = useCountUp(stats.expGained, 820, 1000);
-  const xpCount = useCountUp(xp, 760, 1050);
+  const expCount = useCountUp(stats.expGained, 180, 1220);
+  const xpCount = useCountUp(xp, 160, 1250);
 
   const metrics = useMemo<TelemetryMetric[]>(() => {
     // Survival clearTime spans the WHOLE endless run; scale par by waves

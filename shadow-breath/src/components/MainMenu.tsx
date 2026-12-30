@@ -17,6 +17,7 @@ import { SurvivalSelectorPanel } from './SurvivalSelectorPanel';
 import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
+import { earnedStatPointsFor, heroAllocationFor, statBonusPct, totalAllocatedPoints } from '../game/statUpgrades';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
 interface MainMenuProps {
@@ -27,6 +28,7 @@ interface MainMenuProps {
   muted: boolean;
   onToggleMute: () => void;
   onOpenSettings: (tab?: 'audio' | 'graphics' | 'controls') => void;
+  onOpenStats?: () => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
   onMarkHeroUpdateSeen: (id: CharacterId) => void;
@@ -44,7 +46,7 @@ interface MainMenuProps {
   onStartSelectingStageConsumed?: () => void;
 }
 
-const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana'];
+const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
 
 const HUNTER_KICKERS: Record<CharacterId, string> = {
   yuki: 'Control · Defense',
@@ -54,6 +56,7 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   theo: 'Guard · Companion',
   vexa: 'Illusion · Shadow Hex',
   hana: 'Range · Sakura Arcana',
+  jorux: 'Range · Astral Sigils',
 };
 
 type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -289,6 +292,7 @@ export function MainMenu({
   muted,
   onToggleMute,
   onOpenSettings,
+  onOpenStats,
   onBackHome,
   onSelectChar,
   onMarkHeroUpdateSeen,
@@ -297,7 +301,7 @@ export function MainMenu({
   onSelectChapter,
   onStart,
   onEnterAbyss,
-  onResetSave,
+  onResetSave: _onResetSave,
   startSelectingStage,
   onStartSelectingStageConsumed,
 }: MainMenuProps) {
@@ -436,8 +440,10 @@ export function MainMenu({
   }, [onSelectChapter, save.chapterStars, save.difficulty, selectedChapter]);
 
   const handleSelectHunter = (id: CharacterId) => {
+    const idx = HUNTER_ORDER.indexOf(id);
+    audio.click('soft', 0.1 + Math.max(0, idx) * 0.14);
     onSelectChar(id);
-    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana') audio.playVoice('select', 0, id);
+    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux') audio.playVoice('select', 0, id);
     // Pressing any hero portrait reveals the hero dossier again
     setSelectingStage(false);
   };
@@ -522,7 +528,7 @@ export function MainMenu({
   // grumbling (first at 12s, then every 45s; reset whenever the hero changes).
   useEffect(() => {
     const id = selectedChar.id;
-    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi' && id !== 'theo' && id !== 'vexa' && id !== 'hana') return;
+    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi' && id !== 'theo' && id !== 'vexa' && id !== 'hana' && id !== 'jorux') return;
     const first = window.setTimeout(() => audio.playVoice('idle', 0, id), 12000);
     const repeat = window.setInterval(() => audio.playVoice('idle', 0, id), 45000);
     return () => {
@@ -701,11 +707,23 @@ export function MainMenu({
 
   const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
 
+  const heroAlloc = heroAllocationFor(save.heroAllocations, selectedChar.id);
+  const totalStatPts = earnedStatPointsFor(save.chapterStars);
+  const usedStatPts = totalAllocatedPoints(heroAlloc);
+  const unspentStatPts = Math.max(0, totalStatPts - usedStatPts);
+
+  const hpVal = Math.round(selectedChar.hp * (1 + statBonusPct('hp', heroAlloc.hp)));
+  const atkVal = Math.round(selectedChar.damage * (1 + statBonusPct('attack', heroAlloc.attack)));
+  const spdVal = Math.round(selectedChar.speed * (1 + statBonusPct('speed', heroAlloc.speed)));
+  const critBonus = statBonusPct('crit', heroAlloc.crit);
+  const engBonus = statBonusPct('energy', heroAlloc.energy);
+
   const statRows = [
-    { label: 'HP', value: selectedChar.hp, pct: Math.min(100, Math.round((selectedChar.hp / 130) * 100)) },
-    { label: 'ATK', value: selectedChar.damage, pct: Math.min(100, Math.round((selectedChar.damage / 24) * 100)) },
-    { label: 'SPD', value: selectedChar.speed, pct: Math.min(100, Math.round((selectedChar.speed / 280) * 100)) },
-    { label: 'RCH', value: selectedChar.range, pct: Math.min(100, Math.round((selectedChar.range / 225) * 100)) },
+    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: heroAlloc.hp > 0 },
+    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: heroAlloc.attack > 0 },
+    { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: heroAlloc.speed > 0 },
+    { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: heroAlloc.crit > 0 },
+    { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: heroAlloc.energy > 0 },
   ];
 
   const bestLabel = save.mode === 'survival'
@@ -789,25 +807,18 @@ export function MainMenu({
         <div className="spotlight-top-left">
           <button
             type="button"
-            className="spotlight-home-btn"
+            className="spotlight-brand spotlight-brand-btn spotlight-home-combo"
             data-sfx="custom"
             aria-label="Back to home title screen"
+            title="Home"
             onClick={onBackHome}
           >
-            ← Home
-          </button>
-          <button
-            type="button"
-            className="spotlight-brand spotlight-brand-btn"
-            data-sfx="custom"
-            aria-label="Return to title screen"
-            onClick={onBackHome}
-          >
-            <div className="brand-mark">◇</div>
-            <div>
-              <div className="brand-name">SHADOW BREATH</div>
-              <div className="brand-sub">DEMON HUNTER</div>
-            </div>
+            <span className="spotlight-home-arrow" aria-hidden="true">←</span>
+            <span className="brand-mark">◇</span>
+            <span className="spotlight-brand-text">
+              <span className="brand-name">SHADOW BREATH</span>
+              <span className="brand-sub">DEMON HUNTER</span>
+            </span>
           </button>
         </div>
 
@@ -877,7 +888,10 @@ export function MainMenu({
               onOpenSettings('audio');
             }}
           >
-            Settings
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+            </svg>
           </button>
           <button
             type="button"
@@ -898,9 +912,6 @@ export function MainMenu({
             onClick={onToggleMute}
           >
             {muted ? '🔇' : '🔊'}
-          </button>
-          <button type="button" className="spotlight-util-btn danger" data-sfx="custom" onClick={onResetSave}>
-            Reset
           </button>
         </div>
       </header>
@@ -963,7 +974,7 @@ export function MainMenu({
 
           <div className="spotlight-stats" aria-label="Hunter stats">
             {statRows.map((stat) => (
-              <div className="spotlight-stat" key={stat.label}>
+              <div className={`spotlight-stat${stat.boosted ? ' is-boosted' : ''}`} key={stat.label}>
                 <span className="spotlight-stat-label">{stat.label}</span>
                 <span className="spotlight-stat-track">
                   <span className="spotlight-stat-fill" style={{ width: `${stat.pct}%` }} />
@@ -971,6 +982,24 @@ export function MainMenu({
                 <span className="spotlight-stat-val">{stat.value}</span>
               </div>
             ))}
+            {onOpenStats && (
+              <button
+                type="button"
+                className={`spotlight-stat-upgrade${unspentStatPts > 0 ? ' has-points' : ''}`}
+                data-sfx="toggle"
+                aria-label={`Upgrade stats (${unspentStatPts} unspent Spirit Points)`}
+                title="Allocate Spirit Points"
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  onOpenStats();
+                }}
+              >
+                <span>Upgrade</span>
+                <span className="spotlight-stat-upgrade-badge">
+                  {unspentStatPts > 0 ? `+${unspentStatPts}` : `${usedStatPts}/${totalStatPts}`}
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="spotlight-skills">

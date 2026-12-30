@@ -1224,10 +1224,13 @@ describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
     // Chapter by chapter on Easy: still locked until the sixth.
     let stars = emptyChapterStars();
     for (let ch = 1; ch <= 5; ch += 1) {
-      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      stars = recordChapterStars(stars, 'easy', ch, 2).next;
       expect(isAbyssUnlockedFor(stars, 'easy')).toBe(false);
     }
+    // 1 star on Chapter 6 is not enough — requires >= 2 stars on every chapter.
     stars = recordChapterStars(stars, 'easy', 6, 1).next;
+    expect(isAbyssUnlockedFor(stars, 'easy')).toBe(false);
+    stars = recordChapterStars(stars, 'easy', 6, 2).next;
     expect(isAbyssUnlockedFor(stars, 'easy')).toBe(true);
     expect(isAbyssUnlocked(stars)).toBe(true); // "any tier" — what the menu tile reads
     // …and only that tier opened.
@@ -1235,9 +1238,11 @@ describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
     expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
   });
 
-  it('counts any clear on the tier, not only a three-star one', () => {
+  it('requires at least two stars on every chapter of the tier', () => {
     let stars = emptyChapterStars();
     for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'hell', ch, 1).next;
+    expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
+    for (let ch = 1; ch <= 6; ch += 1) stars = recordChapterStars(stars, 'hell', ch, 2).next;
     expect(isAbyssUnlockedFor(stars, 'hell')).toBe(true);
     expect(isAbyssUnlockedFor(stars, 'easy')).toBe(false);
   });
@@ -1251,10 +1256,10 @@ describe('Abyss Mode: 6 minified lord waves + the Abyss Lord', () => {
     expect(isDifficultyUnlocked(stars, 'hell')).toBe(true);
     expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
     for (let ch = 1; ch <= 5; ch += 1) {
-      stars = recordChapterStars(stars, 'hell', ch, 1).next;
+      stars = recordChapterStars(stars, 'hell', ch, 2).next;
       expect(isAbyssUnlockedFor(stars, 'hell')).toBe(false);
     }
-    stars = recordChapterStars(stars, 'hell', 6, 1).next;
+    stars = recordChapterStars(stars, 'hell', 6, 2).next;
     expect(isAbyssUnlockedFor(stars, 'hell')).toBe(true);
   });
 
@@ -1586,11 +1591,11 @@ describe('the clear that hands the hunter to the Abyss', () => {
     let stars = emptyChapterStars();
     for (let ch = 1; ch <= 5; ch += 1) {
       const before = stars;
-      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      stars = recordChapterStars(stars, 'easy', ch, 2).next;
       expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(false);
     }
     const beforeFinal = stars;
-    stars = recordChapterStars(stars, 'easy', 6, 1).next;
+    stars = recordChapterStars(stars, 'easy', 6, 2).next;
     expect(chapterClearOpensAbyss(beforeFinal, stars, 'easy')).toBe(true);
     // Replaying it cannot re-teleport: the tier's Abyss was already open.
     const afterFinal = recordChapterStars(stars, 'easy', 6, 3).next;
@@ -1605,14 +1610,14 @@ describe('the clear that hands the hunter to the Abyss', () => {
     // Normal first: only Normal's handoff fires.
     for (let ch = 1; ch <= 6; ch += 1) {
       const before = stars;
-      stars = recordChapterStars(stars, 'normal', ch, 1).next;
+      stars = recordChapterStars(stars, 'normal', ch, 2).next;
       expect(chapterClearOpensAbyss(before, stars, 'normal')).toBe(ch === 6);
       expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(false);
     }
     // Then Easy: its own handoff fires even though Normal already has one.
     for (let ch = 1; ch <= 6; ch += 1) {
       const before = stars;
-      stars = recordChapterStars(stars, 'easy', ch, 1).next;
+      stars = recordChapterStars(stars, 'easy', ch, 2).next;
       expect(chapterClearOpensAbyss(before, stars, 'easy')).toBe(ch === 6);
     }
   });

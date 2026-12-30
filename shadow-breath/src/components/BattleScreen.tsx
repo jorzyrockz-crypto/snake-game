@@ -10,6 +10,7 @@ import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficult
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import { drawCharacterPreview } from '../game/renderer';
+import type { HeroStatAllocation } from '../game/statUpgrades';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { SettingsButton } from './SettingsButton';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
@@ -53,6 +54,7 @@ interface BattleScreenProps {
   mode: GameMode;
   difficulty: DifficultyId;
   initialChapter?: number;
+  statAllocation?: HeroStatAllocation;
   assets: AssetLibrary;
   audio: AudioManager;
   muted: boolean;
@@ -122,6 +124,7 @@ export function BattleScreen({
   mode,
   difficulty,
   initialChapter = 1,
+  statAllocation,
   assets,
   audio,
   muted,
@@ -348,7 +351,7 @@ export function BattleScreen({
         setFps(value);
         if (detail) setFrameCost(detail);
       },
-    }, difficulty, initialChapter);
+    }, difficulty, initialChapter, statAllocation);
     runtimeRef.current = runtime;
     // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
     // demand so it never competes with the boot block, and only for the hero

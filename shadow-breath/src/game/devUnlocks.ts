@@ -40,7 +40,7 @@ const KNOWN: readonly DevUnlock[] = ['abyss', 'normal', 'hell'];
  * before the mode is handed to players. `?unlock=none` still closes it per
  * browser, which is how the locked path gets exercised.
  */
-export const DEV_UNLOCK_DEFAULTS: readonly DevUnlock[] = ['abyss'];
+export const DEV_UNLOCK_DEFAULTS: readonly DevUnlock[] = [];
 
 /** Stored spelling of "closed on purpose", so the default cannot silently reopen it. */
 const CLOSED = 'none';

@@ -14,6 +14,7 @@ import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
+import { earnedStatPointsFor, heroAllocationFor, type HeroStatAllocation } from './game/statUpgrades';
 import { isRecordEligible } from './game/recordEligibility';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -42,6 +43,9 @@ const TouchControls = lazy(() =>
 );
 const TouchLayoutEditorBar = lazy(() =>
   import('./components/TouchLayoutEditorBar').then((m) => ({ default: m.TouchLayoutEditorBar })),
+);
+const StatsAllocationOverlay = lazy(() =>
+  import('./components/StatsAllocationOverlay').then((m) => ({ default: m.StatsAllocationOverlay })),
 );
 
 /** Minimal dark placeholder while a lazy screen chunk loads (served from the
@@ -94,6 +98,7 @@ export default function App() {
   // One settings dialog for the whole app: every screen opens this same overlay
   // from the shared gear, so options are never buried behind a screen you left.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -312,6 +317,16 @@ export default function App() {
     }
   }, [music, screen, allArtReady, save.char, save.mode, bossMusic.active, bossMusic.phase, previewMusicScene]);
 
+  const prevScreenRef = useRef(screen);
+  const [transitionSeq, setTransitionSeq] = useState(0);
+  useEffect(() => {
+    if (prevScreenRef.current !== screen) {
+      prevScreenRef.current = screen;
+      setTransitionSeq((n) => n + 1);
+      audio.playScreenTransition();
+    }
+  }, [audio, screen]);
+
   useEffect(() => {
     if (screen !== 'title' && previewMusicScene) setPreviewMusicScene(null);
   }, [screen, previewMusicScene]);
@@ -323,12 +338,29 @@ export default function App() {
   // Explicit AudioContext unlock on the first user gesture. Mobile browsers
   // start AudioContext suspended and require a user gesture to resume; without
   // this, SFX/music silently fail until the user happens to trigger audio.
+  const autoFullscreenAttemptedRef = useRef(false);
+  const autoFullscreenRef = useRef(save.autoFullscreen !== false);
+  autoFullscreenRef.current = save.autoFullscreen !== false;
   useEffect(() => {
     // Persistent (not once-only): browsers can suspend/interrupt the
     // context mid-session (tab switch, call, screen lock) — every later
     // gesture re-asserts the unlock instead of staying silent until reload.
     const onGesture = () => {
       audioRef.current?.unlockAudio();
+      // Browsers require a user gesture to enter fullscreen; run once on launch when enabled.
+      if (!autoFullscreenAttemptedRef.current && autoFullscreenRef.current) {
+        autoFullscreenAttemptedRef.current = true;
+        const doc = document as Document & { webkitFullscreenElement?: Element };
+        const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+        if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+          try {
+            if (typeof el.requestFullscreen === 'function') void el.requestFullscreen().catch(() => undefined);
+            else if (typeof el.webkitRequestFullscreen === 'function') void el.webkitRequestFullscreen();
+          } catch {
+            // Fullscreen unavailable or blocked by browser policy.
+          }
+        }
+      }
     };
     window.addEventListener('pointerdown', onGesture, { capture: true });
     window.addEventListener('touchstart', onGesture, { capture: true });
@@ -814,6 +846,7 @@ export default function App() {
             muted={save.muted}
             onToggleMute={toggleMute}
             onOpenSettings={openSettings}
+            onOpenStats={() => setStatsOpen(true)}
             onBackHome={goHome}
             onSelectChar={selectChar}
             onMarkHeroUpdateSeen={markHeroUpdateSeen}
@@ -875,6 +908,7 @@ export default function App() {
             mode={save.mode}
             difficulty={save.difficulty}
             initialChapter={selectedChapter}
+            statAllocation={heroAllocationFor(save.heroAllocations, save.char)}
             assets={assets}
             audio={audio}
             muted={save.muted}
@@ -901,6 +935,25 @@ export default function App() {
         )}
       </main>
       <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
+      {statsOpen && (
+        <Suspense fallback={null}>
+        <StatsAllocationOverlay
+          char={save.char}
+          initial={heroAllocationFor(save.heroAllocations, save.char)}
+          totalPoints={earnedStatPointsFor(save.chapterStars)}
+          onConfirm={(next: HeroStatAllocation) => {
+            updateSave({
+              heroAllocations: {
+                ...(save.heroAllocations ?? {}),
+                [save.char]: next,
+              },
+            });
+          }}
+          onClose={() => setStatsOpen(false)}
+          onClickSfx={(variant) => audio.click(variant ?? 'soft')}
+        />
+        </Suspense>
+      )}
       {settingsOpen && (
         <Suspense fallback={null}>
         <SettingsOverlay
@@ -916,6 +969,9 @@ export default function App() {
           onChangeKeybindings={updateKeybindings}
           onChangeTouchOverlay={updateTouchOverlay}
           onChangeShowTouchKeyHints={updateShowTouchKeyHints}
+          autoFullscreen={save.autoFullscreen !== false}
+          onChangeAutoFullscreen={(next) => updateSave({ autoFullscreen: next })}
+          onResetSave={reset}
           onEditTouchLayout={openTouchLayoutEditor}
           onPreviewSfx={(kind) => audio.previewSfx(kind)}
           onPreviewVoice={() => audio.playVoice('select')}
@@ -967,6 +1023,9 @@ export default function App() {
             </Suspense>
           </div>
         </div>
+      )}
+      {transitionSeq > 0 && (
+        <div key={`tx-${transitionSeq}`} className="screen-transition-veil" aria-hidden="true" />
       )}
       <LandscapeGate />
     </div>

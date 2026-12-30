@@ -23,6 +23,7 @@ const HUNTER_ROOTS: Record<CharacterId, number> = {
   theo: 61.74, // B1 — ancient stone sanctum
   vexa: 69.3, // C#2 — eclipse blood citadel
   hana: 65.41, // C2 — sakura starlight sanctum
+  jorux: 69.3, // C#2 — crimson astral noble court
 };
 
 // Menu: traditional dark Japanese Hirajoshi intervals
@@ -209,6 +210,11 @@ export class DungeonMusicEngine {
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
         .then(() => {
+          if (this.activeCustomScene !== scene || !this.running || !this.isAudible()) {
+            el.volume = 0;
+            el.pause();
+            return;
+          }
           this.detachUnlock();
           this.fadeCustomElement(scene, el, this.targetCustomVolume(scene), 750);
         })
@@ -890,7 +896,9 @@ export class DungeonMusicEngine {
   duck(targetGain: number, holdSec: number, recoverSec: number): void {
     const factor = Math.max(0, Math.min(1, targetGain));
     this.duckFactor = factor;
-    if (this.ctx && this.masterGain) this.fadeTo(this.targetGain(), 0.18);
+    if (this.ctx && this.masterGain) {
+      this.fadeTo(this.activeCustomScene ? 0.0001 : this.targetGain(), 0.18);
+    }
     if (this.activeCustomScene) {
       const scene = this.activeCustomScene;
       const slot = this.customTracks[scene];
@@ -902,7 +910,9 @@ export class DungeonMusicEngine {
     this.duckTimer = setTimeout(() => {
       this.duckTimer = null;
       this.duckFactor = 1;
-      if (this.ctx && this.masterGain) this.fadeTo(this.targetGain(), Math.max(0.05, recoverSec));
+      if (this.ctx && this.masterGain) {
+        this.fadeTo(this.activeCustomScene ? 0.0001 : this.targetGain(), Math.max(0.05, recoverSec));
+      }
       if (this.activeCustomScene) {
         const scene = this.activeCustomScene;
         const slot = this.customTracks[scene];

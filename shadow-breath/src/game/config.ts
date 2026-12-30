@@ -14,6 +14,7 @@ import type {
   HanaAtlasEffectKind,
   HanaBoltVfxKind,
   HanaSkill,
+  JoruxSkill,
   MinionId,
   MinionTier,
   RenEffectKind,
@@ -207,6 +208,24 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     description: 'A radiant sakura mage whose crystal staff weaves pulling petal snares, sweeping starlight ribbons, and an origami crane.',
     skillDescription: 'Snare · Ribbon · Bloom · Eclipse',
   },
+  jorux: {
+    id: 'jorux',
+    name: 'Jorux',
+    className: 'Astral Noble',
+    age: 32,
+    asset: 'jorux',
+    cellSize: 256,
+    atlasSize: 1024,
+    hp: 96,
+    speed: 228,
+    damage: 18,
+    range: 240,
+    color: '#dc2626',
+    secondary: '#d97706',
+    ultimate: 'Scarlet Starfall (Shadow Burst)',
+    description: 'A bare-handed crimson-and-gold wizard who commands ruby sigil traps, piercing crystalline lances, spatial swaps, and falling starlight.',
+    skillDescription: 'Sigils · Lance · Swap · Starfall',
+  },
 };
 
 /**
@@ -388,6 +407,16 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  jorux: {
+    asset: 'jorux',
+    file: 'jorux_skills.webp',
+    width: 1024,
+    height: 1024,
+    columns: 4,
+    rows: 4,
+    cellSize: 256,
+    rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+  },
 };
 
 export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
@@ -423,6 +452,7 @@ export const HUNTER_BACKDROPS: Record<CharacterId, string> = {
   theo: 'survival-1-ash-colosseum.webp',
   vexa: 'boss-4-blood-citadel-backdrop.webp',
   hana: 'lantern-shrine-bg.webp',
+  jorux: 'boss-4-blood-citadel-backdrop.webp',
 };
 
 export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
@@ -844,6 +874,60 @@ export const THOUSAND_PETAL_ECLIPSE = {
   duration: 1.05,
 } as const;
 
+export const JORUX_TUNING = {
+  sigilDamage: 26,
+  sigilLifetimeSec: 7.0,
+  sigilRadius: 72,
+  maxActiveSigils: 4,
+  swapDamage: 22,
+  swapKnockback: 26,
+  swapFallbackBlink: 160,
+  swapSynergyHitStop: 0.045,
+  swapSynergyDelaySec: 0.03,
+  lanceDamage: 32,
+  starfallBarrageTotalDamage: 60,
+  starfallFinisherDamage: 50,
+  starfallMeteorCount: 6,
+} as const;
+
+export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
+  sigilSpread: {
+    name: 'Sigil Spread',
+    description: 'Fires 4 spinning crimson sigils that arm on the floor as traps. Triggering them erupts in a ruby pillar.',
+    key: 'U / 1',
+    cooldown: 6.0,
+    castDuration: 0.44,
+    hitAt: 0.16,
+    damage: JORUX_TUNING.sigilDamage,
+  },
+  rubyLance: {
+    name: 'Ruby Lance',
+    description: 'Charges triple muzzle rings and pierces every demon in the lane with a crystalline crimson lance.',
+    key: 'I / 2',
+    cooldown: 6.5,
+    castDuration: 0.42,
+    hitAt: 0.12,
+    damage: JORUX_TUNING.lanceDamage,
+  },
+  crimsonSwap: {
+    name: 'Crimson Swap',
+    description: 'Swaps places with the farthest foe and blasts them away — or warps directly onto a sigil-trapped foe for a double detonation.',
+    key: 'O / 3',
+    cooldown: 8.0,
+    castDuration: 0.38,
+    hitAt: 0.08,
+    damage: JORUX_TUNING.swapDamage,
+  },
+};
+
+export const SCARLET_STARFALL = {
+  name: 'Scarlet Starfall (Shadow Burst)',
+  key: 'E / K',
+  damage: 110,
+  radius: 1600,
+  duration: 2.0,
+} as const;
+
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,
   ...REN_SKILLS,
@@ -852,6 +936,7 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...THEO_SKILLS,
   ...VEXA_SKILLS,
   ...HANA_SKILLS,
+  ...JORUX_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -862,6 +947,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
   vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
   hana: ['blossomSnare', 'starfallRibbon', 'dreamstepBloom'],
+  jorux: ['sigilSpread', 'rubyLance', 'crimsonSwap'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -872,6 +958,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
+  jorux: 'Scarlet Snap',
 };
 
 /** One-liner shown for each hero's basic attack in the dossier. */
@@ -883,6 +970,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
+  jorux: 'Bare-handed ruby bolts ending in a finger-snap rune burst and a 3-sigil heavy fan.',
 };
 
 export interface HeroUpdateEntry {
@@ -961,6 +1049,10 @@ export function isHanaSkill(skill: SkillId): skill is HanaSkill {
   return skill === 'blossomSnare' || skill === 'starfallRibbon' || skill === 'dreamstepBloom';
 }
 
+export function isJoruxSkill(skill: SkillId): skill is JoruxSkill {
+  return skill === 'sigilSpread' || skill === 'rubyLance' || skill === 'crimsonSwap';
+}
+
 /** Lumi's Spirit Thread: threaded demons move slower and take amplified damage. */
 /**
  * Dojo sparring-clone difficulty (PvP prep tuning): how summoned heroes scale.
@@ -1028,10 +1120,11 @@ export const DOJO_DUEL_EDGE_INSET = 80;
  *  derive from measured flat-rate charge times (Zeko 22.1s, Hana 26.5s).
  *  Dojo clones keep their own flat CLONE_ULT_CD below. */
 export const ULT_ENERGY_GAIN_MULT: Partial<Record<CharacterId, number>> = {
-  yuki: 1.2, // ~21.5s → ~18s
-  zeko: 1.23, // 22.1s → ~18s
-  ren: 0.61, // ~22s → ~36s
-  hana: 0.74, // 26.5s → ~36s
+  yuki: 0.85,
+  zeko: 0.82,
+  ren: 0.61,
+  hana: 0.68,
+  jorux: 0.72,
 };
 
 /** Seconds for a Dojo hero clone to charge its ultimate — every tier
@@ -1609,6 +1702,18 @@ export const HANA_SKILL_ATLASES: Record<HanaAtlasEffectKind, EffectAtlasDefiniti
 export const HANA_BOLT_VFX_ATLAS: EffectAtlasDefinition = {
   asset: 'hanaPetalBolt',
   file: 'hana-basic-petal-bolt.webp',
+  width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+};
+
+export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
+  asset: 'joruxVfx',
+  file: 'jorux_vfx.webp',
+  width: 1344, height: 756, columns: 4, rows: 4, cellSize: 336,
+};
+
+export const JORUX_SKILLS_ATLAS: EffectAtlasDefinition = {
+  asset: 'joruxSkills',
+  file: 'jorux_skills.webp',
   width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
 };
 

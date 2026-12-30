@@ -290,7 +290,7 @@ export function StageSelectorPanel({
               data-sfx="toggle"
               title={abyssOpen
                 ? `Chapter VII: The Abyss — ${ABYSS_WAVE_COUNT} waves, then Sovereign Kurokage on ${diffCfg.label}${best}`
-                : `Clear Chapter VI on ${diffCfg.label} to open the Abyss`}
+                : `Earn ★★ on all ${STORY_CHAPTERS} chapters on ${diffCfg.label} to open the Abyss`}
               className={`stage-card is-abyss${!abyssOpen ? ' is-locked' : ''}`}
               onClick={() => {
                 if (!abyssOpen) return;
@@ -321,7 +321,7 @@ export function StageSelectorPanel({
               {!abyssOpen && (
                 <div className="stage-card-lock-overlay" aria-hidden="true">
                   <LockGlyph className="stage-card-lock-svg" />
-                  <span className="stage-card-lock-text">Ch VI</span>
+                  <span className="stage-card-lock-text">★★ All</span>
                 </div>
               )}
 
@@ -330,7 +330,7 @@ export function StageSelectorPanel({
                 <span className="stage-card-abyss-note">
                   {abyssOpen
                     ? `${ABYSS_WAVE_COUNT} minified lords · Kurokage · ${diffCfg.label}${best}`
-                    : `Locked · clear Chapter VI on ${diffCfg.label}`}
+                    : `Locked · ★★ all ${STORY_CHAPTERS} chapters (${diffCfg.label})`}
                 </span>
               </div>
             </button>

@@ -11,6 +11,7 @@ import {
   HERO_SKILL_IDS,
   PHANTOM_ECLIPSE,
   THOUSAND_PETAL_ECLIPSE,
+  SCARLET_STARFALL,
   SKILL_DEFINITIONS,
   SOLAR_INFERNO,
   TEMPEST_FANG_OVERDRIVE,
@@ -59,6 +60,7 @@ function ultimateFor(char: CharacterId) {
   if (char === 'theo') return GOLEM_AWAKENING;
   if (char === 'vexa') return PHANTOM_ECLIPSE;
   if (char === 'hana') return THOUSAND_PETAL_ECLIPSE;
+  if (char === 'jorux') return SCARLET_STARFALL;
   return TEMPEST_FANG_OVERDRIVE;
 }
 
@@ -68,6 +70,7 @@ function energyLabelFor(char: CharacterId): string {
   if (char === 'zeko') return 'Energy · Static';
   if (char === 'lumi') return 'Energy · Threads';
   if (char === 'theo') return 'Energy · Spirit Echo';
+  if (char === 'jorux') return 'Energy · Astral';
   return 'Energy · Hex';
 }
 
@@ -78,6 +81,7 @@ function ultimateEffectFor(char: CharacterId): string {
   if (char === 'theo') return 'golemAwakening';
   if (char === 'vexa') return 'phantomEclipse';
   if (char === 'hana') return 'thousandPetalEclipse';
+  if (char === 'jorux') return 'scarletStarfall';
   return 'tempestFangOverdrive';
 }
 
@@ -87,6 +91,7 @@ function basicHintFor(char: CharacterId, momentum: number): string {
   if (char === 'zeko') return `Momentum ${momentum}/6`;
   if (char === 'lumi') return 'Threads 1-4';
   if (char === 'theo') return '3rd · Spirit Echo';
+  if (char === 'jorux') return '3rd · Snap · Heavy Fan';
   return 'Hex Bolts';
 }
 
@@ -133,6 +138,11 @@ const AVAILABLE_SKILL_ICONS = new Set<string>([
   'hana-skill2',
   'hana-skill3',
   'hana-ult',
+  'jorux-basic',
+  'jorux-skill1',
+  'jorux-skill2',
+  'jorux-skill3',
+  'jorux-ult',
 ]);
 
 function skillIconUrl(char: CharacterId, slot: SkillSlotKey): string | null {
@@ -148,6 +158,7 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
   if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
   if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
+  if (char === 'jorux') return 'Crimson Swap on a sigil-trapped foe triggers a double detonation';
   return undefined;
 }
 

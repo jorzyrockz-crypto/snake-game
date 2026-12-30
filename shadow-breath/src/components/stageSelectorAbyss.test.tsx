@@ -88,9 +88,9 @@ describe('the Abyss card in the Story chapter grid', () => {
     expect(card).toContain('disabled');
     expect(card).toContain('is-locked');
     // The lock says what actually opens it — not just "Ch 6".
-    expect(card).toContain('Ch VI');
-    expect(card).toContain('Locked · clear Chapter VI on Easy');
-    expect(card).toContain('Clear Chapter VI on Easy to open the Abyss');
+    expect(card).toContain('★★ All');
+    expect(card).toContain('Locked · ★★ all 6 chapters (Easy)');
+    expect(card).toContain('Earn ★★ on all 6 chapters on Easy to open the Abyss');
   });
 
   it('opens on the tier that finished its Story, with the gauntlet named', () => {
@@ -103,8 +103,8 @@ describe('the Abyss card in the Story chapter grid', () => {
 
   it('does not borrow another tier’s clear', () => {
     // Easy is finished; the Normal tab still shows the card shut.
-    expect(abyssCard(panel('normal', clearedOn('easy')))).toContain('Locked · clear Chapter VI on Normal');
-    expect(abyssCard(panel('hell', clearedOn('easy', 'normal')))).toContain('Locked · clear Chapter VI on Hell');
+    expect(abyssCard(panel('normal', clearedOn('easy')))).toContain('Locked · ★★ all 6 chapters (Normal)');
+    expect(abyssCard(panel('hell', clearedOn('easy', 'normal')))).toContain('Locked · ★★ all 6 chapters (Hell)');
   });
 
   it('marks the card as the Abyss’s own entry point, not a chapter index', () => {

@@ -13,9 +13,9 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   muted: false,
   masterVolume: 1,
   musicEnabled: true,
-  musicVolume: 0.8,
+  musicVolume: 0.6,
   sfxEnabled: true,
-  sfxVolume: 0.9,
+  sfxVolume: 0.85,
   voiceVolume: 1,
   uiClicksEnabled: true,
 };

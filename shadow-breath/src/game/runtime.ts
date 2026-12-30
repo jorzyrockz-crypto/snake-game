@@ -33,7 +33,8 @@ import {
   skillCooldown,
   updateGame,
 } from './simulation';
-import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillId } from './types';
+import type { HeroStatAllocation } from './statUpgrades';
+import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillEffect, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
 export type GameAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
@@ -116,7 +117,11 @@ export class GameRuntime {
   private cachedRect: DOMRect | null = null;
   private rectTick = 0;
   private previousHp: number;
+  private previousLevel = 1;
   private previousJump = 0;
+  private previousLane = 1;
+  private previousAttackRef: GameState['player']['attack'] = null;
+  private entranceDropActive = false;
   /** Low-HP voice line fires once per drop to ≤30% HP; re-arms at ≥40%. */
   private lowHpArmed = true;
   private previousSamuraiPhase: 1 | 2 = 1;
@@ -128,6 +133,7 @@ export class GameRuntime {
   private enemyWindupStates = new Map<number, string>();
   private previousBossAttackKey = '';
   private previousSpiritArrowCount = 0;
+  private seenPetEffects = new WeakSet<SkillEffect>();
   private previousWeaverCount = 0;
   private previousSamuraiAttack: string | undefined;
   private bossIntroAudioPlayed = false;
@@ -153,6 +159,7 @@ export class GameRuntime {
     callbacks: RuntimeCallbacks,
     difficulty: DifficultyId = 'easy',
     initialChapter = 1,
+    statAllocation?: HeroStatAllocation,
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -168,10 +175,13 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation);
+    this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
+    this.previousLane = this.state.player.lane;
     this.lowHpArmed = true;
     this.currentBackdropBoss = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     this.backdropParticles.setStage(this.currentBackdropBoss);
@@ -373,12 +383,21 @@ export class GameRuntime {
     this.refreshEffectiveGraphics();
   }
 
+  /** Drop the hero in from the top of the screen using the jump state, landing with stomp + shake. */
+  private triggerEntranceDrop(): void {
+    this.state.player.jump = 420;
+    this.state.player.jumpVy = -80;
+    this.previousJump = this.state.player.jump;
+    this.entranceDropActive = true;
+  }
+
   /** Move to the next stage after the results screen's Next Stage button. */
   advanceStage(pauseAfter = false): void {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.resetDegrade();
     advanceStageState(this.state);
+    this.triggerEntranceDrop();
     this.syncBackdropParticles(true);
     this.state.paused = pauseAfter;
     this.clearInput();
@@ -391,12 +410,15 @@ export class GameRuntime {
   restartStage(): void {
     this.resetDegrade();
     restartStageState(this.state);
+    this.triggerEntranceDrop();
     this.syncBackdropParticles(true);
     this.resultSent = false;
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
+    this.previousLane = this.state.player.lane;
     this.lowHpArmed = true;
     this.clearInput();
     this.callbacks.onPause(false);
@@ -415,7 +437,10 @@ export class GameRuntime {
       return;
     }
     if (action === 'slash') {
-      if (startAttack(this.state, 'light')) this.audio.playBasic(this.state.char, this.state.player.combo);
+      if (startAttack(this.state, 'light')) {
+        this.previousAttackRef = this.state.player.attack;
+        this.audio.playBasic(this.state.char, this.state.player.combo);
+      }
       return;
     }
     if (action === 'heavy') {
@@ -423,7 +448,10 @@ export class GameRuntime {
         this.callbacks.onToast('Heavy strike recharging');
         return;
       }
-      if (startAttack(this.state, 'heavy')) this.audio.playBasic(this.state.char, 3, true);
+      if (startAttack(this.state, 'heavy')) {
+        this.previousAttackRef = this.state.player.attack;
+        this.audio.playBasic(this.state.char, 3, true);
+      }
       return;
     }
     if (!['jump', 'slash', 'heavy', 'ultimate', 'dash'].includes(action)) {
@@ -438,6 +466,7 @@ export class GameRuntime {
       // (cooldown above, wrong hero / paused / run over inside startSkill)
       // simply do not cast.
       if (startSkill(this.state, skill)) {
+        this.previousAttackRef = this.state.player.attack;
         this.audio.playSkill(skill);
         const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
         const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
@@ -465,7 +494,10 @@ export class GameRuntime {
       // Mid-swing ultimate presses at full energy are buffered by
       // startUltimate (top consume priority) — no toast, no discard. Only
       // the energy gate above still refuses.
-      if (startUltimate(this.state)) this.audio.playUltimate(this.state.char);
+      if (startUltimate(this.state)) {
+        this.previousAttackRef = this.state.player.attack;
+        this.audio.playUltimate(this.state.char);
+      }
     }
   }
 
@@ -640,7 +672,10 @@ export class GameRuntime {
     if (this.state.bossDeath) {
       if (!this.bossDeathAudioPlayed) {
         this.bossDeathAudioPlayed = true;
-        if (this.state.bossDeath.bossId === 'kurokage') this.audio.playLordDying();
+        const bossId = this.state.bossDeath.bossId;
+        const isFemale = bossId === 'kitsune' || bossId === 'arachnid';
+        this.audio.playBossDeathVoice(isFemale ? 'female' : 'male');
+        if (bossId === 'kurokage') this.audio.playLordDying();
         else this.audio.playBossDying();
       }
       return;
@@ -728,6 +763,72 @@ export class GameRuntime {
     const weavers = this.state.effects.filter((e) => e.kind === 'celestialSoulWeaver' && !e.hostile).length;
     if (weavers > this.previousWeaverCount) this.audio.lumiUltRain();
     this.previousWeaverCount = weavers;
+    // Projectile & companion pet SFX: WeakSet deduplicates per effect instance so
+    // same-frame multi-hits and replacements always fire cleanly.
+    for (const effect of this.state.effects) {
+      if (effect.hostile || this.seenPetEffects.has(effect)) continue;
+      const pan = clamp((effect.x - player.x) / 420, -0.7, 0.7);
+      switch (effect.kind) {
+        case 'hexBolt':
+          this.seenPetEffects.add(effect);
+          this.audio.hexBoltFly(pan);
+          break;
+        case 'hexBoltHit':
+          this.seenPetEffects.add(effect);
+          this.audio.hexBoltHit(pan);
+          break;
+        case 'petalBolt':
+          this.seenPetEffects.add(effect);
+          this.audio.petalBoltFly(pan);
+          break;
+        case 'petalBoltHit':
+          this.seenPetEffects.add(effect);
+          this.audio.petalBoltHit(pan);
+          break;
+        case 'grimmPounce':
+          this.seenPetEffects.add(effect);
+          this.audio.grimmPounce(pan);
+          break;
+        case 'grimmHexBurst':
+          this.seenPetEffects.add(effect);
+          this.audio.grimmHexBurst(pan);
+          break;
+        case 'eclipseHowl':
+          this.seenPetEffects.add(effect);
+          this.audio.grimmEclipseHowl(pan);
+          break;
+        case 'grimmEmpower':
+          this.seenPetEffects.add(effect);
+          this.audio.grimmEmpower(pan);
+          break;
+        case 'pebbleStoneCast':
+          this.seenPetEffects.add(effect);
+          this.audio.pebbleStoneCast(pan);
+          break;
+        case 'pebbleStone':
+          this.seenPetEffects.add(effect);
+          this.audio.pebbleStoneFly(pan);
+          break;
+        case 'pebbleEarthMark':
+          this.seenPetEffects.add(effect);
+          this.audio.pebbleEarthMark(pan);
+          break;
+        case 'pebbleResonance':
+          this.seenPetEffects.add(effect);
+          this.audio.pebbleResonance(pan);
+          break;
+        case 'pebbleShield':
+          this.seenPetEffects.add(effect);
+          this.audio.pebbleShield(pan);
+          break;
+        case 'lumiArrowHit':
+          this.seenPetEffects.add(effect);
+          this.audio.lumiArrowHit(pan);
+          break;
+        default:
+          break;
+      }
+    }
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {
@@ -982,9 +1083,41 @@ export class GameRuntime {
     const simStart = performance.now();
     if (!this.state.over) {
       updateGame(this.state, dt, this.input);
+      // Play audio for buffered/queued attacks, skills, and ultimates fired inside updateGame().
+      const atkNow = this.state.player.attack;
+      if (atkNow && atkNow !== this.previousAttackRef) {
+        if (atkNow.kind === 'light') {
+          this.audio.playBasic(this.state.char, atkNow.combo);
+        } else if (atkNow.kind === 'heavy') {
+          this.audio.playBasic(this.state.char, 3, true);
+        } else if (atkNow.kind === 'ultimate') {
+          this.audio.playUltimate(this.state.char);
+        } else {
+          const skill = atkNow.kind as SkillId;
+          this.audio.playSkill(skill);
+          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' ? this.state.char : null;
+          const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
+          if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
+        }
+      }
+      this.previousAttackRef = atkNow;
       const jumpNow = this.state.player.jump;
-      if (this.previousJump > 0 && jumpNow <= 0) this.audio.landStomp();
+      if (this.previousJump > 0 && jumpNow <= 0) {
+        this.audio.landStomp();
+        if (this.entranceDropActive) {
+          this.entranceDropActive = false;
+          this.state.shake = Math.max(this.state.shake, 5);
+        }
+      }
       this.previousJump = jumpNow;
+      const levelNow = this.state.player.level;
+      if (levelNow > this.previousLevel) this.audio.playLevelUp();
+      this.previousLevel = levelNow;
+      const laneNow = this.state.player.lane;
+      if (laneNow !== this.previousLane) {
+        this.audio.laneHop(laneNow < this.previousLane ? 'up' : 'down');
+        this.previousLane = laneNow;
+      }
       if (this.effectiveGraphics.ambientParticles !== 'off') {
         this.syncBackdropParticles(false);
         this.backdropParticles.update(dt);

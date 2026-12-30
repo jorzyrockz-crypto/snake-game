@@ -1,3 +1,4 @@
+import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
 import {
   BOSS_DEATH_DURATION,
   BOSS_DEATH_SPRITES,
@@ -27,6 +28,10 @@ import {
   SAMURAI_BOSS_SIZE,
   GLACIAL_NOVA,
   HANA_SKILLS,
+  JORUX_SKILLS,
+  JORUX_TUNING,
+  SCARLET_STARFALL,
+  isJoruxSkill,
   LUMI_ARROW_VFX_FRAMES,
   SOLAR_INFERNO,
   THOUSAND_PETAL_ECLIPSE,
@@ -185,6 +190,7 @@ export function createGameState(
   difficulty: DifficultyId = 'normal',
   hardWaveMode = false,
   initialChapter = 1,
+  statAllocation?: HeroStatAllocation,
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -205,11 +211,14 @@ export function createGameState(
   // Grimm's Nightstalker's Guile (+6% speed for Vexa; crit lands in damageEnemy).
   const petCfg = char === 'theo' ? PET_CONFIGS.pebble : char === 'vexa' ? PET_CONFIGS.grimm : undefined;
   const passiveCfg = petCfg?.passive;
-  const bondedHp = passiveCfg ? Math.round(character.hp * (1 + passiveCfg.bonusMaxHpPct)) : character.hp;
-  const bondedSpeed = Math.round(character.speed * (1 + (passiveCfg?.bonusSpeedPct ?? 0)));
+  const hpAllocMult = 1 + statBonusPct('hp', statAllocation?.hp ?? 0);
+  const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0);
+  const bondedHp = Math.round((passiveCfg ? character.hp * (1 + passiveCfg.bonusMaxHpPct) : character.hp) * hpAllocMult);
+  const bondedSpeed = Math.round((passiveCfg ? character.speed * (1 + (passiveCfg.bonusSpeedPct ?? 0)) : character.speed) * spdAllocMult);
   return {
     char,
     mode,
+    statAllocation,
     elapsed: 0,
     kills: 0,
     score: 0,
@@ -328,6 +337,9 @@ export function createGameState(
       blossomSnareCd: 0,
       starfallRibbonCd: 0,
       dreamstepBloomCd: 0,
+      sigilSpreadCd: 0,
+      rubyLanceCd: 0,
+      crimsonSwapCd: 0,
       guardTimer: 0,
       aegisShield: 0,
       aegisTimer: 0,
@@ -436,6 +448,9 @@ export function hudForState(state: GameState): HudSnapshot {
       blossomSnare: state.player.blossomSnareCd,
       starfallRibbon: state.player.starfallRibbonCd,
       dreamstepBloom: state.player.dreamstepBloomCd,
+      sigilSpread: state.player.sigilSpreadCd ?? 0,
+      rubyLance: state.player.rubyLanceCd ?? 0,
+      crimsonSwap: state.player.crimsonSwapCd ?? 0,
     },
     kills: state.kills,
     goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
@@ -556,8 +571,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
     player.lastAttack = state.elapsed;
     player.queued = false;
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.34 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.11 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -595,6 +610,9 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'blossomSnare') return player.blossomSnareCd;
   if (skill === 'starfallRibbon') return player.starfallRibbonCd;
   if (skill === 'dreamstepBloom') return player.dreamstepBloomCd;
+  if (skill === 'sigilSpread') return player.sigilSpreadCd ?? 0;
+  if (skill === 'rubyLance') return player.rubyLanceCd ?? 0;
+  if (skill === 'crimsonSwap') return player.crimsonSwapCd ?? 0;
   return player.cracklingBarrageCd;
 }
 
@@ -620,6 +638,9 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'blossomSnare') player.blossomSnareCd = value;
   else if (skill === 'starfallRibbon') player.starfallRibbonCd = value;
   else if (skill === 'dreamstepBloom') player.dreamstepBloomCd = value;
+  else if (skill === 'sigilSpread') player.sigilSpreadCd = value;
+  else if (skill === 'rubyLance') player.rubyLanceCd = value;
+  else if (skill === 'crimsonSwap') player.crimsonSwapCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -634,7 +655,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
         : (isLumiSkill(skill) && state.char === 'lumi')
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
-          || (isHanaSkill(skill) && state.char === 'hana');
+          || (isHanaSkill(skill) && state.char === 'hana')
+    || (isJoruxSkill(skill) && state.char === 'jorux');
   if (!belongsToCharacter || state.over || state.paused || dojoCountInActive(state)) return false;
   if (skillCooldown(state, skill) > 0) return false;
   // Input buffering (mirrors light attacks): a skill pressed mid-swing is
@@ -696,6 +718,8 @@ export function startUltimate(state: GameState): boolean {
           ? { time: 0, duration: 1.1, hitAt: 0.55, combo: 3, hit: false, kind: 'ultimate' }
         : state.char === 'hana'
           ? { time: 0, duration: THOUSAND_PETAL_ECLIPSE.duration, hitAt: 0.38, combo: 3, hit: false, kind: 'ultimate' }
+          : state.char === 'jorux'
+            ? { time: 0, duration: SCARLET_STARFALL.duration, hitAt: 0.35, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
   if (state.char === 'lumi') {
     // The Spirit Phoenix rises over the whole board: the sheet plays from the
@@ -716,6 +740,10 @@ export function startUltimate(state: GameState): boolean {
       player.lane, player.facing, GOLEM_AWAKENING.duration, 0, false, [], 0,
     );
   }
+  state.ultCinemaTimer = 0.95;
+  state.ultCinemaDuration = 0.95;
+  state.ultCinemaColor = CHARACTERS[state.char].color;
+  state.shake = Math.max(state.shake, 9);
   return true;
 }
 
@@ -881,7 +909,8 @@ function floatText(state: GameState, x: number, y: number, text: string, color: 
  *  flat rate. Returns the scaled amount actually granted. */
 function addEnergy(state: GameState, amount: number): number {
   if (amount <= 0) return 0;
-  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1);
+  const spiritMult = 1 + statBonusPct('energy', state.statAllocation?.energy ?? 0);
+  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult;
   state.player.energy = clamp(state.player.energy + scaled, 0, 100);
   state.stats.shadowArtCharge += scaled;
   return scaled;
@@ -896,11 +925,11 @@ function gainXp(state: GameState, amount: number): void {
     player.nextXp = Math.floor(player.nextXp * 1.35);
     player.maxHp += 10;
     player.hp = Math.min(player.maxHp, player.hp + 22);
-    // Fixed +50 head start: levelling must never hand out a free ultimate.
-    player.energy = clamp(player.energy + 50, 0, 100);
-    state.stats.shadowArtCharge += 50;
+    // Modest +25 head start: levelling should never enable ult spam.
+    player.energy = clamp(player.energy + 25, 0, 100);
+    state.stats.shadowArtCharge += 25;
     state.banner = `Level ${player.level}`;
-    state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art +50' : 'Vitality restored · ultimate +50 energy';
+    state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art +25' : 'Vitality restored · ultimate +25 energy';
     state.bannerTime = 1.5;
   }
 }
@@ -1021,10 +1050,13 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   // surviving to wave 12 — was the same payout for much heavier demons.
   const rewardScale = stageRewardScale(state.mode, stageForState(state));
   const scoreGain = Math.round(enemy.score * rewardScale);
-  const xpGain = Math.round(enemy.xp * rewardScale);
+  // Abyss grants 0 XP (future rewards reserved for talent points, items, or hero unlocks).
+  const xpGain = state.mode === 'abyss' ? 0 : Math.round(enemy.xp * rewardScale);
   state.score += scoreGain;
-  state.stats.expGained += xpGain;
-  gainXp(state, xpGain);
+  if (xpGain > 0) {
+    state.stats.expGained += xpGain;
+    gainXp(state, xpGain);
+  }
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
 }
@@ -1200,17 +1232,21 @@ export function damageEnemy(
   if (state.stats.comboChain > state.stats.maxCombo) state.stats.maxCombo = state.stats.comboChain;
   // Spirit Thread no longer amplifies damage: it drags movement and primes the
   // Spirit Lattice shatter / Celestial Soul Weaver sunburst instead.
-  let finalAmount = amount;
+  let finalAmount = amount * (1 + statBonusPct('attack', state.statAllocation?.attack ?? 0));
   // Vexa's Hex brand: hexed demons take amplified damage while it burns.
   if ((enemy.hexTimer ?? 0) > 0 && amount > 0) {
     finalAmount *= VEXA_HEX.damageTakenMultiplier;
   }
-  // Nightstalker's Guile (Grimm passive): Vexa's landed damage can crit, and
-  // Eclipse Howl fattens those crits by +20% while its surge is up.
+  // Crit chance: Vexa inherits Grimm's Nightstalker's Guile + Eclipse Howl,
+  // and Precision stat allocation grants crit chance (1.5×) to every hero.
   let crit = false;
-  if (state.char === 'vexa' && amount > 0 && Math.random() < VEXA_HEX.critChance) {
-    const critMultiplier = VEXA_HEX.critMultiplier
-      + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0);
+  const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0);
+  const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance : 0;
+  const totalCrit = baseCrit + allocCrit;
+  if (totalCrit > 0 && amount > 0 && Math.random() < totalCrit) {
+    const critMultiplier = state.char === 'vexa'
+      ? VEXA_HEX.critMultiplier + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0)
+      : 1.5;
     finalAmount *= critMultiplier;
     crit = true;
   }
@@ -1662,11 +1698,12 @@ function hanaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
     const body = enemyHurtboxHalfWidth(enemy);
     if (dx >= -35 - body && dx <= reach + body && Math.abs(enemy.lane - player.lane) <= (isHeavy || combo === 3 ? 1.05 : 0.72)) {
       damageEnemy(state, enemy, dmg, player.facing, isHeavy);
+      addSkillEffect(state, 'petalBoltHit', enemy.x, enemy.lane, player.facing, 0.25, 0, true);
       hits += 1;
     }
   });
   if (hits > 0) {
-    player.energy = Math.min(100, player.energy + (isHeavy ? 10 : 6));
+    addEnergy(state, isHeavy ? 10 : 6);
   }
   burst(state, player.x + player.facing * 48, groundY(player.lane) - 62, '#f472b6', isHeavy ? 12 : 6, 130);
 }
@@ -1691,8 +1728,223 @@ function hanaUltimateHit(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 175, 'THOUSAND-PETAL ECLIPSE!', '#fbcfe8');
 }
 
+function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+  const player = state.player;
+  const char = CHARACTERS.jorux;
+  const isHeavy = kind === 'heavy';
+  const isSnap = !isHeavy && combo >= 3;
+  const mult = isHeavy ? 1.6 : isSnap ? 1.35 : 1.0;
+  const dmg = Math.round(char.damage * mult + (player.level - 1) * (isHeavy ? 2.6 : 1.8));
+  const reach = char.range + (isHeavy ? 42 : isSnap ? 28 : 14);
+  const knock = isHeavy ? 140 : isSnap ? 52 : 18;
+  addEnergy(state, isHeavy ? 11 : 6);
+
+  if (isHeavy) {
+    for (const laneOff of [-1, 0, 1]) {
+      addSkillEffect(
+        state,
+        'joruxSigilProjectile',
+        player.x + player.facing * 52,
+        clamp(player.lane + laneOff, 0, 2),
+        player.facing,
+        0.72,
+        0,
+        true,
+      );
+    }
+  } else if (isSnap) {
+    const snapX = player.x + player.facing * 120;
+    addSkillEffect(state, 'joruxSigilErupt', snapX, player.lane, player.facing, 0.72, 0, true);
+  } else {
+    addSkillEffect(state, 'joruxBasicHit', player.x + player.facing * 88, player.lane, player.facing, 0.75, 0, true);
+  }
+
+  let hitAny = false;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    const dx = (enemy.x - player.x) * player.facing;
+    const body = enemyHurtboxHalfWidth(enemy);
+    const laneOk = isHeavy ? Math.abs(enemy.lane - player.lane) <= 1.25 : Math.abs(enemy.lane - player.lane) <= 0.85;
+    if (dx >= -20 - body && dx <= reach + body && laneOk) {
+      damageEnemy(state, enemy, dmg, player.facing, false, knock);
+      burst(state, enemy.x, groundY(enemy.lane) - 58, isHeavy ? '#d97706' : '#fb7185', isHeavy ? 9 : 6, 135);
+      hitAny = true;
+    }
+  });
+  if (isSnap || (isHeavy && hitAny)) {
+    state.shake = Math.max(state.shake, isHeavy ? 5 : 3);
+  }
+}
+
+function joruxDetonateSigil(
+  state: GameState,
+  sigil: NonNullable<GameState['joruxSigils']>[number],
+  damage: number,
+  showDoubleVfx = false,
+): void {
+  addSkillEffect(
+    state,
+    showDoubleVfx ? 'joruxSwapDouble' : 'joruxSigilErupt',
+    sigil.x,
+    sigil.lane,
+    sigil.facing,
+    showDoubleVfx ? 1.25 : 1.0,
+    0,
+    true,
+  );
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    if (bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius + 32) {
+      enemy.slow = Math.max(enemy.slow, 0.9);
+      damageEnemy(state, enemy, damage, Math.sign(enemy.x - sigil.x) || sigil.facing, true);
+      burst(state, enemy.x, groundY(enemy.lane) - 56, '#fb7185', 8, 160);
+    }
+  });
+  burst(state, sigil.x, groundY(sigil.lane) - 34, '#dc2626', 18, 185);
+}
+
+function updateJoruxSystems(state: GameState, dt: number): void {
+  if (state.char !== 'jorux' && !state.joruxSigils?.length && !state.joruxPendingTicks?.length && !state.joruxStarfall) {
+    return;
+  }
+
+  // 1. Update primed ground sigil traps & contact fuse
+  const sigils = state.joruxSigils;
+  let occupied = false;
+  if (sigils && sigils.length > 0) {
+    const keep: typeof sigils = [];
+    for (const sigil of sigils) {
+      sigil.life -= dt;
+      if (sigil.life <= 0) continue;
+      let triggered = false;
+      if (sigil.armed) {
+        for (const enemy of state.enemies) {
+          if (enemy.dead) continue;
+          if (bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius) {
+            occupied = true;
+            enemy.slow = Math.max(enemy.slow, 0.35);
+            if (
+              state.player.attack?.kind !== 'crimsonSwap' &&
+              sigil.maxLife - sigil.life >= 0.45 &&
+              bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius * 0.6
+            ) {
+              const dmg = Math.round(JORUX_TUNING.sigilDamage + (state.player.level - 1) * 3.5);
+              joruxDetonateSigil(state, sigil, dmg, false);
+              floatText(state, sigil.x, groundY(sigil.lane) - 130, 'SIGIL ERUPT!', '#fb7185');
+              triggered = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!triggered) keep.push(sigil);
+    }
+    state.joruxSigils = keep;
+  }
+
+  // 2. Expose HUD synergy cue when an enemy is in any active sigil and S3 is ready
+  state.joruxSynergyArmed = Boolean(
+    state.char === 'jorux' && occupied && (state.player.crimsonSwapCd ?? 0) <= 0,
+  );
+
+  // 3. Process pending staggered synergy ticks (e.g. Crimson Swap Tick 2 at +0.03s)
+  if (state.joruxPendingTicks && state.joruxPendingTicks.length > 0) {
+    const remaining: typeof state.joruxPendingTicks = [];
+    for (const tick of state.joruxPendingTicks) {
+      tick.delay -= dt;
+      if (tick.delay <= 0) {
+        addSkillEffect(state, 'joruxSwapShockwave', tick.x, tick.lane, state.player.facing, 1.05, 0, true);
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          if (bodyGapFrom(enemy, tick.x, tick.lane) <= tick.radius) {
+            const dir = Math.sign(enemy.x - tick.x) || state.player.facing;
+            damageEnemy(state, enemy, tick.damage, dir, true, enemy.kind === 'boss' ? 0 : tick.knockback);
+          }
+        });
+        burst(state, tick.x, groundY(tick.lane) - 52, '#d97706', 16, 200);
+        if (tick.label) floatText(state, tick.x, groundY(tick.lane) - 158, tick.label, '#fde68a');
+        state.shake = Math.max(state.shake, 7);
+      } else {
+        remaining.push(tick);
+      }
+    }
+    state.joruxPendingTicks = remaining;
+  }
+
+  // 4. Scarlet Starfall ultimate meteor barrage timeline (0.35s -> 2.00s)
+  const sf = state.joruxStarfall;
+  if (sf) {
+    sf.elapsed += dt;
+    const perMeteor = Math.round(
+      (JORUX_TUNING.starfallBarrageTotalDamage + (state.player.level - 1) * 5) / JORUX_TUNING.starfallMeteorCount,
+    );
+    const bounds = worldBoundsX(state);
+    while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
+      const spread = (sf.meteorsDropped / Math.max(1, JORUX_TUNING.starfallMeteorCount - 1)) - 0.5;
+      const mx = clamp(sf.centerX + spread * 540, bounds.min + 60, bounds.max - 60);
+      const mlane = sf.meteorsDropped % 3;
+      addSkillEffect(state, 'joruxStarfallPortal', mx - sf.facing * 50, 0, sf.facing, 0.95, 0, true);
+      addSkillEffect(state, 'joruxStarfallMeteor', mx, mlane, sf.facing, 1.0, 0, true);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead) return;
+        if (Math.abs(enemy.x - mx) <= 185) {
+          damageEnemy(state, enemy, perMeteor, Math.sign(enemy.x - mx) || sf.facing, true);
+        }
+      });
+      burst(state, mx, groundY(mlane) - 48, '#fb7185', 10, 180);
+      state.shake = Math.max(state.shake, 5);
+      sf.meteorsDropped += 1;
+      sf.nextMeteorAt += 0.2;
+    }
+
+    if (!sf.finisherDropped && sf.elapsed >= 1.25) {
+      sf.finisherDropped = true;
+      const finisherDmg = Math.round(JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5);
+      addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, 1, sf.facing, 1.35, 0, true);
+      addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, 1, sf.facing, 1.45, 0, true);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead) return;
+        const dir = Math.sign(enemy.x - sf.centerX) || sf.facing;
+        damageEnemy(state, enemy, finisherDmg, dir, true, 160);
+      });
+      burst(state, sf.centerX, groundY(1) - 45, '#d97706', 28, 250);
+      floatText(state, sf.centerX, groundY(1) - 185, 'SCARLET STARFALL!', '#fca5a5');
+      state.shake = Math.max(state.shake, 13);
+    }
+
+    if (sf.elapsed >= sf.duration) {
+      state.joruxStarfall = null;
+    }
+  }
+}
+
+function joruxUltimateHit(state: GameState): void {
+  const player = state.player;
+  const bounds = worldBoundsX(state);
+  const living = state.enemies.filter((e) => !e.dead);
+  const centerX = living.length > 0
+    ? clamp(living.reduce((sum, e) => sum + e.x, 0) / living.length, bounds.min + 120, bounds.max - 120)
+    : clamp(player.x + player.facing * 200, bounds.min + 120, bounds.max - 120);
+  addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.4, 0, true);
+  state.joruxStarfall = {
+    elapsed: 0,
+    duration: 1.65,
+    nextMeteorAt: 0.0,
+    meteorsDropped: 0,
+    finisherDropped: false,
+    facing: player.facing,
+    centerX,
+  };
+  state.shake = Math.max(state.shake, 8);
+  burst(state, player.x, groundY(player.lane) - 90, '#dc2626', 22, 220);
+}
+
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
   breakShadowWebsInRange(state, CHARACTERS[state.char].range + (kind === 'heavy' ? 48 : combo * 10), kind === 'heavy' ? 0.85 : 0.72);
+  if (state.char === 'jorux') {
+    joruxBasicHit(state, combo, kind);
+    return;
+  }
   if (state.char === 'hana') {
     hanaBasicHit(state, combo, kind);
     return;
@@ -1867,6 +2119,10 @@ function theoUltimateHit(state: GameState): void {
 }
 
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'jorux') {
+    joruxUltimateHit(state);
+    return;
+  }
   if (state.char === 'hana') {
     hanaUltimateHit(state);
     return;
@@ -2170,6 +2426,137 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     floatText(state, player.x, groundY(player.lane) - 155, 'Crescent Sweep!', '#e9d5ff');
     return;
   }
+  if (skill === 'sigilSpread') {
+    const bounds = worldBoundsX(state);
+    const sigils = state.joruxSigils ?? [];
+    const nextIdBase = state.nextJoruxSigilId ?? 1;
+    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 1.0, 0, true);
+    const distances = [150, 225, 300, 375];
+    const lanePattern = [0, 1, 2, player.lane];
+    const created: typeof sigils = distances.map((dist, idx) => ({
+      id: nextIdBase + idx,
+      x: clamp(player.x + player.facing * dist, bounds.min + 60, bounds.max - 60),
+      lane: clamp(lanePattern[idx], 0, 2),
+      life: JORUX_TUNING.sigilLifetimeSec,
+      maxLife: JORUX_TUNING.sigilLifetimeSec,
+      radius: JORUX_TUNING.sigilRadius,
+      armed: true,
+      facing: player.facing,
+    }));
+    state.nextJoruxSigilId = nextIdBase + created.length;
+    const merged = [...sigils, ...created];
+    state.joruxSigils = merged.slice(Math.max(0, merged.length - JORUX_TUNING.maxActiveSigils));
+    burst(state, player.x + player.facing * 60, groundY(player.lane) - 58, '#dc2626', 18, 175);
+    floatText(state, player.x, groundY(player.lane) - 145, 'Sigil Spread!', '#fb7185');
+    return;
+  }
+  if (skill === 'rubyLance') {
+    const dmg = Math.round(JORUX_SKILLS.rubyLance.damage + (player.level - 1) * 4);
+    addSkillEffect(state, 'joruxLanceCharge', player.x + player.facing * 42, player.lane, player.facing, 0.9, 0, true);
+    addSkillEffect(state, 'joruxLanceBeam', player.x + player.facing * 260, player.lane, player.facing, 1.2, 0, true);
+    addSkillEffect(state, 'joruxLanceBolt', player.x + player.facing * 120, player.lane, player.facing, 0.95, 0, true);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      const dx = (enemy.x - player.x) * player.facing;
+      const body = enemyHurtboxHalfWidth(enemy);
+      if (dx >= -20 - body && dx <= 640 + body && Math.abs(enemy.lane - player.lane) <= 0.85) {
+        damageEnemy(state, enemy, dmg, player.facing, true);
+        addSkillEffect(state, 'joruxLanceShatter', enemy.x, enemy.lane, player.facing, 0.85, 0, true);
+        burst(state, enemy.x, groundY(enemy.lane) - 60, '#fb7185', 9, 155);
+      }
+    });
+    state.shake = Math.max(state.shake, 5);
+    floatText(state, player.x, groundY(player.lane) - 152, 'Ruby Lance!', '#fb7185');
+    return;
+  }
+  if (skill === 'crimsonSwap') {
+    const bounds = worldBoundsX(state);
+    const originX = player.x;
+    const originLane = player.lane;
+    const sigils = state.joruxSigils ?? [];
+    const living = state.enemies.filter((e) => !e.dead);
+
+    const occupiedSigils = sigils.filter((sigil) =>
+      sigil.armed && living.some((enemy) => bodyGapFrom(enemy, sigil.x, sigil.lane) <= sigil.radius),
+    );
+
+    if (occupiedSigils.length > 0) {
+      occupiedSigils.sort((a, b) => Math.abs(b.x - originX) - Math.abs(a.x - originX));
+      const targetSigil = occupiedSigils[0];
+      player.x = clamp(targetSigil.x, bounds.min + 40, bounds.max - 40);
+      player.lane = targetSigil.lane;
+      player.inv = Math.max(player.inv, 0.35);
+      state.joruxSigils = sigils.filter((s) => s.id !== targetSigil.id);
+
+      addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.95, 0, true);
+      addSkillEffect(state, 'joruxSwapStreak', (originX + player.x) / 2, player.lane, player.facing, 1.0, 0, true);
+
+      const sigilDmg = Math.round(JORUX_TUNING.sigilDamage + (player.level - 1) * 3.5);
+      joruxDetonateSigil(state, targetSigil, sigilDmg, true);
+      floatText(state, targetSigil.x, groundY(targetSigil.lane) - 142, 'SIGIL DETONATE!', '#fb7185');
+
+      const swapDmg = Math.round(JORUX_TUNING.swapDamage + (player.level - 1) * 3);
+      state.joruxPendingTicks = [
+        ...(state.joruxPendingTicks ?? []),
+        {
+          delay: JORUX_TUNING.swapSynergyDelaySec,
+          x: player.x,
+          lane: player.lane,
+          damage: swapDmg,
+          radius: 165,
+          knockback: JORUX_TUNING.swapKnockback,
+          label: 'CRIMSON SWAP!',
+        },
+      ];
+      state.hitStop = Math.max(state.hitStop, JORUX_TUNING.swapSynergyHitStop);
+      state.shake = Math.max(state.shake, 7);
+      return;
+    }
+
+    if (living.length > 0) {
+      living.sort((a, b) => Math.abs(b.x - originX) - Math.abs(a.x - originX));
+      const target = living[0];
+      const tx = target.x;
+      const tlane = target.lane;
+      const isAnchoredBoss = target.kind === 'boss';
+      if (isAnchoredBoss) {
+        const side = Math.sign(originX - tx) || -player.facing;
+        player.x = clamp(tx + side * 115, bounds.min + 45, bounds.max - 45);
+        player.lane = tlane;
+        player.facing = side > 0 ? -1 : 1;
+      } else {
+        player.x = clamp(tx, bounds.min + 45, bounds.max - 45);
+        player.lane = tlane;
+        target.x = clamp(originX, bounds.min + 45, bounds.max - 45);
+        target.lane = originLane;
+      }
+      player.inv = Math.max(player.inv, 0.32);
+      addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.95, 0, true);
+      addSkillEffect(state, 'joruxSwapPortal', player.x, player.lane, player.facing, 0.95, 0, true);
+      addSkillEffect(state, 'joruxSwapStreak', (originX + player.x) / 2, player.lane, player.facing, 1.0, 0, true);
+      addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 1.05, 0, true);
+
+      const swapDmg = Math.round(JORUX_TUNING.swapDamage + (player.level - 1) * 3);
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead) return;
+        if (bodyGapFrom(enemy, player.x, player.lane) <= 165) {
+          const dir = Math.sign(enemy.x - player.x) || player.facing;
+          damageEnemy(state, enemy, swapDmg, dir, true, enemy.kind === 'boss' ? 0 : JORUX_TUNING.swapKnockback);
+        }
+      });
+      burst(state, player.x, groundY(player.lane) - 55, '#dc2626', 18, 185);
+      floatText(state, player.x, groundY(player.lane) - 145, 'Crimson Swap!', '#fb7185');
+      state.shake = Math.max(state.shake, 5);
+      return;
+    }
+
+    player.x = clamp(player.x + player.facing * JORUX_TUNING.swapFallbackBlink, bounds.min + 45, bounds.max - 45);
+    player.inv = Math.max(player.inv, 0.25);
+    addSkillEffect(state, 'joruxSwapPortal', originX, originLane, player.facing, 0.9, 0, true);
+    addSkillEffect(state, 'joruxSwapShockwave', player.x, player.lane, player.facing, 0.95, 0, true);
+    floatText(state, player.x, groundY(player.lane) - 145, 'Crimson Swap!', '#fb7185');
+    return;
+  }
   if (skill === 'blossomSnare') {
     // Smart-lock nearest enemy within 520px inside worldBoundsX and pull nearby demons inward!
     const bounds = worldBoundsX(state);
@@ -2470,12 +2857,10 @@ function updateSkills(state: GameState, dt: number): void {
         damageEnemy(state, enemy, effect.damage ?? 10, effect.facing, false, effect.knockback ?? 9);
         // Every landed bolt feeds +4 Energy and refreshes the Hex brand.
         addEnergy(state, HEX_BOLT.energyPerHit);
-        if (!enemy.dead) {
-          applyHex(state, enemy);
-          // Row 2 of the bolt sheet anchors the impact + Hex tag over the demon.
-          addSkillEffect(state, 'hexBoltHit', enemy.x, enemy.lane, effect.facing,
-            VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
-        }
+        if (!enemy.dead) applyHex(state, enemy);
+        // Row 2 of the bolt sheet anchors the impact + Hex tag over the demon (also on lethal hits so audio always fires).
+        addSkillEffect(state, 'hexBoltHit', enemy.x, enemy.lane, effect.facing,
+          VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
         burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 6, 110);
       });
       // Nothing in its path: the bolt breaks apart at max range (row 3).
@@ -6790,6 +7175,9 @@ function reducePlayerCooldowns(player: GameState['player'], delta: number): void
   player.blossomSnareCd = Math.max(0, player.blossomSnareCd - delta);
   player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - delta);
   player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - delta);
+  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - delta);
+  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - delta);
+  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - delta);
 }
 
 export function hurtLantern(state: GameState, amount: number): void {
@@ -7383,6 +7771,10 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.blossomSnareCd = Math.max(0, player.blossomSnareCd - dt);
   player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - dt);
   player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - dt);
+  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - dt);
+  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - dt);
+  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - dt);
+  updateJoruxSystems(state, dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
   player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
@@ -8548,7 +8940,8 @@ export function restartStage(state: GameState): void {
   player.aegisTimer = 0;
   if (state.pet) {
     const petCfg = PET_CONFIGS[state.pet.id as PetId];
-    state.pet.x = clamp(player.x + player.facing * petCfg.followOffset.x, 40, GAME_WIDTH - 40);
+    const petBounds = worldBoundsX(state);
+    state.pet.x = clamp(player.x + player.facing * petCfg.followOffset.x, petBounds.min + 40, petBounds.max - 40);
     state.pet.lane = player.lane;
     state.pet.syncTimer = 0;
     state.pet.syncCd = 0;
@@ -8579,10 +8972,11 @@ function updatePet(state: GameState, dt: number): void {
 
   // Pebble trails the hero's near shoulder (followOffset), gliding back
   // whenever he drifts more than ~24px from the anchor.
-  const anchorX = clamp(player.x + player.facing * cfg.followOffset.x, 40, GAME_WIDTH - 40);
+  const bounds = worldBoundsX(state);
+  const anchorX = clamp(player.x + player.facing * cfg.followOffset.x, bounds.min + 40, bounds.max - 40);
   const dx = anchorX - pet.x;
   const speed = Math.abs(dx) > 160 ? 620 : 340;
-  pet.x = clamp(pet.x + clamp(dx, -speed * dt, speed * dt), 30, GAME_WIDTH - 30);
+  pet.x = clamp(pet.x + clamp(dx, -speed * dt, speed * dt), bounds.min + 30, bounds.max - 30);
   pet.lane += clamp(player.lane - pet.lane, -3.2 * dt, 3.2 * dt);
 
   if (pet.assistCd <= 0 && pet.syncTimer <= 0) {
@@ -8616,7 +9010,7 @@ function updatePet(state: GameState, dt: number): void {
           target.slow = Math.max(target.slow, 1.2);
           applyHex(state, target, cfg.assist.debuffDurationSec);
         }
-        pet.x = clamp(target.x - 46, 30, GAME_WIDTH - 30);
+        pet.x = clamp(target.x - 46, bounds.min + 30, bounds.max - 30);
         pet.lane = target.lane;
         pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
         pet.assistCd = cfg.assist.cooldownSec;
@@ -8942,6 +9336,9 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   const bossDue = isBossSiege && !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (state.lanternFlash && state.lanternFlash > 0) {
     state.lanternFlash = Math.max(0, state.lanternFlash - step);
+  }
+  if ((state.ultCinemaTimer ?? 0) > 0) {
+    state.ultCinemaTimer = Math.max(0, (state.ultCinemaTimer ?? 0) - step);
   }
   if (state.mode === 'training') {
     if (state.dojoInfiniteEnergy) state.player.energy = 100;

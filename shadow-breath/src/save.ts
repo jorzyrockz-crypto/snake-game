@@ -14,6 +14,7 @@ import {
   sanitizeTouchOverlay,
 } from './game/controls';
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
+import { sanitizeHeroAllocations } from './game/statUpgrades';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -140,6 +141,8 @@ export const DEFAULT_SAVE: SaveData = {
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
   seenHeroUpdates: [],
+  heroAllocations: {},
+  autoFullscreen: true,
 };
 
 function nonNegativeNumber(value: unknown): number {
@@ -184,6 +187,7 @@ export function loadSave(): SaveData {
       raw.char === 'theo' ||
       raw.char === 'vexa' ||
       raw.char === 'hana'
+    || raw.char === 'jorux'
         ? raw.char
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
@@ -219,7 +223,7 @@ export function loadSave(): SaveData {
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
     const seenHeroUpdates = (Array.isArray(raw.seenHeroUpdates) ? raw.seenHeroUpdates : []).filter(
       (id): id is CharacterId =>
-        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana',
+        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux',
     );
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';
@@ -256,6 +260,8 @@ export function loadSave(): SaveData {
       difficulty,
       chapterStars,
       seenHeroUpdates,
+      heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
+      autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,
     };
   } catch {
     return {

@@ -30,6 +30,9 @@ interface SettingsOverlayProps {
   onPreviewVoice?: () => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
+  autoFullscreen?: boolean;
+  onChangeAutoFullscreen?: (next: boolean) => void;
+  onResetSave?: () => void;
 }
 
 const TABS: readonly { id: SettingsTab; label: string; accent: string }[] = [
@@ -61,10 +64,14 @@ export function SettingsOverlay({
   onPreviewVoice,
   activePreviewScene = null,
   onPreviewScene,
+  autoFullscreen = true,
+  onChangeAutoFullscreen,
+  onResetSave,
 }: SettingsOverlayProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const doneRef = useRef<HTMLButtonElement>(null);
 
   // Deep links (pause menu → Controls) land on the requested tab.
@@ -179,6 +186,72 @@ export function SettingsOverlay({
             />
           )}
         </div>
+
+        {(onChangeAutoFullscreen || onResetSave) && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid rgba(255,255,255,0.08)',
+              fontSize: 13,
+              color: '#cbd5e1',
+            }}
+          >
+            {onChangeAutoFullscreen ? (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={autoFullscreen}
+                  onChange={(e) => onChangeAutoFullscreen(e.target.checked)}
+                />
+                <span>Enter fullscreen on launch</span>
+              </label>
+            ) : <span />}
+
+            {onResetSave && (
+              confirmReset ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: '#fda4af' }}>Wipe all save data?</span>
+                  <button
+                    type="button"
+                    className="audio-toggle"
+                    data-sfx="custom"
+                    onClick={() => {
+                      setConfirmReset(false);
+                      onResetSave();
+                    }}
+                    style={{ color: '#fb7185', borderBottomColor: 'rgba(251,113,133,0.75)' }}
+                  >
+                    Confirm Reset
+                  </button>
+                  <button
+                    type="button"
+                    className="audio-toggle"
+                    data-sfx="toggle"
+                    onClick={() => setConfirmReset(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="audio-toggle"
+                  data-sfx="toggle"
+                  onClick={() => setConfirmReset(true)}
+                  style={{ color: '#fb7185', borderBottomColor: 'rgba(251,113,133,0.5)' }}
+                >
+                  Reset Save
+                </button>
+              )
+            )}
+          </div>
+        )}
 
         <p className="settings-foot-note">
           Audio, graphics, touch layout, and keybindings save automatically on this device.

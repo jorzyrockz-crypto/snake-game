@@ -187,8 +187,42 @@
 
 .spotlight-brand-btn:hover,
 .spotlight-brand-btn:focus-visible {
-  opacity: 0.88;
+  opacity: 0.94;
   outline: none;
+}
+
+.spotlight-home-combo {
+  padding: 4px 10px 4px 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: border-color 0.2s, background 0.2s, transform 0.18s;
+}
+
+.spotlight-home-combo:hover,
+.spotlight-home-combo:focus-visible {
+  border-color: rgba(246, 213, 138, 0.36);
+  background: rgba(15, 23, 42, 0.65);
+  transform: translateX(-2px);
+}
+
+.spotlight-home-arrow {
+  font-size: 13px;
+  font-weight: 700;
+  color: #cbd5e1;
+  line-height: 1;
+  transition: color 0.2s, transform 0.18s;
+}
+
+.spotlight-home-combo:hover .spotlight-home-arrow,
+.spotlight-home-combo:focus-visible .spotlight-home-arrow {
+  color: #f6d58a;
+  transform: translateX(-1px);
+}
+
+.spotlight-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
 }
 
 .spotlight-mode-pill {
@@ -489,9 +523,48 @@
 
 .spotlight-stat {
   display: grid;
-  grid-template-columns: clamp(36px, 3vw, 54px) 1fr clamp(28px, 2.5vw, 44px);
+  grid-template-columns: clamp(36px, 3vw, 54px) 1fr clamp(34px, 2.9vw, 52px);
   align-items: center;
   gap: clamp(8px, 0.7vw, 13px);
+}
+
+.spotlight-stat.is-boosted .spotlight-stat-val {
+  color: #f6d58a;
+}
+
+.spotlight-stat-upgrade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: clamp(9px, 0.72vw, 13px);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.spotlight-stat-upgrade:hover {
+  border-color: rgba(246, 213, 138, 0.55);
+  background: rgba(246, 213, 138, 0.12);
+  color: #f6d58a;
+}
+
+.spotlight-stat-upgrade.has-points {
+  border-color: rgba(246, 213, 138, 0.5);
+  background: rgba(246, 213, 138, 0.1);
+  color: #f6d58a;
+}
+
+.spotlight-stat-upgrade-badge {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
 }
 
 .spotlight-stat-label {

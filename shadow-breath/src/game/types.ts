@@ -1,4 +1,6 @@
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana';
+import type { HeroAllocationsMap, HeroStatAllocation } from './statUpgrades';
+
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -155,7 +157,8 @@ export type LumiSkill = 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard';
 export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
 export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
 export type HanaSkill = 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill;
+export type JoruxSkill = 'sigilSpread' | 'rubyLance' | 'crimsonSwap';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill | JoruxSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -192,7 +195,26 @@ export type VexaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBol
 export type VexaEffectKind = VexaAtlasEffectKind | 'hexMist' | GrimmVfxKind | VexaBoltVfxKind;
 export type HanaBoltVfxKind = 'petalBoltCast' | 'petalBolt' | 'petalBoltHit' | 'petalBoltFade';
 export type HanaEffectKind = HanaAtlasEffectKind | HanaBoltVfxKind;
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind;
+export type JoruxEffectKind =
+  | JoruxSkill
+  | 'scarletStarfall'
+  | 'joruxBasicHit'
+  | 'joruxSigilProjectile'
+  | 'joruxSigilVolley'
+  | 'joruxSigilErupt'
+  | 'joruxLanceCharge'
+  | 'joruxLanceBolt'
+  | 'joruxLanceBeam'
+  | 'joruxLanceShatter'
+  | 'joruxSwapPortal'
+  | 'joruxSwapStreak'
+  | 'joruxSwapShockwave'
+  | 'joruxSwapDouble'
+  | 'joruxStarfallPortal'
+  | 'joruxStarfallMeteor'
+  | 'joruxStarfallBigMeteor'
+  | 'joruxStarfallCrater';
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export type DojoHeroDifficulty = 'easy' | 'normal' | 'hard';
@@ -418,6 +440,9 @@ export interface PlayerState {
   blossomSnareCd: number;
   starfallRibbonCd: number;
   dreamstepBloomCd: number;
+  sigilSpreadCd?: number;
+  rubyLanceCd?: number;
+  crimsonSwapCd?: number;
   /** Theo's Seismic Counter brace window (seconds remaining). */
   guardTimer: number;
   /** Theo's Earth-Spirit Aegis shield pool (absorbs damage before HP). */
@@ -742,6 +767,41 @@ export interface GameState {
   /** Vexa's mirage decoys (dash/blink/mirror clones that taunt and detonate). */
   decoys: DecoyState[];
   nextDecoyId: number;
+  /** Jorux's primed ground sigil traps (max 4 active). */
+  joruxSigils?: Array<{
+    id: number;
+    x: number;
+    lane: number;
+    life: number;
+    maxLife: number;
+    radius: number;
+    armed: boolean;
+    facing: number;
+  }>;
+  nextJoruxSigilId?: number;
+  /** Pending staggered synergy bursts (e.g. Crimson Swap Tick 2 after Sigil detonation). */
+  joruxPendingTicks?: Array<{
+    delay: number;
+    x: number;
+    lane: number;
+    damage: number;
+    radius: number;
+    knockback: number;
+    label?: string;
+    enemyId?: number;
+  }>;
+  /** Pending Scarlet Starfall meteor barrage ticks. */
+  joruxStarfall?: {
+    elapsed: number;
+    duration: number;
+    nextMeteorAt: number;
+    meteorsDropped: number;
+    finisherDropped: boolean;
+    facing: number;
+    centerX: number;
+  } | null;
+  /** True when at least one living enemy stands inside a primed Jorux sigil and S3 is ready. */
+  joruxSynergyArmed?: boolean;
   bossHazards: BossHazard[];
   /** Kurokage Phase-3 blink-step afterimages (optional on older/test states). */
   blinkGhosts?: BlinkGhost[];
@@ -801,6 +861,14 @@ export interface GameState {
   lanternHp?: number;
   lanternMaxHp?: number;
   lanternFlash?: number;
+  /** Optional manual stat-point allocation active for this run (from SaveData). */
+  statAllocation?: HeroStatAllocation;
+  /** Remaining seconds of the cinematic ultimate flash/vignette/letterbox overlay. */
+  ultCinemaTimer?: number;
+  /** Total duration used to ease the ultimate overlay fade curve cleanly. */
+  ultCinemaDuration?: number;
+  /** Hero accent hex color driving the ultimate flash tint. */
+  ultCinemaColor?: string;
   /** Training Dojo sandbox toggles. */
   dojoInfiniteEnergy?: boolean;
   dojoFastCooldowns?: boolean;
@@ -969,4 +1037,8 @@ export interface SaveData {
   chapterStars: ChapterStarsMap;
   /** Heroes whose update showcase has been viewed (badges clear on view). */
   seenHeroUpdates: CharacterId[];
+  /** Per-hero manual stat-point allocations (Vitality, Might, Agility, Precision, Spirit). */
+  heroAllocations?: HeroAllocationsMap;
+  /** Automatically enter fullscreen on the first user gesture when opening the game (default true). */
+  autoFullscreen?: boolean;
 }

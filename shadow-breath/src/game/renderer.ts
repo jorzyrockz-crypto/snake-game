@@ -944,6 +944,28 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       return;
     }
     if (
+      effect.kind === 'joruxBasicHit' ||
+      effect.kind === 'joruxSigilProjectile' ||
+      effect.kind === 'joruxSigilVolley' ||
+      effect.kind === 'joruxSigilErupt' ||
+      effect.kind === 'joruxLanceCharge' ||
+      effect.kind === 'joruxLanceBolt' ||
+      effect.kind === 'joruxLanceBeam' ||
+      effect.kind === 'joruxLanceShatter' ||
+      effect.kind === 'joruxSwapPortal' ||
+      effect.kind === 'joruxSwapStreak' ||
+      effect.kind === 'joruxSwapShockwave' ||
+      effect.kind === 'joruxSwapDouble' ||
+      effect.kind === 'joruxStarfallPortal' ||
+      effect.kind === 'joruxStarfallMeteor' ||
+      effect.kind === 'joruxStarfallBigMeteor' ||
+      effect.kind === 'joruxStarfallCrater' ||
+      effect.kind === 'scarletStarfall'
+    ) {
+      drawJoruxSkillEffect(ctx, assets, effect, local);
+      return;
+    }
+    if (
       effect.kind === 'petalBolt' ||
       effect.kind === 'blossomSnare' ||
       effect.kind === 'starfallRibbon' ||
@@ -7089,6 +7111,63 @@ function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): 
   }
 }
 
+/**
+ * Brief cinematic overlay for hero ultimates:
+ * - Dark spotlight vignette centered on the player
+ * - Hero-tinted additive flash peaking on cast frame
+ * - Subtle top/bottom cinema letterbox bars (~7% height)
+ */
+function drawUltCinemaOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  camX: number,
+  graphics: GraphicsSettings,
+): void {
+  const remaining = state.ultCinemaTimer ?? 0;
+  if (remaining <= 0) return;
+  const total = state.ultCinemaDuration ?? 0.95;
+  const elapsed = Math.max(0, total - remaining);
+  const fadeIn = Math.min(1, elapsed / 0.08);
+  const fadeOut = Math.min(1, remaining / 0.38);
+  const alpha = fadeIn * fadeOut;
+  const flashAlpha = Math.max(0, 1 - elapsed / 0.28);
+  const w = activeViewWidth;
+  const h = GAME_HEIGHT;
+  const accent = state.ultCinemaColor ?? '#f6d58a';
+
+  ctx.save();
+  // Dark spotlight vignette (skipped only on lowest combatVfx tier).
+  if (graphics.combatVfx !== 'low') {
+    const px = clamp(state.player.x - camX, w * 0.1, w * 0.9);
+    const py = clamp(groundY(state.player.lane) - 64 - state.player.jump, h * 0.15, h * 0.85);
+    const vig = ctx.createRadialGradient(px, py, 90, px, py, Math.max(w, h) * 0.72);
+    vig.addColorStop(0, 'rgba(6,4,14,0)');
+    vig.addColorStop(0.55, `rgba(6,4,14,${0.26 * alpha})`);
+    vig.addColorStop(1, `rgba(6,4,14,${0.56 * alpha})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Brief hero-tinted activation flash
+  if (flashAlpha > 0.01) {
+    ctx.globalCompositeOperation = additiveOp();
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.22 * flashAlpha;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  // Subtle black cinema letterbox bars (~7% height)
+  const barH = Math.round(h * 0.07 * alpha);
+  if (barH > 0) {
+    ctx.fillStyle = 'rgba(4,4,10,0.88)';
+    ctx.fillRect(0, 0, w, barH);
+    ctx.fillRect(0, h - barH, w, barH);
+  }
+  ctx.restore();
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -7159,6 +7238,7 @@ export function drawGame(
     drawOffscreenEnemyIndicators(ctx, state, camX);
     drawBossIntroScene(ctx, state, assets);
     drawBossDeathScene(ctx, state, assets);
+    drawUltCinemaOverlay(ctx, state, camX, graphics);
     drawDojoCountdown(ctx, state);
 
   if (state.bannerTime > 0) {
@@ -7369,6 +7449,60 @@ function drawHanaSkillEffect(
   ctx.restore();
 }
 
+const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: number; w: number; h: number; yOff: number }>> = {
+  joruxBasicHit: { row: 0, col: 0, w: 120, h: 68, yOff: -58 },
+  joruxSigilProjectile: { row: 0, col: 0, w: 132, h: 74, yOff: -56 },
+  joruxSigilVolley: { row: 0, col: 1, w: 220, h: 124, yOff: -60 },
+  joruxSigilErupt: { row: 0, col: 3, w: 200, h: 185, yOff: -80 },
+  joruxLanceCharge: { row: 1, col: 0, w: 150, h: 86, yOff: -60 },
+  joruxLanceBolt: { row: 1, col: 1, w: 210, h: 118, yOff: -60 },
+  joruxLanceBeam: { row: 1, col: 2, w: 460, h: 96, yOff: -60 },
+  joruxLanceShatter: { row: 1, col: 3, w: 145, h: 145, yOff: -60 },
+  joruxSwapPortal: { row: 2, col: 0, w: 145, h: 145, yOff: -62 },
+  joruxSwapStreak: { row: 2, col: 1, w: 260, h: 110, yOff: -62 },
+  joruxSwapShockwave: { row: 2, col: 2, w: 230, h: 165, yOff: -56 },
+  joruxSwapDouble: { row: 2, col: 3, w: 255, h: 190, yOff: -68 },
+  joruxStarfallPortal: { row: 3, col: 0, w: 210, h: 118, yOff: -210 },
+  joruxStarfallMeteor: { row: 3, col: 1, w: 180, h: 140, yOff: -120 },
+  joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
+  joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
+  scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
+};
+
+function drawJoruxSkillEffect(
+  ctx: CanvasRenderingContext2D,
+  assets: AssetLibrary,
+  effect: SkillEffect,
+  local: number,
+): void {
+  const cell = JORUX_VFX_CELL[effect.kind];
+  if (!cell) return;
+  const img = assets.get('joruxVfx');
+  const duration = Math.max(0.18, effect.duration || 0.45);
+  const t = Math.min(1, Math.max(0, local / duration));
+  const y = groundY(effect.lane) + cell.yOff;
+  const scale = effect.pulse || 1;
+  ctx.save();
+  ctx.translate(effect.x, y);
+  ctx.scale(effect.facing || 1, 1);
+  ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
+  if (img) {
+    const cw = img.width / 4;
+    const ch = img.height / 4;
+    const sx = cell.col * cw;
+    const sy = cell.row * ch;
+    const dw = cell.w * scale * (0.94 + t * 0.14);
+    const dh = cell.h * scale * (0.94 + t * 0.14);
+    ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
+  } else {
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 36 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: number }> = {
   yuki: { x: 145, y: 28, size: 205 },
   ren: { x: 183, y: 30, size: 205 },
@@ -7377,6 +7511,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   theo: { x: 132, y: 18, size: 225 },
   vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },
+  jorux: { x: 64, y: 10, size: 128 },
 };
 
 export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -7430,6 +7565,7 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
     skill3: 'dreamstepBloom',
     ult: 'thousandPetalEclipse',
   },
+  jorux: {},
 };
 
 function drawPreviewSkillVfx(
@@ -7767,6 +7903,60 @@ export function drawCharacterPreview(
     drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale);
   } else {
     fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, character.color, 1, 180 * scale);
+  }
+
+  // Show companion pets (Pebble for Theo, Grimm for Vexa) hovering beside their hero in full preview.
+  if (characterId === 'theo' || characterId === 'vexa') {
+    const petId: PetId = characterId === 'theo' ? 'pebble' : 'grimm';
+    const petCfg = PET_CONFIGS[petId];
+    const petAsset = petCfg.atlas.asset;
+    const petImg = usableImage(assets.get(petAsset), 2048, 2048);
+    if (!petImg) requestAtlasArt(assets, petAsset);
+    const petSize = 92 * scale;
+    const petBob = Math.sin(timestamp / 420) * 6 * scale;
+    // Clamp inside the preview canvas so the companion is never clipped off the left edge.
+    const petX = Math.max(4 * scale, width * 0.5 - 118 * scale);
+    const petY = height - petSize - (petId === 'grimm' ? 88 : 74) * scale + petBob;
+    const idleFps = petCfg.anim?.idleFps ?? 2;
+    const petFrame = Math.floor((timestamp / 1000) * idleFps) % petCfg.atlas.grid.cols;
+    ctx.save();
+    // Subtle contact shadow beneath the hovering companion.
+    ctx.fillStyle = 'rgba(4,12,20,.32)';
+    ctx.beginPath();
+    ctx.ellipse(petX + petSize * 0.5, height - 10 * scale, petSize * 0.24, 4.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (petImg) {
+      const petCell = petImg.naturalWidth / petCfg.atlas.grid.cols;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        petImg,
+        petFrame * petCell,
+        petCfg.atlas.rows.idle * petCell,
+        petCell,
+        petCell,
+        petX,
+        petY,
+        petSize,
+        petSize,
+      );
+    } else if (petId === 'grimm') {
+      ctx.translate(petX + petSize * 0.5, petY + petSize);
+      drawGrimmFallback(ctx, petSize, 'idle');
+    } else {
+      ctx.translate(petX + petSize * 0.5, petY + petSize);
+      ctx.fillStyle = '#9db3a4';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.5 * scale;
+      ctx.beginPath();
+      ctx.arc(0, -petSize * 0.45, petSize * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#06281c';
+      ctx.beginPath(); ctx.arc(-petSize * 0.1, -petSize * 0.48, 2.5 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(petSize * 0.1, -petSize * 0.48, 2.5 * scale, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 
   if (activeAction) {
