@@ -655,6 +655,36 @@
   color: #f8fafc;
 }
 
+/* Collapsed: only the head row (title/toggle/Done) shows, as a slim pill —
+   this is what auto-applies while a cluster/button is being dragged, so the
+   panel never covers the thing under the finger. */
+.touch-editor-bar.is-collapsed {
+  width: auto;
+  max-width: calc(100vw - 24px);
+  gap: 0;
+}
+
+.touch-editor-bar.is-collapsed .touch-editor-row,
+.touch-editor-bar.is-collapsed .touch-editor-actions {
+  display: none;
+}
+
+.touch-editor-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(4, 7, 14, 0.72);
+  color: #fde68a;
+  font-size: 12px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
 .touch-editor-head {
   display: flex;
   align-items: center;
@@ -945,7 +975,8 @@
   /* Layout editor controls: 36px min-height -> 48px (real touch targets) */
   .touch-editor-done,
   .touch-editor-pill,
-  .touch-editor-mini {
+  .touch-editor-mini,
+  .touch-editor-collapse {
     min-height: 48px;
   }
 

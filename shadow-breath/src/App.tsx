@@ -94,6 +94,8 @@ export default function App() {
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
   const [selectedTouchButton, setSelectedTouchButton] = useState<TouchButtonSlotId | null>(null);
+  const [touchEditorCollapsed, setTouchEditorCollapsed] = useState(false);
+  const touchEditorCollapsedBeforeDrag = useRef(false);
   const assetsRef = useRef<AssetLibrary | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const musicRef = useRef<DungeonMusicEngine | null>(null);
@@ -506,6 +508,17 @@ export default function App() {
     };
   }, []);
 
+  // While a cluster/button is being dragged in the layout editor, collapse
+  // the panel so it never covers the thing under the finger; restore the
+  // pre-drag state on release.
+  const handleTouchEditDragStart = useCallback(() => {
+    touchEditorCollapsedBeforeDrag.current = touchEditorCollapsed;
+    setTouchEditorCollapsed(true);
+  }, [touchEditorCollapsed]);
+  const handleTouchEditDragEnd = useCallback(() => {
+    setTouchEditorCollapsed(touchEditorCollapsedBeforeDrag.current);
+  }, []);
+
   const openTouchLayoutEditor = useCallback(() => {
     // Automatically enable Touch Overlay so the live panel & buttons appear right away
     setSave((current) => {
@@ -515,6 +528,7 @@ export default function App() {
       return next;
     });
     setEditingTouchLayout(true);
+    setTouchEditorCollapsed(false);
   }, []);
 
   const updateAudioSettings = useCallback((nextAudio: AudioSettings) => {
@@ -907,10 +921,13 @@ export default function App() {
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
               onSelectButton={setSelectedTouchButton}
+              collapsed={touchEditorCollapsed}
+              onToggleCollapsed={() => setTouchEditorCollapsed((prev) => !prev)}
               onChangeLayout={updateTouchLayout}
               onDone={() => {
                 setSelectedTouchButton(null);
                 setEditingTouchLayout(false);
+                setTouchEditorCollapsed(false);
               }}
             />
             <TouchControls
@@ -925,6 +942,8 @@ export default function App() {
               selectedButton={selectedTouchButton}
               onSelectButton={setSelectedTouchButton}
               onChangeLayout={updateTouchLayout}
+              onEditDragStart={handleTouchEditDragStart}
+              onEditDragEnd={handleTouchEditDragEnd}
             />
             </Suspense>
           </div>
