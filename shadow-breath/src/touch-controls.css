@@ -861,7 +861,7 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .touch-editor-bar {
     top: max(6px, env(safe-area-inset-top, 0px));
-    width: min(96%, 560px);
+    width: min(96%, 560px, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px));
     max-height: calc(100dvh - 12px);
     overflow-y: auto;
     flex-direction: row;
@@ -883,22 +883,26 @@
     font-size: 11px;
   }
 
-  .touch-editor-done {
-    min-height: 32px;
+  /* Higher specificity than the trailing coarse-pointer 48px block below:
+     in short landscape the bar must stay a slim strip over the playfield
+     (36px is the compromise), or it wraps tall and covers the very buttons
+     being dragged. */
+  .touch-editor-bar .touch-editor-done {
+    min-height: 36px;
     margin-left: auto;
   }
 
-  .touch-editor-pill {
-    min-height: 32px;
+  .touch-editor-bar .touch-editor-pill {
+    min-height: 36px;
   }
 
-  .touch-editor-mini {
-    min-height: 32px;
+  .touch-editor-bar .touch-editor-mini {
+    min-height: 36px;
   }
 
   .touch-editor-slider input[type="range"] {
-    width: 64px;
-    height: 28px;
+    width: clamp(72px, 12vw, 96px);
+    height: 36px;
   }
 
   .touch-editor-actions {
