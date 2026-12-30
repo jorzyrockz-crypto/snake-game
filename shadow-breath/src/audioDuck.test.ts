@@ -38,6 +38,11 @@ describe('AudioManager.duckBgm', () => {
       audio.arrowShot(0.3);
       audio.arrowShot(-0.3, true);
       audio.lumiUltRain();
+      audio.previewHeroEntrance('taiko');
+      audio.playHeroEntranceCandidate('cinematic');
+      audio.playHeroEntranceCandidate('storm');
+      audio.playHeroEntranceCandidate('radiant');
+      audio.previewHeroEntrance('current');
     }).not.toThrow();
   });
 });

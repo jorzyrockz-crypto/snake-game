@@ -817,7 +817,7 @@ panning across the field) with landing patter, then the frame-8 sunburst
 EXPLOSION (soft-clipped 135→28Hz sub boom + 4200→110Hz blast sweep + air
 whoosh + rolling rumble + panning debris crackle, soul bells ringing
 through the tail) — fired when a non-hostile weaver
-effect spawns.
+effect spawns. Hero battle-start entrances (`playFightStart`) gained a 4-candidate audition set (`HERO_ENTRANCE_SFX`/`playHeroEntranceCandidate`): A War Drums (taiko statements + roll + thunder final), B Dark Brass (riser -> dead air -> brass/gong drop), C Storm (lightning crack -> rolling thunder), D Radiant (bell shimmer -> warm stack), each BGM-ducking; Settings -> Audio chips audition them and store the pick in localStorage (`shadow-breath.heroEntrance`, default Original until chosen).
 (samurai phase-2 transition, Corrupted Charge).
 
 **Skill SFX loudness pass.** The user reported skill SFX still reading

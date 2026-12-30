@@ -919,6 +919,7 @@ export default function App() {
           onEditTouchLayout={openTouchLayoutEditor}
           onPreviewSfx={(kind) => audio.previewSfx(kind)}
           onPreviewVoice={() => audio.playVoice('select')}
+          onPreviewHeroEntrance={(id) => audio.previewHeroEntrance(id)}
           activePreviewScene={previewMusicScene}
           onPreviewScene={setPreviewMusicScene}
         />
