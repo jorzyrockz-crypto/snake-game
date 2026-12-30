@@ -73,6 +73,7 @@ export const YUKI_SFX = {
     shatterNotes: [1046, 1318, 1568, 2093, 2637], shatterDur: 0.42, shatterVol: 0.055,
     shatterStartSec: 0.53, shatterStepSec: 0.045,
     voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
+    reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
   },
   shadowArtReady: {
     notes: [1568, 2093], noteDur: 0.2, noteVol: 0.045, noteGapSec: 0.07,
@@ -110,6 +111,8 @@ export class AudioManager {
   private lastClickAt = 0;
   private lastHoverAt = 0;
   private voiceCache = new Map<string, HTMLAudioElement>();
+  private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode }>();
+  private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private yukiVoicePreloaded = false;
   private yukiStorm: { source: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
@@ -645,9 +648,41 @@ export class AudioManager {
       this.voiceCache.set(key, el);
     }
     const isSkillLine = line !== 'select' && line !== 'battleStart';
-    const targetVolume = isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume;
-    el.volume = Math.max(0, Math.min(1, targetVolume));
+    const targetVolume = Math.max(0, Math.min(1, isSkillLine ? YUKI_SFX.voice.skillVolume : YUKI_SFX.voice.volume));
+    el.volume = targetVolume;
+    // Nova line only: route through a light hall reverb (wet mix per spec) so
+    // the ultimate name rings over the impact; gains replace el.volume there.
+    const playWithReverb = (): boolean => {
+      const ctx = this.ensureContext();
+      if (!ctx) return false;
+      try {
+        let chain = this.voiceChainCache.get(key);
+        if (!chain) {
+          const srcNode = ctx.createMediaElementSource(el);
+          const dry = ctx.createGain();
+          const wet = ctx.createGain();
+          const verb = ctx.createConvolver();
+          verb.buffer = this.getReverbBuffer(ctx);
+          srcNode.connect(dry);
+          dry.connect(ctx.destination);
+          srcNode.connect(verb);
+          verb.connect(wet);
+          wet.connect(ctx.destination);
+          chain = { dry, wet };
+          this.voiceChainCache.set(key, chain);
+        }
+        chain.dry.gain.value = Math.max(0.0002, targetVolume);
+        chain.wet.gain.value = Math.max(0, YUKI_SFX.nova.reverbWet * targetVolume);
+        el.volume = 1;
+        el.currentTime = 0;
+        void el.play().catch(() => undefined);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const play = () => {
+      if (line === 'glacialNova' && playWithReverb()) return;
       try {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -671,6 +706,22 @@ export class AudioManager {
         this.voiceCache.set(key, el);
       }
     });
+  }
+
+  /** Short decaying-noise impulse for the Nova line's hall reverb. */
+  private getReverbBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.reverbBuffer && this.reverbBuffer.sampleRate === ctx.sampleRate) {
+      return this.reverbBuffer;
+    }
+    const length = Math.max(1, Math.floor(ctx.sampleRate * YUKI_SFX.nova.reverbDecaySec));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      const t = i / length;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.5);
+    }
+    this.reverbBuffer = buffer;
+    return buffer;
   }
 
   /** Sustained Blizzard Tempest wind bed; auto-stops after the skill ends. */
