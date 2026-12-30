@@ -454,3 +454,14 @@ now uses the same 512 buffer and the stage grows to 180px (≤440px: 156px;
 ≤380px: 124px) with a wider hunter column (208px / 192px), so the hero
 stands at selection-like presence while the stats column keeps the full
 remaining width. Rank seal scaled up slightly to match (44px).
+
+**Title buttons semantics: ENTER / CONTINUE / ENDLESS SURVIVAL.** The old
+"NEW GAME" button (which never actually reset anything) is now **ENTER**:
+it opens Story mode with the first hunter (Yuki, head of the roster order)
+preselected. **CONTINUE** keeps its previous meaning made explicit — last
+played hero + mode (`save.char` / `save.mode`, already the menu defaults).
+**ENDLESS SURVIVAL** now carries a one-shot entry intent
+(`startSelectingStage`) so the menu opens with the arena/wave selector
+already visible instead of the hunter dossier; MainMenu consumes and
+clears the intent on mount, so returning from battle later still lands on
+the dossier as before.

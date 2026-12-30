@@ -18,7 +18,7 @@ interface TitleScreenProps {
   bootRetrying?: boolean;
   bootFailures?: number;
   onRetryBoot?: () => void;
-  onNewGame: () => void;
+  onEnter: () => void;
   onContinue: () => void;
   onSurvival: () => void;
   onToggleMute: () => void;
@@ -42,7 +42,7 @@ export function TitleScreen({
   bootRetrying = false,
   bootFailures = 0,
   onRetryBoot,
-  onNewGame,
+  onEnter,
   onContinue,
   onSurvival,
   onToggleMute,
@@ -116,7 +116,7 @@ export function TitleScreen({
           </div>
         ) : (
           <div className="title-actions">
-            <button className="title-primary cta-pulse" onClick={onNewGame}>NEW GAME <b>→</b></button>
+            <button className="title-primary cta-pulse" onClick={onEnter}>ENTER <b>→</b></button>
             <button className="title-secondary" onClick={onContinue}>CONTINUE <b>↗</b></button>
             <button className="title-secondary" onClick={onSurvival}>ENDLESS SURVIVAL <b>↗</b></button>
           </div>

@@ -70,6 +70,10 @@ export default function App() {
   const [save, setSave] = useState<SaveData>(loadSave);
   const saveRef = useRef(save);
   const [screen, setScreen] = useState<'title' | 'menu' | 'battle' | 'credits'>('title');
+  // One-shot title entry intent: ENDLESS SURVIVAL lands on the menu with
+  // the arena/stage selector already open. MainMenu consumes + clears it
+  // on mount, so later entries (e.g. returning from battle) are unaffected.
+  const [menuStageSelectIntent, setMenuStageSelectIntent] = useState(false);
 
   // Pinch-zoom is locked only during battle (touch-action already guards the
   // canvas); menu/results screens allow browser zoom for accessibility.
@@ -647,12 +651,21 @@ export default function App() {
     audio.click('danger', 0.9);
   }, [audio, music]);
 
-  const openMenu = useCallback((mode?: GameMode) => {
+  const openMenu = useCallback((mode?: GameMode, options?: { stageSelect?: boolean; char?: CharacterId }) => {
+    setMenuStageSelectIntent(options?.stageSelect ?? false);
     if (mode) updateSave({ mode });
-    music.setScene('menu', save.char);
+    music.setScene('menu', options?.char ?? save.char);
     audio.click('toggle', 0.5);
     setScreen('menu');
   }, [audio, music, save.char, updateSave]);
+
+  // Title ENTER: a fresh Story entry with the first hunter (Yuki — head of
+  // the roster order) preselected. CONTINUE instead keeps the last played
+  // hero + mode, which are already the menu's defaults (save.char/save.mode).
+  const enterStory = useCallback(() => {
+    updateSave({ mode: 'story', char: 'yuki' });
+    openMenu('story', { char: 'yuki' });
+  }, [openMenu, updateSave]);
 
   const openSettings = useCallback((tab: SettingsTab = 'audio') => {
     setSettingsTab(tab);
@@ -782,9 +795,9 @@ export default function App() {
             bootRetrying={bootRetrying}
             bootFailures={bootFailureCount}
             onRetryBoot={retryBootFiles}
-            onNewGame={() => openMenu('story')}
+            onEnter={enterStory}
             onContinue={() => openMenu(save.mode)}
-            onSurvival={() => openMenu('survival')}
+            onSurvival={() => openMenu('survival', { stageSelect: true })}
             onToggleMute={toggleMute}
             onCredits={() => setScreen('credits')}
           />
@@ -807,6 +820,8 @@ export default function App() {
             onStart={start}
             onEnterAbyss={enterAbyss}
             onResetSave={reset}
+            startSelectingStage={menuStageSelectIntent}
+            onStartSelectingStageConsumed={() => setMenuStageSelectIntent(false)}
           />
           </Suspense>
         ) : screen === 'credits' ? (

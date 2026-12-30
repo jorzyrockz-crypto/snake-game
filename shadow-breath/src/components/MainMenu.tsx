@@ -37,6 +37,11 @@ interface MainMenuProps {
   /** Chapter VII in the Story grid: teleport into the selected tier's Abyss. */
   onEnterAbyss: () => void;
   onResetSave: () => void;
+  /** One-shot title entry intent: open straight on the stage/arena selector
+   *  (the title screen's ENDLESS SURVIVAL button). Consumed via the callback
+   *  so returning from battle later lands on the hunter dossier as usual. */
+  startSelectingStage?: boolean;
+  onStartSelectingStageConsumed?: () => void;
 }
 
 const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana'];
@@ -293,6 +298,8 @@ export function MainMenu({
   onStart,
   onEnterAbyss,
   onResetSave,
+  startSelectingStage,
+  onStartSelectingStageConsumed,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
@@ -332,7 +339,14 @@ export function MainMenu({
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeMenuRef = useRef<HTMLDivElement>(null);
-  const [selectingStage, setSelectingStage] = useState(false);
+  const [selectingStage, setSelectingStage] = useState(startSelectingStage ?? false);
+  const stageSelectConsumedRef = useRef(false);
+  useEffect(() => {
+    if (startSelectingStage && !stageSelectConsumedRef.current) {
+      stageSelectConsumedRef.current = true;
+      onStartSelectingStageConsumed?.();
+    }
+  }, [startSelectingStage, onStartSelectingStageConsumed]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // ── The gauntlet rail is themed by the boss, not the hunter ───────────────
