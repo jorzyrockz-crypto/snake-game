@@ -5,7 +5,7 @@ import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { ABYSS_WAVE_COUNT, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, goalFor, stageContentFor } from '../game/config';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, bossForBossRush, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
@@ -359,6 +359,14 @@ export function BattleScreen({
     // art decodes. No-op on desktop. The menu's portrait self-heal and the
     // Dojo clone draws re-request from the SW cache when needed again.
     assets.releaseInactiveHeroAtlases(char);
+    // The opening lord's body sheet (and the Awakened Form, for the sovereign) is
+    // requested before the first frame. Otherwise a fight starts on the procedural
+    // stand-in until the first draw's self-heal lands, and on low-memory devices
+    // that is every lord after Chapter 1.
+    const openingLord = mode === 'bossRush' ? bossForBossRush(1) : stageContentFor(initialChapter).boss;
+    const openingAtlas = BOSS_ATLASES[openingLord];
+    void assets.ensureLoaded(openingAtlas.asset);
+    if (openingAtlas.phase3) void assets.ensureLoaded(openingAtlas.phase3.asset);
     runtime.setKeybindings(keybindings);
     runtime.setGraphicsSettings(graphicsSettings);
     runtime.start();
