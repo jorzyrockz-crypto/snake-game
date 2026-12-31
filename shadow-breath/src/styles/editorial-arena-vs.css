@@ -19,7 +19,7 @@
   inset: -4%;
   background-size: cover;
   background-position: center;
-  opacity: 0.55;
+  opacity: 0.35;
   transform: scale(1.04);
   animation: avs-ken-burns 8s ease-out forwards;
 }
@@ -46,7 +46,6 @@
 .avs-side.is-left {
   align-items: flex-start;
   clip-path: polygon(0 0, 56% 0, 44% 100%, 0 100%);
-  background: linear-gradient(125deg, rgba(56, 189, 248, 0.2) 0%, rgba(12, 15, 24, 0.28) 65%);
   animation: avs-slide-left 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -54,8 +53,34 @@
   align-items: flex-end;
   text-align: right;
   clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%);
-  background: linear-gradient(235deg, rgba(251, 113, 133, 0.22) 0%, rgba(16, 10, 18, 0.28) 65%);
   animation: avs-slide-right 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Per-fighter dossier backdrop, clipped to the side's diagonal half by the
+   parent clip-path. The retained blue/rose tint sits directly above the art
+   and below the fighter/meta (DOM paint order within the side). */
+.avs-side-bg {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.65;
+  transform: scale(1.04);
+  animation: avs-ken-burns 8s ease-out forwards;
+}
+
+.avs-side-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.avs-side.is-left .avs-side-tint {
+  background: linear-gradient(125deg, rgba(56, 189, 248, 0.2) 0%, rgba(12, 15, 24, 0.28) 65%);
+}
+
+.avs-side.is-right .avs-side-tint {
+  background: linear-gradient(235deg, rgba(251, 113, 133, 0.22) 0%, rgba(16, 10, 18, 0.28) 65%);
 }
 
 .avs-fighter-stage {

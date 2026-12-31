@@ -3,7 +3,7 @@ import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { arenaDecodeEntries } from '../game/arenaDecode';
 import { tierForTrophies, type ArenaRivalProfile, type ArenaSaveState } from '../game/arena';
-import { CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, backdropForStage } from '../game/config';
+import { CHARACTERS, HERO_SKILL_IDS, HUNTER_BACKDROPS, SKILL_DEFINITIONS, backdropForStage } from '../game/config';
 import { frameGate, previewCapMs } from '../game/frameGate';
 import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId } from '../game/types';
@@ -110,6 +110,10 @@ export function ArenaVsLoadingScreen({
   const playerTier = useMemo(() => tierForTrophies(arenaSave.trophies).tier, [arenaSave.trophies]);
   const rivalTier = useMemo(() => tierForTrophies(rival.trophies).tier, [rival.trophies]);
   const backdropUrl = useMemo(() => assetUrl(backdropForStage(stage, 'arena').asset), [stage]);
+  // Each fighter stands on their own dossier backdrop art (the menu
+  // spotlight art), with the side's blue/rose tint retained above it.
+  const playerBackdropUrl = useMemo(() => assetUrl(HUNTER_BACKDROPS[playerChar]), [playerChar]);
+  const rivalBackdropUrl = useMemo(() => assetUrl(HUNTER_BACKDROPS[rival.heroId]), [rival.heroId]);
 
   const entries = useMemo(
     () => arenaDecodeEntries(stage, playerChar, rival.heroId, 'arena'),
@@ -187,6 +191,8 @@ export function ArenaVsLoadingScreen({
       </div>
 
       <section className="avs-side is-left">
+        <div className="avs-side-bg" style={{ backgroundImage: `url(${playerBackdropUrl})` }} aria-hidden="true" />
+        <div className="avs-side-tint" aria-hidden="true" />
         <div className="avs-fighter-stage">
           <FighterCanvas char={playerChar} assets={assets} />
         </div>
@@ -210,6 +216,8 @@ export function ArenaVsLoadingScreen({
       </div>
 
       <section className="avs-side is-right">
+        <div className="avs-side-bg" style={{ backgroundImage: `url(${rivalBackdropUrl})` }} aria-hidden="true" />
+        <div className="avs-side-tint" aria-hidden="true" />
         <div className="avs-fighter-stage">
           <FighterCanvas char={rival.heroId} assets={assets} mirrored />
         </div>

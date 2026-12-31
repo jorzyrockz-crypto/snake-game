@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3a9b5c7",
+    "version": "#ab98844",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Hide wave pill in arena duels; extend PvP…",
+    "title": "Announcer callouts for arena duel win/lose",
     "highlights": [
+      "Announcer callouts for arena duel win/lose",
       "Hide wave pill in arena duels; extend PvP versus loading screen",
       "Make Armory stat floaters legible: below totals, bolder, outlined",
       "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add per-chapter gear sets and wire all equipment passives",
       "Add agent skill triggers for research and redesign",
       "Fix mobile screen flicker from canvas, viewport and atlas churn",
-      "Include audio in the title patcher check",
-      "Show hero level on the dossier figure"
+      "Include audio in the title patcher check"
     ]
   },
   {
