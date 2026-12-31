@@ -1373,7 +1373,7 @@ export const CELESTIAL_SOUL_WEAVER = {
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
   frostCrescent: {
     asset: 'yukiFrostCrescent',
-    file: 'yuki-frost-crescent-atlas-v2.webp',
+    file: 'yuki-frost-crescent-atlas-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1382,7 +1382,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   glacialSpire: {
     asset: 'yukiGlacialSpire',
-    file: 'yuki-glacial-spire-atlas-v2.webp',
+    file: 'yuki-glacial-spire-atlas-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1391,7 +1391,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   blizzardTempest: {
     asset: 'yukiBlizzardTempest',
-    file: 'yuki-blizzard-tempest-atlas-v2.webp',
+    file: 'yuki-blizzard-tempest-atlas-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1400,7 +1400,7 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
   glacialNova: {
     asset: 'yukiGlacialNova',
-    file: 'yuki-glacial-nova-atlas-v2.webp',
+    file: 'yuki-glacial-nova-atlas-v3.webp',
     width: 2048,
     height: 2048,
     columns: 4,
