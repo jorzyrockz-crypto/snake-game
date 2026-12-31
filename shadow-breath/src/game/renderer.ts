@@ -100,6 +100,7 @@ import {
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
   bossPhaseCount,
+  YUKI_FROSTBITE,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -124,7 +125,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -934,6 +935,19 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.restore();
 }
 
+/** Yuki's combined projectile sheet carries one 4-frame sequence per
+ *  skill in its own row: Frost Crescent darts row 0, Glacial Spire rune
+ *  circle -> eruption row 1, Blizzard Tempest tornadoes row 2. Each
+ *  plays its row across the effect's cast duration. (Glacial Nova has
+ *  its own dedicated 16-frame ult atlas.) */
+const YUKI_PROJECTILE_ROW: Partial<Record<string, number>> = {
+  frostCrescent: 0,
+  glacialSpire: 1,
+  blizzardTempest: 2,
+  // Glacial Nova plays its dedicated 16-frame atlas via the generic
+  // full-sheet progress mapping below.
+};
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
@@ -1075,8 +1089,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         const fps = effect.kind === 'spiritBloomBarrage' ? SPIRIT_BLOOM_BARRAGE.fps
           : effect.kind === 'spiritLattice' ? SPIRIT_LATTICE.fps : CELESTIAL_SOUL_WEAVER.fps;
         frame = Math.min(15, Math.floor(local * fps));
-      } else if (effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
-        frame = Math.min(11, Math.floor((local / effect.duration) * 12));
+      } else if (YUKI_PROJECTILE_ROW[effect.kind] !== undefined) {
+        frame = YUKI_PROJECTILE_ROW[effect.kind]! * 4
+          + Math.min(3, Math.floor((local / effect.duration) * 4));
       } else {
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
@@ -1703,6 +1718,22 @@ export function joruxUltPose(seq: NonNullable<GameState['joruxUltSeq']>, t: numb
   return { row: 0, col: 3, ...pos };
 }
 
+/** Yuki's v3 sheet carries dedicated cast rows beyond the shared
+ *  attack/special rows: Glacial Spire stabs play row 4, Blizzard Tempest
+ *  spins row 5. Basics and Frost Crescent use the attack row (2);
+ *  Glacial Nova uses the special row (3). */
+const YUKI_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
+  glacialSpire: 4,
+  blizzardTempest: 5,
+};
+
+/** Yuki's special-row (Glacial Nova) frames are authored with her body much
+ *  smaller inside the cell than the idle row (the swirl/ice effects around
+ *  her take the space), so at 1:1 she visibly shrinks when the ult starts.
+ *  Draw her ult sprite scaled up about the ground anchor to match idle body
+ *  height (measured: bodies ~48–61% of cell height vs idle's ~79%). */
+export const YUKI_ULT_SPRITE_SCALE = 1.35;
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -1722,6 +1753,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
+  // Yuki's Hexagonal Ice Barrier: a faceted ward drawn behind the sprite
+  // while the Tempest barrier pool stands.
+  if ((player.frostBarrier ?? 0) > 0) {
+    const wardPulse = 0.75 + Math.sin(state.elapsed * 5) * 0.12;
+    ctx.save();
+    ctx.translate(player.x, y - size * 0.42);
+    ctx.globalAlpha = 0.5 * wardPulse;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(56,189,248,0.10)';
+    ctx.beginPath();
+    for (let side = 0; side < 6; side += 1) {
+      const a = (side * Math.PI) / 3 + Math.PI / 6;
+      const px = Math.cos(a) * size * 0.58;
+      const py = Math.sin(a) * size * 0.58;
+      if (side === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   // Crispness: the hero is the one sprite the player always looks at, and a
   // single high-quality-filtered blit per frame is negligible next to the
   // boss sheets — so the hero branches below use the Hero Sprite Quality
@@ -1971,7 +2024,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   if (player.attack) {
     const special = player.attack.kind === 'ultimate'
       || (state.char === 'zeko' && player.attack.kind !== 'light' && player.attack.kind !== 'heavy');
-    row = special ? atlas.rowMap.special : atlas.rowMap.attack;
+    const yukiSkillRow = state.char === 'yuki' ? YUKI_SKILL_POSE_ROWS[player.attack.kind] : undefined;
+    row = yukiSkillRow ?? (special ? atlas.rowMap.special : atlas.rowMap.attack);
     frame = Math.min(3, Math.floor((player.attack.time / player.attack.duration) * atlas.columns));
   } else if (player.moving) {
     row = atlas.rowMap.run;
@@ -2146,7 +2200,13 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   } else if (image) {
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    // Yuki's Nova poses are authored small in the cell (see
+    // YUKI_ULT_SPRITE_SCALE): scale about the ground anchor so she stays
+    // idle-sized through the cast instead of shrinking into the effect.
+    const ultSpriteScale = state.char === 'yuki' && player.attack?.kind === 'ultimate'
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    ctx.scale(player.facing * ultSpriteScale, ultSpriteScale);
     if (spinCast) {
       ctx.translate(0, -size * 0.5);
       ctx.rotate(-spinProgress * Math.PI * 2);
@@ -5402,6 +5462,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (minionCfg?.aerial && enemy.freeze <= 0) {
     airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
   }
+  // Glacial Spire launch: a brief pop-up arc as the demon hangs in the air.
+  const launchT = enemy.launchT ?? 0;
+  const launchDur = enemy.launchDur ?? 0;
+  if (launchT > 0 && launchDur > 0) {
+    const launchProg = 1 - launchT / launchDur;
+    airHeight += Math.sin(Math.min(1, Math.max(0, launchProg)) * Math.PI) * YUKI_FROSTBITE.spireLaunchHeight;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
@@ -5679,6 +5746,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.arc(-size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.arc(size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Yuki's Chilled: an icy tint deepening with stacks, plus stack pips overhead.
+  const chillStacks = chillStacksOf(enemy);
+  if (chillStacks > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.1 + chillStacks * 0.045;
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.45, size * 0.34, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    const pipY = -size - 14;
+    for (let i = 0; i < YUKI_FROSTBITE.maxStacks; i += 1) {
+      ctx.globalAlpha = i < chillStacks ? 0.95 : 0.25;
+      ctx.fillStyle = i < chillStacks ? '#a5f3fc' : '#155e75';
+      ctx.beginPath();
+      ctx.arc((i - (YUKI_FROSTBITE.maxStacks - 1) / 2) * 9, pipY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   if (boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2) {
     const cycloneAtlas = SAMURAI_BOSS_ATLASES.demonicCyclone;
@@ -8074,7 +8162,10 @@ function drawPreviewSkillVfx(
   if (!image) return;
 
   const totalFrames = atlas.columns * atlas.rows;
-  const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+  const yukiRow = YUKI_PROJECTILE_ROW[effectKind];
+  const frameIndex = yukiRow !== undefined
+    ? yukiRow * 4 + Math.min(3, Math.floor(progress * 4))
+    : Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
   const col = frameIndex % atlas.columns;
   const row = Math.floor(frameIndex / atlas.columns);
   const fade = progress < 0.8 ? 1 : (1 - progress) / 0.2;
@@ -8262,7 +8353,10 @@ export function drawCharacterPreview(
         ? celebrateFrame
         : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
-    ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
+    ? (activeAction.slot === 'ult' ? atlas.rowMap.special
+      : characterId === 'yuki' && activeAction.slot === 'skill2' ? YUKI_SKILL_POSE_ROWS.glacialSpire ?? atlas.rowMap.attack
+      : characterId === 'yuki' && activeAction.slot === 'skill3' ? YUKI_SKILL_POSE_ROWS.blizzardTempest ?? atlas.rowMap.attack
+      : atlas.rowMap.attack)
     : battleBeat?.attacking
       ? atlas.rowMap.attack
       : running
@@ -8304,7 +8398,12 @@ export function drawCharacterPreview(
       size,
     );
   } else if (image) {
-    const size = 225 * scale;
+    // Yuki's special row (ult preview / celebrate) is authored small in the
+    // cell — same ground-anchored enlargement as her in-battle Nova sprite.
+    const specialScale = characterId === 'yuki' && row === atlas.rowMap.special
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    const size = 225 * scale * specialScale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(

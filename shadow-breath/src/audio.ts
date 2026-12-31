@@ -81,6 +81,19 @@ export const YUKI_SFX = {
     voiceDelaySec: 0.45, // the fierce Nova line lands on the boom
     reverbWet: 0.12, reverbDecaySec: 1.4, // light bright hall on the Nova line only
   },
+  freeze: {
+    // Glass-freeze snap: bright crack transient + descending crystal ticks + soft body.
+    crackFrom: 5200, crackTo: 2600, crackQ: 2.6, crackDur: 0.14, crackVol: 0.09,
+    ticks: 5, tickFreq: 6400, tickDur: 0.05, tickVol: 0.03, tickStepSec: 0.045,
+    bodyFrom: 420, bodyTo: 180, bodyDur: 0.16, bodyVol: 0.045,
+  },
+  shatter: {
+    // Ice shatter: hard crack + cascading shard ticks + short noise wash.
+    crackFrom: 4600, crackTo: 1400, crackQ: 1.8, crackDur: 0.2, crackVol: 0.11,
+    ticks: 8, tickFreq: 5600, tickDur: 0.045, tickVol: 0.032, tickStepSec: 0.035,
+    washFrom: 3000, washTo: 900, washQ: 0.9, washDur: 0.22, washVol: 0.05, washDelaySec: 0.02,
+    bodyFrom: 300, bodyTo: 110, bodyDur: 0.14, bodyVol: 0.05,
+  },
   renUlt: {
     voiceDelaySec: 0.12, // Solar Inferno line lands just after the detonation transient
     reverbWet: 0.12, // slight warm hall on the ult line (guide: 10–15%)
@@ -1902,6 +1915,29 @@ export class AudioManager {
     }
     this.playBasicSynth(characterId, tier, j);
     if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+  }
+
+  /** Yuki Frostbite: a demon froze solid at 5 Chilled stacks (glass snap). */
+  playYukiFreeze(): void {
+    const t = YUKI_SFX.freeze;
+    const j = this.jitter(0.045);
+    this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, 0, t.crackTo * j);
+    for (let i = 0; i < t.ticks; i += 1) {
+      this.noiseBurst(t.tickDur, t.tickFreq * j * (1 - i * 0.07), 3.0, t.tickVol * (1 - i * 0.12), i * t.tickStepSec, t.tickFreq * 0.7 * j);
+    }
+    this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, 0);
+  }
+
+  /** Yuki Shatter passive: a strike detonated a frozen demon's ice shell. */
+  playYukiShatter(): void {
+    const t = YUKI_SFX.shatter;
+    const j = this.jitter(0.045);
+    this.noiseBurst(t.crackDur, t.crackFrom * j, t.crackQ, t.crackVol, 0, t.crackTo * j);
+    for (let i = 0; i < t.ticks; i += 1) {
+      this.noiseBurst(t.tickDur, t.tickFreq * j * (0.8 + Math.random() * 0.5), 3.0, t.tickVol, t.washDelaySec + i * t.tickStepSec, t.tickFreq * 0.6 * j);
+    }
+    this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j);
+    this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, 0);
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */

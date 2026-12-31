@@ -10,6 +10,7 @@ import {
   TOUCH_MIN_OPACITY,
   TOUCH_MIN_SCALE,
   buildHeroControls,
+  defaultTouchLayoutForDevice,
   flipTouchLayoutHorizontal,
   resolveTouchOverlay,
   touchCapableDevice,
@@ -102,12 +103,12 @@ describe('unified desktop & touch controls', () => {
   it('defaults touch overlay preferences cleanly in save.ts', () => {
     expect(DEFAULT_SAVE.touchOverlay).toBe('auto');
     expect(DEFAULT_SAVE.showTouchKeyHints).toBe(true);
-    expect(DEFAULT_SAVE.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(DEFAULT_SAVE.touchLayout).toEqual(defaultTouchLayoutForDevice());
     // In Node without localStorage, loadSave/persistSave must return defaults safely
     const loaded = loadSave();
     expect(loaded.touchOverlay).toBe('auto');
     expect(loaded.showTouchKeyHints).toBe(true);
-    expect(loaded.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(loaded.touchLayout).toEqual(defaultTouchLayoutForDevice());
     expect(() => persistSave(loaded)).not.toThrow();
   });
 
@@ -133,15 +134,19 @@ describe('unified desktop & touch controls', () => {
     expect(DEFAULT_TOUCH_LAYOUT.move.xPct).toBe(12); // unchanged
 
     for (const preset of Object.values(TOUCH_LAYOUT_PRESETS)) {
-      expect(sanitizeTouchLayout(preset)).toEqual({ ...preset, buttonOffsets: {} });
+      // Every preset ships the default diagonal combat arrangement, so
+      // sanitizing a preset returns it unchanged (offsets included).
+      expect(sanitizeTouchLayout(preset)).toEqual(preset);
     }
+    expect(DEFAULT_TOUCH_LAYOUT.buttonOffsets?.ultimate?.x).toBeGreaterThan(0);
+    expect(DEFAULT_TOUCH_LAYOUT.buttonOffsets?.skill1?.y).toBeGreaterThan(0);
   });
 
   it('keeps whole clusters inside the frame with radius-aware bounds', () => {
     const small = { width: 568, height: 320 };
-    // Combat arc extends up to 190px above its centre: y must rise to 59.38%.
+    // Combat chain extends up to 140px above its centre: y must rise to 43.75%.
     expect(sanitizeClusterLayout({ xPct: 94, yPct: 14, scale: 1 }, DEFAULT_TOUCH_LAYOUT.combat, { frame: small, clusterId: 'combat' }))
-      .toEqual({ xPct: 91.55, yPct: 59.38, scale: 1 });
+      .toEqual({ xPct: 89.44, yPct: 43.75, scale: 1 });
     // Move pad at max scale: 98px radius on a 568px frame pushes x in to 17.25%.
     expect(sanitizeClusterLayout({ xPct: 6, yPct: 94, scale: 1.4 }, DEFAULT_TOUCH_LAYOUT.move, { frame: small, clusterId: 'move' }))
       .toEqual({ xPct: 17.25, yPct: 69.38, scale: 1.4 });
@@ -167,6 +172,21 @@ describe('unified desktop & touch controls', () => {
       expect(defaultShowTouchKeyHints()).toBe(true);
       g.window = undefined;
       expect(defaultShowTouchKeyHints()).toBe(true);
+    } finally {
+      g.window = previous;
+    }
+  });
+
+  it('seeds the compact preset on coarse-primary devices and large elsewhere', () => {
+    const g = globalThis as { window?: unknown };
+    const previous = g.window;
+    try {
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('coarse') }) };
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.compact);
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('fine') }) };
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.large);
+      g.window = undefined;
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.large);
     } finally {
       g.window = previous;
     }

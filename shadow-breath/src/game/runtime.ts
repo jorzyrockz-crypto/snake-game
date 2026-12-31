@@ -141,6 +141,8 @@ export class GameRuntime {
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
   private lastWaveBannerSeq = 0;
+  private lastFrostFreezeSeq = 0;
+  private lastFrostShatterSeq = 0;
   private currentBackdropBoss: BossId;
   private resultSent = false;
   private stageClearedHudSent = false;
@@ -181,6 +183,8 @@ export class GameRuntime {
     this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart);
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
+    this.lastFrostFreezeSeq = this.state.frostFreezeSeq ?? 0;
+    this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousLevel = this.state.player.level;
@@ -673,6 +677,17 @@ export class GameRuntime {
     if (seq !== this.lastWaveBannerSeq) {
       this.lastWaveBannerSeq = seq;
       this.audio.playWaveAdvance();
+    }
+    // Yuki Frostbite cues: freeze snap (5 Chilled) and Shatter-burst hits.
+    const freezeSeq = this.state.frostFreezeSeq ?? 0;
+    if (freezeSeq !== this.lastFrostFreezeSeq) {
+      this.lastFrostFreezeSeq = freezeSeq;
+      this.audio.playYukiFreeze();
+    }
+    const shatterSeq = this.state.frostShatterSeq ?? 0;
+    if (shatterSeq !== this.lastFrostShatterSeq) {
+      this.lastFrostShatterSeq = shatterSeq;
+      this.audio.playYukiShatter();
     }
     // Trigger bespoke 3-act boss intro cue exactly once when bossIntro starts
     if (this.state.bossIntro) {

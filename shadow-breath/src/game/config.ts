@@ -345,12 +345,15 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   yuki: {
     asset: 'yuki',
-    file: 'yuki-frostblade-spritesheet-v2.webp',
+    file: 'yuki-frostblade-spritesheet-v3.webp',
     width: 2048,
-    height: 2048,
+    height: 3072,
     columns: 4,
-    rows: 4,
+    rows: 6,
     cellSize: 512,
+    // Rows 0-1 (idle/run) carried over from v2; row 2 basics + Frost
+    // Crescent casts, row 3 Glacial Nova ult, row 4 Glacial Spire casts,
+    // row 5 Blizzard Tempest casts (skill rows picked in renderer).
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
   ren: {
@@ -513,33 +516,61 @@ export function survivalArenaBlurbFor(wave: number): string {
 export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
   frostCrescent: {
     name: 'Frost Crescent',
-    description: 'A piercing crescent of ice that races down the lane, chilling every demon it touches.',
+    description: 'A piercing crescent of ice that races down the lane, chilling every demon it touches and shoving lesser demons back.',
     key: 'U / 1',
-    cooldown: 3.5,
+    cooldown: 6.5,
     castDuration: 0.42,
     hitAt: 0.07,
     damage: 26,
   },
   glacialSpire: {
     name: 'Glacial Spire',
-    description: 'Five ice spires erupt in a line ahead of Yuki, freezing demons where they stand.',
+    description: 'Five ice spires erupt in a line ahead of Yuki, launching demons skyward under 2 stacks of Chilled.',
     key: 'I / 2',
-    cooldown: 6.5,
+    cooldown: 9,
     castDuration: 0.72,
     hitAt: 0.1,
     damage: 20,
   },
   blizzardTempest: {
     name: 'Blizzard Tempest',
-    description: 'A three-second blizzard swirls around Yuki, shredding nearby demons with frost.',
+    description: 'A three-second blizzard swirls around Yuki, shredding nearby demons while she gains a Hexagonal Ice Barrier.',
     key: 'O / 3',
-    cooldown: 9,
+    cooldown: 12,
     castDuration: 0.32,
     hitAt: 0.06,
-    // SB_Stage1 §5: 20 (was 12) — a 9s-cooldown skill must out-hit a basic.
+    // SB_Stage1 §5: 20 (was 12) — a long-cooldown skill must out-hit a basic.
     damage: 20,
   },
 };
+
+/**
+ * Yuki's Frostbite identity: her hits stack Chilled (max 5, 6s). Each stack
+ * slows movement and attack speed by 8%; at 5 stacks the demon freezes
+ * solid. Striking a frozen demon shatters the ice around it and her crits
+ * bite 35% deeper into frozen targets. Blizzard Tempest raises a Hexagonal
+ * Ice Barrier (15% max HP, -20% damage taken) for 4s.
+ */
+export const YUKI_FROSTBITE = {
+  maxStacks: 5,
+  chillDuration: 6,
+  slowPerStack: 0.08,
+  freezeDuration: 1.5,
+  critChance: 0.18,
+  critMultiplier: 1.5,
+  shatterCritBonus: 0.35,
+  shatterBurstDamage: 14,
+  shatterBurstRadius: 95,
+  spireLaunchDuration: 0.45,
+  spireLaunchHeight: 44,
+  spireStun: 0.55,
+  spireBossStun: 0.25,
+  barrierDuration: 4,
+  barrierHpPct: 0.15,
+  barrierDamageReductionPct: 0.2,
+  novaTouchdownAt: 0.88,
+  novaDuration: 1.76,
+} as const;
 
 export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
   blazingLunge: {
@@ -1333,8 +1364,9 @@ export const GLACIAL_NOVA = {
   name: 'Glacial Nova (Shadow Burst)',
   key: 'E / K',
   damage: 68,
-  radius: 330,
-  freeze: 4,
+  // Screen-wide: the freeze wave catches every demon on screen (any lane).
+  radius: 1200,
+  freeze: 2.5,
 } as const;
 
 export const TEMPEST_FANG_OVERDRIVE = {
@@ -1370,10 +1402,13 @@ export const CELESTIAL_SOUL_WEAVER = {
   invulnFrames: 9,
 } as const;
 
+/** Yuki's four skills share one combined projectile sheet (v4): row 0
+ *  Frost Crescent, row 1 Glacial Spire, row 2 Blizzard Tempest, row 3
+ *  Glacial Nova — 4 frames each, picked per kind in the renderer. */
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
   frostCrescent: {
-    asset: 'yukiFrostCrescent',
-    file: 'yuki-frost-crescent-atlas-v2.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1381,8 +1416,8 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   glacialSpire: {
-    asset: 'yukiGlacialSpire',
-    file: 'yuki-glacial-spire-atlas-v2.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1390,8 +1425,8 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   blizzardTempest: {
-    asset: 'yukiBlizzardTempest',
-    file: 'yuki-blizzard-tempest-atlas-v2.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1399,8 +1434,10 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   glacialNova: {
+    // The ult plays its own dedicated 16-frame sheet (rune circle ->
+    // charge tornado/core -> eruption -> aftermath), not a projectile row.
     asset: 'yukiGlacialNova',
-    file: 'yuki-glacial-nova-atlas-v2.webp',
+    file: 'yuki-glacial-nova-atlas-v5.webp',
     width: 2048,
     height: 2048,
     columns: 4,
