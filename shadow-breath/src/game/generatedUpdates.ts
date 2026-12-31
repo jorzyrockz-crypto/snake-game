@@ -4,11 +4,14 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#972aa28",
+    "version": "#b00f6ac",
     "date": "Dec 31, 2026",
-    "tag": "COMBAT",
-    "title": "Reflect all Dec 31 changes in the updates…",
+    "tag": "AUDIO",
+    "title": "Single-source docs for the rest: heroes,…",
     "highlights": [
+      "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
+      "Add docs/STAGES.md as the single stage reference",
+      "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
       "Reflect all Dec 31 changes in the updates panel",
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
       "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
@@ -21,10 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Seed touch layout per device: Large on desktop, Compact on mobile",
       "Fix default touch layout properly: diagonal chain as default offsets",
       "Remove dark fringe border from Yuki v3 skill sheets",
-      "Make diagonal combat-cluster chain the default touch layout",
-      "Yuki skill art redraw: painterly icy-blue v3 sheets for Frost Crescent, Glacial Spire, Blizzard Tempest and Glacial Nova (2048 desktop + 1024 mobile, frame layout/anchors preserved)",
-      "Add Impeccable PRODUCT.md, refreshed DESIGN.md, and design.json sidecar",
-      "Desktop perf: stop mid-game sprite downgrade — 180-frame governor + full recovery, desktop scale floor/Crisp preserve, always-on shadowBlur budget, medium battle smoothing, no backdrop blur over canvas, fine-pointer low-memory exemption, optimized Jorux sheets (true 1024 mobile variants)"
+      "Make diagonal combat-cluster chain the default touch layout"
     ]
   },
   {
@@ -92,10 +92,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
       "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
       "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
-      "SW manifest: register Kurokage's projection and skill atlases from the merge",
-      "Drop the unused Survival copy alias",
-      "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
-      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating"
+      "SW manifest: register Kurokage's projection and skill atlases from the merge"
     ]
   }
 ];
