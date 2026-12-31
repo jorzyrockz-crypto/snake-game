@@ -22,7 +22,6 @@
   opacity: 0.55;
   transform: scale(1.04);
   animation: avs-ken-burns 8s ease-out forwards;
-  will-change: transform;
 }
 
 .avs-vignette {
@@ -105,7 +104,6 @@
   transform: translateX(-50%) rotate(11deg);
   box-shadow: 0 0 22px rgba(246, 213, 138, 0.65);
   animation: avs-seam-flash 0.55s ease-out both;
-  will-change: transform, opacity;
   pointer-events: none;
 }
 
@@ -137,7 +135,7 @@
 
 .avs-top-bar {
   position: absolute;
-  top: clamp(18px, 3vh, 30px);
+  top: max(18px, calc(env(safe-area-inset-top) + 12px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
@@ -234,7 +232,7 @@
 
 .avs-skip-hint {
   position: absolute;
-  bottom: 14px;
+  bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -318,6 +316,26 @@
 
   .avs-sub {
     font-size: 13px;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .avs-fighter-stage {
+    width: min(36vw, 280px);
+    height: 62vh;
+    bottom: 62px;
+  }
+
+  .avs-side {
+    padding: 16px max(22px, env(safe-area-inset-left)) 26px max(22px, env(safe-area-inset-right));
+  }
+
+  .avs-name {
+    font-size: 1.55rem;
+  }
+
+  .avs-crest-text {
+    font-size: 3.1rem;
   }
 }
 

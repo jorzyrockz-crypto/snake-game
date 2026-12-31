@@ -37,12 +37,18 @@ function FighterCanvas({
 
   useEffect(() => {
     let raf = 0;
+    let lastDraw = 0;
+    const minFrameMs =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 33 : 0;
     const draw = (now: number) => {
-      const canvas = ref.current;
-      const ctx = canvas?.getContext('2d');
-      if (canvas && ctx) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawCharacterPreview(ctx, char, assets, now, 'full', undefined, 'battle', null);
+      if (!minFrameMs || now - lastDraw >= minFrameMs) {
+        lastDraw = now;
+        const canvas = ref.current;
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          drawCharacterPreview(ctx, char, assets, now, 'full', undefined, 'battle', null);
+        }
       }
       raf = requestAnimationFrame(draw);
     };

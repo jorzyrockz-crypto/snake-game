@@ -5,7 +5,11 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  padding: clamp(28px, 6vw, 72px);
+  padding:
+    max(28px, env(safe-area-inset-top))
+    max(28px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(28px, clamp(28px, 6vw, 72px), env(safe-area-inset-left));
   background: linear-gradient(
     90deg,
     rgba(10, 11, 16, 0.9) 0%,
@@ -107,7 +111,8 @@
 
 .pause-gfd-link {
   position: relative;
-  padding: 4px 0;
+  padding: 10px 0;
+  min-height: 40px;
   border: 0;
   background: none;
   color: rgba(244, 241, 234, 0.82);
@@ -163,7 +168,11 @@
 @media (max-width: 640px) {
   .pause-gfd-backdrop {
     align-items: flex-end;
-    padding: 24px 22px 34px;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(22px, env(safe-area-inset-right))
+      max(34px, calc(env(safe-area-inset-bottom) + 18px))
+      max(22px, env(safe-area-inset-left));
     background: linear-gradient(
       0deg,
       rgba(10, 11, 16, 0.94) 0%,
