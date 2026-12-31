@@ -76,24 +76,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Floating stat-change text over the loadout totals (+5% ATK on equip,
-   -5% ATK on unequip), cascading upward and fading out. */
+/* Floating stat-change text under the loadout totals (+5% ATK on equip,
+   -5% ATK on unequip), drifting down over the header rule with a dark
+   outline so the numbers stay legible over any background. */
+@keyframes arm-float-down {
+  0% { opacity: 0; transform: translateY(-4px); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(10px); }
+}
+
 .arm-stat-floaters {
   position: absolute;
   left: 0;
-  bottom: 100%;
+  top: 100%;
+  margin-top: 3px;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 1px;
   pointer-events: none;
+  z-index: 30;
 }
 
 .arm-stat-floater {
-  font-size: 0.8125rem;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  animation: arm-float-up 1.15s ease-out both;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 7px rgba(0, 0, 0, 0.8);
+  animation: arm-float-down 1.15s ease-out both;
 }
 
 .arm-stat-floater.is-gain {
@@ -550,9 +562,10 @@
   position: absolute;
   right: 0;
   top: -2px;
-  font-size: 0.8125rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 7px rgba(0, 0, 0, 0.8);
   pointer-events: none;
   animation: arm-float-up 1s ease-out forwards;
 }

@@ -288,7 +288,7 @@ export function ArmoryOverlay({
   const [statFloaters, setStatFloaters] = useState<Array<{ id: number; text: string; kind: 'gain' | 'down' }>>([]);
   useEffect(() => {
     if (statFloaters.length === 0) return undefined;
-    const id = window.setTimeout(() => setStatFloaters([]), 1400);
+    const id = window.setTimeout(() => setStatFloaters([]), 1650);
     return () => window.clearTimeout(id);
   }, [statFloaters]);
   const pushStatFloaters = (from: EquipStatBonuses, to: EquipStatBonuses) => {
