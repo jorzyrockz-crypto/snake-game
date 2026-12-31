@@ -4,15 +4,17 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#410eb51",
+    "version": "#7dddedc",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Fix mobile screen flicker from canvas,…",
+    "title": "Add agent skill triggers for research and…",
     "highlights": [
+      "Add agent skill triggers for research and redesign",
       "Fix mobile screen flicker from canvas, viewport and atlas churn",
       "Include audio in the title patcher check",
       "Show hero level on the dossier figure",
       "Add Yuki's missing dossier update entry (Reworked)",
+      "Polish mobile UI safe areas, disable heavy mobile blurs, throttle VS previews, compact DESIGN.md",
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
       "Add docs/STAGES.md as the single stage reference",
       "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
@@ -22,9 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Refresh Yuki's skill icons to match her updated kit",
       "Fix Yuki shrinking during Glacial Nova",
       "Adjust Yuki to the Frostblade spec: Frostbite & Shatter kit",
-      "Integrate Yuki Glacial Nova ult sheet as dedicated 16-frame atlas",
-      "Integrate Yuki combined projectile sheet v4, retire v3 effect atlases",
-      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)"
+      "Integrate Yuki Glacial Nova ult sheet as dedicated 16-frame atlas"
     ]
   },
   {
@@ -86,9 +86,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
       "Skills and projectiles measure to the drawn body, not the centre",
       "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
-      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
-      "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
-      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him"
+      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill"
     ]
   }
 ];

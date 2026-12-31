@@ -465,6 +465,16 @@ export interface PlayerState {
   wardTimer: number;
   /** Eclipse Howl (Grimm sync on S3): Vexa's crits bite harder while this runs. */
   critBonusTimer: number;
+  /** Equipment passives: internal cooldown for crit-heal procs (Siphon Bell / Blood Moon). */
+  critHealCd?: number;
+  /** Equipment passive (Gale Edge): post-dash damage window, seconds remaining. */
+  dashSurgeTimer?: number;
+  /** Equipment passive (Mirage Weave): post-dash movement-speed window, seconds remaining. */
+  mirageTimer?: number;
+  /** Equipment passive (Aegis Gale): dash-shield internal cooldown, seconds remaining. */
+  aegisRelicCd?: number;
+  /** Equipment passives (Crimson Crescendo / Abyssal Heart): ultimate-damage window after a cast. */
+  ultBonusTimer?: number;
   /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
   hexSpeedTimer: number;
   /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */

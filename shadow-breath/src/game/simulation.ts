@@ -363,6 +363,11 @@ export function createGameState(
       arrowCd: 0,
       wardTimer: 0,
       critBonusTimer: 0,
+      critHealCd: 0,
+      dashSurgeTimer: 0,
+      mirageTimer: 0,
+      aegisRelicCd: 0,
+      ultBonusTimer: 0,
       hexSpeedTimer: 0,
       webSnareTimer: 0,
       momentum: 0,
@@ -553,9 +558,20 @@ export function startDash(state: GameState, input: InputState): boolean {
       VEXA_DECOYS.dash.duration, VEXA_DECOYS.dash.damage, VEXA_DECOYS.dash.radius, VEXA_DECOYS.dash.slowDuration);
   }
   player.dash = 0.18;
-  player.dashCd = 1.1;
+  // Equipment passives keyed off the dash itself (all read state.equipSpecials,
+  // which createGameState seeds from the equipped items — see equipment.ts).
+  const dashSpecials = state.equipSpecials ?? [];
+  player.dashCd = dashSpecials.includes('windstep') ? 1.1 * 0.85 : 1.1;
   player.inv = 0.28;
   player.dashBoost = DASH_BOOST_DURATION;
+  if (dashSpecials.includes('gale-edge')) player.dashSurgeTimer = 2;
+  if (dashSpecials.includes('mirage-weave')) player.mirageTimer = 2;
+  if (dashSpecials.includes('aegis-gale') && (player.aegisRelicCd ?? 0) <= 0) {
+    player.aegisShield = Math.max(player.aegisShield, Math.round(player.maxHp * 0.06));
+    player.aegisTimer = Math.max(player.aegisTimer, 5);
+    player.aegisRelicCd = 8;
+    burst(state, player.x, groundY(player.lane) - 70, '#7dd3fc', 10, 130);
+  }
   return true;
 }
 
@@ -746,6 +762,18 @@ export function startUltimate(state: GameState): boolean {
     return false;
   }
   player.energy = 0;
+  // Equipment ult passives: Foxfire Core refunds a tithe of the gauge on
+  // cast; Crimson Crescendo / Abyssal Heart open a short damage window that
+  // damageEnemy reads while the ultimate's hits land.
+  if (state.equipSpecials?.includes('foxfire-core')) {
+    player.energy = clamp(player.energy + 25, 0, 100);
+  }
+  if (
+    state.equipSpecials?.includes('crimson-crescendo')
+    || state.equipSpecials?.includes('abyssal-heart')
+  ) {
+    player.ultBonusTimer = 3;
+  }
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
     // The pose runs the full 16-frame Nova sequence (1.76s): the slam frame
@@ -990,7 +1018,8 @@ function floatText(state: GameState, x: number, y: number, text: string, color: 
 function addEnergy(state: GameState, amount: number): number {
   if (amount <= 0) return 0;
   const spiritMult = 1 + statBonusPct('energy', state.statAllocation?.energy ?? 0);
-  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult;
+  const stillWaterMult = state.equipSpecials?.includes('still-water') ? 1.15 : 1;
+  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult * stillWaterMult;
   state.player.energy = clamp(state.player.energy + scaled, 0, 100);
   state.stats.shadowArtCharge += scaled;
   return scaled;
@@ -1346,6 +1375,39 @@ export function damageEnemy(
     }
     if (specials.includes('sovereign-tithe') && enemy.kind === 'boss') {
       finalAmount *= 1.1;
+    }
+    if (specials.includes('cinder-brand') && enemy.kind === 'boss') {
+      finalAmount *= 1.12;
+    }
+    if (
+      specials.includes('tempest-heart')
+      && state.player.maxHp > 0
+      && state.player.hp / state.player.maxHp > 0.5
+    ) {
+      finalAmount *= 1.15;
+    }
+    if (specials.includes('phantom-fang') && enemy.maxHp > 0 && enemy.hp / enemy.maxHp > 0.5) {
+      finalAmount *= 1.15;
+    }
+    if (specials.includes('gale-edge') && (state.player.dashSurgeTimer ?? 0) > 0) {
+      finalAmount *= 1.12;
+    }
+    if ((state.player.ultBonusTimer ?? 0) > 0) {
+      if (specials.includes('crimson-crescendo')) finalAmount *= 1.16;
+      if (specials.includes('abyssal-heart')) finalAmount *= 1.2;
+    }
+    // Crit-heal passives (Siphon Bell / Blood Moon): one shared internal
+    // cooldown on the player, so the two charms can never chain-heal.
+    if (crit && (state.player.critHealCd ?? 0) <= 0) {
+      const healPct = specials.includes('siphon-bell') ? 0.02
+        : specials.includes('blood-moon') ? 0.01
+          : 0;
+      if (healPct > 0) {
+        const healed = Math.round(state.player.maxHp * healPct);
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + healed);
+        state.player.critHealCd = 2;
+        floatText(state, state.player.x, groundY(state.player.lane) - 150, `+${healed}`, '#6ee7b7');
+      }
     }
   }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
@@ -4073,7 +4135,7 @@ function triggerSeismicCounter(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
 }
 
-export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
+export function hurtPlayer(state: GameState, amount: number, ignoreJump = false, fromBoss = false): void {
   if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
   // The 65px jump-immunity rule is for people hopping a ground attack. Stormbell
@@ -4088,6 +4150,19 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     triggerSeismicCounter(state);
     player.inv = Math.max(player.inv, 0.5);
     return;
+  }
+  // Equipment mitigation passives (see equipment.ts): Iron Resolve softens
+  // boss-sourced hits; Eclipse Shroud softens everything while gravely hurt.
+  {
+    const specials = state.equipSpecials ?? [];
+    let mitigation = 1;
+    if (fromBoss && specials.includes('iron-resolve')) mitigation *= 0.9;
+    if (
+      specials.includes('eclipse-shroud')
+      && player.maxHp > 0
+      && player.hp / player.maxHp < 0.35
+    ) mitigation *= 0.85;
+    if (mitigation < 1) amount = Math.max(1, Math.round(amount * mitigation));
   }
   // Jorux Dragon Barrier (Azure Overdrive at 5 Dragon Ki): the coiled spirit
   // barrier drinks the hit before HP does.
@@ -4349,7 +4424,7 @@ function applyBossKnockback(state: GameState, resist: number): void {
 
 export function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
   const previousHp = state.player.hp;
-  hurtPlayer(state, amount, ignoreJump);
+  hurtPlayer(state, amount, ignoreJump, true);
   if (!state.over && state.player.hp < previousHp) {
     const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
     applyBossKnockback(state, resist);
@@ -8117,14 +8192,16 @@ function consumeBufferedAttack(state: GameState): void {
 
 function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const player = state.player;
+  // Clarity (equipment passive): hero skill cooldowns tick 8% faster.
+  const skillDt = state.equipSpecials?.includes('clarity') ? dt * 1.08 : dt;
   player.inv = Math.max(0, player.inv - dt);
   player.hurtT = Math.max(0, (player.hurtT ?? 0) - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   player.dashBoost = Math.max(0, (player.dashBoost ?? 0) - dt);
   player.heavyCd = Math.max(0, player.heavyCd - dt);
-  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
-  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
-  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - dt);
+  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - skillDt);
+  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - skillDt);
+  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - skillDt);
   if ((player.frostBarrierTimer ?? 0) > 0) {
     player.frostBarrierTimer = Math.max(0, (player.frostBarrierTimer ?? 0) - dt);
     if (player.frostBarrierTimer <= 0) {
@@ -8135,28 +8212,28 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if ((player.frostWardTimer ?? 0) > 0) {
     player.frostWardTimer = Math.max(0, (player.frostWardTimer ?? 0) - dt);
   }
-  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - dt);
-  player.flameWheelCd = Math.max(0, player.flameWheelCd - dt);
-  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - dt);
-  player.voltDashCd = Math.max(0, player.voltDashCd - dt);
-  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - dt);
-  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - dt);
-  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - dt);
-  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - dt);
-  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - dt);
-  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - dt);
-  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - dt);
-  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - dt);
-  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - dt);
+  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - skillDt);
+  player.flameWheelCd = Math.max(0, player.flameWheelCd - skillDt);
+  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - skillDt);
+  player.voltDashCd = Math.max(0, player.voltDashCd - skillDt);
+  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - skillDt);
+  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - skillDt);
+  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - skillDt);
+  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - skillDt);
+  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - skillDt);
+  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - skillDt);
+  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - skillDt);
+  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - skillDt);
+  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - skillDt);
   updateJoruxSystems(state, dt);
-  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
-  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
-  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
-  player.spiritLatticeCd = Math.max(0, player.spiritLatticeCd - dt);
-  player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
-  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - dt);
-  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - dt);
-  player.earthAegisCd = Math.max(0, player.earthAegisCd - dt);
+  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - skillDt);
+  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - skillDt);
+  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - skillDt);
+  player.spiritLatticeCd = Math.max(0, player.spiritLatticeCd - skillDt);
+  player.faerieWardCd = Math.max(0, player.faerieWardCd - skillDt);
+  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - skillDt);
+  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - skillDt);
+  player.earthAegisCd = Math.max(0, player.earthAegisCd - skillDt);
   player.guardTimer = Math.max(0, player.guardTimer - dt);
   if (player.aegisTimer > 0) {
     player.aegisTimer = Math.max(0, player.aegisTimer - dt);
@@ -8169,6 +8246,12 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.wardTimer = Math.max(0, player.wardTimer - dt);
   // Grimm's Eclipse Howl crit surge and Phantom Eclipse's movement surge.
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
+  // Equipment passive timers (see equipment.ts / startDash / damageEnemy).
+  player.critHealCd = Math.max(0, (player.critHealCd ?? 0) - dt);
+  player.dashSurgeTimer = Math.max(0, (player.dashSurgeTimer ?? 0) - dt);
+  player.mirageTimer = Math.max(0, (player.mirageTimer ?? 0) - dt);
+  player.aegisRelicCd = Math.max(0, (player.aegisRelicCd ?? 0) - dt);
+  player.ultBonusTimer = Math.max(0, (player.ultBonusTimer ?? 0) - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
   if (state.mode === 'arena' && !state.dojoDuelResult && !dojoCountInActive(state)) {
@@ -8256,7 +8339,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
   const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
   const dashBoostMultiplier = 1 + DASH_BOOST_PEAK * ((player.dashBoost ?? 0) / DASH_BOOST_DURATION);
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier;
+  const mirageMultiplier = (player.mirageTimer ?? 0) > 0 ? 1.12 : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier * mirageMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -9056,7 +9140,7 @@ function updateEnemies(state: GameState, dt: number): void {
           else if (targetingLantern) hurtLantern(state, enemy.damage);
           else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
-          } else hurtPlayer(state, enemy.damage);
+          } else hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
         }
         enemy.state = 'recover';
         enemy.timer = 0.42;
