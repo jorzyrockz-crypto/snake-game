@@ -463,9 +463,10 @@ export function DesktopCanvasHUD({
           </div>
         </div>
 
-        {/* Dojo/training has no waves, boss or survival clock — the objective
-            pill (SURVIVAL / WAVE readout + wave map) is not needed there. */}
-        {snapshot.mode !== 'training' && (
+        {/* Dojo/training and arena duels have no waves, boss or survival
+            clock — the objective pill (WAVE readout + wave map) is not
+            needed there. In arena it leaked in as a false SURVIVAL label. */}
+        {snapshot.mode !== 'training' && snapshot.mode !== 'arena' && (
         <div className={`desktop-objective-pill${snapshot.mode === 'survival' ? ' is-survival' : ''}`}>
           <div className="desktop-stage-kicker">
             <span
@@ -478,7 +479,9 @@ export function DesktopCanvasHUD({
               <>CHAPTER {snapshot.stage} · {stage.name}</>
             ) : (
               <>
-                <span className="desktop-survival-tag">SURVIVAL</span>
+                <span className="desktop-survival-tag">
+                  {snapshot.mode === 'bossRush' ? 'BOSS RUSH' : snapshot.mode === 'abyss' ? 'ABYSS' : 'SURVIVAL'}
+                </span>
                 <span>WAVE {snapshot.stage}</span>
                 <span className="desktop-survival-clock" ref={timerTextRef}>{formatRunClock(snapshot.elapsed)}</span>
                 {survivalBestWave > 0 && <span className="desktop-survival-best">BEST W{survivalBestWave}</span>}

@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#08dd260",
+    "version": "#0151b3f",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Design-skill audit fixes for Armory: 13px…",
+    "title": "Make Armory stat floaters legible: below…",
     "highlights": [
+      "Make Armory stat floaters legible: below totals, bolder, outlined",
       "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
       "Float stat-change text over Armory loadout totals on equip/unequip",
       "Add number animations and distinct SFX to Armory actions",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Fix mobile screen flicker from canvas, viewport and atlas churn",
       "Include audio in the title patcher check",
       "Show hero level on the dossier figure",
-      "Add Yuki's missing dossier update entry (Reworked)",
-      "Polish mobile UI safe areas, disable heavy mobile blurs, throttle VS previews, compact DESIGN.md"
+      "Add Yuki's missing dossier update entry (Reworked)"
     ]
   },
   {

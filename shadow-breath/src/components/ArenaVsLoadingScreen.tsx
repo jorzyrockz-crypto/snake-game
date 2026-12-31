@@ -3,16 +3,26 @@ import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { arenaDecodeEntries } from '../game/arenaDecode';
 import { tierForTrophies, type ArenaRivalProfile, type ArenaSaveState } from '../game/arena';
-import { CHARACTERS, backdropForStage } from '../game/config';
+import { CHARACTERS, HERO_SKILL_IDS, SKILL_DEFINITIONS, backdropForStage } from '../game/config';
 import { frameGate, previewCapMs } from '../game/frameGate';
 import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId } from '../game/types';
 import '../styles/editorial-arena-vs.css';
 
-const MIN_DISPLAY_MS = 1700;
-const AUTO_ENTER_MS = 480;
+const MIN_DISPLAY_MS = 3200;
+const AUTO_ENTER_MS = 800;
 const EXIT_MS = 320;
 const MAX_DISPLAY_MS = 20_000;
+
+const DUEL_TIPS = [
+  'Dash through attacks — you are invulnerable mid-dash.',
+  'Leap over ground strikes while airborne; they cannot reach you.',
+  'Ultimates end duels. Save your Shadow Art for a clean punish.',
+] as const;
+
+function skillLine(char: CharacterId): string {
+  return HERO_SKILL_IDS[char].map((id) => SKILL_DEFINITIONS[id].name).join(' · ');
+}
 
 interface ArenaVsLoadingScreenProps {
   playerChar: CharacterId;
@@ -81,6 +91,17 @@ export function ArenaVsLoadingScreen({
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [tipIdx, setTipIdx] = useState(0);
+
+  // Rotate duel tips while the versus screen holds (stops on exit).
+  useEffect(() => {
+    if (exiting) return undefined;
+    const id = window.setInterval(
+      () => setTipIdx((i) => (i + 1) % DUEL_TIPS.length),
+      2800,
+    );
+    return () => window.clearInterval(id);
+  }, [exiting]);
   const enteredRef = useRef(false);
   const mountedAtRef = useRef(performance.now());
 
@@ -176,6 +197,7 @@ export function ArenaVsLoadingScreen({
             <span className="avs-dot" style={{ background: playerTier.color }} />
             {playerTier.label} · {arenaSave.trophies} trophies · {playerHero.className}
           </p>
+          <p className="avs-skills">{skillLine(playerChar)}</p>
           {arenaSave.streak >= 2 && (
             <span className="avs-streak">{arenaSave.streak} Win Streak</span>
           )}
@@ -200,11 +222,18 @@ export function ArenaVsLoadingScreen({
             <span className="avs-dot" style={{ background: rivalTier.color }} />
             {rival.trophies} trophies · {rivalHero.className} · {rival.difficulty} {rival.aiStyle}
           </p>
+          <p className="avs-skills">{skillLine(rival.heroId)}</p>
         </div>
       </section>
 
       {ready && !exiting && (
         <div className="avs-skip-hint">Tap or press Space to enter</div>
+      )}
+
+      {!exiting && (
+        <div key={tipIdx} className="avs-tip" aria-hidden="true">
+          {DUEL_TIPS[tipIdx]}
+        </div>
       )}
 
       <div className="avs-progress-wrap">

@@ -242,6 +242,40 @@
   pointer-events: none;
 }
 
+.avs-skills {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(244, 241, 234, 0.72);
+}
+
+.avs-tip {
+  position: absolute;
+  bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: min(92vw, 640px);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(244, 241, 234, 0.88);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  animation: avs-tip-in 0.45s ease-out both;
+}
+
+@keyframes avs-tip-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avs-tip {
+    animation: none;
+  }
+}
+
 @keyframes avs-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }

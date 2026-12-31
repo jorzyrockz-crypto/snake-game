@@ -161,8 +161,10 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         </div>
       </div>
 
-      {/* Dojo/training has no waves or survival clock — stage/wave readout not needed there. */}
-      {snapshot.mode !== 'training' && (
+      {/* Dojo/training and arena duels have no waves or survival clock —
+          stage/wave readout not needed there (it leaked into arena as a
+          false WAVE readout over the duel). */}
+      {snapshot.mode !== 'training' && snapshot.mode !== 'arena' && (
       <div className="mobile-stage-hud">
         <div className="mobile-stage-kicker">
           <span style={{ color: DIFFICULTY_CONFIG[snapshot.difficulty ?? 'easy'].color, marginRight: 6 }}>
