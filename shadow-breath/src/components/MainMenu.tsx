@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { resolveActivePetId, type PetId } from '../game/pets';
+import type { MenuNotifications } from '../game/notifications';
+import { NotificationBadge } from './NotificationBadge';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
@@ -36,7 +38,9 @@ interface MainMenuProps {
   onOpenPets?: () => void;
   onOpenArmory?: () => void;
   onOpenArena?: () => void;
+  onOpenSkillTree?: () => void;
   unclaimedMissionsCount?: number;
+  notifications?: MenuNotifications;
   onClaimMission?: (missionId: string) => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
@@ -306,7 +310,9 @@ export function MainMenu({
   onOpenPets,
   onOpenArmory,
   onOpenArena,
+  onOpenSkillTree,
   unclaimedMissionsCount = 0,
+  notifications,
   onClaimMission,
   onBackHome,
   onSelectChar,
@@ -897,55 +903,77 @@ export function MainMenu({
           {onOpenArena && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
+              aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenArena();
               }}
             >
               Arena
+              <NotificationBadge state={notifications?.arena} />
+            </button>
+          )}
+          {onOpenSkillTree && (
+            <button
+              type="button"
+              className="spotlight-util-btn notif-host-btn"
+              data-sfx="toggle"
+              aria-label={`Skills${notifications?.skills.ariaSuffix ?? ''}`}
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenSkillTree();
+              }}
+            >
+              Skills
+              <NotificationBadge state={notifications?.skills} />
             </button>
           )}
           {onOpenArmory && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
+              aria-label={`Armory${notifications?.armory.ariaSuffix ?? ''}`}
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenArmory();
               }}
             >
               Armory
+              <NotificationBadge state={notifications?.armory} />
             </button>
           )}
           {onOpenPets && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
+              aria-label={`Pets${notifications?.pets.ariaSuffix ?? ''}`}
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenPets();
               }}
             >
               Pets
+              <NotificationBadge state={notifications?.pets} />
             </button>
           )}
           {onOpenMissions && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
-              aria-label={`Missions (${unclaimedMissionsCount} ready to claim)`}
+              aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
               title="Missions & Medals"
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenMissions();
               }}
             >
-              Missions{unclaimedMissionsCount > 0 ? ` (${unclaimedMissionsCount})` : ''}
+              Missions
+              <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
             </button>
           )}
           <button

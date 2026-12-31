@@ -39,6 +39,7 @@ import type { EpisodePart } from './episodes';
 import type { PetId } from './pets';
 import type { EquipStatBonuses } from './equipment';
 import type { ArenaRivalProfile, ArenaRuleset } from './arena';
+import type { SkillTreeBonuses } from './skillTree';
 import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillEffect, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
@@ -174,6 +175,7 @@ export class GameRuntime {
     equipSpecials?: string[],
     arenaRival?: ArenaRivalProfile,
     arenaRuleset?: ArenaRuleset,
+    skillTreeBonuses?: SkillTreeBonuses,
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -189,7 +191,7 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, skillTreeBonuses);
     if (mode === 'arena' && arenaRival) {
       startArenaDuel(this.state, arenaRival, arenaRuleset ?? 'equalized');
     }

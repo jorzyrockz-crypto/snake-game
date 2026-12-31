@@ -957,6 +957,8 @@ export interface GameState {
   arenaEnemyComboHits?: number;
   arenaEnemyComboTimer?: number;
   arenaTimeLeft?: number;
+  /** Additive bonuses computed from the hero's unlocked Skill Tree + active Keystone. */
+  skillTreeBonuses?: import('./skillTree').SkillTreeBonuses;
 }
 
 export interface DecoyState {
@@ -1123,4 +1125,6 @@ export interface SaveData {
   equipment?: EquipmentSaveState;
   /** Shadow Arena PvP ladder, trophies, Arena Marks, and ruleset. */
   arena?: import('./arena').ArenaSaveState;
+  /** Per-hero 3x3 Mastery Skill Tree unlocks & active Keystone. */
+  skillTrees?: import('./skillTree').SkillTreeSaveState;
 }

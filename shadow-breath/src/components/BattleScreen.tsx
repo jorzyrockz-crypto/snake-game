@@ -17,6 +17,7 @@ import type { PetId } from '../game/pets';
 import type { EquipStatBonuses, EquipTemplate } from '../game/equipment';
 import { emptyArenaSave, type ArenaRivalProfile, type ArenaRuleset, type ArenaSaveState } from '../game/arena';
 import { arenaDecodeEntries } from '../game/arenaDecode';
+import type { SkillTreeBonuses } from '../game/skillTree';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { SettingsButton } from './SettingsButton';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
@@ -102,6 +103,7 @@ interface BattleScreenProps {
   arenaSave?: ArenaSaveState;
   arenaRanked?: boolean;
   onArenaResult?: (won: boolean) => void;
+  skillTreeBonuses?: SkillTreeBonuses;
 }
 
 /**
@@ -180,6 +182,7 @@ export function BattleScreen({
   arenaSave,
   arenaRanked = true,
   onArenaResult,
+  skillTreeBonuses,
 }: BattleScreenProps) {
   const arenaReportedRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -393,7 +396,7 @@ export function BattleScreen({
         setFps(value);
         if (detail) setFrameCost(detail);
       },
-    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset);
+    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset, skillTreeBonuses);
     runtimeRef.current = runtime;
     // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
     // demand so it never competes with the boot block, and only for the hero

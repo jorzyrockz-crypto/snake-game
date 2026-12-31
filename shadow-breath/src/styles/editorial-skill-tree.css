@@ -1,0 +1,349 @@
+.stree-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  place-items: center;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: rgba(4, 6, 12, 0.86);
+  backdrop-filter: blur(12px);
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+  .stree-backdrop {
+    backdrop-filter: none;
+    background: rgba(4, 6, 12, 0.96);
+  }
+}
+
+.stree-shell {
+  width: min(940px, 100%);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 213, 138, 0.24);
+  background: linear-gradient(180deg, rgba(16, 19, 28, 0.98), rgba(10, 12, 19, 0.98));
+  color: #f4f1ea;
+  overflow-y: auto;
+}
+
+.stree-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stree-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.stree-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: rgba(244, 241, 234, 0.68);
+}
+
+.stree-resources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stree-gold {
+  color: #f6d58a;
+}
+
+.stree-warn {
+  color: #fb7185;
+}
+
+.stree-reset-btn {
+  padding: 8px 12px;
+  min-height: 40px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(244, 241, 234, 0.82);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.stree-close-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f1ea;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.stree-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+
+.stree-board {
+  position: relative;
+  padding: 12px 6px 20px;
+}
+
+.stree-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stree-edge {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease, opacity 0.2s ease;
+}
+
+.stree-edge.is-locked {
+  stroke: rgba(148, 163, 184, 0.28);
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+}
+
+.stree-edge.is-available {
+  stroke: rgba(125, 211, 252, 0.72);
+  stroke-width: 2.5;
+}
+
+.stree-edge.is-active {
+  stroke: #f6d58a;
+  stroke-width: 3.5;
+  stroke-dasharray: 100;
+  animation: stree-draw 0.36s ease-out both;
+}
+
+@keyframes stree-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+.stree-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stree-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+}
+
+.stree-col-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.stree-node {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: #f4f1ea;
+  background: rgba(15, 20, 32, 0.92);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.stree-node:active {
+  transform: scale(0.94);
+}
+
+.stree-node.is-locked {
+  border: 1.5px dashed rgba(148, 163, 184, 0.42);
+  color: rgba(148, 163, 184, 0.72);
+  opacity: 0.7;
+}
+
+.stree-node.is-available {
+  border: 2px solid #7dd3fc;
+  background: rgba(14, 34, 52, 0.92);
+}
+
+.stree-node.is-unlocked,
+.stree-node.is-maxed {
+  border: 2.5px solid #f6d58a;
+  background: rgba(54, 42, 18, 0.92);
+  color: #f6d58a;
+}
+
+.stree-node.is-keystone {
+  border-radius: 14px;
+  width: 78px;
+  height: 78px;
+  transform: rotate(45deg);
+}
+
+.stree-node.is-keystone > * {
+  transform: rotate(-45deg);
+}
+
+.stree-node.is-keystone:active {
+  transform: rotate(45deg) scale(0.94);
+}
+
+.stree-node.is-equipped {
+  box-shadow: 0 0 0 3px rgba(246, 213, 138, 0.45), 0 0 22px rgba(246, 213, 138, 0.38);
+}
+
+.stree-node.is-selected {
+  outline: 2px solid #f4f1ea;
+  outline-offset: 4px;
+}
+
+.stree-node-glyph {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stree-node-rank {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.stree-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 10, 16, 0.65);
+}
+
+.stree-insp-meta {
+  font-size: 13px;
+  color: rgba(244, 241, 234, 0.66);
+}
+
+.stree-insp-name {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.stree-insp-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(244, 241, 234, 0.88);
+}
+
+.stree-insp-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+
+.stree-insp-prereq {
+  margin: 0;
+  font-size: 13px;
+  color: #fb7185;
+}
+
+.stree-cta {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #f6d58a;
+  color: #15120d;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.stree-cta:disabled {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(244, 241, 234, 0.45);
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .stree-shell {
+    padding: 18px 16px;
+  }
+
+  .stree-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .stree-col {
+    gap: 28px;
+  }
+
+  .stree-node {
+    width: 60px;
+    height: 60px;
+  }
+
+  .stree-node.is-keystone {
+    width: 66px;
+    height: 66px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stree-edge.is-active {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .stree-node,
+  .stree-cta {
+    transition: none;
+  }
+}
