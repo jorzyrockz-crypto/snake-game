@@ -89,7 +89,9 @@ function ScreenLoadingFallback() {
     <div
       aria-busy="true"
       style={{
-        minHeight: '100dvh',
+        // svh (not dvh): the fallback must not resize itself while the
+        // collapsing URL bar animates behind a cold lazy chunk.
+        minHeight: '100svh',
         display: 'grid',
         placeItems: 'center',
         background: '#05080f',

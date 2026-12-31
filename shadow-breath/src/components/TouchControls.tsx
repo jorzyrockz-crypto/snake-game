@@ -157,7 +157,17 @@ export function TouchControls({
     if (!root) return undefined;
     const update = () => {
       const h = root.clientHeight;
-      if (h > 0) setFrameScale(touchFrameScale(h));
+      if (h <= 0) return;
+      // Quantize + hysteresis: touchFrameScale is continuous, so under a
+      // resizing dynamic viewport (Chrome toolbar) every 1px height change
+      // re-rendered the whole control cluster at a marginally different
+      // scale — visible shimmering while the bar animated. Step in 0.02
+      // increments (about 11px of frame height) instead.
+      const next = Math.round(touchFrameScale(h) / 0.02) * 0.02;
+      if (Math.abs(next - frameScaleRef.current) > 0.001) {
+        frameScaleRef.current = next;
+        setFrameScale(next);
+      }
     };
     update();
     if (typeof ResizeObserver === 'undefined') {
@@ -480,7 +490,13 @@ export function TouchControls({
             ? Math.min(100, (cooldown / item.cooldownDuration) * 100)
             : 0;
           const chargePercent = ultimate ? Math.max(0, 100 - energy) : 0;
-          button.style.setProperty('--cd-pct', `${ultimate ? chargePercent : cooldownPercent}%`);
+          // Whole-percent steps: a fractional conic-gradient stop repainted
+          // the medallion sweep every 50ms tick even when the visible sweep
+          // had not moved a full percent.
+          const pctValue = `${Math.round(ultimate ? chargePercent : cooldownPercent)}%`;
+          if (button.style.getPropertyValue('--cd-pct') !== pctValue) {
+            button.style.setProperty('--cd-pct', pctValue);
+          }
           button.classList.toggle('on-cd', cooling);
           button.classList.toggle('ready', !cooling);
           const text = cooldownTextRefs.current.get(item.action);

@@ -257,8 +257,12 @@ describe('device default migration & adaptive governor', () => {
     // its 180-frame sustained stretch for even a single step).
     expect(nextDegradeLevel(0, 49, 100, cap60Frame, false)).toBe(0);
     expect(nextDegradeLevel(0, 49, 200, cap60Frame, false)).toBe(1);
-    // Recovery from the floor is still gradual (one level per healthy stretch).
-    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 301, cap60Frame, true)).toBe(4);
+    // Recovery from the floor is still gradual (one level per healthy stretch),
+    // but mobile now waits out 1200 healthy frames per step: a borderline phone
+    // must not pop resolution/glow back every quiet wave (visible flicker).
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 301, cap60Frame, true)).toBe(MAX_DEGRADE_LEVEL);
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 1200, cap60Frame, true)).toBe(MAX_DEGRADE_LEVEL);
+    expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 1201, cap60Frame, true)).toBe(4);
   });
 
   it('degrade threshold stays reachable at a 30fps cap under the 50ms EMA clamp', () => {

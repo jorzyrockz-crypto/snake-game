@@ -4,8 +4,17 @@
 // the Awakened Form swap at 30% HP had nothing to draw, so the boss lost his body
 // and kept his shadow, his telegraphs and his health bar.
 import { describe, expect, it } from 'vitest';
-import { stageDecodeEntries } from './StageLoadingScreen';
-import { ABYSS_WAVE_COUNT, BOSS_ATLASES, STAGE_DEFINITIONS, stageContentFor } from '../game/config';
+import { bossSkillEntries, stageDecodeEntries } from './StageLoadingScreen';
+import {
+  ABYSS_WAVE_COUNT,
+  ASURA_BOSS_ATLASES,
+  BOSS_ATLASES,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_PROJECTILE_ATLASES,
+  SAMURAI_BOSS_ATLASES,
+  STAGE_DEFINITIONS,
+  stageContentFor,
+} from '../game/config';
 
 const keysFor = (stage: number, mode: 'story' | 'abyss' | 'bossRush' | 'survival' = 'story') =>
   stageDecodeEntries(stage, mode).map((entry) => entry.key);
@@ -47,6 +56,28 @@ describe('a boss with two sheets has both decoded', () => {
       expect(entry.key.length).toBeGreaterThan(0);
       expect(entry.weight).toBeGreaterThan(0);
     });
+  });
+
+  it('decodes the boss skill sheets at entry, so first casts never pop in', () => {
+    // Stage 1 → Samurai, stage 2 → Inferno (Asura sheets): the mapping must
+    // follow the stage's boss, never fall through to another boss's art.
+    expect(bossSkillEntries(1).map((e) => e.key)).toEqual(
+      Object.values(SAMURAI_BOSS_ATLASES).map((r) => r.asset),
+    );
+    expect(bossSkillEntries(2).map((e) => e.key)).toEqual(
+      Object.values(ASURA_BOSS_ATLASES).map((r) => r.asset),
+    );
+    expect(bossSkillEntries(2).map((e) => e.key)).not.toContain(
+      Object.values(KUROKAGE_BOSS_ATLASES)[0].asset,
+    );
+    // Kurokage adds his projectile sheets on top of his seven skills.
+    const lordKeys = bossSkillEntries(ABYSS_WAVE_COUNT).map((e) => e.key);
+    expect(lordKeys).toEqual([
+      ...Object.values(KUROKAGE_BOSS_ATLASES).map((r) => r.asset),
+      ...Object.values(KUROKAGE_PROJECTILE_ATLASES).map((r) => r.asset),
+    ]);
+    // Weightless by design: the bar stays honest to the weighted set.
+    bossSkillEntries(1).forEach((entry) => expect(entry.weight).toBe(0));
   });
 
   it('keeps the six story chapters and six Boss Rush entries free of it', () => {

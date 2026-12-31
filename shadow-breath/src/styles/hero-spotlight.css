@@ -57,14 +57,21 @@
   background-position: center 35%;
   filter: saturate(0.78) brightness(0.48);
   opacity: 0;
+  /* Inactive layers (every hunter, always mounted for the crossfade) stay
+     out of the compositor entirely: previously all eight full-screen
+     filtered layers ran the breathe animation forever, even at opacity 0,
+     which shimmered on mobile GPUs. Visibility flips after the fade-out. */
+  visibility: hidden;
   transform: scale(1.06);
-  transition: opacity 0.6s ease;
-  animation: spotlightBreathe 16s ease-in-out infinite alternate;
-  will-change: opacity, transform;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
 }
 
 .spotlight-backdrop.active {
   opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease;
+  animation: spotlightBreathe 16s ease-in-out infinite alternate;
+  will-change: opacity, transform;
 }
 
 /* A boss arena, not a hunter's backdrop. Same treatment, held a touch darker:

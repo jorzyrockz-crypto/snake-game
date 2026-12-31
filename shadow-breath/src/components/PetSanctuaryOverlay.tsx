@@ -16,6 +16,7 @@ import {
   type PetId,
   type PetSaveState,
 } from '../game/pets';
+import { frameGate, previewCapMs } from '../game/frameGate';
 import type { CharacterId } from '../game/types';
 import '../styles/editorial-pets.css';
 
@@ -55,26 +56,39 @@ function PetCanvasPreview({
     if (!canvas || !ctx) return undefined;
     let cancelled = false;
     let raf = 0;
+    let dueAt = 0;
+    let lastDrawnFrame = '';
+    const capMs = previewCapMs();
     const startAt = performance.now();
 
     const draw = (now: number) => {
       if (cancelled) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const img = assets.get(cfg.atlas.asset);
-      if (img) {
-        const w = 'naturalWidth' in img && img.naturalWidth > 0 ? img.naturalWidth : img.width;
-        const h = 'naturalHeight' in img && img.naturalHeight > 0 ? img.naturalHeight : img.height;
-        const cellW = w / cfg.atlas.grid.cols;
-        const cellH = h / cfg.atlas.grid.rows;
+      const gate = frameGate(dueAt, now, capMs);
+      dueAt = gate.dueAt;
+      if (gate.draw) {
+        const img = assets.get(cfg.atlas.asset);
         const fps = animState === 'idle' ? (cfg.anim?.idleFps ?? 4) : 8;
         const frame = Math.floor(((now - startAt) / 1000) * fps) % cfg.atlas.grid.cols;
         const row = cfg.atlas.rows[animState];
-        const size = canvas.width * 0.86;
-        const dx = (canvas.width - size) / 2;
-        const dy = (canvas.height - size) / 2;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, frame * cellW, row * cellH, cellW, cellH, dx, dy, size, size);
+        const frameKey = img ? `${row}:${frame}` : 'none';
+        // The sheet only advances 4–8 times per second; repainting the same
+        // cell at 90–120Hz was pure fill-rate churn behind the overlay.
+        if (frameKey !== lastDrawnFrame) {
+          lastDrawnFrame = frameKey;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (img) {
+            const w = 'naturalWidth' in img && img.naturalWidth > 0 ? img.naturalWidth : img.width;
+            const h = 'naturalHeight' in img && img.naturalHeight > 0 ? img.naturalHeight : img.height;
+            const cellW = w / cfg.atlas.grid.cols;
+            const cellH = h / cfg.atlas.grid.rows;
+            const size = canvas.width * 0.86;
+            const dx = (canvas.width - size) / 2;
+            const dy = (canvas.height - size) / 2;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, frame * cellW, row * cellH, cellW, cellH, dx, dy, size, size);
+          }
+        }
       }
       raf = requestAnimationFrame(draw);
     };

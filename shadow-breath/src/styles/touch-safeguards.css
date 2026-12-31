@@ -218,6 +218,108 @@ select,
   }
 }
 
+/* ── Flicker budget (primary-pointer-coarse devices) ───────────────────────
+   Mobile flicker audit: the remaining always-on infinite animations and
+   per-frame CSS filters. Animated box-shadows (CTA/ult pulses) repaint a
+   blurred shadow every frame; drop-shadow filters on the animated dossier
+   figure force a filtered re-raster of the sprite at 30fps; and the
+   full-screen menu backdrop "breathe" resamples a filtered photograph
+   continuously. On phones/tablets these read as shimmer or outright
+   flashing, so they freeze/static-state here. The ready signals survive:
+   the ult medallion keeps its bright static border/glow, the CTA keeps its
+   gradient, and the figure keeps the pedestal/aura artwork (the canvas
+   itself already paints a contact shadow). Fine-pointer desktops keep the
+   full motion. */
+@media (pointer: coarse) {
+  .spotlight-backdrop.active,
+  .spotlight-aura,
+  .spotlight-pedestal::after,
+  .spotlight-pet-companion,
+  .spotlight-slot-updated,
+  .br-figure-aura,
+  .wmap-dark-cloud,
+  .wmap-pin.is-unlocked .wmap-pin-badge,
+  .cta-pulse,
+  .vres-overlay.is-victory .vres-portrait,
+  .vres-overlay.is-victory .vres-cta,
+  .dunlock-orbit-ring,
+  .dunlock-crest-halo,
+  .title-loading-orb,
+  .battle-screen .touch-controls .btn-skill.is-ult.ready,
+  .touch-layout-preview-modal .touch-controls .btn-skill.is-ult.ready {
+    animation: none;
+  }
+
+  .spotlight-canvas,
+  .br-figure-canvas,
+  .sload-boss-hero,
+  .sload-runner-canvas,
+  .spotlight-pet-companion canvas,
+  .spotlight-pet-companion.is-signature canvas,
+  .wmap-dark-cloud,
+  .wmap-pin-shrine-img,
+  .wmap-pin.is-selected .wmap-pin-shrine-img,
+  .dunlock-crest-img {
+    filter: none;
+  }
+
+  /* Stable full-screen sizing. `100dvh` tracks Chrome's collapsing URL bar,
+     so every toolbar animation resized the shell (and the battle canvas
+     backing store) mid-gesture — a visible breathing/flashing frame.
+     `100svh` is the small-viewport height: fixed while the bar shows or
+     hides, and identical to dvh in fullscreen/PWA. The few pixels below
+     the shell when the bar is hidden show the dark body background. */
+  #app.is-spotlight-full,
+  #app.is-battle-full,
+  #app.app-screen-title,
+  #app.app-screen-credits,
+  #menuScreen.spotlight-screen.spotlight-fullscreen,
+  .battle-screen.touch-mode,
+  .battle-screen .canvas-shell:fullscreen,
+  .canvas-shell:fullscreen,
+  .battle-screen .canvas-shell:-webkit-full-screen,
+  .canvas-shell:-webkit-full-screen,
+  .battle-screen .canvas-shell.is-pseudo-fullscreen,
+  .canvas-shell.is-pseudo-fullscreen,
+  #app.is-battle-full .battle-screen .canvas-shell,
+  #app.is-battle-full .battle-screen:not(.touch-mode).has-canvas-hud .canvas-shell:not(.is-pseudo-fullscreen):not(:fullscreen):not(:-webkit-full-screen),
+  .touch-preview-stage,
+  .wmap-shell {
+    height: 100vh;
+    height: 100svh;
+  }
+
+  /* The cinematic screen-change veil strobes at full ink opacity on every
+     navigation. Keep a whisper of it on touch devices: shorter, half
+     strength, no solid ink layer — the incoming screen arrives cleanly
+     instead of flashing black-white-black. */
+  .screen-transition-veil {
+    animation: screen-tx-fade-mobile 0.34s ease-out forwards;
+  }
+
+  .screen-transition-veil::before {
+    animation: none;
+    opacity: 0;
+  }
+
+  .screen-transition-veil::after {
+    opacity: 0.35;
+  }
+
+  /* HUD bars step at snapshot cadence on touch devices; a width transition
+     repaints the bar through every fractional intermediate size behind the
+     live canvas. */
+  .desktop-bar > i,
+  .desktop-wave-fill {
+    transition: none;
+  }
+}
+
+@keyframes screen-tx-fade-mobile {
+  0% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
 /* ── Backdrop-blur budget (mobile/tablet Android) ──────────────────────────
    Audit of every backdrop-filter in the app (~50 rules). A backdrop blur is
    re-sampled by the compositor whenever the content behind it changes:

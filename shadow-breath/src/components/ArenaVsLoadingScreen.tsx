@@ -4,6 +4,7 @@ import { assetUrl, type AssetLibrary } from '../game/assets';
 import { arenaDecodeEntries } from '../game/arenaDecode';
 import { tierForTrophies, type ArenaRivalProfile, type ArenaSaveState } from '../game/arena';
 import { CHARACTERS, backdropForStage } from '../game/config';
+import { frameGate, previewCapMs } from '../game/frameGate';
 import { drawCharacterPreview } from '../game/renderer';
 import type { CharacterId } from '../game/types';
 import '../styles/editorial-arena-vs.css';
@@ -37,12 +38,18 @@ function FighterCanvas({
 
   useEffect(() => {
     let raf = 0;
+    let dueAt = 0;
+    const capMs = previewCapMs();
     const draw = (now: number) => {
-      const canvas = ref.current;
-      const ctx = canvas?.getContext('2d');
-      if (canvas && ctx) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawCharacterPreview(ctx, char, assets, now, 'full', undefined, 'battle', null);
+      const gate = frameGate(dueAt, now, capMs);
+      dueAt = gate.dueAt;
+      if (gate.draw) {
+        const canvas = ref.current;
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          drawCharacterPreview(ctx, char, assets, now, 'full', undefined, 'battle', null);
+        }
       }
       raf = requestAnimationFrame(draw);
     };

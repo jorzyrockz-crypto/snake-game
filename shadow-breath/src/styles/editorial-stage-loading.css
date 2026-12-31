@@ -194,6 +194,8 @@
 
 .sload-editorial .sload-track {
   position: relative;
+  /* Container for the runner's cqw transform below. */
+  container-type: inline-size;
   height: 3px;
   width: 100%;
   border-radius: 999px;
@@ -213,14 +215,17 @@
 
 .sload-runner-wrap {
   position: absolute;
+  left: 0;
   bottom: calc(100% - 10px);
   width: 72px;
   height: 72px;
   margin-left: -36px;
   pointer-events: none;
   z-index: 4;
-  transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: left;
+  /* Progress moves the runner with a compositor transform (translateX in
+     cqw of the track), never the `left` layout property. */
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .sload-runner-canvas {
