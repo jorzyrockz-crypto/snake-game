@@ -613,8 +613,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       );
     }
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.34 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.11 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.32 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.1 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -1793,8 +1793,10 @@ function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy')
   const char = CHARACTERS.jorux;
   const isHeavy = kind === 'heavy';
   const isSnap = !isHeavy && combo >= 3;
-  const mult = isHeavy ? 1.6 : isSnap ? 1.35 : 1.0;
-  // Dragon Ki: +5% dragonfire damage per stack.
+  // Roster-aligned basic curve (cf. generic heroes' damage + combo*4):
+  // 21 / 23 / 27 at level 1 before Dragon Ki, heavy 32 — basics carry their
+  // share instead of leaving the fight to skills.
+  const mult = isHeavy ? 1.75 : isSnap ? 1.5 : combo === 2 ? 1.25 : 1.15;
   const dmg = Math.round((char.damage * mult + (player.level - 1) * (isHeavy ? 2.6 : 1.8)) * joruxDmgMult(state));
   const reach = char.range + (isHeavy ? 42 : isSnap ? 28 : 14);
   const knock = isHeavy ? 140 : isSnap ? 52 : 18;

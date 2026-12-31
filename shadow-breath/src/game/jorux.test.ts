@@ -44,10 +44,10 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(j.color).toBe('#dc2626');
     expect(j.secondary).toBe('#38bdf8');
     expect(HERO_SKILL_IDS.jorux).toEqual(['sigilSpread', 'rubyLance', 'crimsonSwap']);
-    expect(JORUX_SKILLS.sigilSpread.cooldown).toBe(6.0);
-    expect(JORUX_SKILLS.rubyLance.cooldown).toBe(6.5);
-    expect(JORUX_SKILLS.crimsonSwap.cooldown).toBe(8.0);
-    expect(SCARLET_STARFALL.damage).toBe(110);
+    expect(JORUX_SKILLS.sigilSpread.cooldown).toBe(6.5);
+    expect(JORUX_SKILLS.rubyLance.cooldown).toBe(7.0);
+    expect(JORUX_SKILLS.crimsonSwap.cooldown).toBe(8.5);
+    expect(SCARLET_STARFALL.damage).toBe(88);
   });
 
   it('Azure Dragon Sphere fires a piercing orb that detonates in a starburst', () => {
@@ -234,9 +234,9 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(state.effects.filter((e) => e.kind === 'joruxStarfallMeteor').length).toBe(0);
 
     // Dive touchdown (~0.76s) + finisher slam (~0.8s): the far dummy has
-    // already eaten the 70-damage surge before the old 1.6s mark.
+    // already eaten the 56-damage surge before the old 1.6s mark.
     step(state, 0.3);
-    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 70);
+    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 56);
     step(state, 1.5);
     expect(state.joruxStarfall).toBeNull();
   });
