@@ -2223,6 +2223,19 @@ export const KUROKAGE_BLINK_GHOST_LIFE = 0.45;
 export const KUROKAGE_STORY_HP = 3200;
 
 /**
+ * Kurokage's pool in the Story campaign finale only.
+ *
+ * The 3200 wall above is the endless/Abyss anchor (Survival loops scale it
+ * further). In Story he arrives after six stages of linear HP growth with a
+ * flat hero damage curve, and Phase 3's Decree already zeroes your damage
+ * for stretches — at 3200 the finale slogged past the length of the walk up
+ * to it and heroes (especially low-damage melee) felt helpless. 2200 is
+ * still ~2.4x the Stage-6 Arachnid anchor (900): clearly the last fight,
+ * without the damage-sponge tail. Difficulty multipliers apply on top.
+ */
+export const KUROKAGE_CAMPAIGN_HP = 2200;
+
+/**
  * Kurokage's pool when Boss Rush fight VII reaches the throne.
  *
  * The rush is a chain of short fights (the six lords sit on 180–333 HP on its own

@@ -79,6 +79,7 @@ import {
   KUROKAGE_PHASE_THREE_DAMAGE_TAKEN,
   KUROKAGE_PHASE_THREE_SPEED_MUL,
   KUROKAGE_STALK_SPEED,
+  KUROKAGE_CAMPAIGN_HP,
   KUROKAGE_RUSH_HP,
   KUROKAGE_STORY_HP,
   KUROKAGE_SUMMON_WAVES,
@@ -7942,7 +7943,13 @@ export function spawnEnemy(
     // by the fight index, not at story HP (which would drop a 3,200 HP wall at the
     // end of a ~1.5k HP gauntlet). His seals are HP-gated, though, so the curve's
     // ~364 would end Phase 1 before it lands — the rush gives him his own pool.
-    const hp = Math.round((state.mode === 'bossRush' ? KUROKAGE_RUSH_HP : KUROKAGE_STORY_HP) * survivalBossScale);
+    const hp = Math.round((
+      state.mode === 'bossRush'
+        ? KUROKAGE_RUSH_HP
+        : state.mode === 'story'
+          ? KUROKAGE_CAMPAIGN_HP
+          : KUROKAGE_STORY_HP
+    ) * survivalBossScale);
     enemy.hp = hp;
     enemy.maxHp = hp;
   }

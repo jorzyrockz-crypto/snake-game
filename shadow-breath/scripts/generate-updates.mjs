@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(__dirname, '../src/game/generatedUpdates.ts');
 
-const NOISE_PATTERN = /^(merge |wip\b|fixup!|squash!|rebuild dist|chore:?\s*(dist|build|bump|sync))/i;
+const NOISE_PATTERN = /^(merge |wip\b|fixup!|squash!|rebuild dist|chore:?\s*(dist|build|bump|sync)|.*\bthrowaway\b.*)/i;
 
 function classifyTag(text) {
   const lower = text.toLowerCase();
@@ -73,7 +73,9 @@ function groupIntoReleases(commits) {
 
   const dates = [...byDate.keys()].sort((a, b) => (a < b ? 1 : -1)).slice(0, 5);
   return dates.map((isoDate, idx) => {
-    const items = byDate.get(isoDate).slice(0, 4);
+    // 16 highlights/day: busy release days (kit rework + art + fixes) used
+    // to crowd the substantive commits out of the panel behind housekeeping.
+    const items = byDate.get(isoDate).slice(0, 16);
     const combined = items.map((i) => i.text).join(' ');
     return {
       version: items[0]?.hash ? `#${items[0].hash}` : `r${dates.length - idx}`,
