@@ -9,6 +9,7 @@ import {
   equipSalvageValue,
   equipUpgradeCost,
   rollStageDrop,
+  rollKillGearDrop,
   sanitizeEquipSave,
 } from './equipment';
 import { createGameState } from './simulation';
@@ -60,6 +61,26 @@ describe('Equipment system', () => {
     const hellBossDrop = rollStageDrop(6, 'hell', true, 0.9, 0.99);
     expect(easyDrop?.rarity).toBe('common');
     expect(hellBossDrop?.rarity).toBe('sovereign');
+  });
+
+  it('rolls rare mid-run monster drops with a difficulty multiplier', () => {
+    // A failed drop roll yields nothing at every class rate (echo is highest).
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.1, 0.99)).toBeNull();
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.3, 0.005)).toBeNull();
+    // Hell multiplies the regular rate ×1.6 (0.4% → 0.64%): 0.5% now succeeds.
+    const hellRegular = rollKillGearDrop(1, 'hell', 'regular', 0.1, 0.005);
+    expect(hellRegular?.rarity).toBe('common');
+    // Per-class rates (Easy base): regular .4% / armored 1.2% / tough 2.5% / minion 1% / echo 30%.
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.1, 0.003)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'armored', 0.1, 0.003)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'armored', 0.1, 0.015)).toBeNull();
+    expect(rollKillGearDrop(1, 'easy', 'tough', 0.1, 0.02)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'minion', 0.1, 0.009)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.1, 0.29)?.rarity).toBe('common');
+    // Class rarity perks: echo +0.15 lands a .74 roll in epic; tough +0.05 in rare.
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.74, 0.1)?.rarity).toBe('epic');
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.53, 0.001)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'tough', 0.53, 0.001)?.rarity).toBe('rare');
   });
 
   it('gives every slot seven items and tags the new per-chapter set pieces', () => {

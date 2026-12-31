@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#376ca28",
+    "version": "#aeb9dc9",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Port Skill Tree + unified notifications;…",
+    "title": "Consolidate figure actions into the…",
     "highlights": [
+      "Consolidate figure actions into the right-hand column",
       "Port Skill Tree + unified notifications; float Skills/Stats buttons",
       "Move Armory and Pets to floating hero actions",
       "Use each fighter's dossier backdrop on their VS screen side",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Right-align wrapped Salvage commons button in Armory filter row",
       "Make Armory affinity highlights per-hero",
       "Redesign Armory with compare deltas, sorting, owner and source labels",
-      "Add Phantom Fang and Foxfire Core icons",
-      "Add per-chapter gear sets and wire all equipment passives"
+      "Add Phantom Fang and Foxfire Core icons"
     ]
   },
   {

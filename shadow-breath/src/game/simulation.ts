@@ -130,7 +130,13 @@ import {
   survivalArenaNameFor,
 } from './config';
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetId } from './pets';
-import type { EquipStatBonuses } from './equipment';
+import {
+  EQUIP_RARITY_META,
+  MAX_KILL_GEAR_DROPS_PER_RUN,
+  rollKillGearDrop,
+  type EquipStatBonuses,
+  type KillGearClass,
+} from './equipment';
 import { ARENA_RULES, arenaComboMultiplier, type ArenaRivalProfile, type ArenaRuleset } from './arena';
 import type { SkillTreeBonuses } from './skillTree';
 import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor, type DifficultyId } from './difficulty';
@@ -517,6 +523,7 @@ export function resultForState(state: GameState): RunResult {
     victory: state.victory,
     mode: state.mode,
     stats: { ...state.stats },
+    gearDrops: state.gearDrops ? [...state.gearDrops] : undefined,
   };
 }
 
@@ -1078,6 +1085,35 @@ function pushMinionVfx(
   });
 }
 
+/** Which mid-run gear-drop class a slain monster rolls on (null = no roll).
+ *  Stage bosses are excluded: the guaranteed stage-clear roll covers them. */
+function killGearClass(enemy: EnemyStateData): KillGearClass | null {
+  if (enemy.heroId) return null;
+  if (enemy.calamityEcho) return 'echo';
+  if (enemy.kind === 'boss') return null;
+  if (enemy.kind === 'armored') return 'armored';
+  if (enemy.kind === 'reaper' || enemy.kind === 'inferno') return 'tough';
+  if (enemy.minionId) return 'minion';
+  return 'regular';
+}
+
+/** Roll a banked gear drop for a slain monster (see equipment.ts rates).
+ *  Collected loot is kept even if the run is lost; Training Dojo and the
+ *  Arena duel are progression-free sandboxes and never roll. */
+function rollMonsterGearDrop(state: GameState, enemy: EnemyStateData): void {
+  if (state.mode === 'training' || state.mode === 'arena') return;
+  const cls = killGearClass(enemy);
+  if (!cls) return;
+  state.gearDrops ??= [];
+  if (state.gearDrops.length >= MAX_KILL_GEAR_DROPS_PER_RUN) return;
+  const drop = rollKillGearDrop(stageForState(state), state.difficulty ?? 'normal', cls);
+  if (!drop) return;
+  state.gearDrops.push(drop);
+  const color = EQUIP_RARITY_META[drop.rarity].color;
+  burst(state, enemy.x, groundY(enemy.lane) - 70, color, cls === 'echo' ? 22 : 14, 170);
+  floatText(state, enemy.x, groundY(enemy.lane) - 115, `GEAR: ${drop.name}`, color);
+}
+
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
@@ -1088,6 +1124,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     burst(state, enemy.x, groundY(enemy.lane) - 50, color, 28, 220);
     state.shake = Math.max(state.shake, 8);
     floatText(state, enemy.x, groundY(enemy.lane) - 90, 'ECHO SEALRED', color);
+    rollMonsterGearDrop(state, enemy);
     return;
   }
   // Dojo / Arena duel decided: dropping the summoned hero wins the bout (KO beat).
@@ -1177,6 +1214,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   }
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+  rollMonsterGearDrop(state, enemy);
 }
 
 /**

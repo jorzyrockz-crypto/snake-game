@@ -97,7 +97,7 @@ interface BattleScreenProps {
   petOverride?: { id: PetId | null; rank: number };
   equipBonuses?: EquipStatBonuses;
   equipSpecials?: string[];
-  droppedItem?: EquipTemplate | null;
+  droppedItems?: EquipTemplate[];
   arenaRival?: ArenaRivalProfile | null;
   arenaRuleset?: ArenaRuleset;
   arenaSave?: ArenaSaveState;
@@ -176,7 +176,7 @@ export function BattleScreen({
   petOverride,
   equipBonuses,
   equipSpecials,
-  droppedItem = null,
+  droppedItems = [],
   arenaRival = null,
   arenaRuleset,
   arenaSave,
@@ -1297,7 +1297,7 @@ export function BattleScreen({
             levelMission={levelMission}
             onClaimMission={onClaimMission}
             unspentStatPoints={unspentStatPoints}
-            droppedItem={droppedItem}
+            droppedItems={droppedItems}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
@@ -1325,7 +1325,7 @@ export function BattleScreen({
             levelMission={levelMission}
             onClaimMission={onClaimMission}
             unspentStatPoints={unspentStatPoints}
-            droppedItem={droppedItem}
+            droppedItems={droppedItems}
           />
         )}
         {unlockOverlayVisible

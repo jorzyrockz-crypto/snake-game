@@ -971,6 +971,9 @@ export interface GameState {
   skillTreeBonuses?: import('./skillTree').SkillTreeBonuses;
   /** Additive stat bonuses computed from the hero's equipped Armory gear. */
   equipBonuses?: import('./equipment').EquipStatBonuses;
+  /** Gear banked from mid-run monster drops this run (kept even on defeat;
+   *  merged into the Armory inventory when the run ends). */
+  gearDrops?: import('./equipment').EquipTemplate[];
 }
 
 export interface DecoyState {
@@ -1073,6 +1076,8 @@ export interface RunResult {
   mode: GameMode;
   /** Per-stage combat statistics for the results report. */
   stats: RunStats;
+  /** Gear collected from monster drops during the run (banked on run end). */
+  gearDrops?: import('./equipment').EquipTemplate[];
 }
 
 import type { AudioSettings } from './audioSettings';

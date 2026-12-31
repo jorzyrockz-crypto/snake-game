@@ -57,6 +57,22 @@ Keep new items within these bands so the slow-grind combat curve stays healthy:
   ```
 - Tag chapter-linked items with `chapterDrop: 1..6` so they automatically appear in the **World Map drawer** (`Stage Drops` strip via `stageDropsForChapter(chapter)`).
 
+### Mid-Run Monster Drops (`rollKillGearDrop`)
+
+Individual monsters can also drop gear mid-run, banked automatically on kill (no pickup step) and added to the Armory when the run ends — win or lose. Stage bosses never roll here (the guaranteed stage-clear roll covers them), and the Training Dojo / Arena duel never roll.
+
+| Monster class | Easy base rate | Rarity bonus |
+| --- | --- | --- |
+| Regular demon / swift / winged | 0.4% | — |
+| Armored brute | 1.2% | — |
+| Reaper / Inferno brute | 2.5% | +0.05 score |
+| Boss-clan minion | 1% | +0.05 score |
+| Calamity Echo (mini-boss) | 30% | +0.15 score |
+
+- **Difficulty multiplier:** Normal ×1.25, Hell ×1.6 on the drop chance.
+- **Rarity score:** same formula as the stage-clear roll, with the class bonus replacing the boss bonus.
+- **Cap:** at most `MAX_KILL_GEAR_DROPS_PER_RUN = 5` banked drops per run.
+
 ---
 
 ## 4. Special Passive Status (`EquipSpecialId`)

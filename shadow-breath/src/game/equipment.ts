@@ -241,6 +241,13 @@ export function computeEquipBonuses(heroId: string, equipSave: EquipmentSaveStat
   return total;
 }
 
+function pickRarityTemplate(score: number, rng: number): EquipTemplate {
+  const rarity: EquipRarity = score >= 1.19 ? 'sovereign' : score >= 0.88 ? 'epic' : score >= 0.58 ? 'rare' : 'common';
+  const pool = EQUIP_CATALOG.filter((t) => t.rarity === rarity);
+  const idx = Math.floor((rng * 997) % pool.length);
+  return pool[Math.max(0, Math.min(pool.length - 1, idx))];
+}
+
 export function rollStageDrop(
   chapter: number,
   difficulty: 'easy' | 'normal' | 'hell',
@@ -258,8 +265,39 @@ export function rollStageDrop(
     + (difficulty === 'hell' ? 0.14 : difficulty === 'normal' ? 0.06 : 0)
     + (hasBoss ? 0.1 : 0)
     + Math.min(0.1, Math.max(0, chapter - 1) * 0.02);
-  const rarity: EquipRarity = score >= 1.19 ? 'sovereign' : score >= 0.88 ? 'epic' : score >= 0.58 ? 'rare' : 'common';
-  const pool = EQUIP_CATALOG.filter((t) => t.rarity === rarity);
-  const idx = Math.floor((rng * 997) % pool.length);
-  return pool[Math.max(0, Math.min(pool.length - 1, idx))];
+  return pickRarityTemplate(score, rng);
+}
+
+/** Mid-run monster drop classes (see rollKillGearDrop). Stage bosses are
+ *  deliberately excluded — the stage-clear roll above already covers them. */
+export type KillGearClass = 'regular' | 'armored' | 'tough' | 'minion' | 'echo';
+
+/** Base per-kill gear chance by monster class (Easy). Normal ×1.25, Hell ×1.6. */
+export const KILL_GEAR_DROP_CHANCE: Readonly<Record<KillGearClass, number>> = {
+  regular: 0.004,
+  armored: 0.012,
+  tough: 0.025,
+  minion: 0.01,
+  echo: 0.3,
+};
+
+/** Hard cap on banked monster drops per run (Survival waves included). */
+export const MAX_KILL_GEAR_DROPS_PER_RUN = 5;
+
+export function rollKillGearDrop(
+  chapter: number,
+  difficulty: 'easy' | 'normal' | 'hell',
+  cls: KillGearClass,
+  rng = Math.random(),
+  dropRoll = Math.random(),
+): EquipTemplate | null {
+  const diffMult = difficulty === 'hell' ? 1.6 : difficulty === 'normal' ? 1.25 : 1;
+  if (dropRoll >= KILL_GEAR_DROP_CHANCE[cls] * diffMult) return null;
+  const classBonus = cls === 'echo' ? 0.15 : cls === 'tough' || cls === 'minion' ? 0.05 : 0;
+  const score =
+    rng
+    + (difficulty === 'hell' ? 0.14 : difficulty === 'normal' ? 0.06 : 0)
+    + classBonus
+    + Math.min(0.1, Math.max(0, chapter - 1) * 0.02);
+  return pickRarityTemplate(score, rng);
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SIZE,
@@ -44,6 +44,7 @@ import {
   createGameState,
   damageEnemy,
   hurtPlayer,
+  killEnemy,
   basicHit,
   applyChill,
   chillStacksOf,
@@ -62,6 +63,7 @@ import {
   startSamuraiBossAttack,
   updateGame,
 } from './simulation';
+import { EQUIP_CATALOG } from './equipment';
 import type { EnemyStateData, GameState, InputState } from './types';
 
 const idleInput: InputState = { left: false, right: false, up: false, down: false };
@@ -2052,5 +2054,52 @@ describe('particle budget', () => {
     }
     step(state, 1 / 60);
     expect(state.particles.length).toBeLessThanOrEqual(280);
+  });
+});
+
+describe('monster gear drops', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('banks drops on lucky kills and caps at five per run', () => {
+    vi.spyOn(Math, 'random').mockImplementation(() => 0);
+    const state = setup();
+    for (let i = 0; i < 8; i += 1) {
+      killEnemy(state, addEnemy(state));
+    }
+    expect(state.gearDrops).toHaveLength(5);
+    expect(EQUIP_CATALOG.some((t) => t.id === state.gearDrops?.[0].id)).toBe(true);
+  });
+
+  it('banks nothing on unlucky kills', () => {
+    vi.spyOn(Math, 'random').mockImplementation(() => 0.99);
+    const state = setup();
+    killEnemy(state, addEnemy(state));
+    expect(state.gearDrops ?? []).toHaveLength(0);
+  });
+
+  it('never drops from stage bosses or in the Training Dojo', () => {
+    vi.spyOn(Math, 'random').mockImplementation(() => 0);
+    const bossState = setup();
+    const boss = addEnemy(bossState);
+    boss.kind = 'boss';
+    killEnemy(bossState, boss);
+    expect(bossState.gearDrops ?? []).toHaveLength(0);
+
+    const dojo = createGameState('yuki', 'training');
+    dojo.spawnIn = 999;
+    dojo.enemies = [];
+    killEnemy(dojo, addEnemy(dojo));
+    expect(dojo.gearDrops ?? []).toHaveLength(0);
+  });
+
+  it('banks Calamity Echo drops through the early-return kill path', () => {
+    vi.spyOn(Math, 'random').mockImplementation(() => 0);
+    const state = setup();
+    const echo = addEnemy(state);
+    echo.calamityEcho = true;
+    killEnemy(state, echo);
+    expect(state.gearDrops).toHaveLength(1);
   });
 });
