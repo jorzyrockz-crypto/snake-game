@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c431166",
+    "version": "#376ca28",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Move Armory and Pets to floating hero actions",
+    "title": "Port Skill Tree + unified notifications;…",
     "highlights": [
+      "Port Skill Tree + unified notifications; float Skills/Stats buttons",
       "Move Armory and Pets to floating hero actions",
       "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Make Armory affinity highlights per-hero",
       "Redesign Armory with compare deltas, sorting, owner and source labels",
       "Add Phantom Fang and Foxfire Core icons",
-      "Add per-chapter gear sets and wire all equipment passives",
-      "Add agent skill triggers for research and redesign"
+      "Add per-chapter gear sets and wire all equipment passives"
     ]
   },
   {

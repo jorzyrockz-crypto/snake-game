@@ -485,10 +485,9 @@
   display: block;
 }
 
-/* Floating figure actions: Hero Updates, Armory and Pet Sanctuary share the
-   circular icon treatment beside the hunter's head, keeping utility text
-   buttons out of the top bar. Skills / Stats Upgrade sit under the LV chip
-   on the opposite side (see .is-left below). */
+/* Floating figure actions: one right-hand column beside the hunter's head —
+   Hero Updates, Skills, Stats Upgrade, Armory, Pet Sanctuary — keeping
+   utility text buttons out of the top bar and the LV-chip side clear. */
 .spotlight-figure-actions {
   position: absolute;
   top: 9%;
@@ -497,14 +496,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-/* Skills / Stats Upgrade mirror the LV chip on the left so the right-hand
-   updates/armory/pets column stays short enough for landscape phones. */
-.spotlight-figure-actions.is-left {
-  left: 10%;
-  right: auto;
-  top: calc(9% + 44px);
 }
 
 /* Hero level chip: mirrors the updates button in the opposite corner of the
@@ -1442,13 +1433,18 @@
     margin-top: 5px;
     font-size: 10.5px;
   }
+  /* Five stacked figure actions need a tighter column on short landscape
+     phones so the run from Updates to Pets stays beside the hero. */
   .spotlight-figure-actions {
-    top: 7%;
-    right: 7%;
+    top: 6%;
+    right: 6%;
+    gap: 6px;
   }
-  .spotlight-figure-actions.is-left {
-    left: 7%;
-    top: calc(7% + 34px);
+  .spotlight-figure-actions .spotlight-update-icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
   }
   .spotlight-level-chip {
     top: 7%;
@@ -2179,6 +2175,17 @@
 
 /* Very short landscape phones (e.g. 740x360 CSS): shrink the dock too */
 @media (max-height: 440px) and (orientation: landscape) {
+  .spotlight-figure-actions {
+    top: 5%;
+    right: 5%;
+    gap: 5px;
+  }
+  .spotlight-figure-actions .spotlight-update-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
   .spotlight-dock {
     padding: 4px 14px 8px;
   }

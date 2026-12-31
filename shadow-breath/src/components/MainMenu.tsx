@@ -1165,8 +1165,25 @@ export function MainMenu({
             >
               LV {save.heroLevels?.[selectedChar.id] ?? 1}
             </span>
-            {(onOpenSkillTree || onOpenStats) && (
-              <div className="spotlight-figure-actions is-left">
+            {(Object.keys(HERO_UPDATES).length > 0 || onOpenArmory || onOpenPets || onOpenSkillTree || onOpenStats) && (
+              <div className="spotlight-figure-actions">
+                {Object.keys(HERO_UPDATES).length > 0 && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    data-sfx="toggle"
+                    aria-expanded={showHeroUpdates}
+                    aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
+                    title="Hero updates"
+                    onClick={() => {
+                      if (!showHeroUpdates) setUpdateCardIndex(0);
+                      setShowHeroUpdates((v) => !v);
+                    }}
+                  >
+                    <span aria-hidden="true">✦</span>
+                    {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+                  </button>
+                )}
                 {onOpenSkillTree && (
                   <button
                     type="button"
@@ -1209,27 +1226,6 @@ export function MainMenu({
                       <circle cx="16" cy="17" r="2" />
                     </svg>
                     <NotificationBadge state={notifications?.stats ?? (unspentStatPts > 0 ? { kind: 'count', count: unspentStatPts, ariaSuffix: '' } : undefined)} />
-                  </button>
-                )}
-              </div>
-            )}
-            {(Object.keys(HERO_UPDATES).length > 0 || onOpenArmory || onOpenPets) && (
-              <div className="spotlight-figure-actions">
-                {Object.keys(HERO_UPDATES).length > 0 && (
-                  <button
-                    type="button"
-                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
-                    data-sfx="toggle"
-                    aria-expanded={showHeroUpdates}
-                    aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
-                    title="Hero updates"
-                    onClick={() => {
-                      if (!showHeroUpdates) setUpdateCardIndex(0);
-                      setShowHeroUpdates((v) => !v);
-                    }}
-                  >
-                    <span aria-hidden="true">✦</span>
-                    {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
                   </button>
                 )}
                 {onOpenArmory && (

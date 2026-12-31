@@ -93,11 +93,12 @@ describe('whose figure the menu shows', () => {
     expect(count(html, 'aria-label="Pet Sanctuary"')).toBe(1);
   });
 
-  it('floats Skills and Stats Upgrade beside the level chip, with notification badges', () => {
+  it('floats Skills and Stats Upgrade in the single right-hand column, with notification badges', () => {
     const html = menu('story');
 
-    // Skills / Stats live in the left-hand floating cluster under the LV chip.
-    expect(html).toContain('class="spotlight-figure-actions is-left"');
+    // One right-hand figure-action column only — the LV-chip side stays clear.
+    expect(count(html, 'class="spotlight-figure-actions"')).toBe(1);
+    expect(html).not.toContain('spotlight-figure-actions is-left');
     expect(count(html, 'aria-label="Skills')).toBe(1);
     expect(count(html, 'aria-label="Stats upgrade')).toBe(1);
 
