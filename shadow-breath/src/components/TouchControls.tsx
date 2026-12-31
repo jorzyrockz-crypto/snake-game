@@ -46,13 +46,16 @@ interface TouchControlsProps {
 
 type ControlAction = DirectionAction | GameAction;
 
-/** Combat-cluster arc slots keyed by button slot (Dash now lives in the
- *  Utility cluster, so slots must not shift by array index). */
+/** Combat-cluster slots keyed by button slot (Dash now lives in the
+ *  Utility cluster, so slots must not shift by array index). The skills
+ *  chain diagonally up from ATTACK — skill1 bottom-left, then skill2,
+ *  skill3, and the ultimate top-right — matching the default layout
+ *  players arranged by hand in the touch editor. */
 const RADIAL_SLOTS: Partial<Record<TouchButtonSlotId, { angle: number; radius: number }>> = {
-  skill1: { angle: 212, radius: 112 },
-  skill2: { angle: 244, radius: 112 },
-  skill3: { angle: 274, radius: 116 },
-  ultimate: { angle: 242, radius: 174 },
+  skill1: { angle: 172, radius: 94 },
+  skill2: { angle: 209, radius: 87 },
+  skill3: { angle: 248, radius: 99 },
+  ultimate: { angle: 282, radius: 106 },
 };
 
 /** Tiny guarded haptic tick (Android Chrome); no-op where unsupported (e.g. iOS). */
@@ -516,7 +519,7 @@ export function TouchControls({
   };
 
   const radialStyle = (slotId: TouchButtonSlotId): CSSProperties => {
-    const pos = RADIAL_SLOTS[slotId] ?? RADIAL_SLOTS.ultimate ?? { angle: 242, radius: 174 };
+    const pos = RADIAL_SLOTS[slotId] ?? RADIAL_SLOTS.ultimate ?? { angle: 282, radius: 106 };
     const angle = (pos.angle * Math.PI) / 180;
     return {
       '--x': `${Math.cos(angle) * pos.radius}px`,

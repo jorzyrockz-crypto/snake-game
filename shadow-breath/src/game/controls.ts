@@ -151,13 +151,14 @@ export interface TouchClusterBounds {
 
 /**
  * Content extents (CSS px at scale 1) of each cluster around its centre.
- * Move is the 140px pad; combat is the radial skill arc (extents measured
- * from radialLayout + medallion radii, hence asymmetric); utility is the
- * two-button row. Used to keep whole clusters inside the touch frame.
+ * Move is the 140px pad; combat is the diagonal skill chain (extents
+ * measured from the radial slots + medallion radii, hence asymmetric);
+ * utility is the two-button row. Used to keep whole clusters inside the
+ * touch frame.
  */
 export const TOUCH_CLUSTER_BOUNDS: Record<TouchClusterId, TouchClusterBounds> = {
   move: { minX: -70, maxX: 70, minY: -70, maxY: 70 },
-  combat: { minX: -160, maxX: 48, minY: -190, maxY: 48 },
+  combat: { minX: -130, maxX: 60, minY: -140, maxY: 48 },
   utility: { minX: -72, maxX: 72, minY: -28, maxY: 28 },
 };
 
