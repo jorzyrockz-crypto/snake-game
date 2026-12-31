@@ -919,7 +919,7 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.scale(1, STORM_SPLASH_SQUASH);
   ctx.globalAlpha = fade * 0.9;
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   ctx.drawImage(
     image,
     (frame % atlas.columns) * cellOf(image, atlas.columns),
@@ -1179,7 +1179,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.scale(effect.facing, 1);
     ctx.globalAlpha = fade * opacity;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
     // Stormbell Spin draws its own lane-bound storm in drawPlayer. The authored
     // 280px disc reads as a floor-wide circle covering all three lanes while the
     // skill only reaches 165px, so the art promised hits the rule didn't give.
@@ -1289,10 +1289,10 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   if (placement.additive) ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
-  // 'high' bilinear smoothing is noticeably more expensive on large atlas
-  // draws (Stage 2's thousandArmCataclysm blits 940px). On mobile (glow
-  // off), drop to 'low' — the visual difference is imperceptible at speed.
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  // Bicubic 'high' smoothing is noticeably more expensive on large atlas
+  // draws (Stage 2's thousandArmCataclysm blits 940px), so battle draws use
+  // 'medium' (and 'low' on glow-off/mobile) — imperceptible at speed.
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   const destHeight = size * (placement.heightScale ?? 1);
   ctx.drawImage(
     image,
@@ -2425,7 +2425,7 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.shadowColor = decoy.empowered ? '#e9d5ff' : '#a855f7';
       ctx.shadowBlur = decoy.empowered ? 26 : 18;
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
       ctx.drawImage(
         image,
         frame * cellOf(image, atlas.columns),
@@ -5615,7 +5615,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.globalAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
     ctx.filter = richEffectsEnabled ? (enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none') : 'none';
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
     // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
     // bottom 0.93-0.95 of the cell vs 0.963-0.975 for bosses 1-4), so the
     // generic -size seat leaves her hovering ~17px above the lane line.
@@ -6134,7 +6134,7 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   // affordable; correctness wins over the glow-off fallback here.
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   // Glow-off: draw only the 12 most recent bursts and shrink them — 24
   // simultaneous screen-blended mattes during a wave-clear pile-up was a
   // real Stage-6 fill cost. Attack/defeat readability is unaffected.
@@ -7184,10 +7184,14 @@ function drawOffscreenEnemyIndicators(
 }
 
 /** Rich per-shape effects budget, mirrored from GraphicsSettings.glowEnabled
- *  by drawGame. canvas2d shadow blur gets its own kill-switch patch in
- *  drawGame, but ctx.filter (enemy hit-flash/freeze tint below) has no such
+ *  by drawGame. canvas2d shadow blur gets its own always-on kill-switch patch
+ *  in drawGame, but ctx.filter (enemy hit-flash/freeze tint below) has no such
  *  patch — several mobile browsers rasterize filtered draws on the CPU, so
- *  the filter must be skipped outright when glow is off. */
+ *  the filter must be skipped outright when glow is off. Battle sprite draws
+ *  use 'medium' smoothing under this budget (bicubic 'high' resampling on
+ *  every scaled drawImage is a measurable per-frame cost); 'high' remains
+ *  for the idle hero-select/portrait previews and the explicit Crisp hero
+ *  dial in drawPlayer. */
 let richEffectsEnabled = true;
 /** Mobile FX sheet scale for glow-off devices: 1 = full size (desktop/glow
  *  on), 0.72 on mobile/low presets, 0.55 at the emergency-degrade floor
@@ -7225,19 +7229,25 @@ function screenOp() {
   return richEffectsEnabled ? 'screen' : 'source-over';
 }
 
-/** Shadow-blur is the classic Mali killer (multi-pass software blur inside
- *  the driver). When glow is off, any shadowBlur assignment is neutered to 0
- *  globally for the frame, so call sites can keep writing their design
- *  values. `richEffectsEnabled` — not a per-draw glow flag — is the
- *  established gate, matching additiveOp()/screenOp() above. */
+/** Shadow-blur is the classic frame killer (a multi-pass software Gaussian
+ *  blur inside the driver, paid per glowing shape per frame — the #1 desktop
+ *  lag source in busy waves, not just on phones). On the battle canvas it is
+ *  therefore ALWAYS neutered to 0 (see applyShadowPatch), so call sites can
+ *  keep writing their design values. The glow look itself survives via the
+ *  radial gradients + additive/screen compositing that `richEffectsEnabled`
+ *  still gates (additiveOp()/screenOp(), ctx.filter) — that is the cheap
+ *  90% of the effect. shadowBlurUnit remains for the unpatched preview
+ *  contexts, where it keeps the established glow-off gate. */
 function shadowBlurUnit(px: number): number {
   return richEffectsEnabled ? px : 0;
 }
 
-/** Context whose shadowBlur setter is currently neutered (glow off). Patching an
- *  accessor on / off a native canvas context every single frame is a slow-path
- *  property redefinition, so it is applied once and only reverted when the
- *  player's settings turn glow back on. */
+/** Context whose shadowBlur setter is currently neutered by the battle
+ *  budget. Patching an accessor on a native canvas context every single
+ *  frame is a slow-path property redefinition, so it is applied once per
+ *  context and left in place (toggling shadow blur back on mid-session is
+ *  exactly the hitch this avoids). Preview/portrait canvases never go
+ *  through drawGame, so their contexts are never patched. */
 let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 
 /** Scratch buffer + comparator for the per-frame lane sort. `enemies.slice()`
@@ -7248,28 +7258,19 @@ let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 const laneDrawOrder: EnemyStateData[] = [];
 const byLane = (a: EnemyStateData, b: EnemyStateData): number => a.lane - b.lane;
 
-function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): void {
-  if (disableGlow) {
-    if (shadowPatchedCtx === ctx) return;
-    try {
-      ctx.shadowBlur = shadowBlurUnit(0);
-      Object.defineProperty(ctx, 'shadowBlur', {
-        configurable: true,
-        get: () => 0,
-        set: () => {},
-      });
-      shadowPatchedCtx = ctx;
-    } catch {
-      shadowPatchedCtx = null;
-    }
-    return;
-  }
-  if (shadowPatchedCtx === ctx) {
-    try {
-      delete (ctx as unknown as { shadowBlur?: number }).shadowBlur;
-    } catch {
-      // Leave the neutered accessor in place rather than risk a broken context.
-    }
+function applyShadowPatch(ctx: CanvasRenderingContext2D): void {
+  if (shadowPatchedCtx === ctx) return;
+  try {
+    ctx.shadowBlur = 0;
+    Object.defineProperty(ctx, 'shadowBlur', {
+      configurable: true,
+      get: () => 0,
+      set: () => {},
+    });
+    shadowPatchedCtx = ctx;
+  } catch {
+    // Patching refused (exotic context): direct shadowBlur assignments fall
+    // back to native behaviour rather than risking a broken context.
     shadowPatchedCtx = null;
   }
 }
@@ -7350,11 +7351,11 @@ export function drawGame(
 ): void {
   activeViewWidth = Math.max(GAME_WIDTH, viewWidth);
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
-  const disableGlow = !graphics.glowEnabled;
   richEffectsEnabled = graphics.glowEnabled;
   heroSpriteQuality = graphics.heroSpriteQuality ?? 'crisp';
   mobileFxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
-  applyShadowPatch(ctx, disableGlow);
+  // Shadow-blur budget: applied on every preset/device (see applyShadowPatch).
+  applyShadowPatch(ctx);
 
   try {
     ctx.clearRect(0, 0, activeViewWidth, GAME_HEIGHT);
@@ -7719,7 +7720,7 @@ function drawJoruxSkillEffect(
       ctx.scale(dir, 1);
       ctx.globalAlpha = clamp(alpha, 0, 1);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
       ctx.drawImage(
         ultImg,
         (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch,

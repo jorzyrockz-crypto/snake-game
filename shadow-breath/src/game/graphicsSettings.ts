@@ -107,9 +107,13 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     frameCap: 60,
   },
+  // Ultra keeps the extra render scale but no longer stacks a 2.0 DPR cap on
+  // top of it (2.0 × 1.25 = a 2.5× backing store ≈ 6.25× pixel fill). At
+  // 1.5 × 1.25 the canvas is indistinguishable on collision-sized sprites at
+  // roughly half the fill cost; the runtime pixel budget caps the rest.
   ultra: {
     renderScale: 1.25,
-    dprCap: 2.0,
+    dprCap: 1.5,
     ambientParticles: 'full',
     glowEnabled: true,
     shakeIntensity: 1.0,
@@ -328,17 +332,20 @@ export function migrateGraphicsForDevice(
 export const MAX_DEGRADE_LEVEL = 5;
 
 /** Governor step: degrade one level when the smoothed frame time has stayed
- *  above ~26ms (≈38fps) for 90+ frames. Resolution/ambient levels RECOVER one
- *  step after ~10s of solid 60fps (ema < 17.5ms) so a calm stretch turns sharp
- *  again — but glow (level 1) never re-enables mid-stage: it is the expensive
- *  effect that caused the drop, and toggling it would hitch every recovery.
- *  The runtime resets to level 0 on stage/settings change.
+ *  above ~26ms (≈38fps) for a sustained stretch (180 frames on desktop, 45 on
+ *  mobile). Every level RECOVERS one step after ~10s of solid 60fps
+ *  (ema < 17.5ms) so a calm stretch turns sharp again — including level 1,
+ *  whose glow returns once the loop has proven healthy for the full
+ *  recovery window (600 desktop / 300 mobile frames — long enough that a
+ *  single busy wave can't toggle it). The runtime also resets to level 0 on
+ *  stage/settings change.
  *
  * Mobile/tablet Android (`isMobile=true`) reacts twice as fast (45 frames to
  * degrade, 300 to recover): a phone that is already at 38fps is thermally
  * throttling, and waiting 1.5s per level × 4 levels = 6s of slideshow before
  * reaching the floor is the difference between playable and unplayable.
- * Desktop keeps the historical 90/600 cadence.
+ * Desktop waits 180 frames (~3s) to degrade so a brief skill/GC burst can
+ * never cascade into a permanent mid-stage downgrade.
  *
  * Emergency floor (mobile only): the runtime clamps each frame sample at
  * 50ms before the EMA, so a fully collapsed loop's EMA saturates just under
@@ -363,7 +370,7 @@ export function nextDegradeLevel(
   targetFrameMs = 1000 / 60,
   isMobile = false,
 ): number {
-  const degradeAfter = isMobile ? 45 : 90;
+  const degradeAfter = isMobile ? 45 : 180;
   const recoverAfter = isMobile ? 300 : 600;
   // Emergency floor (see header comment): EMA ≥44ms sustained = loop collapse.
   if (isMobile && emaFrameMs >= 44 && framesSinceAdjust > 12) {
@@ -375,7 +382,7 @@ export function nextDegradeLevel(
   // needed 52ms at a 30fps budget — unreachable when the runtime clamps EMA
   // samples at 50ms, so the weakest phones on the low preset never degraded.
   if (emaFrameMs > targetFrameMs + 9.4 && framesSinceAdjust > degradeAfter) return Math.min(MAX_DEGRADE_LEVEL, level + 1);
-  if (level > 1 && emaFrameMs < targetFrameMs * 1.05 && framesSinceAdjust > recoverAfter) return level - 1;
+  if (level > 0 && emaFrameMs < targetFrameMs * 1.05 && framesSinceAdjust > recoverAfter) return level - 1;
   return level;
 }
 
@@ -409,10 +416,18 @@ export const CRISP_HERO_DPR_CAP = 3;
  * still scales the lifted renderScale (x0.65) but keeps the lifted DPR cap,
  * so Crisp does not vanish in ordinary borderline fights (level 4 engages
  * within a few slow frames on low-tier phones — the "barely benefits during
- * gameplay" device report this threshold answers).
+ * gameplay" device report this threshold answers). The one exception is
+ * desktop (`preserveCrispAtHardFloor`): a desktop that merely had a busy
+ * wave must not lose the hero's sharpness at the hard floor either — the
+ * runtime keeps the lifted caps there and bounds the scale drop instead
+ * (see refreshEffectiveGraphics' desktop scale floor).
  */
-export function withCrispHeroResolution(settings: GraphicsSettings, degradeLevel: number): GraphicsSettings {
-  if (settings.heroSpriteQuality !== 'crisp' || degradeLevel >= 5) return settings;
+export function withCrispHeroResolution(
+  settings: GraphicsSettings,
+  degradeLevel: number,
+  preserveCrispAtHardFloor = false,
+): GraphicsSettings {
+  if (settings.heroSpriteQuality !== 'crisp' || (degradeLevel >= 5 && !preserveCrispAtHardFloor)) return settings;
   if (settings.dprCap >= CRISP_HERO_DPR_CAP && settings.renderScale >= 1) return settings;
   return {
     ...settings,
