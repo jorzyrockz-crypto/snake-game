@@ -297,14 +297,14 @@ interface AssetManifestEntry {
 }
 
 const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
-  yuki: ['yukiProjectiles', 'yukiGlacialNova'],
-  ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno'],
-  zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive'],
-  lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver'],
+  yuki: ['yukiProjectiles', 'yukiGlacialNova', 'frostWispPet'],
+  ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno', 'emberPupPet'],
+  zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive', 'sparkKitPet'],
+  lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver', 'lotusMothPet'],
   theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
   vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
-  hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse'],
-  jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills'],
+  hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse', 'petalCranePet'],
+  jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills', 'rubyOwlPet'],
 };
 
 const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];

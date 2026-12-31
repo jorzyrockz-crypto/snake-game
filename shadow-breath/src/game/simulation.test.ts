@@ -1436,6 +1436,7 @@ describe('run statistics (results screen)', () => {
 
   it('expires the combo chain after the 2.2s window', () => {
     const state = setup('yuki');
+    state.pet = null; // isolate combo timing from Frost Wisp's assists
     addEnemy(state, 5000, 300, 1);
     state.player.x = 260;
     state.player.facing = 1;

@@ -129,7 +129,7 @@ import {
   stageRewardScale,
   survivalArenaNameFor,
 } from './config';
-import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetId } from './pets';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetConfig, type PetId } from './pets';
 import {
   EQUIP_RARITY_META,
   MAX_KILL_GEAR_DROPS_PER_RUN,
@@ -224,9 +224,10 @@ export function createGameState(
   // of whether depth cost is the demons or the attrition.
   const startWave = mode === 'survival' ? Math.min(99, entry) : 1;
   // Bonded-pet passives scaled by Bond Rank (universal equip override supported).
+  const defaultPetId = CHARACTERS[char].petId as PetId | undefined;
   const activePetId: PetId | null = petOverride !== undefined
     ? petOverride.id
-    : (char === 'theo' ? 'pebble' : char === 'vexa' ? 'grimm' : null);
+    : (defaultPetId && PET_CONFIGS[defaultPetId] ? defaultPetId : null);
   const activePetRank = Math.max(1, Math.floor(petOverride?.rank ?? 1));
   const petMult = petStatMultiplierForRank(activePetRank);
   const petCfg = activePetId ? PET_CONFIGS[activePetId] : undefined;
@@ -3358,6 +3359,28 @@ function updateSkills(state: GameState, dt: number): void {
         });
         if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
       }
+    } else if (effect.kind === 'petShot') {
+      // Generic companion projectile: flies like Pebble's stone, then applies
+      // the equipped pet's assist debuff (chill / vulnerability mark / gust).
+      if (effect.time >= effect.delay) {
+        effect.x += effect.facing * PEBBLE_ASSIST_ANIM.speed * dt;
+        const cfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hit) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx > -46 - body && dx < 56 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
+            effect.hit = true;
+            damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
+            if (!enemy.dead && cfg) {
+              applyPetAssistDebuff(state, enemy, cfg);
+              floatText(state, enemy.x, groundY(enemy.lane) - 130, cfg.assist.label ?? cfg.assist.name, cfg.assist.accentColor ?? '#f6d58a');
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, cfg?.assist.accentColor ?? '#f6d58a', 8, 120);
+          }
+        });
+        if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
+      }
     } else if (effect.kind === 'cracklingBarrage' && effect.hostile) {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -4154,21 +4177,30 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
     }
     return true;
   }
-  burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
-  floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
-  // Rows 2-3 of Pebble's sheet: the emerald resonance ring on Theo, then the
-  // jade micro-shield dome that the resonance granted.
-  addSkillEffect(state, 'pebbleResonance', player.x, player.lane, player.facing,
-    PEBBLE_VFX_FRAMES.pebbleResonance.duration, 0, true);
-  addSkillEffect(state, 'pebbleShield', player.x, player.lane, player.facing,
-    PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
-  // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
-  // active Aegis — scheduled right after the activation frames if still forming.
-  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
-  if (effect) {
-    effect.damage = 3;
-    effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+  if (pet.id === 'pebble') {
+    burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
+    floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+    // Rows 2-3 of Pebble's sheet: the emerald resonance ring on Theo, then the
+    // jade micro-shield dome that the resonance granted.
+    addSkillEffect(state, 'pebbleResonance', player.x, player.lane, player.facing,
+      PEBBLE_VFX_FRAMES.pebbleResonance.duration, 0, true);
+    addSkillEffect(state, 'pebbleShield', player.x, player.lane, player.facing,
+      PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
+    // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
+    // active Aegis — scheduled right after the activation frames if still forming.
+    const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
+    if (effect) {
+      effect.damage = 3;
+      effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+    }
+    return true;
   }
+  // Every other companion: shield + energy already applied above; dress the
+  // moment in the pet's own accent (the sheet's sync row plays the pose).
+  const petCfg = PET_CONFIGS[pet.id as PetId];
+  const accent = petCfg.assist.accentColor ?? '#f6d58a';
+  burst(state, player.x, groundY(player.lane) - 60, accent, 18, 170);
+  floatText(state, player.x, groundY(player.lane) - 165, `${petCfg.sync.name}!`, accent);
   return true;
 }
 
@@ -9574,6 +9606,40 @@ export function restartStage(state: GameState): void {
 
 
 // ----- Theo's companion: Pebble the Earth-Sprite Guardian -----
+function applyPetAssistDebuff(state: GameState, enemy: EnemyStateData, cfg: PetConfig): void {
+  const { debuffTag, debuffDurationSec } = cfg.assist;
+  switch (debuffTag) {
+    case 'hex':
+      applyHex(state, enemy, debuffDurationSec);
+      enemy.slow = Math.max(enemy.slow, 1.2);
+      break;
+    case 'ignite':
+      applyIgnite(enemy, debuffDurationSec, 1, true);
+      break;
+    case 'shock':
+      enemy.stun = Math.max(enemy.stun ?? 0, 0.35);
+      enemy.slow = Math.max(enemy.slow, 0.8);
+      break;
+    case 'chill':
+      applyChill(state, enemy, 2);
+      enemy.slow = Math.max(enemy.slow, debuffDurationSec);
+      break;
+    case 'earth_mark':
+    case 'vuln':
+      // Stored in the shared mark slot; damageEnemy consumes it at the
+      // equipped pet's debuffBonusDamagePct.
+      enemy.earthMark = debuffDurationSec;
+      if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+      break;
+    case 'gust':
+      enemy.slow = Math.max(enemy.slow, debuffDurationSec);
+      if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+      break;
+    default:
+      break;
+  }
+}
+
 function updatePet(state: GameState, dt: number): void {
   const pet = state.pet;
   if (!pet || state.over || state.stageCleared) return;
@@ -9616,33 +9682,40 @@ function updatePet(state: GameState, dt: number): void {
         // Row 0 of Grimm's sheet: blink puff -> windup arc -> claw rip -> fade,
         // with the claw contact landing on frame 2. Row 1 then anchors the
         // starburst + runic Hex mark over the struck demon.
-        addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, GRIMM_VFX_FRAMES.grimmPounce.duration, 0, true);
-        addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
-          GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
-        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
-        if (!target.dead) {
-          target.slow = Math.max(target.slow, 1.2);
-          applyHex(state, target, cfg.assist.debuffDurationSec);
+        if (pet.id === 'grimm') {
+          addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, GRIMM_VFX_FRAMES.grimmPounce.duration, 0, true);
+          addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
+            GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
         }
+        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
+        if (!target.dead) applyPetAssistDebuff(state, target, cfg);
         pet.x = clamp(target.x - 46, bounds.min + 30, bounds.max - 30);
         pet.lane = target.lane;
         pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
         pet.assistCd = cfg.assist.cooldownSec;
-        burst(state, target.x, groundY(target.lane) - 55, '#c084fc', 8, 140);
-        floatText(state, target.x, groundY(target.lane) - 130, 'Shadow Pounce!', '#e9d5ff');
+        burst(state, target.x, groundY(target.lane) - 55, cfg.assist.accentColor ?? '#c084fc', 8, 140);
+        floatText(state, target.x, groundY(target.lane) - 130, cfg.assist.label ?? 'Shadow Pounce!', cfg.assist.accentColor ?? '#e9d5ff');
       } else {
       const facing = Math.sign(target.x - pet.x) || player.facing;
       const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
       const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
-      // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
-      addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
-        PEBBLE_VFX_FRAMES.pebbleStoneCast.duration, 0, true);
-      addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
-        PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
-        false, [], stoneDamage, 6);
+      if (pet.id === 'pebble') {
+        // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
+        addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
+          PEBBLE_VFX_FRAMES.pebbleStoneCast.duration, 0, true);
+        addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
+          PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+          false, [], stoneDamage, 6);
+      } else {
+        // Generic companion shot (Frost Wisp's rime gust, moth pollen, crane
+        // petals): same travel envelope as Pebble's stone, pet-colored.
+        addSkillEffect(state, 'petShot', pet.x, pet.lane, facing,
+          PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+          false, [], stoneDamage, 6);
+      }
       pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
       pet.assistCd = cfg.assist.cooldownSec;
-      burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
+      burst(state, pet.x, groundY(pet.lane) - 90, cfg.assist.accentColor ?? '#6ee7b7', 6, 90);
       }
     } else {
       pet.assistCd = 0.35; // re-check shortly when prey wanders into range

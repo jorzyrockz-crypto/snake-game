@@ -182,7 +182,7 @@ export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
 export type HanaAtlasEffectKind = HanaSkill | 'thousandPetalEclipse';
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind | HanaAtlasEffectKind;
-export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
+export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'petShot' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
 /**

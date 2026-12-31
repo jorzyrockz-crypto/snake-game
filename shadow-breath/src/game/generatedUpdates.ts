@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4a44cd6",
+    "version": "#c4a4d7a",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add pet companions plan: creative cute…",
+    "title": "Remove scratch pet style-reference crops",
     "highlights": [
+      "Remove scratch pet style-reference crops",
+      "Phase 1: pet portraits and Sanctuary teaser cards",
       "Add pet companions plan: creative cute roster design",
       "Add unlock sounds and floating stat gains to the Skill Tree",
       "Give the Skill Tree real medallion visuals in hero colors",
@@ -22,9 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Make Armory stat floaters legible: below totals, bolder, outlined",
       "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
       "Float stat-change text over Armory loadout totals on equip/unequip",
-      "Add number animations and distinct SFX to Armory actions",
-      "Redesign Armory header hierarchy; hero name in semibold white",
-      "Show hero bust and name in Armory header"
+      "Add number animations and distinct SFX to Armory actions"
     ]
   },
   {
@@ -71,8 +71,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "scale PORTRAIT_BUST_CROPS coords on mobile for roster images",
       "Key the Abyss crest off its black plate",
       "state atlas cell sizing on mobile — death/jump frames showed all 4 at once",
-      "cache Stage 3 hazard gradients and gate expensive hazard rendering on richEffectsEnabled",
-      "Keep Chapter VII inside the panel on short screens"
+      "cache Stage 3 hazard gradients and gate expensive hazard rendering on richEffectsEnabled"
     ]
   }
 ];

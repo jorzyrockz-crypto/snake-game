@@ -70,6 +70,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   yuki: {
     id: 'yuki',
     name: 'Yuki',
+    petId: 'frost-wisp',
     className: 'Frostblade',
     age: 25,
     asset: 'yuki',
@@ -88,6 +89,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   ren: {
     id: 'ren',
     name: 'Ren',
+    petId: 'ember-pup',
     className: 'Flame Striker',
     age: 23,
     asset: 'ren',
@@ -106,6 +108,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   zeko: {
     id: 'zeko',
     name: 'Zeko',
+    petId: 'spark-kit',
     className: 'Thunder-Spark Assassin',
     age: 19,
     asset: 'zeko',
@@ -126,6 +129,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   lumi: {
     id: 'lumi',
     name: 'Lumi',
+    petId: 'lotus-moth',
     className: 'Spirit Weaver',
     age: 140,
     asset: 'lumi',
@@ -191,6 +195,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   hana: {
     id: 'hana',
     name: 'Hana',
+    petId: 'petal-crane',
     className: 'Sakura Arcanist',
     age: 110,
     asset: 'hana',
@@ -211,6 +216,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   jorux: {
     id: 'jorux',
     name: 'Jorux',
+    petId: 'ruby-owl',
     className: 'The Azure Dragon Fist',
     age: 32,
     asset: 'jorux',
