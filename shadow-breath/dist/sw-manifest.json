@@ -1,7 +1,7 @@
 {
-  "version": "d1cdd60c9e16",
-  "totalFiles": 657,
-  "totalBytes": 230781426,
+  "version": "205a4b0f1aef",
+  "totalFiles": 659,
+  "totalBytes": 230823906,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -419,6 +419,7 @@
     "./resources/ui/equip/eclipse-sovereign.webp": "de887c8790da",
     "./resources/ui/equip/eclipse-vestment.webp": "dd4ca42edbf8",
     "./resources/ui/equip/foundry-core.webp": "71876fd56b93",
+    "./resources/ui/equip/foxfire-core.webp": "2b3c21804688",
     "./resources/ui/equip/frost-edge.webp": "a10513d18108",
     "./resources/ui/equip/gale-tanto.webp": "e394c0975e0b",
     "./resources/ui/equip/iron-blade.webp": "32d223061a28",
@@ -427,6 +428,7 @@
     "./resources/ui/equip/mirage-weave.webp": "18dba2ba4f89",
     "./resources/ui/equip/oni-talisman.webp": "72abc2c561f6",
     "./resources/ui/equip/pebble-token.webp": "88cf7b47344a",
+    "./resources/ui/equip/phantom-fang.webp": "0d7435404184",
     "./resources/ui/equip/pilgrim-cape.webp": "b0384fd94ce6",
     "./resources/ui/equip/shrine-cloak.webp": "a5dc2809d2a8",
     "./resources/ui/equip/silk-crown.webp": "d9c88d198cb4",
