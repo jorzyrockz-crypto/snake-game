@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d0817c7",
+    "version": "#2a52ba1",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Redesign Armory header hierarchy; hero name…",
+    "title": "Add number animations and distinct SFX to…",
     "highlights": [
+      "Add number animations and distinct SFX to Armory actions",
       "Redesign Armory header hierarchy; hero name in semibold white",
       "Show hero bust and name in Armory header",
       "Right-align wrapped Salvage commons button in Armory filter row",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add Yuki's missing dossier update entry (Reworked)",
       "Polish mobile UI safe areas, disable heavy mobile blurs, throttle VS previews, compact DESIGN.md",
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
-      "Add docs/STAGES.md as the single stage reference",
-      "Story finale: Kurokage campaign pool 3200 -> 2200 HP"
+      "Add docs/STAGES.md as the single stage reference"
     ]
   },
   {

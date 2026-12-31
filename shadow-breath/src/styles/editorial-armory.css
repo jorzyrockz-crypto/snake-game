@@ -69,10 +69,39 @@
 }
 
 .arm-sub {
+  position: relative;
   margin: 4px 0 0;
   font-size: 0.875rem;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
+}
+
+/* Floating stat-change text over the loadout totals (+5% ATK on equip,
+   -5% ATK on unequip), cascading upward and fading out. */
+.arm-stat-floaters {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.arm-stat-floater {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: arm-float-up 1.15s ease-out both;
+}
+
+.arm-stat-floater.is-gain {
+  color: #6ee7b7;
+}
+
+.arm-stat-floater.is-down {
+  color: #fda4af;
 }
 
 .arm-header-right {
@@ -597,7 +626,11 @@
   .arm-lv-pop,
   .arm-slot-item,
   .arm-sub-stats,
-  .arm-essence-floater {
+  .arm-essence-floater,
+  .arm-stat-floater {
     animation: none;
+  }
+  .arm-stat-floaters {
+    display: none;
   }
 }

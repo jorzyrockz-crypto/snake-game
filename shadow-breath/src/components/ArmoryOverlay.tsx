@@ -57,6 +57,10 @@ const STAT_KEYS: ReadonlyArray<{ key: keyof EquipStatBonuses; label: string }> =
   { key: 'energyPct', label: 'ENG' },
 ];
 
+const ZERO_STATS: EquipStatBonuses = {
+  atkPct: 0, hpPct: 0, speedPct: 0, critChance: 0, energyPct: 0,
+};
+
 type SortMode = 'quality' | 'level' | 'newest' | 'forHero';
 
 /** Per-hero gear affinity: the stats each kit actually wants, mirroring how
@@ -279,6 +283,29 @@ export function ArmoryOverlay({
   const showFloater = (text: string, kind: 'gain' | 'cost') =>
     setFloater({ id: Date.now(), text, kind });
 
+  // Floating stat-change text over the header totals: "+5% ATK" when gear goes
+  // on, "-5% ATK" when it comes off (and on upgrading worn gear).
+  const [statFloaters, setStatFloaters] = useState<Array<{ id: number; text: string; kind: 'gain' | 'down' }>>([]);
+  useEffect(() => {
+    if (statFloaters.length === 0) return undefined;
+    const id = window.setTimeout(() => setStatFloaters([]), 1400);
+    return () => window.clearTimeout(id);
+  }, [statFloaters]);
+  const pushStatFloaters = (from: EquipStatBonuses, to: EquipStatBonuses) => {
+    const next: Array<{ id: number; text: string; kind: 'gain' | 'down' }> = [];
+    STAT_KEYS.forEach(({ key, label }) => {
+      const d = Math.round((to[key] - from[key]) * 100);
+      if (d !== 0) {
+        next.push({
+          id: Date.now() + next.length,
+          text: `${d > 0 ? '+' : ''}${d}% ${label}`,
+          kind: d > 0 ? 'gain' : 'down',
+        });
+      }
+    });
+    if (next.length > 0) setStatFloaters(next);
+  };
+
   return (
     <div className="arm-backdrop" role="dialog" aria-modal="true" aria-label="Armory" onClick={onClose}>
       <div className="arm-panel" onClick={(e) => e.stopPropagation()}>
@@ -296,6 +323,19 @@ export function ArmoryOverlay({
               <span className="arm-hero-name">{hero.name}</span>
               <span className="arm-sub-sep" aria-hidden="true"> · </span>
               <span key={formatStatLine(totals)} className="arm-sub-stats">{formatStatLine(totals)}</span>
+              {statFloaters.length > 0 && (
+                <span className="arm-stat-floaters" aria-hidden="true">
+                  {statFloaters.map((f, i) => (
+                    <span
+                      key={f.id}
+                      className={`arm-stat-floater is-${f.kind}`}
+                      style={{ animationDelay: `${i * 90}ms` }}
+                    >
+                      {f.text}
+                    </span>
+                  ))}
+                </span>
+              )}
             </p>
           </div>
           <div className="arm-header-right">
@@ -534,6 +574,18 @@ export function ArmoryOverlay({
                     onClick={() => {
                       // Equip lands the latch snap; unequip releases softer.
                       audio.click(selectedEquipped ? 'soft' : 'toggle');
+                      if (selectedScaled) {
+                        if (selectedEquipped) {
+                          pushStatFloaters(selectedScaled, ZERO_STATS);
+                        } else {
+                          pushStatFloaters(
+                            equippedItem && equippedTpl
+                              ? scaledItemStats(equippedTpl, equippedItem.level)
+                              : ZERO_STATS,
+                            selectedScaled,
+                          );
+                        }
+                      }
                       onEquip(heroId, selectedTpl.slot, selectedEquipped ? null : selected.uid);
                     }}
                   >
@@ -548,6 +600,12 @@ export function ArmoryOverlay({
                       if (!canUpgrade || upgradeCost === null) return;
                       audio.playLevelUp();
                       showFloater(`-${upgradeCost}`, 'cost');
+                      if (selectedEquipped && selectedScaled) {
+                        pushStatFloaters(
+                          selectedScaled,
+                          scaledItemStats(selectedTpl, selected.level + 1),
+                        );
+                      }
                       onUpgrade(selected.uid);
                     }}
                   >
