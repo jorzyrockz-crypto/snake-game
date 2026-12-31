@@ -433,10 +433,10 @@
   gap: clamp(2px, 0.35vw, 6px);
 }
 
-/* Icon-only Hero Updates button, anchored beside the hero's head in the
-   figure (keeps both the top bar and the dossier clear). Scoped per hero:
-   the gold dot shows only while THIS hero's registry update is still unseen
-   (other heroes keep their roster ribbons). */
+/* Icon-only figure buttons, anchored beside the hero's head in the figure
+   (keeps both the top bar and the dossier clear). The Hero Updates button is
+   scoped per hero: the gold dot shows only while THIS hero's registry update
+   is still unseen (other heroes keep their roster ribbons). */
 .spotlight-update-icon-btn {
   position: relative;
   flex: 0 0 auto;
@@ -457,6 +457,7 @@
 }
 
 .spotlight-update-icon-btn:hover,
+.spotlight-update-icon-btn:focus-visible,
 .spotlight-update-icon-btn[aria-expanded="true"] {
   color: #f8fafc;
   border-color: color-mix(in srgb, var(--accent, #8de7ff) 62%, transparent);
@@ -484,11 +485,17 @@
   display: block;
 }
 
-.spotlight-figure-update-btn {
+/* Floating figure actions: one right-hand column beside the hunter's head —
+   Hero Updates, Skills, Stats Upgrade, Armory, Pet Sanctuary — keeping
+   utility text buttons out of the top bar and the LV-chip side clear. */
+.spotlight-figure-actions {
   position: absolute;
   top: 9%;
   right: 10%;
   z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* Hero level chip: mirrors the updates button in the opposite corner of the
@@ -1426,9 +1433,18 @@
     margin-top: 5px;
     font-size: 10.5px;
   }
-  .spotlight-figure-update-btn {
-    top: 7%;
-    right: 7%;
+  /* Five stacked figure actions need a tighter column on short landscape
+     phones so the run from Updates to Pets stays beside the hero. */
+  .spotlight-figure-actions {
+    top: 6%;
+    right: 6%;
+    gap: 6px;
+  }
+  .spotlight-figure-actions .spotlight-update-icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
   }
   .spotlight-level-chip {
     top: 7%;
@@ -2159,6 +2175,17 @@
 
 /* Very short landscape phones (e.g. 740x360 CSS): shrink the dock too */
 @media (max-height: 440px) and (orientation: landscape) {
+  .spotlight-figure-actions {
+    top: 5%;
+    right: 5%;
+    gap: 5px;
+  }
+  .spotlight-figure-actions .spotlight-update-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
   .spotlight-dock {
     padding: 4px 14px 8px;
   }

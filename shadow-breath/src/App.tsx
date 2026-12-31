@@ -176,7 +176,7 @@ export default function App() {
   });
   const [activeArenaRival, setActiveArenaRival] = useState<ArenaRivalProfile | null>(null);
   const [activeArenaRanked, setActiveArenaRanked] = useState(true);
-  const [lastDrop, setLastDrop] = useState<EquipTemplate | null>(null);
+  const [lastDrops, setLastDrops] = useState<EquipTemplate[]>([]);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -785,24 +785,29 @@ export default function App() {
         stageReached: result.stage,
       });
       let nextEquipment = current.equipment ?? emptyEquipSave();
+      const addDropToInventory = (tpl: EquipTemplate) => {
+        const uid = `eq-${nextEquipment.nextUid}`;
+        nextEquipment = {
+          ...nextEquipment,
+          nextUid: nextEquipment.nextUid + 1,
+          inventory: [...nextEquipment.inventory, { uid, templateId: tpl.id, level: 1 }],
+        };
+      };
+      // Mid-run monster drops are collected loot: banked win or lose.
+      const collectedDrops: EquipTemplate[] = [...(result.gearDrops ?? [])];
+      for (const tpl of collectedDrops) addDropToInventory(tpl);
       if (result.victory && result.mode !== 'training') {
         const dropTpl = rollStageDrop(
           result.stage,
           current.difficulty,
           selectedEpisodePart === 3 || result.mode === 'abyss' || result.mode === 'bossRush',
         );
-        setLastDrop(dropTpl);
         if (dropTpl) {
-          const uid = `eq-${nextEquipment.nextUid}`;
-          nextEquipment = {
-            ...nextEquipment,
-            nextUid: nextEquipment.nextUid + 1,
-            inventory: [...nextEquipment.inventory, { uid, templateId: dropTpl.id, level: 1 }],
-          };
+          collectedDrops.push(dropTpl);
+          addDropToInventory(dropTpl);
         }
-      } else {
-        setLastDrop(null);
       }
+      setLastDrops(collectedDrops);
       const activeSpecs = activeSpecialIds(current.char, current.equipment);
       const bonusEssence = Math.round(evaluated.essenceEarned * equipEssenceBonusPct(activeSpecs));
       const logged: SaveData = {
@@ -1210,7 +1215,7 @@ export default function App() {
                 return next;
               });
             }}
-            droppedItem={lastDrop}
+            droppedItems={lastDrops}
           />
           </Suspense>
         )}
@@ -1436,6 +1441,7 @@ export default function App() {
           equipSave={save.equipment ?? emptyEquipSave()}
           essence={save.missions?.essence ?? 0}
           audio={audio}
+          assets={assets}
           onEquip={(heroId, slot, uid) => {
             setSave((current) => {
               const prev = current.equipment ?? emptyEquipSave();

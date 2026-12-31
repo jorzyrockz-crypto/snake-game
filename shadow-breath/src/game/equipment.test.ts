@@ -9,6 +9,7 @@ import {
   equipSalvageValue,
   equipUpgradeCost,
   rollStageDrop,
+  rollKillGearDrop,
   sanitizeEquipSave,
 } from './equipment';
 import { createGameState } from './simulation';
@@ -17,7 +18,7 @@ describe('Equipment system', () => {
   it('seeds starter weapon & garment and sanitizes tampered save data', () => {
     const base = emptyEquipSave();
     expect(base.inventory).toHaveLength(2);
-    expect(EQUIP_CATALOG).toHaveLength(16);
+    expect(EQUIP_CATALOG).toHaveLength(28);
 
     const clean = sanitizeEquipSave({
       inventory: [
@@ -62,10 +63,47 @@ describe('Equipment system', () => {
     expect(hellBossDrop?.rarity).toBe('sovereign');
   });
 
-  it('defines 12 unique special passives and applies star-tuned + Essence bonuses', () => {
+  it('rolls rare mid-run monster drops with a difficulty multiplier', () => {
+    // A failed drop roll yields nothing at every class rate (echo is highest).
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.1, 0.99)).toBeNull();
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.3, 0.005)).toBeNull();
+    // Hell multiplies the regular rate ×1.6 (0.4% → 0.64%): 0.5% now succeeds.
+    const hellRegular = rollKillGearDrop(1, 'hell', 'regular', 0.1, 0.005);
+    expect(hellRegular?.rarity).toBe('common');
+    // Per-class rates (Easy base): regular .4% / armored 1.2% / tough 2.5% / minion 1% / echo 30%.
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.1, 0.003)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'armored', 0.1, 0.003)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'armored', 0.1, 0.015)).toBeNull();
+    expect(rollKillGearDrop(1, 'easy', 'tough', 0.1, 0.02)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'minion', 0.1, 0.009)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.1, 0.29)?.rarity).toBe('common');
+    // Class rarity perks: echo +0.15 lands a .74 roll in epic; tough +0.05 in rare.
+    expect(rollKillGearDrop(1, 'easy', 'echo', 0.74, 0.1)?.rarity).toBe('epic');
+    expect(rollKillGearDrop(1, 'easy', 'regular', 0.53, 0.001)?.rarity).toBe('common');
+    expect(rollKillGearDrop(1, 'easy', 'tough', 0.53, 0.001)?.rarity).toBe('rare');
+  });
+
+  it('gives every slot seven items and tags the new per-chapter set pieces', () => {
+    expect(new Set(EQUIP_CATALOG.map((i) => i.id)).size).toBe(EQUIP_CATALOG.length);
+    for (const slot of ['weapon', 'garment', 'charm', 'relic'] as const) {
+      expect(EQUIP_CATALOG.filter((i) => i.slot === slot)).toHaveLength(7);
+    }
+    const chapterTagged = EQUIP_CATALOG.filter((i) => i.chapterDrop !== undefined);
+    expect(chapterTagged.length).toBeGreaterThanOrEqual(20);
+    for (const item of chapterTagged) {
+      expect(item.chapterDrop).toBeGreaterThanOrEqual(1);
+      expect(item.chapterDrop).toBeLessThanOrEqual(6);
+    }
+    expect(EQUIP_CATALOG.find((i) => i.id === 'gale-tanto')?.chapterDrop).toBe(3);
+    expect(EQUIP_CATALOG.find((i) => i.id === 'phantom-fang')?.chapterDrop).toBe(5);
+    expect(EQUIP_CATALOG.find((i) => i.id === 'dragon-pearl')?.chapterDrop).toBe(3);
+    expect(EQUIP_CATALOG.find((i) => i.id === 'foxfire-core')?.chapterDrop).toBe(5);
+  });
+
+  it('defines 22 unique special passives and applies star-tuned + Essence bonuses', () => {
     const withSpecial = EQUIP_CATALOG.filter((i) => i.rarity !== 'common');
-    expect(withSpecial).toHaveLength(12);
-    expect(new Set(withSpecial.map((i) => i.special?.id)).size).toBe(12);
+    expect(withSpecial).toHaveLength(22);
+    expect(new Set(withSpecial.map((i) => i.special?.id)).size).toBe(22);
 
     const save = {
       inventory: [

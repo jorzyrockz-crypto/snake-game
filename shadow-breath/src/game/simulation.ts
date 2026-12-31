@@ -129,8 +129,14 @@ import {
   stageRewardScale,
   survivalArenaNameFor,
 } from './config';
-import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetId } from './pets';
-import type { EquipStatBonuses } from './equipment';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetConfig, type PetId } from './pets';
+import {
+  EQUIP_RARITY_META,
+  MAX_KILL_GEAR_DROPS_PER_RUN,
+  rollKillGearDrop,
+  type EquipStatBonuses,
+  type KillGearClass,
+} from './equipment';
 import { ARENA_RULES, arenaComboMultiplier, type ArenaRivalProfile, type ArenaRuleset } from './arena';
 import type { SkillTreeBonuses } from './skillTree';
 import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor, type DifficultyId } from './difficulty';
@@ -148,6 +154,7 @@ import type {
   GameMode,
   FloatTextTier,
   GameState,
+  PetState,
   HudSnapshot,
   InputState,
   RunResult,
@@ -218,9 +225,10 @@ export function createGameState(
   // of whether depth cost is the demons or the attrition.
   const startWave = mode === 'survival' ? Math.min(99, entry) : 1;
   // Bonded-pet passives scaled by Bond Rank (universal equip override supported).
+  const defaultPetId = CHARACTERS[char].petId as PetId | undefined;
   const activePetId: PetId | null = petOverride !== undefined
     ? petOverride.id
-    : (char === 'theo' ? 'pebble' : char === 'vexa' ? 'grimm' : null);
+    : (defaultPetId && PET_CONFIGS[defaultPetId] ? defaultPetId : null);
   const activePetRank = Math.max(1, Math.floor(petOverride?.rank ?? 1));
   const petMult = petStatMultiplierForRank(activePetRank);
   const petCfg = activePetId ? PET_CONFIGS[activePetId] : undefined;
@@ -367,6 +375,11 @@ export function createGameState(
       arrowCd: 0,
       wardTimer: 0,
       critBonusTimer: 0,
+      critHealCd: 0,
+      dashSurgeTimer: 0,
+      mirageTimer: 0,
+      aegisRelicCd: 0,
+      ultBonusTimer: 0,
       hexSpeedTimer: 0,
       webSnareTimer: 0,
       momentum: 0,
@@ -388,6 +401,7 @@ export function createGameState(
       assistTimer: 0,
       syncTimer: 0,
       syncCd: 0,
+      quirkTimer: 1.2,
     } : null,
   };
 }
@@ -512,6 +526,7 @@ export function resultForState(state: GameState): RunResult {
     victory: state.victory,
     mode: state.mode,
     stats: { ...state.stats },
+    gearDrops: state.gearDrops ? [...state.gearDrops] : undefined,
   };
 }
 
@@ -557,9 +572,21 @@ export function startDash(state: GameState, input: InputState): boolean {
       VEXA_DECOYS.dash.duration, VEXA_DECOYS.dash.damage, VEXA_DECOYS.dash.radius, VEXA_DECOYS.dash.slowDuration);
   }
   player.dash = 0.18;
-  player.dashCd = Math.max(0.55, 1.1 * (1 - (state.skillTreeBonuses?.dashCdPct ?? 0)));
+  // Equipment passives keyed off the dash itself (all read state.equipSpecials,
+  // which createGameState seeds from the equipped items — see equipment.ts).
+  const dashSpecials = state.equipSpecials ?? [];
+  const dashBase = dashSpecials.includes('windstep') ? 1.1 * 0.85 : 1.1;
+  player.dashCd = Math.max(0.55, dashBase * (1 - (state.skillTreeBonuses?.dashCdPct ?? 0)));
   player.inv = 0.28;
   player.dashBoost = DASH_BOOST_DURATION;
+  if (dashSpecials.includes('gale-edge')) player.dashSurgeTimer = 2;
+  if (dashSpecials.includes('mirage-weave')) player.mirageTimer = 2;
+  if (dashSpecials.includes('aegis-gale') && (player.aegisRelicCd ?? 0) <= 0) {
+    player.aegisShield = Math.max(player.aegisShield, Math.round(player.maxHp * 0.06));
+    player.aegisTimer = Math.max(player.aegisTimer, 5);
+    player.aegisRelicCd = 8;
+    burst(state, player.x, groundY(player.lane) - 70, '#7dd3fc', 10, 130);
+  }
   return true;
 }
 
@@ -750,6 +777,18 @@ export function startUltimate(state: GameState): boolean {
     return false;
   }
   player.energy = 0;
+  // Equipment ult passives: Foxfire Core refunds a tithe of the gauge on
+  // cast; Crimson Crescendo / Abyssal Heart open a short damage window that
+  // damageEnemy reads while the ultimate's hits land.
+  if (state.equipSpecials?.includes('foxfire-core')) {
+    player.energy = clamp(player.energy + 25, 0, 100);
+  }
+  if (
+    state.equipSpecials?.includes('crimson-crescendo')
+    || state.equipSpecials?.includes('abyssal-heart')
+  ) {
+    player.ultBonusTimer = 3;
+  }
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
     // The pose runs the full 16-frame Nova sequence (1.76s): the slam frame
@@ -998,7 +1037,8 @@ function addEnergy(state: GameState, amount: number): number {
     statBonusPct('energy', state.statAllocation?.energy ?? 0) +
     (state.equipBonuses?.energyPct ?? 0) +
     (state.skillTreeBonuses?.energyGainPct ?? 0);
-  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult;
+  const stillWaterMult = state.equipSpecials?.includes('still-water') ? 1.15 : 1;
+  const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult * stillWaterMult;
   state.player.energy = clamp(state.player.energy + scaled, 0, 100);
   state.stats.shadowArtCharge += scaled;
   return scaled;
@@ -1048,6 +1088,35 @@ function pushMinionVfx(
   });
 }
 
+/** Which mid-run gear-drop class a slain monster rolls on (null = no roll).
+ *  Stage bosses are excluded: the guaranteed stage-clear roll covers them. */
+function killGearClass(enemy: EnemyStateData): KillGearClass | null {
+  if (enemy.heroId) return null;
+  if (enemy.calamityEcho) return 'echo';
+  if (enemy.kind === 'boss') return null;
+  if (enemy.kind === 'armored') return 'armored';
+  if (enemy.kind === 'reaper' || enemy.kind === 'inferno') return 'tough';
+  if (enemy.minionId) return 'minion';
+  return 'regular';
+}
+
+/** Roll a banked gear drop for a slain monster (see equipment.ts rates).
+ *  Collected loot is kept even if the run is lost; Training Dojo and the
+ *  Arena duel are progression-free sandboxes and never roll. */
+function rollMonsterGearDrop(state: GameState, enemy: EnemyStateData): void {
+  if (state.mode === 'training' || state.mode === 'arena') return;
+  const cls = killGearClass(enemy);
+  if (!cls) return;
+  state.gearDrops ??= [];
+  if (state.gearDrops.length >= MAX_KILL_GEAR_DROPS_PER_RUN) return;
+  const drop = rollKillGearDrop(stageForState(state), state.difficulty ?? 'normal', cls);
+  if (!drop) return;
+  state.gearDrops.push(drop);
+  const color = EQUIP_RARITY_META[drop.rarity].color;
+  burst(state, enemy.x, groundY(enemy.lane) - 70, color, cls === 'echo' ? 22 : 14, 170);
+  floatText(state, enemy.x, groundY(enemy.lane) - 115, `GEAR: ${drop.name}`, color);
+}
+
 export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   if (enemy.dead) return;
   enemy.dead = true;
@@ -1058,6 +1127,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     burst(state, enemy.x, groundY(enemy.lane) - 50, color, 28, 220);
     state.shake = Math.max(state.shake, 8);
     floatText(state, enemy.x, groundY(enemy.lane) - 90, 'ECHO SEALRED', color);
+    rollMonsterGearDrop(state, enemy);
     return;
   }
   // Dojo / Arena duel decided: dropping the summoned hero wins the bout (KO beat).
@@ -1147,6 +1217,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   }
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+  rollMonsterGearDrop(state, enemy);
 }
 
 /**
@@ -1343,10 +1414,7 @@ export function damageEnemy(
   // Yuki carries her own high crit rate, and Precision stat allocation
   // grants crit chance (1.5×) to every hero.
   let crit = false;
-  const allocCrit =
-    statBonusPct('crit', state.statAllocation?.crit ?? 0) +
-    (equip?.critChance ?? 0) +
-    (tree?.critChance ?? 0);
+  const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0) + (equip?.critChance ?? 0) + (tree?.critChance ?? 0);
   const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
     : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
   const totalCrit = baseCrit + allocCrit;
@@ -1370,6 +1438,39 @@ export function damageEnemy(
     }
     if (specials.includes('sovereign-tithe') && enemy.kind === 'boss') {
       finalAmount *= 1.1;
+    }
+    if (specials.includes('cinder-brand') && enemy.kind === 'boss') {
+      finalAmount *= 1.12;
+    }
+    if (
+      specials.includes('tempest-heart')
+      && state.player.maxHp > 0
+      && state.player.hp / state.player.maxHp > 0.5
+    ) {
+      finalAmount *= 1.15;
+    }
+    if (specials.includes('phantom-fang') && enemy.maxHp > 0 && enemy.hp / enemy.maxHp > 0.5) {
+      finalAmount *= 1.15;
+    }
+    if (specials.includes('gale-edge') && (state.player.dashSurgeTimer ?? 0) > 0) {
+      finalAmount *= 1.12;
+    }
+    if ((state.player.ultBonusTimer ?? 0) > 0) {
+      if (specials.includes('crimson-crescendo')) finalAmount *= 1.16;
+      if (specials.includes('abyssal-heart')) finalAmount *= 1.2;
+    }
+    // Crit-heal passives (Siphon Bell / Blood Moon): one shared internal
+    // cooldown on the player, so the two charms can never chain-heal.
+    if (crit && (state.player.critHealCd ?? 0) <= 0) {
+      const healPct = specials.includes('siphon-bell') ? 0.02
+        : specials.includes('blood-moon') ? 0.01
+          : 0;
+      if (healPct > 0) {
+        const healed = Math.round(state.player.maxHp * healPct);
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + healed);
+        state.player.critHealCd = 2;
+        floatText(state, state.player.x, groundY(state.player.lane) - 150, `+${healed}`, '#6ee7b7');
+      }
     }
   }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
@@ -3260,6 +3361,28 @@ function updateSkills(state: GameState, dt: number): void {
         });
         if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
       }
+    } else if (effect.kind === 'petShot') {
+      // Generic companion projectile: flies like Pebble's stone, then applies
+      // the equipped pet's assist debuff (chill / vulnerability mark / gust).
+      if (effect.time >= effect.delay) {
+        effect.x += effect.facing * PEBBLE_ASSIST_ANIM.speed * dt;
+        const cfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead || effect.hit) return;
+          const dx = (enemy.x - effect.x) * effect.facing;
+          const body = enemyHurtboxHalfWidth(enemy);
+          if (dx > -46 - body && dx < 56 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
+            effect.hit = true;
+            damageEnemy(state, enemy, effect.damage ?? 0, effect.facing, false, 6);
+            if (!enemy.dead && cfg) {
+              applyPetAssistDebuff(state, enemy, cfg);
+              floatText(state, enemy.x, groundY(enemy.lane) - 130, cfg.assist.label ?? cfg.assist.name, cfg.assist.accentColor ?? '#f6d58a');
+            }
+            burst(state, enemy.x, groundY(enemy.lane) - 55, cfg?.assist.accentColor ?? '#f6d58a', 8, 120);
+          }
+        });
+        if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
+      }
     } else if (effect.kind === 'cracklingBarrage' && effect.hostile) {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -4056,21 +4179,30 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
     }
     return true;
   }
-  burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
-  floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
-  // Rows 2-3 of Pebble's sheet: the emerald resonance ring on Theo, then the
-  // jade micro-shield dome that the resonance granted.
-  addSkillEffect(state, 'pebbleResonance', player.x, player.lane, player.facing,
-    PEBBLE_VFX_FRAMES.pebbleResonance.duration, 0, true);
-  addSkillEffect(state, 'pebbleShield', player.x, player.lane, player.facing,
-    PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
-  // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
-  // active Aegis — scheduled right after the activation frames if still forming.
-  const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
-  if (effect) {
-    effect.damage = 3;
-    effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+  if (pet.id === 'pebble') {
+    burst(state, player.x, groundY(player.lane) - 60, '#6ee7b7', 18, 170);
+    floatText(state, player.x, groundY(player.lane) - 165, 'Earth-Spirit Resonance!', '#a7f3d0');
+    // Rows 2-3 of Pebble's sheet: the emerald resonance ring on Theo, then the
+    // jade micro-shield dome that the resonance granted.
+    addSkillEffect(state, 'pebbleResonance', player.x, player.lane, player.facing,
+      PEBBLE_VFX_FRAMES.pebbleResonance.duration, 0, true);
+    addSkillEffect(state, 'pebbleShield', player.x, player.lane, player.facing,
+      PEBBLE_VFX_FRAMES.pebbleShield.duration, 0, true);
+    // Pebble's sync plays the sheet's gold resonance flash (frames 8-11) on an
+    // active Aegis — scheduled right after the activation frames if still forming.
+    const effect = state.effects.find((candidate) => candidate.kind === 'earthAegis' && !candidate.hostile && (candidate.damage ?? 0) !== 2);
+    if (effect) {
+      effect.damage = 3;
+      effect.pulse = Math.max(effect.time, EARTH_AEGIS.activationDuration);
+    }
+    return true;
   }
+  // Every other companion: shield + energy already applied above; dress the
+  // moment in the pet's own accent (the sheet's sync row plays the pose).
+  const petCfg = PET_CONFIGS[pet.id as PetId];
+  const accent = petCfg.assist.accentColor ?? '#f6d58a';
+  burst(state, player.x, groundY(player.lane) - 60, accent, 18, 170);
+  floatText(state, player.x, groundY(player.lane) - 165, `${petCfg.sync.name}!`, accent);
   return true;
 }
 
@@ -4097,7 +4229,7 @@ function triggerSeismicCounter(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 170, 'SEISMIC COUNTER!', '#6ee7b7');
 }
 
-export function hurtPlayer(state: GameState, amount: number, ignoreJump = false): void {
+export function hurtPlayer(state: GameState, amount: number, ignoreJump = false, fromBoss = false): void {
   if (state.dojoDuelResult) return; // duel decided: no post-bout damage
   const player = state.player;
   // The 65px jump-immunity rule is for people hopping a ground attack. Stormbell
@@ -4112,6 +4244,19 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
     triggerSeismicCounter(state);
     player.inv = Math.max(player.inv, 0.5);
     return;
+  }
+  // Equipment mitigation passives (see equipment.ts): Iron Resolve softens
+  // boss-sourced hits; Eclipse Shroud softens everything while gravely hurt.
+  {
+    const specials = state.equipSpecials ?? [];
+    let mitigation = 1;
+    if (fromBoss && specials.includes('iron-resolve')) mitigation *= 0.9;
+    if (
+      specials.includes('eclipse-shroud')
+      && player.maxHp > 0
+      && player.hp / player.maxHp < 0.35
+    ) mitigation *= 0.85;
+    if (mitigation < 1) amount = Math.max(1, Math.round(amount * mitigation));
   }
   // Jorux Dragon Barrier (Azure Overdrive at 5 Dragon Ki): the coiled spirit
   // barrier drinks the hit before HP does.
@@ -4373,7 +4518,7 @@ function applyBossKnockback(state: GameState, resist: number): void {
 
 export function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
   const previousHp = state.player.hp;
-  hurtPlayer(state, amount, ignoreJump);
+  hurtPlayer(state, amount, ignoreJump, true);
   if (!state.over && state.player.hp < previousHp) {
     const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
     applyBossKnockback(state, resist);
@@ -7753,6 +7898,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
     state.pet.lane = state.player.lane;
     // Pet assists reset to fresh-spawn state (Pebble slam / Grimm sync).
     state.pet.assistCd = state.pet.id === 'pebble' ? 1.2 : 1.6; // as in createGameState
+    state.pet.quirkTimer = 1.2;
     state.pet.syncCd = 0;
     state.pet.syncTimer = 0;
     state.pet.assistTimer = 0;
@@ -8170,14 +8316,16 @@ function consumeBufferedAttack(state: GameState): void {
 
 function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const player = state.player;
+  // Clarity (equipment passive): hero skill cooldowns tick 8% faster.
+  const skillDt = state.equipSpecials?.includes('clarity') ? dt * 1.08 : dt;
   player.inv = Math.max(0, player.inv - dt);
   player.hurtT = Math.max(0, (player.hurtT ?? 0) - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   player.dashBoost = Math.max(0, (player.dashBoost ?? 0) - dt);
   player.heavyCd = Math.max(0, player.heavyCd - dt);
-  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
-  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
-  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - dt);
+  player.frostCrescentCd = Math.max(0, player.frostCrescentCd - skillDt);
+  player.glacialSpireCd = Math.max(0, player.glacialSpireCd - skillDt);
+  player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - skillDt);
   if ((player.frostBarrierTimer ?? 0) > 0) {
     player.frostBarrierTimer = Math.max(0, (player.frostBarrierTimer ?? 0) - dt);
     if (player.frostBarrierTimer <= 0) {
@@ -8188,28 +8336,28 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if ((player.frostWardTimer ?? 0) > 0) {
     player.frostWardTimer = Math.max(0, (player.frostWardTimer ?? 0) - dt);
   }
-  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - dt);
-  player.flameWheelCd = Math.max(0, player.flameWheelCd - dt);
-  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - dt);
-  player.voltDashCd = Math.max(0, player.voltDashCd - dt);
-  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - dt);
-  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - dt);
-  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - dt);
-  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - dt);
-  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - dt);
-  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - dt);
-  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - dt);
-  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - dt);
-  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - dt);
+  player.blazingLungeCd = Math.max(0, player.blazingLungeCd - skillDt);
+  player.flameWheelCd = Math.max(0, player.flameWheelCd - skillDt);
+  player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - skillDt);
+  player.voltDashCd = Math.max(0, player.voltDashCd - skillDt);
+  player.shadowBlinkCd = Math.max(0, player.shadowBlinkCd - skillDt);
+  player.crescentSweepCd = Math.max(0, player.crescentSweepCd - skillDt);
+  player.hallOfMirrorsCd = Math.max(0, player.hallOfMirrorsCd - skillDt);
+  player.blossomSnareCd = Math.max(0, player.blossomSnareCd - skillDt);
+  player.starfallRibbonCd = Math.max(0, player.starfallRibbonCd - skillDt);
+  player.dreamstepBloomCd = Math.max(0, player.dreamstepBloomCd - skillDt);
+  if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - skillDt);
+  if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - skillDt);
+  if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - skillDt);
   updateJoruxSystems(state, dt);
-  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - dt);
-  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - dt);
-  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - dt);
-  player.spiritLatticeCd = Math.max(0, player.spiritLatticeCd - dt);
-  player.faerieWardCd = Math.max(0, player.faerieWardCd - dt);
-  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - dt);
-  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - dt);
-  player.earthAegisCd = Math.max(0, player.earthAegisCd - dt);
+  player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - skillDt);
+  player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - skillDt);
+  player.spiritBloomBarrageCd = Math.max(0, player.spiritBloomBarrageCd - skillDt);
+  player.spiritLatticeCd = Math.max(0, player.spiritLatticeCd - skillDt);
+  player.faerieWardCd = Math.max(0, player.faerieWardCd - skillDt);
+  player.spiritFistBarrageCd = Math.max(0, player.spiritFistBarrageCd - skillDt);
+  player.seismicCounterCd = Math.max(0, player.seismicCounterCd - skillDt);
+  player.earthAegisCd = Math.max(0, player.earthAegisCd - skillDt);
   player.guardTimer = Math.max(0, player.guardTimer - dt);
   if (player.aegisTimer > 0) {
     player.aegisTimer = Math.max(0, player.aegisTimer - dt);
@@ -8222,6 +8370,12 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.wardTimer = Math.max(0, player.wardTimer - dt);
   // Grimm's Eclipse Howl crit surge and Phantom Eclipse's movement surge.
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
+  // Equipment passive timers (see equipment.ts / startDash / damageEnemy).
+  player.critHealCd = Math.max(0, (player.critHealCd ?? 0) - dt);
+  player.dashSurgeTimer = Math.max(0, (player.dashSurgeTimer ?? 0) - dt);
+  player.mirageTimer = Math.max(0, (player.mirageTimer ?? 0) - dt);
+  player.aegisRelicCd = Math.max(0, (player.aegisRelicCd ?? 0) - dt);
+  player.ultBonusTimer = Math.max(0, (player.ultBonusTimer ?? 0) - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
   if (state.mode === 'arena' && !state.dojoDuelResult && !dojoCountInActive(state)) {
@@ -8309,7 +8463,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   const webSnareMultiplier = (player.webSnareTimer ?? 0) > 0 ? ARACHNID_WEB_SLOW : 1;
   const threadSlowMultiplier = 1 - SPIRIT_THREAD.slowPerStack * playerThreadStacks(state);
   const dashBoostMultiplier = 1 + DASH_BOOST_PEAK * ((player.dashBoost ?? 0) / DASH_BOOST_DURATION);
-  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier;
+  const mirageMultiplier = (player.mirageTimer ?? 0) > 0 ? 1.12 : 1;
+  const movementMultiplier = (stormActive ? 1.45 : 1) * momentumMultiplier * wardMultiplier * hexSurgeMultiplier * webSnareMultiplier * threadSlowMultiplier * dashBoostMultiplier * mirageMultiplier;
   if (player.dash > 0) {
     player.dash -= dt;
     const dashSpeed = state.char === 'ren' && player.attack?.kind === 'blazingLunge'
@@ -9109,7 +9264,7 @@ function updateEnemies(state: GameState, dt: number): void {
           else if (targetingLantern) hurtLantern(state, enemy.damage);
           else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
-          } else hurtPlayer(state, enemy.damage);
+          } else hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
         }
         enemy.state = 'recover';
         enemy.timer = 0.42;
@@ -9454,6 +9609,62 @@ export function restartStage(state: GameState): void {
 
 
 // ----- Theo's companion: Pebble the Earth-Sprite Guardian -----
+function applyPetAssistDebuff(state: GameState, enemy: EnemyStateData, cfg: PetConfig): void {
+  const { debuffTag, debuffDurationSec } = cfg.assist;
+  switch (debuffTag) {
+    case 'hex':
+      applyHex(state, enemy, debuffDurationSec);
+      enemy.slow = Math.max(enemy.slow, 1.2);
+      break;
+    case 'ignite':
+      applyIgnite(enemy, debuffDurationSec, 1, true);
+      break;
+    case 'shock':
+      enemy.stun = Math.max(enemy.stun ?? 0, 0.35);
+      enemy.slow = Math.max(enemy.slow, 0.8);
+      break;
+    case 'chill':
+      applyChill(state, enemy, 2);
+      enemy.slow = Math.max(enemy.slow, debuffDurationSec);
+      break;
+    case 'earth_mark':
+    case 'vuln':
+      // Stored in the shared mark slot; damageEnemy consumes it at the
+      // equipped pet's debuffBonusDamagePct.
+      enemy.earthMark = debuffDurationSec;
+      if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+      break;
+    case 'gust':
+      enemy.slow = Math.max(enemy.slow, debuffDurationSec);
+      if (enemy.kind !== 'boss') enemy.stun = Math.max(enemy.stun ?? 0, 0.18);
+      break;
+    default:
+      break;
+  }
+}
+
+function spawnQuirkParticles(state: GameState, pet: PetState, cfg: PetConfig): void {
+  const q = cfg.quirk;
+  if (!q) return;
+  // Deterministic variation (phase from elapsed time): ambient garnish must
+  // never consume the Math.random stream other systems roll from.
+  const baseY = groundY(pet.lane) - 78;
+  const phase = state.elapsed * 1.7 + pet.x * 0.013;
+  for (let i = 0; i < q.count; i += 1) {
+    const life = 1.1 + 0.25 * Math.sin(phase + i * 2.4);
+    state.particles.push({
+      x: pet.x + Math.sin(phase * 1.3 + i * 2.1) * 24,
+      y: baseY + Math.cos(phase + i * 1.7) * 17,
+      vx: Math.sin(phase + i * 2.9) * 9,
+      vy: q.rise ? -(16 + 8 * Math.abs(Math.sin(phase * 0.9 + i))) : 10 + 6 * Math.abs(Math.cos(phase + i * 1.3)),
+      life,
+      max: life,
+      color: q.color,
+      size: 2.4 + 1.2 * Math.abs(Math.sin(phase * 1.1 + i * 2.2)),
+    });
+  }
+}
+
 function updatePet(state: GameState, dt: number): void {
   const pet = state.pet;
   if (!pet || state.over || state.stageCleared) return;
@@ -9496,33 +9707,40 @@ function updatePet(state: GameState, dt: number): void {
         // Row 0 of Grimm's sheet: blink puff -> windup arc -> claw rip -> fade,
         // with the claw contact landing on frame 2. Row 1 then anchors the
         // starburst + runic Hex mark over the struck demon.
-        addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, GRIMM_VFX_FRAMES.grimmPounce.duration, 0, true);
-        addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
-          GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
-        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
-        if (!target.dead) {
-          target.slow = Math.max(target.slow, 1.2);
-          applyHex(state, target, cfg.assist.debuffDurationSec);
+        if (pet.id === 'grimm') {
+          addSkillEffect(state, 'grimmPounce', target.x, target.lane, 1, GRIMM_VFX_FRAMES.grimmPounce.duration, 0, true);
+          addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
+            GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
         }
+        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
+        if (!target.dead) applyPetAssistDebuff(state, target, cfg);
         pet.x = clamp(target.x - 46, bounds.min + 30, bounds.max - 30);
         pet.lane = target.lane;
         pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
         pet.assistCd = cfg.assist.cooldownSec;
-        burst(state, target.x, groundY(target.lane) - 55, '#c084fc', 8, 140);
-        floatText(state, target.x, groundY(target.lane) - 130, 'Shadow Pounce!', '#e9d5ff');
+        burst(state, target.x, groundY(target.lane) - 55, cfg.assist.accentColor ?? '#c084fc', 8, 140);
+        floatText(state, target.x, groundY(target.lane) - 130, cfg.assist.label ?? 'Shadow Pounce!', cfg.assist.accentColor ?? '#e9d5ff');
       } else {
       const facing = Math.sign(target.x - pet.x) || player.facing;
       const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
       const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
-      // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
-      addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
-        PEBBLE_VFX_FRAMES.pebbleStoneCast.duration, 0, true);
-      addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
-        PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
-        false, [], stoneDamage, 6);
+      if (pet.id === 'pebble') {
+        // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
+        addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
+          PEBBLE_VFX_FRAMES.pebbleStoneCast.duration, 0, true);
+        addSkillEffect(state, 'pebbleStone', pet.x, pet.lane, facing,
+          PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+          false, [], stoneDamage, 6);
+      } else {
+        // Generic companion shot (Frost Wisp's rime gust, moth pollen, crane
+        // petals): same travel envelope as Pebble's stone, pet-colored.
+        addSkillEffect(state, 'petShot', pet.x, pet.lane, facing,
+          PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
+          false, [], stoneDamage, 6);
+      }
       pet.assistTimer = PEBBLE_ASSIST_ANIM.animSec;
       pet.assistCd = cfg.assist.cooldownSec;
-      burst(state, pet.x, groundY(pet.lane) - 90, '#6ee7b7', 6, 90);
+      burst(state, pet.x, groundY(pet.lane) - 90, cfg.assist.accentColor ?? '#6ee7b7', 6, 90);
       }
     } else {
       pet.assistCd = 0.35; // re-check shortly when prey wanders into range
@@ -9533,6 +9751,13 @@ function updatePet(state: GameState, dt: number): void {
   pet.state = pet.syncTimer > 0 ? 'sync'
     : pet.assistTimer > 0 ? 'assist'
       : Math.abs(dx) > 24 || player.moving ? 'follow' : 'idle';
+
+  // Ambient quirk motes shed while trailing the hero (snow, embers, pollen).
+  pet.quirkTimer -= dt;
+  if (pet.quirkTimer <= 0) {
+    pet.quirkTimer = cfg.quirk?.interval ?? 2.2;
+    spawnQuirkParticles(state, pet, cfg);
+  }
 }
 
 function updateEffects(state: GameState, dt: number): void {

@@ -182,7 +182,7 @@ export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
 export type HanaAtlasEffectKind = HanaSkill | 'thousandPetalEclipse';
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind | HanaAtlasEffectKind;
-export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'spiritEcho';
+export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'petShot' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
 /**
@@ -465,6 +465,16 @@ export interface PlayerState {
   wardTimer: number;
   /** Eclipse Howl (Grimm sync on S3): Vexa's crits bite harder while this runs. */
   critBonusTimer: number;
+  /** Equipment passives: internal cooldown for crit-heal procs (Siphon Bell / Blood Moon). */
+  critHealCd?: number;
+  /** Equipment passive (Gale Edge): post-dash damage window, seconds remaining. */
+  dashSurgeTimer?: number;
+  /** Equipment passive (Mirage Weave): post-dash movement-speed window, seconds remaining. */
+  mirageTimer?: number;
+  /** Equipment passive (Aegis Gale): dash-shield internal cooldown, seconds remaining. */
+  aegisRelicCd?: number;
+  /** Equipment passives (Crimson Crescendo / Abyssal Heart): ultimate-damage window after a cast. */
+  ultBonusTimer?: number;
   /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
   hexSpeedTimer: number;
   /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */
@@ -961,6 +971,9 @@ export interface GameState {
   skillTreeBonuses?: import('./skillTree').SkillTreeBonuses;
   /** Additive stat bonuses computed from the hero's equipped Armory gear. */
   equipBonuses?: import('./equipment').EquipStatBonuses;
+  /** Gear banked from mid-run monster drops this run (kept even on defeat;
+   *  merged into the Armory inventory when the run ends). */
+  gearDrops?: import('./equipment').EquipTemplate[];
 }
 
 export interface DecoyState {
@@ -1001,6 +1014,8 @@ export interface PetState {
   syncTimer: number;
   /** Earth-Spirit Resonance internal cooldown (seconds remaining). */
   syncCd: number;
+  /** Seconds until the pet sheds its next ambient quirk-mote puff. */
+  quirkTimer: number;
 }
 
 export interface InputState {
@@ -1063,6 +1078,8 @@ export interface RunResult {
   mode: GameMode;
   /** Per-stage combat statistics for the results report. */
   stats: RunStats;
+  /** Gear collected from monster drops during the run (banked on run end). */
+  gearDrops?: import('./equipment').EquipTemplate[];
 }
 
 import type { AudioSettings } from './audioSettings';

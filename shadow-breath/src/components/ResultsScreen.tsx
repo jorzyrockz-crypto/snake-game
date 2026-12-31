@@ -45,7 +45,7 @@ interface ResultsScreenProps {
   /** Unspent manual stat points for this hero (shown as a growth cue on Defeat). */
   unspentStatPoints?: number;
   /** Optional gear drop rolled on Victory. */
-  droppedItem?: EquipTemplate | null;
+  droppedItems?: EquipTemplate[];
 }
 
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
@@ -614,7 +614,7 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
   assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
-  levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItem = null,
+  levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [],
 }: ResultsScreenProps) {
   const isEntryRun = (entryStage ?? 1) > 1;
   const character = CHARACTERS[char];
@@ -881,17 +881,17 @@ export function ResultsScreen({
                     <span>{victory ? 'Demon Essence' : 'Consolation Essence'}</span>
                     <RewardAmount amount={`+${realEssence.toLocaleString()}`} countTo={realEssence} prefix="+" delay={0.3} />
                   </div>
-                  {victory && droppedItem && (
-                    <div className="vres-ledger-row vres-drop-row">
+                  {droppedItems.map((item, idx) => (
+                    <div className="vres-ledger-row vres-drop-row" key={`${item.id}-${idx}`}>
                       <span className="vres-drop-label">
-                        <img src={assetUrl(droppedItem.icon)} alt="" aria-hidden="true" className="vres-drop-icon" />
-                        <span style={{ color: EQUIP_RARITY_META[droppedItem.rarity].color }}>{droppedItem.name}</span>
+                        <img src={assetUrl(item.icon)} alt="" aria-hidden="true" className="vres-drop-icon" />
+                        <span style={{ color: EQUIP_RARITY_META[item.rarity].color }}>{item.name}</span>
                       </span>
-                      <span className="vres-ledger-val" style={{ color: EQUIP_RARITY_META[droppedItem.rarity].color }}>
-                        {EQUIP_RARITY_META[droppedItem.rarity].label}
+                      <span className="vres-ledger-val" style={{ color: EQUIP_RARITY_META[item.rarity].color }}>
+                        {EQUIP_RARITY_META[item.rarity].label}
                       </span>
                     </div>
-                  )}
+                  ))}
                   {levelMission && (
                     <div className="vres-ledger-row">
                       <span>{levelMission.def.title}</span>

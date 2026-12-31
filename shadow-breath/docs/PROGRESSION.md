@@ -23,13 +23,15 @@ allocation/unlock helpers in `config.ts` / `difficulty.ts`.
 
 ## Equipment (Armory)
 
-`EQUIP_CATALOG` in `equipment.ts` holds the 16-item gear catalog (weapons,
-armor, charms, relics) with rarities and chapter-drop tags
-(`chapterDrop`); items drop from chapter clears and are managed/equipped in
-the Armory overlay (`ArmoryOverlay.tsx`). Icons live in
-`public/resources/ui/equip/*.webp`. Authoring rules for new gear (stats,
-passives, icon style) are in `EQUIPMENT_GEAR_SPEC.md` — the deep-dive behind
-this summary.
+`EQUIP_CATALOG` in `equipment.ts` holds the 28-item gear catalog (7 per
+slot: weapons, armor, charms, relics) with rarities, unique passives on
+every non-common piece, and chapter-drop tags (`chapterDrop`) forming a
+themed set per chapter (Shrine, Inferno Fortress, Dragon-Peak, Blood
+Eclipse, Kitsune, and the Sovereign set). Items drop from chapter clears
+and are managed/equipped in the Armory overlay (`ArmoryOverlay.tsx`).
+Icons live in `public/resources/ui/equip/*.webp`. Authoring rules for new
+gear (stats, passives, icon style) are in `EQUIPMENT_GEAR_SPEC.md` — the
+deep-dive behind this summary.
 
 ## Pets & bonds
 

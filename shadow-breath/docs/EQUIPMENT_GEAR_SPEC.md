@@ -57,6 +57,22 @@ Keep new items within these bands so the slow-grind combat curve stays healthy:
   ```
 - Tag chapter-linked items with `chapterDrop: 1..6` so they automatically appear in the **World Map drawer** (`Stage Drops` strip via `stageDropsForChapter(chapter)`).
 
+### Mid-Run Monster Drops (`rollKillGearDrop`)
+
+Individual monsters can also drop gear mid-run, banked automatically on kill (no pickup step) and added to the Armory when the run ends — win or lose. Stage bosses never roll here (the guaranteed stage-clear roll covers them), and the Training Dojo / Arena duel never roll.
+
+| Monster class | Easy base rate | Rarity bonus |
+| --- | --- | --- |
+| Regular demon / swift / winged | 0.4% | — |
+| Armored brute | 1.2% | — |
+| Reaper / Inferno brute | 2.5% | +0.05 score |
+| Boss-clan minion | 1% | +0.05 score |
+| Calamity Echo (mini-boss) | 30% | +0.15 score |
+
+- **Difficulty multiplier:** Normal ×1.25, Hell ×1.6 on the drop chance.
+- **Rarity score:** same formula as the stage-clear roll, with the class bonus replacing the boss bonus.
+- **Cap:** at most `MAX_KILL_GEAR_DROPS_PER_RUN = 5` banked drops per run.
+
 ---
 
 ## 4. Special Passive Status (`EquipSpecialId`)
@@ -70,14 +86,25 @@ Every `rare`, `epic`, and `sovereign` item should carry a unique `special: { id,
 - `bounty-hunter` (`App.tsx`): `+12%` Demon Essence earned on clear
 - `star-tuned` (`simulation.ts`): start stage with `25` Energy
 - `second-dawn` (`simulation.ts`): survive a lethal blow once per run at `20%` Max HP (`1.2s` invulnerability)
+- `crimson-crescendo` (`simulation.ts`): `+16%` damage during the `3s` window after casting an Ultimate (`ultBonusTimer`)
+- `windstep` (`simulation.ts`): dash cooldown reduced by `15%` (`dashCd` × `0.85` in `startDash`)
+- `iron-resolve` (`simulation.ts`): take `10%` less damage from boss-sourced hits (`hurtPlayer(..., fromBoss)`)
+- `clarity` (`simulation.ts`): skill cooldowns recover `8%` faster (`skillDt = dt * 1.08` in `updatePlayer`)
+- `siphon-bell` (`simulation.ts`): critical hits restore `2%` Max HP (`2s` shared internal CD, `critHealCd`)
+- `aegis-gale` (`simulation.ts`): dashing grants `6%` Max HP shield (`8s` internal CD, `aegisRelicCd`)
+- `cinder-brand` (`simulation.ts`): `+12%` damage to bosses
+- `gale-edge` (`simulation.ts`): `+12%` damage for `2s` after dashing (`dashSurgeTimer`)
+- `phantom-fang` (`simulation.ts`): `+15%` damage to enemies above `50%` HP
+- `tempest-heart` (`simulation.ts`): `+15%` damage while the hunter is above `50%` HP
+- `abyssal-heart` (`simulation.ts`): `+20%` damage during the `3s` window after casting an Ultimate (`ultBonusTimer`)
+- `still-water` (`simulation.ts`): `+15%` Shadow Art energy gained from hits (`addEnergy` × `1.15`)
+- `blood-moon` (`simulation.ts`): critical hits restore `1%` Max HP (`2s` internal CD shared with `siphon-bell`)
+- `eclipse-shroud` (`simulation.ts`): take `15%` less damage while below `35%` HP
+- `mirage-weave` (`simulation.ts`): `+12%` move speed for `2s` after dashing (`mirageTimer`)
+- `foxfire-core` (`simulation.ts`): casting an Ultimate refunds `25` Energy
 
-### Defined in Catalog (Pending Combat Hooks)
-- `crimson-crescendo`: `+16%` Ultimate damage
-- `windstep`: dash cooldown reduced by `15%`
-- `iron-resolve`: take `10%` less damage from bosses
-- `clarity`: skill cooldowns recover `8%` faster
-- `siphon-bell`: critical hits restore `2%` Max HP (`2s` internal CD)
-- `aegis-gale`: dashing grants `6%` Max HP shield (`8s` internal CD)
+Passive behavior is covered by `src/game/equipment.test.ts` (catalog shape) and
+`src/game/equipmentPassives.test.ts` (runtime hooks).
 
 > When adding a **new** special passive, always:
 > 1. Add its literal ID to `EquipSpecialId` in `src/game/equipment.ts`.

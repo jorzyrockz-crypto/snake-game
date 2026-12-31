@@ -497,7 +497,7 @@ function drawZekoFallback(
   ctx.restore();
 }
 
-function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind, size: number, grounded: boolean): void {
+function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind, size: number, grounded: boolean, accentColor?: string): void {
   // Pebble's pet-VFX fallback: jade rings and crystal shards.
   if (kind === 'pebbleStone' || kind === 'pebbleStoneCast' || kind === 'pebbleEarthMark'
     || kind === 'pebbleResonance' || kind === 'pebbleShield') {
@@ -519,6 +519,26 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
         ctx.fill();
       }
     }
+    ctx.restore();
+    return;
+  }
+  // Generic companion shot (Frost Wisp / Lotus Moth / Petal Crane assists):
+  // a glowing orb with a fading trail in the equipped pet's accent color.
+  if (kind === 'petShot') {
+    const color = accentColor ?? '#f6d58a';
+    const y = grounded ? -size * 0.3 : 0;
+    ctx.save();
+    ctx.fillStyle = color;
+    for (let i = 1; i <= 3; i += 1) {
+      ctx.globalAlpha = 0.5 - i * 0.12;
+      ctx.beginPath(); ctx.arc(-i * 22, y + Math.sin(i * 2.1) * 4, 9 - i * 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(0, y, size * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(0, y, size * 0.05, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     return;
   }
@@ -1135,6 +1155,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
                                             : effect.kind === 'shadowBlink' ? 160
                                             : effect.kind === 'hallOfMirrors' ? 420
                                             : effect.kind === 'eclipseHowl' ? 260
+                                            : effect.kind === 'petShot' ? 90
                                             : effect.kind === 'pebbleStone' ? 110
                                             : effect.kind === 'pebbleStoneCast' ? 130
                                             : effect.kind === 'pebbleEarthMark' ? 150
@@ -1211,7 +1232,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         size,
       );
     } else if (effect.kind !== 'stormbellSpin') {
-      drawSkillFallback(ctx, effect.kind, size, grounded);
+      drawSkillFallback(ctx, effect.kind, size, grounded, state.pet ? PET_CONFIGS[state.pet.id as PetId].assist.accentColor : undefined);
     }
     ctx.restore();
 
