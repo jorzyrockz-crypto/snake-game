@@ -10,6 +10,7 @@ import {
   TOUCH_MIN_OPACITY,
   TOUCH_MIN_SCALE,
   buildHeroControls,
+  defaultTouchLayoutForDevice,
   flipTouchLayoutHorizontal,
   resolveTouchOverlay,
   touchCapableDevice,
@@ -102,12 +103,12 @@ describe('unified desktop & touch controls', () => {
   it('defaults touch overlay preferences cleanly in save.ts', () => {
     expect(DEFAULT_SAVE.touchOverlay).toBe('auto');
     expect(DEFAULT_SAVE.showTouchKeyHints).toBe(true);
-    expect(DEFAULT_SAVE.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(DEFAULT_SAVE.touchLayout).toEqual(defaultTouchLayoutForDevice());
     // In Node without localStorage, loadSave/persistSave must return defaults safely
     const loaded = loadSave();
     expect(loaded.touchOverlay).toBe('auto');
     expect(loaded.showTouchKeyHints).toBe(true);
-    expect(loaded.touchLayout).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(loaded.touchLayout).toEqual(defaultTouchLayoutForDevice());
     expect(() => persistSave(loaded)).not.toThrow();
   });
 
@@ -171,6 +172,21 @@ describe('unified desktop & touch controls', () => {
       expect(defaultShowTouchKeyHints()).toBe(true);
       g.window = undefined;
       expect(defaultShowTouchKeyHints()).toBe(true);
+    } finally {
+      g.window = previous;
+    }
+  });
+
+  it('seeds the compact preset on coarse-primary devices and large elsewhere', () => {
+    const g = globalThis as { window?: unknown };
+    const previous = g.window;
+    try {
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('coarse') }) };
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.compact);
+      g.window = { matchMedia: (query: string) => ({ matches: query.includes('fine') }) };
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.large);
+      g.window = undefined;
+      expect(defaultTouchLayoutForDevice()).toEqual(TOUCH_LAYOUT_PRESETS.large);
     } finally {
       g.window = previous;
     }

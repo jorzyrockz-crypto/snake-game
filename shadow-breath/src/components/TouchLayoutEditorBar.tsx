@@ -1,5 +1,5 @@
 import {
-  DEFAULT_TOUCH_LAYOUT,
+  defaultTouchLayoutForDevice,
   TOUCH_BUTTON_SLOT_LABELS,
   TOUCH_LAYOUT_PRESETS,
   TOUCH_MAX_OPACITY,
@@ -204,7 +204,7 @@ export function TouchLayoutEditorBar({
           data-sfx="toggle"
           onClick={() => {
             onSelectButton(null);
-            onChangeLayout(cloneTouchLayout(DEFAULT_TOUCH_LAYOUT));
+            onChangeLayout(defaultTouchLayoutForDevice());
           }}
         >
           Reset All

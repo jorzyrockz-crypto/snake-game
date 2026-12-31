@@ -154,6 +154,19 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
   },
 };
 
+/**
+ * Device default for first-run layouts and editor resets: the Compact
+ * preset on coarse-primary (touch-first) devices, Large elsewhere
+ * (desktop/fine-pointer). Existing saved layouts are never migrated —
+ * this only seeds new saves and the editor's Reset All.
+ */
+export function defaultTouchLayoutForDevice(): TouchLayoutConfig {
+  const canQueryPointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  const coarsePrimary = canQueryPointer ? window.matchMedia('(pointer: coarse)').matches : false;
+  const finePrimary = canQueryPointer ? window.matchMedia('(pointer: fine)').matches : false;
+  return cloneTouchLayout(coarsePrimary && !finePrimary ? TOUCH_LAYOUT_PRESETS.compact : TOUCH_LAYOUT_PRESETS.large);
+}
+
 export interface TouchFrameSize {
   width: number;
   height: number;
