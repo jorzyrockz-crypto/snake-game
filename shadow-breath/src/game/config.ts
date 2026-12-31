@@ -1405,8 +1405,10 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   glacialNova: {
-    asset: 'yukiProjectiles',
-    file: 'yuki-projectile-atlas-v4.webp',
+    // The ult plays its own dedicated 16-frame sheet (rune circle ->
+    // charge tornado/core -> eruption -> aftermath), not a projectile row.
+    asset: 'yukiGlacialNova',
+    file: 'yuki-glacial-nova-atlas-v5.webp',
     width: 2048,
     height: 2048,
     columns: 4,

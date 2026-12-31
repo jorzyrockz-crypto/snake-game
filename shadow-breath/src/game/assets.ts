@@ -290,7 +290,7 @@ interface AssetManifestEntry {
 }
 
 const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
-  yuki: ['yukiProjectiles'],
+  yuki: ['yukiProjectiles', 'yukiGlacialNova'],
   ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno'],
   zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive'],
   lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver'],

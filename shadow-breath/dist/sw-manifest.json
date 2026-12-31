@@ -1,7 +1,7 @@
 {
-  "version": "a4651159153a",
-  "totalFiles": 629,
-  "totalBytes": 229111268,
+  "version": "76de6b1108ff",
+  "totalFiles": 631,
+  "totalBytes": 230237828,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -616,8 +616,10 @@
     "./resources/world-map.webp": "63c74e7b606e",
     "./resources/yuki-frostblade-spritesheet-v3-mobile.webp": "8ed72c64fa4c",
     "./resources/yuki-frostblade-spritesheet-v3.webp": "103b558f38cc",
-    "./resources/yuki-projectile-atlas-v4-mobile.webp": "44972f206065",
-    "./resources/yuki-projectile-atlas-v4.webp": "5794873f82b1",
+    "./resources/yuki-glacial-nova-atlas-v5-mobile.webp": "60719ab91abe",
+    "./resources/yuki-glacial-nova-atlas-v5.webp": "98a69fd032ee",
+    "./resources/yuki-projectile-atlas-v4-mobile.webp": "d881015861db",
+    "./resources/yuki-projectile-atlas-v4.webp": "c636fa0cb1a8",
     "./resources/yuki-states-mobile.webp": "e6b6e4c2e638",
     "./resources/yuki-states.webp": "3bb6ef1b1640",
     "./resources/zeko-crackling-barrage-atlas-mobile.webp": "91227a2e0d76",

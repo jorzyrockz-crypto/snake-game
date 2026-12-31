@@ -936,14 +936,15 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
 
 /** Yuki's combined projectile sheet carries one 4-frame sequence per
  *  skill in its own row: Frost Crescent darts row 0, Glacial Spire rune
- *  circle -> eruption row 1, Blizzard Tempest tornadoes row 2, Glacial
- *  Nova converging darts -> starburst row 3. Each plays its row across
- *  the effect's cast duration. */
+ *  circle -> eruption row 1, Blizzard Tempest tornadoes row 2. Each
+ *  plays its row across the effect's cast duration. (Glacial Nova has
+ *  its own dedicated 16-frame ult atlas.) */
 const YUKI_PROJECTILE_ROW: Partial<Record<string, number>> = {
   frostCrescent: 0,
   glacialSpire: 1,
   blizzardTempest: 2,
-  glacialNova: 3,
+  // Glacial Nova plays its dedicated 16-frame atlas via the generic
+  // full-sheet progress mapping below.
 };
 
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
