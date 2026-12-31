@@ -32,6 +32,13 @@ function setTextContent(ref: RefObject<HTMLElement | null>, value: string): void
   if (el && el.textContent !== value) el.textContent = value;
 }
 
+/** Half-percent quantized bar widths, written only on change: fractional
+ *  stops shimmered/repainted the HUD bars behind the canvas every tick. */
+function setPercentProperty(el: HTMLElement, name: string, value: number): void {
+  const next = `${Math.round(value * 2) / 2}%`;
+  if (el.style.getPropertyValue(name) !== next) el.style.setProperty(name, next);
+}
+
 export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPause }: MobileHUDProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const portraitRef = useRef<HTMLCanvasElement>(null);
@@ -90,7 +97,7 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
             ? Math.min(wGoal, state.stageWaveKilled ?? 0)
             : Math.min(wGoal, state.kills);
         const waveFrac = state.bossSpawned ? 1 : (wIdx + wKilled / Math.max(1, wGoal)) / totalW;
-        root.style.setProperty('--wave-pct', `${Math.max(0, Math.min(100, waveFrac * 100))}%`);
+        setPercentProperty(root, '--wave-pct', Math.max(0, Math.min(100, waveFrac * 100)));
         if (waveMapRef.current) waveMapRef.current.classList.toggle('is-boss', state.bossSpawned);
         if (state.bossSpawned) {
           setTextContent(waveLabelRef, 'BOSS ENCOUNTER');
@@ -105,10 +112,10 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
           node.classList.toggle('is-current', !state.bossSpawned && i === wIdx);
         }
         waveBossNodeRef.current?.classList.toggle('is-boss-active', state.bossSpawned);
-        root.style.setProperty('--hp-pct', `${hp}%`);
-        root.style.setProperty('--energy-pct', `${energy}%`);
-        root.style.setProperty('--objective-pct', `${objective}%`);
-        root.style.setProperty('--xp-pct', `${xp}%`);
+        setPercentProperty(root, '--hp-pct', hp);
+        setPercentProperty(root, '--energy-pct', energy);
+        setPercentProperty(root, '--objective-pct', objective);
+        setPercentProperty(root, '--xp-pct', xp);
         hpBarRef.current?.setAttribute('aria-valuenow', String(Math.max(0, Math.ceil(state.player.hp))));
         energyBarRef.current?.setAttribute('aria-valuenow', String(Math.floor(state.player.energy)));
         objectiveBarRef.current?.setAttribute('aria-valuenow', String(Math.min(state.kills, goal)));

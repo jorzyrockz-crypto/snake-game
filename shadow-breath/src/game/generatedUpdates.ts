@@ -4,11 +4,18 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#972aa28",
+    "version": "#410eb51",
     "date": "Dec 31, 2026",
-    "tag": "COMBAT",
-    "title": "Reflect all Dec 31 changes in the updates…",
+    "tag": "AUDIO",
+    "title": "Fix mobile screen flicker from canvas,…",
     "highlights": [
+      "Fix mobile screen flicker from canvas, viewport and atlas churn",
+      "Include audio in the title patcher check",
+      "Show hero level on the dossier figure",
+      "Add Yuki's missing dossier update entry (Reworked)",
+      "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
+      "Add docs/STAGES.md as the single stage reference",
+      "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
       "Reflect all Dec 31 changes in the updates panel",
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
       "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
@@ -17,14 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Adjust Yuki to the Frostblade spec: Frostbite & Shatter kit",
       "Integrate Yuki Glacial Nova ult sheet as dedicated 16-frame atlas",
       "Integrate Yuki combined projectile sheet v4, retire v3 effect atlases",
-      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)",
-      "Seed touch layout per device: Large on desktop, Compact on mobile",
-      "Fix default touch layout properly: diagonal chain as default offsets",
-      "Remove dark fringe border from Yuki v3 skill sheets",
-      "Make diagonal combat-cluster chain the default touch layout",
-      "Yuki skill art redraw: painterly icy-blue v3 sheets for Frost Crescent, Glacial Spire, Blizzard Tempest and Glacial Nova (2048 desktop + 1024 mobile, frame layout/anchors preserved)",
-      "Add Impeccable PRODUCT.md, refreshed DESIGN.md, and design.json sidecar",
-      "Desktop perf: stop mid-game sprite downgrade — 180-frame governor + full recovery, desktop scale floor/Crisp preserve, always-on shadowBlur budget, medium battle smoothing, no backdrop blur over canvas, fine-pointer low-memory exemption, optimized Jorux sheets (true 1024 mobile variants)"
+      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)"
     ]
   },
   {
@@ -88,14 +88,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
       "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
       "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
-      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
-      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
-      "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
-      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
-      "SW manifest: register Kurokage's projection and skill atlases from the merge",
-      "Drop the unused Survival copy alias",
-      "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
-      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating"
+      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him"
     ]
   }
 ];

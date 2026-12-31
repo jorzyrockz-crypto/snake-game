@@ -2,13 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import {
+  ARACHNID_BOSS_ATLASES,
+  ASURA_BOSS_ATLASES,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
   BOSS_MINION_ROSTER,
   DEMON_ATLASES,
+  DEMON_GOD_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_ATLASES,
   ENEMIES,
+  KITSUNE_BOSS_ATLASES,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_PROJECTILE_ATLASES,
   MINION_ATLASES,
   MINION_VFX_ATLASES,
+  SAMURAI_BOSS_ATLASES,
   backdropForStage,
   demonPoolForStage,
   stageContentFor,
@@ -17,6 +25,7 @@ import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
 import { getEpisodeStageDef, type EpisodePart } from '../game/episodes';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
+import { frameGate, previewCapMs } from '../game/frameGate';
 import { drawBossPreview, drawCharacterPreview, type PreviewPose } from '../game/renderer';
 import type { CharacterId, GameMode } from '../game/types';
 
@@ -56,6 +65,32 @@ export function stageDecodeEntries(stage: number, mode: GameMode = 'story'): Sta
   const extraWeight = 30 / Math.max(1, extraAssets.length);
   extraAssets.forEach((key) => entries.push({ key, weight: extraWeight }));
   return entries;
+}
+
+/** Every boss-skill/projectile atlas for this stage's boss (asset keys;
+ *  the library resolves phone variants internally). These used to load
+ *  only in the background waves, so a boss's first skill cast swapped a
+ *  procedural fallback for the real sheet mid-fight: a visible pop/flicker
+ *  that read as a rendering glitch on phones. Weight 0: the decode bar
+ *  already reaches 100% on the weighted set, and these decode in parallel
+ *  so entry is usually still gated by the slower weighted sheets. */
+export function bossSkillEntries(stage: number): StageDecodeEntry[] {
+  const definition = stageContentFor(stage);
+  const registries: Record<string, Record<string, { asset: string }>> = {
+    samurai: SAMURAI_BOSS_ATLASES,
+    inferno: ASURA_BOSS_ATLASES,
+    dragononi: DRAGON_ONI_BOSS_ATLASES,
+    demongod: DEMON_GOD_BOSS_ATLASES,
+    kitsune: KITSUNE_BOSS_ATLASES,
+    arachnid: ARACHNID_BOSS_ATLASES,
+    kurokage: KUROKAGE_BOSS_ATLASES,
+  };
+  const skills = registries[definition.boss] ?? {};
+  const keys = Object.values(skills).map((r) => r.asset);
+  if (definition.boss === 'kurokage') {
+    keys.push(...Object.values(KUROKAGE_PROJECTILE_ATLASES).map((r) => r.asset));
+  }
+  return keys.map((key) => ({ key, weight: 0 }));
 }
 
 const MIN_DISPLAY_MS = 1500;
@@ -145,8 +180,12 @@ export function BossPreviewCanvas({ bossId, assets, className = 'sload-boss-canv
     // skipped): ask for it, and keep drawing the glow until it lands.
     void assets.ensureLoaded(BOSS_ATLASES[bossId].asset);
     let frame = 0;
+    let dueAt = 0;
+    const capMs = previewCapMs();
     const draw = (timestamp: number) => {
-      drawBossPreview(context, bossId, assets, timestamp);
+      const gate = frameGate(dueAt, timestamp, capMs);
+      dueAt = gate.dueAt;
+      if (gate.draw) drawBossPreview(context, bossId, assets, timestamp);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -185,8 +224,12 @@ export function HunterCanvas({ char, assets, pose = 'spotlight' }: { char: Chara
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
     let frame = 0;
+    let dueAt = 0;
+    const capMs = previewCapMs();
     const draw = (timestamp: number) => {
-      drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, pose);
+      const gate = frameGate(dueAt, timestamp, capMs);
+      dueAt = gate.dueAt;
+      if (gate.draw) drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, pose);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -203,8 +246,12 @@ function RunnerCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrar
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
     let frame = 0;
+    let dueAt = 0;
+    const capMs = previewCapMs();
     const draw = (timestamp: number) => {
-      drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, 'running');
+      const gate = frameGate(dueAt, timestamp, capMs);
+      dueAt = gate.dueAt;
+      if (gate.draw) drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, 'running');
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -239,7 +286,12 @@ export function StageLoadingScreen({
     [definition.tips, keybindings, touchMode],
   );
 
-  const entries = useMemo(() => stageDecodeEntries(stage, mode), [stage, mode]);
+  // Weighted entry set + weightless boss-skill/projectile sheets, decoded
+  // in the same foreground batch so no other art competes mid-fight.
+  const entries = useMemo(
+    () => [...stageDecodeEntries(stage, mode), ...bossSkillEntries(stage)],
+    [stage, mode],
+  );
   const startRef = useRef(Date.now());
   const readyAtRef = useRef<number | null>(null);
   const enteredRef = useRef(false);
@@ -303,12 +355,15 @@ export function StageLoadingScreen({
     };
   }, [assets, entries]);
 
-  // Reveal queued filenames one at a time at a readable pace.
+  // Reveal queued filenames one at a time at a readable pace. The boss-skill
+  // sheets joined the entry set (anti pop-in), so larger sets reveal faster:
+  // the readout must never be what holds the player on this screen.
   useEffect(() => {
     if (shownCount >= readFiles.length) return;
-    const timer = window.setTimeout(() => setShownCount((count) => count + 1), 140);
+    const revealMs = entries.length > 20 ? 80 : 140;
+    const timer = window.setTimeout(() => setShownCount((count) => count + 1), revealMs);
     return () => window.clearTimeout(timer);
-  }, [readFiles.length, shownCount]);
+  }, [entries.length, readFiles.length, shownCount]);
 
   useEffect(() => {
     const tick = window.setInterval(() => setElapsed(Date.now() - startRef.current), 100);
@@ -424,7 +479,7 @@ export function StageLoadingScreen({
           >
             <span
               className="sload-runner-wrap"
-              style={{ left: `${clamped}%` }}
+              style={{ transform: `translateX(${clamped}cqw)` }}
               aria-hidden="true"
             >
               <RunnerCanvas char={char} assets={assets} />

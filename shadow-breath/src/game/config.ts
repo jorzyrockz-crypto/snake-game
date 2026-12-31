@@ -1054,6 +1054,19 @@ export interface HeroUpdateEntry {
  * hero-select screen can show what changed. Empty/absent = no badge.
  */
 export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
+  yuki: {
+    tag: 'Reworked',
+    changes: [
+      'New Frostbite passive: basics and frost skills stack Chilled (max 5) — each stack slows a demon 8%, and at 5 stacks it freezes solid for 1.5s',
+      'Yuki now crits for 18% chance (×1.5 damage), rising to ×1.85 against Frozen demons — and striking a Frozen demon shatters its ice shell for bonus splash damage',
+      'Frost Crescent cooldown 3.5s → 6.5s; now pierces with a stronger shove on light demons and applies Chilled',
+      'Glacial Spire cooldown 6.5s → 9s; now a single eruption ahead of Yuki that launches demons skyward with 2 Chilled stacks (was a 5-spire cascade with an instant freeze)',
+      'Blizzard Tempest cooldown 9s → 12s; casting now raises a Hexagonal Ice Barrier absorbing 15% of max HP and cutting incoming damage 20% for 4s, and each storm pulse applies Chilled',
+      'Glacial Nova plays its full 16-frame sequence over 1.76s with i-frames, detonating at the frame-8 touchdown: 68 damage and a 2.5s freeze on every demon on screen (was an instant close-range burst)',
+      'Basic combo finisher (hit 3) now looses a small ice projectile down the lane; her pose no longer shrinks during the ultimate',
+      'Complete art refresh: redrawn sprite sheets, dedicated Glacial Nova sequence art, and a fresh icy skill-icon set',
+    ],
+  },
   lumi: {
     tag: 'Reworked',
     changes: [

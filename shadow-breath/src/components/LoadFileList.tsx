@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 export type LoadFileStatus = 'queued' | 'loading' | 'done' | 'failed';
 
@@ -32,16 +32,46 @@ const STATUS_TEXT: Record<LoadFileStatus, string> = {
  * stay in the list — a boot screen that silently swallows a failure cannot tell
  * the player (or us) why the game looks wrong afterwards.
  */
+const LoadFileRow = memo(function LoadFileRow({ file }: { file: LoadFileEntry }) {
+  return (
+    <li className={`load-file is-${file.status}`}>
+      <span className="load-file-status" aria-hidden="true">
+        {file.status === 'done' ? (
+          '✓'
+        ) : file.status === 'loading' ? (
+          <span className="load-file-spinner" />
+        ) : file.status === 'failed' ? (
+          '✕'
+        ) : (
+          '○'
+        )}
+      </span>
+      <span className="load-file-name">{file.label}</span>
+      <span className="load-file-state">{STATUS_TEXT[file.status]}</span>
+    </li>
+  );
+});
+
 export function LoadFileList({ files, title, onRetry, retrying = false }: LoadFileListProps) {
   const listRef = useRef<HTMLUListElement>(null);
+  const followRef = useRef(true);
   const doneCount = files.filter((file) => file.status === 'done').length;
   const failed = files.filter((file) => file.status === 'failed');
 
-  // Keep the most-recently touched file in view as the list updates.
+  // Follow the newest rows only while the reader is pinned to the bottom.
+  // Snapping scrollTop on every one of ~270 rapid boot updates yanked the
+  // list back down even while the player had scrolled up to inspect a
+  // failure — a strobing panel on the title screen.
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
+    if (list && followRef.current) list.scrollTop = list.scrollHeight;
   }, [files]);
+
+  const handleScroll = () => {
+    const list = listRef.current;
+    if (!list) return;
+    followRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+  };
 
   return (
     <div className="load-files">
@@ -52,23 +82,9 @@ export function LoadFileList({ files, title, onRetry, retrying = false }: LoadFi
           {failed.length > 0 && <span className="load-files-failed"> · {failed.length} failed</span>}
         </span>
       </div>
-      <ul className="load-files-list" ref={listRef} aria-label={title}>
+      <ul className="load-files-list" ref={listRef} aria-label={title} onScroll={handleScroll}>
         {files.map((file) => (
-          <li key={file.key} className={`load-file is-${file.status}`}>
-            <span className="load-file-status" aria-hidden="true">
-              {file.status === 'done' ? (
-                '✓'
-              ) : file.status === 'loading' ? (
-                <span className="load-file-spinner" />
-              ) : file.status === 'failed' ? (
-                '✕'
-              ) : (
-                '○'
-              )}
-            </span>
-            <span className="load-file-name">{file.label}</span>
-            <span className="load-file-state">{STATUS_TEXT[file.status]}</span>
-          </li>
+          <LoadFileRow key={file.key} file={file} />
         ))}
       </ul>
       {failed.length > 0 && onRetry && (

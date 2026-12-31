@@ -8,6 +8,7 @@ import {
   detectMobilePerfProfile,
   isAndroidDevice,
   isCoarseTouchDevice,
+  stabilizeCanvasSize,
 } from './mobilePerf';
 
 describe('mobilePerf — Android form factor', () => {
@@ -185,6 +186,18 @@ describe('mobilePerf — profile & pixel budget', () => {
     expect(crispHeroPixelBudget(camon)).toBe(1920 * 1080);
     const desktop = detectMobilePerfProfile({ maxTouchPoints: 0, pointerCoarse: false, screenWidth: 1920, screenHeight: 1080 });
     expect(crispHeroPixelBudget(desktop)).toBe(desktop.maxCanvasPixels);
+  });
+
+  it('keeps mobile canvas backing stores stable through sub-visible resize jitter', () => {
+    // A few CSS pixels of dynamic-toolbar/DPR churn must not clear the bitmap.
+    expect(stabilizeCanvasSize(1280, 720, 1287, 713)).toEqual({ width: 1280, height: 720 });
+    expect(stabilizeCanvasSize(1280, 720, 1299, 739)).toEqual({ width: 1280, height: 720 });
+    // Real size changes snap to the 16px grid instead of arbitrary integers.
+    expect(stabilizeCanvasSize(1280, 720, 1101, 619)).toEqual({ width: 1104, height: 624 });
+    // An uninitialised canvas takes the snapped size...
+    expect(stabilizeCanvasSize(0, 0, 1101, 619)).toEqual({ width: 1104, height: 624 });
+    // ...while desktop callers keep exact sizes.
+    expect(stabilizeCanvasSize(1280, 720, 1287, 713, false)).toEqual({ width: 1287, height: 713 });
   });
 
   it('budgets are ordered phone < tablet < desktop', () => {

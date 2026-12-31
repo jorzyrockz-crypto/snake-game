@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { frameGate } from './frameGate';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { frameGate, previewCapMs } from './frameGate';
 
 /** Feeds `durationMs` of callbacks at `refreshHz` through the gate and measures
  *  the sustained repaint rate between the first and last paint. */
@@ -65,5 +65,23 @@ describe('frameGate', () => {
     const capMs = 1000 / 60;
     const first = frameGate(0, 0, capMs);
     expect(frameGate(first.dueAt, first.dueAt, capMs).draw).toBe(true);
+  });
+});
+
+describe('previewCapMs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('caps decorative previews at 30fps on coarse pointers only', () => {
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({ matches: query.includes('coarse') }),
+    });
+    expect(previewCapMs()).toBeCloseTo(1000 / 30);
+
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+    });
+    expect(previewCapMs()).toBe(0);
   });
 });

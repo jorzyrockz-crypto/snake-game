@@ -19,6 +19,15 @@ export interface FrameGateResult {
   dueAt: number;
 }
 
+/** Interval for decorative preview canvases (loading/menu portraits). Fine
+ *  pointers keep the display rate; coarse pointers cap at 30fps. Painting a
+ *  4–8fps sprite sheet or a slow idle sway at 90–120Hz only burns fill-rate
+ *  and can make the surrounding screen look like it is flickering. */
+export function previewCapMs(): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 0;
+  return window.matchMedia('(pointer: coarse)').matches ? 1000 / 30 : 0;
+}
+
 /** `dueAt` is 0 on the first call and after a settings change. */
 export function frameGate(dueAt: number, timestamp: number, capMs: number): FrameGateResult {
   if (dueAt === 0) return { draw: true, dueAt: timestamp + capMs };

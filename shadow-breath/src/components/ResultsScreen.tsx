@@ -6,6 +6,7 @@ import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficult
 import type { MissionSnapshot } from '../game/missions';
 import { EQUIP_RARITY_META, type EquipTemplate } from '../game/equipment';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
+import { frameGate, previewCapMs } from '../game/frameGate';
 import { drawCharacterPreview } from '../game/renderer';
 import type { BossFightRecord, CharacterId, GameMode, RunStats } from '../game/types';
 
@@ -160,8 +161,12 @@ function MvpPortrait({
     if (victory) {
       const victoryPose = finalVictory ? 'celebrate' : 'battle';
       let frame = 0;
+      let dueAt = 0;
+      const capMs = previewCapMs();
       const draw = (timestamp: number) => {
-        drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, victoryPose);
+        const gate = frameGate(dueAt, timestamp, capMs);
+        dueAt = gate.dueAt;
+        if (gate.draw) drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, victoryPose);
         frame = requestAnimationFrame(draw);
       };
       frame = requestAnimationFrame(draw);

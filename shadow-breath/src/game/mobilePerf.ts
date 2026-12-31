@@ -324,3 +324,40 @@ export function clampToPixelBudget(width: number, height: number, budget: number
     height: Math.max(180, Math.round(height * scale)),
   };
 }
+
+/**
+ * Keep a mobile canvas backing store from churning on sub-visible size
+ * changes. Assigning `canvas.width/height` clears the bitmap, so a 1px
+ * change caused by Chrome's dynamic toolbar, a fractional DPR, or the
+ * pixel-budget square root reads as a flash even though the CSS box barely
+ * moved. Desired sizes snap to a 16px grid and the current bitmap is kept
+ * while the snapped request is within 20px on both axes. A real rotation,
+ * fullscreen change, or governor resolution step is far larger and applies
+ * immediately. Desktop callers pass `enabled=false` and keep exact sizes.
+ */
+export function stabilizeCanvasSize(
+  currentWidth: number,
+  currentHeight: number,
+  desiredWidth: number,
+  desiredHeight: number,
+  enabled = true,
+): { width: number; height: number } {
+  if (!enabled) {
+    return {
+      width: Math.max(1, Math.round(desiredWidth)),
+      height: Math.max(1, Math.round(desiredHeight)),
+    };
+  }
+  const snap = (value: number) => Math.max(16, Math.round(value / 16) * 16);
+  const width = snap(desiredWidth);
+  const height = snap(desiredHeight);
+  if (
+    currentWidth > 0
+    && currentHeight > 0
+    && Math.abs(width - currentWidth) <= 20
+    && Math.abs(height - currentHeight) <= 20
+  ) {
+    return { width: currentWidth, height: currentHeight };
+  }
+  return { width, height };
+}
