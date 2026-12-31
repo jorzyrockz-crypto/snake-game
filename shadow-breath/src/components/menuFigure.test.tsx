@@ -31,6 +31,8 @@ const menu = (mode: GameMode) => plain(renderToString(
     onBackHome={() => {}}
     onSelectChar={() => {}}
     onMarkHeroUpdateSeen={() => {}}
+    onOpenArmory={() => {}}
+    onOpenPets={() => {}}
     onSelectMode={() => {}}
     onSelectDifficulty={() => {}}
     onSelectChapter={() => {}}
@@ -59,6 +61,17 @@ describe('whose figure the menu shows', () => {
       expect(count(html, 'class="spotlight-figure"')).toBe(1);
       expect(html).not.toContain('br-figure');
     });
+  });
+
+  it('moves Armory and Pet Sanctuary into floating figure actions', () => {
+    const html = menu('story');
+    const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+
+    expect(header).not.toContain('aria-label="Armory"');
+    expect(header).not.toContain('aria-label="Pet Sanctuary"');
+    expect(html).toContain('class="spotlight-figure-actions"');
+    expect(count(html, 'aria-label="Armory"')).toBe(1);
+    expect(count(html, 'aria-label="Pet Sanctuary"')).toBe(1);
   });
 
   it('puts exactly one figure on the open gauntlet, and it is the boss', () => {

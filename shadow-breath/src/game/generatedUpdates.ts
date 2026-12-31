@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ab98844",
+    "version": "#3091dfc",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Announcer callouts for arena duel win/lose",
+    "title": "Use each fighter's dossier backdrop on…",
     "highlights": [
+      "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
       "Hide wave pill in arena duels; extend PvP versus loading screen",
       "Make Armory stat floaters legible: below totals, bolder, outlined",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add Phantom Fang and Foxfire Core icons",
       "Add per-chapter gear sets and wire all equipment passives",
       "Add agent skill triggers for research and redesign",
-      "Fix mobile screen flicker from canvas, viewport and atlas churn",
-      "Include audio in the title patcher check"
+      "Fix mobile screen flicker from canvas, viewport and atlas churn"
     ]
   },
   {

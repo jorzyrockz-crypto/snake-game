@@ -916,32 +916,6 @@ export function MainMenu({
               Arena
             </button>
           )}
-          {onOpenArmory && (
-            <button
-              type="button"
-              className="spotlight-util-btn"
-              data-sfx="toggle"
-              onClick={() => {
-                setShowHeroUpdates(false);
-                onOpenArmory();
-              }}
-            >
-              Armory
-            </button>
-          )}
-          {onOpenPets && (
-            <button
-              type="button"
-              className="spotlight-util-btn"
-              data-sfx="toggle"
-              onClick={() => {
-                setShowHeroUpdates(false);
-                onOpenPets();
-              }}
-            >
-              Pets
-            </button>
-          )}
           {onOpenMissions && (
             <button
               type="button"
@@ -1174,22 +1148,70 @@ export function MainMenu({
             >
               LV {save.heroLevels?.[selectedChar.id] ?? 1}
             </span>
-            {Object.keys(HERO_UPDATES).length > 0 && (
-              <button
-                type="button"
-                className="spotlight-update-icon-btn spotlight-figure-update-btn"
-                data-sfx="toggle"
-                aria-expanded={showHeroUpdates}
-                aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
-                title="Hero updates"
-                onClick={() => {
-                  if (!showHeroUpdates) setUpdateCardIndex(0);
-                  setShowHeroUpdates((v) => !v);
-                }}
-              >
-                <span aria-hidden="true">✦</span>
-                {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
-              </button>
+            {(Object.keys(HERO_UPDATES).length > 0 || onOpenArmory || onOpenPets) && (
+              <div className="spotlight-figure-actions">
+                {Object.keys(HERO_UPDATES).length > 0 && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    data-sfx="toggle"
+                    aria-expanded={showHeroUpdates}
+                    aria-label={`Hero updates${selectedHeroUpdateUnseen ? `, new update for ${selectedChar.name}` : ''}`}
+                    title="Hero updates"
+                    onClick={() => {
+                      if (!showHeroUpdates) setUpdateCardIndex(0);
+                      setShowHeroUpdates((v) => !v);
+                    }}
+                  >
+                    <span aria-hidden="true">✦</span>
+                    {selectedHeroUpdateUnseen && <span className="spotlight-update-icon-dot" aria-hidden="true" />}
+                  </button>
+                )}
+                {onOpenArmory && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    data-sfx="toggle"
+                    aria-haspopup="dialog"
+                    aria-label="Armory"
+                    title="Armory"
+                    onClick={() => {
+                      setShowHeroUpdates(false);
+                      onOpenArmory();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M12 3l7 2.6V11c0 4.6-3 7.8-7 10-4-2.2-7-5.4-7-10V5.6L12 3Z" />
+                      <path d="M12 7.2v5.8" />
+                      <path d="M9.8 10h4.4" />
+                      <path d="M10.5 16.5h3" />
+                    </svg>
+                  </button>
+                )}
+                {onOpenPets && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    data-sfx="toggle"
+                    aria-haspopup="dialog"
+                    aria-label="Pet Sanctuary"
+                    title="Pet Sanctuary"
+                    onClick={() => {
+                      setShowHeroUpdates(false);
+                      onOpenPets();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+                      <path d="M12 12.9c3 0 5.7 2.2 5.7 4.7 0 1.7-1.3 2.8-3 2.8-1 0-1.7-.3-2.7-.3s-1.7.3-2.7.3c-1.7 0-3-1.1-3-2.8 0-2.5 2.7-4.7 5.7-4.7Z" />
+                      <ellipse cx="5.1" cy="10.4" rx="1.65" ry="2.25" transform="rotate(-18 5.1 10.4)" />
+                      <ellipse cx="8.3" cy="6.6" rx="1.7" ry="2.35" transform="rotate(-7 8.3 6.6)" />
+                      <ellipse cx="12" cy="5.5" rx="1.75" ry="2.4" />
+                      <ellipse cx="15.7" cy="6.6" rx="1.7" ry="2.35" transform="rotate(7 15.7 6.6)" />
+                      <ellipse cx="18.9" cy="10.4" rx="1.65" ry="2.25" transform="rotate(18 18.9 10.4)" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
