@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d25b420",
+    "version": "#ecf11df",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add mid-run monster gear drops with banked…",
+    "title": "Give the Skill Tree real medallion visuals…",
     "highlights": [
+      "Give the Skill Tree real medallion visuals in hero colors",
       "Add mid-run monster gear drops with banked loot",
       "Consolidate figure actions into the right-hand column",
       "Port Skill Tree + unified notifications; float Skills/Stats buttons",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Redesign Armory header hierarchy; hero name in semibold white",
       "Show hero bust and name in Armory header",
       "Right-align wrapped Salvage commons button in Armory filter row",
-      "Make Armory affinity highlights per-hero",
-      "Redesign Armory with compare deltas, sorting, owner and source labels"
+      "Make Armory affinity highlights per-hero"
     ]
   },
   {

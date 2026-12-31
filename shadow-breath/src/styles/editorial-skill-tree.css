@@ -516,6 +516,36 @@
   }
 }
 
+.stree-stat-floaters {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.stree-stat-floater {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--stree-hero-2);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  animation: stree-float-up 1.6s ease-out both;
+}
+
+@keyframes stree-float-up {
+  0% { opacity: 0; transform: translateY(8px); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stree-edge.is-active {
     animation: none;
@@ -533,5 +563,10 @@
   .stree-medal,
   .stree-cta {
     transition: none;
+  }
+
+  .stree-stat-floater {
+    animation: none;
+    opacity: 1;
   }
 }

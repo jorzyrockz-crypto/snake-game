@@ -12,6 +12,7 @@ import {
   nodeRankFor,
   spentOnHeroTree,
   type SkillNodeDef,
+  type SkillTreeBonuses,
   type SkillTreeSaveState,
 } from '../game/skillTree';
 import type { CharacterId } from '../game/types';
@@ -35,6 +36,32 @@ const BRANCH_MEDALS: Record<string, string> = {
   step: 'ui/skill-tree/step-medallion.webp',
   spirit: 'ui/skill-tree/spirit-medallion.webp',
 };
+
+/** "+3% Attack"-style lines for a node's per-rank bonuses (gain direction). */
+const BONUS_LINES: Array<{ key: keyof SkillTreeBonuses; label: string; invert?: boolean }> = [
+  { key: 'atkPct', label: 'Attack' },
+  { key: 'hpPct', label: 'Max HP' },
+  { key: 'speedPct', label: 'Move Speed' },
+  { key: 'critChance', label: 'Crit Chance' },
+  { key: 'dashCdPct', label: 'Dash Cooldown', invert: true },
+  { key: 'skillCdPct', label: 'Skill Cooldown', invert: true },
+  { key: 'energyGainPct', label: 'Energy Gain' },
+  { key: 'conditionalDmgPct', label: 'Conditional Damage' },
+  { key: 'bossDmgPct', label: 'Boss Damage' },
+  { key: 'ultDmgPct', label: 'Ultimate Damage' },
+];
+
+export function formatBonusLines(perRank: Partial<SkillTreeBonuses>): string[] {
+  const lines: string[] = [];
+  for (const { key, label, invert } of BONUS_LINES) {
+    const v = perRank[key];
+    if (!v) continue;
+    const pct = Math.round(Math.abs(v) * 1000) / 10;
+    const text = Number.isInteger(pct) ? `${pct}` : pct.toFixed(1);
+    lines.push(`${invert ? '-' : '+'}${text}% ${label}`);
+  }
+  return lines;
+}
 
 interface EdgeGeom {
   id: string;
@@ -69,6 +96,26 @@ export function SkillTreeOverlay({
   const boardRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [edges, setEdges] = useState<EdgeGeom[]>([]);
+
+  // Floating "+N% Stat" gains that burst from the medallion on unlock/equip.
+  const [statFloaters, setStatFloaters] = useState<Array<{ id: number; x: number; y: number; lines: string[] }>>([]);
+  useEffect(() => {
+    if (statFloaters.length === 0) return undefined;
+    const id = window.setTimeout(() => setStatFloaters([]), 1650);
+    return () => window.clearTimeout(id);
+  }, [statFloaters]);
+
+  const spawnStatFloaters = (node: SkillNodeDef) => {
+    const lines = formatBonusLines(node.perRank);
+    const board = boardRef.current;
+    const el = nodeRefs.current[node.id];
+    if (lines.length === 0 || !board || !el) return;
+    const b = board.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2 - b.left;
+    const y = r.top - b.top;
+    setStatFloaters((prev) => [...prev.slice(-2), { id: Date.now() + Math.random(), x, y, lines }]);
+  };
 
   useEffect(() => {
     const computeEdges = () => {
@@ -175,6 +222,25 @@ export function SkillTreeOverlay({
                 />
               ))}
             </svg>
+
+            {statFloaters.map((f) => (
+              <div
+                key={f.id}
+                className="stree-stat-floaters"
+                style={{ left: f.x, top: f.y }}
+                aria-hidden="true"
+              >
+                {f.lines.map((line, i) => (
+                  <span
+                    key={line}
+                    className="stree-stat-floater"
+                    style={{ animationDelay: `${i * 90}ms` }}
+                  >
+                    {line}
+                  </span>
+                ))}
+              </div>
+            ))}
 
             <div className="stree-grid">
               {SKILL_BRANCHES.map((branch) => {
@@ -300,7 +366,8 @@ export function SkillTreeOverlay({
                 className="stree-cta"
                 disabled={isActiveKeystone}
                 onClick={() => {
-                  audio?.click();
+                  spawnStatFloaters(selected);
+                  audio?.playLevelUp();
                   onEquipKeystone(heroId, selected.id);
                 }}
               >
@@ -312,7 +379,8 @@ export function SkillTreeOverlay({
                 className="stree-cta"
                 disabled={!unlockable}
                 onClick={() => {
-                  audio?.click();
+                  spawnStatFloaters(selected);
+                  audio?.playLevelUp();
                   onUnlock(heroId, selected.id);
                 }}
               >
