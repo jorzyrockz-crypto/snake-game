@@ -4,6 +4,7 @@ import {
   LUMI_ARROW_VFX_ATLAS,
   HANA_BOLT_VFX_ATLAS,
   JORUX_VFX_ATLAS,
+  JORUX_ULT_ATLAS,
   JORUX_SKILLS_ATLAS,
   PEBBLE_VFX_ATLAS,
   VEXA_BOLT_ATLAS,
@@ -39,6 +40,16 @@ import type { BossId, CharacterId } from './types';
 /** Cache-busting query tokens for art replaced in place at an existing filename. */
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'boss-2-asura-atlas.webp': 'remodel1',
+  'jorux_spritesheet.webp': 'sheet12v6',
+  'jorux_spritesheet-mobile.webp': 'sheet12v6',
+  'jorux-states.webp': 'sheet12v6',
+  'jorux-states-mobile.webp': 'sheet12v6',
+  'jorux_skills.webp': 'skillpose2',
+  'jorux_skills-mobile.webp': 'skillpose2',
+  'jorux_vfx.webp': 'dragvfx1',
+  'jorux_vfx-mobile.webp': 'dragvfx1',
+  'jorux_ult.webp': 'ultseq1',
+  'jorux_ult-mobile.webp': 'ultseq1',
   'sfx/ui/level-up.mp3': 'lvl2',
   'world-map.webp': 'continent2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
@@ -55,6 +66,11 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'skills/hana-skill2.webp': 'icon1',
   'skills/hana-skill3.webp': 'icon1',
   'skills/hana-ult.webp': 'icon1',
+  'skills/jorux-basic.webp': 'joruxicon3',
+  'skills/jorux-skill1.webp': 'joruxicon3',
+  'skills/jorux-skill2.webp': 'joruxicon3',
+  'skills/jorux-skill3.webp': 'joruxicon3',
+  'skills/jorux-ult.webp': 'joruxicon3',
   // Replaced in place: the old plate was opaque, so a cached copy would keep
   // drawing a black badge over the Chapter VII card.
   'ui/crest-abyss.webp': 'alpha1',
@@ -281,7 +297,7 @@ const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
   theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
   vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
   hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse'],
-  jorux: ['joruxVfx', 'joruxSkills'],
+  jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills'],
 };
 
 const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];
@@ -471,6 +487,7 @@ export class AssetLibrary {
       registerAtlas(LUMI_ARROW_VFX_ATLAS.asset, LUMI_ARROW_VFX_ATLAS.file, LUMI_ARROW_VFX_ATLAS.width, LUMI_ARROW_VFX_ATLAS.height),
       registerAtlas(HANA_BOLT_VFX_ATLAS.asset, HANA_BOLT_VFX_ATLAS.file, HANA_BOLT_VFX_ATLAS.width, HANA_BOLT_VFX_ATLAS.height),
       registerAtlas(JORUX_VFX_ATLAS.asset, JORUX_VFX_ATLAS.file, JORUX_VFX_ATLAS.width, JORUX_VFX_ATLAS.height),
+      registerAtlas(JORUX_ULT_ATLAS.asset, JORUX_ULT_ATLAS.file, JORUX_ULT_ATLAS.width, JORUX_ULT_ATLAS.height),
       registerAtlas(JORUX_SKILLS_ATLAS.asset, JORUX_SKILLS_ATLAS.file, JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height),
       registerAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       registerAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),

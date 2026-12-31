@@ -37,7 +37,7 @@ export function HUD({ snapshot }: HUDProps) {
   const objectivePercent = Math.max(0, Math.min(100, (snapshot.kills / snapshot.goal) * 100));
   const xpPercent = Math.max(0, Math.min(100, (snapshot.xp / snapshot.nextXp) * 100));
   const ultimateReady = snapshot.energy >= 100;
-  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : snapshot.char === 'theo' ? 'Energy · Spirit Echo' : snapshot.char === 'vexa' ? 'Energy · Hex' : snapshot.char === 'hana' ? 'Energy · Sakura' : snapshot.char === 'jorux' ? 'Energy · Astral' : 'Energy · Static';
+  const energyLabel = snapshot.char === 'yuki' ? 'Shadow Art' : snapshot.char === 'ren' ? 'Energy · Ignite' : snapshot.char === 'lumi' ? 'Energy · Threads' : snapshot.char === 'theo' ? 'Energy · Spirit Echo' : snapshot.char === 'vexa' ? 'Energy · Hex' : snapshot.char === 'hana' ? 'Energy · Sakura' : snapshot.char === 'jorux' ? 'Energy · Dragon Ki' : 'Energy · Static';
   const ultimateEffect = snapshot.char === 'yuki' ? 'glacialNova' : snapshot.char === 'ren' ? 'solarInferno' : snapshot.char === 'lumi' ? 'celestialSoulWeaver' : snapshot.char === 'theo' ? 'golemAwakening' : snapshot.char === 'vexa' ? 'phantomEclipse' : snapshot.char === 'hana' ? 'thousandPetalEclipse' : snapshot.char === 'jorux' ? 'scarletStarfall' : 'tempestFangOverdrive';
   const basicHint = snapshot.char === 'yuki'
     ? 'Combo · builds Shadow Art'
@@ -52,7 +52,7 @@ export function HUD({ snapshot }: HUDProps) {
             : snapshot.char === 'hana'
               ? 'Ranged Petal Bolts · Heavy clears projectiles'
               : snapshot.char === 'jorux'
-                ? 'Ruby bolts · 3rd Snap · Heavy 3-sigil fan'
+                ? 'Dragon-Fang Combo · finisher builds Ki'
                 : `Momentum ${snapshot.momentum}/6 · Static → Overload`;
 
   return (
@@ -63,7 +63,7 @@ export function HUD({ snapshot }: HUDProps) {
         <div className="bar hp-bar"><i style={{ width: `${hpPercent}%` }} /></div>
       </div>
       <div className="hud-card">
-        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads slow · Lattice and Weaver detonate them' : snapshot.char === 'theo' ? 'Pebble marks demons · your next hit bites +12%' : snapshot.char === 'vexa' ? 'Hexed demons take +15% damage · Eclipse detonates every Hex' : snapshot.char === 'hana' ? 'Sakura spells pull waves, clear projectiles & heal the Lantern' : snapshot.char === 'jorux' ? 'Crimson Swap on a sigil-trapped foe triggers a double detonation' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
+        <div className="hud-label" title={snapshot.char === 'ren' ? 'Ignite stacks detonate with Dragon’s Breath' : snapshot.char === 'zeko' ? 'Static detonates with Tempest Fang Overdrive' : snapshot.char === 'lumi' ? 'Spirit Threads slow · Lattice and Weaver detonate them' : snapshot.char === 'theo' ? 'Pebble marks demons · your next hit bites +12%' : snapshot.char === 'vexa' ? 'Hexed demons take +15% damage · Eclipse detonates every Hex' : snapshot.char === 'hana' ? 'Sakura spells pull waves, clear projectiles & heal the Lantern' : snapshot.char === 'jorux' ? 'Dragon Ki stacks (max 5) — at full stacks, Azure Overdrive grants a barrier and empowers his next skill' : undefined}><span>{energyLabel}</span><span>{Math.floor(snapshot.energy)}%</span></div>
         <div className="hud-value hud-ultimate-name" title={snapshot.ultimateName}>{snapshot.ultimateName}</div>
         <div className="bar energy-bar"><i style={{ width: `${snapshot.energy}%` }} /></div>
       </div>

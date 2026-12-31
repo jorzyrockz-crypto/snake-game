@@ -70,7 +70,7 @@ function energyLabelFor(char: CharacterId): string {
   if (char === 'zeko') return 'Energy · Static';
   if (char === 'lumi') return 'Energy · Threads';
   if (char === 'theo') return 'Energy · Spirit Echo';
-  if (char === 'jorux') return 'Energy · Astral';
+  if (char === 'jorux') return 'Energy · Dragon Ki';
   return 'Energy · Hex';
 }
 
@@ -158,7 +158,7 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
   if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
   if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
-  if (char === 'jorux') return 'Crimson Swap on a sigil-trapped foe triggers a double detonation';
+  if (char === 'jorux') return 'Dragon Ki stacks (max 5) — at full stacks, Azure Overdrive grants a barrier and empowers his next skill';
   return undefined;
 }
 

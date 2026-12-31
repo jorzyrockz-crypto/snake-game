@@ -61,7 +61,7 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   theo: 'Guard · Companion',
   vexa: 'Illusion · Shadow Hex',
   hana: 'Range · Sakura Arcana',
-  jorux: 'Range · Astral Sigils',
+  jorux: 'Melee · Azure Dragon Ki',
 };
 
 type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';

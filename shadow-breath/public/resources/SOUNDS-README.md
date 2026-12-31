@@ -81,6 +81,14 @@ Skill + ultimate lines per hero (skill order: Skill 1 / Skill 2 / Skill 3 / Ulti
 | `theo` | `spirit-fist-barrage-1/2.mp3` | `seismic-counter-1/2.mp3` | `earth-spirit-aegis-1/2.mp3` | `colossal-golem-awakening-1.mp3` |
 | `vexa` | `shadow-blink-1/2.mp3` | `crescent-sweep-1/2.mp3` | `hall-of-mirrors-1/2.mp3` | `phantom-eclipse-1.mp3` |
 | `hana` | `blossom-snare-1/2.mp3` | `starfall-ribbon-1/2.mp3` | `dreamstep-bloom-1/2.mp3` | `thousand-petal-eclipse-1.mp3` |
+| `jorux` | `dragon-core-blast-1.mp3` | `coiling-dragon-rush-1.mp3` | `tri-dragon-roar-1.mp3` | `inferno-dragon-descent-1.mp3` |
+
+Jorux additionally ships `atk-1.mp3` / `atk-2.mp3` / `atk-3.mp3` (basic-combo
+kiai on hits 1 / 2 / 3, the finisher sharing hit 3) and `knockback-1.mp3`
+(played when a hit physically knocks him back). His common lines currently
+ship single takes (`select-1`, `hurt-1`, `lowhp-1`, `victory-1`, `death-1`);
+recorded `-2` variants go live by listing them in `HERO_VOICE_FILES.jorux`
+in `src/audio.ts`.
 
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.

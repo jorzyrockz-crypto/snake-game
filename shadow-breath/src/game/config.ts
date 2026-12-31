@@ -211,20 +211,20 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   jorux: {
     id: 'jorux',
     name: 'Jorux',
-    className: 'Astral Noble',
+    className: 'The Azure Dragon Fist',
     age: 32,
     asset: 'jorux',
-    cellSize: 256,
-    atlasSize: 1024,
+    cellSize: 512,
+    atlasSize: 2048,
     hp: 96,
     speed: 228,
     damage: 18,
     range: 240,
     color: '#dc2626',
-    secondary: '#d97706',
-    ultimate: 'Scarlet Starfall (Shadow Burst)',
-    description: 'A bare-handed crimson-and-gold wizard who commands ruby sigil traps, piercing crystalline lances, spatial swaps, and falling starlight.',
-    skillDescription: 'Sigils · Lance · Swap · Starfall',
+    secondary: '#38bdf8',
+    ultimate: 'Sky Dragon Descent (Shadow Burst)',
+    description: 'Jorux wears the crimson sash of a borderland demon hunter, but the power burning inside him is pure azure lightning-flame — the unbound spirit of an ancient sky-dragon he tamed bare-handed. Refusing blades or staves, he channels the dragon’s ki directly through his fists and kicks, sending glowing blue spirit-dragons tearing across the battlefield.',
+    skillDescription: 'Sphere · Rush · Barrage · Descent',
   },
 };
 
@@ -328,6 +328,18 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // (then kneeling), and the fall — the katana coming to rest beside her.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  jorux: {
+    asset: 'joruxStates',
+    file: 'jorux-states.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: hurt recoil in the air, hit and thrown to the ground,
+    // kneeling critical idle, then the collapse.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -409,12 +421,12 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   jorux: {
     asset: 'jorux',
-    file: 'jorux_skills.webp',
-    width: 1024,
-    height: 1024,
+    file: 'jorux_spritesheet.webp',
+    width: 2048,
+    height: 2048,
     columns: 4,
     rows: 4,
-    cellSize: 256,
+    cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
 };
@@ -875,45 +887,70 @@ export const THOUSAND_PETAL_ECLIPSE = {
 } as const;
 
 export const JORUX_TUNING = {
-  sigilDamage: 26,
+  sigilDamage: 22, // S1 listed damage (actual orb contact + detonation below)
   sigilLifetimeSec: 7.0,
   sigilRadius: 72,
   maxActiveSigils: 4,
-  swapDamage: 22,
+  swapDamage: 20, // S3 listed damage (actual per-head damage below)
   swapKnockback: 26,
   swapFallbackBlink: 160,
   swapSynergyHitStop: 0.045,
   swapSynergyDelaySec: 0.03,
-  lanceDamage: 32,
-  starfallBarrageTotalDamage: 60,
-  starfallFinisherDamage: 50,
-  starfallMeteorCount: 6,
+  lanceDamage: 26,
+  starfallFinisherDamage: 56, // slam damage (Phase 3, all enemies)
+  starfallDiveDamage: 32, // dragon dive touchdown damage (Phase 2 landing, near target)
+  starfallDiveWindowPx: 260, // dive strike window around the target (x distance, any lane)
+  starfallAnchorAheadPx: 220, // ult anchor/dive target sits this far in front of Jorux
+  starfallDiveAtSec: 0.41, // dive touchdown delay after the barrage starts (cast ~0.76s)
+  starfallFinisherAtSec: 0.45, // finisher slam delay after the barrage starts (cast ~0.8s, on dive landing)
+  // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
+  kiMaxStacks: 5,
+  kiDurationSec: 6.0,
+  kiAttackSpeedPerStack: 0.05, // +5% attack speed per Dragon Ki stack
+  kiDamagePerStack: 0.04, // +4% dragonfire damage per Dragon Ki stack
+  barrierHp: 45, // Dragon Barrier pool granted at Azure Overdrive (5 stacks)
+  empoweredDamageMult: 1.3,
+  empoweredRadiusMult: 1.25,
+  orbDamage: 14, // Azure Dragon Sphere contact (pierce) damage
+  orbExplodeDamage: 24, // Azure Dragon Sphere starburst detonation damage
+  orbSpeed: 720,
+  orbDurationSec: 1.15,
+  orbExplodeRadius: 120,
+  orbDragSlowSec: 0.8, // light demons dragged in the orb tail are slowed
+  rushPillarDamage: 8, // Coiling Dragon Rush wake flame pillars
+  rushPillarRadius: 85,
+  dragonHeadDamage: 21, // Tri-Dragon Barrage per-head damage
+  dragonHeadSpeed: 800,
+  dragonHeadDurationSec: 0.9,
+  dragonHeadKnockback: 42,
+  pillarDamage: 14, // Azure Overdrive empowered flame pillars
+  pillarDelaySec: 0.25,
 } as const;
 
 export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
   sigilSpread: {
-    name: 'Sigil Spread',
-    description: 'Fires 4 spinning crimson sigils that arm on the floor as traps. Triggering them erupts in a ruby pillar.',
+    name: 'Azure Dragon Sphere',
+    description: 'Gathers swirling blue ki between both palms and fires a compressed Dragon Sphere straight across the lane — it drags light enemies along its swirling tail before detonating in a crisp azure starburst explosion on heavy impact.',
     key: 'U / 1',
-    cooldown: 6.0,
+    cooldown: 6.5,
     castDuration: 0.44,
     hitAt: 0.16,
     damage: JORUX_TUNING.sigilDamage,
   },
   rubyLance: {
-    name: 'Ruby Lance',
-    description: 'Charges triple muzzle rings and pierces every demon in the lane with a crystalline crimson lance.',
+    name: 'Coiling Dragon Rush',
+    description: 'Surges forward in a high-speed Dragon Sprint wrapped in a coiled blue serpent-dragon, finishing with a flying spinning dragon kick that knocks enemies back — brief damage reduction mid-dash, sizzling blue ground flames left in his wake.',
     key: 'I / 2',
-    cooldown: 6.5,
+    cooldown: 7.0,
     castDuration: 0.42,
     hitAt: 0.12,
     damage: JORUX_TUNING.lanceDamage,
   },
   crimsonSwap: {
-    name: 'Crimson Swap',
-    description: 'Swaps places with the farthest foe and blasts them away — or warps directly onto a sigil-trapped foe for a double detonation.',
+    name: 'Tri-Dragon Barrage',
+    description: 'Plants his stance and drives a triple-dragon punch forward, unleashing three roaring azure dragon heads fanning across the upper, center, and lower lanes — tearing through clustered demon waves with heavy knockback.',
     key: 'O / 3',
-    cooldown: 8.0,
+    cooldown: 8.5,
     castDuration: 0.38,
     hitAt: 0.08,
     damage: JORUX_TUNING.swapDamage,
@@ -921,11 +958,11 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
 };
 
 export const SCARLET_STARFALL = {
-  name: 'Scarlet Starfall (Shadow Burst)',
+  name: 'Sky Dragon Descent (Shadow Burst)',
   key: 'E / K',
-  damage: 110,
+  damage: 88,
   radius: 1600,
-  duration: 2.0,
+  duration: 1.85,
 } as const;
 
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
@@ -958,7 +995,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   theo: 'Spirit-Fist Combo',
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
-  jorux: 'Scarlet Snap',
+  jorux: 'Dragon-Fang Martial Arts',
 };
 
 /** One-liner shown for each hero's basic attack in the dossier. */
@@ -970,7 +1007,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
-  jorux: 'Bare-handed ruby bolts ending in a finger-snap rune burst and a 3-sigil heavy fan.',
+  jorux: 'Rising dragon uppercut, sweeping roundhouse kick, and a forward dragon-palm thrust that fires a roaring azure dragon head down the lane — combo finishers build Dragon Ki stacks (max 5).',
 };
 
 export interface HeroUpdateEntry {
@@ -1008,6 +1045,16 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
       'At full Momentum his orbiting sparks burn one projectile per stack — six shots per full charge, and blocking never refreshes the decay',
       'Skill hits feed Momentum, so his speed holds up between basic attacks',
       'Momentum shows as a crackling aura around Zeko — arcs and sparks build with stacks, gold at full',
+    ],
+  },
+  jorux: {
+    tag: 'Redesigned',
+    changes: [
+      'New look: crimson-and-black hunter gear with red sash and tattoos — a bare-handed brawler who refuses blades and staves',
+      'Complete art redraw: battle sprite sheets, hurt & death states, skill cast poses, and azure dragonfire effects all remade to match',
+      'Skills rebuilt around the martial kit: Azure Dragon Sphere · Coiling Dragon Rush · Tri-Dragon Barrage · Sky Dragon Descent',
+      'Dragon Ki builds to 5 stacks; at full stacks Azure Overdrive flares — Dragon Barrier protection plus empowered blue flame pillars under his next skill’s impacts',
+      'Fresh roster bust portrait and skill icons in the new dragonfire style',
     ],
   },
 };
@@ -1705,16 +1752,33 @@ export const HANA_BOLT_VFX_ATLAS: EffectAtlasDefinition = {
   width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
 };
 
+// Blue-dragon VFX atlas rebuilt from the user's projectile sheet: one
+// element per effect kind in the 4x4 grid (cell row/col per kind lives in
+// the renderer's JORUX_VFX_CELL map).
 export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxVfx',
   file: 'jorux_vfx.webp',
-  width: 1344, height: 756, columns: 4, rows: 4, cellSize: 336,
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
+// Jorux's cast-pose sheet (full-body poses, drawn in place of the base
+// attack/special rows while a skill casts): rows are sigilSpread /
+// rubyLance / crimsonSwap / ultimate, 4 cast frames each, baseline y=491
+// in 512px cells — same convention as the hero + state sheets.
+// Jorux ult finisher sequence (user sheet): 16 frames left->right,
+// top->bottom — vortex forms, sky dragon emerges/coils, dives, impact
+// explosion, flame residue and embers fading. Played piecewise across the
+// Sky Dragon Descent timeline (summon -> hover -> dive -> impact).
+export const JORUX_ULT_ATLAS: EffectAtlasDefinition = {
+  asset: 'joruxUlt',
+  file: 'jorux_ult.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
 export const JORUX_SKILLS_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxSkills',
   file: 'jorux_skills.webp',
-  width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
 export const HANA_BOLT_VFX_FRAMES: Record<HanaBoltVfxKind, VfxWindow> = {
