@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#dbc4c22",
+    "version": "#d40e984",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add Phantom Fang and Foxfire Core icons",
+    "title": "Redesign Armory with compare deltas,…",
     "highlights": [
+      "Redesign Armory with compare deltas, sorting, owner and source labels",
       "Add Phantom Fang and Foxfire Core icons",
       "Add per-chapter gear sets and wire all equipment passives",
       "Add agent skill triggers for research and redesign",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Reflect all Dec 31 changes in the updates panel",
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
       "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
-      "Refresh Yuki's skill icons to match her updated kit",
-      "Fix Yuki shrinking during Glacial Nova"
+      "Refresh Yuki's skill icons to match her updated kit"
     ]
   },
   {
@@ -83,8 +83,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "highlights": [
       "Regenerate the in-game changelog for the VFX fallback pass",
       "Kurokage's procedural VFX only paint when the supplied sheet is missing",
-      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
-      "Skills and projectiles measure to the drawn body, not the centre"
+      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist"
     ]
   }
 ];

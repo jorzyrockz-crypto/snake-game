@@ -54,7 +54,24 @@ const STAT_KEYS: ReadonlyArray<{ key: keyof EquipStatBonuses; label: string }> =
   { key: 'energyPct', label: 'ENG' },
 ];
 
-type SortMode = 'quality' | 'level' | 'newest';
+type SortMode = 'quality' | 'level' | 'newest' | 'forHero';
+
+/** Per-hero gear affinity: the stats each kit actually wants, mirroring how
+ *  Honkai: Star Rail and Genshin highlight a character's recommended affixes
+ *  in gold. Primary stats render bright gold, secondary stats pale gold, and
+ *  the "Best for" sort ranks pieces by the same preference. */
+const HERO_GEAR_AFFINITY: Readonly<
+  Record<CharacterId, { primary: keyof EquipStatBonuses; secondary: keyof EquipStatBonuses }>
+> = {
+  yuki: { primary: 'critChance', secondary: 'atkPct' },
+  ren: { primary: 'atkPct', secondary: 'energyPct' },
+  zeko: { primary: 'speedPct', secondary: 'energyPct' },
+  lumi: { primary: 'energyPct', secondary: 'atkPct' },
+  theo: { primary: 'hpPct', secondary: 'atkPct' },
+  vexa: { primary: 'critChance', secondary: 'speedPct' },
+  hana: { primary: 'energyPct', secondary: 'speedPct' },
+  jorux: { primary: 'atkPct', secondary: 'energyPct' },
+};
 
 function formatStatLine(stats: EquipStatBonuses): string {
   const parts: string[] = [];
@@ -128,11 +145,19 @@ export function ArmoryOverlay({
   // Sorting is a display order only; it never hides items (filtering does that).
   // Default mirrors Genshin's Quality > Level baseline so the best new drop is
   // always at the top of the pile.
+  const affinity = HERO_GEAR_AFFINITY[heroId];
   const visible = [...slotFiltered].sort((a, b) => {
     const ta = getEquipTemplate(a.templateId);
     const tb = getEquipTemplate(b.templateId);
     if (sortMode === 'newest') return 0; // inventory order is acquisition order
     if (!ta || !tb) return 0;
+    if (sortMode === 'forHero') {
+      const score = (stats: Partial<EquipStatBonuses>) =>
+        ((stats[affinity.primary] ?? 0) > 0 ? 2 : 0) + ((stats[affinity.secondary] ?? 0) > 0 ? 1 : 0);
+      return score(tb.baseStats) - score(ta.baseStats)
+        || RARITY_RANK[tb.rarity] - RARITY_RANK[ta.rarity]
+        || b.level - a.level;
+    }
     if (sortMode === 'level') {
       return b.level - a.level || RARITY_RANK[tb.rarity] - RARITY_RANK[ta.rarity];
     }
@@ -148,6 +173,7 @@ export function ArmoryOverlay({
   const upgradeCost = selected && selectedTpl ? equipUpgradeCost(selectedTpl.rarity, selected.level) : null;
   const salvageVal = selected && selectedTpl ? equipSalvageValue(selectedTpl.rarity, selected.level) : 0;
   const canUpgrade = upgradeCost !== null && essence >= upgradeCost;
+  const selectedScaled = selected && selectedTpl ? scaledItemStats(selectedTpl, selected.level) : null;
   const totals = computeEquipBonuses(heroId, equipSave);
 
   // Compare block inputs: the piece currently in this slot for this hero.
@@ -249,6 +275,7 @@ export function ArmoryOverlay({
                   <option value="quality">Quality</option>
                   <option value="level">Level</option>
                   <option value="newest">Newest first</option>
+                  <option value="forHero">Best for {hero.name}</option>
                 </select>
               </label>
               {hasSpareCommons && (
@@ -291,6 +318,9 @@ export function ArmoryOverlay({
                       <img src={assetUrl(tpl.icon)} alt="" aria-hidden="true" className="arm-item-icon" />
                       <div className="arm-item-copy">
                         <span className="arm-item-name" style={{ color: meta.color }}>
+                          {(tpl.baseStats[affinity.primary] ?? 0) > 0 && (
+                            <span className="arm-item-affinity" aria-hidden="true">◆ </span>
+                          )}
                           {tpl.special ? '✦ ' : ''}{tpl.name}
                         </span>
                         <span className="arm-item-meta">
@@ -326,7 +356,24 @@ export function ArmoryOverlay({
                   </div>
                 </div>
                 <p className="arm-detail-desc">{selectedTpl.description}</p>
-                <div className="arm-detail-stats">{formatStatLine(scaledItemStats(selectedTpl, selected.level))}</div>
+                <div className="arm-detail-stats">
+                  {selectedScaled && STAT_KEYS.some(({ key }) => selectedScaled[key] > 0)
+                    ? STAT_KEYS
+                      .filter(({ key }) => selectedScaled[key] > 0)
+                      .map(({ key, label }, idx) => (
+                        <span
+                          key={key}
+                          className={
+                            key === affinity.primary ? 'is-affinity'
+                              : key === affinity.secondary ? 'is-affinity-soft'
+                                : undefined
+                          }
+                        >
+                          {`${idx > 0 ? ' · ' : ''}+${Math.round(selectedScaled[key] * 100)}% ${label}`}
+                        </span>
+                      ))
+                    : 'No bonus'}
+                </div>
                 {selectedOwner && (
                   <p className="arm-detail-note">
                     Equipped to {CHARACTERS[selectedOwner].name}

@@ -13,10 +13,10 @@ const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
 const audio = { click: () => {}, playLevelUp: () => {} } as unknown as AudioManager;
 
-function render(save: EquipmentSaveState): string {
+function render(save: EquipmentSaveState, heroId: 'ren' | 'yuki' = 'ren'): string {
   return plain(renderToString(
     <ArmoryOverlay
-      heroId="ren"
+      heroId={heroId}
       equipSave={save}
       essence={10000}
       audio={audio}
@@ -61,6 +61,24 @@ describe('ArmoryOverlay redesign affordances', () => {
     const html = render(save);
     expect(html).toContain('Upgrade to Lv. 2');
     expect(html).toContain('aria-label="Sort gear"');
+  });
+
+  it('highlights the selected hero’s primary affinity stat in gold', () => {
+    // Frost Edge carries ATK + CRIT. Ren wants ATK first; Yuki wants CRIT first.
+    const renHtml = render(save, 'ren');
+    expect(renHtml).toContain('class="is-affinity">+8% ATK');
+    expect(renHtml).not.toContain('is-affinity-soft');
+
+    const yukiHtml = render(save, 'yuki');
+    expect(yukiHtml).toContain('class="is-affinity-soft">+8% ATK');
+    expect(yukiHtml).toContain('class="is-affinity"> · +2% CRIT');
+  });
+
+  it('marks affinity matches in the list and offers a per-hero sort', () => {
+    const yukiHtml = render(save, 'yuki');
+    expect(yukiHtml).toContain('arm-item-affinity');
+    expect(yukiHtml).toContain('Best for Yuki');
+    expect(render(save, 'ren')).toContain('Best for Ren');
   });
 
   it('notes an empty slot instead of a compare block', () => {
