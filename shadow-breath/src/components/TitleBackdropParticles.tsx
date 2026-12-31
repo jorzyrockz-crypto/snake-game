@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { frameGate } from '../game/frameGate';
-import { isCoarseTouchDevice } from '../game/mobilePerf';
+import { isCoarseTouchDevice, stabilizeCanvasSize } from '../game/mobilePerf';
 
 type TitleParticleKind =
   | 'ember'
@@ -243,9 +243,22 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
       const dpr = Math.min(isMobileTouch ? 1.5 : 2, window.devicePixelRatio || 1);
       width = nextW;
       height = nextH;
-      canvas.width = Math.round(nextW * dpr);
-      canvas.height = Math.round(nextH * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Never assign the same backing size back: canvas.width assignment
+      // clears the bitmap even when the value is unchanged, so a repeat
+      // ResizeObserver tick (dynamic toolbar jitter) flashed the particles
+      // blank for a frame. Mobile sizes also snap/stick within 20px.
+      const stable = stabilizeCanvasSize(
+        canvas.width,
+        canvas.height,
+        Math.round(nextW * dpr),
+        Math.round(nextH * dpr),
+        isMobileTouch,
+      );
+      if (canvas.width !== stable.width || canvas.height !== stable.height) {
+        canvas.width = stable.width;
+        canvas.height = stable.height;
+      }
+      ctx.setTransform(stable.width / nextW, 0, 0, stable.height / nextH, 0, 0);
 
       if (!initialized) {
         let idx = 0;

@@ -333,17 +333,22 @@ export const MAX_DEGRADE_LEVEL = 5;
 
 /** Governor step: degrade one level when the smoothed frame time has stayed
  *  above ~26ms (≈38fps) for a sustained stretch (180 frames on desktop, 45 on
- *  mobile). Every level RECOVERS one step after ~10s of solid 60fps
- *  (ema < 17.5ms) so a calm stretch turns sharp again — including level 1,
- *  whose glow returns once the loop has proven healthy for the full
- *  recovery window (600 desktop / 300 mobile frames — long enough that a
- *  single busy wave can't toggle it). The runtime also resets to level 0 on
+ *  mobile). Every level RECOVERS one step after a long healthy stretch
+ *  (ema < budget × 1.05) so a calm stretch turns sharp again — including
+ *  level 1, whose glow returns once the loop has proven healthy for the full
+ *  recovery window (600 desktop / 1200 mobile frames). Mobile recovery is
+ *  deliberately slower than degradation: recovering after only a few calm
+ *  seconds made resolution/glow pop back and forth between waves, which
+ *  reads as screen flicker on phones. The runtime also resets to level 0 on
  *  stage/settings change.
  *
- * Mobile/tablet Android (`isMobile=true`) reacts twice as fast (45 frames to
- * degrade, 300 to recover): a phone that is already at 38fps is thermally
- * throttling, and waiting 1.5s per level × 4 levels = 6s of slideshow before
- * reaching the floor is the difference between playable and unplayable.
+ * Mobile/tablet Android (`isMobile=true`) still degrades twice as fast
+ * (45 frames): a phone that is already at 38fps is thermally throttling,
+ * and waiting 1.5s per level × 4 levels = 6s of slideshow before reaching
+ * the floor is the difference between playable and unplayable. Recovery is
+ * the asymmetric half — 1200 healthy frames (20s at 60fps, 40s at the
+ * governor's own 30fps cap) per step — because a borderline phone otherwise
+ * oscillates quality every quiet wave.
  * Desktop waits 180 frames (~3s) to degrade so a brief skill/GC burst can
  * never cascade into a permanent mid-stage downgrade.
  *
@@ -354,8 +359,8 @@ export const MAX_DEGRADE_LEVEL = 5;
  * take ~15–20s of slideshow at 9fps to reach the floor, so jump straight to
  * level 4. Level 5 is the last resort: if the EMA is STILL ≥44ms 30+ frames
  * after reaching level 4, drop to the hard floor (0.5x scale — see the
- * runtime for the exact dials). Recovery stays gradual (300 healthy frames
- * per step), so neither emergency step can oscillate. NOTE: this bounds how
+ * runtime for the exact dials). Recovery stays gradual (1200 healthy frames
+ * per step on mobile), so neither emergency step can oscillate. NOTE: this bounds how
  * long a collapse lasts; it cannot guarantee a frame rate on hardware whose
  * minimum per-frame work (simulation + raster) exceeds the budget even at
  * the floor/settings — reported on a real Mali-G57 phone at ~9fps despite
@@ -371,7 +376,7 @@ export function nextDegradeLevel(
   isMobile = false,
 ): number {
   const degradeAfter = isMobile ? 45 : 180;
-  const recoverAfter = isMobile ? 300 : 600;
+  const recoverAfter = isMobile ? 1200 : 600;
   // Emergency floor (see header comment): EMA ≥44ms sustained = loop collapse.
   if (isMobile && emaFrameMs >= 44 && framesSinceAdjust > 12) {
     if (level >= MAX_DEGRADE_LEVEL) return MAX_DEGRADE_LEVEL;

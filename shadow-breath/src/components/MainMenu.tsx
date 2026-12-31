@@ -9,7 +9,7 @@ import {
 } from '../game/difficulty';
 import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from '../game/renderer';
 import { frameGate } from '../game/frameGate';
-import { isCoarseTouchDevice } from '../game/mobilePerf';
+import { isCoarseTouchDevice, stabilizeCanvasSize } from '../game/mobilePerf';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
@@ -215,14 +215,23 @@ function AmbientParticles({ color }: { color: string }) {
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.5 : 2);
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const cssW = Math.max(1, rect.width || 1);
+      const cssH = Math.max(1, rect.height || 1);
+      // Same sticky backing size as the battle/title canvases: a couple of
+      // pixels of toolbar/DPR jitter must not clear the particle layer.
+      const stable = stabilizeCanvasSize(
+        canvas.width,
+        canvas.height,
+        Math.max(1, Math.round(cssW * dpr)),
+        Math.max(1, Math.round(cssH * dpr)),
+        isMobileTouch,
+      );
+      if (canvas.width !== stable.width || canvas.height !== stable.height) {
+        canvas.width = stable.width;
+        canvas.height = stable.height;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w: rect.width || 1, h: rect.height || 1 };
+      ctx.setTransform(stable.width / cssW, 0, 0, stable.height / cssH, 0, 0);
+      return { w: cssW, h: cssH };
     };
 
     let size = resize();
@@ -1159,6 +1168,12 @@ export function MainMenu({
               height={512}
               aria-label={`${selectedChar.name} animated preview`}
             />
+            <span
+              className="spotlight-level-chip"
+              aria-label={`${selectedChar.name} level ${save.heroLevels?.[selectedChar.id] ?? 1}`}
+            >
+              LV {save.heroLevels?.[selectedChar.id] ?? 1}
+            </span>
             {Object.keys(HERO_UPDATES).length > 0 && (
               <button
                 type="button"

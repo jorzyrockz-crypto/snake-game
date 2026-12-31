@@ -3,7 +3,7 @@ import { bossForStage, GAME_HEIGHT, GAME_WIDTH, HERO_SKILL_IDS, RANGED_MINION_SP
 import { clamp } from './random';
 import { AssetLibrary } from './assets';
 import { DEFAULT_GRAPHICS_SETTINGS, MAX_DEGRADE_LEVEL, effectiveFrameCap, nextDegradeLevel, withCrispHeroResolution, type GraphicsSettings } from './graphicsSettings';
-import { clampToPixelBudget, crispHeroPixelBudget, detectMobilePerfProfile, type MobilePerfProfile } from './mobilePerf';
+import { clampToPixelBudget, crispHeroPixelBudget, detectMobilePerfProfile, stabilizeCanvasSize, type MobilePerfProfile } from './mobilePerf';
 import { DEFAULT_KEYBINDINGS, isKeyBound, normalizeKey, type Keybindings } from './keybindings';
 import { drawBackdropCover, drawGame } from './renderer';
 import { frameGate } from './frameGate';
@@ -941,6 +941,13 @@ export class GameRuntime {
     const budgeted = clampToPixelBudget(targetW, targetH, pixelBudget);
     targetW = budgeted.width;
     targetH = budgeted.height;
+    // Mobile backing stores are sticky (see stabilizeCanvasSize): dynamic
+    // toolbar / fractional-DPR jitter of a few pixels must not clear and
+    // resize the bitmap every frame. Large changes — rotation, fullscreen,
+    // governor steps — still apply in the same sync.
+    const stable = stabilizeCanvasSize(this.canvas.width, this.canvas.height, targetW, targetH, this.isMobile);
+    targetW = stable.width;
+    targetH = stable.height;
 
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
