@@ -19,6 +19,7 @@ import { sanitizeMissionsState } from './game/missions';
 import { emptyPetSave, sanitizePetSave } from './game/pets';
 import { emptyEquipSave, sanitizeEquipSave } from './game/equipment';
 import { emptyArenaSave, sanitizeArenaSave, type ArenaSaveState } from './game/arena';
+import { emptySkillTreeSave, sanitizeSkillTreeSave, type SkillTreeSaveState } from './game/skillTree';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -200,6 +201,7 @@ export function loadSave(): SaveData {
       pets: emptyPetSave(),
       equipment: emptyEquipSave(),
       arena: emptyArenaSave(),
+      skillTrees: emptySkillTreeSave(),
     };
   }
   try {
@@ -293,6 +295,7 @@ export function loadSave(): SaveData {
       pets: sanitizePetSave(raw.pets),
       equipment: sanitizeEquipSave(raw.equipment),
       arena: sanitizeArenaSave((raw as { arena?: ArenaSaveState }).arena),
+      skillTrees: sanitizeSkillTreeSave((raw as { skillTrees?: SkillTreeSaveState }).skillTrees),
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,
@@ -307,6 +310,7 @@ export function loadSave(): SaveData {
       pets: emptyPetSave(),
       equipment: emptyEquipSave(),
       arena: emptyArenaSave(),
+      skillTrees: emptySkillTreeSave(),
     };
   }
 }

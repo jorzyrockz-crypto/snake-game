@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioManager } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
@@ -29,6 +29,18 @@ import { MissionsOverlay } from './components/MissionsOverlay';
 import { PetSanctuaryOverlay } from './components/PetSanctuaryOverlay';
 import { ArmoryOverlay } from './components/ArmoryOverlay';
 import { ArenaOverlay } from './components/ArenaOverlay';
+import { SkillTreeOverlay } from './components/SkillTreeOverlay';
+import { ToastHost, type AppToast } from './components/ToastHost';
+import { computeMenuNotifications } from './game/notifications';
+import {
+  canUnlockNode,
+  computeSkillTreeBonuses,
+  emptyHeroSkillTreeSave,
+  emptySkillTreeSave,
+  getHeroSkillTree,
+  nextNodeCost,
+  spentOnHeroTree,
+} from './game/skillTree';
 import {
   ARENA_TIERS,
   computeArenaMatchDelta,
@@ -139,6 +151,21 @@ export default function App() {
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [petsOpen, setPetsOpen] = useState(false);
   const [armoryOpen, setArmoryOpen] = useState(false);
+  const [skillTreeOpen, setSkillTreeOpen] = useState(false);
+  const [appToasts, setAppToasts] = useState<AppToast[]>([]);
+  const toastIdRef = useRef(1);
+  const pushToast = useCallback((message: string, tone: AppToast['tone'] = 'default') => {
+    const id = toastIdRef.current++;
+    setAppToasts((prev) => {
+      if (prev.some((t) => t.message === message)) return prev;
+      return [...prev.slice(-1), { id, message, tone }];
+    });
+    const ms = tone === 'gold' ? 4200 : 2800;
+    window.setTimeout(() => {
+      setAppToasts((prev) => prev.filter((t) => t.id !== id));
+    }, ms);
+  }, []);
+  const menuNotifications = useMemo(() => computeMenuNotifications(save), [save]);
   const [arenaOpen, setArenaOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).has('duel');
@@ -1032,7 +1059,9 @@ export default function App() {
             onOpenPets={() => setPetsOpen(true)}
             onOpenArmory={() => setArmoryOpen(true)}
             onOpenArena={() => setArenaOpen(true)}
+            onOpenSkillTree={() => setSkillTreeOpen(true)}
             unclaimedMissionsCount={unclaimedMissionsCount(save)}
+            notifications={menuNotifications}
             onClaimMission={(missionId) => {
               setSave((current) => {
                 const next = { ...current, missions: claimMissionById(current, missionId) };
@@ -1147,6 +1176,7 @@ export default function App() {
             arenaRuleset={save.arena?.ruleset ?? 'equalized'}
             arenaSave={save.arena ?? emptyArenaSave()}
             arenaRanked={activeArenaRanked}
+            skillTreeBonuses={computeSkillTreeBonuses(save.char, save.skillTrees)}
             onArenaResult={(won) => {
               const rival = activeArenaRival;
               if (!rival) return;
@@ -1301,10 +1331,105 @@ export default function App() {
               persistSave(next);
               return next;
             });
+            pushToast('Arena milestone claimed!', 'gold');
           }}
           onClose={() => setArenaOpen(false)}
         />
       )}
+      {skillTreeOpen && (() => {
+        const totalMedals = save.missions?.unlockedMedals?.length ?? 0;
+        const spentMedals = (Object.keys(save.skillTrees?.byHero ?? {}) as CharacterId[]).reduce(
+          (sum, h) => sum + spentOnHeroTree(save.skillTrees, h).medals,
+          0,
+        );
+        const availableMedals = Math.max(0, totalMedals - spentMedals);
+        return (
+        <SkillTreeOverlay
+          heroId={save.char}
+          skillTrees={save.skillTrees ?? emptySkillTreeSave()}
+          essence={save.missions?.essence ?? 0}
+          medals={availableMedals}
+          audio={audio}
+          onUnlock={(heroId, nodeId) => {
+            setSave((current) => {
+              const prevTrees = current.skillTrees ?? emptySkillTreeSave();
+              const node = getHeroSkillTree(heroId).find((n) => n.id === nodeId);
+              const curEssence = current.missions?.essence ?? 0;
+              const curTotalMedals = current.missions?.unlockedMedals?.length ?? 0;
+              const curSpentMedals = (Object.keys(prevTrees.byHero) as CharacterId[]).reduce(
+                (sum, h) => sum + spentOnHeroTree(prevTrees, h).medals,
+                0,
+              );
+              const curAvailableMedals = Math.max(0, curTotalMedals - curSpentMedals);
+              if (!node || !current.missions || !canUnlockNode(prevTrees, heroId, node, curEssence, curAvailableMedals)) {
+                return current;
+              }
+              const cost = nextNodeCost(prevTrees, heroId, node);
+              if (!cost) return current;
+              const prevHero = prevTrees.byHero[heroId] ?? emptyHeroSkillTreeSave();
+              const nextRank = (prevHero.ranks[nodeId] ?? 0) + 1;
+              const nextHero = {
+                ranks: { ...prevHero.ranks, [nodeId]: nextRank },
+                activeKeystone: node.tier === 3 && !prevHero.activeKeystone ? nodeId : prevHero.activeKeystone,
+              };
+              const next = {
+                ...current,
+                missions: {
+                  ...current.missions,
+                  essence: curEssence - cost.essence,
+                },
+                skillTrees: {
+                  byHero: { ...prevTrees.byHero, [heroId]: nextHero },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Skill node unlocked!', 'gold');
+          }}
+          onEquipKeystone={(heroId, nodeId) => {
+            setSave((current) => {
+              const prevTrees = current.skillTrees ?? emptySkillTreeSave();
+              const prevHero = prevTrees.byHero[heroId];
+              if (!prevHero || (prevHero.ranks[nodeId] ?? 0) < 1) return current;
+              const next = {
+                ...current,
+                skillTrees: {
+                  byHero: {
+                    ...prevTrees.byHero,
+                    [heroId]: { ...prevHero, activeKeystone: nodeId },
+                  },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Keystone equipped');
+          }}
+          onResetHero={(heroId) => {
+            setSave((current) => {
+              const prevTrees = current.skillTrees ?? emptySkillTreeSave();
+              const spent = spentOnHeroTree(prevTrees, heroId);
+              if ((spent.essence === 0 && spent.medals === 0) || !current.missions) return current;
+              const nextByHero = { ...prevTrees.byHero };
+              delete nextByHero[heroId];
+              const next = {
+                ...current,
+                missions: {
+                  ...current.missions,
+                  essence: current.missions.essence + spent.essence,
+                },
+                skillTrees: { byHero: nextByHero },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Skill tree reset — Essence refunded');
+          }}
+          onClose={() => setSkillTreeOpen(false)}
+        />
+        );
+      })()}
       {armoryOpen && (
         <ArmoryOverlay
           heroId={save.char}
@@ -1492,6 +1617,7 @@ export default function App() {
         <div key={`tx-${transitionSeq}`} className="screen-transition-veil" aria-hidden="true" />
       )}
       <LandscapeGate />
+      <ToastHost toasts={appToasts} />
     </div>
   );
 }

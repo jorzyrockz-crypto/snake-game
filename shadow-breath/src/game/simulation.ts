@@ -132,6 +132,7 @@ import {
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetId } from './pets';
 import type { EquipStatBonuses } from './equipment';
 import { ARENA_RULES, arenaComboMultiplier, type ArenaRivalProfile, type ArenaRuleset } from './arena';
+import type { SkillTreeBonuses } from './skillTree';
 import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor, type DifficultyId } from './difficulty';
 import { clamp, randomBetween } from './random';
 import type {
@@ -199,6 +200,7 @@ export function createGameState(
   petOverride?: { id: PetId | null; rank: number },
   equipBonuses?: EquipStatBonuses,
   equipSpecials?: string[],
+  skillTreeBonuses?: SkillTreeBonuses,
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -224,8 +226,8 @@ export function createGameState(
   const petCfg = activePetId ? PET_CONFIGS[activePetId] : undefined;
   const passiveCfg = petCfg?.passive;
   const sigBond = activePetId ? signatureBondFor(activePetId, char) : null;
-  const hpAllocMult = 1 + statBonusPct('hp', statAllocation?.hp ?? 0) + (equipBonuses?.hpPct ?? 0);
-  const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0) + (equipBonuses?.speedPct ?? 0);
+  const hpAllocMult = 1 + statBonusPct('hp', statAllocation?.hp ?? 0) + (equipBonuses?.hpPct ?? 0) + (skillTreeBonuses?.hpPct ?? 0);
+  const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0) + (equipBonuses?.speedPct ?? 0) + (skillTreeBonuses?.speedPct ?? 0);
   const petHpBonus = (passiveCfg ? passiveCfg.bonusMaxHpPct * petMult : 0) + (sigBond?.bonusMaxHpPct ?? 0);
   const petSpdBonus = (passiveCfg ? (passiveCfg.bonusSpeedPct ?? 0) * petMult : 0) + (sigBond?.bonusSpeedPct ?? 0);
   const bondedHp = Math.round(character.hp * (1 + petHpBonus) * hpAllocMult);
@@ -236,6 +238,8 @@ export function createGameState(
     statAllocation,
     episodePart,
     equipSpecials,
+    equipBonuses,
+    skillTreeBonuses,
     elapsed: 0,
     kills: 0,
     score: 0,
@@ -561,7 +565,8 @@ export function startDash(state: GameState, input: InputState): boolean {
   // Equipment passives keyed off the dash itself (all read state.equipSpecials,
   // which createGameState seeds from the equipped items — see equipment.ts).
   const dashSpecials = state.equipSpecials ?? [];
-  player.dashCd = dashSpecials.includes('windstep') ? 1.1 * 0.85 : 1.1;
+  const dashBase = dashSpecials.includes('windstep') ? 1.1 * 0.85 : 1.1;
+  player.dashCd = Math.max(0.55, dashBase * (1 - (state.skillTreeBonuses?.dashCdPct ?? 0)));
   player.inv = 0.28;
   player.dashBoost = DASH_BOOST_DURATION;
   if (dashSpecials.includes('gale-edge')) player.dashSurgeTimer = 2;
@@ -736,7 +741,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
     return false;
   }
   const definition = SKILL_DEFINITIONS[skill];
-  setSkillCooldown(state, skill, definition.cooldown);
+  setSkillCooldown(state, skill, definition.cooldown * (1 - Math.min(0.4, state.skillTreeBonuses?.skillCdPct ?? 0)));
   state.stats.skillsCast += 1;
   player.attack = {
     time: 0,
@@ -1017,7 +1022,11 @@ function floatText(state: GameState, x: number, y: number, text: string, color: 
  *  flat rate. Returns the scaled amount actually granted. */
 function addEnergy(state: GameState, amount: number): number {
   if (amount <= 0) return 0;
-  const spiritMult = 1 + statBonusPct('energy', state.statAllocation?.energy ?? 0);
+  const spiritMult =
+    1 +
+    statBonusPct('energy', state.statAllocation?.energy ?? 0) +
+    (state.equipBonuses?.energyPct ?? 0) +
+    (state.skillTreeBonuses?.energyGainPct ?? 0);
   const stillWaterMult = state.equipSpecials?.includes('still-water') ? 1.15 : 1;
   const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult * stillWaterMult;
   state.player.energy = clamp(state.player.energy + scaled, 0, 100);
@@ -1342,7 +1351,20 @@ export function damageEnemy(
   if (state.stats.comboChain > state.stats.maxCombo) state.stats.maxCombo = state.stats.comboChain;
   // Spirit Thread no longer amplifies damage: it drags movement and primes the
   // Spirit Lattice shatter / Celestial Soul Weaver sunburst instead.
-  let finalAmount = amount * (1 + statBonusPct('attack', state.statAllocation?.attack ?? 0));
+  const tree = state.skillTreeBonuses;
+  const equip = state.equipBonuses;
+  let finalAmount =
+    amount *
+    (1 +
+      statBonusPct('attack', state.statAllocation?.attack ?? 0) +
+      (equip?.atkPct ?? 0) +
+      (tree?.atkPct ?? 0));
+  if (tree && amount > 0) {
+    const isCond = (enemy.slow ?? 0) > 0 || (enemy.stun ?? 0) > 0 || (enemy.maxHp > 0 && enemy.hp / enemy.maxHp < 0.35);
+    if (tree.conditionalDmgPct > 0 && isCond) finalAmount *= 1 + tree.conditionalDmgPct;
+    if (tree.bossDmgPct > 0 && enemy.kind === 'boss') finalAmount *= 1 + tree.bossDmgPct;
+    if (tree.ultDmgPct > 0 && state.player.attack?.kind === 'ultimate') finalAmount *= 1 + tree.ultDmgPct;
+  }
   // Vexa's Hex brand: hexed demons take amplified damage while it burns.
   if ((enemy.hexTimer ?? 0) > 0 && amount > 0) {
     finalAmount *= VEXA_HEX.damageTakenMultiplier;
@@ -1351,7 +1373,7 @@ export function damageEnemy(
   // Yuki carries her own high crit rate, and Precision stat allocation
   // grants crit chance (1.5×) to every hero.
   let crit = false;
-  const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0);
+  const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0) + (equip?.critChance ?? 0) + (tree?.critChance ?? 0);
   const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
     : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
   const totalCrit = baseCrit + allocCrit;
@@ -7661,6 +7683,8 @@ export function startArenaDuel(
     state.player.speed = basePlayerHero.speed;
     state.statAllocation = undefined;
     state.equipSpecials = [];
+    state.equipBonuses = undefined;
+    state.skillTreeBonuses = undefined;
   } else {
     state.player.maxHp = Math.round(
       (basePlayerHero.hp + (state.player.maxHp - basePlayerHero.hp) * ARENA_RULES.softCapFactor)
@@ -7669,6 +7693,33 @@ export function startArenaDuel(
     state.equipSpecials = (state.equipSpecials ?? []).filter(
       (id) => !(ARENA_RULES.disabledSpecials as readonly string[]).includes(id),
     );
+    if (state.equipBonuses) {
+      const f = ARENA_RULES.softCapFactor;
+      const e = state.equipBonuses;
+      state.equipBonuses = {
+        atkPct: e.atkPct * f,
+        hpPct: e.hpPct * f,
+        speedPct: e.speedPct * f,
+        critChance: e.critChance * f,
+        energyPct: e.energyPct * f,
+      };
+    }
+    if (state.skillTreeBonuses) {
+      const f = ARENA_RULES.softCapFactor;
+      const b = state.skillTreeBonuses;
+      state.skillTreeBonuses = {
+        atkPct: b.atkPct * f,
+        hpPct: b.hpPct * f,
+        speedPct: b.speedPct * f,
+        critChance: b.critChance * f,
+        dashCdPct: b.dashCdPct * f,
+        skillCdPct: b.skillCdPct * f,
+        energyGainPct: b.energyGainPct * f,
+        conditionalDmgPct: b.conditionalDmgPct * f,
+        bossDmgPct: b.bossDmgPct * f,
+        ultDmgPct: b.ultDmgPct * f,
+      };
+    }
   }
   state.player.hp = state.player.maxHp;
 

@@ -7,6 +7,10 @@ import type { GameMode } from '../game/types';
 import type { AssetLibrary } from '../game/assets';
 import type { AudioManager } from '../audio';
 import { DEFAULT_SAVE } from '../save';
+import { computeMenuNotifications } from '../game/notifications';
+import { emptyMissionsState } from '../game/missions';
+import { emptyPetSave } from '../game/pets';
+import { emptyEquipSave } from '../game/equipment';
 
 const assets = { get: () => undefined, ensureLoaded: () => Promise.resolve() } as unknown as AssetLibrary;
 const audio = {} as unknown as AudioManager;
@@ -19,9 +23,20 @@ const audio = {} as unknown as AudioManager;
  */
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
-const menu = (mode: GameMode) => plain(renderToString(
+const menu = (mode: GameMode) => {
+  const save = {
+    ...DEFAULT_SAVE,
+    mode,
+    // Seeded Armory inventory (weapon + garment, nothing equipped) and the
+    // standard pet/mission defaults, so notification state is deterministic:
+    // Armory dots (empty slots), Stats pills (3 starter points), rest quiet.
+    missions: emptyMissionsState(),
+    pets: emptyPetSave(),
+    equipment: emptyEquipSave(),
+  };
+  return plain(renderToString(
   <MainMenu
-    save={{ ...DEFAULT_SAVE, mode }}
+    save={save}
     selectedChapter={2}
     assets={assets}
     audio={audio}
@@ -33,6 +48,9 @@ const menu = (mode: GameMode) => plain(renderToString(
     onMarkHeroUpdateSeen={() => {}}
     onOpenArmory={() => {}}
     onOpenPets={() => {}}
+    onOpenStats={() => {}}
+    onOpenSkillTree={() => {}}
+    notifications={computeMenuNotifications(save)}
     onSelectMode={() => {}}
     onSelectDifficulty={() => {}}
     onSelectChapter={() => {}}
@@ -40,7 +58,8 @@ const menu = (mode: GameMode) => plain(renderToString(
       onEnterAbyss={() => {}}
     onResetSave={() => {}}
   />,
-));
+  ));
+};
 
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
@@ -70,8 +89,24 @@ describe('whose figure the menu shows', () => {
     expect(header).not.toContain('aria-label="Armory"');
     expect(header).not.toContain('aria-label="Pet Sanctuary"');
     expect(html).toContain('class="spotlight-figure-actions"');
-    expect(count(html, 'aria-label="Armory"')).toBe(1);
+    expect(count(html, 'aria-label="Armory')).toBe(1);
     expect(count(html, 'aria-label="Pet Sanctuary"')).toBe(1);
+  });
+
+  it('floats Skills and Stats Upgrade beside the level chip, with notification badges', () => {
+    const html = menu('story');
+
+    // Skills / Stats live in the left-hand floating cluster under the LV chip.
+    expect(html).toContain('class="spotlight-figure-actions is-left"');
+    expect(count(html, 'aria-label="Skills')).toBe(1);
+    expect(count(html, 'aria-label="Stats upgrade')).toBe(1);
+
+    // Unified notification system (ported from main): seeded-but-unequipped
+    // starter gear dots Armory, and the 3 starter Spirit Points pill Stats.
+    expect(html).toContain('aria-label="Armory (gear ready to equip)"');
+    expect(html).toContain('aria-label="Stats upgrade (3 unspent stat points)"');
+    expect(html).toContain('notif-pill');
+    expect(html).toContain('notif-dot');
   });
 
   it('puts exactly one figure on the open gauntlet, and it is the boss', () => {

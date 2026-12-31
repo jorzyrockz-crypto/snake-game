@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3091dfc",
+    "version": "#c431166",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Use each fighter's dossier backdrop on…",
+    "title": "Move Armory and Pets to floating hero actions",
     "highlights": [
+      "Move Armory and Pets to floating hero actions",
       "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
       "Hide wave pill in arena duels; extend PvP versus loading screen",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Redesign Armory with compare deltas, sorting, owner and source labels",
       "Add Phantom Fang and Foxfire Core icons",
       "Add per-chapter gear sets and wire all equipment passives",
-      "Add agent skill triggers for research and redesign",
-      "Fix mobile screen flicker from canvas, viewport and atlas churn"
+      "Add agent skill triggers for research and redesign"
     ]
   },
   {

@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { resolveActivePetId, type PetId } from '../game/pets';
+import type { MenuNotifications } from '../game/notifications';
+import { NotificationBadge } from './NotificationBadge';
+import { computeEquipBonuses } from '../game/equipment';
+import { computeSkillTreeBonuses } from '../game/skillTree';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
@@ -36,7 +40,9 @@ interface MainMenuProps {
   onOpenPets?: () => void;
   onOpenArmory?: () => void;
   onOpenArena?: () => void;
+  onOpenSkillTree?: () => void;
   unclaimedMissionsCount?: number;
+  notifications?: MenuNotifications;
   onClaimMission?: (missionId: string) => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
@@ -315,7 +321,9 @@ export function MainMenu({
   onOpenPets,
   onOpenArmory,
   onOpenArena,
+  onOpenSkillTree,
   unclaimedMissionsCount = 0,
+  notifications,
   onClaimMission,
   onBackHome,
   onSelectChar,
@@ -734,22 +742,28 @@ export function MainMenu({
   const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
 
   const heroAlloc = heroAllocationFor(save.heroAllocations, selectedChar.id);
+  const equipBonuses = computeEquipBonuses(selectedChar.id, save.equipment);
+  const skillBonuses = computeSkillTreeBonuses(selectedChar.id, save.skillTrees);
   const totalStatPts = earnedStatPointsFor(save.chapterStars);
   const usedStatPts = totalAllocatedPoints(heroAlloc);
   const unspentStatPts = Math.max(0, totalStatPts - usedStatPts);
 
-  const hpVal = Math.round(selectedChar.hp * (1 + statBonusPct('hp', heroAlloc.hp)));
-  const atkVal = Math.round(selectedChar.damage * (1 + statBonusPct('attack', heroAlloc.attack)));
-  const spdVal = Math.round(selectedChar.speed * (1 + statBonusPct('speed', heroAlloc.speed)));
-  const critBonus = statBonusPct('crit', heroAlloc.crit);
-  const engBonus = statBonusPct('energy', heroAlloc.energy);
+  const hpPct = statBonusPct('hp', heroAlloc.hp) + equipBonuses.hpPct + skillBonuses.hpPct;
+  const atkPct = statBonusPct('attack', heroAlloc.attack) + equipBonuses.atkPct + skillBonuses.atkPct;
+  const spdPct = statBonusPct('speed', heroAlloc.speed) + equipBonuses.speedPct + skillBonuses.speedPct;
+  const critBonus = statBonusPct('crit', heroAlloc.crit) + equipBonuses.critChance + skillBonuses.critChance;
+  const engBonus = statBonusPct('energy', heroAlloc.energy) + equipBonuses.energyPct + skillBonuses.energyGainPct;
+
+  const hpVal = Math.round(selectedChar.hp * (1 + hpPct));
+  const atkVal = Math.round(selectedChar.damage * (1 + atkPct));
+  const spdVal = Math.round(selectedChar.speed * (1 + spdPct));
 
   const statRows = [
-    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: heroAlloc.hp > 0 },
-    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: heroAlloc.attack > 0 },
-    { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: heroAlloc.speed > 0 },
-    { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: heroAlloc.crit > 0 },
-    { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: heroAlloc.energy > 0 },
+    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: hpPct > 0 },
+    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: atkPct > 0 },
+    { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: spdPct > 0 },
+    { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: critBonus > 0 },
+    { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: engBonus > 0 },
   ];
 
   const bestLabel = save.mode === 'survival'
@@ -906,29 +920,32 @@ export function MainMenu({
           {onOpenArena && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
+              aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenArena();
               }}
             >
               Arena
+              <NotificationBadge state={notifications?.arena} />
             </button>
           )}
           {onOpenMissions && (
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-util-btn notif-host-btn"
               data-sfx="toggle"
-              aria-label={`Missions (${unclaimedMissionsCount} ready to claim)`}
+              aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
               title="Missions & Medals"
               onClick={() => {
                 setShowHeroUpdates(false);
                 onOpenMissions();
               }}
             >
-              Missions{unclaimedMissionsCount > 0 ? ` (${unclaimedMissionsCount})` : ''}
+              Missions
+              <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
             </button>
           )}
           <button
@@ -1148,6 +1165,54 @@ export function MainMenu({
             >
               LV {save.heroLevels?.[selectedChar.id] ?? 1}
             </span>
+            {(onOpenSkillTree || onOpenStats) && (
+              <div className="spotlight-figure-actions is-left">
+                {onOpenSkillTree && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn notif-host-btn"
+                    data-sfx="toggle"
+                    aria-haspopup="dialog"
+                    aria-label={`Skills${notifications?.skills.ariaSuffix ?? ''}`}
+                    title="Skill Tree"
+                    onClick={() => {
+                      setShowHeroUpdates(false);
+                      onOpenSkillTree();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M12 7.5V12m0 0-4.5 4.5M12 12l4.5 4.5" />
+                      <circle cx="12" cy="5" r="2.3" fill="currentColor" stroke="none" />
+                      <circle cx="7.5" cy="18.5" r="2.3" fill="currentColor" stroke="none" />
+                      <circle cx="16.5" cy="18.5" r="2.3" fill="currentColor" stroke="none" />
+                    </svg>
+                    <NotificationBadge state={notifications?.skills} />
+                  </button>
+                )}
+                {onOpenStats && (
+                  <button
+                    type="button"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn notif-host-btn"
+                    data-sfx="toggle"
+                    aria-haspopup="dialog"
+                    aria-label={`Stats upgrade${notifications?.stats.ariaSuffix ?? (unspentStatPts > 0 ? ` (${unspentStatPts} unspent Spirit Points)` : '')}`}
+                    title="Allocate Spirit Points"
+                    onClick={() => {
+                      setShowHeroUpdates(false);
+                      onOpenStats();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M4 7h8M16 7h4M4 12h3M11 12h9M4 17h10M18 17h2" />
+                      <circle cx="14" cy="7" r="2" />
+                      <circle cx="9" cy="12" r="2" />
+                      <circle cx="16" cy="17" r="2" />
+                    </svg>
+                    <NotificationBadge state={notifications?.stats ?? (unspentStatPts > 0 ? { kind: 'count', count: unspentStatPts, ariaSuffix: '' } : undefined)} />
+                  </button>
+                )}
+              </div>
+            )}
             {(Object.keys(HERO_UPDATES).length > 0 || onOpenArmory || onOpenPets) && (
               <div className="spotlight-figure-actions">
                 {Object.keys(HERO_UPDATES).length > 0 && (
@@ -1170,10 +1235,10 @@ export function MainMenu({
                 {onOpenArmory && (
                   <button
                     type="button"
-                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn notif-host-btn"
                     data-sfx="toggle"
                     aria-haspopup="dialog"
-                    aria-label="Armory"
+                    aria-label={`Armory${notifications?.armory.ariaSuffix ?? ''}`}
                     title="Armory"
                     onClick={() => {
                       setShowHeroUpdates(false);
@@ -1186,15 +1251,16 @@ export function MainMenu({
                       <path d="M9.8 10h4.4" />
                       <path d="M10.5 16.5h3" />
                     </svg>
+                    <NotificationBadge state={notifications?.armory} />
                   </button>
                 )}
                 {onOpenPets && (
                   <button
                     type="button"
-                    className="spotlight-update-icon-btn spotlight-figure-action-btn"
+                    className="spotlight-update-icon-btn spotlight-figure-action-btn notif-host-btn"
                     data-sfx="toggle"
                     aria-haspopup="dialog"
-                    aria-label="Pet Sanctuary"
+                    aria-label={`Pet Sanctuary${notifications?.pets.ariaSuffix ?? ''}`}
                     title="Pet Sanctuary"
                     onClick={() => {
                       setShowHeroUpdates(false);
@@ -1209,6 +1275,7 @@ export function MainMenu({
                       <ellipse cx="15.7" cy="6.6" rx="1.7" ry="2.35" transform="rotate(7 15.7 6.6)" />
                       <ellipse cx="18.9" cy="10.4" rx="1.65" ry="2.25" transform="rotate(18 18.9 10.4)" />
                     </svg>
+                    <NotificationBadge state={notifications?.pets} />
                   </button>
                 )}
               </div>
