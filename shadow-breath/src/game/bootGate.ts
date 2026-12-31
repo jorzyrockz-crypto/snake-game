@@ -12,7 +12,7 @@
  * the menu; the download pill tracks them and nothing the menu paints is in them.
  */
 export interface BootGateState {
-  /** Every boot key has settled (loaded or failed — failures are their own path). */
+  /** Every boot-checklist file (art + audio) has settled (loaded or failed). */
   filesLoaded: boolean;
   /** Boot filenames revealed one at a time in the checklist. */
   shown: number;

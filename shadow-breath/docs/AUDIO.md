@@ -16,6 +16,13 @@ not by copy.
 - The runtime (`src/game/runtime.ts`) watches simulation state sequences and
   triggers cues: wave-advance chime, boss entrance/defeat stings, hero
   ultimates, and Yuki's Frostbite freeze-snap/shatter hits.
+- Boot patcher check: the title loading panel verifies every shipped audio
+  file (music/SFX/voice from the build-generated `sw-manifest.json`, via
+  `src/game/audioBootCheck.ts`) into the service-worker cache alongside the
+  art boot files — same rows, progress, failure reporting, and retry. If the
+  manifest is unreadable it falls back to the runtime registries pruned to
+  shipped takes. Home lifts only after the audio check settles (or the 15s
+  boot safety ceiling forces the lift).
 
 ## SFX tuning specs (in `audio.ts`)
 

@@ -11,6 +11,7 @@ import { TitleBackdropParticles } from './components/TitleBackdropParticles';
 import type { LoadFileEntry } from './components/LoadFileList';
 import { TitleScreen } from './components/TitleScreen';
 import { AssetLibrary, type DownloadProgress } from './game/assets';
+import { AudioBootChecker, audioBootKey } from './game/audioBootCheck';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
@@ -154,17 +155,20 @@ export default function App() {
   const [touchEditorCollapsed, setTouchEditorCollapsed] = useState(false);
   const touchEditorCollapsedBeforeDrag = useRef(false);
   const assetsRef = useRef<AssetLibrary | null>(null);
+  const audioBootRef = useRef<AudioBootChecker | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const musicRef = useRef<DungeonMusicEngine | null>(null);
   const chapterStarsRef = useRef(save.chapterStars);
   chapterStarsRef.current = save.chapterStars;
   if (!assetsRef.current) assetsRef.current = new AssetLibrary();
+  if (!audioBootRef.current) audioBootRef.current = new AudioBootChecker();
   if (!audioRef.current) audioRef.current = new AudioManager(save.audio);
   if (!musicRef.current) musicRef.current = new DungeonMusicEngine(save.audio);
   // Boss/Lord/Phase cues duck the BGM through the audio manager's hook.
   audioRef.current.onBgmDuck = (targetGain, holdSec, recoverSec) =>
     musicRef.current?.duck(targetGain, holdSec, recoverSec);
   const assets = assetsRef.current;
+  const audioBoot = audioBootRef.current;
   const audio = audioRef.current;
   const music = musicRef.current;
   // Boot checklist for the title loading panel: every boot file is listed from
@@ -178,6 +182,7 @@ export default function App() {
   const [bootShown, setBootShown] = useState(0);
   const bootShownRef = useRef(0);
   const bootLoadedRef = useRef(false);
+  const bootAudioLoadedRef = useRef(false);
   const bootLiftedRef = useRef(false);
   const bootFirstWaveRef = useRef(false);
   // Timestamp when the boot readout first reached 100% (completion-hold start).
@@ -188,34 +193,31 @@ export default function App() {
   const [bgArtProgress, setBgArtProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0, firstWaveDone: false });
   const bgArtActiveRef = useRef(false);
   const bootSafetyForcedRef = useRef(false);
-  const bootTotal = new Set(assets.getBootKeys()).size;
+  // Checklist total = image boot files + shipped audio files. The audio half
+  // is only known once the manifest resolves, so it lives in state (render)
+  // mirrored to a ref (the boot watchdog reads it without re-running).
+  const imageBootTotal = new Set(assets.getBootKeys()).size;
+  const [bootTotal, setBootTotal] = useState(imageBootTotal);
+  const bootTotalRef = useRef(imageBootTotal);
+  const updateBootFile = useCallback((key: string, label: string, status: LoadFileEntry['status']) => {
+    bootEntriesRef.current.set(key, { key, label, status });
+    const entries = [...bootEntriesRef.current.values()];
+    setBootFiles(entries);
+    let settled = 0;
+    let failed = 0;
+    entries.forEach((entry) => {
+      if (entry.status === 'done' || entry.status === 'failed') settled += 1;
+      if (entry.status === 'failed') failed += 1;
+    });
+    setBootSettled(settled);
+    setBootFailureCount(failed);
+  }, []);
 
   useEffect(() => {
     let active = true;
     const startedAt = performance.now();
     assets.setProgressHandler((loaded, total) => {
       if (active && total > 0) setLoadProgress(Math.round((loaded / total) * 100));
-    });
-    // The checklist is seeded with every boot key before the first byte lands,
-    // so the player sees the whole job (61 files) instead of a line that fills in
-    // from nothing. From here each file walks queued → reading → loaded/failed.
-    bootEntriesRef.current = new Map(
-      assets.getBootKeys().map((key) => [key, { key, label: assets.fileForKey(key), status: 'queued' as const }]),
-    );
-    setBootFiles([...bootEntriesRef.current.values()]);
-    assets.setBootFileHandler((key, file, status) => {
-      if (!active) return;
-      bootEntriesRef.current.set(key, { key, label: file, status });
-      const entries = [...bootEntriesRef.current.values()];
-      setBootFiles(entries);
-      let settled = 0;
-      let failed = 0;
-      entries.forEach((entry) => {
-        if (entry.status === 'done' || entry.status === 'failed') settled += 1;
-        if (entry.status === 'failed') failed += 1;
-      });
-      setBootSettled(settled);
-      setBootFailureCount(failed);
     });
     let safetyUnlock = 0;
     let watchdog = 0;
@@ -227,70 +229,126 @@ export default function App() {
       setAllArtReady(true);
       void assets.startBackgroundPreload();
     };
-    // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever.
-    // It no longer jumps straight to Home: it snaps the readout to 100% and
-    // lets the watchdog lift after the same completion hold as the normal path.
-    safetyUnlock = window.setTimeout(() => {
-      if (!active || bootLiftedRef.current) return;
-      bootSafetyForcedRef.current = true; // lift via watchdog even if art is still downloading
-      bootLoadedRef.current = true;
-      bootShownRef.current = bootTotal;
-      setBootShown(bootTotal);
-      setLoadProgress(100);
-      if (!bootCompleteAtRef.current) bootCompleteAtRef.current = performance.now();
-    }, 15_000);
-    // Lift once the boot tier is in, its checklist has been shown filling to
-    // 100 %, and the first preload wave has settled — see `bootGate.ts`. Waves 2+
-    // keep streaming behind the menu; the pill tracks them from there.
-    watchdog = window.setInterval(() => {
+    const startBoot = async () => {
+      // Resolve the shipped-audio list first so the checklist total is stable
+      // before the bar moves (the checker falls back to the runtime registries
+      // when the manifest is unreadable). Only then seed every row — image boot
+      // files and audio files alike — so the player sees the whole job from the
+      // first frame instead of a line that fills in from nothing.
+      const audioFiles = await audioBoot.listFiles();
       if (!active) return;
-      const ready = bootGateOpen({
-        filesLoaded: bootLoadedRef.current,
-        shown: bootShownRef.current,
-        total: bootTotal,
-        firstWaveDone: bootFirstWaveRef.current,
-        forced: bootSafetyForcedRef.current,
+      const seeded = new Map<string, LoadFileEntry>();
+      for (const key of assets.getBootKeys()) {
+        seeded.set(key, { key, label: assets.fileForKey(key), status: 'queued' });
+      }
+      for (const file of audioFiles) {
+        const key = audioBootKey(file);
+        seeded.set(key, { key, label: file, status: 'queued' });
+      }
+      bootEntriesRef.current = seeded;
+      bootTotalRef.current = seeded.size;
+      setBootTotal(seeded.size);
+      setBootFiles([...seeded.values()]);
+      setBootSettled(0);
+      setBootFailureCount(0);
+      assets.setBootFileHandler((key, file, status) => {
+        if (active) updateBootFile(key, file, status);
       });
-      if (!ready) return;
-      const now = performance.now();
-      if (!bootCompleteAtRef.current) {
-        bootCompleteAtRef.current = now;
-      } else if (now - bootCompleteAtRef.current >= 450 && now - startedAt >= 650) {
-        liftBoot();
-      }
-    }, 80);
-    void assets.loadBootAssets().then(async () => {
-      if (!active) return;
-      bootLoadedRef.current = true;
-      // Boot files are in: start the background battle-art waves now (they
-      // used to start at lift) so the loading panel can track them too.
-      void assets.startBackgroundPreload();
-      // Anything that failed gets two more passes while the player is still on
-      // the title — that is what lets a cold cache actually finish at 100 %
-      // instead of reporting a failure the player can only live with.
-      for (let round = 0; round < 2 && active; round += 1) {
-        if (assets.getBootFailures().length === 0) break;
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+      const onAudioFile = (key: string, file: string, status: 'loading' | 'done' | 'failed') => {
+        if (active) updateBootFile(key, file, status);
+      };
+
+      // Hard boot safety ceiling (15s) so slow mobile Wi-Fi can never lock out Home forever.
+      // It no longer jumps straight to Home: it snaps the readout to 100% and
+      // lets the watchdog lift after the same completion hold as the normal path.
+      safetyUnlock = window.setTimeout(() => {
+        if (!active || bootLiftedRef.current) return;
+        bootSafetyForcedRef.current = true; // lift via watchdog even if files are still downloading
+        bootLoadedRef.current = true;
+        bootAudioLoadedRef.current = true;
+        bootShownRef.current = bootTotalRef.current;
+        setBootShown(bootTotalRef.current);
+        setLoadProgress(100);
+        if (!bootCompleteAtRef.current) bootCompleteAtRef.current = performance.now();
+      }, 15_000);
+      // Lift once the boot tier (art + audio) is in, its checklist has been shown
+      // filling to 100 %, and the first preload wave has settled — see
+      // `bootGate.ts`. Waves 2+ keep streaming behind the menu; the pill tracks
+      // them from there.
+      watchdog = window.setInterval(() => {
         if (!active) return;
-        setBootRetrying(true);
-        await assets.retryBootFailures();
+        const ready = bootGateOpen({
+          filesLoaded: bootLoadedRef.current && bootAudioLoadedRef.current,
+          shown: bootShownRef.current,
+          total: bootTotalRef.current,
+          firstWaveDone: bootFirstWaveRef.current,
+          forced: bootSafetyForcedRef.current,
+        });
+        if (!ready) return;
+        const now = performance.now();
+        if (!bootCompleteAtRef.current) {
+          bootCompleteAtRef.current = now;
+        } else if (now - bootCompleteAtRef.current >= 450 && now - startedAt >= 650) {
+          liftBoot();
+        }
+      }, 80);
+
+      void assets.loadBootAssets().then(async () => {
         if (!active) return;
-        setBootRetrying(false);
-      }
-      if (!active) return;
-      if (assets.getBootFailures().length > 0) {
-        setAssetNotice(`${assets.getBootFailures().length} file(s) could not load — retry from the checklist.`);
-      } else if (assets.errors.length) {
-        setAssetNotice('Some art could not load. The fallback renderer is active.');
-      }
-    });
+        bootLoadedRef.current = true;
+        // Boot files are in: start the background battle-art waves now (they
+        // used to start at lift) so the loading panel can track them too.
+        void assets.startBackgroundPreload();
+        // Anything that failed gets two more passes while the player is still on
+        // the title — that is what lets a cold cache actually finish at 100 %
+        // instead of reporting a failure the player can only live with.
+        for (let round = 0; round < 2 && active; round += 1) {
+          if (assets.getBootFailures().length === 0) break;
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+          if (!active) return;
+          setBootRetrying(true);
+          await assets.retryBootFailures();
+          if (!active) return;
+          setBootRetrying(false);
+        }
+        if (!active) return;
+        if (assets.getBootFailures().length > 0) {
+          setAssetNotice(`${assets.getBootFailures().length} file(s) could not load — retry from the checklist.`);
+        } else if (assets.errors.length) {
+          setAssetNotice('Some art could not load. The fallback renderer is active.');
+        }
+      });
+
+      // Audio rides the same checklist: every shipped music/SFX/voice file is
+      // verified into the service-worker cache before Home lifts, with the
+      // same two automatic retry passes as the art.
+      void audioBoot.checkAll(onAudioFile).then(async () => {
+        if (!active) return;
+        bootAudioLoadedRef.current = true;
+        for (let round = 0; round < 2 && active; round += 1) {
+          if (audioBoot.getFailures().length === 0) break;
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+          if (!active) return;
+          setBootRetrying(true);
+          await audioBoot.retryFailures(onAudioFile);
+          if (!active) return;
+          setBootRetrying(false);
+        }
+        if (!active) return;
+        const audioFailures = audioBoot.getFailures().length;
+        if (audioFailures > 0) {
+          setAssetNotice(`${audioFailures} audio file(s) could not load — retry from the checklist.`);
+        }
+      });
+    };
+    void startBoot();
     return () => {
       active = false;
       window.clearInterval(watchdog);
       window.clearTimeout(safetyUnlock);
       assets.setBootFileHandler(undefined);
     };
-  }, [assets, bootTotal]);
+  }, [assets, audioBoot, updateBootFile]);
 
   useEffect(() => assets.onDownloadProgress((progress) => {
     bgArtActiveRef.current = progress.active;
@@ -298,23 +356,27 @@ export default function App() {
     setBgArtProgress(progress);
   }), [assets]);
 
-  /** Manual retry, straight off the checklist. */
+  /** Manual retry, straight off the checklist (art + audio failures alike). */
   const retryBootFiles = useCallback(async () => {
     setBootRetrying(true);
     try {
-      const pending = await assets.retryBootFailures();
-      setAssetNotice(pending.length > 0 ? `${pending.length} file(s) still missing.` : '');
+      const [imagePending, audioPending] = await Promise.all([
+        assets.retryBootFailures(),
+        audioBoot.retryFailures((key, file, status) => updateBootFile(key, file, status)),
+      ]);
+      const pending = imagePending.length + audioPending.length;
+      setAssetNotice(pending > 0 ? `${pending} file(s) still missing.` : '');
     } finally {
       setBootRetrying(false);
     }
-  }, [assets]);
+  }, [assets, audioBoot, updateBootFile]);
 
   // Reveal the checklist one entry at a time at a readable pace; the panel's
   // progress bar is driven by this count, so name and bar stay in sync.
   useEffect(() => {
     if (bootShown >= bootSettled) return;
     // Pace adapts to checklist size so the whole parade stays ~1.6s max.
-    const delay = bootTotal > 0 ? Math.max(30, Math.min(110, Math.round(1600 / bootTotal))) : 110;
+    const delay = bootTotal > 0 ? Math.max(6, Math.min(110, Math.round(1600 / bootTotal))) : 110;
     const timer = window.setTimeout(() => {
       bootShownRef.current += 1;
       setBootShown(bootShownRef.current);

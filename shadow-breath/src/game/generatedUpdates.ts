@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#7adfb9e",
+    "version": "#805b3cd",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add Yuki's missing dossier update entry…",
+    "title": "Show hero level on the dossier figure",
     "highlights": [
+      "Show hero level on the dossier figure",
       "Add Yuki's missing dossier update entry (Reworked)",
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
       "Add docs/STAGES.md as the single stage reference",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Integrate Yuki combined projectile sheet v4, retire v3 effect atlases",
       "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)",
       "Seed touch layout per device: Large on desktop, Compact on mobile",
-      "Fix default touch layout properly: diagonal chain as default offsets",
-      "Remove dark fringe border from Yuki v3 skill sheets"
+      "Fix default touch layout properly: diagonal chain as default offsets"
     ]
   },
   {
@@ -90,8 +90,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
       "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
       "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
-      "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
-      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it"
+      "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock"
     ]
   }
 ];
