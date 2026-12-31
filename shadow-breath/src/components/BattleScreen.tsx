@@ -698,6 +698,9 @@ export function BattleScreen({
           onRelease={(pointerId) => runtimeRef.current?.clearTouch(pointerId)}
         />
         <div id="gameToast" className="toast" hidden={!toast}>{toast}</div>
+        {/* The mode pills below intentionally use opaque dark glass with NO
+            backdrop-filter blur: over the live 60fps canvas a blur forces a
+            readback/filter pass every frame. */}
         {mode === 'bossRush' && !paused && !result && (
           <div
             aria-label="Boss Rush progress"
@@ -710,14 +713,13 @@ export function BattleScreen({
               pointerEvents: 'none',
               padding: '4px 12px',
               borderRadius: '999px',
-              background: 'rgba(18, 13, 28, 0.82)',
+              background: 'rgba(18, 13, 28, 0.88)',
               border: '1px solid rgba(251, 191, 36, 0.55)',
               color: '#fde68a',
               fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              backdropFilter: 'blur(6px)',
             }}
           >
             ⚔ Boss Rush · {snapshot.stage} / {BOSS_RUSH_FIGHTS}
@@ -735,14 +737,13 @@ export function BattleScreen({
               pointerEvents: 'none',
               padding: '4px 12px',
               borderRadius: '999px',
-              background: 'rgba(30, 12, 48, 0.82)',
+              background: 'rgba(30, 12, 48, 0.88)',
               border: '1px solid rgba(192, 132, 252, 0.6)',
               color: '#e9d5ff',
               fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              backdropFilter: 'blur(6px)',
             }}
           >
             ⛓ Abyss · Wave {snapshot.stage} / {ABYSS_WAVE_COUNT}
@@ -760,13 +761,12 @@ export function BattleScreen({
               pointerEvents: 'none',
               padding: '4px 12px',
               borderRadius: '999px',
-              background: 'rgba(18, 13, 28, 0.84)',
+              background: 'rgba(18, 13, 28, 0.88)',
               border: '1px solid rgba(251, 191, 36, 0.65)',
               color: '#fef3c7',
               fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.05em',
-              backdropFilter: 'blur(6px)',
             }}
           >
             Lantern {Math.ceil(runtimeRef.current.state.lanternHp)} / {runtimeRef.current.state.lanternMaxHp ?? 220} · W{snapshot.stage}
@@ -786,9 +786,8 @@ export function BattleScreen({
               zIndex: 32,
               padding: '8px',
               borderRadius: '14px',
-              background: 'rgba(16, 12, 26, 0.82)',
+              background: 'rgba(16, 12, 26, 0.88)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
-              backdropFilter: 'blur(8px)',
               width: dojoCollapsed ? 'auto' : 'min(348px, calc(100vw - 32px))',
               minWidth: dojoCollapsed ? '132px' : undefined,
             }}

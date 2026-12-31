@@ -351,12 +351,13 @@ export class GameRuntime {
     // Crisp hero dial lifts the resolution caps in `g` (DPR cap + renderScale
     // floor — including the low-tier-phone hard caps above): without this the
     // backing store stays tiny and the browser's upscale to the physical
-    // screen blurs the crisp hero art away. Only the level-5 hard floor
-    // overrides Crisp again (see withCrispHeroResolution); levels 2-4 still
-    // scale the lifted renderScale down (x0.8 / x0.65) without dropping the
-    // DPR lift. Balanced/Performance are untouched. The
-    // pixel-budget ceiling is lifted separately in syncCanvasResolution.
-    const base = withCrispHeroResolution(g, this.degradeLevel);
+    // screen blurs the crisp hero art away. Only the mobile level-5 hard
+    // floor overrides Crisp again (see withCrispHeroResolution); desktop
+    // preserves the lift at every level. Levels 2-4 still scale the lifted
+    // renderScale down (x0.8 / x0.65) without dropping the DPR lift.
+    // Balanced/Performance are untouched. The pixel-budget ceiling is lifted
+    // separately in syncCanvasResolution.
+    const base = withCrispHeroResolution(g, this.degradeLevel, !this.isMobile);
     const frameCap = effectiveFrameCap(base, this.degradeLevel, this.isMobile);
     if (this.degradeLevel === 0) {
       this.effectiveGraphics = frameCap === base.frameCap ? base : { ...base, frameCap };
@@ -364,13 +365,23 @@ export class GameRuntime {
     }
     // 2 = resolution ×0.8, 4 = resolution ×0.65, 5 = ×0.5 (mobile emergency
     // hard floor: the canvas fill rate is almost always what is actually
-    // costing the frame on a phone).
+    // costing the frame on a phone). Desktop never fell off this cliff: its
+    // effective scale is floored at 90% of the chosen (Crisp-lifted) scale —
+    // every preset defaults to Crisp (lifted scale >= 1), so desktop
+    // sprites can never soften below 0.9× mid-fight from a transient spike;
+    // glow/ambient steps above still apply and recover per the governor.
     const scaleFactor = this.degradeLevel >= 5 ? 0.5 : this.degradeLevel >= 4 ? 0.65 : this.degradeLevel >= 2 ? 0.8 : 1;
     const scaleFloor = this.isMobile && this.degradeLevel >= 5 ? 0.35 : 0.5;
+    const scaledRenderScale = base.renderScale * scaleFactor;
+    const effectiveRenderScale = scaleFactor === 1
+      ? base.renderScale
+      : this.isMobile
+        ? Math.max(scaleFloor, scaledRenderScale)
+        : Math.max(scaledRenderScale, base.renderScale * 0.9);
     this.effectiveGraphics = {
       ...base,
       glowEnabled: this.degradeLevel >= 1 ? false : base.glowEnabled,
-      renderScale: scaleFactor === 1 ? base.renderScale : Math.max(scaleFloor, base.renderScale * scaleFactor),
+      renderScale: effectiveRenderScale,
       ambientParticles: this.degradeLevel >= 3 ? 'off' : base.ambientParticles,
       // Last-resort floor (mobile emergency degrade): halve effect particles
       // and drop floating damage numbers — the last per-frame dials left.
@@ -1086,7 +1097,7 @@ export class GameRuntime {
     // Jorux ult grace: the 1.85s Descent (2048px sequence draw + shake) is a
     // transient spike, not sustained slowness — hold the degrade level and
     // reset the step timer so the governor can't pop resolution/glow off
-    // mid-ult (glow never re-enables mid-stage once lost).
+    // mid-ult.
     const joruxUltActive = this.state.char === 'jorux'
       && (!!this.state.joruxUltSeq || !!this.state.joruxStarfall || this.state.player.attack?.kind === 'ultimate');
     if (joruxUltActive) {
