@@ -934,6 +934,18 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.restore();
 }
 
+/** Yuki's combined projectile sheet carries one 4-frame sequence per
+ *  skill in its own row: Frost Crescent darts row 0, Glacial Spire rune
+ *  circle -> eruption row 1, Blizzard Tempest tornadoes row 2, Glacial
+ *  Nova converging darts -> starburst row 3. Each plays its row across
+ *  the effect's cast duration. */
+const YUKI_PROJECTILE_ROW: Partial<Record<string, number>> = {
+  frostCrescent: 0,
+  glacialSpire: 1,
+  blizzardTempest: 2,
+  glacialNova: 3,
+};
+
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
     const local = effect.time - effect.delay;
@@ -1075,8 +1087,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         const fps = effect.kind === 'spiritBloomBarrage' ? SPIRIT_BLOOM_BARRAGE.fps
           : effect.kind === 'spiritLattice' ? SPIRIT_LATTICE.fps : CELESTIAL_SOUL_WEAVER.fps;
         frame = Math.min(15, Math.floor(local * fps));
-      } else if (effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
-        frame = Math.min(11, Math.floor((local / effect.duration) * 12));
+      } else if (YUKI_PROJECTILE_ROW[effect.kind] !== undefined) {
+        frame = YUKI_PROJECTILE_ROW[effect.kind]! * 4
+          + Math.min(3, Math.floor((local / effect.duration) * 4));
       } else {
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
@@ -8084,7 +8097,10 @@ function drawPreviewSkillVfx(
   if (!image) return;
 
   const totalFrames = atlas.columns * atlas.rows;
-  const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+  const yukiRow = YUKI_PROJECTILE_ROW[effectKind];
+  const frameIndex = yukiRow !== undefined
+    ? yukiRow * 4 + Math.min(3, Math.floor(progress * 4))
+    : Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
   const col = frameIndex % atlas.columns;
   const row = Math.floor(frameIndex / atlas.columns);
   const fade = progress < 0.8 ? 1 : (1 - progress) / 0.2;

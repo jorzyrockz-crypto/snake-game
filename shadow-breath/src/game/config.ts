@@ -1373,10 +1373,13 @@ export const CELESTIAL_SOUL_WEAVER = {
   invulnFrames: 9,
 } as const;
 
+/** Yuki's four skills share one combined projectile sheet (v4): row 0
+ *  Frost Crescent, row 1 Glacial Spire, row 2 Blizzard Tempest, row 3
+ *  Glacial Nova — 4 frames each, picked per kind in the renderer. */
 export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> = {
   frostCrescent: {
-    asset: 'yukiFrostCrescent',
-    file: 'yuki-frost-crescent-atlas-v3.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1384,8 +1387,8 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   glacialSpire: {
-    asset: 'yukiGlacialSpire',
-    file: 'yuki-glacial-spire-atlas-v3.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1393,8 +1396,8 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   blizzardTempest: {
-    asset: 'yukiBlizzardTempest',
-    file: 'yuki-blizzard-tempest-atlas-v3.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -1402,8 +1405,8 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
     cellSize: 512,
   },
   glacialNova: {
-    asset: 'yukiGlacialNova',
-    file: 'yuki-glacial-nova-atlas-v3.webp',
+    asset: 'yukiProjectiles',
+    file: 'yuki-projectile-atlas-v4.webp',
     width: 2048,
     height: 2048,
     columns: 4,

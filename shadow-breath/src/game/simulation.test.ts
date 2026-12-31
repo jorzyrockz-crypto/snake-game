@@ -130,7 +130,9 @@ function addSamurai(state: GameState): EnemyStateData {
 
 describe('verified sprite metadata', () => {
   it('uses the inspected atlas dimensions and four animation rows', () => {
-    expect(ATLASES.yuki).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
+    // Yuki's v3 sheet grew two cast rows (Glacial Spire / Blizzard Tempest)
+    // beyond the shared four — 2048x3072, still rowMap idle/run/attack/special.
+    expect(ATLASES.yuki).toMatchObject({ width: 2048, height: 3072, cellSize: 512, columns: 4, rows: 6 });
     expect(ATLASES.ren).toMatchObject({ width: 2048, height: 2048, cellSize: 512, columns: 4, rows: 4 });
     expect(ATLASES.zeko).toMatchObject({
       file: 'zeko-thunder-spark-spritesheet-v3.webp',
