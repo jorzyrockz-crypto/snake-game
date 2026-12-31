@@ -720,6 +720,13 @@ export default function App() {
           ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + bonusEssence }
           : evaluated.nextMissions,
         equipment: nextEquipment,
+        // Dossier hero level: best in-run level reached with this hero.
+        heroLevels: result.mode === 'training'
+          ? current.heroLevels
+          : {
+            ...(current.heroLevels ?? {}),
+            [current.char]: Math.max(current.heroLevels?.[current.char] ?? 1, Math.max(1, Math.floor(result.level ?? 1))),
+          },
         runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
       };
       if (!eligible) {

@@ -1113,6 +1113,8 @@ export interface SaveData {
   missions?: MissionsState;
   /** Heroes whose update showcase has been viewed (badges clear on view). */
   seenHeroUpdates: CharacterId[];
+  /** Highest in-run level reached with each hero (dossier figure chip). */
+  heroLevels?: Partial<Record<CharacterId, number>>;
   /** Per-hero manual stat-point allocations (Vitality, Might, Agility, Precision, Spirit). */
   heroAllocations?: HeroAllocationsMap;
   /** Automatically enter fullscreen on the first user gesture when opening the game (default true). */

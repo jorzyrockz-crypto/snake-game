@@ -1159,6 +1159,12 @@ export function MainMenu({
               height={512}
               aria-label={`${selectedChar.name} animated preview`}
             />
+            <span
+              className="spotlight-level-chip"
+              aria-label={`${selectedChar.name} level ${save.heroLevels?.[selectedChar.id] ?? 1}`}
+            >
+              LV {save.heroLevels?.[selectedChar.id] ?? 1}
+            </span>
             {Object.keys(HERO_UPDATES).length > 0 && (
               <button
                 type="button"

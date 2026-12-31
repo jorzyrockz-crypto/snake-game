@@ -148,6 +148,7 @@ export const DEFAULT_SAVE: SaveData = {
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
   seenHeroUpdates: [],
+  heroLevels: {},
   heroAllocations: {},
   autoFullscreen: true,
 };
@@ -170,6 +171,22 @@ function sanitizeRunLog(value: unknown): RunLogEntry[] {
       at: nonNegativeNumber(entry.at),
     }))
     .slice(-RUN_LOG_LIMIT);
+}
+
+const HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+
+/** Highest in-run level reached per hero; unknown ids and junk values drop. */
+function sanitizeHeroLevels(value: unknown): Partial<Record<CharacterId, number>> {
+  if (!value || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  const levels: Partial<Record<CharacterId, number>> = {};
+  for (const id of HERO_IDS) {
+    const level = raw[id];
+    if (typeof level === 'number' && Number.isFinite(level) && level >= 1) {
+      levels[id] = Math.min(99, Math.floor(level));
+    }
+  }
+  return levels;
 }
 
 export function loadSave(): SaveData {
@@ -254,6 +271,7 @@ export function loadSave(): SaveData {
       abyssBestTime: nonNegativeNumber(raw.abyssBestTime),
       lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
       runLog: sanitizeRunLog(raw.runLog),
+      heroLevels: sanitizeHeroLevels(raw.heroLevels),
       char,
       mode,
       muted: audio.muted,

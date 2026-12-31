@@ -484,6 +484,30 @@
   z-index: 3;
 }
 
+/* Hero level chip: mirrors the updates button in the opposite corner of the
+   figure so the selected hunter's level reads at a glance when switching. */
+.spotlight-level-chip {
+  position: absolute;
+  top: 9%;
+  left: 10%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45em 0.85em;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 13, 24, 0.64);
+  color: var(--accent, #8de7ff);
+  font-family: Georgia, serif;
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
 .spotlight-name {
   margin: 0;
   min-width: 0;
@@ -1398,6 +1422,10 @@
   .spotlight-figure-update-btn {
     top: 7%;
     right: 7%;
+  }
+  .spotlight-level-chip {
+    top: 7%;
+    left: 7%;
   }
   .spotlight-update-card {
     width: min(300px, 86%);

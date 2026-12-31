@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#b00f6ac",
+    "version": "#7adfb9e",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Single-source docs for the rest: heroes,…",
+    "title": "Add Yuki's missing dossier update entry…",
     "highlights": [
+      "Add Yuki's missing dossier update entry (Reworked)",
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
       "Add docs/STAGES.md as the single stage reference",
       "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)",
       "Seed touch layout per device: Large on desktop, Compact on mobile",
       "Fix default touch layout properly: diagonal chain as default offsets",
-      "Remove dark fringe border from Yuki v3 skill sheets",
-      "Make diagonal combat-cluster chain the default touch layout"
+      "Remove dark fringe border from Yuki v3 skill sheets"
     ]
   },
   {
@@ -91,8 +91,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
       "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless",
       "Abyss Mode is open by default on this branch; ?unlock=none still shows the real lock",
-      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it",
-      "SW manifest: register Kurokage's projection and skill atlases from the merge"
+      "Dev unlock: ?unlock=abyss opens Abyss Mode for testing, ?unlock=none closes it"
     ]
   }
 ];
