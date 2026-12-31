@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AssetLibrary, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
+import { AssetLibrary, isLowMemoryDevice, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
 import { ATLASES, DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
 
 /**
@@ -524,6 +524,39 @@ describe('phone backdrop variants', () => {
 
   it('does not treat the test environment as a phone (desktop registration path)', () => {
     expect(isPhoneDevice()).toBe(false);
+  });
+});
+
+describe('isLowMemoryDevice (desktop-class exemption)', () => {
+  function stubDevice(nav: Record<string, unknown>, coarse: boolean, fine: boolean): void {
+    Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        clearTimeout: globalThis.clearTimeout.bind(globalThis),
+        matchMedia: (query: string) => ({ matches: query.includes('coarse') ? coarse : fine }),
+      },
+      configurable: true,
+    });
+  }
+
+  it('never classifies a fine-pointer desktop as low-memory, even a touchscreen laptop reporting 4 cores / 4GB', () => {
+    stubDevice({ maxTouchPoints: 5, hardwareConcurrency: 4, deviceMemory: 4, connection: undefined }, false, true);
+    expect(isLowMemoryDevice()).toBe(false);
+    stubDevice({ maxTouchPoints: 0, hardwareConcurrency: 2, deviceMemory: 2, connection: undefined }, false, true);
+    expect(isLowMemoryDevice()).toBe(false);
+  });
+
+  it('keeps coarse-pointer touch devices (phones/tablets) on the low-memory path', () => {
+    stubDevice({ maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8, connection: undefined }, true, false);
+    expect(isLowMemoryDevice()).toBe(true);
+  });
+
+  it('keeps the historical rule when no pointer media queries answer (SSR/tests)', () => {
+    stubDevice({ maxTouchPoints: 0, hardwareConcurrency: 8, deviceMemory: 8, connection: undefined }, false, false);
+    expect(isLowMemoryDevice()).toBe(false);
+    stubDevice({ maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8, connection: undefined }, false, false);
+    expect(isLowMemoryDevice()).toBe(true);
   });
 });
 

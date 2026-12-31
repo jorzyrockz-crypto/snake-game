@@ -40,16 +40,16 @@ import type { BossId, CharacterId } from './types';
 /** Cache-busting query tokens for art replaced in place at an existing filename. */
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'boss-2-asura-atlas.webp': 'remodel1',
-  'jorux_spritesheet.webp': 'sheet12v6',
-  'jorux_spritesheet-mobile.webp': 'sheet12v6',
-  'jorux-states.webp': 'sheet12v6',
-  'jorux-states-mobile.webp': 'sheet12v6',
-  'jorux_skills.webp': 'skillpose2',
-  'jorux_skills-mobile.webp': 'skillpose2',
-  'jorux_vfx.webp': 'dragvfx1',
-  'jorux_vfx-mobile.webp': 'dragvfx1',
-  'jorux_ult.webp': 'ultseq1',
-  'jorux_ult-mobile.webp': 'ultseq1',
+  'jorux_spritesheet.webp': 'sheet12v7',
+  'jorux_spritesheet-mobile.webp': 'sheet12v7',
+  'jorux-states.webp': 'sheet12v7',
+  'jorux-states-mobile.webp': 'sheet12v7',
+  'jorux_skills.webp': 'skillpose3',
+  'jorux_skills-mobile.webp': 'skillpose3',
+  'jorux_vfx.webp': 'dragvfx2',
+  'jorux_vfx-mobile.webp': 'dragvfx2',
+  'jorux_ult.webp': 'ultseq2',
+  'jorux_ult-mobile.webp': 'ultseq2',
   'sfx/ui/level-up.mp3': 'lvl2',
   'world-map.webp': 'continent2',
   'boss-3-dragon-oni-atlas-v2.webp': 'remodel1',
@@ -71,6 +71,13 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'skills/jorux-skill2.webp': 'joruxicon3',
   'skills/jorux-skill3.webp': 'joruxicon3',
   'skills/jorux-ult.webp': 'joruxicon3',
+  // Yuki's icon set was redrawn in place (same filenames): without a token
+  // the URL never changes and browsers keep serving the old icons.
+  'skills/yuki-basic.webp': 'yukiicon2',
+  'skills/yuki-skill1.webp': 'yukiicon2',
+  'skills/yuki-skill2.webp': 'yukiicon2',
+  'skills/yuki-skill3.webp': 'yukiicon2',
+  'skills/yuki-ult.webp': 'yukiicon2',
   // Replaced in place: the old plate was opaque, so a cached copy would keep
   // drawing a black badge over the Chapter VII card.
   'ui/crest-abyss.webp': 'alpha1',
@@ -290,7 +297,7 @@ interface AssetManifestEntry {
 }
 
 const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
-  yuki: ['yukiFrostCrescent', 'yukiGlacialSpire', 'yukiBlizzardTempest', 'yukiGlacialNova'],
+  yuki: ['yukiProjectiles', 'yukiGlacialNova'],
   ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno'],
   zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive'],
   lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver'],
@@ -324,16 +331,27 @@ function bossSkillAtlases(bossId: Exclude<BossId, 'overlord'>) {
  *    a player reaches any asset before its background wave completes.
  */
 /**
- * Detects touch / mobile / constrained-RAM devices (such as Android tablets)
+ * Detects touch-first / constrained-RAM devices (such as Android tablets)
  * where preloading all ~197 MB of compressed WebPs (1+ GB decoded RGBA) would
  * exceed browser tab memory limits and cause crashes or reloads.
+ *
+ * Desktop-class machines are exempt: a fine primary pointer (including
+ * touchscreen Windows laptops — maxTouchPoints > 0 but pointer:fine) is
+ * never "low memory" merely for reporting touch, <=4 hardwareConcurrency,
+ * or a <=4GB deviceMemory bucket (Chrome caps that API at 8 and buckets
+ * plenty of capable desktops at 4). Misclassifying those dropped cached
+ * atlases between stages and caused mid-game reload hitches. Coarse-first
+ * devices keep the historical touch/lowMem/lowCpu rule.
  */
 export function isLowMemoryDevice(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const nav = navigator as Navigator & { deviceMemory?: number };
-  const isTouch =
-    navigator.maxTouchPoints > 0 ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  const coarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const finePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches;
+  if (finePointer && !coarsePointer) return false;
+  const isTouch = navigator.maxTouchPoints > 0 || coarsePointer;
   const lowMem = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4;
   const lowCpu = typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4;
   return isTouch || lowMem || lowCpu;

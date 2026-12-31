@@ -47,7 +47,11 @@ interface TouchControlsProps {
 type ControlAction = DirectionAction | GameAction;
 
 /** Combat-cluster arc slots keyed by button slot (Dash now lives in the
- *  Utility cluster, so slots must not shift by array index). */
+ *  Utility cluster, so slots must not shift by array index). The default
+ *  diagonal arrangement (skill1 lower-left of ATTACK, skills chaining
+ *  up, ultimate top-right) is layered on top of this arc via the default
+ *  layout's buttonOffsets — keep these slot positions stable so saved
+ *  custom layouts never shift under their owners. */
 const RADIAL_SLOTS: Partial<Record<TouchButtonSlotId, { angle: number; radius: number }>> = {
   skill1: { angle: 212, radius: 112 },
   skill2: { angle: 244, radius: 112 },

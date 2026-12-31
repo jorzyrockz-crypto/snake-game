@@ -113,12 +113,27 @@ export function touchFrameScale(frameHeightPx: number): number {
 export const TOUCH_MIN_OPACITY = 0.35;
 export const TOUCH_MAX_OPACITY = 1.0;
 
+/**
+ * Default combat arrangement: a diagonal chain from ATTACK — skill1 at
+ * its lower-left, skill2/skill3 stepping up, ultimate at the top-right.
+ * Encoded as per-button offsets on top of the classic radial arc slots
+ * (see RADIAL_SLOTS in TouchControls.tsx) rather than by moving the
+ * slots themselves, so layouts saved before this default existed keep
+ * rendering exactly where their owners dragged them.
+ */
+const DEFAULT_COMBAT_BUTTON_OFFSETS: TouchButtonOffsetsMap = {
+  skill1: { x: -6, y: 75, scale: 1 },
+  skill2: { x: -35, y: 56, scale: 1 },
+  skill3: { x: -48, y: 16, scale: 1 },
+  ultimate: { x: 104, y: 45, scale: 1 },
+};
+
 export const DEFAULT_TOUCH_LAYOUT: TouchLayoutConfig = {
   move: { xPct: 12, yPct: 78, scale: 1.0 },
   combat: { xPct: 86, yPct: 77, scale: 1.0 },
   utility: { xPct: 50, yPct: 89, scale: 1.0 },
   opacity: 0.92,
-  buttonOffsets: {},
+  buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
 };
 
 export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'large', TouchLayoutConfig>> = {
@@ -128,14 +143,29 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
     combat: { xPct: 88, yPct: 81, scale: 0.84 },
     utility: { xPct: 50, yPct: 91, scale: 0.86 },
     opacity: 0.78,
+    buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
   },
   large: {
     move: { xPct: 14, yPct: 76, scale: 1.18 },
     combat: { xPct: 84, yPct: 75, scale: 1.16 },
     utility: { xPct: 50, yPct: 88, scale: 1.15 },
     opacity: 0.96,
+    buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
   },
 };
+
+/**
+ * Device default for first-run layouts and editor resets: the Compact
+ * preset on coarse-primary (touch-first) devices, Large elsewhere
+ * (desktop/fine-pointer). Existing saved layouts are never migrated —
+ * this only seeds new saves and the editor's Reset All.
+ */
+export function defaultTouchLayoutForDevice(): TouchLayoutConfig {
+  const canQueryPointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  const coarsePrimary = canQueryPointer ? window.matchMedia('(pointer: coarse)').matches : false;
+  const finePrimary = canQueryPointer ? window.matchMedia('(pointer: fine)').matches : false;
+  return cloneTouchLayout(coarsePrimary && !finePrimary ? TOUCH_LAYOUT_PRESETS.compact : TOUCH_LAYOUT_PRESETS.large);
+}
 
 export interface TouchFrameSize {
   width: number;
@@ -151,13 +181,14 @@ export interface TouchClusterBounds {
 
 /**
  * Content extents (CSS px at scale 1) of each cluster around its centre.
- * Move is the 140px pad; combat is the radial skill arc (extents measured
- * from radialLayout + medallion radii, hence asymmetric); utility is the
- * two-button row. Used to keep whole clusters inside the touch frame.
+ * Move is the 140px pad; combat is the diagonal skill chain (extents
+ * measured from the radial slots + default button offsets + medallion
+ * radii, hence asymmetric); utility is the two-button row. Used to keep
+ * whole clusters inside the touch frame.
  */
 export const TOUCH_CLUSTER_BOUNDS: Record<TouchClusterId, TouchClusterBounds> = {
   move: { minX: -70, maxX: 70, minY: -70, maxY: 70 },
-  combat: { minX: -160, maxX: 48, minY: -190, maxY: 48 },
+  combat: { minX: -130, maxX: 60, minY: -140, maxY: 48 },
   utility: { minX: -72, maxX: 72, minY: -28, maxY: 28 },
 };
 

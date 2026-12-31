@@ -8,8 +8,7 @@ import {
   type GraphicsSettings,
 } from './game/graphicsSettings';
 import {
-  DEFAULT_TOUCH_LAYOUT,
-  cloneTouchLayout,
+  defaultTouchLayoutForDevice,
   sanitizeTouchLayout,
   sanitizeTouchOverlay,
 } from './game/controls';
@@ -145,7 +144,7 @@ export const DEFAULT_SAVE: SaveData = {
   keybindings: { ...DEFAULT_KEYBINDINGS },
   touchOverlay: 'auto',
   showTouchKeyHints: defaultShowTouchKeyHints(),
-  touchLayout: cloneTouchLayout(DEFAULT_TOUCH_LAYOUT),
+  touchLayout: defaultTouchLayoutForDevice(),
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
   seenHeroUpdates: [],
@@ -264,7 +263,7 @@ export function loadSave(): SaveData {
       touchOverlay: sanitizeTouchOverlay(raw.touchOverlay),
       showTouchKeyHints: typeof raw.showTouchKeyHints === 'boolean' ? raw.showTouchKeyHints : defaultShowTouchKeyHints(),
       touchLayout: sanitizeTouchLayout(
-        raw.touchLayout,
+        raw.touchLayout ?? defaultTouchLayoutForDevice(),
         typeof window !== 'undefined' && window.innerWidth > window.innerHeight
           ? { width: window.innerWidth, height: window.innerHeight }
           : undefined,

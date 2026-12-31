@@ -91,6 +91,7 @@ import {
   SAMURAI_BOSS_SKILLS,
   SKILL_DEFINITIONS,
   TEMPEST_FANG_OVERDRIVE,
+  YUKI_FROSTBITE,
   YUKI_SKILLS,
   REN_SKILLS,
   ZEKO_SKILLS,
@@ -746,7 +747,9 @@ export function startUltimate(state: GameState): boolean {
   player.energy = 0;
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
-    ? { time: 0, duration: 0.9, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
+    // The pose runs the full 16-frame Nova sequence (1.76s): the slam frame
+    // lands on the 0.88s touchdown instead of popping back to idle mid-cast.
+    ? { time: 0, duration: YUKI_FROSTBITE.novaDuration, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
     : state.char === 'zeko'
       ? { time: 0, duration: 1.05, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
       : state.char === 'lumi'
@@ -804,6 +807,16 @@ export function startUltimate(state: GameState): boolean {
       state, 'golemAwakening',
       clamp(player.x + player.facing * GOLEM_AWAKENING.anchorOffset, 60, GAME_WIDTH - 60),
       player.lane, player.facing, GOLEM_AWAKENING.duration, 0, false, [], 0,
+    );
+  }
+  if (state.char === 'yuki') {
+    // Glacial Nova plays its 16-frame sequence from the press with i-frames
+    // through the whole cast; the frame-8 touchdown (~0.88s) detonates in the
+    // effect tick (screen-wide burst + deep freeze + camera shake).
+    player.inv = Math.max(player.inv, YUKI_FROSTBITE.novaDuration);
+    addSkillEffect(
+      state, 'glacialNova', player.x, player.lane, player.facing,
+      YUKI_FROSTBITE.novaDuration, 0, false, [], 0,
     );
   }
   state.ultCinemaTimer = 0.95;
@@ -1230,6 +1243,7 @@ export function damageEnemy(
   direction = 1,
   gainEnergy = true,
   knockback = 9,
+  isShatterBurst = false,
 ): void {
   if (enemy.dead || isArachnidSubmerged(enemy)) return;
   if (state.dojoDuelResult) return; // duel decided: skills play out visually only
@@ -1304,15 +1318,19 @@ export function damageEnemy(
     finalAmount *= VEXA_HEX.damageTakenMultiplier;
   }
   // Crit chance: Vexa inherits Grimm's Nightstalker's Guile + Eclipse Howl,
-  // and Precision stat allocation grants crit chance (1.5×) to every hero.
+  // Yuki carries her own high crit rate, and Precision stat allocation
+  // grants crit chance (1.5×) to every hero.
   let crit = false;
   const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0);
-  const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance : 0;
+  const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
+    : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
   const totalCrit = baseCrit + allocCrit;
   if (totalCrit > 0 && amount > 0 && Math.random() < totalCrit) {
     const critMultiplier = state.char === 'vexa'
       ? VEXA_HEX.critMultiplier + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0)
-      : 1.5;
+      : state.char === 'yuki'
+        ? YUKI_FROSTBITE.critMultiplier + (enemy.freeze > 0 ? YUKI_FROSTBITE.shatterCritBonus : 0)
+        : 1.5;
     finalAmount *= critMultiplier;
     crit = true;
   }
@@ -1356,6 +1374,7 @@ export function damageEnemy(
     state.arenaComboTimer = 1.6;
   }
   const duelHpBefore = enemy.hp;
+  const wasFrozen = enemy.freeze > 0;
   enemy.hp -= finalAmount;
   if (enemy.heroId && state.dojoDuelDealt !== undefined && !state.dojoDuelResult) {
     state.dojoDuelDealt += Math.min(finalAmount, Math.max(0, duelHpBefore));
@@ -1387,6 +1406,20 @@ export function damageEnemy(
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
   floatText(state, enemy.x, groundY(enemy.lane) - 65, crit ? `-${Math.round(finalAmount)} CRIT` : `-${Math.round(finalAmount)}`, crit ? '#e9d5ff' : '#ffffff');
   state.hitStop = Math.max(state.hitStop, 0.025);
+  // Yuki's Shatter passive: any strike landing on a frozen demon detonates
+  // an Ice Burst around it (never chains off its own burst splash).
+  if (state.char === 'yuki' && !isShatterBurst && wasFrozen && amount > 0) {
+    state.frostShatterSeq = (state.frostShatterSeq ?? 0) + 1;
+    burst(state, enemy.x, groundY(enemy.lane) - 55, '#cffafe', 16, 200);
+    floatText(state, enemy.x, groundY(enemy.lane) - 140, 'SHATTER!', '#a5f3fc');
+    state.enemies.forEach((other) => {
+      if (other === enemy || other.dead) return;
+      if (Math.abs(other.x - enemy.x) < YUKI_FROSTBITE.shatterBurstRadius
+        && Math.abs(other.lane - enemy.lane) < 0.62) {
+        damageEnemy(state, other, YUKI_FROSTBITE.shatterBurstDamage, Math.sign(other.x - enemy.x) || 1, false, 4, true);
+      }
+    });
+  }
   if (enemy.hp <= 0) killEnemy(state, enemy);
   else {
     checkSamuraiPhase(state, enemy); checkAsuraPhase(state, enemy); checkDragonOniPhase(state, enemy); checkDemonGodPhase(state, enemy); checkKitsunePhase(state, enemy); checkArachnidPhase(state, enemy); checkKurokagePhase(state, enemy);
@@ -1439,6 +1472,35 @@ export function consumeHexStacks(state: GameState, enemy: EnemyStateData): numbe
   const stacks = enemy.hexStacks ?? (hasHex(enemy) ? 1 : 0);
   enemy.hexStacks = 0;
   return stacks;
+}
+
+/** Current Chilled stacks on a demon (0 once the chill has expired). */
+export function chillStacksOf(enemy: EnemyStateData): number {
+  return (enemy.chillTimer ?? 0) > 0 ? Math.min(YUKI_FROSTBITE.maxStacks, enemy.chillStacks ?? 0) : 0;
+}
+
+/** Movement/attack-speed multiplier from Chilled stacks (1 = unaffected). */
+export function chillSpeedMultiplier(enemy: EnemyStateData): number {
+  return 1 - YUKI_FROSTBITE.slowPerStack * chillStacksOf(enemy);
+}
+
+/**
+ * Apply Yuki's Chilled stacks (capped at 5, refreshing the 6s expiry).
+ * Reaching the cap freezes the demon solid for 1.5s and spends the stacks.
+ */
+export function applyChill(state: GameState, enemy: EnemyStateData, stacks = 1): void {
+  if (enemy.dead) return;
+  const current = chillStacksOf(enemy);
+  enemy.chillStacks = Math.min(YUKI_FROSTBITE.maxStacks, current + stacks);
+  enemy.chillTimer = YUKI_FROSTBITE.chillDuration;
+  if (enemy.chillStacks >= YUKI_FROSTBITE.maxStacks) {
+    enemy.chillStacks = 0;
+    enemy.chillTimer = 0;
+    enemy.freeze = Math.max(enemy.freeze, YUKI_FROSTBITE.freezeDuration);
+    state.frostFreezeSeq = (state.frostFreezeSeq ?? 0) + 1;
+    burst(state, enemy.x, groundY(enemy.lane) - 60, '#a5f3fc', 14, 150);
+    floatText(state, enemy.x, groundY(enemy.lane) - 125, 'FROZEN!', '#a5f3fc');
+  }
 }
 
 /**
@@ -2129,7 +2191,7 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
     if (dx > -24 - body && dx < range + body && Math.abs(enemy.lane - player.lane) < laneWindow) {
       const wasBurning = enemy.burn > 0;
       damageEnemy(state, enemy, damage, player.facing, true, kind === 'heavy' ? 14 : 9);
-      if (state.char === 'yuki') enemy.slow = Math.max(enemy.slow, kind === 'heavy' ? 4 : 2.8);
+      if (state.char === 'yuki' && !enemy.dead) applyChill(state, enemy, 1);
       if (state.char === 'ren') {
         state.hitStop = Math.max(state.hitStop, kind === 'light' ? 0.045 : 0.035);
         if (!enemy.dead) applyIgnite(enemy, kind === 'heavy' ? 4.5 : 3.2);
@@ -2140,6 +2202,10 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
       }
     }
   });
+  // Yuki's combo finisher (Hit 3) looses a real ice projectile down the lane.
+  if (state.char === 'yuki' && kind === 'light' && combo === 3) {
+    addSkillEffect(state, 'frostCrescent', player.x + player.facing * 30, player.lane, player.facing, 0.72);
+  }
 }
 
 function zekoUltimateHit(state: GameState): void {
@@ -2295,46 +2361,45 @@ export function ultimateHit(state: GameState): void {
     lumiUltimateHit(state);
     return;
   }
+  if (state.char === 'yuki') {
+    // Glacial Nova's damage lands on the effect tick at frame 8 (touchdown);
+    // the effect itself spawned from the press in startUltimate.
+    return;
+  }
   const player = state.player;
-  const character = CHARACTERS[state.char];
-  const isYuki = state.char === 'yuki';
-  const isRen = state.char === 'ren';
-  const radius = isYuki ? GLACIAL_NOVA.radius : SOLAR_INFERNO.radius;
+  const radius = SOLAR_INFERNO.radius;
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const distance = bodyGapFrom(enemy, player.x, player.lane);
     if (distance < radius) {
-      const direction = isRen ? Math.sign(enemy.x - player.x) || player.facing : player.facing;
+      const direction = Math.sign(enemy.x - player.x) || player.facing;
       damageEnemy(
         state,
         enemy,
-        isYuki ? GLACIAL_NOVA.damage : SOLAR_INFERNO.damage,
+        SOLAR_INFERNO.damage,
         direction,
         false,
-        isRen ? SOLAR_INFERNO.knockback : 9,
+        SOLAR_INFERNO.knockback,
       );
-      if (!enemy.dead && isYuki) {
-        enemy.slow = Math.max(enemy.slow, 6);
-        enemy.freeze = Math.max(enemy.freeze, GLACIAL_NOVA.freeze);
-      } else if (!enemy.dead && isRen) {
+      if (!enemy.dead) {
         applyIgnite(enemy, SOLAR_INFERNO.burn, 3);
         enemy.igniteStacks = 3;
       }
     }
   });
   state.effects.push({
-    kind: isYuki ? 'glacialNova' : 'solarInferno',
+    kind: 'solarInferno',
     x: player.x,
     lane: player.lane,
     facing: player.facing,
     time: 0,
-    duration: isYuki ? 0.9 : 1.1,
+    duration: 1.1,
     delay: 0,
     hit: true,
     pulse: 0,
     hits: [],
   });
-  for (let i = 0; i < (isYuki ? 42 : 48); i += 1) {
+  for (let i = 0; i < 48; i += 1) {
     const angle = Math.random() * Math.PI * 2;
     const speed = randomBetween(80, 260);
     state.particles.push({
@@ -2344,17 +2409,17 @@ export function ultimateHit(state: GameState): void {
       vy: Math.sin(angle) * speed,
       life: randomBetween(0.35, 0.8),
       max: 0.8,
-      color: isYuki ? character.color : '#ff7a32',
+      color: '#ff7a32',
       size: randomBetween(3, 8),
     });
   }
-  state.shake = isYuki ? 18 : 20;
+  state.shake = 20;
   floatText(
     state,
     player.x,
-    groundY(player.lane) - (isYuki ? 210 : 180),
-    isYuki ? 'Glacial Nova!' : 'Solar Inferno!',
-    isYuki ? character.color : '#ffad66',
+    groundY(player.lane) - 180,
+    'Solar Inferno!',
+    '#ffad66',
   );
 }
 
@@ -2452,26 +2517,27 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'glacialSpire') {
-    // Share one hit list across the cascade so a demon is struck only once per cast.
-    const hits: number[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      addSkillEffect(
-        state,
-        skill,
-        player.x + player.facing * (62 + i * 58),
-        player.lane,
-        player.facing,
-        0.68,
-        i * 0.11,
-        false,
-        hits,
-      );
-    }
+    // One eruption ahead of Yuki (hero.x + dir * 60): rune circle, then the
+    // spire bursts up — knock-up AoE, 2 Chilled, brief stun (see effect tick).
+    addSkillEffect(
+      state,
+      skill,
+      player.x + player.facing * 60,
+      player.lane,
+      player.facing,
+      0.68,
+      0,
+      false,
+    );
     return;
   }
   if (skill === 'blizzardTempest') {
     addSkillEffect(state, skill, player.x, player.lane, player.facing, 3, 0, true);
-    floatText(state, player.x, groundY(player.lane) - 155, 'Blizzard Tempest · speed up', '#b9f4ff');
+    // Hexagonal Ice Barrier: absorbs 15% of max HP and reduces incoming damage 20% for 4s.
+    player.frostBarrier = Math.round(player.maxHp * YUKI_FROSTBITE.barrierHpPct);
+    player.frostBarrierTimer = YUKI_FROSTBITE.barrierDuration;
+    player.frostWardTimer = YUKI_FROSTBITE.barrierDuration;
+    floatText(state, player.x, groundY(player.lane) - 155, 'Blizzard Tempest · Ice Barrier!', '#b9f4ff');
     return;
   }
   if (skill === 'blazingLunge') {
@@ -3244,6 +3310,24 @@ function updateSkills(state: GameState, dt: number): void {
           effect.pulse = 0.08;
         }
       }
+    } else if (effect.kind === 'glacialNova' && !effect.hostile) {
+      // Frame-8 touchdown (~0.88s): screen-wide detonation + deep freeze.
+      if (!effect.hit && effect.time >= YUKI_FROSTBITE.novaTouchdownAt) {
+        effect.hit = true;
+        state.enemies.forEach((enemy) => {
+          if (enemy.dead) return;
+          if (bodyGapFrom(enemy, effect.x, effect.lane) < GLACIAL_NOVA.radius) {
+            damageEnemy(state, enemy, GLACIAL_NOVA.damage, effect.facing, false, 9);
+            if (!enemy.dead) {
+              enemy.slow = Math.max(enemy.slow, 6);
+              enemy.freeze = Math.max(enemy.freeze, GLACIAL_NOVA.freeze);
+            }
+          }
+        });
+        state.shake = Math.max(state.shake, 18);
+        burst(state, effect.x, groundY(effect.lane) - 65, '#b9f4ff', 42, 260);
+        floatText(state, effect.x, groundY(effect.lane) - 210, 'GLACIAL NOVA!', '#a5f3fc');
+      }
     } else if (effect.kind === 'frostCrescent' && effect.hostile) {
       // Clone-cast crescent (Dojo PvP prep): contact hurts the player.
       effect.x += effect.facing * 620 * dt;
@@ -3262,8 +3346,9 @@ function updateSkills(state: GameState, dt: number): void {
         const body = enemyHurtboxHalfWidth(enemy);
         if (dx > -52 - body && dx < 72 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
-          damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing);
-          if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 4.5);
+          // Piercing wave: lesser demons are shoved back, bosses barely budge.
+          damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing, true, enemy.kind === 'boss' ? 9 : 22);
+          if (!enemy.dead) applyChill(state, enemy, 1);
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#b9f4ff', 8, 110);
         }
       });
@@ -3285,10 +3370,16 @@ function updateSkills(state: GameState, dt: number): void {
           if (enemy.dead || effect.hits.includes(enemy.id)) return;
           if (Math.abs(enemy.x - effect.x) < 62 + enemyHurtboxHalfWidth(enemy) && Math.abs(enemy.lane - effect.lane) < 0.58) {
             effect.hits.push(enemy.id);
-            damageEnemy(state, enemy, YUKI_SKILLS.glacialSpire.damage, effect.facing);
+            damageEnemy(state, enemy, YUKI_SKILLS.glacialSpire.damage, effect.facing, true, 16);
             if (!enemy.dead) {
-              enemy.slow = Math.max(enemy.slow, 4);
-              enemy.freeze = Math.max(enemy.freeze, 2.4);
+              // Knock-up launch (bosses just stagger) under 2 stacks of Chilled.
+              applyChill(state, enemy, 2);
+              const boss = enemy.kind === 'boss';
+              enemy.stun = Math.max(enemy.stun ?? 0, boss ? YUKI_FROSTBITE.spireBossStun : YUKI_FROSTBITE.spireStun);
+              if (!boss) {
+                enemy.launchT = YUKI_FROSTBITE.spireLaunchDuration;
+                enemy.launchDur = YUKI_FROSTBITE.spireLaunchDuration;
+              }
             }
             burst(state, effect.x, groundY(effect.lane) - 35, '#d7fbff', 14, 145);
           }
@@ -3323,7 +3414,7 @@ function updateSkills(state: GameState, dt: number): void {
           const distance = bodyGapFrom(enemy, player.x, player.lane);
           if (distance < 155) {
             damageEnemy(state, enemy, YUKI_SKILLS.blizzardTempest.damage, Math.sign(enemy.x - player.x) || 1, false);
-            if (!enemy.dead) enemy.slow = Math.max(enemy.slow, 1.8);
+            if (!enemy.dead) applyChill(state, enemy, 1);
           }
         });
         burst(state, player.x, groundY(player.lane) - 65, '#b9f4ff', 9, 150);
@@ -4049,6 +4140,25 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
       return;
     }
     floatText(state, player.x, groundY(player.lane) - 130, `${shieldName} cracked!`, state.char === 'lumi' ? '#f9a8d4' : '#6ee7b7');
+  }
+  // Yuki's Hexagonal Ice Ward (Blizzard Tempest): damage is reduced 20%
+  // while the ward stands, and the barrier pool drinks what remains.
+  if ((player.frostWardTimer ?? 0) > 0) {
+    amount = Math.max(1, Math.round(amount * (1 - YUKI_FROSTBITE.barrierDamageReductionPct)));
+  }
+  if ((player.frostBarrier ?? 0) > 0) {
+    const absorbed = Math.min(player.frostBarrier ?? 0, amount);
+    player.frostBarrier = (player.frostBarrier ?? 0) - absorbed;
+    amount -= absorbed;
+    burst(state, player.x, groundY(player.lane) - 70, '#7dd3fc', 10, 150);
+    if (player.frostBarrier <= 0) {
+      player.frostBarrierTimer = 0;
+      player.frostWardTimer = 0;
+      floatText(state, player.x, groundY(player.lane) - 130, 'Ice Barrier shattered!', '#bae6fd');
+    } else {
+      floatText(state, player.x, groundY(player.lane) - 130, 'Ice Barrier absorbs!', '#bae6fd');
+    }
+    if (amount <= 0) return;
   }
   // Damage accounting: record the HP actually removed — the killing blow
   // counts at the HP that remained, never more. Every player HP reduction
@@ -8008,6 +8118,16 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.frostCrescentCd = Math.max(0, player.frostCrescentCd - dt);
   player.glacialSpireCd = Math.max(0, player.glacialSpireCd - dt);
   player.blizzardTempestCd = Math.max(0, player.blizzardTempestCd - dt);
+  if ((player.frostBarrierTimer ?? 0) > 0) {
+    player.frostBarrierTimer = Math.max(0, (player.frostBarrierTimer ?? 0) - dt);
+    if (player.frostBarrierTimer <= 0) {
+      player.frostBarrier = 0;
+      player.frostWardTimer = 0;
+    }
+  }
+  if ((player.frostWardTimer ?? 0) > 0) {
+    player.frostWardTimer = Math.max(0, (player.frostWardTimer ?? 0) - dt);
+  }
   player.blazingLungeCd = Math.max(0, player.blazingLungeCd - dt);
   player.flameWheelCd = Math.max(0, player.flameWheelCd - dt);
   player.dragonsBreathCd = Math.max(0, player.dragonsBreathCd - dt);
@@ -8352,7 +8472,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
 
   switch (heroId) {
     case 'yuki': {
-      if (ultReady && playerDist < GLACIAL_NOVA.radius) {
+      if (ultReady && playerDist < 330) {
         addSkillEffect(state, 'glacialNova', enemy.x, enemy.lane, facing, 0.9, 0, true, [], GLACIAL_NOVA.damage, undefined, undefined, true, enemy.id);
         hurt(GLACIAL_NOVA.damage);
         player.webSnareTimer = Math.max(player.webSnareTimer ?? 0, GLACIAL_NOVA.freeze);
@@ -8624,7 +8744,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
   const liveDistX = Math.abs(player.x - enemy.x);
   const liveLaneDiff = Math.abs(player.lane - enemy.lane);
   const threadMult = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
-  const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMult;
+  const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMult * chillSpeedMultiplier(enemy);
   const bounds = worldBoundsX(state);
   // PvP v3 kit timers tick even through dash/strike beats, like a player's cooldowns.
   if (enemy.cloneSkillCds) {
@@ -8795,6 +8915,21 @@ function updateEnemies(state: GameState, dt: number): void {
       enemy.threadTimer = Math.max(0, (enemy.threadTimer ?? 0) - dt);
       if (enemy.threadTimer <= 0) enemy.threadStacks = 0;
     }
+    if ((enemy.chillTimer ?? 0) > 0) {
+      enemy.chillTimer = Math.max(0, (enemy.chillTimer ?? 0) - dt);
+      if (enemy.chillTimer <= 0) enemy.chillStacks = 0;
+      // Chilled demons also attack slower: hand back the swallowed fraction
+      // of this frame's cooldown progress (the decrements live in the
+      // per-kind updates below), so the net rate is dt * chillMult.
+      const chillMult = chillSpeedMultiplier(enemy);
+      if (chillMult < 1 && enemy.attackCd > 0) {
+        enemy.attackCd += dt * (1 - chillMult);
+      }
+    }
+    if ((enemy.launchT ?? 0) > 0) {
+      enemy.launchT = Math.max(0, (enemy.launchT ?? 0) - dt);
+      if (enemy.launchT <= 0) enemy.launchDur = 0;
+    }
     if ((enemy.earthMark ?? 0) > 0) {
       enemy.earthMark = Math.max(0, (enemy.earthMark ?? 0) - dt);
     }
@@ -8929,7 +9064,7 @@ function updateEnemies(state: GameState, dt: number): void {
 
     enemy.attackCd -= dt;
     const threadMultiplier = 1 - SPIRIT_THREAD.slowPerStack * spiritThreadStacks(enemy);
-    const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMultiplier;
+    const speed = enemy.speed * (enemy.slow > 0 ? (enemy.slowFactor ?? 0.42) : 1) * threadMultiplier * chillSpeedMultiplier(enemy);
 
     // Ranged caster minions hold respectful spacing, align to the lane, and fire projectiles
     if (rangedSpec) {

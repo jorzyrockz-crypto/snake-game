@@ -100,6 +100,7 @@ import {
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
   bossPhaseCount,
+  YUKI_FROSTBITE,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -124,7 +125,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -919,7 +920,7 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   ctx.scale(1, STORM_SPLASH_SQUASH);
   ctx.globalAlpha = fade * 0.9;
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   ctx.drawImage(
     image,
     (frame % atlas.columns) * cellOf(image, atlas.columns),
@@ -933,6 +934,19 @@ function drawStormSplash(ctx: CanvasRenderingContext2D, state: GameState, assets
   );
   ctx.restore();
 }
+
+/** Yuki's combined projectile sheet carries one 4-frame sequence per
+ *  skill in its own row: Frost Crescent darts row 0, Glacial Spire rune
+ *  circle -> eruption row 1, Blizzard Tempest tornadoes row 2. Each
+ *  plays its row across the effect's cast duration. (Glacial Nova has
+ *  its own dedicated 16-frame ult atlas.) */
+const YUKI_PROJECTILE_ROW: Partial<Record<string, number>> = {
+  frostCrescent: 0,
+  glacialSpire: 1,
+  blizzardTempest: 2,
+  // Glacial Nova plays its dedicated 16-frame atlas via the generic
+  // full-sheet progress mapping below.
+};
 
 function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   state.effects.forEach((effect) => {
@@ -1075,8 +1089,9 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
         const fps = effect.kind === 'spiritBloomBarrage' ? SPIRIT_BLOOM_BARRAGE.fps
           : effect.kind === 'spiritLattice' ? SPIRIT_LATTICE.fps : CELESTIAL_SOUL_WEAVER.fps;
         frame = Math.min(15, Math.floor(local * fps));
-      } else if (effect.kind === 'frostCrescent' || effect.kind === 'blizzardTempest') {
-        frame = Math.min(11, Math.floor((local / effect.duration) * 12));
+      } else if (YUKI_PROJECTILE_ROW[effect.kind] !== undefined) {
+        frame = YUKI_PROJECTILE_ROW[effect.kind]! * 4
+          + Math.min(3, Math.floor((local / effect.duration) * 4));
       } else {
         frame = Math.min(frameCount - 1, Math.floor((local / effect.duration) * frameCount));
       }
@@ -1179,7 +1194,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.scale(effect.facing, 1);
     ctx.globalAlpha = fade * opacity;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
     // Stormbell Spin draws its own lane-bound storm in drawPlayer. The authored
     // 280px disc reads as a floor-wide circle covering all three lanes while the
     // skill only reaches 165px, so the art promised hits the rule didn't give.
@@ -1289,10 +1304,10 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   if (placement.additive) ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = clamp(placement.opacity, 0, 1);
   ctx.imageSmoothingEnabled = true;
-  // 'high' bilinear smoothing is noticeably more expensive on large atlas
-  // draws (Stage 2's thousandArmCataclysm blits 940px). On mobile (glow
-  // off), drop to 'low' — the visual difference is imperceptible at speed.
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  // Bicubic 'high' smoothing is noticeably more expensive on large atlas
+  // draws (Stage 2's thousandArmCataclysm blits 940px), so battle draws use
+  // 'medium' (and 'low' on glow-off/mobile) — imperceptible at speed.
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   const destHeight = size * (placement.heightScale ?? 1);
   ctx.drawImage(
     image,
@@ -1703,6 +1718,22 @@ export function joruxUltPose(seq: NonNullable<GameState['joruxUltSeq']>, t: numb
   return { row: 0, col: 3, ...pos };
 }
 
+/** Yuki's v3 sheet carries dedicated cast rows beyond the shared
+ *  attack/special rows: Glacial Spire stabs play row 4, Blizzard Tempest
+ *  spins row 5. Basics and Frost Crescent use the attack row (2);
+ *  Glacial Nova uses the special row (3). */
+const YUKI_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
+  glacialSpire: 4,
+  blizzardTempest: 5,
+};
+
+/** Yuki's special-row (Glacial Nova) frames are authored with her body much
+ *  smaller inside the cell than the idle row (the swirl/ice effects around
+ *  her take the space), so at 1:1 she visibly shrinks when the ult starts.
+ *  Draw her ult sprite scaled up about the ground anchor to match idle body
+ *  height (measured: bodies ~48–61% of cell height vs idle's ~79%). */
+export const YUKI_ULT_SPRITE_SCALE = 1.35;
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -1722,6 +1753,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
+  // Yuki's Hexagonal Ice Barrier: a faceted ward drawn behind the sprite
+  // while the Tempest barrier pool stands.
+  if ((player.frostBarrier ?? 0) > 0) {
+    const wardPulse = 0.75 + Math.sin(state.elapsed * 5) * 0.12;
+    ctx.save();
+    ctx.translate(player.x, y - size * 0.42);
+    ctx.globalAlpha = 0.5 * wardPulse;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(56,189,248,0.10)';
+    ctx.beginPath();
+    for (let side = 0; side < 6; side += 1) {
+      const a = (side * Math.PI) / 3 + Math.PI / 6;
+      const px = Math.cos(a) * size * 0.58;
+      const py = Math.sin(a) * size * 0.58;
+      if (side === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   // Crispness: the hero is the one sprite the player always looks at, and a
   // single high-quality-filtered blit per frame is negligible next to the
   // boss sheets — so the hero branches below use the Hero Sprite Quality
@@ -1971,7 +2024,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   if (player.attack) {
     const special = player.attack.kind === 'ultimate'
       || (state.char === 'zeko' && player.attack.kind !== 'light' && player.attack.kind !== 'heavy');
-    row = special ? atlas.rowMap.special : atlas.rowMap.attack;
+    const yukiSkillRow = state.char === 'yuki' ? YUKI_SKILL_POSE_ROWS[player.attack.kind] : undefined;
+    row = yukiSkillRow ?? (special ? atlas.rowMap.special : atlas.rowMap.attack);
     frame = Math.min(3, Math.floor((player.attack.time / player.attack.duration) * atlas.columns));
   } else if (player.moving) {
     row = atlas.rowMap.run;
@@ -2146,7 +2200,13 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   } else if (image) {
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    // Yuki's Nova poses are authored small in the cell (see
+    // YUKI_ULT_SPRITE_SCALE): scale about the ground anchor so she stays
+    // idle-sized through the cast instead of shrinking into the effect.
+    const ultSpriteScale = state.char === 'yuki' && player.attack?.kind === 'ultimate'
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    ctx.scale(player.facing * ultSpriteScale, ultSpriteScale);
     if (spinCast) {
       ctx.translate(0, -size * 0.5);
       ctx.rotate(-spinProgress * Math.PI * 2);
@@ -2425,7 +2485,7 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.shadowColor = decoy.empowered ? '#e9d5ff' : '#a855f7';
       ctx.shadowBlur = decoy.empowered ? 26 : 18;
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
       ctx.drawImage(
         image,
         frame * cellOf(image, atlas.columns),
@@ -5402,6 +5462,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (minionCfg?.aerial && enemy.freeze <= 0) {
     airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
   }
+  // Glacial Spire launch: a brief pop-up arc as the demon hangs in the air.
+  const launchT = enemy.launchT ?? 0;
+  const launchDur = enemy.launchDur ?? 0;
+  if (launchT > 0 && launchDur > 0) {
+    const launchProg = 1 - launchT / launchDur;
+    airHeight += Math.sin(Math.min(1, Math.max(0, launchProg)) * Math.PI) * YUKI_FROSTBITE.spireLaunchHeight;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
@@ -5615,7 +5682,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.globalAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
     ctx.filter = richEffectsEnabled ? (enemy.flash > 0 ? 'brightness(2.2)' : enemy.freeze > 0 ? 'brightness(1.12) saturate(0.65)' : 'none') : 'none';
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+    ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
     // Kitsune's supplied sheet keeps ~6% empty padding under her feet (alpha
     // bottom 0.93-0.95 of the cell vs 0.963-0.975 for bosses 1-4), so the
     // generic -size seat leaves her hovering ~17px above the lane line.
@@ -5679,6 +5746,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.arc(-size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.arc(size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Yuki's Chilled: an icy tint deepening with stacks, plus stack pips overhead.
+  const chillStacks = chillStacksOf(enemy);
+  if (chillStacks > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.1 + chillStacks * 0.045;
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.45, size * 0.34, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    const pipY = -size - 14;
+    for (let i = 0; i < YUKI_FROSTBITE.maxStacks; i += 1) {
+      ctx.globalAlpha = i < chillStacks ? 0.95 : 0.25;
+      ctx.fillStyle = i < chillStacks ? '#a5f3fc' : '#155e75';
+      ctx.beginPath();
+      ctx.arc((i - (YUKI_FROSTBITE.maxStacks - 1) / 2) * 9, pipY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   if (boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2) {
     const cycloneAtlas = SAMURAI_BOSS_ATLASES.demonicCyclone;
@@ -6134,7 +6222,7 @@ function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, as
   // affordable; correctness wins over the glow-off fallback here.
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
   // Glow-off: draw only the 12 most recent bursts and shrink them — 24
   // simultaneous screen-blended mattes during a wave-clear pile-up was a
   // real Stage-6 fill cost. Attack/defeat readability is unaffected.
@@ -7184,10 +7272,14 @@ function drawOffscreenEnemyIndicators(
 }
 
 /** Rich per-shape effects budget, mirrored from GraphicsSettings.glowEnabled
- *  by drawGame. canvas2d shadow blur gets its own kill-switch patch in
- *  drawGame, but ctx.filter (enemy hit-flash/freeze tint below) has no such
+ *  by drawGame. canvas2d shadow blur gets its own always-on kill-switch patch
+ *  in drawGame, but ctx.filter (enemy hit-flash/freeze tint below) has no such
  *  patch — several mobile browsers rasterize filtered draws on the CPU, so
- *  the filter must be skipped outright when glow is off. */
+ *  the filter must be skipped outright when glow is off. Battle sprite draws
+ *  use 'medium' smoothing under this budget (bicubic 'high' resampling on
+ *  every scaled drawImage is a measurable per-frame cost); 'high' remains
+ *  for the idle hero-select/portrait previews and the explicit Crisp hero
+ *  dial in drawPlayer. */
 let richEffectsEnabled = true;
 /** Mobile FX sheet scale for glow-off devices: 1 = full size (desktop/glow
  *  on), 0.72 on mobile/low presets, 0.55 at the emergency-degrade floor
@@ -7225,19 +7317,25 @@ function screenOp() {
   return richEffectsEnabled ? 'screen' : 'source-over';
 }
 
-/** Shadow-blur is the classic Mali killer (multi-pass software blur inside
- *  the driver). When glow is off, any shadowBlur assignment is neutered to 0
- *  globally for the frame, so call sites can keep writing their design
- *  values. `richEffectsEnabled` — not a per-draw glow flag — is the
- *  established gate, matching additiveOp()/screenOp() above. */
+/** Shadow-blur is the classic frame killer (a multi-pass software Gaussian
+ *  blur inside the driver, paid per glowing shape per frame — the #1 desktop
+ *  lag source in busy waves, not just on phones). On the battle canvas it is
+ *  therefore ALWAYS neutered to 0 (see applyShadowPatch), so call sites can
+ *  keep writing their design values. The glow look itself survives via the
+ *  radial gradients + additive/screen compositing that `richEffectsEnabled`
+ *  still gates (additiveOp()/screenOp(), ctx.filter) — that is the cheap
+ *  90% of the effect. shadowBlurUnit remains for the unpatched preview
+ *  contexts, where it keeps the established glow-off gate. */
 function shadowBlurUnit(px: number): number {
   return richEffectsEnabled ? px : 0;
 }
 
-/** Context whose shadowBlur setter is currently neutered (glow off). Patching an
- *  accessor on / off a native canvas context every single frame is a slow-path
- *  property redefinition, so it is applied once and only reverted when the
- *  player's settings turn glow back on. */
+/** Context whose shadowBlur setter is currently neutered by the battle
+ *  budget. Patching an accessor on a native canvas context every single
+ *  frame is a slow-path property redefinition, so it is applied once per
+ *  context and left in place (toggling shadow blur back on mid-session is
+ *  exactly the hitch this avoids). Preview/portrait canvases never go
+ *  through drawGame, so their contexts are never patched. */
 let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 
 /** Scratch buffer + comparator for the per-frame lane sort. `enemies.slice()`
@@ -7248,28 +7346,19 @@ let shadowPatchedCtx: CanvasRenderingContext2D | null = null;
 const laneDrawOrder: EnemyStateData[] = [];
 const byLane = (a: EnemyStateData, b: EnemyStateData): number => a.lane - b.lane;
 
-function applyShadowPatch(ctx: CanvasRenderingContext2D, disableGlow: boolean): void {
-  if (disableGlow) {
-    if (shadowPatchedCtx === ctx) return;
-    try {
-      ctx.shadowBlur = shadowBlurUnit(0);
-      Object.defineProperty(ctx, 'shadowBlur', {
-        configurable: true,
-        get: () => 0,
-        set: () => {},
-      });
-      shadowPatchedCtx = ctx;
-    } catch {
-      shadowPatchedCtx = null;
-    }
-    return;
-  }
-  if (shadowPatchedCtx === ctx) {
-    try {
-      delete (ctx as unknown as { shadowBlur?: number }).shadowBlur;
-    } catch {
-      // Leave the neutered accessor in place rather than risk a broken context.
-    }
+function applyShadowPatch(ctx: CanvasRenderingContext2D): void {
+  if (shadowPatchedCtx === ctx) return;
+  try {
+    ctx.shadowBlur = 0;
+    Object.defineProperty(ctx, 'shadowBlur', {
+      configurable: true,
+      get: () => 0,
+      set: () => {},
+    });
+    shadowPatchedCtx = ctx;
+  } catch {
+    // Patching refused (exotic context): direct shadowBlur assignments fall
+    // back to native behaviour rather than risking a broken context.
     shadowPatchedCtx = null;
   }
 }
@@ -7350,11 +7439,11 @@ export function drawGame(
 ): void {
   activeViewWidth = Math.max(GAME_WIDTH, viewWidth);
   const ambientDensity = ambientParticleDensity(graphics.ambientParticles);
-  const disableGlow = !graphics.glowEnabled;
   richEffectsEnabled = graphics.glowEnabled;
   heroSpriteQuality = graphics.heroSpriteQuality ?? 'crisp';
   mobileFxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
-  applyShadowPatch(ctx, disableGlow);
+  // Shadow-blur budget: applied on every preset/device (see applyShadowPatch).
+  applyShadowPatch(ctx);
 
   try {
     ctx.clearRect(0, 0, activeViewWidth, GAME_HEIGHT);
@@ -7719,7 +7808,7 @@ function drawJoruxSkillEffect(
       ctx.scale(dir, 1);
       ctx.globalAlpha = clamp(alpha, 0, 1);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
       ctx.drawImage(
         ultImg,
         (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch,
@@ -8073,7 +8162,10 @@ function drawPreviewSkillVfx(
   if (!image) return;
 
   const totalFrames = atlas.columns * atlas.rows;
-  const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+  const yukiRow = YUKI_PROJECTILE_ROW[effectKind];
+  const frameIndex = yukiRow !== undefined
+    ? yukiRow * 4 + Math.min(3, Math.floor(progress * 4))
+    : Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
   const col = frameIndex % atlas.columns;
   const row = Math.floor(frameIndex / atlas.columns);
   const fade = progress < 0.8 ? 1 : (1 - progress) / 0.2;
@@ -8263,7 +8355,10 @@ export function drawCharacterPreview(
         ? celebrateFrame
         : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
-    ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
+    ? (activeAction.slot === 'ult' ? atlas.rowMap.special
+      : characterId === 'yuki' && activeAction.slot === 'skill2' ? YUKI_SKILL_POSE_ROWS.glacialSpire ?? atlas.rowMap.attack
+      : characterId === 'yuki' && activeAction.slot === 'skill3' ? YUKI_SKILL_POSE_ROWS.blizzardTempest ?? atlas.rowMap.attack
+      : atlas.rowMap.attack)
     : battleBeat?.attacking
       ? atlas.rowMap.attack
       : running
@@ -8305,7 +8400,12 @@ export function drawCharacterPreview(
       size,
     );
   } else if (image) {
-    const size = 225 * scale;
+    // Yuki's special row (ult preview / celebrate) is authored small in the
+    // cell — same ground-anchored enlargement as her in-battle Nova sprite.
+    const specialScale = characterId === 'yuki' && row === atlas.rowMap.special
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    const size = 225 * scale * specialScale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(

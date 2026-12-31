@@ -122,6 +122,13 @@ describe('graphicsSettings', () => {
     expect(withCrispHeroResolution(low, 4).renderScale).toBe(1);
     // Emergency hard floor wins over Crisp: settings pass through untouched.
     expect(withCrispHeroResolution(low, 5)).toEqual(low);
+    // ...except on desktop, where the runtime passes preserveCrispAtHardFloor
+    // so a busy wave can never strip the hero's sharpness at the hard floor.
+    expect(withCrispHeroResolution(low, 5, true).dprCap).toBeGreaterThanOrEqual(3);
+    expect(withCrispHeroResolution(low, 5, true).renderScale).toBe(1);
+    // Ultra no longer stacks a 2.0 DPR cap under its 1.25 render scale.
+    expect(GRAPHICS_PRESETS.ultra.dprCap).toBe(1.5);
+    expect(GRAPHICS_PRESETS.ultra.renderScale).toBe(1.25);
     // Balanced / Performance never lift caps.
     const balanced = patchGraphicsSettings(low, { heroSpriteQuality: 'balanced' });
     expect(withCrispHeroResolution(balanced, 0)).toEqual(balanced);
@@ -195,15 +202,21 @@ describe('device default migration & adaptive governor', () => {
   });
 
   it('degrades on sustained slow frames, recovers resolution after ~10s of 60fps, caps at max', () => {
-    expect(nextDegradeLevel(0, 33, 91)).toBe(1);
-    expect(nextDegradeLevel(0, 33, 90)).toBe(0);
+    // Desktop waits out a ~3s burst (180 frames) before stepping down, so a
+    // brief skill/GC spike can never cascade into a mid-stage downgrade.
+    expect(nextDegradeLevel(0, 33, 181)).toBe(1);
+    expect(nextDegradeLevel(0, 33, 180)).toBe(0);
+    expect(nextDegradeLevel(0, 33, 100)).toBe(0);
     expect(nextDegradeLevel(1, 26, 500)).toBe(1);
     // Resolution/ambient recover after long healthy stretches...
     expect(nextDegradeLevel(3, 16.7, 601)).toBe(2);
     expect(nextDegradeLevel(2, 16.7, 1000)).toBe(1);
     expect(nextDegradeLevel(2, 16.7, 600)).toBe(2);
-    // ...but glow (level 1) never re-enables mid-stage.
-    expect(nextDegradeLevel(1, 16.7, 5000)).toBe(1);
+    // ...including level 1: glow re-enables after the full healthy window
+    // instead of staying off for the rest of the stage.
+    expect(nextDegradeLevel(1, 16.7, 601)).toBe(0);
+    expect(nextDegradeLevel(1, 16.7, 600)).toBe(1);
+    expect(nextDegradeLevel(1, 16.7, 5000)).toBe(0);
     // Level 4 is the resolution floor: a 20fps phone steps all the way down and
     // then stays there instead of overflowing the ceiling.
     expect(MAX_DEGRADE_LEVEL).toBe(5);
@@ -220,8 +233,9 @@ describe('device default migration & adaptive governor', () => {
     // Real overrun past the 30fps budget still steps down.
     expect(nextDegradeLevel(0, 60, 200, cap30)).toBe(1);
     // And the default argument keeps the historical 60fps thresholds.
-    expect(nextDegradeLevel(0, 26.1, 100, 1000 / 60)).toBe(1);
-    expect(nextDegradeLevel(0, 25.9, 100, 1000 / 60)).toBe(0);
+    expect(nextDegradeLevel(0, 26.1, 181, 1000 / 60)).toBe(1);
+    expect(nextDegradeLevel(0, 26.1, 180, 1000 / 60)).toBe(0);
+    expect(nextDegradeLevel(0, 25.9, 1000, 1000 / 60)).toBe(0);
   });
 
   it('mobile emergency floor: a collapsed loop jumps straight to max degrade', () => {
@@ -239,16 +253,20 @@ describe('device default migration & adaptive governor', () => {
     // ...not at merely-bad frame times (normal +1 step still needs 45 frames)...
     expect(nextDegradeLevel(0, 40, 13, cap60Frame, true)).toBe(0);
     expect(nextDegradeLevel(0, 40, 46, cap60Frame, true)).toBe(1);
-    // ...and never on desktop, whatever the frame time.
-    expect(nextDegradeLevel(0, 49, 100, cap60Frame, false)).toBe(1);
+    // ...and never on desktop, whatever the frame time (desktop still needs
+    // its 180-frame sustained stretch for even a single step).
+    expect(nextDegradeLevel(0, 49, 100, cap60Frame, false)).toBe(0);
+    expect(nextDegradeLevel(0, 49, 200, cap60Frame, false)).toBe(1);
     // Recovery from the floor is still gradual (one level per healthy stretch).
     expect(nextDegradeLevel(MAX_DEGRADE_LEVEL, 16.7, 301, cap60Frame, true)).toBe(4);
   });
 
   it('degrade threshold stays reachable at a 30fps cap under the 50ms EMA clamp', () => {
     const cap30Frame = 1000 / 30;
-    // Budget + 9.4ms ≈ 42.7ms: a ~23fps loop degrades; a steady 33ms cap does not.
-    expect(nextDegradeLevel(0, 43, 100, cap30Frame)).toBe(1);
-    expect(nextDegradeLevel(0, 42, 100, cap30Frame)).toBe(0);
+    // Budget + 9.4ms ≈ 42.7ms: a ~23fps loop degrades after the desktop
+    // 180-frame stretch; a steady 33ms cap does not.
+    expect(nextDegradeLevel(0, 43, 181, cap30Frame)).toBe(1);
+    expect(nextDegradeLevel(0, 43, 100, cap30Frame)).toBe(0);
+    expect(nextDegradeLevel(0, 42, 1000, cap30Frame)).toBe(0);
   });
 });
