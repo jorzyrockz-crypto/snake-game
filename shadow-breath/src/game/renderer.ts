@@ -1727,6 +1727,13 @@ const YUKI_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
   blizzardTempest: 5,
 };
 
+/** Yuki's special-row (Glacial Nova) frames are authored with her body much
+ *  smaller inside the cell than the idle row (the swirl/ice effects around
+ *  her take the space), so at 1:1 she visibly shrinks when the ult starts.
+ *  Draw her ult sprite scaled up about the ground anchor to match idle body
+ *  height (measured: bodies ~48–61% of cell height vs idle's ~79%). */
+export const YUKI_ULT_SPRITE_SCALE = 1.35;
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -2193,7 +2200,13 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   } else if (image) {
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    // Yuki's Nova poses are authored small in the cell (see
+    // YUKI_ULT_SPRITE_SCALE): scale about the ground anchor so she stays
+    // idle-sized through the cast instead of shrinking into the effect.
+    const ultSpriteScale = state.char === 'yuki' && player.attack?.kind === 'ultimate'
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    ctx.scale(player.facing * ultSpriteScale, ultSpriteScale);
     if (spinCast) {
       ctx.translate(0, -size * 0.5);
       ctx.rotate(-spinProgress * Math.PI * 2);
@@ -8385,7 +8398,12 @@ export function drawCharacterPreview(
       size,
     );
   } else if (image) {
-    const size = 225 * scale;
+    // Yuki's special row (ult preview / celebrate) is authored small in the
+    // cell — same ground-anchored enlargement as her in-battle Nova sprite.
+    const specialScale = characterId === 'yuki' && row === atlas.rowMap.special
+      ? YUKI_ULT_SPRITE_SCALE
+      : 1;
+    const size = 225 * scale * specialScale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(

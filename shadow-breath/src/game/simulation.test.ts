@@ -617,6 +617,9 @@ describe('Yuki frost skill kit', () => {
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
     expect(state.player.energy).toBe(0);
+    // The cast pose holds for the full 1.76s sequence (slam frame on touchdown).
+    expect(state.player.attack?.duration).toBe(YUKI_FROSTBITE.novaDuration);
+    expect(state.player.inv).toBeGreaterThanOrEqual(YUKI_FROSTBITE.novaDuration - 0.01);
     // The 16-frame sequence runs first; damage lands at the frame-8 touchdown (0.88s).
     step(state, 0.8);
     expect(near.hp).toBe(500);

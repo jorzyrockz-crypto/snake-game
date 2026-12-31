@@ -742,7 +742,9 @@ export function startUltimate(state: GameState): boolean {
   player.energy = 0;
   state.stats.ultimatesCast += 1;
   player.attack = state.char === 'yuki'
-    ? { time: 0, duration: 0.9, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
+    // The pose runs the full 16-frame Nova sequence (1.76s): the slam frame
+    // lands on the 0.88s touchdown instead of popping back to idle mid-cast.
+    ? { time: 0, duration: YUKI_FROSTBITE.novaDuration, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
     : state.char === 'zeko'
       ? { time: 0, duration: 1.05, hitAt: 0.3, combo: 3, hit: false, kind: 'ultimate' }
       : state.char === 'lumi'
@@ -804,9 +806,9 @@ export function startUltimate(state: GameState): boolean {
   }
   if (state.char === 'yuki') {
     // Glacial Nova plays its 16-frame sequence from the press with i-frames
-    // through the cast; the frame-8 touchdown (~0.88s) detonates in the
+    // through the whole cast; the frame-8 touchdown (~0.88s) detonates in the
     // effect tick (screen-wide burst + deep freeze + camera shake).
-    player.inv = Math.max(player.inv, 0.9);
+    player.inv = Math.max(player.inv, YUKI_FROSTBITE.novaDuration);
     addSkillEffect(
       state, 'glacialNova', player.x, player.lane, player.facing,
       YUKI_FROSTBITE.novaDuration, 0, false, [], 0,
