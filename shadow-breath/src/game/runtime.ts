@@ -20,6 +20,7 @@ import {
   dojoSetHeroDifficulty,
   dojoSpawnCaster,
   dojoSpawnDummy,
+  startArenaDuel,
   finishRun,
   hudForState,
   resultForState,
@@ -35,6 +36,9 @@ import {
 } from './simulation';
 import type { HeroStatAllocation } from './statUpgrades';
 import type { EpisodePart } from './episodes';
+import type { PetId } from './pets';
+import type { EquipStatBonuses } from './equipment';
+import type { ArenaRivalProfile, ArenaRuleset } from './arena';
 import type { BossId, CharacterId, DojoHeroDifficulty, EnemyProjectile, GameMode, GameState, HudSnapshot, InputState, RunResult, SkillEffect, SkillId } from './types';
 import type { DifficultyId } from './difficulty';
 
@@ -163,6 +167,11 @@ export class GameRuntime {
     initialChapter = 1,
     statAllocation?: HeroStatAllocation,
     episodePart?: EpisodePart,
+    petOverride?: { id: PetId | null; rank: number },
+    equipBonuses?: EquipStatBonuses,
+    equipSpecials?: string[],
+    arenaRival?: ArenaRivalProfile,
+    arenaRuleset?: ArenaRuleset,
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -178,7 +187,10 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials);
+    if (mode === 'arena' && arenaRival) {
+      startArenaDuel(this.state, arenaRival, arenaRuleset ?? 'equalized');
+    }
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
     this.previousHp = this.state.player.hp;
@@ -1221,13 +1233,9 @@ export class GameRuntime {
       if (this.state.victory) {
         this.audio.playVictorySting();
         this.audio.playAnnouncer('victory', 0.1);
-        if (tickVoiceHero) this.audio.playVoice('victory', 1.2, tickVoiceHero);
       } else {
         this.audio.playDefeatSting();
         this.audio.playAnnouncer('defeat', 0.1);
-        if (tickVoiceHero && this.state.player.hp <= 0) {
-          this.audio.playVoice('death', 1.1, tickVoiceHero);
-        }
       }
       this.callbacks.onResult(resultForState(this.state));
     }
@@ -1236,6 +1244,8 @@ export class GameRuntime {
     // strand the run on a frozen frame with no results screen.
     if (this.state.stageCleared && !this.stageClearedHudSent) {
       this.stageClearedHudSent = true;
+      this.audio.playVictorySting();
+      this.audio.playAnnouncer('victory', 0.1);
       this.lastHud = timestamp;
       this.callbacks.onHud(hudForState(this.state));
     } else if (timestamp - this.lastHud > 100) {

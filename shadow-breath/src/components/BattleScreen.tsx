@@ -12,6 +12,11 @@ import { GameRuntime } from '../game/runtime';
 import { drawCharacterPreview } from '../game/renderer';
 import type { HeroStatAllocation } from '../game/statUpgrades';
 import type { EpisodePart } from '../game/episodes';
+import type { MissionSnapshot } from '../game/missions';
+import type { PetId } from '../game/pets';
+import type { EquipStatBonuses, EquipTemplate } from '../game/equipment';
+import { emptyArenaSave, type ArenaRivalProfile, type ArenaRuleset, type ArenaSaveState } from '../game/arena';
+import { arenaDecodeEntries } from '../game/arenaDecode';
 import type { CharacterId, GameMode, HudSnapshot, RunResult } from '../game/types';
 import { SettingsButton } from './SettingsButton';
 import { DesktopCanvasHUD } from './DesktopCanvasHUD';
@@ -21,7 +26,8 @@ import { DifficultyUnlockOverlay, type UnlockableDifficulty } from './Difficulty
 import { AbyssUnlockOverlay } from './AbyssUnlockOverlay';
 import { ResultsScreen } from './ResultsScreen';
 import { StageLoadingScreen, stageDecodeEntries } from './StageLoadingScreen';
-import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { ArenaVsLoadingScreen } from './ArenaVsLoadingScreen';
+import '../styles/editorial-pause.css';
 import { useFullscreen } from '../useFullscreen';
 
 function HeroFace({ id, assets }: { id: CharacterId; assets: AssetLibrary }) {
@@ -84,6 +90,18 @@ interface BattleScreenProps {
   onEnterUnlockedDifficulty?: (difficulty: UnlockableDifficulty) => void;
   onEnterAbyss?: () => void;
   onBossMusicChange?: (active: boolean, phase: 1 | 2) => void;
+  levelMission?: MissionSnapshot | null;
+  onClaimMission?: (missionId: string) => void;
+  unspentStatPoints?: number;
+  petOverride?: { id: PetId | null; rank: number };
+  equipBonuses?: EquipStatBonuses;
+  equipSpecials?: string[];
+  droppedItem?: EquipTemplate | null;
+  arenaRival?: ArenaRivalProfile | null;
+  arenaRuleset?: ArenaRuleset;
+  arenaSave?: ArenaSaveState;
+  arenaRanked?: boolean;
+  onArenaResult?: (won: boolean) => void;
 }
 
 /**
@@ -150,7 +168,20 @@ export function BattleScreen({
   onEnterUnlockedDifficulty,
   onEnterAbyss,
   onBossMusicChange,
+  levelMission = null,
+  onClaimMission,
+  unspentStatPoints = 0,
+  petOverride,
+  equipBonuses,
+  equipSpecials,
+  droppedItem = null,
+  arenaRival = null,
+  arenaRuleset,
+  arenaSave,
+  arenaRanked = true,
+  onArenaResult,
 }: BattleScreenProps) {
+  const arenaReportedRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
@@ -165,6 +196,11 @@ export function BattleScreen({
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState<number | null>(null);
   const [frameCost, setFrameCost] = useState<{ simMs: number; drawMs: number } | null>(null);
+  useEffect(() => {
+    if (mode !== 'arena' || !snapshot.dojoDuelResult || arenaReportedRef.current) return;
+    arenaReportedRef.current = true;
+    onArenaResult?.(snapshot.dojoDuelResult === 'win');
+  }, [mode, snapshot.dojoDuelResult, onArenaResult]);
   const [result, setResult] = useState<RunResult | null>(null);
   const [unlockedDifficulty, setUnlockedDifficulty] = useState<DifficultyId | null>(null);
   const [unlockOverlayVisible, setUnlockOverlayVisible] = useState(false);
@@ -192,6 +228,8 @@ export function BattleScreen({
   const [pendingStage, setPendingStage] = useState<number | null>(
     entryArrivesDecoded(mode) ? null : initialChapter,
   );
+  const [fightFlashKey, setFightFlashKey] = useState(0);
+  const [showFightFlash, setShowFightFlash] = useState(false);
   // The loading hold pauses the sim internally (runtime.setPaused) — that is
   // NOT a user pause. The pause overlay sits at z-index 65, above the loading
   // card's 60, so raw `paused` must never drive user-facing pause UI while
@@ -355,7 +393,7 @@ export function BattleScreen({
         setFps(value);
         if (detail) setFrameCost(detail);
       },
-    }, difficulty, initialChapter, statAllocation, episodePart);
+    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset);
     runtimeRef.current = runtime;
     // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
     // demand so it never competes with the boot block, and only for the hero
@@ -421,8 +459,12 @@ export function BattleScreen({
   // in the first frame, so the fallback slabs are replaced as soon as the bytes
   // land instead of lasting the chapter. On a warm cache this resolves instantly.
   useEffect(() => {
+    if (mode === 'arena' && arenaRival) {
+      void assets.ensureDecoded(arenaDecodeEntries(initialChapter, char, arenaRival.heroId, mode));
+      return;
+    }
     void assets.ensureDecoded(stageDecodeEntries(initialChapter, mode));
-  }, [assets, initialChapter, mode]);
+  }, [assets, initialChapter, mode, char, arenaRival]);
 
   // Stage loading screen: Story pauses between chapters and Boss Rush pauses
   // between bosses with the loading card (which decodes the next stage's
@@ -589,7 +631,15 @@ export function BattleScreen({
       runtime.state.bannerTime = 0;
       runtime.setPaused(false);
     }
+    setFightFlashKey((k) => k + 1);
+    setShowFightFlash(true);
   };
+
+  useEffect(() => {
+    if (!showFightFlash) return undefined;
+    const timer = window.setTimeout(() => setShowFightFlash(false), 780);
+    return () => window.clearTimeout(timer);
+  }, [fightFlashKey, showFightFlash]);
 
   // Results-screen actions: replay restarts the current stage in place,
   // Next Stage advances the sim (which then triggers the loading screen).
@@ -1035,11 +1085,11 @@ export function BattleScreen({
             )}
           </div>
         )}
-        {mode === 'training' && snapshot.dojoDuelResult && !paused && !result && (
+        {(mode === 'training' || mode === 'arena') && snapshot.dojoDuelResult && !paused && !result && (
           <div
             aria-live="polite"
             style={{
-              position: 'absolute', inset: 0, zIndex: 30, pointerEvents: 'none',
+              position: 'absolute', inset: 0, zIndex: 30, pointerEvents: mode === 'arena' ? 'auto' : 'none',
               display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
             }}
           >
@@ -1088,6 +1138,18 @@ export function BattleScreen({
                   ))}
                 </div>
               )}
+              {mode === 'arena' && (
+                <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'center', gap: '10px' }}>
+                  <button
+                    type="button"
+                    className="action-btn primary"
+                    onClick={onExit}
+                    style={{ padding: '10px 22px', cursor: 'pointer' }}
+                  >
+                    Return to Arena
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1113,55 +1175,58 @@ export function BattleScreen({
             onOpenSettings('audio');
           }}
         />
-        <div id="pauseOverlay" className="overlay pause-editorial" hidden={!userPaused || !!result || settingsOpen}>
-          {userPaused && !result && <TitleBackdropParticles mode={graphicsSettings.ambientParticles} />}
-          <div className="overlay-card pause-editorial-card">
-            <img
-              src={assetUrl('ui/victory-emblem.webp')}
-              alt=""
-              className="pause-emblem"
-              draggable={false}
-              aria-hidden="true"
-            />
-            <div className="pause-kicker">Take a breath</div>
-            <div className="overlay-title">Paused</div>
-            <div className="pause-context">
+        <div id="pauseOverlay" className="pause-gfd-backdrop" hidden={!userPaused || !!result || settingsOpen}>
+          <div className="pause-gfd-rail">
+            <h1 className="pause-gfd-title">Paused</h1>
+            <p className="pause-gfd-context">
               <span style={{ color: DIFFICULTY_CONFIG[difficulty].color }}>
-                {DIFFICULTY_CONFIG[difficulty].label}
+                {mode === 'arena' ? 'Shadow Arena' : DIFFICULTY_CONFIG[difficulty].label}
               </span>
               <span aria-hidden="true"> · </span>
               <span>
-                {mode === 'survival'
-                  ? `Endless Survival · Wave ${snapshot.stage}`
-                  : mode === 'bossRush'
-                    ? `Boss Rush · ${snapshot.stage} / ${BOSS_RUSH_FIGHTS}`
-                    : mode === 'lanternDefense'
-                      ? `Lantern Defense · Wave ${snapshot.stage}`
-                      : mode === 'training'
-                        ? 'Training Dojo · Sandbox'
-                        : mode === 'abyss'
-                          ? `Abyss · Wave ${snapshot.stage} / ${ABYSS_WAVE_COUNT}`
-                          : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
+                {mode === 'arena'
+                  ? `${arenaRival?.label ?? 'Shadow Rival'} · ${arenaRuleset === 'softCapped' ? 'Soft-Capped' : 'Equalized'}`
+                  : mode === 'survival'
+                    ? `Endless Survival · Wave ${snapshot.stage}`
+                    : mode === 'bossRush'
+                      ? `Boss Rush · ${snapshot.stage} / ${BOSS_RUSH_FIGHTS}`
+                      : mode === 'lanternDefense'
+                        ? `Lantern Defense · Wave ${snapshot.stage}`
+                        : mode === 'training'
+                          ? 'Training Dojo · Sandbox'
+                          : mode === 'abyss'
+                            ? `Abyss · Wave ${snapshot.stage} / ${ABYSS_WAVE_COUNT}`
+                            : `Chapter ${snapshot.stage} · ${stageContentFor(snapshot.stage).name}`}
               </span>
-            </div>
-            <div className="overlay-sub">The hunt will wait. Resume when you are ready.</div>
+            </p>
+            <p className="pause-gfd-pulse">
+              {`HP ${Math.max(0, Math.round(snapshot.hp))}/${Math.round(snapshot.maxHp)}`}
+              {' · '}
+              {`${Math.floor(snapshot.elapsed / 60)}:${String(Math.floor(snapshot.elapsed % 60)).padStart(2, '0')}`}
+              {mode !== 'arena' && mode !== 'training' ? ` · ${snapshot.score.toLocaleString()} pts` : ''}
+            </p>
             {showLayoutHint && (
               <button
                 type="button"
-                className="pause-layout-hint"
+                className="pause-gfd-hint"
                 onClick={() => onOpenSettings('controls')}
               >
-                Layout awkward? Open Settings → Controls → ✦ Move / Resize to rearrange the buttons.
+                Adjust touch controls in Settings
               </button>
             )}
-            <div className="pause-editorial-actions">
-              <button id="resumeBtn" className="pause-cta" type="button" onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}>
+            <div className="pause-gfd-actions">
+              <button
+                id="resumeBtn"
+                className="pause-gfd-resume"
+                type="button"
+                onClick={() => { runtimeRef.current?.togglePause(); restoreCanvasFocus(); }}
+              >
                 Resume
               </button>
-              <div className="pause-editorial-links">
+              <div className="pause-gfd-links">
                 <button
                   id="pauseSettingsBtn"
-                  className="pause-link is-accent"
+                  className="pause-gfd-link"
                   type="button"
                   data-sfx="toggle"
                   onClick={() => onOpenSettings('audio')}
@@ -1171,30 +1236,34 @@ export function BattleScreen({
                 {touchMode && (
                   <button
                     id="pauseMoveResizeBtn"
-                    className="pause-link"
+                    className="pause-gfd-link"
                     type="button"
                     data-sfx="toggle"
                     onClick={() => {
-                      // Ensure gameplay is strictly paused before exposing the layout editor
                       runtimeRef.current?.setPaused(true);
                       onEditTouchLayout();
                     }}
                   >
-                    ✦ Move / Resize
+                    Move / Resize
                   </button>
                 )}
                 <button
                   id="pauseMenuBtn"
-                  className="pause-link is-quiet"
+                  className="pause-gfd-link is-quiet"
                   type="button"
                   onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
                 >
-                  Main Menu
+                  {mode === 'arena' ? 'Leave Arena' : 'Main Menu'}
                 </button>
               </div>
             </div>
           </div>
         </div>
+        {showFightFlash && (
+          <div key={fightFlashKey} className="battle-fight-flash" aria-hidden="true">
+            <span>Fight!</span>
+          </div>
+        )}
         {/* Victory / defeat report and stage transitions live inside .canvas-shell so they stay visible in fullscreen. */}
         {result && (
           <ResultsScreen
@@ -1223,6 +1292,10 @@ export function BattleScreen({
             entryStage={result.entryStage}
             unlockedDifficulty={unlockedDifficulty}
             suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
+            levelMission={levelMission}
+            onClaimMission={onClaimMission}
+            unspentStatPoints={unspentStatPoints}
+            droppedItem={droppedItem}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
@@ -1247,6 +1320,10 @@ export function BattleScreen({
             onNextStage={nextStage}
             unlockedDifficulty={unlockedDifficulty}
             suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
+            levelMission={levelMission}
+            onClaimMission={onClaimMission}
+            unspentStatPoints={unspentStatPoints}
+            droppedItem={droppedItem}
           />
         )}
         {unlockOverlayVisible
@@ -1281,13 +1358,25 @@ export function BattleScreen({
               }}
             />
           )}
-        {pendingStage !== null && (
+        {pendingStage !== null && mode === 'arena' && arenaRival ? (
+          <ArenaVsLoadingScreen
+            playerChar={char}
+            rival={arenaRival}
+            arenaSave={arenaSave ?? emptyArenaSave()}
+            ranked={arenaRanked}
+            stage={pendingStage}
+            assets={assets}
+            audio={audio}
+            onEnter={enterStage}
+          />
+        ) : pendingStage !== null && (
           // Story and Boss Rush pause between chapters/bosses behind this card.
           // Survival has no entrance screen any more: the menu's arena ladder is
           // its loading screen, and it only starts a run once that wave's art has
           // decoded, so there is nothing left to wait for here.
           <StageLoadingScreen
             stage={pendingStage}
+            episodePart={episodePart}
             mode={mode}
             difficulty={difficulty}
             char={char}

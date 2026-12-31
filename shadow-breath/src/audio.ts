@@ -95,7 +95,7 @@ export const YUKI_SFX = {
     hurtVolume: 0.34, // short hurt barks — reactive, never louder than the hit SFX
     deathVolume: 0.55, // final line: present but fading, below select volume
     lowHpVolume: 0.42, // low-HP warning line (≤30% HP crossing; rare, priority moment)
-    victoryVolume: 0.6, // run-won line as results arrive (once per victory)
+    victoryVolume: 0.95, // run-won line as results arrive (once per victory)
     announcerVolume: 1.0, // fight/victory/defeat callouts own their moment: full voice gain
     cooldownMs: 1500, // minimum gap between any two voice lines
     hurtCooldownMs: 4500, // hurt barks are heavily gated (damage ticks would spam them)
@@ -513,10 +513,10 @@ export const EVENT_STING_SFX = {
     pingFreq: 1174.66, pingDur: 0.5, pingVol: 0.018, pingDelaySec: 0.3,
   },
   victory: { // run won (~1.6s): thump → rising arp → chord bloom + sparkle
-    thumpFrom: 132, thumpTo: 44, thumpDur: 0.35, thumpVol: 0.08,
-    riseNotes: [587.33, 739.99, 880, 1174.66], riseDur: 0.7, riseVol: 0.028, riseDelaySec: 0.05, riseStepSec: 0.09,
-    chordNotes: [587.33, 739.99, 880], chordDur: 1.1, chordVol: 0.026, chordDelaySec: 0.45, chordStepSec: 0.04,
-    sparkleFrom: 4200, sparkleTo: 6400, sparkleDur: 0.9, sparkleVol: 0.014, sparkleDelaySec: 0.3, sparkleAttackSec: 0.3, // highpass
+    thumpFrom: 132, thumpTo: 44, thumpDur: 0.35, thumpVol: 0.12,
+    riseNotes: [587.33, 739.99, 880, 1174.66], riseDur: 0.7, riseVol: 0.042, riseDelaySec: 0.05, riseStepSec: 0.09,
+    chordNotes: [587.33, 739.99, 880], chordDur: 1.1, chordVol: 0.04, chordDelaySec: 0.45, chordStepSec: 0.04,
+    sparkleFrom: 4200, sparkleTo: 6400, sparkleDur: 0.9, sparkleVol: 0.022, sparkleDelaySec: 0.3, sparkleAttackSec: 0.3, // highpass
   },
   defeat: { // run lost (~2.6s): sub drop → descending notes → wash + toll
     dropFrom: 110, dropTo: 36, dropDur: 1.2, dropVol: 0.06,
@@ -2539,7 +2539,7 @@ export class AudioManager {
    * Voice follows the SFX enable/mute switch (see gainFor) and is rate
    * limited by YUKI_SFX.voice.cooldownMs so barks never machine-gun.
    */
-  playVoice(line: VoiceLineId, delaySec = 0, hero: VoiceHeroId = 'yuki'): void {
+  playVoice(line: VoiceLineId, delaySec = 0, hero: VoiceHeroId = 'yuki', variantIndex?: number): void {
     const voiceScale = effectiveVoiceMultiplier(this.settings);
     if (voiceScale <= 0.0005) return;
     const files = HERO_VOICE_FILES[hero]?.[line];
@@ -2564,7 +2564,9 @@ export class AudioManager {
     if (isAtkVoice) this.lastAtkVoiceAt = now;
     else this.lastVoiceAt = now;
     this.preloadHeroVoice(hero);
-    const src = files[Math.floor(Math.random() * files.length)];
+    const src = variantIndex !== undefined
+      ? files[Math.max(0, Math.min(files.length - 1, variantIndex))]
+      : files[Math.floor(Math.random() * files.length)];
     const key = `voice/${hero}/${src}`;
     let el = this.voiceCache.get(key);
     if (!el) {

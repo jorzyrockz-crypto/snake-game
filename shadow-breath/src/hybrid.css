@@ -81,3 +81,93 @@ body.battle-touch-active{overflow:hidden}
   .mobile-score-hud strong{font-size:11px}
   .mobile-pause{top:8px;right:8px;min-width:48px;padding:5px 7px;font-size:10px}
 }
+
+/* ── Unified Frameless Top HUD (matches DesktopCanvasHUD GFD redesign, zero backdrop-blur) ── */
+.mobile-hud::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 6, 12, 0.72) 0%,
+    rgba(4, 6, 12, 0.34) 56%,
+    rgba(4, 6, 12, 0) 100%
+  );
+}
+
+.mobile-hero-hud,
+.mobile-stage-hud {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.mobile-hero-hud {
+  padding: 2px 4px;
+}
+
+.mobile-portrait {
+  border: 1.5px solid rgba(246, 213, 138, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.mobile-hero-title,
+.mobile-bar-labels,
+.mobile-stage-kicker,
+.mobile-stage-name,
+.mobile-objective,
+.mobile-score-hud {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.94);
+}
+
+.mobile-bar {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.mobile-stage-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: #f8fafc;
+}
+
+.mobile-stage-name {
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.mobile-score-hud {
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: none;
+}
+
+.mobile-score-hud strong {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.mobile-pause {
+  background: rgba(7, 10, 18, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  transition: background 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mobile-pause:hover:not(:disabled),
+.mobile-pause:active:not(:disabled) {
+  background: rgba(246, 213, 138, 0.2);
+  border-color: rgba(246, 213, 138, 0.55);
+}

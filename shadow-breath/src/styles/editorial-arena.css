@@ -1,0 +1,346 @@
+.arena-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 10, 16, 0.84);
+  backdrop-filter: blur(8px);
+}
+
+.arena-shell {
+  width: min(860px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 24px 26px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 213, 138, 0.24);
+  background: linear-gradient(180deg, rgba(20, 22, 31, 0.98), rgba(12, 14, 21, 0.98));
+  color: #f3f0ea;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.arena-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.arena-eyebrow {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: rgba(246, 213, 138, 0.8);
+}
+
+.arena-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: Georgia, serif;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.arena-tier-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 12px currentColor;
+}
+
+.arena-header-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arena-stat-pill {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 68px;
+}
+
+.arena-stat-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(243, 240, 234, 0.6);
+}
+
+.arena-stat-val {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-gold {
+  color: #f6d58a;
+}
+
+.arena-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f0ea;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.arena-progress-row {
+  margin-top: 14px;
+}
+
+.arena-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.arena-progress-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.arena-progress-meta {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(243, 240, 234, 0.72);
+}
+
+.arena-controls {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.arena-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.arena-seg-btn {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(243, 240, 234, 0.68);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arena-seg-btn.is-active {
+  background: rgba(246, 213, 138, 0.18);
+  color: #f6d58a;
+}
+
+.arena-refresh-btn {
+  margin-left: auto;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f0ea;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.arena-claims {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arena-claim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(246, 213, 138, 0.3);
+  background: rgba(246, 213, 138, 0.08);
+  font-size: 13px;
+}
+
+.arena-claim-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 0;
+  background: #f6d58a;
+  color: #15120d;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.arena-rivals-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .arena-rivals-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.arena-rival-card {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arena-rival-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.arena-rival-tag {
+  color: rgba(243, 240, 234, 0.65);
+}
+
+.arena-diff-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.arena-diff-badge.is-easy {
+  background: rgba(125, 211, 252, 0.16);
+  color: #7dd3fc;
+}
+
+.arena-diff-badge.is-normal {
+  background: rgba(246, 213, 138, 0.16);
+  color: #f6d58a;
+}
+
+.arena-diff-badge.is-hard {
+  background: rgba(251, 113, 133, 0.16);
+  color: #fb7185;
+}
+
+.arena-rival-name {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 19px;
+}
+
+.arena-rival-sub {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(243, 240, 234, 0.7);
+  text-transform: capitalize;
+}
+
+.arena-rival-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: rgba(243, 240, 234, 0.62);
+}
+
+.arena-challenge-btn {
+  margin-top: auto;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(246, 213, 138, 0.45);
+  background: linear-gradient(180deg, rgba(246, 213, 138, 0.24), rgba(246, 213, 138, 0.1));
+  color: #f6d58a;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.arena-code-panel {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.arena-code-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arena-code-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.arena-code-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: rgba(243, 240, 234, 0.65);
+}
+
+.arena-copy-btn,
+.arena-launch-code-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f0ea;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arena-code-input-row {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.arena-code-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 14, 21, 0.85);
+  color: #f3f0ea;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.arena-code-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #fb7185;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import { resolveActivePetId, type PetId } from '../game/pets';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
@@ -32,6 +33,9 @@ interface MainMenuProps {
   onOpenSettings: (tab?: 'audio' | 'graphics' | 'controls') => void;
   onOpenStats?: () => void;
   onOpenMissions?: () => void;
+  onOpenPets?: () => void;
+  onOpenArmory?: () => void;
+  onOpenArena?: () => void;
   unclaimedMissionsCount?: number;
   onClaimMission?: (missionId: string) => void;
   onBackHome: () => void;
@@ -299,6 +303,9 @@ export function MainMenu({
   onOpenSettings,
   onOpenStats,
   onOpenMissions,
+  onOpenPets,
+  onOpenArmory,
+  onOpenArena,
   unclaimedMissionsCount = 0,
   onClaimMission,
   onBackHome,
@@ -575,21 +582,22 @@ export function MainMenu({
         frame = requestAnimationFrame(draw);
         return;
       }
+      const activePetId = resolveActivePetId(selectedChar.id, save.pets, selectedChar.petId as PetId | undefined);
       const current = previewActionRef.current;
       if (current) {
         const elapsed = (ts - current.startedAt) / 1000;
         if (elapsed >= current.duration) {
           previewActionRef.current = null;
-          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
+          drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose, activePetId);
         } else {
           drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', {
             slot: current.slot,
             elapsed: Math.max(0, elapsed),
             duration: current.duration,
-          });
+          }, 'spotlight', activePetId);
         }
       } else {
-        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose);
+        drawCharacterPreview(ctx, selectedChar.id, assets, ts, 'full', undefined, heroPose, activePetId);
       }
       frame = requestAnimationFrame(draw);
     };
@@ -598,7 +606,7 @@ export function MainMenu({
     // `figureOwner` is in the deps because closing the gauntlet remounts the
     // canvas: without it the loop would still be running against the old,
     // detached node and the hunter would come back blank.
-  }, [assets, selectedChar.id, heroPose, figureOwner]);
+  }, [assets, selectedChar.id, selectedChar.petId, save.pets, heroPose, figureOwner]);
 
   const triggerSkillPreview = (slot: SlotKey) => {
     setActiveSlot(slot);
@@ -886,6 +894,45 @@ export function MainMenu({
 
         <div className="spotlight-top-meta">
           <span className="spotlight-best-badge">✦ {bestLabel}</span>
+          {onOpenArena && (
+            <button
+              type="button"
+              className="spotlight-util-btn"
+              data-sfx="toggle"
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenArena();
+              }}
+            >
+              Arena
+            </button>
+          )}
+          {onOpenArmory && (
+            <button
+              type="button"
+              className="spotlight-util-btn"
+              data-sfx="toggle"
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenArmory();
+              }}
+            >
+              Armory
+            </button>
+          )}
+          {onOpenPets && (
+            <button
+              type="button"
+              className="spotlight-util-btn"
+              data-sfx="toggle"
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenPets();
+              }}
+            >
+              Pets
+            </button>
+          )}
           {onOpenMissions && (
             <button
               type="button"

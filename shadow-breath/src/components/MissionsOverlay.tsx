@@ -28,6 +28,17 @@ const TABS: readonly { id: MissionTab; label: string }[] = [
 
 const SHRINE_MEDALS = Array.from({ length: 8 }, (_, i) => `ui/medal-shrine-${i + 1}.webp`);
 
+const CHAPTER_FILTERS: readonly { id: 'all' | 'modes' | number; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 1, label: 'Ch I' },
+  { id: 2, label: 'Ch II' },
+  { id: 3, label: 'Ch III' },
+  { id: 4, label: 'Ch IV' },
+  { id: 5, label: 'Ch V' },
+  { id: 6, label: 'Ch VI' },
+  { id: 'modes', label: 'Modes' },
+];
+
 export function MissionsOverlay({
   save,
   audio,
@@ -38,12 +49,20 @@ export function MissionsOverlay({
 }: MissionsOverlayProps) {
   const [activeTab, setActiveTab] = useState<MissionTab>('daily');
   const [diffFilter, setDiffFilter] = useState<'all' | 'easy' | 'normal' | 'hell'>(save.difficulty);
+  const [chapterFilter, setChapterFilter] = useState<'all' | 'modes' | number>('all');
   const m = sanitizeMissionsState(save.missions);
   const readyCount = unclaimedMissionsCount(save);
   const rawSnapshots = getMissionSnapshots(save, activeTab);
-  const snapshots = activeTab === 'story' && diffFilter !== 'all'
+  const tierSnapshots = activeTab === 'story' && diffFilter !== 'all'
     ? rawSnapshots.filter((s) => !s.def.difficulty || s.def.difficulty === diffFilter)
     : rawSnapshots;
+  const snapshots = activeTab === 'story' && chapterFilter !== 'all'
+    ? tierSnapshots.filter((s) => (
+      chapterFilter === 'modes'
+        ? s.def.chapter === undefined
+        : s.def.chapter === chapterFilter
+    ))
+    : tierSnapshots;
 
   const handleClaim = (id: string) => {
     audio.playLevelUp();
@@ -146,6 +165,29 @@ export function MissionsOverlay({
                   </button>
                 ))}
               </div>
+              <div className="miss-chapter-filters" role="group" aria-label="Filter story missions by chapter">
+                {CHAPTER_FILTERS.map((cf) => {
+                  const hasReady = tierSnapshots.some((s) => {
+                    if (!s.complete || s.claimed) return false;
+                    if (cf.id === 'all') return true;
+                    if (cf.id === 'modes') return s.def.chapter === undefined;
+                    return s.def.chapter === cf.id;
+                  });
+                  return (
+                    <button
+                      key={String(cf.id)}
+                      type="button"
+                      data-sfx="toggle"
+                      className={`miss-chapter-pill${chapterFilter === cf.id ? ' is-active' : ''}`}
+                      aria-pressed={chapterFilter === cf.id}
+                      onClick={() => setChapterFilter(cf.id)}
+                    >
+                      <span>{cf.label}</span>
+                      {hasReady && <span className="miss-pill-ready-dot" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
               <div className="miss-medals-shelf" aria-label="Shrine Medals collection">
                 {SHRINE_MEDALS.map((path, idx) => {
                   const earned = m.unlockedMedals.includes(path);
@@ -181,7 +223,14 @@ export function MissionsOverlay({
                   )}
                   <div className="miss-card-main">
                     <div className="miss-card-top">
-                      <h3 className="miss-card-title">{def.title}</h3>
+                      <h3 className="miss-card-title">
+                        {def.chapter && def.episodePart && (
+                          <span className={`miss-stage-badge${def.episodePart === 3 ? ' is-boss' : ''}`}>
+                            {def.chapter}-{def.episodePart}{def.episodePart === 3 ? ' ♛' : ''}
+                          </span>
+                        )}
+                        {def.title}
+                      </h3>
                       <span className="miss-card-reward">
                         ◆ +{def.reward.essence}
                         {def.reward.medal ? ' · Medal' : ''}

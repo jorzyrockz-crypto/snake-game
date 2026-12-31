@@ -5,7 +5,6 @@ import {
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
   BOSS_MINION_ROSTER,
-  CHARACTERS,
   DEMON_ATLASES,
   ENEMIES,
   MINION_ATLASES,
@@ -15,11 +14,11 @@ import {
   stageContentFor,
 } from '../game/config';
 import { DIFFICULTY_CONFIG, type DifficultyId } from '../game/difficulty';
+import { getEpisodeStageDef, type EpisodePart } from '../game/episodes';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { DEFAULT_KEYBINDINGS, formatKeyLabel, type Keybindings } from '../game/keybindings';
-import { drawBossPreview, drawCharacterPreview, drawEnemyPreview, type PreviewPose } from '../game/renderer';
-import type { CharacterId, EnemyKind, GameMode } from '../game/types';
-import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { drawBossPreview, drawCharacterPreview, type PreviewPose } from '../game/renderer';
+import type { CharacterId, GameMode } from '../game/types';
 
 export interface StageDecodeEntry {
   key: string;
@@ -59,17 +58,6 @@ export function stageDecodeEntries(stage: number, mode: GameMode = 'story'): Sta
   return entries;
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
-
-const ENEMY_LABELS: Partial<Record<EnemyKind, string>> = {
-  demon: 'Demon',
-  fast: 'Swift Demon',
-  armored: 'Armored Demon',
-  winged: 'Winged Demon',
-  reaper: 'Reaper',
-  inferno: 'Inferno Demon',
-};
-
 const MIN_DISPLAY_MS = 1500;
 /**
  * Absolute safety ceiling ONLY — normal entry waits for art `ready`.
@@ -81,6 +69,7 @@ const AUTO_ENTER_MS = 720;
 
 interface StageLoadingScreenProps {
   stage: number;
+  episodePart?: EpisodePart;
   mode: GameMode;
   difficulty?: DifficultyId;
   char: CharacterId;
@@ -92,27 +81,6 @@ interface StageLoadingScreenProps {
   onEnter: () => void;
   /** Escape / Back-to-menu affordance while loading (no dead-end waits). */
   onCancel?: () => void;
-}
-
-function WarningGlyph() {
-  return (
-    <svg
-      className="sload-threat-icon"
-      viewBox="0 0 16 16"
-      width="12"
-      height="12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M8 2.2 14.2 13H1.8L8 2.2z" />
-      <path d="M8 6.4v3.1" />
-      <circle cx="8" cy="11.4" r="0.5" fill="currentColor" stroke="none" />
-    </svg>
-  );
 }
 
 function KeyCap({ children }: { children: ReactNode }) {
@@ -187,8 +155,26 @@ export function BossPreviewCanvas({ bossId, assets, className = 'sload-boss-canv
   return <canvas ref={canvasRef} className={className} width={320} height={320} aria-hidden="true" />;
 }
 
-function BossCanvas({ bossId, assets }: { bossId: ReturnType<typeof stageContentFor>['boss']; assets: AssetLibrary }) {
-  return <BossPreviewCanvas bossId={bossId} assets={assets} />;
+/** Static frame-0 boss cutout anchored on the left of the loading screen. */
+function StaticBossCanvas({ bossId, assets }: {
+  bossId: ReturnType<typeof stageContentFor>['boss'];
+  assets: AssetLibrary;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const drawOnce = () => {
+      if (cancelled) return;
+      const canvas = canvasRef.current;
+      const context = canvas?.getContext('2d');
+      if (!canvas || !context) return;
+      drawBossPreview(context, bossId, assets, 0);
+    };
+    drawOnce();
+    void assets.ensureLoaded(BOSS_ATLASES[bossId].asset).then(drawOnce);
+    return () => { cancelled = true; };
+  }, [assets, bossId]);
+  return <canvas ref={canvasRef} className="sload-boss-hero" width={512} height={512} aria-hidden="true" />;
 }
 
 /** Animated hero portrait. Shared with the Survival entry screen. */
@@ -209,7 +195,8 @@ export function HunterCanvas({ char, assets, pose = 'spotlight' }: { char: Chara
   return <canvas ref={canvasRef} className="sload-hunter-canvas" width={256} height={256} aria-hidden="true" />;
 }
 
-function EnemyChip({ kind, assets }: { kind: EnemyKind; assets: AssetLibrary }) {
+/** Miniature sprinting hero anchored to the leading edge of the progress bar. */
+function RunnerCanvas({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -217,22 +204,18 @@ function EnemyChip({ kind, assets }: { kind: EnemyKind; assets: AssetLibrary }) 
     if (!canvas || !context) return;
     let frame = 0;
     const draw = (timestamp: number) => {
-      drawEnemyPreview(context, kind, assets, timestamp);
+      drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, 'running');
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [assets, kind]);
-  return (
-    <span className="sload-chip" title={ENEMY_LABELS[kind] ?? kind}>
-      <canvas ref={canvasRef} width={88} height={88} aria-hidden="true" />
-      <span>{ENEMY_LABELS[kind] ?? kind}</span>
-    </span>
-  );
+  }, [assets, char]);
+  return <canvas ref={canvasRef} className="sload-runner-canvas" width={128} height={128} aria-hidden="true" />;
 }
 
 export function StageLoadingScreen({
   stage,
+  episodePart,
   mode,
   difficulty = 'easy',
   char,
@@ -240,15 +223,16 @@ export function StageLoadingScreen({
   audio,
   keybindings = DEFAULT_KEYBINDINGS,
   touchMode = false,
-  ambientParticles = 'full',
+  ambientParticles: _ambientParticles = 'full',
   onEnter,
   onCancel,
 }: StageLoadingScreenProps) {
   const definition = stageContentFor(stage);
   const backdrop = backdropForStage(stage, mode);
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
-  const pool = demonPoolForStage(stage);
-  const hunter = CHARACTERS[char];
+  const isSkirmish = mode === 'story' && episodePart !== undefined && episodePart !== 3;
+  const episodeDef = mode === 'story' && episodePart ? getEpisodeStageDef(stage, episodePart) : null;
+  const minDisplayMs = isSkirmish ? 950 : MIN_DISPLAY_MS;
   const accent = definition.accent ?? '#fde68a';
   const tips = useMemo(
     () => buildTips(keybindings, touchMode, definition.tips),
@@ -263,15 +247,17 @@ export function StageLoadingScreen({
   const [decodeProgress, setDecodeProgress] = useState(0);
   const [readFiles, setReadFiles] = useState<Array<{ key: string; label: string }>>([]);
   const [shownCount, setShownCount] = useState(0);
-  const [activeFile, setActiveFile] = useState<string | null>(null);
   const seenFilesRef = useRef<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [tipIndex, setTipIndex] = useState(0);
 
   const enter = useCallback(() => {
     if (enteredRef.current) return;
     enteredRef.current = true;
+    setExiting(true);
+    audio?.playScreenTransition();
     audio?.playFightStart();
     audio?.preloadAnnouncerVoice();
     audio?.playAnnouncer('fight', 0.15);
@@ -280,7 +266,14 @@ export function StageLoadingScreen({
       audio?.preloadBasicSfx(char);
       audio?.playVoice('battleStart', 1.0, char);
     }
-    onEnter();
+    const reduced = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onEnter();
+    } else {
+      window.setTimeout(onEnter, 300);
+    }
   }, [audio, char, onEnter]);
 
   // Real readiness: decode this stage's backdrop/boss/pool art. Each file
@@ -292,15 +285,11 @@ export function StageLoadingScreen({
     seenFilesRef.current = new Set();
     setReadFiles([]);
     setShownCount(0);
-    setActiveFile(null);
     void assets.ensureDecoded(entries, (value) => {
       if (!cancelled) setDecodeProgress(value);
     }, (key, file, status) => {
       if (cancelled) return;
-      if (status === 'loading') {
-        setActiveFile(file);
-        return;
-      }
+      if (status === 'loading') return;
       if (seenFilesRef.current.has(key)) return;
       seenFilesRef.current.add(key);
       setReadFiles((prev) => [...prev, { key, label: file }]);
@@ -333,7 +322,7 @@ export function StageLoadingScreen({
   const totalFiles = useMemo(() => new Set(entries.map((entry) => entry.key)).size, [entries]);
   const shownFile = shownCount > 0 ? readFiles[shownCount - 1] : undefined;
   // Entry waits for decode AND the one-at-a-time readout to finish.
-  const canEnter = ready && elapsed >= MIN_DISPLAY_MS && shownCount >= totalFiles;
+  const canEnter = ready && elapsed >= minDisplayMs && shownCount >= totalFiles;
   canEnterRef.current = canEnter;
 
   useEffect(() => {
@@ -371,23 +360,20 @@ export function StageLoadingScreen({
   // Never display 100% before entry is actually allowed (min-display hold).
   const progress = canEnter ? 100 : Math.min(90, rawProgress);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
-  const chapterLabel = mode === 'story'
-    ? `Chapter ${ROMAN[stage - 1] ?? stage}`
-    : mode === 'survival'
-      ? `Wave ${stage} · Survival`
-      : mode === 'bossRush'
-        ? `Boss Rush · ${stage}`
-        : mode === 'lanternDefense'
-          ? `Wave ${stage} · Lantern Defense`
-          : mode === 'abyss'
-            ? `Abyss · Wave ${stage}`
-            : 'Training Dojo';
+  const showRawFile = elapsed >= 6000 && !ready;
+  const stageTitle = episodeDef && isSkirmish ? episodeDef.title : definition.name;
+  const stageSubtitle = episodeDef ? episodeDef.lore : definition.subtitle;
+  const statusLine = canEnter
+    ? touchMode ? 'Tap to enter' : 'Press Enter to start'
+    : showRawFile && shownFile
+      ? `${shownFile.label} (${shownCount}/${totalFiles})`
+      : `${clamped}%`;
 
   return (
     <div
-      className="stage-loading sload-editorial"
+      className={`stage-loading sload-editorial${exiting ? ' is-exiting' : ''}`}
       role="dialog"
-      aria-label={`${definition.name} loading`}
+      aria-label={`${stageTitle} loading`}
       style={{ '--stage-accent': accent } as CSSProperties}
       onClick={() => {
         if (canEnterRef.current) enter();
@@ -399,111 +385,54 @@ export function StageLoadingScreen({
         aria-hidden="true"
       />
       <div className="sload-veil" aria-hidden="true" />
-      <TitleBackdropParticles mode={ambientParticles} />
 
-      <div className="sload-inner">
-        <header className="sload-head">
-          <div className="sload-kicker">
-            <span>{chapterLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
-          </div>
-          <h1 className="sload-title">{definition.name}</h1>
-          {definition.subtitle && <div className="sload-subtitle">{definition.subtitle}</div>}
-        </header>
-
-        <div className="sload-versus">
-          <figure className="sload-figure" style={{ animationDelay: '60ms' }}>
-            <span className="sload-role-label sload-role-hunter">Hunter</span>
-            <HunterCanvas char={char} assets={assets} />
-            <figcaption>
-              <div className="sload-name">{hunter.name}</div>
-              <div className="sload-sub">{hunter.className}</div>
-            </figcaption>
-          </figure>
-
-          <div className="sload-vs" aria-hidden="true">
-            <span className="sload-slash" />
-            <span className="sload-vs-word">vs</span>
+      <div className="sload-gfd-shell">
+        <div className="sload-gfd-stage">
+          <div className="sload-boss-anchor">
+            <StaticBossCanvas bossId={definition.boss} assets={assets} />
           </div>
 
-          <figure className="sload-figure" style={{ animationDelay: '150ms' }}>
-            <span className="sload-role-label sload-role-boss">Boss</span>
-            <BossCanvas bossId={definition.boss} assets={assets} />
-            <figcaption>
-              <div className="sload-name">{definition.bossTitle ?? definition.boss}</div>
-              {definition.bossThreat && (
-                <div className="sload-sub sload-threat">
-                  <WarningGlyph />
-                  <span>{definition.bossThreat}</span>
-                </div>
-              )}
-            </figcaption>
-          </figure>
-        </div>
-
-        <div className="sload-ahead">
-          <span className="sload-ahead-label">Demons Ahead</span>
-          <span className="sload-chips">
-            {pool.map((kind) => <EnemyChip key={kind} kind={kind} assets={assets} />)}
-          </span>
-        </div>
-
-        <div className="sload-reading" aria-live="polite">
-          {shownFile ? (
-            <span>✓ <span className="sload-reading-name">{shownFile.label}</span> · {shownCount}/{totalFiles} files</span>
-          ) : activeFile ? (
-            <span>Reading <span className="sload-reading-name">{activeFile}</span>…</span>
-          ) : (
-            <span>Reading game files…</span>
-          )}
-        </div>
-
-        <footer className="sload-bottom">
-          <div className="sload-tip" key={tipIndex}>
-            <span className="sload-tip-label">Tip</span>
-            <span className="sload-tip-text">{tips[tipIndex]}</span>
-          </div>
-
-          <div className="sload-bar-row">
-            <div
-              className="sload-track"
-              role="progressbar"
-              aria-valuenow={clamped}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Stage loading progress"
-            >
-              <span className="sload-track-fill" style={{ width: `${clamped}%` }}>
-                <i className="sload-track-spark" aria-hidden="true" />
-              </span>
+          <header className="sload-copy">
+            <h1 className="sload-title">{stageTitle}</h1>
+            {stageSubtitle && <p className="sload-subtitle">{stageSubtitle}</p>}
+            <div className="sload-boss-line">
+              <span className="sload-boss-name">{definition.bossTitle ?? definition.boss}</span>
+              <span className="sload-boss-sep" aria-hidden="true">·</span>
+              <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
             </div>
-            <div className="sload-percent">{clamped}%</div>
+            {definition.bossThreat && (
+              <p className="sload-threat-line">{definition.bossThreat}</p>
+            )}
+          </header>
+        </div>
+
+        <footer className="sload-horizon">
+          <div className="sload-meta-row">
+            <p className="sload-tip" key={tipIndex}>{tips[tipIndex]}</p>
+            <div className="sload-progress-label" aria-live="polite">
+              {statusLine}
+            </div>
           </div>
 
-          {onCancel && (
-            <button
-              type="button"
-              className="sload-cancel"
-              onClick={(event) => {
-                event.stopPropagation();
-                onCancel();
-              }}
+          <div
+            className="sload-track"
+            role="progressbar"
+            aria-valuenow={clamped}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Stage loading progress"
+          >
+            <span
+              className="sload-runner-wrap"
+              style={{ left: `${clamped}%` }}
+              aria-hidden="true"
             >
-              ← Back to menu
-            </button>
-          )}
-
-          <div className="sload-status" aria-live="polite">
-            {canEnter ? (
-              <span className="sload-ready-link">
-                {touchMode ? 'Tap to enter →' : <>Press <KeyCap>Enter</KeyCap> to challenge →</>}
-              </span>
-            ) : ready ? (
-              'Entering the arena…'
-            ) : (
-              'Preparing the arena…'
-            )}
+              <RunnerCanvas char={char} assets={assets} />
+            </span>
+            <span
+              className="sload-track-fill"
+              style={{ transform: `scaleX(${(clamped / 100).toFixed(3)})` }}
+            />
           </div>
         </footer>
       </div>

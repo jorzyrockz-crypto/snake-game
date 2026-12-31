@@ -306,8 +306,8 @@ describe('Corrupted Shrine Guardian kit', () => {
     expect(SAMURAI_BOSS_SIZE).toBeGreaterThan(Math.max(...regularSizes));
     // The dedicated samurai scale must not change the other boss or regular demon configs.
     expect(ENEMIES.boss.size).toBe(230);
-    expect(ENEMIES.demon.size).toBe(170);
-    expect(ENEMIES.fast.size).toBe(145);
+    expect(ENEMIES.demon.size).toBe(153);
+    expect(ENEMIES.fast.size).toBe(130);
   });
 
   it('awakens at 50% HP and enters a readable phase-transition recovery', () => {

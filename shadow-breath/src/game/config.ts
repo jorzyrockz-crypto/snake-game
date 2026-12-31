@@ -1877,7 +1877,7 @@ export const SAMURAI_BOSS_ATLASES: Record<SamuraiBossAttackKind, EffectAtlasDefi
   },
 };
 
-export const HERO_RENDER_SIZE = 170;
+export const HERO_RENDER_SIZE = 148;
 /** How long the death state row plays on the canvas before the results overlay
  *  covers it. The runtime keeps painting for this long, then idles. */
 export const DEATH_ANIM_MS = 1000;
@@ -3053,12 +3053,12 @@ export const ENEMIES: Record<EnemyKind, {
   atlas: DemonAsset;
   size: number;
 }> = {
-  demon: { hp: 28, speed: 62, damage: 8, xp: 18, score: 100, color: '#a78bfa', atlas: 'forestDemon', size: 170 },
-  fast: { hp: 20, speed: 102, damage: 6, xp: 16, score: 120, color: '#f0abfc', atlas: 'forestDemon', size: 145 },
-  armored: { hp: 58, speed: 42, damage: 12, xp: 28, score: 180, color: '#94a3b8', atlas: 'crimsonElite', size: 190 },
-  winged: { hp: 36, speed: 88, damage: 10, xp: 24, score: 150, color: '#c084fc', atlas: 'purpleWinged', size: 180 },
-  reaper: { hp: 48, speed: 52, damage: 14, xp: 32, score: 210, color: '#5eead4', atlas: 'tealReaper', size: 190 },
-  inferno: { hp: 76, speed: 38, damage: 18, xp: 42, score: 280, color: '#fb923c', atlas: 'fireArmored', size: 205 },
+  demon: { hp: 44, speed: 62, damage: 10, xp: 18, score: 100, color: '#a78bfa', atlas: 'forestDemon', size: 153 },
+  fast: { hp: 30, speed: 102, damage: 6, xp: 16, score: 120, color: '#f0abfc', atlas: 'forestDemon', size: 130 },
+  armored: { hp: 88, speed: 42, damage: 16, xp: 28, score: 180, color: '#94a3b8', atlas: 'crimsonElite', size: 171 },
+  winged: { hp: 36, speed: 88, damage: 10, xp: 24, score: 150, color: '#c084fc', atlas: 'purpleWinged', size: 162 },
+  reaper: { hp: 48, speed: 52, damage: 14, xp: 32, score: 210, color: '#5eead4', atlas: 'tealReaper', size: 171 },
+  inferno: { hp: 76, speed: 38, damage: 18, xp: 42, score: 280, color: '#fb923c', atlas: 'fireArmored', size: 185 },
   boss: { hp: 180, speed: 35, damage: 16, xp: 70, score: 600, color: '#fb7185', atlas: 'overlord', size: 230 },
 };
 
@@ -3333,7 +3333,7 @@ export const STAGE_1_TUNING = {
   goal: 30,
   bossAtKills: 24,
   spawnCap: 3,
-  spawnInterval: 1.38,
+  spawnInterval: 1.0,
   bossHp: 600, // SB_B05 recalibration: verified multi-tick skill damage (was 450)
   bossAliveSpawnCap: 2,
   bossAliveSpawnInterval: 2.0,

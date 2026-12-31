@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { emptyChapterStars } from './difficulty';
 import {
+  buildStoryMissions,
   claimAllReadyMissions,
   claimMissionById,
   emptyMissionsState,
   evaluateRunForMissions,
   getDailyMissions,
+  getLevelMissionSnapshot,
   getMissionSnapshots,
   rerollDailyMissions,
   unclaimedMissionsCount,
@@ -91,9 +93,9 @@ describe('Missions system', () => {
     const updated = { ...base, missions: nextMissions };
     expect(unclaimedMissionsCount(updated, '2026-12-31')).toBeGreaterThan(0);
 
-    const afterOne = claimMissionById(updated, 'story-easy-ch-1', '2026-12-31');
+    const afterOne = claimMissionById(updated, 'story-easy-ep-1-3', '2026-12-31');
     expect(afterOne.unlockedMedals).toContain('ui/medal-shrine-1.webp');
-    expect(afterOne.claimedIds).toContain('story-easy-ch-1');
+    expect(afterOne.claimedIds).toContain('story-easy-ep-1-3');
 
     const afterAll = claimAllReadyMissions({ ...updated, missions: afterOne }, '2026-12-31');
     expect(unclaimedMissionsCount({ ...updated, missions: afterAll }, '2026-12-31')).toBe(0);
@@ -102,5 +104,30 @@ describe('Missions system', () => {
     const feats = getMissionSnapshots({ ...updated, missions: afterAll }, 'feats', '2026-12-31');
     expect(feats.find((f) => f.def.id === 'feat-no-hit')?.claimed).toBe(true);
     expect(feats.find((f) => f.def.id === 'feat-combo-40')?.claimed).toBe(true);
+  });
+
+  it('creates 54 per-level episode missions and preserves legacy finale claims', () => {
+    const levelDefs = buildStoryMissions().filter((d) => d.chapter !== undefined && d.episodePart !== undefined);
+    expect(levelDefs).toHaveLength(6 * 3 * 3);
+
+    const save = makeSave({
+      episodeStars: { easy: { '1-1': 2 } },
+      missions: {
+        ...emptyMissionsState('2026-12-31'),
+        claimedIds: ['story-ch-1', 'story-normal-ch-2'],
+      },
+    });
+    const m11 = getLevelMissionSnapshot(save, 'easy', 1, 1);
+    const m12 = getLevelMissionSnapshot(save, 'easy', 1, 2);
+    const m13 = getLevelMissionSnapshot(save, 'easy', 1, 3);
+    const n23 = getLevelMissionSnapshot(save, 'normal', 2, 3);
+
+    expect(m11?.complete).toBe(true);
+    expect(m11?.claimed).toBe(false);
+    expect(m12?.complete).toBe(false);
+    expect(m13?.claimed).toBe(true);
+    expect(n23?.claimed).toBe(true);
+    expect(m11!.def.reward.essence).toBeLessThan(m12!.def.reward.essence);
+    expect(m12!.def.reward.essence).toBeLessThan(m13!.def.reward.essence);
   });
 });

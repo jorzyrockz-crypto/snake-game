@@ -33,6 +33,7 @@ import {
   type EpisodeStarsMap,
 } from '../game/episodes';
 import { getMissionSnapshots, type MissionsState } from '../game/missions';
+import { EQUIP_RARITY_META, stageDropsForChapter } from '../game/equipment';
 import type { SaveData } from '../game/types';
 import { BossPortrait } from './StageSelectorPanel';
 import '../styles/editorial-world-map.css';
@@ -164,16 +165,20 @@ export function WorldMapPanel({
     }
   };
 
+  const storyMissionSnaps = useMemo(() => {
+    const syntheticSave = { chapterStars, episodeStars, missions } as SaveData;
+    return getMissionSnapshots(syntheticSave, 'story');
+  }, [chapterStars, episodeStars, missions]);
+
   const chapterMission = useMemo(() => {
     const targetId = activeNode.kind === 'chapter' && activeNode.chapter
-      ? `story-${difficulty}-ch-${activeNode.chapter}`
+      ? `story-${difficulty}-ep-${activeNode.chapter}-${selectedPart}`
       : activeNode.kind === 'abyss'
         ? 'story-clear-abyss'
         : null;
     if (!targetId) return null;
-    const syntheticSave = { chapterStars, episodeStars, missions } as SaveData;
-    return getMissionSnapshots(syntheticSave, 'story').find((s) => s.def.id === targetId) ?? null;
-  }, [activeNode.chapter, activeNode.kind, chapterStars, difficulty, episodeStars, missions]);
+    return storyMissionSnaps.find((s) => s.def.id === targetId) ?? null;
+  }, [activeNode.chapter, activeNode.kind, difficulty, selectedPart, storyMissionSnaps]);
 
   const backdropSrc = activeNode.kind === 'chapter' && activeNode.chapter
     ? assetUrl(backdropForStage(activeNode.chapter, 'story').file)
@@ -436,6 +441,8 @@ export function WorldMapPanel({
                     {activeEpisodeStages.map((st) => {
                       const unlocked = isEpisodeStageUnlocked(st.episode, st.part, difficulty, chapterStars, episodeStars);
                       const stStars = getEpisodeStars(episodeStars, difficulty, st.episode, st.part, chapterStars);
+                      const partMission = storyMissionSnaps.find((s) => s.def.id === `story-${difficulty}-ep-${st.episode}-${st.part}`);
+                      const partReady = Boolean(partMission && partMission.complete && !partMission.claimed);
                       return (
                         <button
                           key={st.id}
@@ -445,11 +452,12 @@ export function WorldMapPanel({
                           className={`wmap-ep-pill${selectedPart === st.part ? ' is-active' : ''}${st.hasBoss ? ' is-boss' : ''}`}
                           aria-pressed={selectedPart === st.part}
                           onClick={() => setSelectedPart(st.part)}
-                          title={`${st.label}: ${st.title}${st.hasBoss ? ' (Boss)' : ''}`}
+                          title={`${st.label}: ${st.title}${st.hasBoss ? ' (Boss)' : ''}${partReady ? ' — Mission Ready!' : ''}`}
                         >
                           <span>{st.label}</span>
                           {st.hasBoss && <span className="wmap-ep-crown" aria-hidden="true">♛</span>}
                           {stStars > 0 && <span className="wmap-ep-star">★{stStars}</span>}
+                          {partReady && <span className="wmap-ep-ready-dot" aria-label="Mission ready to claim" />}
                         </button>
                       );
                     })}
@@ -484,10 +492,39 @@ export function WorldMapPanel({
               </p>
             )}
 
+            {activeNode.kind === 'chapter' && activeNode.chapter && (() => {
+              const drops = stageDropsForChapter(activeNode.chapter);
+              if (drops.length === 0) return null;
+              return (
+                <div className="wmap-drops-row" aria-label="Possible stage drops">
+                  <span className="wmap-drops-label">Stage Drops</span>
+                  <div className="wmap-drops-icons">
+                    {drops.map((d) => {
+                      const meta = EQUIP_RARITY_META[d.rarity];
+                      return (
+                        <div
+                          key={d.id}
+                          className="wmap-drop-chip"
+                          style={{ borderColor: `${meta.color}88` }}
+                          title={`${d.name} (${meta.label})`}
+                        >
+                          <img src={assetUrl(d.icon)} alt={d.name} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {chapterMission && (
               <div className={`wmap-mission-card${chapterMission.complete && !chapterMission.claimed ? ' is-ready' : ''}`}>
                 <div className="wmap-mission-head">
-                  <span className="wmap-mission-kicker">Chapter Mission</span>
+                  <span className="wmap-mission-kicker">
+                    {activeNode.kind === 'chapter' && activeNode.chapter
+                      ? `Level ${activeNode.chapter}-${selectedPart} Mission`
+                      : 'Abyss Mission'}
+                  </span>
                   <span className="wmap-mission-reward">
                     ◆ +{chapterMission.def.reward.essence}
                     {chapterMission.def.reward.medal ? ' · Medal' : ''}

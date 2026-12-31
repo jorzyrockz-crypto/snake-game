@@ -17,6 +17,9 @@ import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitize
 import { sanitizeHeroAllocations } from './game/statUpgrades';
 import { sanitizeEpisodeStars } from './game/episodes';
 import { sanitizeMissionsState } from './game/missions';
+import { emptyPetSave, sanitizePetSave } from './game/pets';
+import { emptyEquipSave, sanitizeEquipSave } from './game/equipment';
+import { emptyArenaSave, sanitizeArenaSave, type ArenaSaveState } from './game/arena';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -156,7 +159,7 @@ function nonNegativeNumber(value: unknown): number {
 
 function sanitizeRunLog(value: unknown): RunLogEntry[] {
   if (!Array.isArray(value)) return [];
-  const modes: GameMode[] = ['story', 'survival', 'bossRush', 'lanternDefense', 'training', 'abyss'];
+  const modes: GameMode[] = ['story', 'survival', 'bossRush', 'lanternDefense', 'training', 'abyss', 'arena'];
   return value
     .filter((entry): entry is RunLogEntry => Boolean(entry) && typeof entry === 'object')
     .map((entry) => ({
@@ -178,6 +181,9 @@ export function loadSave(): SaveData {
       graphics: freshDefaultGraphics(),
       keybindings: { ...DEFAULT_KEYBINDINGS },
       chapterStars: emptyChapterStars(),
+      pets: emptyPetSave(),
+      equipment: emptyEquipSave(),
+      arena: emptyArenaSave(),
     };
   }
   try {
@@ -233,7 +239,7 @@ export function loadSave(): SaveData {
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';
     const mode =
-      raw.mode === 'survival' || raw.mode === 'bossRush' || raw.mode === 'training' || raw.mode === 'lanternDefense'
+      raw.mode === 'survival' || raw.mode === 'bossRush' || raw.mode === 'training' || raw.mode === 'lanternDefense' || raw.mode === 'arena'
         ? raw.mode
         : 'story';
     const invalidated = !localStorage.getItem(RECORD_RESET_KEY);
@@ -267,6 +273,9 @@ export function loadSave(): SaveData {
       chapterStars,
       episodeStars: sanitizeEpisodeStars(raw.episodeStars),
       missions: sanitizeMissionsState(raw.missions),
+      pets: sanitizePetSave(raw.pets),
+      equipment: sanitizeEquipSave(raw.equipment),
+      arena: sanitizeArenaSave((raw as { arena?: ArenaSaveState }).arena),
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,
@@ -278,6 +287,9 @@ export function loadSave(): SaveData {
       graphics: freshDefaultGraphics(),
       keybindings: { ...DEFAULT_KEYBINDINGS },
       chapterStars: emptyChapterStars(),
+      pets: emptyPetSave(),
+      equipment: emptyEquipSave(),
+      arena: emptyArenaSave(),
     };
   }
 }

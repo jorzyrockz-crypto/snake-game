@@ -31,7 +31,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     label: 'Easy',
     badge: 'EASY',
     color: '#7dd3fc',
-    enemyHpMul: 0.8,
+    enemyHpMul: 0.85,
     enemyDmgMul: 0.75,
     bossHpMul: 0.85,
     storyWaves: {
@@ -70,7 +70,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     label: 'Hell',
     badge: 'HELL',
     color: '#fb7185',
-    enemyHpMul: 1.3,
+    enemyHpMul: 1.65,
     enemyDmgMul: 1.3,
     bossHpMul: 1.3,
     storyWaves: {

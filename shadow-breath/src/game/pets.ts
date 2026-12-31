@@ -21,6 +21,17 @@ export interface PetConfig {
   mode: 'automatic';
   followOffset: { x: number; y: number };
   scale: number;
+  /** Optional signature hero paired with this pet for an extra Signature Bond effect. */
+  signatureHeroId?: string;
+  signatureBond?: {
+    id: string;
+    name: string;
+    description: string;
+    bonusMaxHpPct?: number;
+    bonusSpeedPct?: number;
+    bonusCritChance?: number;
+    syncShieldBonusPct?: number;
+  };
   passive: {
     id: string;
     name: string;
@@ -88,6 +99,14 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     mode: 'automatic',
     followOffset: { x: -46, y: -38 },
     scale: 0.42,
+    signatureHeroId: 'theo',
+    signatureBond: {
+      id: 'mountains_vow',
+      name: "Mountain's Vow",
+      description: '+6% Max HP & +25% stronger Earth-Spirit Resonance shield',
+      bonusMaxHpPct: 0.06,
+      syncShieldBonusPct: 0.25,
+    },
     passive: {
       id: 'mossy_bulwark',
       name: 'Mossy Bulwark',
@@ -134,6 +153,14 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     mode: 'automatic',
     followOffset: { x: -54, y: -34 },
     scale: 0.38,
+    signatureHeroId: 'vexa',
+    signatureBond: {
+      id: 'lunar_pact',
+      name: 'Lunar Pact',
+      description: '+4% Crit Chance & +3% Movement Speed',
+      bonusCritChance: 0.04,
+      bonusSpeedPct: 0.03,
+    },
     passive: {
       id: 'nightstalkers_guile',
       name: "Nightstalker's Guile",
@@ -194,3 +221,116 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
 
 /** Pebble's assist toss animation length and the moment (frame 2) the stone spawns. */
 export const PEBBLE_ASSIST_ANIM = { animSec: 0.6, spawnDelaySec: 0.22, speed: 620 } as const;
+
+export const PET_IDS: readonly PetId[] = ['pebble', 'grimm'];
+export const PET_MAX_RANK = 5;
+/** Demon Essence cost to upgrade from Rank N -> N+1 (index = current rank). */
+export const PET_UPGRADE_COSTS: readonly number[] = [0, 300, 600, 1000, 1600];
+
+export interface PetSaveState {
+  unlockedIds: PetId[];
+  ranks: Partial<Record<PetId, number>>;
+  equippedByHero: Partial<Record<string, PetId | null>>;
+}
+
+export interface UpcomingPetTeaser {
+  id: string;
+  name: string;
+  heroName: string;
+  element: PetConfig['element'];
+  title: string;
+}
+
+export const UPCOMING_PETS: readonly UpcomingPetTeaser[] = [
+  { id: 'frost-wisp', name: 'Frost Wisp', heroName: 'Yuki', element: 'ice', title: 'Rime Spirit' },
+  { id: 'ember-pup', name: 'Ember Pup', heroName: 'Ren', element: 'fire', title: 'Cinder Hound' },
+  { id: 'spark-kit', name: 'Spark Kit', heroName: 'Zeko', element: 'lightning', title: 'Storm Fox' },
+  { id: 'lotus-moth', name: 'Lotus Moth', heroName: 'Lumi', element: 'spirit', title: 'Dawn Wing' },
+  { id: 'petal-crane', name: 'Petal Crane', heroName: 'Hana', element: 'spirit', title: 'Sakura Herald' },
+  { id: 'ruby-owl', name: 'Ruby Owl', heroName: 'Jorux', element: 'fire', title: 'Astral Familiar' },
+];
+
+export function emptyPetSave(): PetSaveState {
+  return {
+    unlockedIds: ['pebble', 'grimm'],
+    ranks: { pebble: 1, grimm: 1 },
+    equippedByHero: { theo: 'pebble', vexa: 'grimm' },
+  };
+}
+
+export function sanitizePetSave(raw: unknown): PetSaveState {
+  const base = emptyPetSave();
+  if (!raw || typeof raw !== 'object') return base;
+  const src = raw as Partial<PetSaveState>;
+  const validIds = new Set<PetId>(PET_IDS);
+  const unlocked = new Set<PetId>(base.unlockedIds);
+  if (Array.isArray(src.unlockedIds)) {
+    for (const id of src.unlockedIds) {
+      if (typeof id === 'string' && validIds.has(id as PetId)) unlocked.add(id as PetId);
+    }
+  }
+  const ranks: Partial<Record<PetId, number>> = { ...base.ranks };
+  if (src.ranks && typeof src.ranks === 'object') {
+    for (const [k, v] of Object.entries(src.ranks)) {
+      if (!validIds.has(k as PetId)) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 1) {
+        ranks[k as PetId] = Math.min(PET_MAX_RANK, Math.floor(v));
+      }
+    }
+  }
+  const equippedByHero: Partial<Record<string, PetId | null>> = { ...base.equippedByHero };
+  if (src.equippedByHero && typeof src.equippedByHero === 'object') {
+    for (const [hero, pet] of Object.entries(src.equippedByHero)) {
+      if (pet === null) {
+        equippedByHero[hero] = null;
+      } else if (typeof pet === 'string' && validIds.has(pet as PetId) && unlocked.has(pet as PetId)) {
+        equippedByHero[hero] = pet as PetId;
+      }
+    }
+  }
+  return {
+    unlockedIds: [...unlocked],
+    ranks,
+    equippedByHero,
+  };
+}
+
+export function petRankFor(petSave: PetSaveState | undefined, petId: PetId): number {
+  const raw = petSave?.ranks?.[petId] ?? 1;
+  return Math.max(1, Math.min(PET_MAX_RANK, Math.floor(raw)));
+}
+
+/** Scales passive, assist damage, and sync shield potency by Bond Rank (+12% per rank). */
+export function petStatMultiplierForRank(rank: number): number {
+  const clamped = Math.max(1, Math.min(PET_MAX_RANK, Math.floor(rank)));
+  return 1 + (clamped - 1) * 0.12;
+}
+
+export function petUpgradeCost(currentRank: number): number | null {
+  const r = Math.max(1, Math.floor(currentRank));
+  if (r >= PET_MAX_RANK) return null;
+  return PET_UPGRADE_COSTS[r] ?? null;
+}
+
+export function resolveActivePetId(
+  heroId: string,
+  petSave: PetSaveState | undefined,
+  defaultPetId?: PetId,
+): PetId | null {
+  const hasExplicit = petSave?.equippedByHero && Object.prototype.hasOwnProperty.call(petSave.equippedByHero, heroId);
+  if (hasExplicit) {
+    const picked = petSave!.equippedByHero[heroId];
+    return picked ?? null;
+  }
+  return defaultPetId ?? null;
+}
+
+export function isSignatureBondActive(petId: PetId | null | undefined, heroId: string): boolean {
+  if (!petId) return false;
+  return PET_CONFIGS[petId]?.signatureHeroId === heroId;
+}
+
+export function signatureBondFor(petId: PetId, heroId: string) {
+  const cfg = PET_CONFIGS[petId];
+  return cfg?.signatureHeroId === heroId ? cfg.signatureBond ?? null : null;
+}

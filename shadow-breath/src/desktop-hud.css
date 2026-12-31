@@ -1333,3 +1333,194 @@ body.pseudo-fullscreen-active {
 }
 
 
+
+/* ── Gemini Frontend Design: Frameless Top Battle HUD (zero heavy boxes, zero backdrop-blur) ── */
+.battle-screen:not(.touch-mode) .desktop-hud-top {
+  position: relative;
+  align-items: center;
+  gap: 20px;
+  padding: 4px 8px 18px;
+}
+
+.battle-screen:not(.touch-mode) .desktop-hud-top::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 112px;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 6, 12, 0.72) 0%,
+    rgba(4, 6, 12, 0.36) 56%,
+    rgba(4, 6, 12, 0) 100%
+  );
+}
+
+.battle-screen:not(.touch-mode) .desktop-hero-card,
+.battle-screen:not(.touch-mode) .desktop-objective-pill,
+.battle-screen:not(.touch-mode) .desktop-score-box {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 2px 4px;
+}
+
+.battle-screen:not(.touch-mode) .desktop-hero-card {
+  gap: 11px;
+  max-width: 310px;
+}
+
+.battle-screen:not(.touch-mode) .desktop-hero-bars {
+  gap: 4px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+}
+
+.battle-screen:not(.touch-mode) .desktop-hero-bars .desktop-bar {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.battle-screen:not(.touch-mode) .desktop-stage-kicker {
+  justify-content: center;
+  gap: 8px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+}
+
+.battle-screen:not(.touch-mode) .desktop-diff-badge {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+.battle-screen:not(.touch-mode) .desktop-wave-map {
+  margin-top: 4px;
+  gap: 4px;
+}
+
+.battle-screen:not(.touch-mode) .desktop-wave-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: #e2e8f0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-box {
+  gap: 10px;
+  padding-right: 48px; /* leaves clean horizontal lane for the Settings gear button */
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-readout {
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-readout span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: #cbd5e1;
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-readout strong {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-box .desktop-hud-btn,
+.battle-screen:not(.touch-mode) .desktop-score-box button {
+  background: rgba(7, 10, 18, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  transition: background 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.battle-screen:not(.touch-mode) .desktop-score-box .desktop-hud-btn:hover,
+.battle-screen:not(.touch-mode) .desktop-score-box button:hover {
+  background: rgba(246, 213, 138, 0.18);
+  border-color: rgba(246, 213, 138, 0.52);
+}
+
+/* Align the battle Settings gear neatly in the top-right utility row */
+.battle-screen:not(.touch-mode) .settings-btn.is-battle {
+  top: 16px !important;
+  right: 16px !important;
+  width: 34px !important;
+  height: 34px !important;
+  background: rgba(7, 10, 18, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+
+.battle-screen:not(.touch-mode) .settings-btn.is-battle:hover {
+  background: rgba(246, 213, 138, 0.18) !important;
+  border-color: rgba(246, 213, 138, 0.52) !important;
+}
+
+/* ── Non-blocking FIGHT! slash callout on stage entry ── */
+@keyframes battleFightFlash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.45);
+    letter-spacing: 0.14em;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.96);
+    letter-spacing: -0.02em;
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+}
+
+.battle-fight-flash {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  z-index: 25;
+  pointer-events: none;
+  user-select: none;
+  animation: battleFightFlash 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.battle-fight-flash span {
+  display: inline-block;
+  font-family: Georgia, serif;
+  font-size: clamp(3rem, 7vw, 5.5rem);
+  font-weight: 600;
+  font-style: italic;
+  color: #fef3c7;
+  text-shadow:
+    0 0 28px rgba(246, 213, 138, 0.72),
+    0 6px 24px rgba(0, 0, 0, 0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-fight-flash {
+    display: none !important;
+  }
+}

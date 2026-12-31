@@ -1,6 +1,6 @@
 import { CHARACTERS, STORY_CHAPTERS, stageContentFor } from './config';
 import { clearedCountFor, isAbyssPlayable, threeStarCountFor, twoStarCountFor, type ChapterStarsMap, type DifficultyId } from './difficulty';
-import { getEpisodeStars, type EpisodePart } from './episodes';
+import { getEpisodeStageDef, getEpisodeStars, type EpisodePart } from './episodes';
 import type { BossId, CharacterId, GameMode, RunStats, SaveData } from './types';
 
 export type MissionTab = 'daily' | 'story' | 'heroes' | 'feats';
@@ -23,6 +23,10 @@ export interface MissionDef {
   heroId?: CharacterId;
   /** Optional difficulty tier for Story & Mode missions (`easy` | `normal` | `hell`). */
   difficulty?: DifficultyId;
+  /** Optional chapter (1..6) for Story level missions. */
+  chapter?: number;
+  /** Optional episode part (1 | 2 | 3) for Story level missions. */
+  episodePart?: EpisodePart;
   /** Optional prerequisite label shown when locked. */
   hint?: string;
 }
@@ -302,19 +306,32 @@ export function buildStoryMissions(): MissionDef[] {
     for (let ch = 1; ch <= STORY_CHAPTERS; ch += 1) {
       const name = stageContentFor(ch).name;
       const medal = `ui/medal-shrine-${ch}.webp`;
-      list.push({
-        id: `story-${tier.diff}-ch-${ch}`,
-        tab: 'story',
-        difficulty: tier.diff,
-        title: `${name} (${tier.label})`,
-        description: `Clear Episode ${ch}-3 Boss Finale on ${tier.label}.`,
-        target: 1,
-        icon: medal,
-        reward: {
-          essence: tier.baseEssence + ch * tier.stepEssence,
-          ...(tier.diff === 'easy' ? { medal } : {}),
-        },
-      });
+      const finaleEssence = tier.baseEssence + ch * tier.stepEssence;
+      for (const part of [1, 2, 3] as const) {
+        const stage = getEpisodeStageDef(ch, part);
+        const essence = part === 1
+          ? Math.round(finaleEssence * 0.35)
+          : part === 2
+            ? Math.round(finaleEssence * 0.45)
+            : finaleEssence;
+        list.push({
+          id: `story-${tier.diff}-ep-${ch}-${part}`,
+          tab: 'story',
+          difficulty: tier.diff,
+          chapter: ch,
+          episodePart: part,
+          title: `${stage.label} ${stage.title} (${tier.label})`,
+          description: part === 3
+            ? `Clear ${name} Boss Finale (${stage.label}) on ${tier.label}.`
+            : `Clear ${name} Episode ${stage.label} on ${tier.label}.`,
+          target: 1,
+          icon: medal,
+          reward: {
+            essence,
+            ...(part === 3 && tier.diff === 'easy' ? { medal } : {}),
+          },
+        });
+      }
     }
     list.push(
       {
@@ -446,6 +463,13 @@ function progressForStaticMission(save: SaveData, def: MissionDef): number {
   const m = save.missions ?? emptyMissionsState();
   const life = m.lifetime;
 
+  const epMatch = def.id.match(/^story-(easy|normal|hell)-ep-(\d+)-([123])$/);
+  if (epMatch) {
+    const diff = epMatch[1] as DifficultyId;
+    const ch = Number(epMatch[2]);
+    const part = Number(epMatch[3]) as EpisodePart;
+    return getEpisodeStars(save.episodeStars, diff, ch, part, save.chapterStars) >= 1 ? 1 : 0;
+  }
   const chMatch = def.id.match(/^story-(easy|normal|hell)-ch-(\d+)$/);
   if (chMatch) {
     const diff = chMatch[1] as DifficultyId;
@@ -508,9 +532,15 @@ export function getMissionSnapshots(save: SaveData, tab: MissionTab, dateKey = t
   const defs = tab === 'story' ? buildStoryMissions() : tab === 'heroes' ? buildHeroMissions() : buildFeatMissions();
   return defs.map((def) => {
     const progress = Math.min(def.target, progressForStaticMission(save, def));
-    // Backward compatibility: legacy `story-ch-{n}` claims credit `story-easy-ch-{n}`.
+    // Backward compatibility: legacy `story-{diff}-ch-{n}` and `story-ch-{n}` claims credit `story-{diff}-ep-{n}-3`.
+    const epFinaleMatch = def.id.match(/^story-(easy|normal|hell)-ep-(\d+)-3$/);
     const legacyMatch = def.id.match(/^story-easy-ch-(\d+)$/);
-    const claimed = m.claimedIds.includes(def.id) || (legacyMatch ? m.claimedIds.includes(`story-ch-${legacyMatch[1]}`) : false);
+    const claimed = m.claimedIds.includes(def.id)
+      || (epFinaleMatch
+        ? m.claimedIds.includes(`story-${epFinaleMatch[1]}-ch-${epFinaleMatch[2]}`)
+          || (epFinaleMatch[1] === 'easy' && m.claimedIds.includes(`story-ch-${epFinaleMatch[2]}`))
+        : false)
+      || (legacyMatch ? m.claimedIds.includes(`story-ch-${legacyMatch[1]}`) : false);
     return {
       def,
       progress,
@@ -518,6 +548,16 @@ export function getMissionSnapshots(save: SaveData, tab: MissionTab, dateKey = t
       claimed,
     };
   });
+}
+
+export function getLevelMissionSnapshot(
+  save: SaveData,
+  difficulty: DifficultyId,
+  chapter: number,
+  part: EpisodePart,
+): MissionSnapshot | null {
+  const id = `story-${difficulty}-ep-${chapter}-${part}`;
+  return getMissionSnapshots(save, 'story').find((s) => s.def.id === id) ?? null;
 }
 
 export function unclaimedMissionsCount(save: SaveData, dateKey = todayDateKey()): number {

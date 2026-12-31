@@ -20,10 +20,34 @@ import {
   claimAllReadyMissions,
   claimMissionById,
   evaluateRunForMissions,
+  getLevelMissionSnapshot,
   rerollDailyMissions,
   unclaimedMissionsCount,
 } from './game/missions';
 import { MissionsOverlay } from './components/MissionsOverlay';
+import { PetSanctuaryOverlay } from './components/PetSanctuaryOverlay';
+import { ArmoryOverlay } from './components/ArmoryOverlay';
+import { ArenaOverlay } from './components/ArenaOverlay';
+import {
+  ARENA_TIERS,
+  computeArenaMatchDelta,
+  emptyArenaSave,
+  type ArenaRivalProfile,
+  type ArenaRuleset,
+} from './game/arena';
+import { emptyPetSave, petRankFor, petUpgradeCost, resolveActivePetId, type PetId } from './game/pets';
+import {
+  activeSpecialIds,
+  computeEquipBonuses,
+  emptyEquipSave,
+  equipEssenceBonusPct,
+  equipSalvageValue,
+  equipUpgradeCost,
+  getEquipTemplate,
+  rollStageDrop,
+  type EquipTemplate,
+} from './game/equipment';
+import { CHARACTERS } from './game/config';
 import { isRecordEligible } from './game/recordEligibility';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -110,6 +134,19 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
+  const [petsOpen, setPetsOpen] = useState(false);
+  const [armoryOpen, setArmoryOpen] = useState(false);
+  const [arenaOpen, setArenaOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).has('duel');
+  });
+  const [initialDuelCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('duel') ?? '';
+  });
+  const [activeArenaRival, setActiveArenaRival] = useState<ArenaRivalProfile | null>(null);
+  const [activeArenaRanked, setActiveArenaRanked] = useState(true);
+  const [lastDrop, setLastDrop] = useState<EquipTemplate | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -656,9 +693,33 @@ export default function App() {
         stats: result.stats,
         stageReached: result.stage,
       });
+      let nextEquipment = current.equipment ?? emptyEquipSave();
+      if (result.victory && result.mode !== 'training') {
+        const dropTpl = rollStageDrop(
+          result.stage,
+          current.difficulty,
+          selectedEpisodePart === 3 || result.mode === 'abyss' || result.mode === 'bossRush',
+        );
+        setLastDrop(dropTpl);
+        if (dropTpl) {
+          const uid = `eq-${nextEquipment.nextUid}`;
+          nextEquipment = {
+            ...nextEquipment,
+            nextUid: nextEquipment.nextUid + 1,
+            inventory: [...nextEquipment.inventory, { uid, templateId: dropTpl.id, level: 1 }],
+          };
+        }
+      } else {
+        setLastDrop(null);
+      }
+      const activeSpecs = activeSpecialIds(current.char, current.equipment);
+      const bonusEssence = Math.round(evaluated.essenceEarned * equipEssenceBonusPct(activeSpecs));
       const logged: SaveData = {
         ...current,
-        missions: evaluated.nextMissions,
+        missions: bonusEssence > 0
+          ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + bonusEssence }
+          : evaluated.nextMissions,
+        equipment: nextEquipment,
         runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
       };
       if (!eligible) {
@@ -897,6 +958,9 @@ export default function App() {
             onOpenSettings={openSettings}
             onOpenStats={() => setStatsOpen(true)}
             onOpenMissions={() => setMissionsOpen(true)}
+            onOpenPets={() => setPetsOpen(true)}
+            onOpenArmory={() => setArmoryOpen(true)}
+            onOpenArena={() => setArenaOpen(true)}
             unclaimedMissionsCount={unclaimedMissionsCount(save)}
             onClaimMission={(missionId) => {
               setSave((current) => {
@@ -989,6 +1053,63 @@ export default function App() {
             onEnterUnlockedDifficulty={enterUnlockedDifficulty}
             onEnterAbyss={enterAbyss}
             onBossMusicChange={handleBossMusicChange}
+            levelMission={save.mode === 'story' ? getLevelMissionSnapshot(save, save.difficulty, selectedChapter, selectedEpisodePart) : null}
+            onClaimMission={(missionId) => {
+              setSave((current) => {
+                const next = { ...current, missions: claimMissionById(current, missionId) };
+                persistSave(next);
+                return next;
+              });
+            }}
+            unspentStatPoints={(() => {
+              const alloc = heroAllocationFor(save.heroAllocations, save.char);
+              const spent = alloc.hp + alloc.attack + alloc.speed + alloc.crit + alloc.energy;
+              return Math.max(0, earnedStatPointsFor(save.chapterStars) - spent);
+            })()}
+            petOverride={(() => {
+              const id = resolveActivePetId(save.char, save.pets, CHARACTERS[save.char].petId as PetId | undefined);
+              return { id, rank: id ? petRankFor(save.pets, id) : 1 };
+            })()}
+            equipBonuses={computeEquipBonuses(save.char, save.equipment)}
+            equipSpecials={activeSpecialIds(save.char, save.equipment)}
+            arenaRival={activeArenaRival}
+            arenaRuleset={save.arena?.ruleset ?? 'equalized'}
+            arenaSave={save.arena ?? emptyArenaSave()}
+            arenaRanked={activeArenaRanked}
+            onArenaResult={(won) => {
+              const rival = activeArenaRival;
+              if (!rival) return;
+              setSave((current) => {
+                const prev = current.arena ?? emptyArenaSave();
+                const ranked = activeArenaRanked && prev.dailyTickets > 0;
+                const outcome = computeArenaMatchDelta(
+                  won,
+                  prev.trophies,
+                  prev.rating,
+                  rival.trophies,
+                  prev.streak,
+                  ranked,
+                );
+                const next = {
+                  ...current,
+                  arena: {
+                    ...prev,
+                    trophies: outcome.newTrophies,
+                    rating: outcome.newRating,
+                    peakTrophies: Math.max(prev.peakTrophies, outcome.newTrophies),
+                    marks: prev.marks + outcome.marksEarned,
+                    wins: prev.wins + (won ? 1 : 0),
+                    losses: prev.losses + (won ? 0 : 1),
+                    streak: outcome.newStreak,
+                    bestStreak: Math.max(prev.bestStreak, outcome.newStreak),
+                    dailyTickets: ranked ? Math.max(0, prev.dailyTickets - 1) : prev.dailyTickets,
+                  },
+                };
+                persistSave(next);
+                return next;
+              });
+            }}
+            droppedItem={lastDrop}
           />
           </Suspense>
         )}
@@ -1020,6 +1141,190 @@ export default function App() {
             });
           }}
           onClose={() => setMissionsOpen(false)}
+        />
+      )}
+      {petsOpen && (
+        <PetSanctuaryOverlay
+          heroId={save.char}
+          petSave={save.pets ?? emptyPetSave()}
+          essence={save.missions?.essence ?? 0}
+          assets={assets}
+          audio={audio}
+          onEquip={(heroId, petId) => {
+            setSave((current) => {
+              const prevPets = current.pets ?? emptyPetSave();
+              const next = {
+                ...current,
+                pets: {
+                  ...prevPets,
+                  equippedByHero: { ...prevPets.equippedByHero, [heroId]: petId },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onUpgrade={(petId) => {
+            setSave((current) => {
+              const prevPets = current.pets ?? emptyPetSave();
+              const currentRank = petRankFor(prevPets, petId);
+              const cost = petUpgradeCost(currentRank);
+              const curEssence = current.missions?.essence ?? 0;
+              if (cost === null || curEssence < cost || !current.missions) return current;
+              const next = {
+                ...current,
+                missions: { ...current.missions, essence: curEssence - cost },
+                pets: {
+                  ...prevPets,
+                  ranks: { ...prevPets.ranks, [petId]: currentRank + 1 },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onClose={() => setPetsOpen(false)}
+        />
+      )}
+      {arenaOpen && (
+        <ArenaOverlay
+          heroId={save.char}
+          arenaSave={save.arena ?? emptyArenaSave()}
+          audio={audio}
+          initialDuelCode={initialDuelCode}
+          onSetRuleset={(ruleset: ArenaRuleset) => {
+            setSave((current) => {
+              const prev = current.arena ?? emptyArenaSave();
+              const next = { ...current, arena: { ...prev, ruleset } };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onChallenge={(rival, ranked) => {
+            setActiveArenaRival(rival);
+            setActiveArenaRanked(ranked);
+            setArenaOpen(false);
+            setSave((current) => {
+              const next = { ...current, mode: 'arena' as GameMode };
+              persistSave(next);
+              return next;
+            });
+            setScreen('battle');
+          }}
+          onClaimTier={(tierId) => {
+            setSave((current) => {
+              const prev = current.arena ?? emptyArenaSave();
+              const tier = ARENA_TIERS.find((t) => t.id === tierId);
+              if (!tier || prev.claimedTierRewards.includes(tierId) || prev.trophies < tier.minTrophies) return current;
+              const next = {
+                ...current,
+                missions: current.missions
+                  ? { ...current.missions, essence: current.missions.essence + tier.essenceReward }
+                  : current.missions,
+                arena: {
+                  ...prev,
+                  marks: prev.marks + tier.marksReward,
+                  claimedTierRewards: [...prev.claimedTierRewards, tierId],
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onClose={() => setArenaOpen(false)}
+        />
+      )}
+      {armoryOpen && (
+        <ArmoryOverlay
+          heroId={save.char}
+          equipSave={save.equipment ?? emptyEquipSave()}
+          essence={save.missions?.essence ?? 0}
+          audio={audio}
+          onEquip={(heroId, slot, uid) => {
+            setSave((current) => {
+              const prev = current.equipment ?? emptyEquipSave();
+              const prevHeroSlots = { ...(prev.equippedByHero[heroId] ?? {}) };
+              if (uid === null) delete prevHeroSlots[slot];
+              else prevHeroSlots[slot] = uid;
+              const next = {
+                ...current,
+                equipment: {
+                  ...prev,
+                  equippedByHero: { ...prev.equippedByHero, [heroId]: prevHeroSlots },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onUpgrade={(uid) => {
+            setSave((current) => {
+              const prev = current.equipment ?? emptyEquipSave();
+              const target = prev.inventory.find((i) => i.uid === uid);
+              const tpl = target ? getEquipTemplate(target.templateId) : undefined;
+              const cost = target && tpl ? equipUpgradeCost(tpl.rarity, target.level) : null;
+              const curEssence = current.missions?.essence ?? 0;
+              if (!target || cost === null || curEssence < cost || !current.missions) return current;
+              const next = {
+                ...current,
+                missions: { ...current.missions, essence: curEssence - cost },
+                equipment: {
+                  ...prev,
+                  inventory: prev.inventory.map((i) => (i.uid === uid ? { ...i, level: i.level + 1 } : i)),
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onSalvage={(uid) => {
+            setSave((current) => {
+              const prev = current.equipment ?? emptyEquipSave();
+              const target = prev.inventory.find((i) => i.uid === uid);
+              const tpl = target ? getEquipTemplate(target.templateId) : undefined;
+              if (!target || !tpl || !current.missions) return current;
+              const gain = equipSalvageValue(tpl.rarity, target.level);
+              const next = {
+                ...current,
+                missions: { ...current.missions, essence: current.missions.essence + gain },
+                equipment: {
+                  ...prev,
+                  inventory: prev.inventory.filter((i) => i.uid !== uid),
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onSalvageCommons={() => {
+            setSave((current) => {
+              const prev = current.equipment ?? emptyEquipSave();
+              if (!current.missions) return current;
+              const equippedSet = new Set<string>();
+              for (const slots of Object.values(prev.equippedByHero ?? {})) {
+                if (!slots) continue;
+                for (const u of Object.values(slots)) if (u) equippedSet.add(u);
+              }
+              let gain = 0;
+              const keep = prev.inventory.filter((item) => {
+                const tpl = getEquipTemplate(item.templateId);
+                if (tpl?.rarity === 'common' && !equippedSet.has(item.uid)) {
+                  gain += equipSalvageValue(tpl.rarity, item.level);
+                  return false;
+                }
+                return true;
+              });
+              if (gain <= 0) return current;
+              const next = {
+                ...current,
+                missions: { ...current.missions, essence: current.missions.essence + gain },
+                equipment: { ...prev, inventory: keep },
+              };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onClose={() => setArmoryOpen(false)}
         />
       )}
       {statsOpen && (

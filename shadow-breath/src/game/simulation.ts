@@ -127,7 +127,9 @@ import {
   stageRewardScale,
   survivalArenaNameFor,
 } from './config';
-import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
+import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, petStatMultiplierForRank, signatureBondFor, type PetId } from './pets';
+import type { EquipStatBonuses } from './equipment';
+import { ARENA_RULES, arenaComboMultiplier, type ArenaRivalProfile, type ArenaRuleset } from './arena';
 import { DIFFICULTY_CONFIG, totalPreBossKills, wavePlanFor, type DifficultyId } from './difficulty';
 import { clamp, randomBetween } from './random';
 import type {
@@ -192,6 +194,9 @@ export function createGameState(
   initialChapter = 1,
   statAllocation?: HeroStatAllocation,
   episodePart?: EpisodePart,
+  petOverride?: { id: PetId | null; rank: number },
+  equipBonuses?: EquipStatBonuses,
+  equipSpecials?: string[],
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -208,19 +213,27 @@ export function createGameState(
   // menu: starting at wave 12 versus surviving to wave 12 is the only direct test
   // of whether depth cost is the demons or the attrition.
   const startWave = mode === 'survival' ? Math.min(99, entry) : 1;
-  // Bonded-pet passives: Pebble's Mossy Bulwark (+8% Max HP for Theo),
-  // Grimm's Nightstalker's Guile (+6% speed for Vexa; crit lands in damageEnemy).
-  const petCfg = char === 'theo' ? PET_CONFIGS.pebble : char === 'vexa' ? PET_CONFIGS.grimm : undefined;
+  // Bonded-pet passives scaled by Bond Rank (universal equip override supported).
+  const activePetId: PetId | null = petOverride !== undefined
+    ? petOverride.id
+    : (char === 'theo' ? 'pebble' : char === 'vexa' ? 'grimm' : null);
+  const activePetRank = Math.max(1, Math.floor(petOverride?.rank ?? 1));
+  const petMult = petStatMultiplierForRank(activePetRank);
+  const petCfg = activePetId ? PET_CONFIGS[activePetId] : undefined;
   const passiveCfg = petCfg?.passive;
-  const hpAllocMult = 1 + statBonusPct('hp', statAllocation?.hp ?? 0);
-  const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0);
-  const bondedHp = Math.round((passiveCfg ? character.hp * (1 + passiveCfg.bonusMaxHpPct) : character.hp) * hpAllocMult);
-  const bondedSpeed = Math.round((passiveCfg ? character.speed * (1 + (passiveCfg.bonusSpeedPct ?? 0)) : character.speed) * spdAllocMult);
+  const sigBond = activePetId ? signatureBondFor(activePetId, char) : null;
+  const hpAllocMult = 1 + statBonusPct('hp', statAllocation?.hp ?? 0) + (equipBonuses?.hpPct ?? 0);
+  const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0) + (equipBonuses?.speedPct ?? 0);
+  const petHpBonus = (passiveCfg ? passiveCfg.bonusMaxHpPct * petMult : 0) + (sigBond?.bonusMaxHpPct ?? 0);
+  const petSpdBonus = (passiveCfg ? (passiveCfg.bonusSpeedPct ?? 0) * petMult : 0) + (sigBond?.bonusSpeedPct ?? 0);
+  const bondedHp = Math.round(character.hp * (1 + petHpBonus) * hpAllocMult);
+  const bondedSpeed = Math.round(character.speed * (1 + petSpdBonus) * spdAllocMult);
   return {
     char,
     mode,
     statAllocation,
     episodePart,
+    equipSpecials,
     elapsed: 0,
     kills: 0,
     score: 0,
@@ -310,7 +323,7 @@ export function createGameState(
       queuedUltExpiresAt: 0,
       combo: 0,
       lastAttack: -99,
-      energy: 0,
+      energy: equipSpecials?.includes('star-tuned') ? 25 : 0,
       level: 1,
       xp: 0,
       nextXp: 60,
@@ -359,21 +372,13 @@ export function createGameState(
       laneHopFrom: 1,
       laneHop: 0,
     },
-    pet: char === 'theo' ? {
-      id: 'pebble',
-      x: 148,
+    pet: activePetId ? {
+      id: activePetId,
+      rank: activePetRank,
+      x: activePetId === 'grimm' ? 166 : 148,
       lane: 1,
       state: 'idle' as const,
-      assistCd: 1.2,
-      assistTimer: 0,
-      syncTimer: 0,
-      syncCd: 0,
-    } : char === 'vexa' ? {
-      id: 'grimm',
-      x: 166,
-      lane: 1,
-      state: 'idle' as const,
-      assistCd: 1.6,
+      assistCd: activePetId === 'grimm' ? 1.6 : 1.2,
       assistTimer: 0,
       syncTimer: 0,
       syncCd: 0,
@@ -462,7 +467,7 @@ export function hudForState(state: GameState): HudSnapshot {
     // goalForState must be differenced against the previous stage. Never
     // mix the two — that produced negative quotas on later chapters.
     stageGoal: state.hardWaveMode
-      ? (state.mode === 'bossRush' || state.mode === 'training' ? 1 : totalPreBossKills(plan) + 1)
+      ? (state.mode === 'bossRush' || state.mode === 'training' || state.mode === 'arena' ? 1 : totalPreBossKills(plan) + 1)
       : Math.max(1, goalForState(state) - (stage > 1 ? goalFor(state.mode, stage - 1) : 0)),
     score: state.score,
     elapsed: state.elapsed,
@@ -1033,8 +1038,8 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
     floatText(state, enemy.x, groundY(enemy.lane) - 90, 'ECHO SEALRED', color);
     return;
   }
-  // Dojo duel decided: dropping the summoned hero wins the bout (KO beat).
-  if (enemy.heroId && state.mode === 'training' && !state.dojoDuelResult) {
+  // Dojo / Arena duel decided: dropping the summoned hero wins the bout (KO beat).
+  if (enemy.heroId && (state.mode === 'training' || state.mode === 'arena') && !state.dojoDuelResult) {
     state.dojoDuelResult = 'win';
     finalizeDojoDuelStats(state);
     state.hitStop = Math.max(state.hitStop, 0.18);
@@ -1311,6 +1316,19 @@ export function damageEnemy(
     finalAmount *= critMultiplier;
     crit = true;
   }
+  // Special equipment combat passives
+  const specials = state.equipSpecials;
+  if (specials && specials.length > 0 && amount > 0) {
+    if (specials.includes('frostbite') && ((enemy.slow ?? 0) > 0 || (enemy.stun ?? 0) > 0)) {
+      finalAmount *= 1.12;
+    }
+    if (specials.includes('executioner') && enemy.maxHp > 0 && enemy.hp / enemy.maxHp < 0.35) {
+      finalAmount *= 1.2;
+    }
+    if (specials.includes('sovereign-tithe') && enemy.kind === 'boss') {
+      finalAmount *= 1.1;
+    }
+  }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
   const markCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
   if (markCfg && (enemy.earthMark ?? 0) > 0 && amount > 0) {
@@ -1331,6 +1349,11 @@ export function damageEnemy(
   // taxing it would undercut the one thing the fight asks the hunter to learn.
   if (isKurokageBoss(enemy) && kurokagePhase(enemy) === 3 && (enemy.exhaustTimer ?? 0) <= 0) {
     finalAmount *= KUROKAGE_PHASE_THREE_DAMAGE_TAKEN;
+  }
+  if (state.mode === 'arena' && enemy.heroId && amount > 0) {
+    finalAmount *= arenaComboMultiplier(state.arenaComboHits ?? 0);
+    state.arenaComboHits = (state.arenaComboHits ?? 0) + 1;
+    state.arenaComboTimer = 1.6;
   }
   const duelHpBefore = enemy.hp;
   enemy.hp -= finalAmount;
@@ -3872,7 +3895,9 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
   const cfg = PET_CONFIGS[pet.id as PetId].sync;
   pet.syncCd = cfg.internalCooldownSec;
   const player = state.player;
-  player.aegisShield += Math.round(player.maxHp * cfg.shieldPctMaxHp);
+  const sigBond = signatureBondFor(pet.id as PetId, state.char);
+  const shieldMult = petStatMultiplierForRank(pet.rank ?? 1) * (1 + (sigBond?.syncShieldBonusPct ?? 0));
+  player.aegisShield += Math.round(player.maxHp * cfg.shieldPctMaxHp * shieldMult);
   player.aegisTimer = Math.max(player.aegisTimer, 3);
   addEnergy(state, cfg.bonusEnergy);
   if (pet.id === 'grimm') {
@@ -4030,6 +4055,11 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   // in the game funnels through here (boss hazards included, via
   // damagePlayerFromBoss), so the total stays exact. Damage absorbed by a
   // shield never reaches HP and is not counted (see RunStats.damageTaken).
+  if (state.mode === 'arena' && amount > 0) {
+    amount = Math.max(1, Math.round(amount * arenaComboMultiplier(state.arenaEnemyComboHits ?? 0)));
+    state.arenaEnemyComboHits = (state.arenaEnemyComboHits ?? 0) + 1;
+    state.arenaEnemyComboTimer = 1.6;
+  }
   const hpBefore = player.hp;
   player.hp -= amount;
   state.stats.damageTaken += Math.min(amount, Math.max(0, hpBefore));
@@ -4042,6 +4072,27 @@ export function hurtPlayer(state: GameState, amount: number, ignoreJump = false)
   burst(state, player.x, groundY(player.lane) - 60, '#fb7185', 12, 120);
   floatText(state, player.x, groundY(player.lane) - 120, `-${amount}`, '#fb7185');
   if (player.hp <= 0) {
+    if (state.equipSpecials?.includes('second-dawn') && !state.secondDawnUsed && state.mode !== 'training' && state.mode !== 'arena') {
+      state.secondDawnUsed = true;
+      player.hp = Math.max(1, Math.round(player.maxHp * 0.2));
+      player.inv = Math.max(player.inv, 1.2);
+      floatText(state, player.x, groundY(player.lane) - 150, 'Second Dawn!', '#f6d58a');
+      return;
+    }
+    if (state.mode === 'arena') {
+      if (!state.dojoDuelResult) {
+        state.dojoDuelResult = 'lose';
+        finalizeDojoDuelStats(state);
+        player.hp = 0;
+        player.attack = null;
+        player.queued = false;
+        player.queuedSkill = null;
+        player.queuedUlt = false;
+        player.dash = 0;
+        state.shake = Math.max(state.shake, 14);
+      }
+      return;
+    }
     if (state.mode === 'training') {
       // Duel lost: falling to a live hero clone ends the bout (fight stops,
       // YOU LOSE overlay) instead of the usual training respawn.
@@ -7397,6 +7448,57 @@ export function dojoSetHeroDifficulty(state: GameState, level: DojoHeroDifficult
   });
 }
 
+  /** Start a Shadow Arena 1v1 duel against an async rival or Duel Code snapshot. */
+export function startArenaDuel(
+  state: GameState,
+  rival: ArenaRivalProfile,
+  ruleset: ArenaRuleset = 'equalized',
+): void {
+  const hero = CHARACTERS[rival.heroId];
+  if (!hero) return;
+  state.mode = 'arena';
+  state.arenaRival = rival;
+  state.arenaRuleset = ruleset;
+  state.dojoHeroDifficulty = rival.difficulty;
+  state.dojoInfiniteEnergy = false;
+  state.arenaComboHits = 0;
+  state.arenaComboTimer = 0;
+  state.arenaEnemyComboHits = 0;
+  state.arenaEnemyComboTimer = 0;
+  state.arenaTimeLeft = ARENA_RULES.maxMatchSeconds;
+  state.banner = `Shadow Arena · ${rival.label}`;
+  state.bannerSub = ruleset === 'equalized' ? 'Equalized Duel · 90s' : 'Soft-Capped Duel · 90s';
+
+  const basePlayerHero = CHARACTERS[state.char];
+  if (ruleset === 'equalized') {
+    state.player.maxHp = Math.round(basePlayerHero.hp * ARENA_RULES.pvpHpMult);
+    state.player.speed = basePlayerHero.speed;
+    state.statAllocation = undefined;
+    state.equipSpecials = [];
+  } else {
+    state.player.maxHp = Math.round(
+      (basePlayerHero.hp + (state.player.maxHp - basePlayerHero.hp) * ARENA_RULES.softCapFactor)
+      * ARENA_RULES.pvpHpMult,
+    );
+    state.equipSpecials = (state.equipSpecials ?? []).filter(
+      (id) => !(ARENA_RULES.disabledSpecials as readonly string[]).includes(id),
+    );
+  }
+  state.player.hp = state.player.maxHp;
+
+  const prevMode = state.mode;
+  state.mode = 'training';
+  dojoSummonHero(state, rival.heroId);
+  state.mode = prevMode;
+
+  const diff = DOJO_HERO_DIFFICULTY[rival.difficulty];
+  const clone = state.enemies.find((e) => e.heroId === rival.heroId && !e.dead);
+  if (clone) {
+    clone.maxHp = Math.round(hero.hp * ARENA_RULES.pvpHpMult * (ruleset === 'equalized' ? 1 : diff.hpMult));
+    clone.hp = clone.maxHp;
+  }
+}
+
 /** Summon a specific hero clone (PvP prep v2/v3 tuning: picker-driven). */
 export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   if (state.mode !== 'training') return;
@@ -7942,6 +8044,26 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
+  if (state.mode === 'arena' && !state.dojoDuelResult && !dojoCountInActive(state)) {
+    if ((state.arenaComboTimer ?? 0) > 0) {
+      state.arenaComboTimer = Math.max(0, (state.arenaComboTimer ?? 0) - dt);
+      if (state.arenaComboTimer <= 0) state.arenaComboHits = 0;
+    }
+    if ((state.arenaEnemyComboTimer ?? 0) > 0) {
+      state.arenaEnemyComboTimer = Math.max(0, (state.arenaEnemyComboTimer ?? 0) - dt);
+      if (state.arenaEnemyComboTimer <= 0) state.arenaEnemyComboHits = 0;
+    }
+    if (state.arenaTimeLeft !== undefined) {
+      state.arenaTimeLeft = Math.max(0, state.arenaTimeLeft - dt);
+      if (state.arenaTimeLeft <= 0) {
+        const clone = state.enemies.find((e) => e.heroId && !e.dead);
+        const pRatio = state.player.maxHp > 0 ? state.player.hp / state.player.maxHp : 0;
+        const cRatio = clone && clone.maxHp > 0 ? clone.hp / clone.maxHp : 0;
+        state.dojoDuelResult = pRatio >= cRatio ? 'win' : 'lose';
+        finalizeDojoDuelStats(state);
+      }
+    }
+  }
   if ((player.cloneHexTimer ?? 0) > 0) {
     player.cloneHexTimer = Math.max(0, player.cloneHexTimer! - dt);
     if (player.cloneHexTimer <= 0) player.cloneHexStacks = 0;
@@ -8840,7 +8962,7 @@ function updateEnemies(state: GameState, dt: number): void {
 }
 
 function checkProgress(state: GameState): void {
-  if (state.over || state.mode === 'training') return;
+  if (state.over || state.mode === 'training' || state.mode === 'arena') return;
   // Hold Stage Clear / Victory / next Survival wave until the cinematic boss death finishes.
   if (state.bossDeath && state.bossDeath.timer < state.bossDeath.duration) return;
   if (state.bossDefeated) {
@@ -9500,22 +9622,27 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   const throttledAdds = isStage1Tuned(state) && bossAlive;
   const isSurvival = state.mode === 'survival' || state.mode === 'lanternDefense';
   const isBossSiege = state.mode !== 'lanternDefense' || state.wave % 3 === 0;
+  const storyBaseCap = state.difficulty === 'hell' ? 5 : state.difficulty === 'normal' ? 4 : 3;
   const cap = throttledAdds
     ? STAGE_1_TUNING.bossAliveSpawnCap
     : isSurvival
       ? Math.min(8, 3 + Math.floor(stage * 0.7))
-      : Math.min(8, 3 + Math.floor(stage / 2));
+      : Math.min(8, storyBaseCap + Math.floor(stage / 2));
   const spawnInterval = throttledAdds
     ? STAGE_1_TUNING.bossAliveSpawnInterval
     : isSurvival
       ? Math.max(0.45, 1.28 - stage * 0.08)
-      : Math.max(0.48, 1.45 - stage * 0.07);
+      : Math.max(0.48, STAGE_1_TUNING.spawnInterval - stage * 0.05);
   const bossDue = isBossSiege && !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (state.lanternFlash && state.lanternFlash > 0) {
     state.lanternFlash = Math.max(0, state.lanternFlash - step);
   }
   if ((state.ultCinemaTimer ?? 0) > 0) {
     state.ultCinemaTimer = Math.max(0, (state.ultCinemaTimer ?? 0) - step);
+  }
+  if (state.mode === 'arena') {
+    updateEffects(state, step);
+    return;
   }
   if (state.mode === 'training') {
     if (state.dojoInfiniteEnergy) state.player.energy = 100;

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
-import { CHARACTERS, backdropForStage, stageContentFor } from '../game/config';
+import { CHARACTERS, STATE_ATLASES, backdropForStage, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
+import type { MissionSnapshot } from '../game/missions';
+import { EQUIP_RARITY_META, type EquipTemplate } from '../game/equipment';
 import type { AmbientParticlesMode } from '../game/graphicsSettings';
 import { drawCharacterPreview } from '../game/renderer';
 import type { BossFightRecord, CharacterId, GameMode, RunStats } from '../game/types';
-import { TitleBackdropParticles } from './TitleBackdropParticles';
 
 interface ResultsScreenProps {
   char: CharacterId;
@@ -37,11 +38,17 @@ interface ResultsScreenProps {
   unlockedDifficulty?: DifficultyId | null;
   /** Suppresses global Enter action while a higher-z modal (unlock overlay) is visible. */
   suppressEnterShortcut?: boolean;
+  /** Optional completed/active mission for this level so Victory can claim it inline. */
+  levelMission?: MissionSnapshot | null;
+  onClaimMission?: (missionId: string) => void;
+  /** Unspent manual stat points for this hero (shown as a growth cue on Defeat). */
+  unspentStatPoints?: number;
+  /** Optional gear drop rolled on Victory. */
+  droppedItem?: EquipTemplate | null;
 }
 
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
 const STAR_DIM_SRC = assetUrl('ui/star-dim.webp');
-const VICTORY_EMBLEM_SRC = assetUrl('ui/victory-emblem.webp');
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -67,15 +74,15 @@ function prefersReducedMotion(): boolean {
  * Counts 0 → target with a quartic ease-out glide and exposes `done`
  * so numbers can flash/settle with a subtle spring pulse upon landing.
  */
-function useCountUp(target: number, delayMs = 0, durationMs = 1050): { value: number; done: boolean } {
+function useCountUp(target: number, delayMs = 0, durationMs = 1050, skip = false): { value: number; done: boolean } {
   const [state, setState] = useState(() => (
-    prefersReducedMotion()
+    skip || prefersReducedMotion()
       ? { value: target, done: true }
       : { value: 0, done: false }
   ));
 
   useEffect(() => {
-    if (prefersReducedMotion()) {
+    if (skip || prefersReducedMotion()) {
       setState({ value: target, done: true });
       return undefined;
     }
@@ -98,7 +105,7 @@ function useCountUp(target: number, delayMs = 0, durationMs = 1050): { value: nu
     setState({ value: 0, done: false });
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, delayMs, durationMs]);
+  }, [target, delayMs, durationMs, skip]);
 
   return state;
 }
@@ -130,21 +137,104 @@ const ICONS = {
   shadowArt: <Icon><circle cx="12" cy="12" r="8.5" strokeDasharray="4 3" /><circle cx="12" cy="12" r="3.4" /></Icon>,
 };
 
-function MvpPortrait({ char, assets }: { char: CharacterId; assets: AssetLibrary }) {
+function MvpPortrait({
+  char,
+  assets,
+  victory = true,
+  finalVictory = false,
+  skip = false,
+}: {
+  char: CharacterId;
+  assets: AssetLibrary;
+  victory?: boolean;
+  finalVictory?: boolean;
+  skip?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return undefined;
-    let frame = 0;
-    const draw = (timestamp: number) => {
-      drawCharacterPreview(context, char, assets, timestamp);
+
+    if (victory) {
+      const victoryPose = finalVictory ? 'celebrate' : 'battle';
+      let frame = 0;
+      const draw = (timestamp: number) => {
+        drawCharacterPreview(context, char, assets, timestamp, 'full', undefined, victoryPose);
+        frame = requestAnimationFrame(draw);
+      };
       frame = requestAnimationFrame(draw);
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const meta = STATE_ATLASES[char];
+    if (!meta) {
+      drawCharacterPreview(context, char, assets, 0);
+      return undefined;
+    }
+
+    let cancelled = false;
+    let raf = 0;
+    const startAt = performance.now();
+    const frameMs = 220;
+    const lastIdx = Math.max(0, meta.columns - 1);
+
+    const drawDeathFrame = (idx: number) => {
+      const img = assets.get(meta.asset);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      if (!img) {
+        drawCharacterPreview(context, char, assets, 0);
+        return false;
+      }
+      const imgW = 'naturalWidth' in img && img.naturalWidth > 0 ? img.naturalWidth : img.width;
+      const imgH = 'naturalHeight' in img && img.naturalHeight > 0 ? img.naturalHeight : img.height;
+      const cellW = imgW / meta.columns;
+      const cellH = imgH / meta.rows;
+      const row = meta.rowMap.death;
+
+      // Subtle grounded contact shadow beneath the fallen hero
+      context.save();
+      context.translate(canvas.width / 2, canvas.height - 28);
+      context.scale(1, 0.2);
+      const shadow = context.createRadialGradient(0, 0, 12, 0, 0, 175);
+      shadow.addColorStop(0, 'rgba(0,0,0,0.58)');
+      shadow.addColorStop(1, 'rgba(0,0,0,0)');
+      context.fillStyle = shadow;
+      context.beginPath();
+      context.arc(0, 0, 175, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+
+      const drawSize = canvas.width * 0.92;
+      const dx = (canvas.width - drawSize) / 2;
+      const dy = canvas.height - drawSize - 10;
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(img, idx * cellW, row * cellH, cellW, cellH, dx, dy, drawSize, drawSize);
+      return true;
     };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [assets, char]);
+
+    const tick = (now: number) => {
+      if (cancelled) return;
+      const idx = skip || prefersReducedMotion()
+        ? lastIdx
+        : Math.min(lastIdx, Math.floor((now - startAt) / frameMs));
+      const drawn = drawDeathFrame(idx);
+      if (!drawn || idx < lastIdx) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    void assets.ensureLoaded(meta.asset).then(() => {
+      if (!cancelled) raf = requestAnimationFrame(tick);
+    });
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [assets, char, skip, victory]);
 
   return <canvas className="vres-portrait" ref={canvasRef} width={512} height={512} aria-hidden="true" />;
 }
@@ -160,17 +250,23 @@ function CustomStars({
   audio,
   size = 'lg',
   label,
+  skip = false,
 }: {
   stars: number;
   audio?: AudioManager;
   size?: 'lg' | 'sm';
   label?: string;
+  skip?: boolean;
 }) {
   const [stamped, setStamped] = useState<boolean[]>(() => (
-    prefersReducedMotion() ? [true, true, true] : [false, false, false]
+    skip || prefersReducedMotion() ? [true, true, true] : [false, false, false]
   ));
 
   useEffect(() => {
+    if (skip) {
+      setStamped([true, true, true]);
+      return undefined;
+    }
     if (size !== 'lg' || stars <= 0 || prefersReducedMotion()) return undefined;
     const timers: number[] = [];
 
@@ -202,7 +298,7 @@ function CustomStars({
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [audio, size, stars]);
+  }, [audio, size, skip, stars]);
 
   return (
     <div className={`vres-stars vres-stars-${size}`} role="img" aria-label={label ?? `${stars} of 3 stars`}>
@@ -475,17 +571,45 @@ function RewardAmount({ amount, countTo, prefix, delay }: { amount: string; coun
   );
 }
 
-const RANK_COPY: Readonly<Record<string, string>> = {
-  S: 'Masterful clear',
-  A: 'Exemplary hunt',
-  B: 'Resolute clear',
-  C: 'Hard-won victory',
-  D: 'Survived the night',
+const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, string]; defeat: readonly [string, string] }>> = {
+  yuki: {
+    victory: ['The cold... prevails.', 'Done. Sheathe the blade.'],
+    defeat: ['The cold... takes me...', 'My blade... rests here now.'],
+  },
+  ren: {
+    victory: ['Nothing left but ashes.', 'Heh… barely broke a sweat!'],
+    defeat: ['No… my flame… is fading…', "Gah… I couldn't… hold on…"],
+  },
+  zeko: {
+    victory: ['Ha! Told you I was too fast.', 'All charged up and nowhere to go.'],
+    defeat: ['No way… caught… off guard…', "Ugh… my spark's… out…"],
+  },
+  lumi: {
+    victory: ['Peace returns once more.', 'See? The dawn always wins.'],
+    defeat: ['My light… is fading… forgive me…', "Ah… I'm… falling…"],
+  },
+  theo: {
+    victory: ['Hah! Good job, Pebble — you earned a shiny rock.', 'Still standing. Just like always.'],
+    defeat: ["Run… Pebble… I'm… sorry…", 'Ugh… the mountain… falls…'],
+  },
+  vexa: {
+    victory: ['All bark, no shadow. Well done, Grimm.', 'Heh… did you really think the light would save you?'],
+    defeat: ['No… the dark… is taking me…', 'Grimm… back to the void…'],
+  },
+  hana: {
+    victory: ["All done already? And my hair didn't even move.", 'Rest under the moonlight. You fought well.'],
+    defeat: ['My lotus… is closing…', 'Ah… time to… sleep…'],
+  },
+  jorux: {
+    victory: ['The stars bowed to their rightful master.', 'A flawless performance, wouldn’t you say?'],
+    defeat: ['My sigils… shattered…', 'Even a noble star must dim…'],
+  },
 };
 
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, audio, ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
+  assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
+  levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItem = null,
 }: ResultsScreenProps) {
   const isEntryRun = (entryStage ?? 1) > 1;
   const character = CHARACTERS[char];
@@ -493,6 +617,8 @@ export function ResultsScreen({
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
   const { rank, stars } = rankFor(stats, stageGoal, maxHp, mode === 'survival' ? stage : 1);
   const [isRecord, setIsRecord] = useState(false);
+  const [animSkipped, setAnimSkipped] = useState(() => prefersReducedMotion());
+  const [showDetails, setShowDetails] = useState(false);
   const recordKey = `sb-best-time-${mode}-${difficulty}-${stage}`;
   const backdropFile = backdropForStage(stage, mode).file;
 
@@ -535,7 +661,12 @@ export function ResultsScreen({
   useEffect(() => {
     if (suppressEnterShortcut) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.repeat) return;
+      if (event.repeat) return;
+      if (event.key === ' ') {
+        setAnimSkipped(true);
+        return;
+      }
+      if (event.key !== 'Enter') return;
       if (onNextStage) onNextStage();
       else if (!victory) onReplay();
     };
@@ -571,8 +702,8 @@ export function ResultsScreen({
   const damagePool = Math.max(1, maxHp * 6);
   const xpPct = nextXp > 0 ? clamp01(xp / nextXp) : 0;
 
-  const expCount = useCountUp(stats.expGained, 180, 1220);
-  const xpCount = useCountUp(xp, 160, 1250);
+  const expCount = useCountUp(stats.expGained, 180, 1220, animSkipped);
+  const xpCount = useCountUp(xp, 160, 1250, animSkipped);
 
   const metrics = useMemo<TelemetryMetric[]>(() => {
     // Survival clearTime spans the WHOLE endless run; scale par by waves
@@ -599,11 +730,32 @@ export function ResultsScreen({
     return Math.round(clamp01(avg * 0.86 + bonus) * 100);
   }, [metrics, stars, victory]);
 
+  const diffMult = difficulty === 'hell' ? 1.3 : difficulty === 'normal' ? 1.0 : 0.8;
+  const demonsCount = Math.max(0, Math.floor(stats.demonsSlain || 0));
+  const bossesCount = Math.max(0, Math.floor(stats.bossesSlain || 0));
+  const realEssence = Math.round((demonsCount * 8 + bossesCount * 65 + (victory ? 90 : 20)) * diffMult);
+  const lastBoss = [...(stats.bossLog ?? [])].reverse().find((b) => !b.slain && b.maxHp > 0);
+  const pctLeft = lastBoss
+    ? Math.max(1, Math.round((1 - Math.min(1, lastBoss.damageDealt / lastBoss.maxHp)) * 100))
+    : null;
+  const tip = stageContent.tips?.[0] ?? 'Weave skills between combos and dodge red telegraphs.';
+  const heroQuotes = RESULT_QUOTES[char];
+  const quotePool = victory ? heroQuotes.victory : heroQuotes.defeat;
+  const quoteIndex = Math.floor(stats.clearTime + stats.demonsSlain) % quotePool.length;
+  const quoteLine = quotePool[quoteIndex];
+
+  // Speak the exact matching victory/defeat line shown beneath the portrait.
+  useEffect(() => {
+    if (!audio) return;
+    audio.playVoice(victory ? 'victory' : 'death', 0.55, char, quoteIndex);
+  }, [audio, char, quoteIndex, victory]);
+
   return (
     <div
-      className={`vres-overlay${victory ? ' is-victory' : ' is-defeat'}`}
+      className={`vres-overlay${victory ? ' is-victory' : ' is-defeat'}${animSkipped ? ' is-skipped' : ''}`}
       role="dialog"
       aria-label={victory ? 'Stage clear results' : 'Run results'}
+      onClick={() => { if (!animSkipped) setAnimSkipped(true); }}
     >
       <div
         className="vres-backdrop-art"
@@ -611,237 +763,270 @@ export function ResultsScreen({
         aria-hidden="true"
       />
       <div className="vres-veil" aria-hidden="true" />
-      <TitleBackdropParticles mode={ambientParticles} />
 
-      <div className="vres-scroll">
-        <div className="vres-stage">
-          <header className="vres-header">
-            <img
-              src={VICTORY_EMBLEM_SRC}
-              alt=""
-              className="vres-emblem"
-              draggable={false}
-              aria-hidden="true"
-            />
-            <div className="vres-kicker">
-              {victory ? (finalVictory ? 'Campaign Complete' : 'Stage Clear') : 'The Hunt Ends'}
-            </div>
-            <h1 className="vres-title">{victory ? 'Victory' : 'Defeated'}</h1>
-            <p className="vres-subtitle">
-              <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
-              <span aria-hidden="true"> · </span>
-              <span>{subtitle}</span>
-            </p>
-            {/* Entry runs are logged but never ranked: a best wave only means
-                something if every qualifying run started from the top. */}
-            {isEntryRun && (
-              <p className="vres-entry-note">
-                Entry run · started at {mode === 'survival' ? 'wave' : 'lord'} {entryStage} · not a record
-              </p>
-            )}
-
-            {victory && (
-              <div className="vres-stars-hero">
-                <CustomStars stars={stars} audio={audio} size="lg" label={`${stars} of 3 victory stars`} />
-              </div>
-            )}
-
-            {unlockedDifficulty && (
-              <div
-                className="vres-unlock-line"
-                role="status"
-                style={{ '--unlock-color': DIFFICULTY_CONFIG[unlockedDifficulty].color } as CSSProperties}
-              >
-                <img src={STAR_LIT_SRC} alt="" className="vres-unlock-star" aria-hidden="true" />
-                <span>{DIFFICULTY_CONFIG[unlockedDifficulty].label} Mode Unlocked</span>
-                <img src={STAR_LIT_SRC} alt="" className="vres-unlock-star" aria-hidden="true" />
-              </div>
-            )}
-          </header>
-
-          <div className={`vres-body${victory ? '' : ' no-rewards'}`}>
-            <section className="vres-mvp">
-              <div className="vres-portrait-stage">
-                <span className="vres-orbit-ring" aria-hidden="true" />
-                <MvpPortrait char={char} assets={assets} />
-                {victory && (
-                  <div className={`vres-rank-seal rank-${rank.toLowerCase()}`} aria-label={`Rank ${rank}`}>
-                    <span className="vres-rank-letter">{rank}</span>
-                    <span className="vres-rank-caption">Rank</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="vres-mvp-name">{character.name}</div>
-              <div className="vres-mvp-class">{character.className}</div>
-              <div className="vres-mvp-level">
-                Lv. {level}
-                {stats.expGained > 0 && (
-                  <span className={expCount.done ? 'is-landed' : ''}>
-                    {' '}(+{formatNumber(expCount.value)} EXP)
-                  </span>
-                )}
-              </div>
-              {victory && (
-                <div className="vres-rank-note">
-                  {RANK_COPY[rank] ?? `${rank}-Rank Clear`}
-                </div>
-              )}
-            </section>
-
-            <section className="vres-stats" aria-label="Run statistics">
-              <PerformanceChart scorePct={compositeScore} metrics={metrics} victory={victory} />
-
-              <div className="vres-stat-list">
-                <StatRow
-                  icon={ICONS.time}
-                  label="Clear Time"
-                  value={formatTime(stats.clearTime)}
-                  countTo={stats.clearTime}
-                  format={formatTime}
-                  delay={0.26}
-                  fill={stats.clearTime > 0 ? parTime / stats.clearTime : 0}
-                  badge={isRecord ? 'New Record' : undefined}
-                  tone="amber"
-                />
-                <StatRow
-                  icon={ICONS.damage}
-                  label="Damage Dealt"
-                  value={formatNumber(stats.damageDealt)}
-                  countTo={stats.damageDealt}
-                  delay={0.34}
-                  fill={stats.damageDealt / Math.max(1000, stageGoal * 3000)}
-                  tone="gold"
-                />
-                <StatRow
-                  icon={ICONS.combo}
-                  label="Max Combo"
-                  value={formatNumber(stats.maxCombo)}
-                  countTo={stats.maxCombo}
-                  delay={0.42}
-                  fill={stats.maxCombo / 60}
-                  tone="rose"
-                />
-                <StatRow
-                  icon={ICONS.taken}
-                  label="Damage Taken"
-                  value={formatNumber(stats.damageTaken)}
-                  countTo={stats.damageTaken}
-                  delay={0.5}
-                  fill={stats.damageTaken / damagePool}
-                  tone="cyan"
-                />
-                <StatRow
-                  icon={ICONS.demons}
-                  label="Demons Slain"
-                  value={formatNumber(stats.demonsSlain + stats.bossesSlain)}
-                  countTo={stats.demonsSlain + stats.bossesSlain}
-                  delay={0.58}
-                  fill={(stats.demonsSlain + stats.bossesSlain) / Math.max(1, stageGoal)}
-                  subtext={`${formatNumber(stats.demonsSlain)} minions · ${formatNumber(stats.bossesSlain)} boss${stats.bossesSlain === 1 ? '' : 'es'} defeated`}
-                  tone="violet"
-                />
-                <StatRow
-                  icon={ICONS.skills}
-                  label="Skills Cast"
-                  value={formatNumber(stats.skillsCast)}
-                  countTo={stats.skillsCast}
-                  delay={0.66}
-                  fill={stats.skillsCast / 50}
-                  subtext={`Ultimate cast ×${formatNumber(stats.ultimatesCast)}`}
-                  tone="cyan"
-                />
-                <StatRow
-                  icon={ICONS.shadowArt}
-                  label="Shadow Art Charge"
-                  value={formatNumber(stats.shadowArtCharge)}
-                  countTo={stats.shadowArtCharge}
-                  delay={0.74}
-                  fill={stats.shadowArtCharge / 1600}
-                  tone="violet"
-                />
-              </div>
-
-              <LordFightLog records={stats.bossLog ?? []} />
-            </section>
-
-            {victory && (() => {
-              const diffMult = difficulty === 'hell' ? 1.3 : difficulty === 'normal' ? 1.0 : 0.8;
-              const demonsCount = Math.max(0, Math.floor(stats.demonsSlain || 0));
-              const bossesCount = Math.max(0, Math.floor(stats.bossesSlain || 0));
-              const realEssence = Math.round((demonsCount * 8 + bossesCount * 65 + 90) * diffMult);
-              const spoils = [
-                { name: 'Demon Essence', color: '#38bdf8', amount: `+${realEssence.toLocaleString()}`, countTo: realEssence, prefix: '+' },
-                ...(bossesCount > 0
-                  ? [{ name: 'Lord Bounty Bonus', color: '#f6d58a', amount: `+${Math.round(bossesCount * 65 * diffMult)}`, countTo: Math.round(bossesCount * 65 * diffMult), prefix: '+', tag: 'BOSS' }]
-                  : []),
-                { name: 'Missions & Medals', color: '#c084fc', amount: 'Check Board' },
-              ];
-              return (
-              <aside className="vres-rewards" aria-label="Spoils and progression">
-                <div className="vres-section-head">
-                  <span>Spoils Earned</span>
-                  <em>{DIFFICULTY_CONFIG[difficulty].label}</em>
-                </div>
-                <ul className="vres-reward-list">
-                  {spoils.map((reward, index) => (
-                    <li
-                      key={reward.name}
-                      className="vres-reward-row"
-                      style={
-                        {
-                          '--vres-delay': `${0.48 + index * 0.1}s`,
-                          '--reward-color': reward.color,
-                        } as CSSProperties
-                      }
-                    >
-                      <span className="vres-reward-dot" aria-hidden="true" />
-                      <span className="vres-reward-name">{reward.name}</span>
-                      {'tag' in reward && reward.tag && <span className="vres-reward-tag">{reward.tag}</span>}
-                      <RewardAmount
-                        amount={reward.amount}
-                        countTo={'countTo' in reward ? reward.countTo : undefined}
-                        prefix={'prefix' in reward ? reward.prefix : undefined}
-                        delay={0.48 + index * 0.1}
-                      />
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="vres-xp-block">
-                  <div className="vres-section-head">
-                    <span>Hunter Progression</span>
-                    <em>Lv. {stats.levelAtStart} {level > stats.levelAtStart ? `→ Lv. ${level}` : `· Lv. ${level}`}</em>
-                  </div>
-                  <div className="vres-track vres-xp-track" aria-hidden="true" style={{ '--vres-fill': xpPct.toFixed(3), '--vres-delay': '0.78s' } as CSSProperties}>
-                    <span className="vres-track-fill">
-                      <i className="vres-track-spark" />
-                    </span>
-                  </div>
-                  <div className={`vres-xp-words${xpCount.done ? ' is-landed' : ''}`}>
-                    {formatNumber(xpCount.value)} / {formatNumber(nextXp)} EXP
-                  </div>
-                </div>
-              </aside>
-              );
-            })()}
+      <div className="vres-gfd-shell">
+        <div className="vres-gfd-main">
+          <div className="vres-hero-anchor">
+            <MvpPortrait char={char} assets={assets} victory={victory} finalVictory={finalVictory} skip={animSkipped} />
+            <blockquote
+              className="vres-hero-quote"
+              title="Click to replay voice line"
+              onClick={(e) => {
+                e.stopPropagation();
+                audio?.playVoice(victory ? 'victory' : 'death', 0, char, quoteIndex);
+              }}
+            >
+              “{quoteLine}”
+            </blockquote>
           </div>
 
-          <footer className="vres-actions">
+          <div className="vres-content">
+            <header className="vres-header">
+              <h1 className="vres-title">{victory ? 'Victory' : 'Defeat'}</h1>
+              <p className="vres-subtitle">
+                <span>{subtitle}</span>
+                <span aria-hidden="true"> · </span>
+                <span style={{ color: diffCfg.color }}>{diffCfg.label}</span>
+                {victory && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span className="vres-rank-inline">Rank {rank}</span>
+                  </>
+                )}
+              </p>
+              {isEntryRun && (
+                <p className="vres-entry-note">
+                  Entry run started at {mode === 'survival' ? 'wave' : 'lord'} {entryStage}. Not ranked.
+                </p>
+              )}
+              {victory && (
+                <div className="vres-stars-row">
+                  <CustomStars stars={stars} audio={audio} size="lg" skip={animSkipped} label={`${stars} of 3 victory stars`} />
+                </div>
+              )}
+              {unlockedDifficulty && (
+                <p
+                  className="vres-unlock-note"
+                  role="status"
+                  style={{ color: DIFFICULTY_CONFIG[unlockedDifficulty].color }}
+                >
+                  {DIFFICULTY_CONFIG[unlockedDifficulty].label} mode unlocked.
+                </p>
+              )}
+            </header>
+
+            <div className="vres-tabs" role="tablist" aria-label="Result breakdown">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!showDetails}
+                data-sfx="toggle"
+                className={`vres-tab${!showDetails ? ' is-active' : ''}`}
+                onClick={(e) => { e.stopPropagation(); setShowDetails(false); }}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showDetails}
+                data-sfx="toggle"
+                className={`vres-tab${showDetails ? ' is-active' : ''}`}
+                onClick={(e) => { e.stopPropagation(); setShowDetails(true); }}
+              >
+                Details
+              </button>
+            </div>
+
+            {!showDetails ? (
+              <div className="vres-overview">
+                <div className="vres-kpis">
+                  <div className="vres-kpi">
+                    <span className="vres-kpi-val">{formatTime(stats.clearTime)}</span>
+                    <span className="vres-kpi-label">time</span>
+                  </div>
+                  <div className="vres-kpi">
+                    <span className="vres-kpi-val">{formatNumber(stats.maxCombo)}</span>
+                    <span className="vres-kpi-label">max combo</span>
+                  </div>
+                  <div className="vres-kpi">
+                    <span className="vres-kpi-val">{formatNumber(stats.damageTaken)}</span>
+                    <span className="vres-kpi-label">taken</span>
+                  </div>
+                </div>
+
+                {!victory && (
+                  <div className="vres-coach">
+                    {lastBoss && pctLeft !== null && (
+                      <p className="vres-near-miss">
+                        So close. {lastBoss.name} had <strong>{pctLeft}% HP</strong> remaining.
+                      </p>
+                    )}
+                    <p className="vres-coach-tip">Tip: {tip}</p>
+                    {unspentStatPoints > 0 && (
+                      <p className="vres-stat-hint">
+                        {unspentStatPoints} unspent stat point{unspentStatPoints === 1 ? '' : 's'} waiting at camp.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="vres-ledger">
+                  <div className="vres-ledger-row">
+                    <span>{victory ? 'Demon Essence' : 'Consolation Essence'}</span>
+                    <RewardAmount amount={`+${realEssence.toLocaleString()}`} countTo={realEssence} prefix="+" delay={0.3} />
+                  </div>
+                  {victory && droppedItem && (
+                    <div className="vres-ledger-row vres-drop-row">
+                      <span className="vres-drop-label">
+                        <img src={assetUrl(droppedItem.icon)} alt="" aria-hidden="true" className="vres-drop-icon" />
+                        <span style={{ color: EQUIP_RARITY_META[droppedItem.rarity].color }}>{droppedItem.name}</span>
+                      </span>
+                      <span className="vres-ledger-val" style={{ color: EQUIP_RARITY_META[droppedItem.rarity].color }}>
+                        {EQUIP_RARITY_META[droppedItem.rarity].label}
+                      </span>
+                    </div>
+                  )}
+                  {levelMission && (
+                    <div className="vres-ledger-row">
+                      <span>{levelMission.def.title}</span>
+                      {levelMission.claimed ? (
+                        <span className="vres-claimed-text">Claimed</span>
+                      ) : levelMission.complete && onClaimMission ? (
+                        <button
+                          type="button"
+                          className="vres-claim-link"
+                          data-sfx="custom"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            audio?.playLevelUp();
+                            onClaimMission(levelMission.def.id);
+                          }}
+                        >
+                          Claim +{levelMission.def.reward.essence}
+                        </button>
+                      ) : (
+                        <span className="vres-ledger-val">{levelMission.progress}/{levelMission.def.target}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="vres-xp-row">
+                  <div className="vres-xp-meta">
+                    <span>
+                      {character.name} · Lv. {stats.levelAtStart}
+                      {level > stats.levelAtStart ? ` → ${level}` : ''}
+                    </span>
+                    <span className={`vres-xp-num${xpCount.done ? ' is-landed' : ''}`}>
+                      {formatNumber(xpCount.value)} / {formatNumber(nextXp)} EXP
+                      {stats.expGained > 0 ? ` (+${formatNumber(expCount.value)})` : ''}
+                    </span>
+                  </div>
+                  <div className="vres-xp-track" aria-hidden="true">
+                    <span className="vres-xp-fill" style={{ transform: `scaleX(${xpPct.toFixed(3)})` }} />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="vres-details-pane" onClick={(e) => e.stopPropagation()}>
+                <PerformanceChart scorePct={compositeScore} metrics={metrics} victory={victory} />
+                <div className="vres-stat-list">
+                  <StatRow
+                    icon={ICONS.time}
+                    label="Clear time"
+                    value={formatTime(stats.clearTime)}
+                    countTo={stats.clearTime}
+                    format={formatTime}
+                    delay={0.05}
+                    fill={stats.clearTime > 0 ? parTime / stats.clearTime : 0}
+                    badge={isRecord ? 'New record' : undefined}
+                    tone="amber"
+                  />
+                  <StatRow
+                    icon={ICONS.damage}
+                    label="Damage dealt"
+                    value={formatNumber(stats.damageDealt)}
+                    countTo={stats.damageDealt}
+                    delay={0.1}
+                    fill={stats.damageDealt / Math.max(1000, stageGoal * 3000)}
+                    tone="gold"
+                  />
+                  <StatRow
+                    icon={ICONS.combo}
+                    label="Max combo"
+                    value={formatNumber(stats.maxCombo)}
+                    countTo={stats.maxCombo}
+                    delay={0.15}
+                    fill={stats.maxCombo / 60}
+                    tone="rose"
+                  />
+                  <StatRow
+                    icon={ICONS.taken}
+                    label="Damage taken"
+                    value={formatNumber(stats.damageTaken)}
+                    countTo={stats.damageTaken}
+                    delay={0.2}
+                    fill={stats.damageTaken / damagePool}
+                    tone="cyan"
+                  />
+                  <StatRow
+                    icon={ICONS.demons}
+                    label="Demons slain"
+                    value={formatNumber(stats.demonsSlain + stats.bossesSlain)}
+                    countTo={stats.demonsSlain + stats.bossesSlain}
+                    delay={0.25}
+                    fill={(stats.demonsSlain + stats.bossesSlain) / Math.max(1, stageGoal)}
+                    subtext={`${formatNumber(stats.demonsSlain)} minions · ${formatNumber(stats.bossesSlain)} boss${stats.bossesSlain === 1 ? '' : 'es'}`}
+                    tone="violet"
+                  />
+                  <StatRow
+                    icon={ICONS.skills}
+                    label="Skills cast"
+                    value={formatNumber(stats.skillsCast)}
+                    countTo={stats.skillsCast}
+                    delay={0.3}
+                    fill={stats.skillsCast / 50}
+                    subtext={`Ultimate ×${formatNumber(stats.ultimatesCast)}`}
+                    tone="cyan"
+                  />
+                  <StatRow
+                    icon={ICONS.shadowArt}
+                    label="Shadow Art charge"
+                    value={formatNumber(stats.shadowArtCharge)}
+                    countTo={stats.shadowArtCharge}
+                    delay={0.35}
+                    fill={stats.shadowArtCharge / 1600}
+                    tone="violet"
+                  />
+                </div>
+                <LordFightLog records={stats.bossLog ?? []} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <footer className="vres-actions">
+          <div className="vres-actions-left">
             <button type="button" className="vres-link" data-sfx="toggle" onClick={onReturnCamp}>
-              ← Return to Camp
-            </button>
-            <button type="button" className="vres-link" data-sfx="toggle" onClick={onReplay}>
-              {victory ? 'Replay Stage' : 'Retry Stage'}
+              Return to camp
             </button>
             {onNextStage && (
-              <button type="button" className="vres-cta" onClick={onNextStage}>
-                <span>Next Stage</span>
-                <span aria-hidden="true">→</span>
+              <button type="button" className="vres-link" data-sfx="toggle" onClick={onReplay}>
+                Replay stage
               </button>
             )}
-          </footer>
-        </div>
+          </div>
+          {onNextStage ? (
+            <button type="button" className="vres-cta" onClick={onNextStage}>
+              Next stage
+            </button>
+          ) : (
+            <button type="button" className="vres-cta" onClick={onReplay}>
+              {victory ? 'Replay stage' : 'Retry stage'}
+            </button>
+          )}
+        </footer>
       </div>
     </div>
   );

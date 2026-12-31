@@ -8171,6 +8171,8 @@ export function drawCharacterPreview(
   /** 'spotlight' is the menu's selection sway (default). 'battle' loops a
    *  fight-ready idle with a combat flourish every 1.9s. */
   pose: PreviewPose = 'spotlight',
+  /** Optional equipped pet override; `undefined` uses the hero's default (Theo->Pebble, Vexa->Grimm), `null` hides it. */
+  equippedPetId?: PetId | null,
 ): void {
   activeViewWidth = GAME_WIDTH;
   const canvas = ctx.canvas;
@@ -8325,9 +8327,13 @@ export function drawCharacterPreview(
     fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, character.color, 1, 180 * scale);
   }
 
-  // Show companion pets (Pebble for Theo, Grimm for Vexa) hovering beside their hero in full preview.
-  if (characterId === 'theo' || characterId === 'vexa') {
-    const petId: PetId = characterId === 'theo' ? 'pebble' : 'grimm';
+  // Show companion pet (equipped override, or default Pebble for Theo / Grimm for Vexa)
+  // hovering at the exact canonical position and scale beside the hero.
+  const previewPetId: PetId | null = equippedPetId !== undefined
+    ? equippedPetId
+    : (characterId === 'theo' ? 'pebble' : characterId === 'vexa' ? 'grimm' : null);
+  if (previewPetId) {
+    const petId: PetId = previewPetId;
     const petCfg = PET_CONFIGS[petId];
     const petAsset = petCfg.atlas.asset;
     const petImg = usableImage(assets.get(petAsset), 2048, 2048);

@@ -1,9 +1,11 @@
 import type { HeroAllocationsMap, HeroStatAllocation } from './statUpgrades';
 import type { EpisodePart, EpisodeStarsMap } from './episodes';
 import type { MissionsState } from './missions';
+import type { PetSaveState } from './pets';
+import type { EquipmentSaveState } from './equipment';
 
 export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
-export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss';
+export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss' | 'arena';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
 export type BossId = 'samurai' | 'inferno' | 'dragononi' | 'demongod' | 'kitsune' | 'arachnid' | 'kurokage' | 'overlord';
@@ -893,6 +895,12 @@ export interface GameState {
   statAllocation?: HeroStatAllocation;
   /** Optional 3-stage Episode part (1 = Approach, 2 = Stronghold, 3 = Boss Finale). Undefined/3 keeps full boss flow. */
   episodePart?: EpisodePart;
+  /** Active special equipment passive IDs equipped for this run. */
+  equipSpecials?: string[];
+  /** Internal flags/cooldowns for special gear passives. */
+  secondDawnUsed?: boolean;
+  siphonBellCd?: number;
+  aegisGaleCd?: number;
   /** Remaining seconds of the cinematic ultimate flash/vignette/letterbox overlay. */
   ultCinemaTimer?: number;
   /** Total duration used to ease the ultimate overlay fade curve cleanly. */
@@ -924,6 +932,14 @@ export interface GameState {
   dojoDuelDealt?: number;
   dojoDuelTaken?: number;
   dojoDuelStats?: DojoDuelStats;
+  /** Shadow Arena (Phase 1 PvP) state. */
+  arenaRival?: import('./arena').ArenaRivalProfile;
+  arenaRuleset?: import('./arena').ArenaRuleset;
+  arenaComboHits?: number;
+  arenaComboTimer?: number;
+  arenaEnemyComboHits?: number;
+  arenaEnemyComboTimer?: number;
+  arenaTimeLeft?: number;
 }
 
 export interface DecoyState {
@@ -951,6 +967,8 @@ export type PetStateKind = 'idle' | 'follow' | 'assist' | 'sync';
 /** Lightweight companion entity managed inside GameState (Theo's Pebble). */
 export interface PetState {
   id: string;
+  /** Bond Rank (1..5) scaling passive, assist, and sync potency. */
+  rank?: number;
   x: number;
   lane: number;
   state: PetStateKind;
@@ -976,6 +994,12 @@ export interface HudSnapshot {
   mode: GameMode;
   stage: number;
   episodePart?: EpisodePart;
+  /** Active special equipment passive IDs equipped for this run. */
+  equipSpecials?: string[];
+  /** Internal flags/cooldowns for special gear passives. */
+  secondDawnUsed?: boolean;
+  siphonBellCd?: number;
+  aegisGaleCd?: number;
   hp: number;
   maxHp: number;
   level: number;
@@ -1076,4 +1100,10 @@ export interface SaveData {
   heroAllocations?: HeroAllocationsMap;
   /** Automatically enter fullscreen on the first user gesture when opening the game (default true). */
   autoFullscreen?: boolean;
+  /** Owned, ranked, and hero-equipped companion pets. */
+  pets?: PetSaveState;
+  /** Shared 4-slot Armory inventory & per-hero equipped gear. */
+  equipment?: EquipmentSaveState;
+  /** Shadow Arena PvP ladder, trophies, Arena Marks, and ruleset. */
+  arena?: import('./arena').ArenaSaveState;
 }

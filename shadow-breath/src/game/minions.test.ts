@@ -259,9 +259,9 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     state.enemies = [];
     state.bossHazards = [];
     drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
-    // Hero renders at HERO_RENDER_SIZE (170px); its blit must not drop to
+    // Hero renders at HERO_RENDER_SIZE (148px); its blit must not drop to
     // the glow-off 'low' filter reserved for enemies/FX.
-    const heroDraws = draws.filter((d) => d.w === 170);
+    const heroDraws = draws.filter((d) => d.w === 148);
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'high')).toBe(true);
     // Crisp (the Low preset default) also prefers the full-res hero sheet:
@@ -276,7 +276,7 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     state.bossHazards = [];
     const graphics = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'performance' });
     drawGame(recordingCtx(draws), state, fakeAssets, undefined, graphics);
-    const heroDraws = draws.filter((d) => d.w === 170);
+    const heroDraws = draws.filter((d) => d.w === 148);
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'low')).toBe(true);
     expect(heroDraws.every((d) => d.sw === 256)).toBe(true);

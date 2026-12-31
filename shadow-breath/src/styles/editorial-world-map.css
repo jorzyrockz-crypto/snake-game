@@ -613,6 +613,15 @@
   color: #f6d58a;
 }
 
+.wmap-ep-ready-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f6d58a;
+  box-shadow: 0 0 8px rgba(246, 213, 138, 0.9);
+  flex-shrink: 0;
+}
+
 .wmap-lock-note {
   margin: 0;
   font-size: 11px;
@@ -784,4 +793,47 @@
   .wmap-dark-cloud {
     animation: none;
   }
+}
+
+/* Stage drop icon preview row inside World Map drawer */
+.wmap-drops-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 16, 29, 0.62);
+}
+
+.wmap-drops-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+
+.wmap-drops-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wmap-drop-chip {
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(7, 10, 18, 0.78);
+  display: grid;
+  place-items: center;
+}
+
+.wmap-drop-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
