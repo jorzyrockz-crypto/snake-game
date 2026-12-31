@@ -158,6 +158,42 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     });
   });
 
+  it('basics turn toward a left-side opponent so the kick strikes left', () => {
+    const state = createGameState('jorux', 'training', 'normal', true);
+    state.player.lane = 1;
+    state.player.facing = 1; // facing right, opponent on the left
+    state.enemies = [dummyEnemy(state, 701, state.player.x - 150, 1, 9999)];
+
+    // Tier 1: turns left at attack start and lands.
+    expect(startAttack(state, 'light')).toBe(true);
+    expect(state.player.facing).toBe(-1);
+    expect(state.player.attack?.combo).toBe(1);
+    step(state, 0.5);
+    expect(state.enemies[0].hp).toBeLessThan(9999);
+
+    // Tier 2 (roundhouse kick): still left — pose, streak VFX and hit all mirror.
+    state.enemies[0].x = state.player.x - 150;
+    state.effects.length = 0;
+    expect(startAttack(state, 'light')).toBe(true);
+    expect(state.player.facing).toBe(-1);
+    expect(state.player.attack?.combo).toBe(2);
+    step(state, 0.18);
+    const streak = state.effects.find((e) => e.kind === 'joruxSwapStreak');
+    expect(streak).toBeTruthy();
+    expect(streak?.facing).toBe(-1);
+    expect(streak?.x).toBeLessThan(state.player.x);
+    step(state, 0.35);
+    expect(state.enemies[0].hp).toBeLessThan(9999);
+
+    // Far-away demons never steal his facing.
+    const far = createGameState('jorux', 'training', 'normal', true);
+    far.player.lane = 1;
+    far.player.facing = 1;
+    far.enemies = [dummyEnemy(far, 702, far.player.x - 1200, 1, 9999)];
+    expect(startAttack(far, 'light')).toBe(true);
+    expect(far.player.facing).toBe(1);
+  });
+
   it('basic poses come from the skill-pose sheet cells per tier', () => {
     expect(joruxBasicPose({ kind: 'light', combo: 1 })).toEqual({ row: 0, col: 0 }); // rising uppercut
     expect(joruxBasicPose({ kind: 'light', combo: 2 })).toEqual({ row: 0, col: 2 }); // roundhouse kick

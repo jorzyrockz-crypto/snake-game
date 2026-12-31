@@ -551,6 +551,28 @@ export function startDash(state: GameState, input: InputState): boolean {
   return true;
 }
 
+/** Jorux basics turn toward the nearest demon they can actually reach, so
+ *  the uppercut/kick/palm (and their VFX) strike the opponent in front of
+ *  him even when that opponent is on his left. Out-of-range demons never
+ *  steal his facing. */
+function faceJoruxBasicTarget(state: GameState, reach: number, laneWindow: number): void {
+  const player = state.player;
+  let bestDx = 0;
+  let bestAbs = Infinity;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    if (Math.abs(enemy.lane - player.lane) > laneWindow) return;
+    const dx = enemy.x - player.x;
+    const abs = Math.abs(dx);
+    if (abs > reach + enemyHurtboxHalfWidth(enemy) + 80) return;
+    if (abs < bestAbs) {
+      bestAbs = abs;
+      bestDx = dx;
+    }
+  });
+  if (bestDx !== 0) player.facing = Math.sign(bestDx);
+}
+
 export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light'): boolean {
   if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
@@ -583,6 +605,13 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
         : Math.min(3, player.combo + 1);
     player.lastAttack = state.elapsed;
     player.queued = false;
+    if (state.char === 'jorux') {
+      faceJoruxBasicTarget(
+        state,
+        CHARACTERS.jorux.range + (player.combo >= 3 ? 28 : 14),
+        player.combo === 2 ? 1.1 : 0.85,
+      );
+    }
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
     const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.34 : 0.34;
     const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.11 : 0.11;
@@ -595,6 +624,7 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       kind: 'light',
     };
   } else {
+    if (state.char === 'jorux') faceJoruxBasicTarget(state, CHARACTERS.jorux.range + 42, 1.25);
     player.heavyCd = 1.1;
     player.attack = { time: 0, duration: 0.62 / tempo, hitAt: 0.25 / tempo, combo: 0, hit: false, kind: 'heavy' };
   }
