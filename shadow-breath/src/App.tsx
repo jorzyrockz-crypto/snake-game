@@ -1311,6 +1311,7 @@ export default function App() {
           equipSave={save.equipment ?? emptyEquipSave()}
           essence={save.missions?.essence ?? 0}
           audio={audio}
+          assets={assets}
           onEquip={(heroId, slot, uid) => {
             setSave((current) => {
               const prev = current.equipment ?? emptyEquipSave();

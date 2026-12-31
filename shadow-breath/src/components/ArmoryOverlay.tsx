@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
-import { assetUrl } from '../game/assets';
+import { assetUrl, type AssetLibrary } from '../game/assets';
+import { frameGate } from '../game/frameGate';
+import { drawCharacterPreview } from '../game/renderer';
 import { CHARACTERS, stageContentFor } from '../game/config';
 import {
   EQUIP_MAX_LEVEL,
@@ -25,6 +27,7 @@ export interface ArmoryOverlayProps {
   equipSave: EquipmentSaveState;
   essence: number;
   audio: AudioManager;
+  assets: AssetLibrary;
   onEquip: (heroId: CharacterId, slot: EquipSlot, uid: string | null) => void;
   onUpgrade: (uid: string) => void;
   onSalvage: (uid: string) => void;
@@ -103,6 +106,7 @@ export function ArmoryOverlay({
   equipSave,
   essence,
   audio,
+  assets,
   onEquip,
   onUpgrade,
   onSalvage,
@@ -127,6 +131,27 @@ export function ArmoryOverlay({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  // Header portrait: the same canvas bust the menu paints, throttled to ~20fps
+  // (frameGate) so an open modal never burns a full display-rate repaint loop.
+  const bustRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = bustRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let frame = 0;
+    let dueAt = 0;
+    const render = (ts: number) => {
+      const gate = frameGate(dueAt, ts, 50);
+      dueAt = gate.dueAt;
+      if (gate.draw && !document.hidden) {
+        drawCharacterPreview(ctx, heroId, assets, ts, 'bust');
+      }
+      frame = requestAnimationFrame(render);
+    };
+    frame = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(frame);
+  }, [assets, heroId]);
 
   // Which hero (if any) currently wears each piece. Modern armory screens mark
   // equipped gear with its owner's portrait (Genshin); here the owner's name
@@ -199,10 +224,17 @@ export function ArmoryOverlay({
     <div className="arm-backdrop" role="dialog" aria-modal="true" aria-label="Armory" onClick={onClose}>
       <div className="arm-panel" onClick={(e) => e.stopPropagation()}>
         <header className="arm-header">
+          <canvas
+            ref={bustRef}
+            className="arm-hero-bust"
+            width={104}
+            height={104}
+            aria-hidden="true"
+          />
           <div>
             <h2 className="arm-title">Armory</h2>
             <p className="arm-sub">
-              {hero.name} loadout · {formatStatLine(totals)}
+              {hero.name} · {formatStatLine(totals)}
             </p>
           </div>
           <div className="arm-header-right">

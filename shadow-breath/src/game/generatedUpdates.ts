@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#405dfa2",
+    "version": "#63cef2a",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Make Armory affinity highlights per-hero",
+    "title": "Right-align wrapped Salvage commons button…",
     "highlights": [
+      "Right-align wrapped Salvage commons button in Armory filter row",
       "Make Armory affinity highlights per-hero",
       "Redesign Armory with compare deltas, sorting, owner and source labels",
       "Add Phantom Fang and Foxfire Core icons",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add docs/STAGES.md as the single stage reference",
       "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
       "Reflect all Dec 31 changes in the updates panel",
-      "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
-      "Cache-bust Yuki's redrawn skill icons (yukiicon2)"
+      "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates"
     ]
   },
   {
@@ -81,8 +81,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "tag": "COMBAT",
     "title": "Regenerate the in-game changelog for the…",
     "highlights": [
-      "Regenerate the in-game changelog for the VFX fallback pass",
-      "Kurokage's procedural VFX only paint when the supplied sheet is missing"
+      "Regenerate the in-game changelog for the VFX fallback pass"
     ]
   }
 ];

@@ -7,11 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { ArmoryOverlay } from './ArmoryOverlay';
 import type { AudioManager } from '../audio';
+import type { AssetLibrary } from '../game/assets';
 import type { EquipmentSaveState } from '../game/equipment';
 
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
 const audio = { click: () => {}, playLevelUp: () => {} } as unknown as AudioManager;
+// The bust canvas paints in an effect, which SSR never runs; a stub suffices.
+const assets = {} as unknown as AssetLibrary;
 
 function render(save: EquipmentSaveState, heroId: 'ren' | 'yuki' = 'ren'): string {
   return plain(renderToString(
@@ -20,6 +23,7 @@ function render(save: EquipmentSaveState, heroId: 'ren' | 'yuki' = 'ren'): strin
       equipSave={save}
       essence={10000}
       audio={audio}
+      assets={assets}
       onEquip={() => {}}
       onUpgrade={() => {}}
       onSalvage={() => {}}
@@ -79,6 +83,13 @@ describe('ArmoryOverlay redesign affordances', () => {
     expect(yukiHtml).toContain('arm-item-affinity');
     expect(yukiHtml).toContain('Best for Yuki');
     expect(render(save, 'ren')).toContain('Best for Ren');
+  });
+
+  it('heads the panel with the hero bust, name, and loadout totals', () => {
+    const html = render(save, 'yuki');
+    expect(html).toContain('arm-hero-bust');
+    // Yuki wears only the Traveller's Haori (+6% HP) in this fixture.
+    expect(html).toContain('Yuki · +6% HP');
   });
 
   it('notes an empty slot instead of a compare block', () => {

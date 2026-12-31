@@ -50,6 +50,15 @@
   letter-spacing: -0.02em;
 }
 
+.arm-hero-bust {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(7, 10, 18, 0.55) 75%);
+}
+
 .arm-sub {
   margin: 4px 0 0;
   font-size: 0.875rem;
