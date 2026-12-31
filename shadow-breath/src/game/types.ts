@@ -807,15 +807,23 @@ export interface GameState {
     label?: string;
     enemyId?: number;
   }>;
+  /** Sky Dragon Descent sequence snapshot (cast-relative phases 1-4). */
+  joruxUltSeq?: {
+    startX: number;
+    targetX: number;
+    dir: number;
+    lane: number;
+    pulled: boolean;
+  } | null;
   /** Pending Scarlet Starfall meteor barrage ticks. */
   joruxStarfall?: {
     elapsed: number;
     duration: number;
-    nextMeteorAt: number;
-    meteorsDropped: number;
+    diveDropped: boolean;
     finisherDropped: boolean;
     facing: number;
     centerX: number;
+    centerLane?: number;
     empowered?: boolean;
     damageMult?: number;
   } | null;

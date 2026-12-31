@@ -966,7 +966,7 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       effect.kind === 'joruxFlamePillar' ||
       effect.kind === 'scarletStarfall'
     ) {
-      drawJoruxSkillEffect(ctx, assets, effect, local);
+      drawJoruxSkillEffect(ctx, state, assets, effect, local);
       return;
     }
     if (
@@ -1653,6 +1653,20 @@ export function pickHeroState(
   return null;
 }
 
+/** Jorux basic poses on the skill-pose sheet, by combo tier: rising uppercut
+ *  (0,0) -> roundhouse kick (0,2) -> Dragon-Fang palm thrust (0,1); heavy is
+ *  the triple-dragon punch (1,2). Specific cells, not a row animation. */
+export function joruxBasicPose(
+  attack: { kind: string; combo: number } | undefined,
+): { row: number; col: number } | undefined {
+  if (!attack) return undefined;
+  if (attack.kind === 'heavy') return { row: 1, col: 2 };
+  if (attack.kind !== 'light') return undefined;
+  if (attack.combo >= 3) return { row: 0, col: 1 };
+  if (attack.combo === 2) return { row: 0, col: 2 };
+  return { row: 0, col: 0 };
+}
+
 /** Jorux skill-pose sheet rows by cast kind (see JORUX_SKILLS_ATLAS). */
 const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
   sigilSpread: 0,
@@ -1660,6 +1674,34 @@ const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
   crimsonSwap: 2,
   ultimate: 3,
 };
+
+/** Sky Dragon Descent sequence arc: feet point (x, groundY-call) per cast-relative time.
+ *  Rise start->apex (35% toward target, -170px) over 0.4-0.5s (smoothstep),
+ *  then plunge apex->target over 0.5-0.76s with ease-in cubic (t^3). */
+function joruxUltArcPoint(seq: NonNullable<GameState['joruxUltSeq']>, t: number): { x: number; y: number } {
+  const ground = groundY(seq.lane);
+  const apexX = seq.startX + (seq.targetX - seq.startX) * 0.35;
+  if (t < 0.4) return { x: seq.startX, y: ground };
+  if (t < 0.5) {
+    const p = (t - 0.4) / 0.1;
+    const e = p * p * (3 - 2 * p);
+    return { x: seq.startX + (apexX - seq.startX) * e, y: ground - 170 * e };
+  }
+  if (t < 0.76) {
+    const p = (t - 0.5) / 0.26;
+    const e = p * p * p;
+    return { x: apexX + (seq.targetX - apexX) * e, y: ground - 170 + 170 * e };
+  }
+  return { x: seq.targetX, y: ground };
+}
+
+/** Hero pose cell for the ult sequence: summon (3,0) -> dive (1,1) -> slam (0,3). */
+export function joruxUltPose(seq: NonNullable<GameState['joruxUltSeq']>, t: number): { row: number; col: number; x: number; y: number } {
+  const pos = joruxUltArcPoint(seq, t);
+  if (t < 0.4) return { row: 3, col: 0, ...pos };
+  if (t < 0.76) return { row: 1, col: 1, ...pos };
+  return { row: 0, col: 3, ...pos };
+}
 
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
@@ -1992,11 +2034,59 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const joruxCastRow = state.char === 'jorux' && player.attack
     ? JORUX_SKILL_CAST_ROWS[player.attack.kind]
     : undefined;
-  const joruxCastImage = joruxCastRow !== undefined
+  const joruxBasicPoseCell = state.char === 'jorux' && player.attack ? joruxBasicPose(player.attack) : undefined;
+  const joruxSkillsImage = state.char === 'jorux' && player.attack
     ? usableImage(assets.get(JORUX_SKILLS_ATLAS.asset), JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height)
     : undefined;
-  if (joruxCastRow !== undefined && !joruxCastImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
-  if (statePick && stateImage && stateMeta) {
+  if ((joruxCastRow !== undefined || joruxBasicPoseCell) && !joruxSkillsImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
+  const joruxCastImage = joruxCastRow !== undefined ? joruxSkillsImage : undefined;
+  // Sky Dragon Descent: synced hero poses/arc from the sequence snapshot,
+  // taking precedence over reaction/cast rows while the ult plays.
+  const joruxUltSeq = state.char === 'jorux' && player.attack?.kind === 'ultimate' ? state.joruxUltSeq : undefined;
+  const ultPose = joruxUltSeq && joruxCastImage ? joruxUltPose(joruxUltSeq, player.attack?.time ?? 0) : undefined;
+  if (ultPose && joruxCastImage && joruxUltSeq) {
+    ctx.save();
+    ctx.translate(ultPose.x, ultPose.y);
+    ctx.scale(joruxUltSeq.dir || 1, 1);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = heroSmoothing;
+    const castCell = cellOf(joruxCastImage, JORUX_SKILLS_ATLAS.columns);
+    ctx.drawImage(
+      joruxCastImage,
+      ultPose.col * castCell,
+      ultPose.row * castCell,
+      castCell,
+      castCell,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (joruxBasicPoseCell && joruxSkillsImage) {
+    // Basic tier pose from the skill-pose sheet (uppercut -> roundhouse ->
+    // palm thrust; triple punch on heavy), falling back to the main attack
+    // row until the sheet lands.
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(player.facing, 1);
+    if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = heroSmoothing;
+    const poseCell = cellOf(joruxSkillsImage, JORUX_SKILLS_ATLAS.columns);
+    ctx.drawImage(
+      joruxSkillsImage,
+      joruxBasicPoseCell.col * poseCell,
+      joruxBasicPoseCell.row * poseCell,
+      poseCell,
+      poseCell,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (statePick && stateImage && stateMeta) {
     // Reaction pose from the second sheet: same transform, scale and anchor as
     // the base atlas (both are 512px cells normalized to one ground baseline).
     ctx.save();
@@ -7210,13 +7300,20 @@ function drawUltCinemaOverlay(
 
   ctx.save();
   // Dark spotlight vignette (skipped only on lowest combatVfx tier).
-  if (graphics.combatVfx !== 'low') {
+  // Jorux's Descent uses a dark-blue vignette ramping to 0.35 over Phase 1,
+  // and only when rich effects are enabled.
+  if (graphics.combatVfx !== 'low' && !(state.char === 'jorux' && !richEffectsEnabled)) {
+    const joruxUlt = state.char === 'jorux';
+    const vigAlpha = joruxUlt
+      ? Math.min(1, elapsed / 0.4) * Math.min(1, remaining / 0.38)
+      : alpha;
+    const vigRgb = joruxUlt ? '8,24,64' : '6,4,14';
     const px = clamp(state.player.x - camX, w * 0.1, w * 0.9);
     const py = clamp(groundY(state.player.lane) - 64 - state.player.jump, h * 0.15, h * 0.85);
     const vig = ctx.createRadialGradient(px, py, 90, px, py, Math.max(w, h) * 0.72);
-    vig.addColorStop(0, 'rgba(6,4,14,0)');
-    vig.addColorStop(0.55, `rgba(6,4,14,${0.26 * alpha})`);
-    vig.addColorStop(1, `rgba(6,4,14,${0.56 * alpha})`);
+    vig.addColorStop(0, `rgba(${vigRgb},0)`);
+    vig.addColorStop(0.55, `rgba(${vigRgb},${(joruxUlt ? 0.2 : 0.26) * vigAlpha})`);
+    vig.addColorStop(1, `rgba(${vigRgb},${(joruxUlt ? 0.35 : 0.56) * vigAlpha})`);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
   }
@@ -7265,6 +7362,17 @@ export function drawGame(
     const shakeAmp = state.shake * graphics.shakeIntensity;
     if (shakeAmp > 0.05) {
       ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
+    }
+    // Sky Dragon Descent Phase 1: subtle upward camera pan (world drifts
+    // down ~10px), easing back through the dive. Rich effects only.
+    if (richEffectsEnabled && state.char === 'jorux' && state.player.attack?.kind === 'ultimate') {
+      const ultT = state.player.attack.time;
+      if (ultT < 0.4) {
+        const p = ultT / 0.4;
+        ctx.translate(0, 10 * p * p);
+      } else if (ultT < 0.76) {
+        ctx.translate(0, 10 * (1 - (ultT - 0.4) / 0.36));
+      }
     }
     const camX = state.cameraX ?? 0;
     const enraged = state.enemies.some((enemy) => enemy.kind === 'boss' && (enemy.bossId === 'samurai' || enemy.bossId === 'arachnid') && !enemy.dead && (enemy.bossPhase ?? 1) === 2);
@@ -7526,7 +7634,7 @@ function drawHanaSkillEffect(
 const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: number; w: number; h: number; yOff: number }>> = {
   joruxBasicHit: { row: 0, col: 0, w: 120, h: 68, yOff: -58 },
   joruxSigilProjectile: { row: 0, col: 0, w: 132, h: 74, yOff: -56 },
-  joruxSigilVolley: { row: 0, col: 1, w: 220, h: 124, yOff: -60 },
+  joruxSigilVolley: { row: 1, col: 0, w: 150, h: 150, yOff: -60 }, // big gathered orb at launch (r1c0); r0c1 is the triple-heads sprite
   joruxSigilErupt: { row: 0, col: 3, w: 200, h: 185, yOff: -80 },
   joruxLanceCharge: { row: 1, col: 0, w: 150, h: 86, yOff: -60 },
   joruxLanceBolt: { row: 1, col: 1, w: 210, h: 118, yOff: -60 },
@@ -7541,13 +7649,14 @@ const JORUX_VFX_CELL: Partial<Record<SkillEffect['kind'], { row: number; col: nu
   joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
   joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
   scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
-  joruxDragonOrb: { row: 0, col: 1, w: 150, h: 150, yOff: -62 },
+  joruxDragonOrb: { row: 2, col: 0, w: 205, h: 205, yOff: -60 }, // row-2 orb with swirl trail (r0c1 is triple dragon heads)
   joruxDragonHead: { row: 0, col: 0, w: 220, h: 120, yOff: -60 },
   joruxFlamePillar: { row: 1, col: 3, w: 150, h: 200, yOff: -70 },
 };
 
 function drawJoruxSkillEffect(
   ctx: CanvasRenderingContext2D,
+  state: GameState,
   assets: AssetLibrary,
   effect: SkillEffect,
   local: number,
@@ -7557,36 +7666,149 @@ function drawJoruxSkillEffect(
   const img = assets.get('joruxVfx');
   const duration = Math.max(0.18, effect.duration || 0.45);
   const t = Math.min(1, Math.max(0, local / duration));
+  // Sky Dragon Descent: play the dedicated 16-frame ult sheet piecewise
+  // across the cast-relative phases (summon 0-0.4s -> dive 0.4-0.76s ->
+  // slam 0.76-1.15s -> aftermath 1.15-1.85s), bottom-center anchored,
+  // mirrored to the caster's facing.
+  if (effect.kind === 'scarletStarfall') {
+    const ultImg = assets.get('joruxUlt');
+    if (ultImg) {
+      const seq = state.joruxUltSeq;
+      const dir = seq?.dir ?? effect.facing ?? 1;
+      const lane = seq?.lane ?? effect.lane;
+      const ground = groundY(lane);
+      const tSec = local;
+      let frame = 0;
+      let anchorX = effect.x;
+      let anchorY = ground;
+      let phaseScale = 1;
+      let alpha = 1;
+      if (seq && tSec < 0.4) {
+        frame = Math.min(3, Math.floor(tSec / 0.1));
+        anchorX = seq.startX - dir * 20;
+        anchorY = ground;
+        phaseScale = 1 + 0.35 * (tSec / 0.4);
+      } else if (seq && tSec < 0.76) {
+        frame = 4 + Math.min(3, Math.floor(((tSec - 0.4) / 0.36) * 4));
+        const pt = joruxUltArcPoint(seq, tSec);
+        anchorX = pt.x;
+        anchorY = pt.y;
+        phaseScale = 1.35 - 0.15 * ((tSec - 0.4) / 0.36);
+      } else if (seq && tSec < 1.15) {
+        frame = 8 + Math.min(3, Math.floor(((tSec - 0.76) / 0.39) * 4));
+        anchorX = seq.targetX;
+        anchorY = ground;
+        phaseScale = 1.2 + 0.3 * ((tSec - 0.76) / 0.39);
+      } else {
+        const p = seq ? clamp((tSec - 1.15) / 0.7, 0, 1) : t;
+        frame = 12 + Math.min(3, Math.floor(p * 4));
+        anchorX = seq?.targetX ?? effect.x;
+        anchorY = ground;
+        phaseScale = 1.5 - 0.65 * p;
+        alpha = 1 - p * 0.3;
+        if (frame >= 15) {
+          const fp = ((tSec - 1.15) / 0.7) * 4 - 3;
+          alpha *= 1 - clamp(fp, 0, 1) * 0.7;
+        }
+      }
+      const cw = ultImg.width / 4;
+      const ch = ultImg.height / 4;
+      const size = 300 * phaseScale * (effect.pulse || 1);
+      ctx.save();
+      ctx.translate(anchorX, anchorY);
+      ctx.scale(dir, 1);
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'high' : 'low';
+      ctx.drawImage(
+        ultImg,
+        (frame % 4) * cw, Math.floor(frame / 4) * ch, cw, ch,
+        -size / 2, -size, size, size,
+      );
+      ctx.restore();
+      return;
+    }
+  }
   const y = groundY(effect.lane) + cell.yOff;
   const scale = effect.pulse || 1;
-  // Sky Dragon Descent choreography: comets and the centerpiece meteor PLUNGE
-  // from the sky (ease-in fall) instead of popping in at ground level; the
-  // sky portal tears open and the crater erupts outward on impact.
+  // Sky Dragon Descent choreography: a shower of blue-fire comets PLUNGES
+  // from high sky (ease-in fall + vertical stretch), the sky dragon sweeps
+  // in, hovers over the barrage, then DIVES headfirst into the finisher
+  // impact; portals tear open and the crater erupts outward.
   let fallLift = 0;
+  let motionX = 0;
+  let rot = 0;
   let extraScale = 1;
+  let stretchY = 1;
+  let stretchX = 1;
   if (effect.kind === 'joruxStarfallMeteor') {
-    const fall = Math.min(1, t / 0.5);
-    fallLift = (1 - fall * fall) * 340;
+    // Angled entry: screams in diagonally (drift + tilt along the path),
+    // settling upright exactly on impact.
+    const fall = Math.min(1, t / 0.42);
+    fallLift = (1 - fall * fall) * 520;
+    motionX = (effect.facing || 1) * (1 - fall) * 190;
+    rot = -0.5 * (1 - fall);
+    stretchY = 1 + 0.55 * (1 - fall);
+    stretchX = 1 - 0.18 * (1 - fall);
   } else if (effect.kind === 'joruxStarfallBigMeteor') {
     const fall = Math.min(1, t / 0.42);
     fallLift = (1 - fall * fall) * 430;
+    motionX = (effect.facing || 1) * (1 - fall) * 130;
+    rot = -0.38 * (1 - fall);
     extraScale = 0.85 + 0.15 * fall;
-  } else if (effect.kind === 'joruxStarfallPortal' || effect.kind === 'scarletStarfall') {
+    stretchY = 1 + 0.3 * (1 - fall);
+  } else if (effect.kind === 'scarletStarfall') {
+    // Dragon flight path (effect.x = finisher impact, duration spans the ult):
+    // enter from high sky -> hover/drift over the shower -> dive to impact.
+    const dir = effect.facing || 1;
+    if (t < 0.22) {
+      const p = t / 0.22;
+      const ease = 1 - (1 - p) * (1 - p);
+      motionX = dir * (520 - ease * 400);
+      fallLift = 300 - ease * 160;
+      extraScale = 0.55 + 0.5 * ease;
+    } else if (t < 0.62) {
+      const p = (t - 0.22) / 0.4;
+      motionX = dir * (120 - p * 90);
+      fallLift = 140 - p * 30 + Math.sin(p * Math.PI * 2) * 10;
+      extraScale = 1.05;
+    } else if (t < 0.76) {
+      const p = (t - 0.62) / 0.14;
+      motionX = dir * 30 * (1 - p);
+      fallLift = 110 * (1 - p * p);
+      extraScale = 1.05 - p * 0.1;
+      stretchY = 1 + 0.18 * p;
+      rot = -0.32 * p; // nose-down pitch into the slam
+    } else {
+      motionX = 0;
+      fallLift = 0;
+      extraScale = 0.95;
+    }
+  } else if (effect.kind === 'joruxStarfallPortal') {
     extraScale = 0.55 + 0.5 * Math.min(1, t / 0.28);
   } else if (effect.kind === 'joruxStarfallCrater') {
     extraScale = 0.65 + 0.55 * Math.min(1, t / 0.16);
   }
   ctx.save();
-  ctx.translate(effect.x, y - fallLift);
+  ctx.translate(effect.x + motionX, y - fallLift);
   ctx.scale(effect.facing || 1, 1);
+  if (rot) ctx.rotate(rot);
   ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 1.8));
   if (img) {
     const cw = img.width / 4;
     const ch = img.height / 4;
     const sx = cell.col * cw;
     const sy = cell.row * ch;
-    const dw = cell.w * scale * extraScale * (0.94 + t * 0.14);
-    const dh = cell.h * scale * extraScale * (0.94 + t * 0.14);
+    const dw = cell.w * scale * extraScale * stretchX * (0.94 + t * 0.14);
+    const dh = cell.h * scale * extraScale * stretchY * (0.94 + t * 0.14);
+    // Blue-fire streak trailing angled comets while airborne.
+    if ((effect.kind === 'joruxStarfallMeteor' || effect.kind === 'joruxStarfallBigMeteor') && fallLift > 12) {
+      const streak = ctx.createLinearGradient(0, -dh * 1.7, 0, -dh * 0.1);
+      streak.addColorStop(0, 'rgba(56,189,248,0)');
+      streak.addColorStop(1, 'rgba(125,211,252,0.5)');
+      ctx.fillStyle = streak;
+      ctx.fillRect(-dw * 0.16, -dh * 1.7, dw * 0.32, dh * 1.6);
+    }
     ctx.drawImage(img, sx, sy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
@@ -7721,15 +7943,18 @@ function drawPreviewSkillVfx(
   // triple-headed barrage S3, plunging Sky Dragon Descent ult.
   if (characterId === 'jorux') {
     const vfx = assets.get('joruxVfx');
+    const ultImg = assets.get('joruxUlt');
     if (vfx) {
       const cell = vfx.width / 4;
-      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number) => {
+      const drawCell = (row: number, col: number, px: number, py: number, w: number, h: number, alpha: number, angle = 0) => {
         ctx.save();
         ctx.globalCompositeOperation = additiveOp();
         ctx.globalAlpha = clamp(alpha, 0, 1);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, px - w / 2, py - h / 2, w, h);
+        ctx.translate(px, py);
+        if (angle) ctx.rotate(angle);
+        ctx.drawImage(vfx, col * cell, row * cell, cell, cell, -w / 2, -h / 2, w, h);
         ctx.restore();
       };
       const groundPy = height - 104 * scale;
@@ -7741,7 +7966,7 @@ function drawPreviewSkillVfx(
         const travel = Math.min(progress / 0.62, 1);
         const px = centerX + (16 + travel * 118) * scale;
         const orbAlpha = progress < 0.62 ? 1 : Math.max(0, 1 - (progress - 0.62) / 0.1);
-        drawCell(0, 1, px, groundPy, 104 * scale, 104 * scale, orbAlpha);
+        drawCell(2, 0, px, groundPy, 148 * scale, 148 * scale, orbAlpha); // row-2 orb sprite
         if (progress >= 0.62) {
           const bp = (progress - 0.62) / 0.38;
           const grow = 0.7 + bp * 0.55;
@@ -7764,17 +7989,53 @@ function drawPreviewSkillVfx(
           drawCell(0, 0, px, groundPy + spread, 132 * scale, 76 * scale, alpha);
         }
       } else {
-        // Sky Dragon Descent: comet plunge, then the ground-slam starburst.
-        if (progress < 0.58) {
-          const dp = progress / 0.58;
-          const px = centerX + (128 - dp * 72) * scale;
-          const py = height - (292 - dp * 188) * scale;
-          drawCell(3, 1, px, py, 150 * scale, 118 * scale, Math.min(1, dp * 3));
+        // Sky Dragon Descent: a rolling shower of blue comets, the sky dragon
+        // sweeping in overhead, then its dive into the ground-slam starburst.
+        // Dragon: enter high -> hover -> dive to the impact point.
+        let dpx = centerX + 56 * scale;
+        let dpy = groundPy - 40 * scale;
+        let dScale = 1;
+        if (progress < 0.216) {
+          const p = progress / 0.216;
+          const ease = 1 - (1 - p) * (1 - p);
+          dpx = centerX + (190 - ease * 110) * scale;
+          dpy = height - (300 - ease * 150) * scale;
+          dScale = 0.6 + 0.4 * ease;
+        } else if (progress < 0.411) {
+          const p = (progress - 0.216) / 0.195;
+          dpx = centerX + (80 - p * 24) * scale;
+          dpy = height - (150 - p * 24 + Math.sin(p * Math.PI * 2) * 6) * scale;
+        } else if (progress < 0.622) {
+          const p = (progress - 0.411) / 0.211;
+          dpx = centerX + 56 * (1 - p) * scale;
+          dpy = groundPy - 40 * scale - (1 - p * p) * 86 * scale;
         }
-        if (progress >= 0.55) {
-          const bp = (progress - 0.55) / 0.45;
-          drawCell(3, 2, centerX + 56 * scale, groundPy - 36 * scale, 200 * scale * (0.75 + bp * 0.3), 170 * scale * (0.75 + bp * 0.3), Math.max(0, 1 - bp * bp));
-          drawCell(0, 3, centerX + 56 * scale, groundPy, 170 * scale * (0.8 + bp * 0.4), 150 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
+        const divePitch = progress >= 0.411 && progress < 0.622 ? -0.32 * ((progress - 0.411) / 0.211) : 0;
+        if (ultImg) {
+          // Same 16-frame sequence as battle, mapped to the preview beats.
+          const ultFrame = progress < 0.216
+            ? Math.min(3, Math.floor((progress / 0.216) * 4))
+            : progress < 0.411
+              ? 4 + Math.min(3, Math.floor(((progress - 0.216) / 0.195) * 4))
+              : progress < 0.622
+                ? 8 + Math.min(3, Math.floor(((progress - 0.411) / 0.211) * 4))
+                : 12 + Math.min(3, Math.floor(((progress - 0.622) / 0.378) * 4));
+          const ucell = ultImg.width / 4;
+          ctx.save();
+          ctx.globalAlpha = progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const usize = 215 * scale * dScale;
+          ctx.translate(dpx, dpy);
+          if (divePitch) ctx.rotate(divePitch);
+          ctx.drawImage(ultImg, (ultFrame % 4) * ucell, Math.floor(ultFrame / 4) * ucell, ucell, ucell, -usize / 2, -usize / 2, usize, usize);
+          ctx.restore();
+        } else {
+          drawCell(3, 0, dpx, dpy, 176 * scale * dScale, 100 * scale * dScale, progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18), divePitch);
+        }
+        if (progress >= 0.622) {
+          const bp = (progress - 0.622) / 0.378;
+          drawCell(0, 3, centerX + 56 * scale, groundPy, 180 * scale * (0.8 + bp * 0.4), 160 * scale * (0.8 + bp * 0.4), Math.max(0, 1 - bp));
         }
       }
       return;

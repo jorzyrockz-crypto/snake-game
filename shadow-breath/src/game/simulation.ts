@@ -551,6 +551,28 @@ export function startDash(state: GameState, input: InputState): boolean {
   return true;
 }
 
+/** Jorux basics turn toward the nearest demon they can actually reach, so
+ *  the uppercut/kick/palm (and their VFX) strike the opponent in front of
+ *  him even when that opponent is on his left. Out-of-range demons never
+ *  steal his facing. */
+function faceJoruxBasicTarget(state: GameState, reach: number, laneWindow: number): void {
+  const player = state.player;
+  let bestDx = 0;
+  let bestAbs = Infinity;
+  state.enemies.forEach((enemy) => {
+    if (enemy.dead) return;
+    if (Math.abs(enemy.lane - player.lane) > laneWindow) return;
+    const dx = enemy.x - player.x;
+    const abs = Math.abs(dx);
+    if (abs > reach + enemyHurtboxHalfWidth(enemy) + 80) return;
+    if (abs < bestAbs) {
+      bestAbs = abs;
+      bestDx = dx;
+    }
+  });
+  if (bestDx !== 0) player.facing = Math.sign(bestDx);
+}
+
 export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light'): boolean {
   if (state.over || state.paused || dojoCountInActive(state)) return false;
   const player = state.player;
@@ -573,12 +595,26 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       : 1;
   if (kind === 'light') {
     const comboWindow = state.char === 'lumi' ? 1.0 : 0.7;
-    player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
+    // Jorux's martial sequence loops 1 -> 2 -> 3 -> 1 when chained (the
+    // Dragon-Fang finisher hands back to the rising uppercut); other heroes
+    // keep the shared tier cap.
+    const chainedLight = state.elapsed - player.lastAttack < comboWindow;
+    player.combo = !chainedLight ? 1
+      : state.char === 'jorux'
+        ? (player.combo >= 3 ? 1 : player.combo + 1)
+        : Math.min(3, player.combo + 1);
     player.lastAttack = state.elapsed;
     player.queued = false;
+    if (state.char === 'jorux') {
+      faceJoruxBasicTarget(
+        state,
+        CHARACTERS.jorux.range + (player.combo >= 3 ? 28 : 14),
+        player.combo === 2 ? 1.1 : 0.85,
+      );
+    }
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.34 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.11 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.32 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.1 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -588,6 +624,7 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       kind: 'light',
     };
   } else {
+    if (state.char === 'jorux') faceJoruxBasicTarget(state, CHARACTERS.jorux.range + 42, 1.25);
     player.heavyCd = 1.1;
     player.attack = { time: 0, duration: 0.62 / tempo, hitAt: 0.25 / tempo, combo: 0, hit: false, kind: 'heavy' };
   }
@@ -727,6 +764,23 @@ export function startUltimate(state: GameState): boolean {
           : state.char === 'jorux'
             ? { time: 0, duration: SCARLET_STARFALL.duration, hitAt: 0.35, combo: 3, hit: false, kind: 'ultimate' }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  if (state.char === 'jorux') {
+    // Sky Dragon Descent sequence (cast-relative): Phase 1 summon 0-0.4s,
+    // Phase 2 dive 0.4-0.76s, Phase 3 slam 0.76-1.15s, Phase 4 aftermath to
+    // 1.85s. Snapshot the caster/target now; i-frames cover Phases 1-3 and
+    // the 16-frame VFX sequence plays from the press.
+    const bounds = worldBoundsX(state);
+    const dir = player.facing || 1;
+    const targetX = clamp(
+      player.x + dir * JORUX_TUNING.starfallAnchorAheadPx,
+      bounds.min + 80,
+      bounds.max - 80,
+    );
+    const lane = clamp(Math.round(player.lane), 0, 2);
+    state.joruxUltSeq = { startX: player.x, targetX, dir, lane, pulled: false };
+    player.inv = Math.max(player.inv, 1.15);
+    addSkillEffect(state, 'scarletStarfall', player.x - dir * 20, lane, dir, SCARLET_STARFALL.duration, 0, false, [], 0);
+  }
   if (state.char === 'lumi') {
     // The Spirit Phoenix rises over the whole board: the sheet plays from the
     // press and Lumi keeps i-frames through frame 9 (the sunburst).
@@ -1739,8 +1793,10 @@ function joruxBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy')
   const char = CHARACTERS.jorux;
   const isHeavy = kind === 'heavy';
   const isSnap = !isHeavy && combo >= 3;
-  const mult = isHeavy ? 1.6 : isSnap ? 1.35 : 1.0;
-  // Dragon Ki: +5% dragonfire damage per stack.
+  // Roster-aligned basic curve (cf. generic heroes' damage + combo*4):
+  // 21 / 23 / 27 at level 1 before Dragon Ki, heavy 32 — basics carry their
+  // share instead of leaving the fight to skills.
+  const mult = isHeavy ? 1.75 : isSnap ? 1.5 : combo === 2 ? 1.25 : 1.15;
   const dmg = Math.round((char.damage * mult + (player.level - 1) * (isHeavy ? 2.6 : 1.8)) * joruxDmgMult(state));
   const reach = char.range + (isHeavy ? 42 : isSnap ? 28 : 14);
   const knock = isHeavy ? 140 : isSnap ? 52 : 18;
@@ -1928,39 +1984,34 @@ function updateJoruxSystems(state: GameState, dt: number): void {
     state.joruxPendingTicks = remaining;
   }
 
-  // 4. Scarlet Starfall ultimate meteor barrage timeline (0.35s -> 2.00s)
+  // 4. Scarlet Starfall ultimate timeline: dive touchdown -> slam finisher
+  //    (cast 0.35s -> 1.85s across the 4-phase sequence)
   const sf = state.joruxStarfall;
   if (sf) {
     sf.elapsed += dt;
-    const perMeteor = Math.round(
-      ((JORUX_TUNING.starfallBarrageTotalDamage + (state.player.level - 1) * 5) / JORUX_TUNING.starfallMeteorCount) * (sf.damageMult ?? 1),
-    );
-    const bounds = worldBoundsX(state);
-    while (sf.meteorsDropped < JORUX_TUNING.starfallMeteorCount && sf.elapsed >= sf.nextMeteorAt) {
-      const spread = (sf.meteorsDropped / Math.max(1, JORUX_TUNING.starfallMeteorCount - 1)) - 0.5;
-      const mx = clamp(sf.centerX + spread * 540, bounds.min + 60, bounds.max - 60);
-      const mlane = sf.meteorsDropped % 3;
-      addSkillEffect(state, 'joruxStarfallPortal', mx - sf.facing * 50, 0, sf.facing, 0.95, 0, true);
-      addSkillEffect(state, 'joruxStarfallMeteor', mx, mlane, sf.facing, 1.0, 0, true);
+    // Phase 2 touchdown (cast ~0.76s): the dragon's dive strike around the
+    // caster-side target. No meteor barrage — the 16-frame sequence carries it.
+    if (!sf.diveDropped && sf.elapsed >= JORUX_TUNING.starfallDiveAtSec) {
+      sf.diveDropped = true;
+      const diveDmg = Math.round((JORUX_TUNING.starfallDiveDamage + (state.player.level - 1) * 4) * (sf.damageMult ?? 1));
+      const diveLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
-        if (Math.abs(enemy.x - mx) <= 185) {
-          damageEnemy(state, enemy, perMeteor, Math.sign(enemy.x - mx) || sf.facing, true);
+        if (Math.abs(enemy.x - sf.centerX) <= JORUX_TUNING.starfallDiveWindowPx) {
+          damageEnemy(state, enemy, diveDmg, Math.sign(enemy.x - sf.centerX) || sf.facing, true, enemy.kind === 'boss' ? 0 : 90);
         }
       });
-      burst(state, mx, groundY(mlane) - 48, '#fb7185', 10, 180);
+      burst(state, sf.centerX, groundY(diveLane) - 60, '#38bdf8', 16, 190);
       state.shake = Math.max(state.shake, 5);
-      sf.meteorsDropped += 1;
-      sf.nextMeteorAt += 0.2;
     }
 
-    if (!sf.finisherDropped && sf.elapsed >= 1.25) {
+    if (!sf.finisherDropped && sf.elapsed >= JORUX_TUNING.starfallFinisherAtSec) {
       sf.finisherDropped = true;
       const finisherDmg = Math.round((JORUX_TUNING.starfallFinisherDamage + (state.player.level - 1) * 5) * (sf.damageMult ?? 1));
-      addSkillEffect(state, 'joruxStarfallBigMeteor', sf.centerX, 1, sf.facing, 1.35, 0, true);
-      addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, 1, sf.facing, 1.45, 0, true);
+      const centerLane = clamp(Math.round(sf.centerLane ?? 1), 0, 2);
+      addSkillEffect(state, 'joruxStarfallCrater', sf.centerX, centerLane, sf.facing, 1.45, 0, true);
       // Ground-shattering slam: full-lane dragon surge across the impact line.
-      addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, 1, sf.facing, 1.1, 0, true);
+      addSkillEffect(state, 'joruxSwapShockwave', sf.centerX, centerLane, sf.facing, 1.1, 0, true);
       const surgeStruck: EnemyStateData[] = [];
       state.enemies.forEach((enemy) => {
         if (enemy.dead) return;
@@ -1973,13 +2024,14 @@ function updateJoruxSystems(state: GameState, dt: number): void {
           if (!enemy.dead) scheduleJoruxPillar(state, enemy.x, enemy.lane, Math.round(JORUX_TUNING.pillarDamage * (sf.damageMult ?? 1)), 85, 10);
         });
       }
-      burst(state, sf.centerX, groundY(1) - 45, '#38bdf8', 28, 250);
-      floatText(state, sf.centerX, groundY(1) - 185, 'SKY DRAGON DESCENT!', '#7dd3fc');
+      burst(state, sf.centerX, groundY(centerLane) - 45, '#38bdf8', 28, 250);
+      floatText(state, sf.centerX, groundY(centerLane) - 185, 'SKY DRAGON DESCENT!', '#7dd3fc');
       state.shake = Math.max(state.shake, 13);
     }
 
     if (sf.elapsed >= sf.duration) {
       state.joruxStarfall = null;
+      state.joruxUltSeq = null;
     }
   }
 }
@@ -1988,19 +2040,25 @@ function joruxUltimateHit(state: GameState): void {
   const player = state.player;
   const bounds = worldBoundsX(state);
   const living = state.enemies.filter((e) => !e.dead);
-  const centerX = living.length > 0
-    ? clamp(living.reduce((sum, e) => sum + e.x, 0) / living.length, bounds.min + 120, bounds.max - 120)
-    : clamp(player.x + player.facing * 200, bounds.min + 120, bounds.max - 120);
-  addSkillEffect(state, 'scarletStarfall', centerX, 1, player.facing, 1.4, 0, true);
+  // Anchor the whole ult close to the caster: the sequence snapshot taken at
+  // the press (dive target just in front of Jorux, in his lane) drives the
+  // shower spread and finisher slam around the same point.
+  const seq = state.joruxUltSeq;
+  const centerX = seq?.targetX ?? clamp(
+    player.x + player.facing * JORUX_TUNING.starfallAnchorAheadPx,
+    bounds.min + 120,
+    bounds.max - 120,
+  );
+  const centerLane = seq?.lane ?? clamp(Math.round(player.lane), 0, 2);
   const empowered = consumeJoruxEmpower(state);
   state.joruxStarfall = {
     elapsed: 0,
-    duration: 1.65,
-    nextMeteorAt: 0.0,
-    meteorsDropped: 0,
+    duration: 1.5,
+    diveDropped: false,
     finisherDropped: false,
     facing: player.facing,
     centerX,
+    centerLane,
     empowered,
     damageMult: joruxDmgMult(state, empowered),
   };
@@ -2501,7 +2559,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     // detonates in a starburst at heavy (boss) contact or max range.
     const empowered = consumeJoruxEmpower(state);
     const mult = joruxDmgMult(state, empowered);
-    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 0.7, 0, true);
+    addSkillEffect(state, 'joruxSigilVolley', player.x + player.facing * 80, player.lane, player.facing, 0.3, 0, true);
     const orbIndex = state.effects.length;
     addSkillEffect(
       state, 'joruxDragonOrb', player.x + player.facing * 70, player.lane, player.facing,
@@ -8003,6 +8061,23 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if (player.attack) {
     const attack = player.attack;
     attack.time += dt;
+    // Sky Dragon Descent Phase 1 (250ms): light pull/stagger pulse near the
+    // caster so the pack stays grouped for the dive impact.
+    if (state.char === 'jorux' && attack.kind === 'ultimate' && state.joruxUltSeq && !state.joruxUltSeq.pulled && attack.time >= 0.25) {
+      const seq = state.joruxUltSeq;
+      seq.pulled = true;
+      state.enemies.forEach((enemy) => {
+        if (enemy.dead) return;
+        if (bodyGapFrom(enemy, seq.startX, seq.lane) <= 280) {
+          if (enemy.kind !== 'boss') {
+            enemy.x += (seq.startX - enemy.x) * 0.35;
+            enemy.lane += (seq.lane - enemy.lane) * 0.25;
+          }
+          enemy.slow = Math.max(enemy.slow, enemy.kind === 'boss' ? 0.4 : 0.6);
+        }
+      });
+      burst(state, seq.startX, groundY(seq.lane) - 50, '#38bdf8', 10, 140);
+    }
     if (!attack.hit && attack.time >= attack.hitAt) {
       attack.hit = true;
       if (attack.kind === 'ultimate') ultimateHit(state);

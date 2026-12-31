@@ -887,36 +887,39 @@ export const THOUSAND_PETAL_ECLIPSE = {
 } as const;
 
 export const JORUX_TUNING = {
-  sigilDamage: 26,
+  sigilDamage: 22, // S1 listed damage (actual orb contact + detonation below)
   sigilLifetimeSec: 7.0,
   sigilRadius: 72,
   maxActiveSigils: 4,
-  swapDamage: 22,
+  swapDamage: 20, // S3 listed damage (actual per-head damage below)
   swapKnockback: 26,
   swapFallbackBlink: 160,
   swapSynergyHitStop: 0.045,
   swapSynergyDelaySec: 0.03,
-  lanceDamage: 32,
-  starfallBarrageTotalDamage: 60,
-  starfallFinisherDamage: 50,
-  starfallMeteorCount: 6,
+  lanceDamage: 26,
+  starfallFinisherDamage: 56, // slam damage (Phase 3, all enemies)
+  starfallDiveDamage: 32, // dragon dive touchdown damage (Phase 2 landing, near target)
+  starfallDiveWindowPx: 260, // dive strike window around the target (x distance, any lane)
+  starfallAnchorAheadPx: 220, // ult anchor/dive target sits this far in front of Jorux
+  starfallDiveAtSec: 0.41, // dive touchdown delay after the barrage starts (cast ~0.76s)
+  starfallFinisherAtSec: 0.45, // finisher slam delay after the barrage starts (cast ~0.8s, on dive landing)
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,
   kiDurationSec: 6.0,
-  kiAttackSpeedPerStack: 0.06, // +6% attack speed per Dragon Ki stack
-  kiDamagePerStack: 0.05, // +5% dragonfire damage per Dragon Ki stack
+  kiAttackSpeedPerStack: 0.05, // +5% attack speed per Dragon Ki stack
+  kiDamagePerStack: 0.04, // +4% dragonfire damage per Dragon Ki stack
   barrierHp: 45, // Dragon Barrier pool granted at Azure Overdrive (5 stacks)
-  empoweredDamageMult: 1.5,
-  empoweredRadiusMult: 1.4,
-  orbDamage: 16, // Azure Dragon Sphere contact (pierce) damage
-  orbExplodeDamage: 30, // Azure Dragon Sphere starburst detonation damage
+  empoweredDamageMult: 1.3,
+  empoweredRadiusMult: 1.25,
+  orbDamage: 14, // Azure Dragon Sphere contact (pierce) damage
+  orbExplodeDamage: 24, // Azure Dragon Sphere starburst detonation damage
   orbSpeed: 720,
   orbDurationSec: 1.15,
-  orbExplodeRadius: 130,
+  orbExplodeRadius: 120,
   orbDragSlowSec: 0.8, // light demons dragged in the orb tail are slowed
-  rushPillarDamage: 10, // Coiling Dragon Rush wake flame pillars
+  rushPillarDamage: 8, // Coiling Dragon Rush wake flame pillars
   rushPillarRadius: 85,
-  dragonHeadDamage: 26, // Tri-Dragon Barrage per-head damage
+  dragonHeadDamage: 21, // Tri-Dragon Barrage per-head damage
   dragonHeadSpeed: 800,
   dragonHeadDurationSec: 0.9,
   dragonHeadKnockback: 42,
@@ -929,7 +932,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     name: 'Azure Dragon Sphere',
     description: 'Gathers swirling blue ki between both palms and fires a compressed Dragon Sphere straight across the lane — it drags light enemies along its swirling tail before detonating in a crisp azure starburst explosion on heavy impact.',
     key: 'U / 1',
-    cooldown: 6.0,
+    cooldown: 6.5,
     castDuration: 0.44,
     hitAt: 0.16,
     damage: JORUX_TUNING.sigilDamage,
@@ -938,7 +941,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     name: 'Coiling Dragon Rush',
     description: 'Surges forward in a high-speed Dragon Sprint wrapped in a coiled blue serpent-dragon, finishing with a flying spinning dragon kick that knocks enemies back — brief damage reduction mid-dash, sizzling blue ground flames left in his wake.',
     key: 'I / 2',
-    cooldown: 6.5,
+    cooldown: 7.0,
     castDuration: 0.42,
     hitAt: 0.12,
     damage: JORUX_TUNING.lanceDamage,
@@ -947,7 +950,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
     name: 'Tri-Dragon Barrage',
     description: 'Plants his stance and drives a triple-dragon punch forward, unleashing three roaring azure dragon heads fanning across the upper, center, and lower lanes — tearing through clustered demon waves with heavy knockback.',
     key: 'O / 3',
-    cooldown: 8.0,
+    cooldown: 8.5,
     castDuration: 0.38,
     hitAt: 0.08,
     damage: JORUX_TUNING.swapDamage,
@@ -957,9 +960,9 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
 export const SCARLET_STARFALL = {
   name: 'Sky Dragon Descent (Shadow Burst)',
   key: 'E / K',
-  damage: 110,
+  damage: 88,
   radius: 1600,
-  duration: 2.0,
+  duration: 1.85,
 } as const;
 
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
@@ -1762,6 +1765,16 @@ export const JORUX_VFX_ATLAS: EffectAtlasDefinition = {
 // attack/special rows while a skill casts): rows are sigilSpread /
 // rubyLance / crimsonSwap / ultimate, 4 cast frames each, baseline y=491
 // in 512px cells — same convention as the hero + state sheets.
+// Jorux ult finisher sequence (user sheet): 16 frames left->right,
+// top->bottom — vortex forms, sky dragon emerges/coils, dives, impact
+// explosion, flame residue and embers fading. Played piecewise across the
+// Sky Dragon Descent timeline (summon -> hover -> dive -> impact).
+export const JORUX_ULT_ATLAS: EffectAtlasDefinition = {
+  asset: 'joruxUlt',
+  file: 'jorux_ult.webp',
+  width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
+};
+
 export const JORUX_SKILLS_ATLAS: EffectAtlasDefinition = {
   asset: 'joruxSkills',
   file: 'jorux_skills.webp',
