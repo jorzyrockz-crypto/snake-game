@@ -227,14 +227,16 @@ export function ArmoryOverlay({
           <canvas
             ref={bustRef}
             className="arm-hero-bust"
-            width={104}
-            height={104}
+            width={112}
+            height={112}
             aria-hidden="true"
           />
           <div>
             <h2 className="arm-title">Armory</h2>
             <p className="arm-sub">
-              {hero.name} · {formatStatLine(totals)}
+              <span className="arm-hero-name">{hero.name}</span>
+              <span className="arm-sub-sep" aria-hidden="true"> · </span>
+              {formatStatLine(totals)}
             </p>
           </div>
           <div className="arm-header-right">

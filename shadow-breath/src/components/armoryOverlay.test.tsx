@@ -89,7 +89,8 @@ describe('ArmoryOverlay redesign affordances', () => {
     const html = render(save, 'yuki');
     expect(html).toContain('arm-hero-bust');
     // Yuki wears only the Traveller's Haori (+6% HP) in this fixture.
-    expect(html).toContain('Yuki · +6% HP');
+    expect(html).toContain('arm-hero-name">Yuki');
+    expect(html).toContain('+6% HP');
   });
 
   it('notes an empty slot instead of a compare block', () => {

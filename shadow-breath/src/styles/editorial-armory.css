@@ -35,7 +35,7 @@
 
 .arm-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 14px;
@@ -51,12 +51,21 @@
 }
 
 .arm-hero-bust {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(7, 10, 18, 0.55) 75%);
+}
+
+.arm-hero-name {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.arm-sub-sep {
+  color: #64748b;
 }
 
 .arm-sub {

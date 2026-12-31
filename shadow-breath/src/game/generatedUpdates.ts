@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#63cef2a",
+    "version": "#884f83f",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Right-align wrapped Salvage commons button…",
+    "title": "Show hero bust and name in Armory header",
     "highlights": [
+      "Show hero bust and name in Armory header",
       "Right-align wrapped Salvage commons button in Armory filter row",
       "Make Armory affinity highlights per-hero",
       "Redesign Armory with compare deltas, sorting, owner and source labels",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
       "Add docs/STAGES.md as the single stage reference",
       "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
-      "Reflect all Dec 31 changes in the updates panel",
-      "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates"
+      "Reflect all Dec 31 changes in the updates panel"
     ]
   },
   {
@@ -73,15 +73,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "state atlas cell sizing on mobile — death/jump frames showed all 4 at once",
       "cache Stage 3 hazard gradients and gate expensive hazard rendering on richEffectsEnabled",
       "Keep Chapter VII inside the panel on short screens"
-    ]
-  },
-  {
-    "version": "#283f782",
-    "date": "Dec 28, 2026",
-    "tag": "COMBAT",
-    "title": "Regenerate the in-game changelog for the…",
-    "highlights": [
-      "Regenerate the in-game changelog for the VFX fallback pass"
     ]
   }
 ];
