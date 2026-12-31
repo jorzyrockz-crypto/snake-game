@@ -3,7 +3,7 @@
 // ramps. His first pass failed all three — the biggest hit of any boss was 18
 // (equal to the average lord's) on the slowest cycle in the game, phase 1 had one
 // damaging move, and six of the seven waves sat at the same HP scale.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ABYSS_WAVE_COUNT,
   ABYSS_WAVES,
@@ -393,8 +393,14 @@ describe('the Awakened Form is faster and harder to hurt', () => {
     const opened = awakened(3);
     const sealedHp = sealed.boss.hp;
     const openedHp = opened.boss.hp;
-    damageEnemy(sealed.state, sealed.boss, 100);
-    damageEnemy(opened.state, opened.boss, 100);
+    // Yuki's Frostbite crit (18%) is irrelevant to the phase math — pin it off.
+    const noCrit = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      damageEnemy(sealed.state, sealed.boss, 100);
+      damageEnemy(opened.state, opened.boss, 100);
+    } finally {
+      noCrit.mockRestore();
+    }
     const sealedLoss = sealedHp - sealed.boss.hp;
     const openedLoss = openedHp - opened.boss.hp;
     expect(sealedLoss).toBe(100);
@@ -405,7 +411,12 @@ describe('the Awakened Form is faster and harder to hurt', () => {
     const { state, boss } = awakened(3);
     boss.exhaustTimer = KUROKAGE_EXHAUST_DURATION;
     const hp = boss.hp;
-    damageEnemy(state, boss, 100);
+    const noCrit = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      damageEnemy(state, boss, 100);
+    } finally {
+      noCrit.mockRestore();
+    }
     expect(hp - boss.hp).toBe(100);
   });
 });

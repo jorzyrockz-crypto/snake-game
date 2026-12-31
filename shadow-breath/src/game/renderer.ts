@@ -100,6 +100,7 @@ import {
   SIDE_SCROLL_PAD,
   RANGED_MINION_SPECS,
   bossPhaseCount,
+  YUKI_FROSTBITE,
 } from './config';
 import type {
   AtlasSkillEffectKind,
@@ -124,7 +125,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -1745,6 +1746,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
+  // Yuki's Hexagonal Ice Barrier: a faceted ward drawn behind the sprite
+  // while the Tempest barrier pool stands.
+  if ((player.frostBarrier ?? 0) > 0) {
+    const wardPulse = 0.75 + Math.sin(state.elapsed * 5) * 0.12;
+    ctx.save();
+    ctx.translate(player.x, y - size * 0.42);
+    ctx.globalAlpha = 0.5 * wardPulse;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(56,189,248,0.10)';
+    ctx.beginPath();
+    for (let side = 0; side < 6; side += 1) {
+      const a = (side * Math.PI) / 3 + Math.PI / 6;
+      const px = Math.cos(a) * size * 0.58;
+      const py = Math.sin(a) * size * 0.58;
+      if (side === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   // Crispness: the hero is the one sprite the player always looks at, and a
   // single high-quality-filtered blit per frame is negligible next to the
   // boss sheets — so the hero branches below use the Hero Sprite Quality
@@ -5426,6 +5449,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   if (minionCfg?.aerial && enemy.freeze <= 0) {
     airHeight = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
   }
+  // Glacial Spire launch: a brief pop-up arc as the demon hangs in the air.
+  const launchT = enemy.launchT ?? 0;
+  const launchDur = enemy.launchDur ?? 0;
+  if (launchT > 0 && launchDur > 0) {
+    const launchProg = 1 - launchT / launchDur;
+    airHeight += Math.sin(Math.min(1, Math.max(0, launchProg)) * Math.PI) * YUKI_FROSTBITE.spireLaunchHeight;
+  }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
   const config = ENEMIES[enemy.kind];
@@ -5703,6 +5733,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.arc(-size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.arc(size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Yuki's Chilled: an icy tint deepening with stacks, plus stack pips overhead.
+  const chillStacks = chillStacksOf(enemy);
+  if (chillStacks > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.1 + chillStacks * 0.045;
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.45, size * 0.34, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    const pipY = -size - 14;
+    for (let i = 0; i < YUKI_FROSTBITE.maxStacks; i += 1) {
+      ctx.globalAlpha = i < chillStacks ? 0.95 : 0.25;
+      ctx.fillStyle = i < chillStacks ? '#a5f3fc' : '#155e75';
+      ctx.beginPath();
+      ctx.arc((i - (YUKI_FROSTBITE.maxStacks - 1) / 2) * 9, pipY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   if (boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2) {
     const cycloneAtlas = SAMURAI_BOSS_ATLASES.demonicCyclone;

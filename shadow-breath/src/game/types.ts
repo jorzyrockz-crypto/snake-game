@@ -493,6 +493,12 @@ export interface PlayerState {
   joruxEmpowered?: boolean;
   /** Jorux Dragon Barrier pool granted at Azure Overdrive (absorbs before HP). */
   joruxBarrier?: number;
+  /** Yuki Hexagonal Ice Barrier pool (Blizzard Tempest; absorbs before HP). */
+  frostBarrier?: number;
+  /** Seconds until the frost barrier expires (4s from the Tempest cast). */
+  frostBarrierTimer?: number;
+  /** Blizzard Tempest damage-reduction window (-20% while > 0). */
+  frostWardTimer?: number;
   /** Elapsed-time guard so one skill cast grants at most 1 Dragon Ki. */
   joruxKiSkillAt?: number;
   basicAttackCount: number;
@@ -598,6 +604,13 @@ export interface EnemyStateData {
   threadTimer?: number;
   /** Spirit Thread stacks (1-4); each one slows 5% and primes S2/S4 detonations. */
   threadStacks?: number;
+  /** Yuki's Chilled stacks (0-5); each slows move/attack speed by 8%. At 5 the demon freezes. */
+  chillStacks?: number;
+  /** Seconds until Chilled stacks expire (refreshed to 6s on every application). */
+  chillTimer?: number;
+  /** Glacial Spire launch: seconds of airtime left on the pop-up (visual arc). */
+  launchT?: number;
+  launchDur?: number;
   /** Pebble's Earth Mark: Theo's next hit on this enemy deals bonus damage, then consumes it. */
   earthMark?: number;
   /** Vexa's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */
@@ -861,6 +874,10 @@ export interface GameState {
   waveClearHold?: number;
   /** Increments each time a new wave begins (triggers audio chime in runtime). */
   waveBannerSeq?: number;
+  /** Increments whenever a demon freezes solid from Chilled stacks (freeze SFX pulse for the runtime). */
+  frostFreezeSeq?: number;
+  /** Increments whenever Yuki shatters a frozen demon (shatter SFX pulse for the runtime). */
+  frostShatterSeq?: number;
   /** Enables hard-clear wave gating (active in live runs). */
   hardWaveMode?: boolean;
   shake: number;

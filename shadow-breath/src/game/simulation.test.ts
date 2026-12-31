@@ -30,6 +30,7 @@ import {
   STAGE_1_TUNING,
   YUKI_SKILL_ATLASES,
   YUKI_SKILLS,
+  YUKI_FROSTBITE,
   backdropForStage,
   bossForStage,
   demonPoolForStage,
@@ -43,6 +44,10 @@ import {
   createGameState,
   damageEnemy,
   hurtPlayer,
+  basicHit,
+  applyChill,
+  chillStacksOf,
+  chillSpeedMultiplier,
   restartStage,
   spawnEnemy,
   startAttack,
@@ -444,13 +449,14 @@ describe('Corrupted Shrine Guardian kit', () => {
 });
 
 describe('combat and character identity', () => {
-  it('gives Yuki damage, energy, and slow on a light hit', () => {
+  it('gives Yuki damage, energy, and Chilled on a light hit', () => {
     const state = setup('yuki');
     const enemy = addEnemy(state);
     startAttack(state);
     step(state, 0.14);
     expect(enemy.hp).toBeLessThan(100);
-    expect(enemy.slow).toBeGreaterThan(0);
+    // Frostbite: a basic strike applies one Chilled stack (8% slow each).
+    expect(chillStacksOf(enemy)).toBe(1);
     expect(state.player.energy).toBeGreaterThan(0);
   });
 
@@ -490,7 +496,7 @@ describe('combat and character identity', () => {
     const enemy = addEnemy(state, 200);
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
-    step(state, 0.32);
+    step(state, 1.0);
     expect(enemy.hp).toBeLessThan(200);
     expect(enemy.slow).toBeGreaterThan(0);
     expect(enemy.freeze).toBeGreaterThan(0);
@@ -528,9 +534,9 @@ describe('combat and character identity', () => {
 
 describe('Yuki frost skill kit', () => {
   it('uses the requested names, keys, cooldowns, and normalized effect atlases', () => {
-    expect(YUKI_SKILLS.frostCrescent).toMatchObject({ name: 'Frost Crescent', key: 'U / 1', cooldown: 3.5 });
-    expect(YUKI_SKILLS.glacialSpire).toMatchObject({ name: 'Glacial Spire', key: 'I / 2', cooldown: 6.5 });
-    expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 9 });
+    expect(YUKI_SKILLS.frostCrescent).toMatchObject({ name: 'Frost Crescent', key: 'U / 1', cooldown: 6.5 });
+    expect(YUKI_SKILLS.glacialSpire).toMatchObject({ name: 'Glacial Spire', key: 'I / 2', cooldown: 9 });
+    expect(YUKI_SKILLS.blizzardTempest).toMatchObject({ name: 'Blizzard Tempest', key: 'O / 3', cooldown: 12 });
     expect(GLACIAL_NOVA).toMatchObject({ name: 'Glacial Nova (Shadow Burst)', key: 'E / K' });
     expect(Object.keys(YUKI_SKILL_ATLASES)).toHaveLength(4);
     expect(Object.keys(SKILL_ATLASES)).toHaveLength(28); // 7 hero kits × 4 sheets (incl. Hana's 1024² VFX sheets)
@@ -549,36 +555,37 @@ describe('Yuki frost skill kit', () => {
     otherLane.state = 'recover';
     otherLane.timer = 999;
     expect(startSkill(state, 'frostCrescent')).toBe(true);
-    expect(skillCooldown(state, 'frostCrescent')).toBe(3.5);
+    expect(skillCooldown(state, 'frostCrescent')).toBe(6.5);
     expect(startSkill(state, 'frostCrescent')).toBe(false);
     step(state, 0.3);
     expect(enemy.hp).toBeLessThan(500);
-    expect(enemy.slow).toBeGreaterThan(0);
+    // The crescent's chill is now Chilled stacks (8% slow each), not a flat slow.
+    expect(chillStacksOf(enemy)).toBe(1);
     expect(otherLane.hp).toBe(500);
-    expect(skillCooldown(state, 'frostCrescent')).toBeLessThan(3.5);
+    expect(skillCooldown(state, 'frostCrescent')).toBeLessThan(6.5);
   });
 
-  it('cascades five spires and freezes a demon only once per cast', () => {
+  it('erupts one spire ahead that chills twice and launches the demon', () => {
     const state = setup('yuki');
     const enemy = addEnemy(state, 500, 380, 1);
     expect(startSkill(state, 'glacialSpire')).toBe(true);
-    expect(skillCooldown(state, 'glacialSpire')).toBe(6.5);
-    step(state, 0.16);
+    expect(skillCooldown(state, 'glacialSpire')).toBe(9);
+    step(state, 0.3);
     const spires = state.effects.filter((effect) => effect.kind === 'glacialSpire');
-    expect(spires).toHaveLength(5);
-    expect(spires.every((effect) => effect.x > state.player.x)).toBe(true);
+    expect(spires).toHaveLength(1);
+    expect(spires[0].x).toBe(state.player.x + 60);
     expect(enemy.hp).toBeLessThan(500);
-    expect(enemy.freeze).toBeGreaterThan(0);
-    const hpAfterCascade = enemy.hp;
-    step(state, 0.25);
-    expect(enemy.hp).toBe(hpAfterCascade);
+    // Spec S2: instantly applies 2 Chilled stacks and knock-up launch — no instant freeze.
+    expect(chillStacksOf(enemy)).toBe(2);
+    expect(enemy.launchT ?? 0).toBeGreaterThan(0);
+    expect(enemy.freeze).toBe(0);
   });
 
   it('pulses storm damage around Yuki for three seconds', () => {
     const state = setup('yuki');
     const enemy = addEnemy(state, 500, 380, 1);
     expect(startSkill(state, 'blizzardTempest')).toBe(true);
-    expect(skillCooldown(state, 'blizzardTempest')).toBe(9);
+    expect(skillCooldown(state, 'blizzardTempest')).toBe(12);
     step(state, 0.12);
     expect(state.effects.some((effect) => effect.kind === 'blizzardTempest' && effect.duration === 3)).toBe(true);
     expect(enemy.hp).toBeLessThan(500);
@@ -601,7 +608,7 @@ describe('Yuki frost skill kit', () => {
     expect(boostedDistance).toBeGreaterThan(normalDistance + 10);
   });
 
-  it('requires full Shadow Art for nova and freezes only enemies in its radius', () => {
+  it('requires full Shadow Art for nova and freezes every on-screen enemy at touchdown', () => {
     const state = setup('yuki');
     const near = addEnemy(state, 500, 360, 1);
     const far = addEnemy(state, 500, 700, 1);
@@ -609,12 +616,16 @@ describe('Yuki frost skill kit', () => {
     expect(startUltimate(state)).toBe(false);
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
-    step(state, 0.32);
-    expect(near.hp).toBeLessThan(500);
-    expect(near.freeze).toBeGreaterThan(0);
-    expect(far.hp).toBe(500);
-    expect(far.freeze).toBe(0);
     expect(state.player.energy).toBe(0);
+    // The 16-frame sequence runs first; damage lands at the frame-8 touchdown (0.88s).
+    step(state, 0.8);
+    expect(near.hp).toBe(500);
+    step(state, 0.2);
+    expect(near.hp).toBeLessThan(500);
+    expect(near.freeze).toBeGreaterThan(2);
+    // Screen-wide wave: even the far demon is caught and frozen.
+    expect(far.hp).toBeLessThan(500);
+    expect(far.freeze).toBeGreaterThan(2);
   });
 
   it('does not give Ren Yuki’s frost skills', () => {
@@ -633,6 +644,96 @@ describe('Yuki frost skill kit', () => {
     step(state, 0.1);
     expect(enemy.timer).toBe(0.3);
     expect(state.player.hp).toBe(state.player.maxHp);
+  });
+});
+
+describe('Yuki Frostbite & Shatter (integration spec)', () => {
+  it('freezes a demon solid at five Chilled stacks and spends them', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 340, 1);
+    const freezeSeqBefore = state.frostFreezeSeq ?? 0;
+    for (let i = 0; i < 4; i += 1) applyChill(state, enemy, 1);
+    expect(chillStacksOf(enemy)).toBe(4);
+    expect(enemy.freeze).toBe(0);
+    applyChill(state, enemy, 1);
+    expect(enemy.freeze).toBeGreaterThan(1.4);
+    expect(chillStacksOf(enemy)).toBe(0);
+    expect(state.frostFreezeSeq).toBeGreaterThan(freezeSeqBefore);
+  });
+
+  it('slows movement and attack speed by 8% per Chilled stack', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 340, 1);
+    applyChill(state, enemy, 2);
+    expect(chillSpeedMultiplier(enemy)).toBeCloseTo(1 - 2 * YUKI_FROSTBITE.slowPerStack, 5);
+    applyChill(state, enemy, 2);
+    expect(chillSpeedMultiplier(enemy)).toBeCloseTo(1 - 4 * YUKI_FROSTBITE.slowPerStack, 5);
+  });
+
+  it('expires Chilled stacks after their duration', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 1400, 1);
+    applyChill(state, enemy, 3);
+    expect(chillStacksOf(enemy)).toBe(3);
+    step(state, YUKI_FROSTBITE.chillDuration + 0.2);
+    expect(chillStacksOf(enemy)).toBe(0);
+  });
+
+  it('shatters: striking a frozen demon bursts nearby demons', () => {
+    const state = setup('yuki');
+    const frozen = addEnemy(state, 500, 340, 1);
+    const bystander = addEnemy(state, 500, 390, 1);
+    frozen.freeze = 2;
+    const shatterSeqBefore = state.frostShatterSeq ?? 0;
+    damageEnemy(state, frozen, 10, 1, false, 0);
+    expect(bystander.hp).toBeLessThan(500);
+    expect(state.frostShatterSeq).toBeGreaterThan(shatterSeqBefore);
+  });
+
+  it('grants Yuki extra critical damage against frozen demons', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 340, 1);
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.05); // always below the crit chance
+    try {
+      const before = enemy.hp;
+      damageEnemy(state, enemy, 10, 1, false, 0);
+      const unfrozenHit = before - enemy.hp;
+      enemy.freeze = 2;
+      const beforeFrozen = enemy.hp;
+      damageEnemy(state, enemy, 10, 1, false, 0);
+      const frozenHit = beforeFrozen - enemy.hp;
+      expect(unfrozenHit).toBeGreaterThan(10);
+      expect(frozenHit).toBeGreaterThan(unfrozenHit);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('Blizzard Tempest raises a Hexagonal Ice Barrier that absorbs hits', () => {
+    const state = setup('yuki');
+    addEnemy(state, 500, 1400, 1);
+    expect(startSkill(state, 'blizzardTempest')).toBe(true);
+    step(state, 0.4);
+    expect(state.player.frostBarrier ?? 0).toBeGreaterThan(0);
+    expect(state.player.frostWardTimer ?? 0).toBeGreaterThan(0);
+    const hpBefore = state.player.hp;
+    state.player.frostBarrier = 50;
+    hurtPlayer(state, 20);
+    // Ward trims the hit 20% (20 -> 16); the barrier soaks the rest before HP.
+    expect(state.player.frostBarrier).toBe(34);
+    expect(state.player.hp).toBe(hpBefore);
+  });
+
+  it('basic hits apply Chilled, and hit 3 fires the small ice projectile', () => {
+    const state = setup('yuki');
+    const enemy = addEnemy(state, 500, 340, 1);
+    basicHit(state, 1, 'light');
+    expect(chillStacksOf(enemy)).toBe(1);
+    const effectsBefore = state.effects.length;
+    basicHit(state, 3, 'light');
+    expect(chillStacksOf(enemy)).toBe(2);
+    expect(state.effects.some((effect) => effect.kind === 'frostCrescent')).toBe(true);
+    expect(state.effects.length).toBeGreaterThan(effectsBefore);
   });
 });
 
@@ -1176,13 +1277,19 @@ describe('Boss 2: Asura, Six-Armed Warlord', () => {
     state.player.x = 520;
     startAsuraBossAttack(state, boss, 'titansShatter');
     step(state, 0.7);
-    const frontHp = boss.hp;
-    damageEnemy(state, boss, 100);
-    expect(frontHp - boss.hp).toBeLessThan(50);
-    state.player.x = boss.x + 180;
-    const backHp = boss.hp;
-    damageEnemy(state, boss, 100);
-    expect(backHp - boss.hp).toBeCloseTo(100);
+    // Yuki's Frostbite crit (18%) would otherwise flake the guarded-hit math.
+    const noCrit = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try {
+      const frontHp = boss.hp;
+      damageEnemy(state, boss, 100);
+      expect(frontHp - boss.hp).toBeLessThan(50);
+      state.player.x = boss.x + 180;
+      const backHp = boss.hp;
+      damageEnemy(state, boss, 100);
+      expect(backHp - boss.hp).toBeCloseTo(100);
+    } finally {
+      noCrit.mockRestore();
+    }
   });
 
   it('unleashes the Thousand-Arm Cataclysm once below 25% HP', () => {
