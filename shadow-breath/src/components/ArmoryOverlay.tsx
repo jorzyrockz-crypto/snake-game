@@ -101,6 +101,52 @@ function statDeltas(
   return out;
 }
 
+/** Essence counter that tweens between values (ease-out, ~450ms) and flashes
+ *  green on gain / rose on spend, so salvage and upgrade payouts are felt in
+ *  the header instead of silently changing a number. Snaps instantly under
+ *  prefers-reduced-motion. */
+function AnimatedEssence({ value }: { value: number }) {
+  const [displayed, setDisplayed] = useState(value);
+  const [flash, setFlash] = useState<'up' | 'down' | null>(null);
+  const displayedRef = useRef(value);
+
+  useEffect(() => {
+    const from = displayedRef.current;
+    const to = value;
+    if (from === to) return;
+    setFlash(to > from ? 'up' : 'down');
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      displayedRef.current = to;
+      setDisplayed(to);
+      return undefined;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 450);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = Math.round(from + (to - from) * eased);
+      displayedRef.current = cur;
+      setDisplayed(cur);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  useEffect(() => {
+    if (!flash) return undefined;
+    const id = window.setTimeout(() => setFlash(null), 550);
+    return () => window.clearTimeout(id);
+  }, [flash]);
+
+  return (
+    <span className={`arm-essence${flash === 'up' ? ' is-up' : flash === 'down' ? ' is-down' : ''}`}>
+      {displayed.toLocaleString()} Essence
+    </span>
+  );
+}
+
 export function ArmoryOverlay({
   heroId,
   equipSave,
@@ -214,11 +260,24 @@ export function ArmoryOverlay({
     )
     : null;
 
-  const hasSpareCommons = equipSave.inventory.some((item) => {
+  let hasSpareCommons = false;
+  let spareCommonsTotal = 0;
+  equipSave.inventory.forEach((item) => {
     const tpl = getEquipTemplate(item.templateId);
-    if (!tpl || tpl.rarity !== 'common') return false;
-    return !ownerByUid.has(item.uid);
+    if (!tpl || tpl.rarity !== 'common' || ownerByUid.has(item.uid)) return;
+    hasSpareCommons = true;
+    spareCommonsTotal += equipSalvageValue(tpl.rarity, item.level);
   });
+
+  // Transient "+N / -N" floater beside the essence counter (salvage / upgrade).
+  const [floater, setFloater] = useState<{ id: number; text: string; kind: 'gain' | 'cost' } | null>(null);
+  useEffect(() => {
+    if (!floater) return undefined;
+    const id = window.setTimeout(() => setFloater(null), 1000);
+    return () => window.clearTimeout(id);
+  }, [floater]);
+  const showFloater = (text: string, kind: 'gain' | 'cost') =>
+    setFloater({ id: Date.now(), text, kind });
 
   return (
     <div className="arm-backdrop" role="dialog" aria-modal="true" aria-label="Armory" onClick={onClose}>
@@ -236,11 +295,18 @@ export function ArmoryOverlay({
             <p className="arm-sub">
               <span className="arm-hero-name">{hero.name}</span>
               <span className="arm-sub-sep" aria-hidden="true"> · </span>
-              {formatStatLine(totals)}
+              <span key={formatStatLine(totals)} className="arm-sub-stats">{formatStatLine(totals)}</span>
             </p>
           </div>
           <div className="arm-header-right">
-            <span className="arm-essence">{essence.toLocaleString()} Essence</span>
+            <span className="arm-essence-wrap">
+              <AnimatedEssence value={essence} />
+              {floater && (
+                <span key={floater.id} className={`arm-essence-floater is-${floater.kind}`} aria-hidden="true">
+                  {floater.text}
+                </span>
+              )}
+            </span>
             <button type="button" className="arm-close" data-sfx="toggle" aria-label="Close Armory" onClick={onClose}>
               ✕
             </button>
@@ -268,7 +334,7 @@ export function ArmoryOverlay({
               >
                 <span className="arm-slot-kind">{SLOT_LABELS[slot]}</span>
                 {tpl && item ? (
-                  <div className="arm-slot-item">
+                  <div key={item.uid} className="arm-slot-item">
                     <img src={assetUrl(tpl.icon)} alt="" aria-hidden="true" className="arm-slot-icon" />
                     <div className="arm-slot-copy">
                       <strong className="arm-slot-name" style={{ color: rMeta?.color }}>{tpl.name}</strong>
@@ -318,7 +384,8 @@ export function ArmoryOverlay({
                   className="arm-salvage-all"
                   data-sfx="custom"
                   onClick={() => {
-                    audio.click('soft');
+                    audio.click('danger');
+                    showFloater(`+${spareCommonsTotal}`, 'gain');
                     onSalvageCommons(heroId);
                   }}
                 >
@@ -385,7 +452,9 @@ export function ArmoryOverlay({
                       {selectedTpl.name}
                     </h3>
                     <span className="arm-detail-lv">
-                      {EQUIP_RARITY_META[selectedTpl.rarity].label} · Lv. {selected.level} / {EQUIP_MAX_LEVEL}
+                      {EQUIP_RARITY_META[selectedTpl.rarity].label} · Lv. {' '}
+                      <span key={selected.level} className="arm-lv-pop">{selected.level}</span>
+                      {' '}/ {EQUIP_MAX_LEVEL}
                     </span>
                   </div>
                 </div>
@@ -461,8 +530,12 @@ export function ArmoryOverlay({
                   <button
                     type="button"
                     className="arm-btn-primary"
-                    data-sfx="toggle"
-                    onClick={() => onEquip(heroId, selectedTpl.slot, selectedEquipped ? null : selected.uid)}
+                    data-sfx="custom"
+                    onClick={() => {
+                      // Equip lands the latch snap; unequip releases softer.
+                      audio.click(selectedEquipped ? 'soft' : 'toggle');
+                      onEquip(heroId, selectedTpl.slot, selectedEquipped ? null : selected.uid);
+                    }}
                   >
                     {selectedEquipped ? 'Unequip' : `Equip to ${hero.name}`}
                   </button>
@@ -472,8 +545,9 @@ export function ArmoryOverlay({
                     data-sfx="custom"
                     disabled={!canUpgrade}
                     onClick={() => {
-                      if (!canUpgrade) return;
+                      if (!canUpgrade || upgradeCost === null) return;
                       audio.playLevelUp();
+                      showFloater(`-${upgradeCost}`, 'cost');
                       onUpgrade(selected.uid);
                     }}
                   >
@@ -483,8 +557,12 @@ export function ArmoryOverlay({
                     <button
                       type="button"
                       className="arm-btn-salvage"
-                      data-sfx="toggle"
-                      onClick={() => onSalvage(selected.uid)}
+                      data-sfx="custom"
+                      onClick={() => {
+                        audio.click('danger');
+                        showFloater(`+${salvageVal}`, 'gain');
+                        onSalvage(selected.uid);
+                      }}
                     >
                       Salvage (+{salvageVal})
                     </button>

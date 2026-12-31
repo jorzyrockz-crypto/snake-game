@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#884f83f",
+    "version": "#d0817c7",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Show hero bust and name in Armory header",
+    "title": "Redesign Armory header hierarchy; hero name…",
     "highlights": [
+      "Redesign Armory header hierarchy; hero name in semibold white",
       "Show hero bust and name in Armory header",
       "Right-align wrapped Salvage commons button in Armory filter row",
       "Make Armory affinity highlights per-hero",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Polish mobile UI safe areas, disable heavy mobile blurs, throttle VS previews, compact DESIGN.md",
       "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
       "Add docs/STAGES.md as the single stage reference",
-      "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
-      "Reflect all Dec 31 changes in the updates panel"
+      "Story finale: Kurokage campaign pool 3200 -> 2200 HP"
     ]
   },
   {

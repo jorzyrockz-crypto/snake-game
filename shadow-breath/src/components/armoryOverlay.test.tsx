@@ -93,6 +93,13 @@ describe('ArmoryOverlay redesign affordances', () => {
     expect(html).toContain('+6% HP');
   });
 
+  it('renders the animated counters (essence, totals flash, level pop)', () => {
+    const html = render(save, 'ren');
+    expect(html).toContain('10,000 Essence');
+    expect(html).toContain('arm-sub-stats');
+    expect(html).toContain('arm-lv-pop');
+  });
+
   it('notes an empty slot instead of a compare block', () => {
     const html = render({
       inventory: [{ uid: 'eq-1', templateId: 'travel-haori', level: 1 }],
