@@ -1,7 +1,7 @@
 {
-  "version": "b263e588977b",
+  "version": "d9b3aa04dc58",
   "totalFiles": 635,
-  "totalBytes": 229831530,
+  "totalBytes": 230778736,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -618,8 +618,8 @@
     "./resources/yuki-blizzard-tempest-atlas-v3.webp": "fe55ab30c3d9",
     "./resources/yuki-frost-crescent-atlas-v3-mobile.webp": "1fd558d1658d",
     "./resources/yuki-frost-crescent-atlas-v3.webp": "e065127cf6b8",
-    "./resources/yuki-frostblade-spritesheet-v2-mobile.webp": "1590b50379ca",
-    "./resources/yuki-frostblade-spritesheet-v2.webp": "6de3122b1737",
+    "./resources/yuki-frostblade-spritesheet-v3-mobile.webp": "8ed72c64fa4c",
+    "./resources/yuki-frostblade-spritesheet-v3.webp": "103b558f38cc",
     "./resources/yuki-glacial-nova-atlas-v3-mobile.webp": "3b71b35966ea",
     "./resources/yuki-glacial-nova-atlas-v3.webp": "60155db72de3",
     "./resources/yuki-glacial-spire-atlas-v3-mobile.webp": "f1e23d191a12",

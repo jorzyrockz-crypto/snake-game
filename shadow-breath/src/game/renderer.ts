@@ -1703,6 +1703,15 @@ export function joruxUltPose(seq: NonNullable<GameState['joruxUltSeq']>, t: numb
   return { row: 0, col: 3, ...pos };
 }
 
+/** Yuki's v3 sheet carries dedicated cast rows beyond the shared
+ *  attack/special rows: Glacial Spire stabs play row 4, Blizzard Tempest
+ *  spins row 5. Basics and Frost Crescent use the attack row (2);
+ *  Glacial Nova uses the special row (3). */
+const YUKI_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
+  glacialSpire: 4,
+  blizzardTempest: 5,
+};
+
 function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary, overT = 0): void {
   const player = state.player;
   const character = CHARACTERS[state.char];
@@ -1971,7 +1980,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   if (player.attack) {
     const special = player.attack.kind === 'ultimate'
       || (state.char === 'zeko' && player.attack.kind !== 'light' && player.attack.kind !== 'heavy');
-    row = special ? atlas.rowMap.special : atlas.rowMap.attack;
+    const yukiSkillRow = state.char === 'yuki' ? YUKI_SKILL_POSE_ROWS[player.attack.kind] : undefined;
+    row = yukiSkillRow ?? (special ? atlas.rowMap.special : atlas.rowMap.attack);
     frame = Math.min(3, Math.floor((player.attack.time / player.attack.duration) * atlas.columns));
   } else if (player.moving) {
     row = atlas.rowMap.run;
@@ -8262,7 +8272,10 @@ export function drawCharacterPreview(
         ? celebrateFrame
         : Math.floor(timestamp / (running ? RUN_FRAME_MS : pose === 'battle' ? 200 : 210)) % atlas.columns;
   const row = activeAction
-    ? (activeAction.slot === 'ult' ? atlas.rowMap.special : atlas.rowMap.attack)
+    ? (activeAction.slot === 'ult' ? atlas.rowMap.special
+      : characterId === 'yuki' && activeAction.slot === 'skill2' ? YUKI_SKILL_POSE_ROWS.glacialSpire ?? atlas.rowMap.attack
+      : characterId === 'yuki' && activeAction.slot === 'skill3' ? YUKI_SKILL_POSE_ROWS.blizzardTempest ?? atlas.rowMap.attack
+      : atlas.rowMap.attack)
     : battleBeat?.attacking
       ? atlas.rowMap.attack
       : running

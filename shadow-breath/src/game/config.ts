@@ -345,12 +345,15 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   yuki: {
     asset: 'yuki',
-    file: 'yuki-frostblade-spritesheet-v2.webp',
+    file: 'yuki-frostblade-spritesheet-v3.webp',
     width: 2048,
-    height: 2048,
+    height: 3072,
     columns: 4,
-    rows: 4,
+    rows: 6,
     cellSize: 512,
+    // Rows 0-1 (idle/run) carried over from v2; row 2 basics + Frost
+    // Crescent casts, row 3 Glacial Nova ult, row 4 Glacial Spire casts,
+    // row 5 Blizzard Tempest casts (skill rows picked in renderer).
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
   ren: {
