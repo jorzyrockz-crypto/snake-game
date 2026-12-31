@@ -414,6 +414,13 @@
   animation: wmap-drawer-in-left 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@media (pointer: coarse), (max-width: 820px) {
+  .wmap-left-drawer {
+    backdrop-filter: none;
+    background: rgba(7, 11, 20, 0.96);
+  }
+}
+
 .wmap-left-drawer.is-right {
   left: auto;
   right: clamp(12px, 1.8vw, 24px);

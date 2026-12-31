@@ -74,6 +74,14 @@
   filter: blur(22px) saturate(0.45) brightness(0.26) hue-rotate(-14deg);
 }
 
+@media (pointer: coarse), (max-width: 820px) {
+  .dunlock-backdrop-art,
+  .dunlock-overlay.is-abyss .dunlock-backdrop-art,
+  .dunlock-overlay.is-hell .dunlock-backdrop-art {
+    filter: brightness(0.24) saturate(0.5);
+  }
+}
+
 .dunlock-veil {
   position: fixed;
   inset: 0;

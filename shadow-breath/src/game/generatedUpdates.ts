@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#fcd6a93",
+    "version": "#410eb51",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Include audio in the title patcher check",
+    "title": "Fix mobile screen flicker from canvas,…",
     "highlights": [
+      "Fix mobile screen flicker from canvas, viewport and atlas churn",
       "Include audio in the title patcher check",
       "Show hero level on the dossier figure",
       "Add Yuki's missing dossier update entry (Reworked)",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Adjust Yuki to the Frostblade spec: Frostbite & Shatter kit",
       "Integrate Yuki Glacial Nova ult sheet as dedicated 16-frame atlas",
       "Integrate Yuki combined projectile sheet v4, retire v3 effect atlases",
-      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)",
-      "Seed touch layout per device: Large on desktop, Compact on mobile"
+      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)"
     ]
   },
   {
@@ -88,8 +88,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
       "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
       "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
-      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him",
-      "Kurokage: decode the Awakened Form with the fight, and never draw him bodiless"
+      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him"
     ]
   }
 ];

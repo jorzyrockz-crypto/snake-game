@@ -10,6 +10,13 @@
   backdrop-filter: blur(12px);
 }
 
+@media (pointer: coarse), (max-width: 820px) {
+  .arm-backdrop {
+    backdrop-filter: none;
+    background: rgba(4, 6, 12, 0.94);
+  }
+}
+
 .arm-panel {
   width: min(920px, 100%);
   max-height: min(680px, 92vh);
