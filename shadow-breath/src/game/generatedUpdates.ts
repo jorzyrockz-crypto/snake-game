@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6476816",
+    "version": "#dac7ed8",
     "date": "Dec 31, 2026",
     "tag": "COMBAT",
-    "title": "Phase 3: ambient quirk motes, proper…",
+    "title": "Swap in authored sprite sheets for Frost…",
     "highlights": [
+      "Swap in authored sprite sheets for Frost Wisp and Ember Pup",
       "Phase 3: ambient quirk motes, proper Crane/Owl syncs, Owl spirit element",
       "Remove scratch pet pose generations",
       "Phase 2: six companions become real combat pets",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Move Armory and Pets to floating hero actions",
       "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
-      "Hide wave pill in arena duels; extend PvP versus loading screen",
-      "Make Armory stat floaters legible: below totals, bolder, outlined"
+      "Hide wave pill in arena duels; extend PvP versus loading screen"
     ]
   },
   {
@@ -67,8 +67,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "cache Stage 5 Kitsune hazard gradients and gate shadowBlur on richEffectsEnabled",
       "Close Boss Rush on the sovereign: seven fights, VII on the throne",
       "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "boss death sprite dissolve strips use image dimensions on mobile",
-      "scale PORTRAIT_BUST_CROPS coords on mobile for roster images"
+      "boss death sprite dissolve strips use image dimensions on mobile"
     ]
   }
 ];

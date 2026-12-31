@@ -4,8 +4,6 @@ import { assetUrl, type AssetLibrary } from '../game/assets';
 import { resolveActivePetId, type PetId } from '../game/pets';
 import type { MenuNotifications } from '../game/notifications';
 import { NotificationBadge } from './NotificationBadge';
-import { computeEquipBonuses } from '../game/equipment';
-import { computeSkillTreeBonuses } from '../game/skillTree';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
@@ -25,6 +23,8 @@ import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { earnedStatPointsFor, heroAllocationFor, statBonusPct, totalAllocatedPoints } from '../game/statUpgrades';
+import { computeEquipBonuses } from '../game/equipment';
+import { computeSkillTreeBonuses } from '../game/skillTree';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
 interface MainMenuProps {
