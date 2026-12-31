@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d40e984",
+    "version": "#405dfa2",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Redesign Armory with compare deltas,…",
+    "title": "Make Armory affinity highlights per-hero",
     "highlights": [
+      "Make Armory affinity highlights per-hero",
       "Redesign Armory with compare deltas, sorting, owner and source labels",
       "Add Phantom Fang and Foxfire Core icons",
       "Add per-chapter gear sets and wire all equipment passives",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
       "Reflect all Dec 31 changes in the updates panel",
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
-      "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
-      "Refresh Yuki's skill icons to match her updated kit"
+      "Cache-bust Yuki's redrawn skill icons (yukiicon2)"
     ]
   },
   {
@@ -82,8 +82,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Regenerate the in-game changelog for the…",
     "highlights": [
       "Regenerate the in-game changelog for the VFX fallback pass",
-      "Kurokage's procedural VFX only paint when the supplied sheet is missing",
-      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist"
+      "Kurokage's procedural VFX only paint when the supplied sheet is missing"
     ]
   }
 ];

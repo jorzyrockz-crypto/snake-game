@@ -185,6 +185,7 @@
 }
 
 .arm-salvage-all {
+  margin-left: auto;
   border: 1px solid rgba(253, 164, 175, 0.45);
   border-radius: 6px;
   background: rgba(253, 164, 175, 0.12);
