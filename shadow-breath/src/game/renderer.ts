@@ -6090,14 +6090,17 @@ function drawEffects(
     const popup = state.texts[i];
     const maxLife = popup.maxLife ?? 0.72;
     const progress = clamp(1 - popup.life / maxLife, 0, 1);
-    const alpha = progress < 0.72 ? 1 : clamp((1 - progress) / 0.28, 0, 1);
+    const fadeT = progress < 0.72 ? 0 : clamp((progress - 0.72) / 0.28, 0, 1);
+    const alpha = 1 - fadeT * fadeT;
     const tier = popup.tier ?? 'normal';
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
     if (tier === 'ultimate') {
-      const pop = progress < 0.18 ? 1.18 - (progress / 0.18) * 0.18 : 1;
+      const popT = clamp(progress / 0.2, 0, 1);
+      const popEase = 1 - Math.pow(1 - popT, 5);
+      const pop = progress < 0.2 ? 1.2 - popEase * 0.2 : 1;
       ctx.font = '800 18px Georgia, serif';
       const textW = ctx.measureText(popup.text).width;
       const halfW = textW * 0.55 + 14;
@@ -6136,7 +6139,9 @@ function drawEffects(
       ctx.fillStyle = rule;
       ctx.fillRect(-lineW / 2, 11, lineW, 1.5);
     } else if (tier === 'crit') {
-      const pop = progress < 0.2 ? 1.25 - (progress / 0.2) * 0.25 : 1;
+      const popT = clamp(progress / 0.22, 0, 1);
+      const popEase = 1 - Math.pow(1 - popT, 5);
+      const pop = progress < 0.22 ? 1.28 - popEase * 0.28 : 1;
       const jitterX = progress < 0.24 ? Math.sin(progress * 52) * (popup.jitter ?? 2.8) * (1 - progress / 0.24) : 0;
       ctx.font = '900 19px system-ui, sans-serif';
       const label = popup.text.toUpperCase().includes('CRIT') ? popup.text.replace(/\s*CRIT!?$/i, '') : popup.text;
@@ -6445,7 +6450,8 @@ function drawBossIntroScene(ctx: CanvasRenderingContext2D, state: GameState, ass
     const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
     if (image) {
       const ap = clamp((t - BOSS_INTRO_ARRIVE_AT) / 0.34, 0, 1);
-      const easeOut = 1 - Math.pow(1 - ap, 3);
+      // Strong ease-out matching emil-design-eng cubic-bezier(0.23, 1, 0.32, 1)
+      const easeOut = 1 - Math.pow(1 - ap, 5);
       let offsetY = 0;
       let alpha = 1;
       let scaleX = 1;

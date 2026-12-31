@@ -81,6 +81,7 @@
 }
 
 .pause-gfd-resume {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   padding: 13px 34px;
   border: 0;
   border-radius: 6px;
@@ -90,16 +91,18 @@
   font-weight: 700;
   letter-spacing: 0.01em;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease;
 }
 
-.pause-gfd-resume:hover {
-  transform: translateY(-1px);
-  background: #fae1a4;
+@media (hover: hover) and (pointer: fine) {
+  .pause-gfd-resume:hover {
+    transform: translateY(-1px);
+    background: #fae1a4;
+  }
 }
 
 .pause-gfd-resume:active {
-  transform: translateY(0);
+  transform: scale(0.97);
 }
 
 .pause-gfd-links {
@@ -135,20 +138,22 @@
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.pause-gfd-link:hover {
-  color: #f4f1ea;
-}
+@media (hover: hover) and (pointer: fine) {
+  .pause-gfd-link:hover {
+    color: #f4f1ea;
+  }
 
-.pause-gfd-link:hover::after {
-  transform: scaleX(1);
+  .pause-gfd-link:hover::after {
+    transform: scaleX(1);
+  }
+
+  .pause-gfd-link.is-quiet:hover {
+    color: #fb7185;
+  }
 }
 
 .pause-gfd-link.is-quiet {
   color: rgba(244, 241, 234, 0.62);
-}
-
-.pause-gfd-link.is-quiet:hover {
-  color: #fb7185;
 }
 
 .pause-gfd-link.is-quiet::after {

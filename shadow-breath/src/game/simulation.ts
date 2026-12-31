@@ -556,10 +556,18 @@ export function startDash(state: GameState, input: InputState): boolean {
     spawnDecoy(state, player.x, player.lane, player.facing,
       VEXA_DECOYS.dash.duration, VEXA_DECOYS.dash.damage, VEXA_DECOYS.dash.radius, VEXA_DECOYS.dash.slowDuration);
   }
+  const dashCdMult = (1 - (state.skillTreeBonuses?.dashCdPct ?? 0)) * (state.equipSpecials?.includes('windstep') ? 0.85 : 1);
   player.dash = 0.18;
-  player.dashCd = Math.max(0.55, 1.1 * (1 - (state.skillTreeBonuses?.dashCdPct ?? 0)));
+  player.dashCd = Math.max(0.5, 1.1 * dashCdMult);
   player.inv = 0.28;
   player.dashBoost = DASH_BOOST_DURATION;
+  if (state.equipSpecials?.includes('aegis-gale') && (state.aegisGaleCd ?? 0) <= 0) {
+    state.aegisGaleCd = 8;
+    const shieldAmt = Math.max(1, Math.round(player.maxHp * 0.06));
+    player.aegisShield = Math.max(player.aegisShield, shieldAmt);
+    player.aegisTimer = Math.max(player.aegisTimer, 4);
+    floatText(state, player.x, groundY(player.lane) - 135, `Aegis +${shieldAmt}`, '#7dd3fc');
+  }
   return true;
 }
 
@@ -724,7 +732,8 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
     return false;
   }
   const definition = SKILL_DEFINITIONS[skill];
-  setSkillCooldown(state, skill, definition.cooldown * (1 - Math.min(0.4, state.skillTreeBonuses?.skillCdPct ?? 0)));
+  const clarityMult = state.equipSpecials?.includes('clarity') ? 0.92 : 1;
+  setSkillCooldown(state, skill, definition.cooldown * (1 - Math.min(0.4, state.skillTreeBonuses?.skillCdPct ?? 0)) * clarityMult);
   state.stats.skillsCast += 1;
   player.attack = {
     time: 0,
@@ -1370,6 +1379,15 @@ export function damageEnemy(
     }
     if (specials.includes('sovereign-tithe') && enemy.kind === 'boss') {
       finalAmount *= 1.1;
+    }
+    if (specials.includes('crimson-crescendo') && state.player.attack?.kind === 'ultimate') {
+      finalAmount *= 1.16;
+    }
+    if (crit && specials.includes('siphon-bell') && (state.siphonBellCd ?? 0) <= 0) {
+      state.siphonBellCd = 2;
+      const healAmt = Math.max(1, Math.round(state.player.maxHp * 0.02));
+      state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
+      floatText(state, state.player.x, groundY(state.player.lane) - 132, `+${healAmt}`, '#86efac');
     }
   }
   // Pebble's Earth Mark: the bonded hero's next landed hit bites deeper, then it is spent.
@@ -4372,8 +4390,11 @@ function applyBossKnockback(state: GameState, resist: number): void {
 }
 
 export function damagePlayerFromBoss(state: GameState, amount: number, launch = false, ignoreJump = false): void {
+  const mitigated = state.equipSpecials?.includes('iron-resolve')
+    ? Math.max(1, Math.round(amount * 0.9))
+    : amount;
   const previousHp = state.player.hp;
-  hurtPlayer(state, amount, ignoreJump);
+  hurtPlayer(state, mitigated, ignoreJump);
   if (!state.over && state.player.hp < previousHp) {
     const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
     applyBossKnockback(state, resist);
@@ -8224,6 +8245,8 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   player.critBonusTimer = Math.max(0, player.critBonusTimer - dt);
   player.hexSpeedTimer = Math.max(0, player.hexSpeedTimer - dt);
   player.webSnareTimer = Math.max(0, (player.webSnareTimer ?? 0) - dt);
+  if ((state.siphonBellCd ?? 0) > 0) state.siphonBellCd = Math.max(0, (state.siphonBellCd ?? 0) - dt);
+  if ((state.aegisGaleCd ?? 0) > 0) state.aegisGaleCd = Math.max(0, (state.aegisGaleCd ?? 0) - dt);
   if (state.mode === 'arena' && !state.dojoDuelResult && !dojoCountInActive(state)) {
     if ((state.arenaComboTimer ?? 0) > 0) {
       state.arenaComboTimer = Math.max(0, (state.arenaComboTimer ?? 0) - dt);

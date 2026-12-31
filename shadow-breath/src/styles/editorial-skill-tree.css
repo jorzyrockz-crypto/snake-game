@@ -291,6 +291,7 @@
 }
 
 .stree-cta {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   margin-top: 6px;
   width: 100%;
   min-height: 44px;
@@ -302,7 +303,17 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease;
+}
+
+.stree-cta:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stree-cta:not(:disabled):hover {
+    background: #fae1a4;
+  }
 }
 
 .stree-cta:disabled {

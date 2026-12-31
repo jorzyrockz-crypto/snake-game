@@ -282,6 +282,7 @@
 }
 
 .arena-challenge-btn {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   margin-top: auto;
   padding: 9px 12px;
   border-radius: 7px;
@@ -291,6 +292,14 @@
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease;
+}
+
+.arena-challenge-btn:active,
+.arena-claim-btn:active,
+.arena-copy-btn:active,
+.arena-launch-code-btn:active {
+  transform: scale(0.97);
 }
 
 .arena-code-panel {

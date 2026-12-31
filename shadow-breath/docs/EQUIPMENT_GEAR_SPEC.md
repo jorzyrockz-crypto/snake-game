@@ -63,21 +63,19 @@ Keep new items within these bands so the slow-grind combat curve stays healthy:
 
 Every `rare`, `epic`, and `sovereign` item should carry a unique `special: { id, name, description }`.
 
-### Already Wired in Combat / Economy
+### Already Wired in Combat / Economy (All 12 Live)
 - `frostbite` (`simulation.ts`): `+12%` damage vs. slowed or stunned enemies
 - `executioner` (`simulation.ts`): `+20%` damage below `35%` HP
 - `sovereign-tithe` (`simulation.ts`, `App.tsx`): `+10%` boss damage & `+22%` Demon Essence
 - `bounty-hunter` (`App.tsx`): `+12%` Demon Essence earned on clear
 - `star-tuned` (`simulation.ts`): start stage with `25` Energy
 - `second-dawn` (`simulation.ts`): survive a lethal blow once per run at `20%` Max HP (`1.2s` invulnerability)
-
-### Defined in Catalog (Pending Combat Hooks)
-- `crimson-crescendo`: `+16%` Ultimate damage
-- `windstep`: dash cooldown reduced by `15%`
-- `iron-resolve`: take `10%` less damage from bosses
-- `clarity`: skill cooldowns recover `8%` faster
-- `siphon-bell`: critical hits restore `2%` Max HP (`2s` internal CD)
-- `aegis-gale`: dashing grants `6%` Max HP shield (`8s` internal CD)
+- `crimson-crescendo` (`simulation.ts`): `+16%` Ultimate damage
+- `windstep` (`simulation.ts`): dash cooldown reduced by `15%`
+- `iron-resolve` (`simulation.ts`): take `10%` less damage from bosses
+- `clarity` (`simulation.ts`): skill cooldowns recover `8%` faster
+- `siphon-bell` (`simulation.ts`): critical hits restore `2%` Max HP (`2s` internal CD)
+- `aegis-gale` (`simulation.ts`): dashing grants `6%` Max HP shield (`8s` internal CD)
 
 > When adding a **new** special passive, always:
 > 1. Add its literal ID to `EquipSpecialId` in `src/game/equipment.ts`.
