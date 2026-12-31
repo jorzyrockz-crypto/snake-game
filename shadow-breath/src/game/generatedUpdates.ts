@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#2a52ba1",
+    "version": "#c904eb4",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add number animations and distinct SFX to…",
+    "title": "Float stat-change text over Armory loadout…",
     "highlights": [
+      "Float stat-change text over Armory loadout totals on equip/unequip",
       "Add number animations and distinct SFX to Armory actions",
       "Redesign Armory header hierarchy; hero name in semibold white",
       "Show hero bust and name in Armory header",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Show hero level on the dossier figure",
       "Add Yuki's missing dossier update entry (Reworked)",
       "Polish mobile UI safe areas, disable heavy mobile blurs, throttle VS previews, compact DESIGN.md",
-      "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
-      "Add docs/STAGES.md as the single stage reference"
+      "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art"
     ]
   },
   {

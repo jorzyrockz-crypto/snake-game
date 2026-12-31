@@ -65,7 +65,7 @@
 }
 
 .arm-sub-sep {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .arm-sub {
@@ -154,7 +154,7 @@
 }
 
 .arm-slot-kind {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #94a3b8;
 }
 
@@ -165,7 +165,7 @@
 
 .arm-slot-lv,
 .arm-slot-empty {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
 }
@@ -239,7 +239,7 @@
   color: #fecdd3;
   padding: 3px 10px;
   font-family: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -277,7 +277,7 @@
 }
 
 .arm-item-meta {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
 }
@@ -550,7 +550,7 @@
   position: absolute;
   right: 0;
   top: -2px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -567,11 +567,11 @@
 
 .arm-lv-pop {
   display: inline-block;
-  animation: arm-pop 0.35s ease-out;
+  animation: arm-pop 0.24s ease-out;
 }
 
 .arm-slot-item {
-  animation: arm-pop 0.3s ease-out;
+  animation: arm-pop 0.24s ease-out;
 }
 
 .arm-sub-stats {
