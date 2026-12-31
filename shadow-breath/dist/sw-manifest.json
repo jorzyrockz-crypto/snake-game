@@ -1,7 +1,7 @@
 {
-  "version": "205a4b0f1aef",
-  "totalFiles": 659,
-  "totalBytes": 230823906,
+  "version": "388972c4fd59",
+  "totalFiles": 662,
+  "totalBytes": 230967368,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -454,6 +454,9 @@
     "./resources/ui/medal-shrine-6.webp": "463b13fa84c5",
     "./resources/ui/medal-shrine-7.webp": "dea449b87119",
     "./resources/ui/medal-shrine-8.webp": "e13746349794",
+    "./resources/ui/skill-tree/blade-medallion.webp": "117ac00018f0",
+    "./resources/ui/skill-tree/spirit-medallion.webp": "e8115d898027",
+    "./resources/ui/skill-tree/step-medallion.webp": "dea13d398ff4",
     "./resources/ui/spirit-lantern.webp": "3bd52eb0ad70",
     "./resources/ui/star-dim.webp": "2ea47bef0487",
     "./resources/ui/star-lit.webp": "0fa26dad54f4",

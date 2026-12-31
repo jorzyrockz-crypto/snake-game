@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
+import { assetUrl } from '../game/assets';
 import { CHARACTERS } from '../game/config';
 import {
   SKILL_BRANCHES,
@@ -28,6 +29,13 @@ interface SkillTreeOverlayProps {
   onClose: () => void;
 }
 
+/** Shrine-medallion art per branch (mission-medal style), rendered as node faces. */
+const BRANCH_MEDALS: Record<string, string> = {
+  blade: 'ui/skill-tree/blade-medallion.webp',
+  step: 'ui/skill-tree/step-medallion.webp',
+  spirit: 'ui/skill-tree/spirit-medallion.webp',
+};
+
 interface EdgeGeom {
   id: string;
   x1: number;
@@ -36,6 +44,7 @@ interface EdgeGeom {
   y2: number;
   active: boolean;
   available: boolean;
+  accent: string;
 }
 
 export function SkillTreeOverlay({
@@ -58,7 +67,7 @@ export function SkillTreeOverlay({
   const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? nodes[0], [nodes, selectedId]);
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [edges, setEdges] = useState<EdgeGeom[]>([]);
 
   useEffect(() => {
@@ -84,6 +93,7 @@ export function SkillTreeOverlay({
           y2: r2.top + r2.height / 2 - bRect.top,
           active: rank > 0,
           available: rank === 0 && prereqMet,
+          accent: SKILL_BRANCHES.find((b) => b.id === node.branch)?.accent ?? '#7dd3fc',
         });
       }
       setEdges(next);
@@ -161,6 +171,7 @@ export function SkillTreeOverlay({
                   d={`M ${e.x1} ${e.y1} L ${e.x2} ${e.y2}`}
                   pathLength={100}
                   className={`stree-edge ${e.active ? 'is-active' : e.available ? 'is-available' : 'is-locked'}`}
+                  style={e.available ? { stroke: e.accent } : undefined}
                 />
               ))}
             </svg>
@@ -171,8 +182,19 @@ export function SkillTreeOverlay({
                   .filter((n) => n.branch === branch.id)
                   .sort((a, b) => a.tier - b.tier);
                 return (
-                  <div key={branch.id} className="stree-col">
+                  <div
+                    key={branch.id}
+                    className="stree-col"
+                    style={{ '--branch': branch.accent } as CSSProperties}
+                  >
                     <div className="stree-col-label" style={{ color: branch.accent }}>
+                      <img
+                        className="stree-col-chip"
+                        src={assetUrl(BRANCH_MEDALS[branch.id])}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                      />
                       {branch.label}
                     </div>
                     {branchNodes.map((node) => {
@@ -180,21 +202,14 @@ export function SkillTreeOverlay({
                       const r = nodeRankFor(skillTrees, heroId, node.id);
                       const isSel = selected.id === node.id;
                       const isEq = node.tier === 3 && heroSave.activeKeystone === node.id;
-                      const glyph =
-                        state === 'locked' ? '▪'
-                          : node.tier === 3 ? (isEq ? '◆' : '◇')
-                            : state === 'available' ? '+'
-                              : `${r}/${node.maxRank}`;
                       return (
                         <button
                           key={node.id}
                           type="button"
-                          ref={(el) => {
-                            nodeRefs.current[node.id] = el;
-                          }}
                           className={[
                             'stree-node',
                             `is-${state}`,
+                            `is-t${node.tier}`,
                             node.tier === 3 ? 'is-keystone' : '',
                             isSel ? 'is-selected' : '',
                             isEq ? 'is-equipped' : '',
@@ -206,10 +221,31 @@ export function SkillTreeOverlay({
                             setSelectedId(node.id);
                           }}
                         >
-                          <span className="stree-node-glyph">{glyph}</span>
-                          <span className="stree-node-rank">
-                            {node.tier === 3 ? (isEq ? 'Active' : r > 0 ? 'Owned' : 'Keystone') : `${r}/${node.maxRank}`}
+                          <span
+                            className="stree-medal"
+                            aria-hidden="true"
+                            ref={(el) => {
+                              nodeRefs.current[node.id] = el;
+                            }}
+                          >
+                            <img
+                              src={assetUrl(BRANCH_MEDALS[node.branch])}
+                              alt=""
+                              draggable={false}
+                            />
                           </span>
+                          <span className="stree-node-name">{node.name}</span>
+                          {node.tier === 3 ? (
+                            <span className="stree-node-rank">
+                              {isEq ? 'Active' : r > 0 ? 'Owned' : 'Keystone'}
+                            </span>
+                          ) : (
+                            <span className="stree-pips" aria-hidden="true">
+                              {Array.from({ length: node.maxRank }, (_, i) => (
+                                <span key={i} className={`stree-pip${i < r ? ' is-on' : ''}`} />
+                              ))}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -236,7 +272,20 @@ export function SkillTreeOverlay({
               <div className="stree-insp-row">
                 <span>Cost</span>
                 <strong className={!unlockable && prereqMet ? 'stree-warn' : 'stree-gold'}>
-                  {cost.essence} Essence{cost.medals > 0 ? ` · ${cost.medals} Medal` : ''}
+                  {cost.essence} Essence
+                  {cost.medals > 0 && (
+                    <>
+                      {' · '}
+                      <img
+                        className="stree-inline-medal"
+                        src={assetUrl('ui/medal-shrine-1.webp')}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                      />
+                      {cost.medals} Medal
+                    </>
+                  )}
                 </strong>
               </div>
             )}

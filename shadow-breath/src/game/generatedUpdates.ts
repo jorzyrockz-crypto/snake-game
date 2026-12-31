@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#aeb9dc9",
+    "version": "#d25b420",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Consolidate figure actions into the…",
+    "title": "Add mid-run monster gear drops with banked…",
     "highlights": [
+      "Add mid-run monster gear drops with banked loot",
       "Consolidate figure actions into the right-hand column",
       "Port Skill Tree + unified notifications; float Skills/Stats buttons",
       "Move Armory and Pets to floating hero actions",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Show hero bust and name in Armory header",
       "Right-align wrapped Salvage commons button in Armory filter row",
       "Make Armory affinity highlights per-hero",
-      "Redesign Armory with compare deltas, sorting, owner and source labels",
-      "Add Phantom Fang and Foxfire Core icons"
+      "Redesign Armory with compare deltas, sorting, owner and source labels"
     ]
   },
   {
