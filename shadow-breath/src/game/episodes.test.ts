@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STORY_CHAPTERS } from './config';
 import { emptyChapterStars } from './difficulty';
+import { advanceStage, createGameState } from './simulation';
 import {
   episodeStageId,
   getEpisodeStageDef,
   getEpisodeStages,
   isEpisodeStageUnlocked,
   sanitizeEpisodeStars,
+  scaledEpisodeWavePlan,
 } from './episodes';
 
 describe('Boss Episodes (3-stage arcs)', () => {
@@ -48,5 +50,33 @@ describe('Boss Episodes (3-stage arcs)', () => {
     expect(isEpisodeStageUnlocked(1, 1, 'easy', chapterStars, {})).toBe(true);
     expect(isEpisodeStageUnlocked(1, 2, 'easy', chapterStars, {})).toBe(true);
     expect(isEpisodeStageUnlocked(1, 3, 'easy', chapterStars, {})).toBe(true);
+  });
+
+  it('scales wave counts briskly for part 1 (0.55x) and part 2 (0.75x) while keeping part 3 unchanged', () => {
+    const base = [10, 12, 14];
+    expect(scaledEpisodeWavePlan(base, 1)).toEqual([6, 7, 8]);
+    expect(scaledEpisodeWavePlan(base, 2)).toEqual([8, 9, 11]);
+    expect(scaledEpisodeWavePlan(base, 3)).toEqual([10, 12, 14]);
+  });
+
+  it('advances 1-1 -> 1-2 -> 1-3 within the SAME chapter before advancing to 2-1', () => {
+    const state = createGameState('yuki', 'story', 'easy', true, 1, undefined, 1);
+    expect(state.chapter).toBe(1);
+    expect(state.episodePart).toBe(1);
+
+    state.stageCleared = true;
+    advanceStage(state);
+    expect(state.chapter).toBe(1);
+    expect(state.episodePart).toBe(2);
+
+    state.stageCleared = true;
+    advanceStage(state);
+    expect(state.chapter).toBe(1);
+    expect(state.episodePart).toBe(3);
+
+    state.stageCleared = true;
+    advanceStage(state);
+    expect(state.chapter).toBe(2);
+    expect(state.episodePart).toBe(1);
   });
 });

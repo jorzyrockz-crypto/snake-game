@@ -3037,7 +3037,20 @@ export function stageFor(mode: GameMode, chapter: number, wave: number): number 
  */
 export const STAGE_REWARD_STEP = 0.17;
 
-export function stageRewardScale(mode: GameMode, stage: number): number {
+/** Story EXP multipliers keeping single-stage levels balanced across larger Normal/Hell wave counts. */
+export const STORY_XP_DIFF_SCALE: Readonly<Record<'easy' | 'normal' | 'hell', number>> = {
+  easy: 1.0,
+  normal: 0.8,
+  hell: 0.65,
+};
+
+export function stageRewardScale(
+  mode: GameMode,
+  stage: number,
+  difficulty?: 'easy' | 'normal' | 'hell',
+): number {
+  if (mode === 'abyss') return 0;
+  if (mode === 'story') return STORY_XP_DIFF_SCALE[difficulty ?? 'normal'];
   if (mode !== 'survival') return 1;
   return 1 + Math.max(0, stage - 1) * STAGE_REWARD_STEP;
 }

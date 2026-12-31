@@ -16,6 +16,14 @@ import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlay
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { earnedStatPointsFor, heroAllocationFor, type HeroStatAllocation } from './game/statUpgrades';
 import { episodeStageId, type EpisodePart } from './game/episodes';
+import {
+  claimAllReadyMissions,
+  claimMissionById,
+  evaluateRunForMissions,
+  rerollDailyMissions,
+  unclaimedMissionsCount,
+} from './game/missions';
+import { MissionsOverlay } from './components/MissionsOverlay';
 import { isRecordEligible } from './game/recordEligibility';
 import type { CharacterId, GameMode, RunLogEntry, RunResult, SaveData } from './game/types';
 import type { Keybindings } from './game/keybindings';
@@ -101,6 +109,7 @@ export default function App() {
   // from the shared gear, so options are never buried behind a screen you left.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -437,8 +446,12 @@ export default function App() {
     difficulty: DifficultyId,
     chapter: number,
     stars: number,
+    episodePartOverride?: EpisodePart,
   ): { unlocked: DifficultyId | null; abyssUnlocked: boolean } => {
-    const part = selectedEpisodePart;
+    const part = episodePartOverride ?? selectedEpisodePart;
+    if (episodePartOverride && episodePartOverride !== selectedEpisodePart) {
+      setSelectedEpisodePart(episodePartOverride);
+    }
     const epKey = episodeStageId(chapter, part);
     if (part !== 3) {
       setSave((current) => {
@@ -633,8 +646,19 @@ export default function App() {
         seconds: Math.round(result.stats.clearTime || 0),
         at: Date.now(),
       };
+      const evaluated = evaluateRunForMissions(current, {
+        mode: result.mode,
+        difficulty: current.difficulty,
+        char: current.char,
+        chapter: result.stage,
+        episodePart: selectedEpisodePart,
+        victory: result.victory,
+        stats: result.stats,
+        stageReached: result.stage,
+      });
       const logged: SaveData = {
         ...current,
+        missions: evaluated.nextMissions,
         runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
       };
       if (!eligible) {
@@ -872,6 +896,15 @@ export default function App() {
             onToggleMute={toggleMute}
             onOpenSettings={openSettings}
             onOpenStats={() => setStatsOpen(true)}
+            onOpenMissions={() => setMissionsOpen(true)}
+            unclaimedMissionsCount={unclaimedMissionsCount(save)}
+            onClaimMission={(missionId) => {
+              setSave((current) => {
+                const next = { ...current, missions: claimMissionById(current, missionId) };
+                persistSave(next);
+                return next;
+              });
+            }}
             onBackHome={goHome}
             onSelectChar={selectChar}
             onMarkHeroUpdateSeen={markHeroUpdateSeen}
@@ -961,6 +994,34 @@ export default function App() {
         )}
       </main>
       <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
+      {missionsOpen && (
+        <MissionsOverlay
+          save={save}
+          audio={audio}
+          onClaim={(missionId) => {
+            setSave((current) => {
+              const next = { ...current, missions: claimMissionById(current, missionId) };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onClaimAll={() => {
+            setSave((current) => {
+              const next = { ...current, missions: claimAllReadyMissions(current) };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onRerollDaily={() => {
+            setSave((current) => {
+              const next = { ...current, missions: rerollDailyMissions(current) };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onClose={() => setMissionsOpen(false)}
+        />
+      )}
       {statsOpen && (
         <Suspense fallback={null}>
         <StatsAllocationOverlay

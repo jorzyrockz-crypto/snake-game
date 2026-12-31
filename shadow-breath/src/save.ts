@@ -16,6 +16,7 @@ import {
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
 import { sanitizeHeroAllocations } from './game/statUpgrades';
 import { sanitizeEpisodeStars } from './game/episodes';
+import { sanitizeMissionsState } from './game/missions';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -48,7 +49,7 @@ export const RUN_LOG_LIMIT = 40;
  * up to `SAVE_VERSION` before sanitizing, so old saves are upgraded
  * transparently and never silently lose data.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /**
  * One save migration. `from` is the version the save is coming *from*;
@@ -73,6 +74,9 @@ const MIGRATIONS: readonly SaveMigration[] = [
   // already applied by the marker-key logic in loadSave(); this migration
   // ensures the version stamp is current so the marker keys can be cleaned up.
   (raw) => ({ ...raw }),
+
+  // v2 → v3: Add additive Missions, Daily Hunts, Demon Essence & Shrine Medals state.
+  (raw) => ({ ...raw, missions: sanitizeMissionsState(raw.missions) }),
 ];
 
 /**
@@ -152,7 +156,7 @@ function nonNegativeNumber(value: unknown): number {
 
 function sanitizeRunLog(value: unknown): RunLogEntry[] {
   if (!Array.isArray(value)) return [];
-  const modes: GameMode[] = ['story', 'survival', 'bossRush', 'lanternDefense', 'training'];
+  const modes: GameMode[] = ['story', 'survival', 'bossRush', 'lanternDefense', 'training', 'abyss'];
   return value
     .filter((entry): entry is RunLogEntry => Boolean(entry) && typeof entry === 'object')
     .map((entry) => ({
@@ -262,6 +266,7 @@ export function loadSave(): SaveData {
       difficulty,
       chapterStars,
       episodeStars: sanitizeEpisodeStars(raw.episodeStars),
+      missions: sanitizeMissionsState(raw.missions),
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,

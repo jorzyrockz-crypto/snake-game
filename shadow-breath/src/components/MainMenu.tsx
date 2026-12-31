@@ -31,6 +31,9 @@ interface MainMenuProps {
   onToggleMute: () => void;
   onOpenSettings: (tab?: 'audio' | 'graphics' | 'controls') => void;
   onOpenStats?: () => void;
+  onOpenMissions?: () => void;
+  unclaimedMissionsCount?: number;
+  onClaimMission?: (missionId: string) => void;
   onBackHome: () => void;
   onSelectChar: (id: CharacterId) => void;
   onMarkHeroUpdateSeen: (id: CharacterId) => void;
@@ -295,6 +298,9 @@ export function MainMenu({
   onToggleMute,
   onOpenSettings,
   onOpenStats,
+  onOpenMissions,
+  unclaimedMissionsCount = 0,
+  onClaimMission,
   onBackHome,
   onSelectChar,
   onMarkHeroUpdateSeen,
@@ -880,6 +886,21 @@ export function MainMenu({
 
         <div className="spotlight-top-meta">
           <span className="spotlight-best-badge">✦ {bestLabel}</span>
+          {onOpenMissions && (
+            <button
+              type="button"
+              className="spotlight-util-btn"
+              data-sfx="toggle"
+              aria-label={`Missions (${unclaimedMissionsCount} ready to claim)`}
+              title="Missions & Medals"
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenMissions();
+              }}
+            >
+              Missions{unclaimedMissionsCount > 0 ? ` (${unclaimedMissionsCount})` : ''}
+            </button>
+          )}
           <button
             type="button"
             className="spotlight-util-btn"
@@ -952,6 +973,10 @@ export function MainMenu({
               selectedChapter={selectedChapter}
               assets={assets}
               audio={audio}
+              onOpenMissions={onOpenMissions}
+              unclaimedMissionsCount={unclaimedMissionsCount}
+              missions={save.missions}
+              onClaimMission={onClaimMission}
               onSelectDifficulty={onSelectDifficulty}
               onSelectChapter={onSelectChapter}
               onStartChapter={(ch, part) => onStart(ch, part)}

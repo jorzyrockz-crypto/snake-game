@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
 import { ABYSS_WAVE_COUNT, BACKGROUNDS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
@@ -28,9 +28,12 @@ import {
   getEpisodeStages,
   getEpisodeStars,
   isEpisodeStageUnlocked,
+  scaledEpisodeWavePlan,
   type EpisodePart,
   type EpisodeStarsMap,
 } from '../game/episodes';
+import { getMissionSnapshots, type MissionsState } from '../game/missions';
+import type { SaveData } from '../game/types';
 import { BossPortrait } from './StageSelectorPanel';
 import '../styles/editorial-world-map.css';
 
@@ -48,6 +51,10 @@ export interface WorldMapPanelProps {
   abyssBestTime?: number;
   onBackToHunter: () => void;
   onSwitchToGrid?: () => void;
+  onOpenMissions?: () => void;
+  unclaimedMissionsCount?: number;
+  missions?: MissionsState;
+  onClaimMission?: (missionId: string) => void;
 }
 
 function formatBestTime(seconds: number): string {
@@ -98,10 +105,28 @@ export function WorldMapPanel({
   abyssBestTime = 0,
   onBackToHunter,
   onSwitchToGrid,
+  onOpenMissions,
+  unclaimedMissionsCount = 0,
+  missions,
+  onClaimMission,
 }: WorldMapPanelProps) {
   const [activeNodeId, setActiveNodeId] = useState<string>(() => nodeForChapter(selectedChapter)?.id ?? 'ch-1');
   const [selectedPart, setSelectedPart] = useState<EpisodePart>(1);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
   const activeNode = nodeById(activeNodeId) ?? WORLD_MAP_NODES[0];
+  const drawerSide: 'left' | 'right' = activeNode.x < 50 ? 'right' : 'left';
   const activeStatus = nodeStatusFor(activeNode, chapterStars, difficulty);
   const earnedTotal = totalStarsFor(chapterStars, difficulty);
   const maxStars = STORY_CHAPTERS * 3;
@@ -132,10 +157,23 @@ export function WorldMapPanel({
     const pan = 0.08 + Math.max(0, idx) * 0.12;
     audio?.click('soft', pan);
     setActiveNodeId(node.id);
+    setSelectedPart(1);
+    setDrawerOpen(true);
     if (node.kind === 'chapter' && node.chapter) {
       onSelectChapter(node.chapter);
     }
   };
+
+  const chapterMission = useMemo(() => {
+    const targetId = activeNode.kind === 'chapter' && activeNode.chapter
+      ? `story-${difficulty}-ch-${activeNode.chapter}`
+      : activeNode.kind === 'abyss'
+        ? 'story-clear-abyss'
+        : null;
+    if (!targetId) return null;
+    const syntheticSave = { chapterStars, episodeStars, missions } as SaveData;
+    return getMissionSnapshots(syntheticSave, 'story').find((s) => s.def.id === targetId) ?? null;
+  }, [activeNode.chapter, activeNode.kind, chapterStars, difficulty, episodeStars, missions]);
 
   const backdropSrc = activeNode.kind === 'chapter' && activeNode.chapter
     ? assetUrl(backdropForStage(activeNode.chapter, 'story').file)
@@ -147,7 +185,7 @@ export function WorldMapPanel({
     ? chapterStars[difficulty]?.[activeNode.chapter] ?? 0
     : 0;
   const activeWavePlan = activeNode.kind === 'chapter' && activeNode.chapter
-    ? wavePlanFor('story', activeNode.chapter, difficulty)
+    ? scaledEpisodeWavePlan(wavePlanFor('story', activeNode.chapter, difficulty), selectedPart)
     : null;
   const activeContent = activeNode.kind === 'chapter' && activeNode.chapter
     ? stageContentFor(activeNode.chapter)
@@ -166,7 +204,7 @@ export function WorldMapPanel({
     : activeStatus === 'unlocked' || activeStatus === 'cleared';
 
   return (
-    <section className="wmap-shell" aria-label="Story World Map">
+    <section className={`wmap-shell${drawerOpen ? ' has-drawer' : ''}`} aria-label="Story World Map">
       {/* Top control strip */}
       <div className="wmap-topbar">
         <div className="wmap-topbar-left">
@@ -199,6 +237,17 @@ export function WorldMapPanel({
         </div>
 
         <div className="wmap-topbar-right">
+          {onOpenMissions && (
+            <button
+              type="button"
+              className="wmap-btn"
+              data-sfx="toggle"
+              onClick={onOpenMissions}
+              title="Missions & Medals"
+            >
+              Missions{unclaimedMissionsCount > 0 ? ` (${unclaimedMissionsCount})` : ''}
+            </button>
+          )}
           <span className="wmap-progress-pill" aria-label={`Total stars: ${earnedTotal} of ${maxStars}`}>
             ★ {earnedTotal}/{maxStars}
           </span>
@@ -223,6 +272,9 @@ export function WorldMapPanel({
             role="group"
             aria-label="Realm map nodes"
             style={{ backgroundImage: `url("${assetUrl('world-map.webp')}")` }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDrawerOpen(false);
+            }}
           >
             {/* Atmospheric realm glows & ink grid lines */}
             <div className="wmap-bg-glows" aria-hidden="true">
@@ -334,19 +386,37 @@ export function WorldMapPanel({
           </div>
         </div>
 
-        {/* Preview Drawer / Side Card */}
-        <aside className="wmap-preview" style={{ '--pin-accent': activeNode.accent } as CSSProperties}>
+        {/* Left slide-in Chapter & Mission overlay drawer (opens when a medal badge is clicked) */}
+        {drawerOpen && (
+        <aside className={`wmap-preview wmap-left-drawer is-${drawerSide}`} key={activeNode.id} style={{ '--pin-accent': activeNode.accent } as CSSProperties}>
           <div
             className="wmap-preview-banner"
-            style={backdropSrc ? { backgroundImage: `linear-gradient(180deg, rgba(6,10,18,0.2), rgba(8,12,20,0.96)), url("${backdropSrc}")` } : undefined}
+            style={backdropSrc ? { backgroundImage: `linear-gradient(180deg, rgba(6,10,18,0.22), rgba(8,12,20,0.96)), url("${backdropSrc}")` } : undefined}
           >
-            <span className="wmap-preview-kicker">
-              {activeNode.kind === 'chapter'
-                ? `CHAPTER ${activeNode.roman} · ${DIFFICULTY_CONFIG[difficulty].label.toUpperCase()}`
-                : activeNode.kind === 'abyss'
-                  ? 'CHAPTER VII · ABYSS'
-                  : 'FUTURE EXPANSION'}
-            </span>
+            <div className="wmap-drawer-toprow">
+              <span className="wmap-preview-kicker">
+                {activeNode.kind === 'chapter'
+                  ? `CHAPTER ${activeNode.roman} · ${DIFFICULTY_CONFIG[difficulty].label.toUpperCase()}`
+                  : activeNode.kind === 'abyss'
+                    ? 'CHAPTER VII · ABYSS'
+                    : 'FUTURE EXPANSION'}
+              </span>
+              <button
+                type="button"
+                className="wmap-drawer-close"
+                data-sfx="toggle"
+                aria-label="Close chapter panel"
+                onClick={() => setDrawerOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <img
+              src={assetUrl(`ui/medal-shrine-${Math.min(8, WORLD_MAP_NODES.indexOf(activeNode) + 1)}.webp`)}
+              alt=""
+              aria-hidden="true"
+              className="wmap-drawer-medal"
+            />
             {activeNode.bossId && activeNode.kind !== 'comingSoon' && (
               <div className="wmap-preview-portrait">
                 <BossPortrait bossId={activeNode.bossId} assets={assets} />
@@ -384,8 +454,10 @@ export function WorldMapPanel({
                       );
                     })}
                   </div>
-                  <span>{activeStageDef.hasBoss ? 'Boss Finale' : `${activeWavePlan.length} waves · ${totalPreBossKills(activeWavePlan)} foes`}</span>
-                  <StarRow count={activePartStars} />
+                  <div className="wmap-ep-stats-row">
+                    <span>{activeStageDef.hasBoss ? 'Boss Finale' : `${activeWavePlan.length} waves · ${totalPreBossKills(activeWavePlan)} foes`}</span>
+                    <StarRow count={activePartStars} />
+                  </div>
                 </div>
                 {!activePartUnlocked && (
                   <p className="wmap-lock-note">Clear the previous stage first to unlock {activeStageDef.label}.</p>
@@ -396,7 +468,7 @@ export function WorldMapPanel({
             {activeNode.kind === 'abyss' && (
               <>
                 <p className="wmap-preview-sub">Face all {ABYSS_WAVE_COUNT} Sovereign lords back-to-back in a timed gauntlet.</p>
-                <div className="wmap-preview-meta">
+                <div className="wmap-ep-stats-row">
                   <span>{ABYSS_WAVE_COUNT} boss waves</span>
                   <span>{abyssBestTime > 0 ? `Best ${formatBestTime(abyssBestTime)}` : 'No XP · Mastery'}</span>
                 </div>
@@ -410,6 +482,44 @@ export function WorldMapPanel({
               <p className="wmap-preview-sub">
                 {activeNode.teaserSubtitle ?? 'New realm & chapters will unlock here as the campaign expands.'}
               </p>
+            )}
+
+            {chapterMission && (
+              <div className={`wmap-mission-card${chapterMission.complete && !chapterMission.claimed ? ' is-ready' : ''}`}>
+                <div className="wmap-mission-head">
+                  <span className="wmap-mission-kicker">Chapter Mission</span>
+                  <span className="wmap-mission-reward">
+                    ◆ +{chapterMission.def.reward.essence}
+                    {chapterMission.def.reward.medal ? ' · Medal' : ''}
+                  </span>
+                </div>
+                <div className="wmap-mission-title">{chapterMission.def.title}</div>
+                <div className="wmap-mission-desc">{chapterMission.def.description}</div>
+                <div className="wmap-mission-footer">
+                  <span className="wmap-mission-track">
+                    <span
+                      className="wmap-mission-fill"
+                      style={{ width: `${Math.min(100, Math.round((chapterMission.progress / Math.max(1, chapterMission.def.target)) * 100))}%` }}
+                    />
+                  </span>
+                  <span className="wmap-mission-num">{chapterMission.progress}/{chapterMission.def.target}</span>
+                  {chapterMission.claimed ? (
+                    <span className="wmap-mission-claimed">✓ Claimed</span>
+                  ) : chapterMission.complete && onClaimMission ? (
+                    <button
+                      type="button"
+                      className="wmap-mission-claim"
+                      data-sfx="custom"
+                      onClick={() => {
+                        audio?.playLevelUp();
+                        onClaimMission(chapterMission.def.id);
+                      }}
+                    >
+                      Claim
+                    </button>
+                  ) : null}
+                </div>
+              </div>
             )}
 
             <button
@@ -437,6 +547,7 @@ export function WorldMapPanel({
             </button>
           </div>
         </aside>
+        )}
       </div>
     </section>
   );

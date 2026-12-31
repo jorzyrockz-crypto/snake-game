@@ -466,23 +466,6 @@ function LordFightLog({ records }: { records: BossFightRecord[] }) {
   );
 }
 
-interface RewardPlaceholder {
-  name: string;
-  amount: string;
-  countTo?: number;
-  prefix?: string;
-  color: string;
-  tag?: string;
-}
-
-const REWARD_PLACEHOLDERS: RewardPlaceholder[] = [
-  { name: 'Demon Essence', amount: '+4,200', countTo: 4200, prefix: '+', color: '#8de7ff' },
-  { name: 'Cursed Shards', amount: '+350', countTo: 350, prefix: '+', color: '#c4b5fd' },
-  { name: 'Inferno Core', amount: 'EPIC', color: '#fbbf24', tag: 'Rare' },
-  { name: "Warden's Fragment", amount: '×1', color: '#fb7185' },
-  { name: 'Soul Thread', amount: '+120', countTo: 120, prefix: '+', color: '#7dd3fc' },
-];
-
 function RewardAmount({ amount, countTo, prefix, delay }: { amount: string; countTo?: number; prefix?: string; delay: number }) {
   const { value: animated, done } = useCountUp(countTo ?? 0, delay * 1000, 900);
   return (
@@ -782,14 +765,26 @@ export function ResultsScreen({
               <LordFightLog records={stats.bossLog ?? []} />
             </section>
 
-            {victory && (
+            {victory && (() => {
+              const diffMult = difficulty === 'hell' ? 1.3 : difficulty === 'normal' ? 1.0 : 0.8;
+              const demonsCount = Math.max(0, Math.floor(stats.demonsSlain || 0));
+              const bossesCount = Math.max(0, Math.floor(stats.bossesSlain || 0));
+              const realEssence = Math.round((demonsCount * 8 + bossesCount * 65 + 90) * diffMult);
+              const spoils = [
+                { name: 'Demon Essence', color: '#38bdf8', amount: `+${realEssence.toLocaleString()}`, countTo: realEssence, prefix: '+' },
+                ...(bossesCount > 0
+                  ? [{ name: 'Lord Bounty Bonus', color: '#f6d58a', amount: `+${Math.round(bossesCount * 65 * diffMult)}`, countTo: Math.round(bossesCount * 65 * diffMult), prefix: '+', tag: 'BOSS' }]
+                  : []),
+                { name: 'Missions & Medals', color: '#c084fc', amount: 'Check Board' },
+              ];
+              return (
               <aside className="vres-rewards" aria-label="Spoils and progression">
                 <div className="vres-section-head">
                   <span>Spoils Earned</span>
-                  <em>Coming Soon</em>
+                  <em>{DIFFICULTY_CONFIG[difficulty].label}</em>
                 </div>
                 <ul className="vres-reward-list">
-                  {REWARD_PLACEHOLDERS.map((reward, index) => (
+                  {spoils.map((reward, index) => (
                     <li
                       key={reward.name}
                       className="vres-reward-row"
@@ -802,11 +797,11 @@ export function ResultsScreen({
                     >
                       <span className="vres-reward-dot" aria-hidden="true" />
                       <span className="vres-reward-name">{reward.name}</span>
-                      {reward.tag && <span className="vres-reward-tag">{reward.tag}</span>}
+                      {'tag' in reward && reward.tag && <span className="vres-reward-tag">{reward.tag}</span>}
                       <RewardAmount
                         amount={reward.amount}
-                        countTo={reward.countTo}
-                        prefix={reward.prefix}
+                        countTo={'countTo' in reward ? reward.countTo : undefined}
+                        prefix={'prefix' in reward ? reward.prefix : undefined}
                         delay={0.48 + index * 0.1}
                       />
                     </li>
@@ -828,7 +823,8 @@ export function ResultsScreen({
                   </div>
                 </div>
               </aside>
-            )}
+              );
+            })()}
           </div>
 
           <footer className="vres-actions">

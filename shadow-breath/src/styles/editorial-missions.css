@@ -1,0 +1,388 @@
+/* Dark-gold editorial Missions & Medals overlay */
+
+.miss-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 2vw, 24px);
+  background: rgba(3, 6, 14, 0.78);
+  backdrop-filter: blur(10px);
+}
+
+.miss-panel {
+  width: min(920px, 100%);
+  max-height: min(88vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid rgba(246, 213, 138, 0.34);
+  background: linear-gradient(160deg, rgba(11, 16, 28, 0.98), rgba(6, 9, 17, 0.98));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.miss-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.miss-kicker {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  color: #f6d58a;
+  text-transform: uppercase;
+}
+
+.miss-title {
+  margin: 2px 0 0;
+  font-family: Georgia, serif;
+  font-size: clamp(20px, 2.2vw, 26px);
+  color: #f8fafc;
+}
+
+.miss-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.miss-essence-pill,
+.miss-medal-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.miss-essence-pill {
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+  color: #bae6fd;
+}
+
+.miss-medal-pill {
+  border: 1px solid rgba(246, 213, 138, 0.38);
+  background: rgba(246, 213, 138, 0.1);
+  color: #fde68a;
+}
+
+.miss-claim-all-btn,
+.miss-claim-btn {
+  border: 1px solid rgba(246, 213, 138, 0.72);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(246, 213, 138, 0.28), rgba(217, 119, 6, 0.32));
+  color: #fef3c7;
+  padding: 7px 14px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.miss-claim-all-btn:hover,
+.miss-claim-btn:hover {
+  filter: brightness(1.18);
+  transform: translateY(-1px);
+}
+
+.miss-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.miss-close-btn:hover {
+  border-color: rgba(246, 213, 138, 0.5);
+  color: #fde68a;
+}
+
+.miss-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.miss-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: border-color 0.16s, color 0.16s, background 0.16s;
+}
+
+.miss-tab.is-active {
+  border-color: rgba(246, 213, 138, 0.55);
+  background: rgba(246, 213, 138, 0.16);
+  color: #fde68a;
+}
+
+.miss-tab-dot {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #f59e0b;
+  color: #0b0f19;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.miss-reroll-btn {
+  margin-left: auto;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  padding: 5px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.miss-reroll-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.miss-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.miss-diff-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.miss-diff-pill {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.6);
+  color: #94a3b8;
+  padding: 4px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+}
+
+.miss-diff-pill.is-active {
+  border-color: rgba(246, 213, 138, 0.6);
+  background: rgba(246, 213, 138, 0.18);
+  color: #fde68a;
+}
+
+.miss-medals-shelf {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 213, 138, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.miss-medal-slot {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  padding: 4px;
+  background: rgba(5, 8, 16, 0.6);
+  opacity: 0.38;
+  filter: grayscale(1);
+  transition: opacity 0.2s, filter 0.2s, transform 0.2s;
+}
+
+.miss-medal-slot.is-earned {
+  opacity: 1;
+  filter: none drop-shadow(0 4px 10px rgba(246, 213, 138, 0.35));
+}
+
+.miss-medal-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.miss-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.miss-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.56);
+}
+
+.miss-card.is-ready {
+  border-color: rgba(246, 213, 138, 0.58);
+  background: linear-gradient(90deg, rgba(246, 213, 138, 0.09), rgba(15, 23, 42, 0.72));
+}
+
+.miss-card.is-claimed {
+  opacity: 0.6;
+}
+
+.miss-card-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  object-fit: contain;
+}
+
+.miss-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.miss-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.miss-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.miss-card-reward {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f6d58a;
+  white-space: nowrap;
+}
+
+.miss-card-desc {
+  margin: 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.miss-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.miss-progress-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.miss-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d97706, #fde68a);
+}
+
+.miss-progress-num {
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.miss-card-action {
+  flex: 0 0 auto;
+  min-width: 78px;
+  text-align: right;
+}
+
+.miss-claimed-stamp {
+  font-size: 11px;
+  font-weight: 800;
+  color: #34d399;
+}
+
+.miss-pending-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .miss-diff-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.miss-diff-pill {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.6);
+  color: #94a3b8;
+  padding: 4px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+}
+
+.miss-diff-pill.is-active {
+  border-color: rgba(246, 213, 138, 0.6);
+  background: rgba(246, 213, 138, 0.18);
+  color: #fde68a;
+}
+
+.miss-medals-shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -81,6 +81,14 @@ export function getEpisodeStageDef(episode: number, part: EpisodePart): EpisodeS
   return getEpisodeStages(episode)[part - 1];
 }
 
+/** Scales a chapter's base wave plan for Episode parts 1 (0.55×) and 2 (0.75×); part 3 stays 1.00×. */
+export function scaledEpisodeWavePlan(plan: readonly number[], part?: EpisodePart): number[] {
+  if (!part || part === 3) return [...plan];
+  const scale = part === 1 ? 0.55 : 0.75;
+  const floor = part === 1 ? 5 : 6;
+  return plan.map((count) => Math.max(floor, Math.round(count * scale)));
+}
+
 export function getEpisodeStars(
   episodeStars: EpisodeStarsMap | undefined,
   difficulty: DifficultyId,

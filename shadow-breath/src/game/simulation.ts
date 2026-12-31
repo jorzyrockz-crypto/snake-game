@@ -1,5 +1,5 @@
 import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
-import type { EpisodePart } from './episodes';
+import { scaledEpisodeWavePlan, type EpisodePart } from './episodes';
 import {
   BOSS_DEATH_DURATION,
   BOSS_DEATH_SPRITES,
@@ -420,6 +420,7 @@ export function hudForState(state: GameState): HudSnapshot {
     char: state.char,
     mode: state.mode,
     stage: stageForState(state),
+    episodePart: state.episodePart,
     hp: state.player.hp,
     maxHp: state.player.maxHp,
     level: state.player.level,
@@ -925,7 +926,7 @@ function gainXp(state: GameState, amount: number): void {
   while (player.xp >= player.nextXp) {
     player.xp -= player.nextXp;
     player.level += 1;
-    player.nextXp = Math.floor(player.nextXp * 1.35);
+    player.nextXp = Math.floor(player.nextXp * 1.42);
     player.maxHp += 10;
     player.hp = Math.min(player.maxHp, player.hp + 22);
     // Modest +25 head start: levelling should never enable ult spam.
@@ -1051,7 +1052,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   // Survival pays along the same curve it makes you fight on (see
   // stageRewardScale). Without this, entering at a later arena — or simply
   // surviving to wave 12 — was the same payout for much heavier demons.
-  const rewardScale = stageRewardScale(state.mode, stageForState(state));
+  const rewardScale = stageRewardScale(state.mode, stageForState(state), state.difficulty);
   const scoreGain = Math.round(enemy.score * rewardScale);
   // Abyss grants 0 XP (future rewards reserved for talent points, items, or hero unlocks).
   const xpGain = state.mode === 'abyss' ? 0 : Math.round(enemy.xp * rewardScale);
@@ -8838,12 +8839,25 @@ function checkProgress(state: GameState): void {
 /** Advance from a cleared stage to the next chapter/wave (results-screen Next). */
 export function advanceStage(state: GameState): void {
   if (!state.stageCleared || state.over) return;
-  if (state.mode === 'story') state.chapter += 1;
-  else state.wave += 1;
+  let stayedInChapter = false;
+  if (state.mode === 'story') {
+    if (state.episodePart === 1) {
+      state.episodePart = 2;
+      stayedInChapter = true;
+    } else if (state.episodePart === 2) {
+      state.episodePart = 3;
+      stayedInChapter = true;
+    } else {
+      state.chapter += 1;
+      if (state.episodePart === 3) state.episodePart = 1;
+    }
+  } else {
+    state.wave += 1;
+  }
   const stage = stageForState(state);
-  // Start the new chapter on a completely fresh battlefield with no leftover
+  // Start the new stage on a completely fresh battlefield with no leftover
   // monsters, hazards, effects, decoys, or overflow kills from the prior stage.
-  state.kills = stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
+  state.kills = stayedInChapter || stage <= 1 ? 0 : goalFor(state.mode, stage - 1);
   state.stats = freshRunStats();
   state.stats.levelAtStart = state.player.level;
   state.enemies = [];
@@ -9382,7 +9396,10 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
     return;
   }
   if (state.hardWaveMode && !state.bossSpawned) {
-    const plan = wavePlanFor(state.mode, stage, state.difficulty ?? 'normal');
+    const plan = scaledEpisodeWavePlan(
+      wavePlanFor(state.mode, stage, state.difficulty ?? 'normal'),
+      state.mode === 'story' ? state.episodePart : undefined,
+    );
     const waveIdx = Math.min(plan.length - 1, state.stageWaveIndex ?? 0);
     const waveGoal = plan[waveIdx] ?? 1;
     const spawned = state.stageWaveSpawned ?? 0;
@@ -9413,8 +9430,8 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
           state.paused = true;
           return;
         } else {
-          // Final pre-boss wave hard-cleared -> launch cinematic Boss Intro!
-          spawnEnemy(state, { cinematicIntro: true, forceBoss: true });
+          // Final pre-boss wave hard-cleared -> launch cinematic Boss Intro with this chapter's exact boss!
+          spawnEnemy(state, { cinematicIntro: true, forceBoss: true, forceBossId: bossForStage(stage) });
           state.spawnIn = spawnInterval;
         }
       }

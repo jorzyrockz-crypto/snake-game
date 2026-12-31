@@ -1356,7 +1356,7 @@ describe('run statistics (results screen)', () => {
     damageEnemy(state, demon, 9999);
     expect(state.stats.demonsSlain).toBe(1);
     expect(state.stats.bossesSlain).toBe(0);
-    expect(state.stats.expGained).toBe(demonXp);
+    expect(state.stats.expGained).toBe(Math.round(demonXp * 0.8));
 
     const bossState = setup('yuki');
     const boss = addSamurai(bossState);

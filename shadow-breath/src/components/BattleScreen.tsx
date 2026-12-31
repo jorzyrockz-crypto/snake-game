@@ -79,6 +79,7 @@ interface BattleScreenProps {
     difficulty: DifficultyId,
     chapter: number,
     stars: number,
+    episodePart?: EpisodePart,
   ) => { unlocked: DifficultyId | null; abyssUnlocked: boolean };
   onEnterUnlockedDifficulty?: (difficulty: UnlockableDifficulty) => void;
   onEnterAbyss?: () => void;
@@ -154,7 +155,7 @@ export function BattleScreen({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const recordedChapterRef = useRef<number>(0);
+  const recordedChapterRef = useRef<string>('');
   /** Pending hand-off from the death row to the results overlay. */
   const resultTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** True while the death row is playing and the report has not taken over. */
@@ -510,7 +511,7 @@ export function BattleScreen({
   useEffect(() => {
     prevStageRef.current = initialChapter;
     prefetchedStageRef.current = 0;
-    recordedChapterRef.current = 0;
+    recordedChapterRef.current = '';
     const preloaded = entryArrivesDecoded(mode);
     pendingRef.current = !preloaded;
     setPendingStage(preloaded ? null : initialChapter);
@@ -563,20 +564,22 @@ export function BattleScreen({
     const clearedMid = !result && snapshot.stageCleared && Boolean(runtimeRef.current);
     const clearedFinal = Boolean(result?.victory);
     if (!clearedMid && !clearedFinal) {
-      if (recordedChapterRef.current !== 0 && !snapshot.stageCleared) recordedChapterRef.current = 0;
+      if (recordedChapterRef.current !== '' && !snapshot.stageCleared) recordedChapterRef.current = '';
       return;
     }
     const chapter = snapshot.stage;
-    if (recordedChapterRef.current === chapter) return;
-    recordedChapterRef.current = chapter;
+    const part = runtimeRef.current?.state.episodePart ?? snapshot.episodePart ?? episodePart ?? 3;
+    const recordKey = `${chapter}-${part}`;
+    if (recordedChapterRef.current === recordKey) return;
+    recordedChapterRef.current = recordKey;
     const stats = clearedFinal && result ? result.stats : runtimeRef.current!.state.stats;
     const { stars } = rankFor(stats, snapshot.stageGoal || goalFor(mode, chapter), snapshot.maxHp);
     // Guarantee every Story Victory records at least 1 star so sequential chapter unlocking never softlocks
     const earnedStars = Math.max(1, stars);
-    const cleared = onStoryChapterClear(difficulty, chapter, earnedStars);
+    const cleared = onStoryChapterClear(difficulty, chapter, earnedStars, part);
     if (cleared.unlocked) setUnlockedDifficulty(cleared.unlocked);
     if (cleared.abyssUnlocked) setAbyssQueued(true);
-  }, [difficulty, mode, onStoryChapterClear, result, snapshot.goal, snapshot.maxHp, snapshot.stage, snapshot.stageCleared]);
+  }, [difficulty, episodePart, mode, onStoryChapterClear, result, snapshot.episodePart, snapshot.goal, snapshot.maxHp, snapshot.stage, snapshot.stageCleared]);
 
   const enterStage = () => {
     pendingRef.current = false;
@@ -617,8 +620,10 @@ export function BattleScreen({
     setUnlockOverlayDismissed(false);
     setUnlockedDifficulty(null);
     if (mode === 'story') {
-      // Keep the sim paused across the chapter-loading screen until enterStage() runs.
-      const next = stageForState(runtime.state) + 1;
+      const part = runtime.state.episodePart;
+      const stayingInChapter = part === 1 || part === 2;
+      // Only show the next chapter's loading screen when leaving part 3 (Boss Finale).
+      const next = stayingInChapter ? stageForState(runtime.state) : stageForState(runtime.state) + 1;
       pendingRef.current = true;
       prevStageRef.current = next;
       setPendingStage(next);

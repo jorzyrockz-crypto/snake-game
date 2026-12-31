@@ -1,5 +1,6 @@
 import type { HeroAllocationsMap, HeroStatAllocation } from './statUpgrades';
 import type { EpisodePart, EpisodeStarsMap } from './episodes';
+import type { MissionsState } from './missions';
 
 export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss';
@@ -948,6 +949,7 @@ export interface HudSnapshot {
   char: CharacterId;
   mode: GameMode;
   stage: number;
+  episodePart?: EpisodePart;
   hp: number;
   maxHp: number;
   level: number;
@@ -1040,6 +1042,8 @@ export interface SaveData {
   chapterStars: ChapterStarsMap;
   /** Per-episode stage stars (`"1-1": 3`, `"1-2": 2`, etc.). */
   episodeStars?: EpisodeStarsMap;
+  /** Missions, Daily Hunts, Demon Essence, Medals, and Titles. */
+  missions?: MissionsState;
   /** Heroes whose update showcase has been viewed (badges clear on view). */
   seenHeroUpdates: CharacterId[];
   /** Per-hero manual stat-point allocations (Vitality, Might, Agility, Precision, Spirit). */
