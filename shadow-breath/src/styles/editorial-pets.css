@@ -247,8 +247,8 @@
 .pets-roster {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 12px;
+  gap: 10px;
+  padding-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -256,12 +256,14 @@
 .pets-roster-teaser {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  align-items: center;
+  gap: 5px;
+  width: 132px;
+  padding: 12px 10px 10px;
+  border-radius: 12px;
   font-family: inherit;
   font-size: 0.8125rem;
+  text-align: center;
 }
 
 .pets-roster-btn {
@@ -269,6 +271,11 @@
   background: rgba(15, 23, 42, 0.65);
   color: #f8fafc;
   cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pets-roster-btn:active {
+  transform: scale(0.97);
 }
 
 .pets-roster-btn.is-active {
@@ -276,16 +283,86 @@
   background: rgba(246, 213, 138, 0.16);
 }
 
-.pets-roster-btn em,
-.pets-roster-teaser em {
+.pets-roster-btn em {
   font-style: normal;
   font-size: 0.75rem;
   color: #94a3b8;
 }
 
+.pets-roster-portrait,
+.pets-teaser-portrait {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: #05070c;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.pets-roster-portrait {
+  background-size: 400% 400%;
+  background-position: 0% 0%;
+  background-repeat: no-repeat;
+}
+
+.pets-roster-btn.is-active .pets-roster-portrait {
+  box-shadow: 0 0 0 2px #f6d58a, 0 0 16px rgba(246, 213, 138, 0.45);
+}
+
 .pets-roster-teaser {
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  color: #64748b;
+  border: 1px dashed color-mix(in srgb, var(--pet-hero, #f6d58a) 45%, transparent);
+  background: rgba(255, 255, 255, 0.02);
+  color: #cbd5e1;
+}
+
+.pets-teaser-portrait {
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--pet-hero, #f6d58a) 70%, transparent),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+  outline: 1.5px dashed color-mix(in srgb, var(--pet-hero, #f6d58a) 55%, transparent);
+  outline-offset: 3px;
+}
+
+.pets-teaser-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pets-roster-teaser:hover .pets-teaser-portrait img {
+  transform: scale(1.12);
+}
+
+.pets-teaser-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.pets-teaser-title {
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pet-hero, #f6d58a);
+}
+
+.pets-teaser-quip {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: #94a3b8;
+}
+
+.pets-teaser-soon {
+  font-size: 0.6875rem;
+  color: #94a3b8;
+}
+
+.pets-teaser-soon b {
+  color: var(--pet-hero, #f6d58a);
+  font-weight: 700;
 }
 
 @media (max-width: 680px) {
@@ -294,5 +371,14 @@
   }
   .pets-stage {
     max-width: 220px;
+  }
+  .pets-roster-btn,
+  .pets-roster-teaser {
+    width: 112px;
+  }
+  .pets-roster-portrait,
+  .pets-teaser-portrait {
+    width: 54px;
+    height: 54px;
   }
 }

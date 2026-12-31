@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ecf11df",
+    "version": "#4a44cd6",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Give the Skill Tree real medallion visuals…",
+    "title": "Add pet companions plan: creative cute…",
     "highlights": [
+      "Add pet companions plan: creative cute roster design",
+      "Add unlock sounds and floating stat gains to the Skill Tree",
       "Give the Skill Tree real medallion visuals in hero colors",
       "Add mid-run monster gear drops with banked loot",
       "Consolidate figure actions into the right-hand column",
@@ -22,9 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Float stat-change text over Armory loadout totals on equip/unequip",
       "Add number animations and distinct SFX to Armory actions",
       "Redesign Armory header hierarchy; hero name in semibold white",
-      "Show hero bust and name in Armory header",
-      "Right-align wrapped Salvage commons button in Armory filter row",
-      "Make Armory affinity highlights per-hero"
+      "Show hero bust and name in Armory header"
     ]
   },
   {

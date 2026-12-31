@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
-import type { AssetLibrary } from '../game/assets';
+import { assetUrl, type AssetLibrary } from '../game/assets';
 import { CHARACTERS } from '../game/config';
 import {
   PET_CONFIGS,
@@ -37,6 +37,9 @@ const PREVIEW_STATES: readonly { id: PetAnimState; label: string }[] = [
   { id: 'assist', label: 'Assist' },
   { id: 'sync', label: 'Sync' },
 ];
+
+const heroColorByName = (name: string): string =>
+  Object.values(CHARACTERS).find((c) => c.name === name)?.color ?? '#f6d58a';
 
 function PetCanvasPreview({
   petId,
@@ -261,15 +264,32 @@ export function PetSanctuaryOverlay({
                 className={`pets-roster-btn${active ? ' is-active' : ''}`}
                 onClick={() => setSelectedId(id)}
               >
+                <span
+                  className="pets-roster-portrait"
+                  aria-hidden="true"
+                  style={{ backgroundImage: `url(${assetUrl(p.atlas.path)})` }}
+                />
                 <span>{p.name}</span>
                 <em>R{pRank}{equippedPetId === id ? ' · Equipped' : ''}</em>
               </button>
             );
           })}
           {UPCOMING_PETS.map((teaser) => (
-            <div key={teaser.id} className="pets-roster-teaser" title={`${teaser.name} for ${teaser.heroName} (coming soon)`}>
-              <span>{teaser.name}</span>
-              <em>{teaser.heroName} · Soon</em>
+            <div
+              key={teaser.id}
+              className="pets-roster-teaser"
+              title={`${teaser.name} for ${teaser.heroName} (coming soon)`}
+              style={{ '--pet-hero': heroColorByName(teaser.heroName) } as CSSProperties}
+            >
+              <span className="pets-teaser-portrait" aria-hidden="true">
+                <img src={assetUrl(`ui/pets/${teaser.id}.webp`)} alt="" draggable={false} />
+              </span>
+              <span className="pets-teaser-name">{teaser.name}</span>
+              <em className="pets-teaser-title">{teaser.title}</em>
+              <span className="pets-teaser-quip">{teaser.quip}</span>
+              <span className="pets-teaser-soon">
+                <b>{teaser.heroName}</b> · Coming soon
+              </span>
             </div>
           ))}
         </footer>

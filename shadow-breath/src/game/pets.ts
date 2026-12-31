@@ -239,15 +239,17 @@ export interface UpcomingPetTeaser {
   heroName: string;
   element: PetConfig['element'];
   title: string;
+  /** One-line personality quip shown on its Sanctuary teaser card. */
+  quip: string;
 }
 
 export const UPCOMING_PETS: readonly UpcomingPetTeaser[] = [
-  { id: 'frost-wisp', name: 'Frost Wisp', heroName: 'Yuki', element: 'ice', title: 'Rime Spirit' },
-  { id: 'ember-pup', name: 'Ember Pup', heroName: 'Ren', element: 'fire', title: 'Cinder Hound' },
-  { id: 'spark-kit', name: 'Spark Kit', heroName: 'Zeko', element: 'lightning', title: 'Storm Fox' },
-  { id: 'lotus-moth', name: 'Lotus Moth', heroName: 'Lumi', element: 'spirit', title: 'Dawn Wing' },
-  { id: 'petal-crane', name: 'Petal Crane', heroName: 'Hana', element: 'spirit', title: 'Sakura Herald' },
-  { id: 'ruby-owl', name: 'Ruby Owl', heroName: 'Jorux', element: 'fire', title: 'Astral Familiar' },
+  { id: 'frost-wisp', name: 'Frost Wisp', heroName: 'Yuki', element: 'ice', title: 'Rime Spirit', quip: 'Aloof. Icy. Melts when praised.' },
+  { id: 'ember-pup', name: 'Ember Pup', heroName: 'Ren', element: 'fire', title: 'Cinder Hound', quip: 'Brave. Loud. Size: no.' },
+  { id: 'spark-kit', name: 'Spark Kit', heroName: 'Zeko', element: 'lightning', title: 'Storm Fox', quip: 'Zoomies are a lifestyle.' },
+  { id: 'lotus-moth', name: 'Lotus Moth', heroName: 'Lumi', element: 'spirit', title: 'Dawn Wing', quip: "Serene, until nap o'clock." },
+  { id: 'petal-crane', name: 'Petal Crane', heroName: 'Hana', element: 'spirit', title: 'Sakura Herald', quip: 'Graceful, almost. Watch this bow.' },
+  { id: 'ruby-owl', name: 'Ruby Owl', heroName: 'Jorux', element: 'fire', title: 'Astral Familiar', quip: 'Reports for duty. Naps on duty.' },
 ];
 
 export function emptyPetSave(): PetSaveState {
