@@ -133,8 +133,12 @@ describe('unified desktop & touch controls', () => {
     expect(DEFAULT_TOUCH_LAYOUT.move.xPct).toBe(12); // unchanged
 
     for (const preset of Object.values(TOUCH_LAYOUT_PRESETS)) {
-      expect(sanitizeTouchLayout(preset)).toEqual({ ...preset, buttonOffsets: {} });
+      // Every preset ships the default diagonal combat arrangement, so
+      // sanitizing a preset returns it unchanged (offsets included).
+      expect(sanitizeTouchLayout(preset)).toEqual(preset);
     }
+    expect(DEFAULT_TOUCH_LAYOUT.buttonOffsets?.ultimate?.x).toBeGreaterThan(0);
+    expect(DEFAULT_TOUCH_LAYOUT.buttonOffsets?.skill1?.y).toBeGreaterThan(0);
   });
 
   it('keeps whole clusters inside the frame with radius-aware bounds', () => {
