@@ -61,7 +61,7 @@ atlases), the registry/loader in `src/game/assets.ts`, and drawing code in
 - **Action icons:** `ui/icon-{dash,heavy,jump}.webp` (touch),
   `ui/spirit-lantern.webp`, crests (`ui/crest-*.webp`), chapter medals
   (`ui/medal-shrine-*.webp`), stars (`ui/star-{dim,lit}.webp`).
-- **Equipment icons:** `ui/equip/*.webp` (16 items; see PROGRESSION.md).
+- **Equipment icons:** `ui/equip/*.webp` (28 items; see PROGRESSION.md).
 - **Portraits/busts:** roster bust art (e.g. `jorux-bust.webp`) for cards
   and dossier screens; `splash-screen.webp` (title) and `world-map.webp`.
 - **Audio files:** voice MP3s under `voice/` and SFX one-shots under `sfx/`

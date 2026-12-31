@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
-import type { AssetLibrary } from '../game/assets';
+import { assetUrl, type AssetLibrary } from '../game/assets';
 import { CHARACTERS } from '../game/config';
 import {
   PET_CONFIGS,
   PET_IDS,
   PET_MAX_RANK,
-  UPCOMING_PETS,
   isSignatureBondActive,
   petRankFor,
   petStatMultiplierForRank,
@@ -261,17 +260,16 @@ export function PetSanctuaryOverlay({
                 className={`pets-roster-btn${active ? ' is-active' : ''}`}
                 onClick={() => setSelectedId(id)}
               >
+                <span
+                  className="pets-roster-portrait"
+                  aria-hidden="true"
+                  style={{ backgroundImage: `url(${assetUrl(p.atlas.path)})` }}
+                />
                 <span>{p.name}</span>
                 <em>R{pRank}{equippedPetId === id ? ' · Equipped' : ''}</em>
               </button>
             );
           })}
-          {UPCOMING_PETS.map((teaser) => (
-            <div key={teaser.id} className="pets-roster-teaser" title={`${teaser.name} for ${teaser.heroName} (coming soon)`}>
-              <span>{teaser.name}</span>
-              <em>{teaser.heroName} · Soon</em>
-            </div>
-          ))}
         </footer>
       </div>
     </div>

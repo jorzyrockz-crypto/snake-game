@@ -4,27 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#410eb51",
+    "version": "#dac7ed8",
     "date": "Dec 31, 2026",
-    "tag": "AUDIO",
-    "title": "Fix mobile screen flicker from canvas,…",
+    "tag": "COMBAT",
+    "title": "Swap in authored sprite sheets for Frost…",
     "highlights": [
-      "Fix mobile screen flicker from canvas, viewport and atlas churn",
-      "Include audio in the title patcher check",
-      "Show hero level on the dossier figure",
-      "Add Yuki's missing dossier update entry (Reworked)",
-      "Single-source docs for the rest: heroes, combat, modes, bosses, progression, audio, art",
-      "Add docs/STAGES.md as the single stage reference",
-      "Story finale: Kurokage campaign pool 3200 -> 2200 HP",
-      "Reflect all Dec 31 changes in the updates panel",
-      "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
-      "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
-      "Refresh Yuki's skill icons to match her updated kit",
-      "Fix Yuki shrinking during Glacial Nova",
-      "Adjust Yuki to the Frostblade spec: Frostbite & Shatter kit",
-      "Integrate Yuki Glacial Nova ult sheet as dedicated 16-frame atlas",
-      "Integrate Yuki combined projectile sheet v4, retire v3 effect atlases",
-      "Integrate new Yuki skills sprite sheet (frostblade v3, 6 rows)"
+      "Swap in authored sprite sheets for Frost Wisp and Ember Pup",
+      "Phase 3: ambient quirk motes, proper Crane/Owl syncs, Owl spirit element",
+      "Remove scratch pet pose generations",
+      "Phase 2: six companions become real combat pets",
+      "Remove scratch pet style-reference crops",
+      "Phase 1: pet portraits and Sanctuary teaser cards",
+      "Add pet companions plan: creative cute roster design",
+      "Add unlock sounds and floating stat gains to the Skill Tree",
+      "Give the Skill Tree real medallion visuals in hero colors",
+      "Add mid-run monster gear drops with banked loot",
+      "Consolidate figure actions into the right-hand column",
+      "Port Skill Tree + unified notifications; float Skills/Stats buttons",
+      "Move Armory and Pets to floating hero actions",
+      "Use each fighter's dossier backdrop on their VS screen side",
+      "Announcer callouts for arena duel win/lose",
+      "Hide wave pill in arena duels; extend PvP versus loading screen"
     ]
   },
   {
@@ -67,28 +67,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "cache Stage 5 Kitsune hazard gradients and gate shadowBlur on richEffectsEnabled",
       "Close Boss Rush on the sovereign: seven fights, VII on the throne",
       "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "boss death sprite dissolve strips use image dimensions on mobile",
-      "scale PORTRAIT_BUST_CROPS coords on mobile for roster images",
-      "Key the Abyss crest off its black plate",
-      "state atlas cell sizing on mobile — death/jump frames showed all 4 at once",
-      "cache Stage 3 hazard gradients and gate expensive hazard rendering on richEffectsEnabled",
-      "Keep Chapter VII inside the panel on short screens"
-    ]
-  },
-  {
-    "version": "#283f782",
-    "date": "Dec 28, 2026",
-    "tag": "COMBAT",
-    "title": "Regenerate the in-game changelog for the…",
-    "highlights": [
-      "Regenerate the in-game changelog for the VFX fallback pass",
-      "Kurokage's procedural VFX only paint when the supplied sheet is missing",
-      "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
-      "Skills and projectiles measure to the drawn body, not the centre",
-      "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps",
-      "Kurokage: stop being a statue — he closes, keeps moving, and takes 3x the bar to kill",
-      "Abyss follows Hell: the Story's last step opens on Hell clears, and the overlay says so",
-      "Kurokage: make the sovereign the hardest fight in the game, and ramp the Abyss into him"
+      "boss death sprite dissolve strips use image dimensions on mobile"
     ]
   }
 ];

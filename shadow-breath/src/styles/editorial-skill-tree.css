@@ -21,6 +21,8 @@
 }
 
 .stree-shell {
+  --stree-hero: #f6d58a;
+  --stree-hero-2: #f6d58a;
   width: min(940px, 100%);
   max-height: 92dvh;
   display: flex;
@@ -32,16 +34,30 @@
   background: linear-gradient(180deg, rgba(16, 19, 28, 0.98), rgba(10, 12, 19, 0.98));
   color: #f4f1ea;
   overflow-y: auto;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 color-mix(in srgb, var(--stree-hero) 22%, transparent);
 }
 
 .stree-header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stree-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--stree-hero), var(--stree-hero-2), transparent 78%);
+  opacity: 0.85;
 }
 
 .stree-title {
@@ -65,6 +81,19 @@
   gap: 14px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.stree-res-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stree-res-medal {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .stree-gold {
@@ -107,6 +136,10 @@
 .stree-board {
   position: relative;
   padding: 12px 6px 20px;
+  border-radius: 12px;
+  background:
+    radial-gradient(620px 340px at 50% -60px, color-mix(in srgb, var(--stree-hero) 14%, transparent), transparent 70%),
+    repeating-radial-gradient(circle at 50% -190px, transparent 0 52px, rgba(246, 213, 138, 0.05) 52px 53px);
 }
 
 .stree-svg {
@@ -131,14 +164,21 @@
 }
 
 .stree-edge.is-available {
-  stroke: rgba(125, 211, 252, 0.72);
   stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+  opacity: 0.9;
+  animation: stree-flow 0.9s linear infinite;
+}
+
+@keyframes stree-flow {
+  to { stroke-dashoffset: -13; }
 }
 
 .stree-edge.is-active {
-  stroke: #f6d58a;
+  stroke: var(--stree-hero);
   stroke-width: 3.5;
   stroke-dasharray: 100;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--stree-hero) 65%, transparent));
   animation: stree-draw 0.36s ease-out both;
 }
 
@@ -159,91 +199,173 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 34px;
+  gap: 40px;
 }
 
 .stree-col-label {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: Georgia, serif;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
+
+.stree-col-chip {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--branch, #7dd3fc) 65%, transparent);
+}
+
+/* ---- Medallion nodes ---- */
 
 .stree-node {
   position: relative;
-  width: 68px;
-  height: 68px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  gap: 6px;
+  padding: 4px 2px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #f4f1ea;
   cursor: pointer;
   touch-action: manipulation;
-  color: #f4f1ea;
-  background: rgba(15, 20, 32, 0.92);
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.stree-node:active {
+.stree-medal {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #05070c;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--branch, #7dd3fc) 55%, transparent), 0 6px 16px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, outline-color 0.2s ease;
+}
+
+.stree-medal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
+.stree-node.is-t1 .stree-medal { width: 64px; height: 64px; }
+.stree-node.is-t2 .stree-medal { width: 72px; height: 72px; }
+.stree-node.is-keystone .stree-medal { width: 88px; height: 88px; }
+
+.stree-node:active .stree-medal {
   transform: scale(0.94);
 }
 
-.stree-node.is-locked {
-  border: 1.5px dashed rgba(148, 163, 184, 0.42);
-  color: rgba(148, 163, 184, 0.72);
-  opacity: 0.7;
+.stree-node.is-locked .stree-medal {
+  outline: 1.5px dashed rgba(148, 163, 184, 0.5);
+  outline-offset: 3px;
+  box-shadow: none;
 }
 
-.stree-node.is-available {
-  border: 2px solid #7dd3fc;
-  background: rgba(14, 34, 52, 0.92);
+.stree-node.is-locked .stree-medal img {
+  filter: grayscale(0.8) brightness(0.5);
 }
 
-.stree-node.is-unlocked,
-.stree-node.is-maxed {
-  border: 2.5px solid #f6d58a;
-  background: rgba(54, 42, 18, 0.92);
-  color: #f6d58a;
+.stree-node.is-available .stree-medal {
+  animation: stree-pulse 1.9s ease-out infinite;
 }
 
-.stree-node.is-keystone {
-  border-radius: 14px;
-  width: 78px;
-  height: 78px;
-  transform: rotate(45deg);
+@keyframes stree-pulse {
+  0% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--branch, #7dd3fc) 85%, transparent),
+      0 0 14px color-mix(in srgb, var(--branch, #7dd3fc) 35%, transparent);
+  }
+  70% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--branch, #7dd3fc) 0%, transparent),
+      0 0 14px color-mix(in srgb, var(--branch, #7dd3fc) 35%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--branch, #7dd3fc) 85%, transparent),
+      0 0 14px color-mix(in srgb, var(--branch, #7dd3fc) 35%, transparent);
+  }
 }
 
-.stree-node.is-keystone > * {
-  transform: rotate(-45deg);
+.stree-node.is-unlocked .stree-medal,
+.stree-node.is-maxed .stree-medal {
+  box-shadow:
+    0 0 0 2px var(--stree-hero),
+    0 0 18px color-mix(in srgb, var(--stree-hero) 45%, transparent);
 }
 
-.stree-node.is-keystone:active {
-  transform: rotate(45deg) scale(0.94);
+.stree-node.is-maxed .stree-medal {
+  outline: 1px solid color-mix(in srgb, var(--stree-hero-2) 70%, transparent);
+  outline-offset: 3px;
 }
 
-.stree-node.is-equipped {
-  box-shadow: 0 0 0 3px rgba(246, 213, 138, 0.45), 0 0 22px rgba(246, 213, 138, 0.38);
+.stree-node.is-equipped .stree-medal {
+  box-shadow:
+    0 0 0 2px var(--stree-hero),
+    0 0 0 5px color-mix(in srgb, var(--stree-hero) 35%, transparent),
+    0 0 28px color-mix(in srgb, var(--stree-hero) 60%, transparent);
 }
 
-.stree-node.is-selected {
+.stree-node.is-selected .stree-medal {
   outline: 2px solid #f4f1ea;
   outline-offset: 4px;
 }
 
-.stree-node-glyph {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
+.stree-node-name {
+  max-width: 136px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: rgba(244, 241, 234, 0.92);
+}
+
+.stree-node.is-locked .stree-node-name {
+  color: rgba(148, 163, 184, 0.72);
+}
+
+.stree-pips {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.stree-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--branch, #7dd3fc) 70%, transparent);
+  opacity: 0.55;
+}
+
+.stree-pip.is-on {
+  background: var(--stree-hero);
+  border-color: var(--stree-hero-2);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--stree-hero) 70%, transparent);
+  opacity: 1;
 }
 
 .stree-node-rank {
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(244, 241, 234, 0.62);
 }
+
+.stree-node.is-equipped .stree-node-rank {
+  color: var(--stree-hero-2);
+}
+
+/* ---- Inspector ---- */
 
 .stree-inspector {
   display: flex;
@@ -255,13 +377,57 @@
   background: rgba(8, 10, 16, 0.65);
 }
 
+.stree-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stree-insp-medal {
+  flex: 0 0 auto;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #05070c;
+  box-shadow:
+    0 0 0 2px var(--stree-hero),
+    0 0 20px color-mix(in srgb, var(--stree-hero) 45%, transparent);
+}
+
+.stree-insp-medal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+}
+
+.stree-insp-medal.is-locked {
+  box-shadow: 0 0 0 1.5px rgba(148, 163, 184, 0.45);
+}
+
+.stree-insp-medal.is-locked img {
+  filter: grayscale(0.8) brightness(0.5);
+}
+
+.stree-insp-medal.is-available {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--stree-hero) 60%, transparent),
+    0 0 14px color-mix(in srgb, var(--stree-hero) 30%, transparent);
+}
+
+.stree-insp-titlewrap {
+  min-width: 0;
+}
+
 .stree-insp-meta {
   font-size: 13px;
   color: rgba(244, 241, 234, 0.66);
 }
 
 .stree-insp-name {
-  margin: 0;
+  margin: 2px 0 0;
   font-family: Georgia, serif;
   font-size: 22px;
   font-weight: 600;
@@ -278,10 +444,20 @@
 .stree-insp-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 13px;
   padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-variant-numeric: tabular-nums;
+}
+
+.stree-inline-medal {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -3px;
+  margin: 0 2px 0 1px;
 }
 
 .stree-insp-prereq {
@@ -333,18 +509,52 @@
   }
 
   .stree-col {
-    gap: 28px;
+    gap: 30px;
   }
 
-  .stree-node {
-    width: 60px;
-    height: 60px;
+  .stree-node.is-t1 .stree-medal { width: 56px; height: 56px; }
+  .stree-node.is-t2 .stree-medal { width: 64px; height: 64px; }
+  .stree-node.is-keystone .stree-medal { width: 76px; height: 76px; }
+
+  .stree-node-name {
+    max-width: 110px;
+    font-size: 11px;
   }
 
-  .stree-node.is-keystone {
-    width: 66px;
-    height: 66px;
+  .stree-insp-medal {
+    width: 64px;
+    height: 64px;
   }
+}
+
+.stree-stat-floaters {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.stree-stat-floater {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--stree-hero-2);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  animation: stree-float-up 1.6s ease-out both;
+}
+
+@keyframes stree-float-up {
+  0% { opacity: 0; transform: translateY(8px); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -353,8 +563,21 @@
     stroke-dashoffset: 0;
   }
 
-  .stree-node,
+  .stree-edge.is-available {
+    animation: none;
+  }
+
+  .stree-node.is-available .stree-medal {
+    animation: none;
+  }
+
+  .stree-medal,
   .stree-cta {
     transition: none;
+  }
+
+  .stree-stat-floater {
+    animation: none;
+    opacity: 1;
   }
 }

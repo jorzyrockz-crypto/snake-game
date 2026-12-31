@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatBonusLines } from '../components/SkillTreeOverlay';
 import {
   canUnlockNode,
   computeSkillTreeBonuses,
@@ -70,5 +71,14 @@ describe('skillTree domain', () => {
     });
     expect(clean.byHero.ren?.ranks).toEqual({ 'blade-1': 3 });
     expect(clean.byHero.ren?.activeKeystone).toBeNull();
+  });
+});
+
+describe('formatBonusLines (unlock floaters)', () => {
+  it('formats gains and cooldown reductions in table order', () => {
+    expect(formatBonusLines({ atkPct: 0.03 })).toEqual(['+3% Attack']);
+    expect(formatBonusLines({ dashCdPct: 0.04, speedPct: 0.02 })).toEqual(['+2% Move Speed', '-4% Dash Cooldown']);
+    expect(formatBonusLines({ conditionalDmgPct: 0.12, critChance: 0.03 })).toEqual(['+3% Crit Chance', '+12% Conditional Damage']);
+    expect(formatBonusLines({})).toEqual([]);
   });
 });
