@@ -959,6 +959,8 @@ export interface GameState {
   arenaTimeLeft?: number;
   /** Additive bonuses computed from the hero's unlocked Skill Tree + active Keystone. */
   skillTreeBonuses?: import('./skillTree').SkillTreeBonuses;
+  /** Additive stat bonuses computed from the hero's equipped Armory gear. */
+  equipBonuses?: import('./equipment').EquipStatBonuses;
 }
 
 export interface DecoyState {

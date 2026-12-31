@@ -23,6 +23,8 @@ import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { earnedStatPointsFor, heroAllocationFor, statBonusPct, totalAllocatedPoints } from '../game/statUpgrades';
+import { computeEquipBonuses } from '../game/equipment';
+import { computeSkillTreeBonuses } from '../game/skillTree';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 
 interface MainMenuProps {
@@ -740,22 +742,28 @@ export function MainMenu({
   const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
 
   const heroAlloc = heroAllocationFor(save.heroAllocations, selectedChar.id);
+  const equipBonuses = computeEquipBonuses(selectedChar.id, save.equipment);
+  const skillBonuses = computeSkillTreeBonuses(selectedChar.id, save.skillTrees);
   const totalStatPts = earnedStatPointsFor(save.chapterStars);
   const usedStatPts = totalAllocatedPoints(heroAlloc);
   const unspentStatPts = Math.max(0, totalStatPts - usedStatPts);
 
-  const hpVal = Math.round(selectedChar.hp * (1 + statBonusPct('hp', heroAlloc.hp)));
-  const atkVal = Math.round(selectedChar.damage * (1 + statBonusPct('attack', heroAlloc.attack)));
-  const spdVal = Math.round(selectedChar.speed * (1 + statBonusPct('speed', heroAlloc.speed)));
-  const critBonus = statBonusPct('crit', heroAlloc.crit);
-  const engBonus = statBonusPct('energy', heroAlloc.energy);
+  const hpPct = statBonusPct('hp', heroAlloc.hp) + equipBonuses.hpPct + skillBonuses.hpPct;
+  const atkPct = statBonusPct('attack', heroAlloc.attack) + equipBonuses.atkPct + skillBonuses.atkPct;
+  const spdPct = statBonusPct('speed', heroAlloc.speed) + equipBonuses.speedPct + skillBonuses.speedPct;
+  const critBonus = statBonusPct('crit', heroAlloc.crit) + equipBonuses.critChance + skillBonuses.critChance;
+  const engBonus = statBonusPct('energy', heroAlloc.energy) + equipBonuses.energyPct + skillBonuses.energyGainPct;
+
+  const hpVal = Math.round(selectedChar.hp * (1 + hpPct));
+  const atkVal = Math.round(selectedChar.damage * (1 + atkPct));
+  const spdVal = Math.round(selectedChar.speed * (1 + spdPct));
 
   const statRows = [
-    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: heroAlloc.hp > 0 },
-    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: heroAlloc.attack > 0 },
-    { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: heroAlloc.speed > 0 },
-    { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: heroAlloc.crit > 0 },
-    { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: heroAlloc.energy > 0 },
+    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: hpPct > 0 },
+    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: atkPct > 0 },
+    { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: spdPct > 0 },
+    { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: critBonus > 0 },
+    { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: engBonus > 0 },
   ];
 
   const bestLabel = save.mode === 'survival'

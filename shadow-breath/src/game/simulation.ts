@@ -238,6 +238,7 @@ export function createGameState(
     statAllocation,
     episodePart,
     equipSpecials,
+    equipBonuses,
     skillTreeBonuses,
     elapsed: 0,
     kills: 0,
@@ -992,7 +993,11 @@ function floatText(state: GameState, x: number, y: number, text: string, color: 
  *  flat rate. Returns the scaled amount actually granted. */
 function addEnergy(state: GameState, amount: number): number {
   if (amount <= 0) return 0;
-  const spiritMult = 1 + statBonusPct('energy', state.statAllocation?.energy ?? 0) + (state.skillTreeBonuses?.energyGainPct ?? 0);
+  const spiritMult =
+    1 +
+    statBonusPct('energy', state.statAllocation?.energy ?? 0) +
+    (state.equipBonuses?.energyPct ?? 0) +
+    (state.skillTreeBonuses?.energyGainPct ?? 0);
   const scaled = amount * (ULT_ENERGY_GAIN_MULT[state.char] ?? 1) * spiritMult;
   state.player.energy = clamp(state.player.energy + scaled, 0, 100);
   state.stats.shadowArtCharge += scaled;
@@ -1317,7 +1322,13 @@ export function damageEnemy(
   // Spirit Thread no longer amplifies damage: it drags movement and primes the
   // Spirit Lattice shatter / Celestial Soul Weaver sunburst instead.
   const tree = state.skillTreeBonuses;
-  let finalAmount = amount * (1 + statBonusPct('attack', state.statAllocation?.attack ?? 0) + (tree?.atkPct ?? 0));
+  const equip = state.equipBonuses;
+  let finalAmount =
+    amount *
+    (1 +
+      statBonusPct('attack', state.statAllocation?.attack ?? 0) +
+      (equip?.atkPct ?? 0) +
+      (tree?.atkPct ?? 0));
   if (tree && amount > 0) {
     const isCond = (enemy.slow ?? 0) > 0 || (enemy.stun ?? 0) > 0 || (enemy.maxHp > 0 && enemy.hp / enemy.maxHp < 0.35);
     if (tree.conditionalDmgPct > 0 && isCond) finalAmount *= 1 + tree.conditionalDmgPct;
@@ -1332,7 +1343,10 @@ export function damageEnemy(
   // Yuki carries her own high crit rate, and Precision stat allocation
   // grants crit chance (1.5×) to every hero.
   let crit = false;
-  const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0) + (tree?.critChance ?? 0);
+  const allocCrit =
+    statBonusPct('crit', state.statAllocation?.crit ?? 0) +
+    (equip?.critChance ?? 0) +
+    (tree?.critChance ?? 0);
   const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
     : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
   const totalCrit = baseCrit + allocCrit;
@@ -7596,6 +7610,7 @@ export function startArenaDuel(
     state.player.speed = basePlayerHero.speed;
     state.statAllocation = undefined;
     state.equipSpecials = [];
+    state.equipBonuses = undefined;
     state.skillTreeBonuses = undefined;
   } else {
     state.player.maxHp = Math.round(
@@ -7605,6 +7620,17 @@ export function startArenaDuel(
     state.equipSpecials = (state.equipSpecials ?? []).filter(
       (id) => !(ARENA_RULES.disabledSpecials as readonly string[]).includes(id),
     );
+    if (state.equipBonuses) {
+      const f = ARENA_RULES.softCapFactor;
+      const e = state.equipBonuses;
+      state.equipBonuses = {
+        atkPct: e.atkPct * f,
+        hpPct: e.hpPct * f,
+        speedPct: e.speedPct * f,
+        critChance: e.critChance * f,
+        energyPct: e.energyPct * f,
+      };
+    }
     if (state.skillTreeBonuses) {
       const f = ARENA_RULES.softCapFactor;
       const b = state.skillTreeBonuses;
