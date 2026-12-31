@@ -1,0 +1,75 @@
+// The Armory redesign borrows three proven patterns from genre peers: stat
+// deltas against the equipped piece (Diablo IV's Advanced Tooltip Compare),
+// a quality-first default sort (Genshin's artifact baseline), and owner /
+// drop-source labels (Genshin's avatar corner and item-source lines). These
+// render assertions keep the borrowed affordances from quietly regressing.
+import { describe, expect, it } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { ArmoryOverlay } from './ArmoryOverlay';
+import type { AudioManager } from '../audio';
+import type { EquipmentSaveState } from '../game/equipment';
+
+const plain = (html: string) => html.replace(/<!-- -->/g, '');
+
+const audio = { click: () => {}, playLevelUp: () => {} } as unknown as AudioManager;
+
+function render(save: EquipmentSaveState): string {
+  return plain(renderToString(
+    <ArmoryOverlay
+      heroId="ren"
+      equipSave={save}
+      essence={10000}
+      audio={audio}
+      onEquip={() => {}}
+      onUpgrade={() => {}}
+      onSalvage={() => {}}
+      onSalvageCommons={() => {}}
+      onClose={() => {}}
+    />,
+  ));
+}
+
+const save: EquipmentSaveState = {
+  inventory: [
+    { uid: 'eq-c', templateId: 'frost-edge', level: 1 },
+    { uid: 'eq-w', templateId: 'iron-blade', level: 1 },
+    { uid: 'eq-g', templateId: 'travel-haori', level: 1 },
+  ],
+  equippedByHero: {
+    ren: { weapon: 'eq-w' },
+    yuki: { garment: 'eq-g' },
+  },
+  nextUid: 4,
+};
+
+describe('ArmoryOverlay redesign affordances', () => {
+  it('compares the selected piece against the equipped one with signed deltas', () => {
+    const html = render(save);
+    expect(html).toContain('Vs equipped Iron Hunter Blade');
+    // Frost Edge Lv.1: +8% ATK / +2% CRIT vs Iron Blade +5% ATK.
+    expect(html).toContain('+3% ATK');
+    expect(html).toContain('+2% CRIT');
+  });
+
+  it('labels the owner of equipped gear and the chapter a piece drops in', () => {
+    const html = render(save);
+    expect(html).toContain('Garment · Lv. 1 · Yuki');
+    expect(html).toContain('Drops in Chapter 1 · Cherry Blossom Shrine');
+  });
+
+  it('previews the next level stats and offers a sort control', () => {
+    const html = render(save);
+    expect(html).toContain('Upgrade to Lv. 2');
+    expect(html).toContain('aria-label="Sort gear"');
+  });
+
+  it('notes an empty slot instead of a compare block', () => {
+    const html = render({
+      inventory: [{ uid: 'eq-1', templateId: 'travel-haori', level: 1 }],
+      equippedByHero: {},
+      nextUid: 2,
+    });
+    expect(html).toContain('No Garment equipped yet');
+    expect(html).not.toContain('arm-compare');
+  });
+});

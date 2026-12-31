@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9556aca",
+    "version": "#dbc4c22",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Add per-chapter gear sets and wire all…",
+    "title": "Add Phantom Fang and Foxfire Core icons",
     "highlights": [
+      "Add Phantom Fang and Foxfire Core icons",
       "Add per-chapter gear sets and wire all equipment passives",
       "Add agent skill triggers for research and redesign",
       "Fix mobile screen flicker from canvas, viewport and atlas churn",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
       "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
       "Refresh Yuki's skill icons to match her updated kit",
-      "Fix Yuki shrinking during Glacial Nova",
-      "Adjust Yuki to the Frostblade spec: Frostbite & Shatter kit"
+      "Fix Yuki shrinking during Glacial Nova"
     ]
   },
   {
@@ -84,8 +84,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Regenerate the in-game changelog for the VFX fallback pass",
       "Kurokage's procedural VFX only paint when the supplied sheet is missing",
       "Write down Lord 1's VFX sheet contract, and prove the ten sheets already exist",
-      "Skills and projectiles measure to the drawn body, not the centre",
-      "Big bosses get a silhouette hurt box, bosses stop being knocked out of reach, and the Awakened Form blink-steps"
+      "Skills and projectiles measure to the drawn body, not the centre"
     ]
   }
 ];

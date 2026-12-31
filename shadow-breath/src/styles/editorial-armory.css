@@ -160,8 +160,31 @@
   color: #f6d58a;
 }
 
-.arm-salvage-all {
+.arm-sort {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.arm-sort select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.7);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.arm-salvage-all {
   border: 1px solid rgba(253, 164, 175, 0.45);
   border-radius: 6px;
   background: rgba(253, 164, 175, 0.12);
@@ -380,4 +403,93 @@
 .arm-detail-special strong {
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+/* Detail notes: owner, drop source, and the next-level upgrade preview. */
+.arm-detail-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #94a3b8;
+}
+
+.arm-detail-next {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #7dd3fc;
+}
+
+/* Compare against the piece currently worn in this slot (gains green, losses rose). */
+.arm-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(11, 16, 29, 0.65);
+}
+
+.arm-compare-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.arm-compare-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.arm-delta {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.arm-delta.is-up {
+  color: #6ee7b7;
+}
+
+.arm-delta.is-down {
+  color: #fda4af;
+}
+
+.arm-compare-even {
+  font-size: 0.8125rem;
+  color: #94a3b8;
+}
+
+/* Brisk, explicit-property transitions on interactive surfaces. */
+.arm-slot,
+.arm-item,
+.arm-filter-tab,
+.arm-close,
+.arm-btn-primary,
+.arm-btn-upgrade,
+.arm-btn-salvage,
+.arm-salvage-all,
+.arm-sort select {
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+
+/* The inventory grid scrolls inside the panel: keep the gesture local. */
+.arm-grid {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arm-slot,
+  .arm-item,
+  .arm-filter-tab,
+  .arm-close,
+  .arm-btn-primary,
+  .arm-btn-upgrade,
+  .arm-btn-salvage,
+  .arm-salvage-all,
+  .arm-sort select {
+    transition: none;
+  }
 }

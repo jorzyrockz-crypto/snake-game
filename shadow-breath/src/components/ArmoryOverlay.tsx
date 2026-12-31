@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
-import { CHARACTERS } from '../game/config';
+import { CHARACTERS, stageContentFor } from '../game/config';
 import {
   EQUIP_MAX_LEVEL,
   EQUIP_RARITY_META,
@@ -11,7 +11,9 @@ import {
   equipUpgradeCost,
   getEquipTemplate,
   scaledItemStats,
+  type EquipRarity,
   type EquipSlot,
+  type EquipStatBonuses,
   type EquipmentSaveState,
   type OwnedEquipItem,
 } from '../game/equipment';
@@ -37,7 +39,24 @@ const SLOT_LABELS: Readonly<Record<EquipSlot, string>> = {
   relic: 'Relic',
 };
 
-function formatStatLine(stats: ReturnType<typeof scaledItemStats>): string {
+const RARITY_RANK: Readonly<Record<EquipRarity, number>> = {
+  common: 0,
+  rare: 1,
+  epic: 2,
+  sovereign: 3,
+};
+
+const STAT_KEYS: ReadonlyArray<{ key: keyof EquipStatBonuses; label: string }> = [
+  { key: 'atkPct', label: 'ATK' },
+  { key: 'hpPct', label: 'HP' },
+  { key: 'speedPct', label: 'SPD' },
+  { key: 'critChance', label: 'CRIT' },
+  { key: 'energyPct', label: 'ENG' },
+];
+
+type SortMode = 'quality' | 'level' | 'newest';
+
+function formatStatLine(stats: EquipStatBonuses): string {
   const parts: string[] = [];
   if (stats.atkPct > 0) parts.push(`+${Math.round(stats.atkPct * 100)}% ATK`);
   if (stats.hpPct > 0) parts.push(`+${Math.round(stats.hpPct * 100)}% HP`);
@@ -45,6 +64,21 @@ function formatStatLine(stats: ReturnType<typeof scaledItemStats>): string {
   if (stats.critChance > 0) parts.push(`+${Math.round(stats.critChance * 100)}% CRIT`);
   if (stats.energyPct > 0) parts.push(`+${Math.round(stats.energyPct * 100)}% ENG`);
   return parts.join(' · ') || 'No bonus';
+}
+
+/** Per-stat differences of `candidate` against the currently equipped piece,
+ *  in whole percentage points (Diablo IV's Advanced Tooltip Compare pattern:
+ *  gains and losses against equipped gear, never raw arithmetic for the player). */
+function statDeltas(
+  candidate: EquipStatBonuses,
+  equipped: EquipStatBonuses,
+): Array<{ label: string; pct: number }> {
+  const out: Array<{ label: string; pct: number }> = [];
+  for (const { key, label } of STAT_KEYS) {
+    const pct = Math.round((candidate[key] - equipped[key]) * 100);
+    if (pct !== 0) out.push({ label, pct });
+  }
+  return out;
 }
 
 export function ArmoryOverlay({
@@ -61,6 +95,7 @@ export function ArmoryOverlay({
   const hero = CHARACTERS[heroId];
   const equippedSlots = equipSave.equippedByHero?.[heroId] ?? {};
   const [slotFilter, setSlotFilter] = useState<'all' | EquipSlot>('all');
+  const [sortMode, setSortMode] = useState<SortMode>('quality');
   const [selectedUid, setSelectedUid] = useState<string | null>(
     () => equipSave.inventory[0]?.uid ?? null,
   );
@@ -76,23 +111,62 @@ export function ArmoryOverlay({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const filtered = slotFilter === 'all'
+  // Which hero (if any) currently wears each piece. Modern armory screens mark
+  // equipped gear with its owner's portrait (Genshin); here the owner's name
+  // rides along in the row meta and the detail panel.
+  const ownerByUid = new Map<string, CharacterId>();
+  Object.entries(equipSave.equippedByHero ?? {}).forEach(([hid, slots]) => {
+    Object.values(slots ?? {}).forEach((uid) => {
+      if (uid) ownerByUid.set(uid, hid as CharacterId);
+    });
+  });
+
+  const slotFiltered = slotFilter === 'all'
     ? equipSave.inventory
     : equipSave.inventory.filter((i) => getEquipTemplate(i.templateId)?.slot === slotFilter);
 
+  // Sorting is a display order only; it never hides items (filtering does that).
+  // Default mirrors Genshin's Quality > Level baseline so the best new drop is
+  // always at the top of the pile.
+  const visible = [...slotFiltered].sort((a, b) => {
+    const ta = getEquipTemplate(a.templateId);
+    const tb = getEquipTemplate(b.templateId);
+    if (sortMode === 'newest') return 0; // inventory order is acquisition order
+    if (!ta || !tb) return 0;
+    if (sortMode === 'level') {
+      return b.level - a.level || RARITY_RANK[tb.rarity] - RARITY_RANK[ta.rarity];
+    }
+    return RARITY_RANK[tb.rarity] - RARITY_RANK[ta.rarity] || b.level - a.level;
+  });
+  if (sortMode === 'newest') visible.reverse();
+
   const selected: OwnedEquipItem | undefined =
-    equipSave.inventory.find((i) => i.uid === selectedUid) ?? filtered[0] ?? equipSave.inventory[0];
+    equipSave.inventory.find((i) => i.uid === selectedUid) ?? visible[0] ?? equipSave.inventory[0];
   const selectedTpl = selected ? getEquipTemplate(selected.templateId) : undefined;
   const selectedEquipped = selected && selectedTpl ? equippedSlots[selectedTpl.slot] === selected.uid : false;
+  const selectedOwner = selected ? ownerByUid.get(selected.uid) : undefined;
   const upgradeCost = selected && selectedTpl ? equipUpgradeCost(selectedTpl.rarity, selected.level) : null;
   const salvageVal = selected && selectedTpl ? equipSalvageValue(selectedTpl.rarity, selected.level) : 0;
   const canUpgrade = upgradeCost !== null && essence >= upgradeCost;
   const totals = computeEquipBonuses(heroId, equipSave);
 
+  // Compare block inputs: the piece currently in this slot for this hero.
+  const equippedUid = selectedTpl ? equippedSlots[selectedTpl.slot] : undefined;
+  const equippedItem = equippedUid && equippedUid !== selected?.uid
+    ? equipSave.inventory.find((i) => i.uid === equippedUid)
+    : undefined;
+  const equippedTpl = equippedItem ? getEquipTemplate(equippedItem.templateId) : undefined;
+  const deltas = selected && selectedTpl && equippedItem && equippedTpl
+    ? statDeltas(
+      scaledItemStats(selectedTpl, selected.level),
+      scaledItemStats(equippedTpl, equippedItem.level),
+    )
+    : null;
+
   const hasSpareCommons = equipSave.inventory.some((item) => {
     const tpl = getEquipTemplate(item.templateId);
     if (!tpl || tpl.rarity !== 'common') return false;
-    return !Object.values(equipSave.equippedByHero ?? {}).some((s) => s && Object.values(s).includes(item.uid));
+    return !ownerByUid.has(item.uid);
   });
 
   return (
@@ -164,6 +238,19 @@ export function ArmoryOverlay({
                   {f === 'all' ? 'All' : SLOT_LABELS[f]}
                 </button>
               ))}
+              <label className="arm-sort">
+                <span className="arm-sort-label">Sort</span>
+                <select
+                  value={sortMode}
+                  aria-label="Sort gear"
+                  data-sfx="toggle"
+                  onChange={(e) => setSortMode(e.target.value as SortMode)}
+                >
+                  <option value="quality">Quality</option>
+                  <option value="level">Level</option>
+                  <option value="newest">Newest first</option>
+                </select>
+              </label>
               {hasSpareCommons && (
                 <button
                   type="button"
@@ -180,14 +267,18 @@ export function ArmoryOverlay({
             </div>
 
             <div className="arm-grid">
-              {filtered.length === 0 ? (
-                <p className="arm-empty-note">No items in this slot yet. Clear Episode stages to earn drops.</p>
+              {visible.length === 0 ? (
+                <p className="arm-empty-note">
+                  {equipSave.inventory.length === 0
+                    ? 'No gear yet. Clear stages to earn your first drops.'
+                    : `No ${slotFilter === 'all' ? '' : `${SLOT_LABELS[slotFilter]} `}gear in this view yet.`}
+                </p>
               ) : (
-                filtered.map((item) => {
+                visible.map((item) => {
                   const tpl = getEquipTemplate(item.templateId);
                   if (!tpl) return null;
                   const meta = EQUIP_RARITY_META[tpl.rarity];
-                  const isEq = equippedSlots[tpl.slot] === item.uid;
+                  const owner = ownerByUid.get(item.uid);
                   return (
                     <button
                       key={item.uid}
@@ -203,7 +294,7 @@ export function ArmoryOverlay({
                           {tpl.special ? '✦ ' : ''}{tpl.name}
                         </span>
                         <span className="arm-item-meta">
-                          {SLOT_LABELS[tpl.slot]} · Lv. {item.level}{isEq ? ' · Equipped' : ''}
+                          {SLOT_LABELS[tpl.slot]} · Lv. {item.level}{owner ? ` · ${CHARACTERS[owner].name}` : ''}
                         </span>
                       </div>
                     </button>
@@ -236,6 +327,17 @@ export function ArmoryOverlay({
                 </div>
                 <p className="arm-detail-desc">{selectedTpl.description}</p>
                 <div className="arm-detail-stats">{formatStatLine(scaledItemStats(selectedTpl, selected.level))}</div>
+                {selectedOwner && (
+                  <p className="arm-detail-note">
+                    Equipped to {CHARACTERS[selectedOwner].name}
+                    {selectedOwner === heroId ? '' : ' (switches on equip)'}
+                  </p>
+                )}
+                {selectedTpl.chapterDrop !== undefined && (
+                  <p className="arm-detail-note">
+                    Drops in Chapter {selectedTpl.chapterDrop} · {stageContentFor(selectedTpl.chapterDrop).name}
+                  </p>
+                )}
                 {selectedTpl.special && (
                   <div className="arm-detail-special" style={{ borderLeftColor: EQUIP_RARITY_META[selectedTpl.rarity].color }}>
                     <strong style={{ color: EQUIP_RARITY_META[selectedTpl.rarity].color }}>
@@ -243,6 +345,35 @@ export function ArmoryOverlay({
                     </strong>
                     <span>{selectedTpl.special.description}</span>
                   </div>
+                )}
+
+                {upgradeCost !== null && (
+                  <p className="arm-detail-next">
+                    Upgrade to Lv. {selected.level + 1}: {formatStatLine(scaledItemStats(selectedTpl, selected.level + 1))}
+                  </p>
+                )}
+
+                {!selectedEquipped && selectedTpl && (
+                  equippedItem && equippedTpl && deltas ? (
+                    <div className="arm-compare">
+                      <span className="arm-compare-title">
+                        Vs equipped {equippedTpl.name}
+                      </span>
+                      {deltas.length > 0 ? (
+                        <div className="arm-compare-stats">
+                          {deltas.map((d) => (
+                            <span key={d.label} className={`arm-delta ${d.pct > 0 ? 'is-up' : 'is-down'}`}>
+                              {d.pct > 0 ? `+${d.pct}%` : `${d.pct}%`} {d.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="arm-compare-even">Same stats as equipped</span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="arm-detail-note">No {SLOT_LABELS[selectedTpl.slot]} equipped yet</p>
+                  )
                 )}
 
                 <div className="arm-actions">
