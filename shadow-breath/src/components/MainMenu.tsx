@@ -41,6 +41,7 @@ interface MainMenuProps {
   onOpenArmory?: () => void;
   onOpenArena?: () => void;
   onOpenSkillTree?: () => void;
+  onOpenShop?: () => void;
   unclaimedMissionsCount?: number;
   notifications?: MenuNotifications;
   onClaimMission?: (missionId: string) => void;
@@ -322,6 +323,7 @@ export function MainMenu({
   onOpenArmory,
   onOpenArena,
   onOpenSkillTree,
+  onOpenShop,
   unclaimedMissionsCount = 0,
   notifications,
   onClaimMission,
@@ -917,6 +919,19 @@ export function MainMenu({
 
         <div className="spotlight-top-meta">
           <span className="spotlight-best-badge">✦ {bestLabel}</span>
+          {onOpenShop && (
+            <button
+              type="button"
+              className="spotlight-util-btn"
+              data-sfx="toggle"
+              onClick={() => {
+                setShowHeroUpdates(false);
+                onOpenShop();
+              }}
+            >
+              Shop
+            </button>
+          )}
           {onOpenArena && (
             <button
               type="button"

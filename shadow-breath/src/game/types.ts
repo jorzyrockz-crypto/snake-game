@@ -182,7 +182,7 @@ export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
 export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
 export type HanaAtlasEffectKind = HanaSkill | 'thousandPetalEclipse';
 export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind | HanaAtlasEffectKind;
-export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'petShot' | 'spiritEcho';
+export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'petShot' | 'petShotCast' | 'petShotHit' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
 /**
@@ -1148,4 +1148,8 @@ export interface SaveData {
   arena?: import('./arena').ArenaSaveState;
   /** Per-hero 3x3 Mastery Skill Tree unlocks & active Keystone. */
   skillTrees?: import('./skillTree').SkillTreeSaveState;
+  /** In-game Coins (liquid currency for the rotating Shop). */
+  coins?: number;
+  /** Daily rotating Market, weekly Arena Exchange caps, Keystone Seals & Shop titles. */
+  shop?: import('./shop').ShopSaveState;
 }

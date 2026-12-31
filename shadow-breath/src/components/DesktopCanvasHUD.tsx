@@ -3,7 +3,9 @@ import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react';
 import { assetUrl } from '../game/assets';
 import type { AssetLibrary } from '../game/assets';
 import {
+  ABYSS_WAVE_COUNT,
   BASIC_ATTACK_NAMES,
+  BOSS_RUSH_FIGHTS,
   CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   GLACIAL_NOVA,
@@ -482,9 +484,18 @@ export function DesktopCanvasHUD({
                 <span className="desktop-survival-tag">
                   {snapshot.mode === 'bossRush' ? 'BOSS RUSH' : snapshot.mode === 'abyss' ? 'ABYSS' : 'SURVIVAL'}
                 </span>
-                <span>WAVE {snapshot.stage}</span>
+                <span>
+                  {snapshot.mode === 'abyss'
+                    ? `WAVE ${snapshot.stage} / ${ABYSS_WAVE_COUNT}`
+                    : snapshot.mode === 'bossRush'
+                      ? `LORD ${snapshot.stage} / ${BOSS_RUSH_FIGHTS}`
+                      : `WAVE ${snapshot.stage}`}
+                </span>
+                <span aria-hidden="true" style={{ opacity: 0.45 }}>·</span>
                 <span className="desktop-survival-clock" ref={timerTextRef}>{formatRunClock(snapshot.elapsed)}</span>
-                {survivalBestWave > 0 && <span className="desktop-survival-best">BEST W{survivalBestWave}</span>}
+                {snapshot.mode === 'survival' && survivalBestWave > 0 && (
+                  <span className="desktop-survival-best">BEST W{survivalBestWave}</span>
+                )}
               </>
             )}
           </div>

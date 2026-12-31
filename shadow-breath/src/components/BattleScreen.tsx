@@ -778,30 +778,6 @@ export function BattleScreen({
             ⚔ Boss Rush · {snapshot.stage} / {BOSS_RUSH_FIGHTS}
           </div>
         )}
-        {mode === 'abyss' && !paused && !result && (
-          <div
-            aria-label="Abyss progress"
-            style={{
-              position: 'absolute',
-              top: 'max(10px, env(safe-area-inset-top))',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 28,
-              pointerEvents: 'none',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              background: 'rgba(30, 12, 48, 0.88)',
-              border: '1px solid rgba(192, 132, 252, 0.6)',
-              color: '#e9d5ff',
-              fontSize: '12px',
-              fontWeight: 700,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-            }}
-          >
-            ⛓ Abyss · Wave {snapshot.stage} / {ABYSS_WAVE_COUNT}
-          </div>
-        )}
         {mode === 'lanternDefense' && !paused && !result && runtimeRef.current?.state.lanternHp !== undefined && (
           <div
             aria-label="Spirit Lantern health"

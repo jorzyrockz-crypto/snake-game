@@ -7,6 +7,7 @@ import {
   JORUX_ULT_ATLAS,
   JORUX_SKILLS_ATLAS,
   PEBBLE_VFX_ATLAS,
+  PET_PROJECTILES_ATLAS,
   VEXA_BOLT_ATLAS,
   DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
@@ -509,6 +510,7 @@ export class AssetLibrary {
       registerAtlas(JORUX_SKILLS_ATLAS.asset, JORUX_SKILLS_ATLAS.file, JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height),
       registerAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       registerAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
+      registerAtlas(PET_PROJECTILES_ATLAS.asset, PET_PROJECTILES_ATLAS.file, PET_PROJECTILES_ATLAS.width, PET_PROJECTILES_ATLAS.height),
     );
     // State sheets are per-hero and heavy: a 2048² atlas decodes to ~16.8MB of
     // RGBA, so seven of them up front would cost ~118MB on the phones the

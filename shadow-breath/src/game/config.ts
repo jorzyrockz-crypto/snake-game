@@ -1722,6 +1722,26 @@ export const PEBBLE_VFX_ATLAS: EffectAtlasDefinition = {
   width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
+/**
+ * Shared 6-row × 4-column traveling projectile sheet for the 6 elemental
+ * companion pets (2048², cell 512×341.3). Rows 0..5 match:
+ * frost-wisp, ember-pup, spark-kit, lotus-moth, petal-crane, ruby-owl.
+ */
+export const PET_PROJECTILES_ATLAS: EffectAtlasDefinition = {
+  asset: 'petProjectiles',
+  file: 'pet-projectiles-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 6, cellSize: 512,
+};
+
+export const PET_PROJECTILE_ROW: Readonly<Record<string, number>> = {
+  'frost-wisp': 0,
+  'ember-pup': 1,
+  'spark-kit': 2,
+  'lotus-moth': 3,
+  'petal-crane': 4,
+  'ruby-owl': 5,
+};
+
 export const PEBBLE_VFX_FRAMES: Record<PebbleVfxKind | 'pebbleStone', VfxWindow> = {
   // 0-1 cast: gathering swirl -> launch ring, at Pebble's shoulder.
   pebbleStoneCast: { first: 0, last: 1, fps: 15, duration: 0.2 },

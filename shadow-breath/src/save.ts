@@ -20,6 +20,7 @@ import { emptyPetSave, sanitizePetSave } from './game/pets';
 import { emptyEquipSave, sanitizeEquipSave } from './game/equipment';
 import { emptyArenaSave, sanitizeArenaSave, type ArenaSaveState } from './game/arena';
 import { emptySkillTreeSave, sanitizeSkillTreeSave, type SkillTreeSaveState } from './game/skillTree';
+import { emptyShopSave, sanitizeShopSave, type ShopSaveState } from './game/shop';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './game/keybindings';
 import type { CharacterId, GameMode, RunLogEntry, SaveData } from './game/types';
 
@@ -202,6 +203,8 @@ export function loadSave(): SaveData {
       equipment: emptyEquipSave(),
       arena: emptyArenaSave(),
       skillTrees: emptySkillTreeSave(),
+      coins: 0,
+      shop: emptyShopSave(),
     };
   }
   try {
@@ -296,6 +299,8 @@ export function loadSave(): SaveData {
       equipment: sanitizeEquipSave(raw.equipment),
       arena: sanitizeArenaSave((raw as { arena?: ArenaSaveState }).arena),
       skillTrees: sanitizeSkillTreeSave((raw as { skillTrees?: SkillTreeSaveState }).skillTrees),
+      coins: Math.floor(nonNegativeNumber((raw as { coins?: number }).coins)),
+      shop: sanitizeShopSave((raw as { shop?: ShopSaveState }).shop),
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,
@@ -311,6 +316,8 @@ export function loadSave(): SaveData {
       equipment: emptyEquipSave(),
       arena: emptyArenaSave(),
       skillTrees: emptySkillTreeSave(),
+      coins: 0,
+      shop: emptyShopSave(),
     };
   }
 }

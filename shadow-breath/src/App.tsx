@@ -30,6 +30,16 @@ import { PetSanctuaryOverlay } from './components/PetSanctuaryOverlay';
 import { ArmoryOverlay } from './components/ArmoryOverlay';
 import { ArenaOverlay } from './components/ArenaOverlay';
 import { SkillTreeOverlay } from './components/SkillTreeOverlay';
+import { ShopOverlay } from './components/ShopOverlay';
+import {
+  ESSENCE_POUCH_AMOUNT,
+  ESSENCE_POUCH_COIN_PRICE,
+  KEYSTONE_SEAL_COIN_PRICE,
+  KEYSTONE_SEAL_WEEKLY_CAP,
+  computeRunCoinsEarned,
+  emptyShopSave,
+  marketRerollCost,
+} from './game/shop';
 import { ToastHost, type AppToast } from './components/ToastHost';
 import { computeMenuNotifications } from './game/notifications';
 import {
@@ -152,6 +162,7 @@ export default function App() {
   const [petsOpen, setPetsOpen] = useState(false);
   const [armoryOpen, setArmoryOpen] = useState(false);
   const [skillTreeOpen, setSkillTreeOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [appToasts, setAppToasts] = useState<AppToast[]>([]);
   const toastIdRef = useRef(1);
   const pushToast = useCallback((message: string, tone: AppToast['tone'] = 'default') => {
@@ -810,8 +821,16 @@ export default function App() {
       setLastDrops(collectedDrops);
       const activeSpecs = activeSpecialIds(current.char, current.equipment);
       const bonusEssence = Math.round(evaluated.essenceEarned * equipEssenceBonusPct(activeSpecs));
+      const coinsEarned = computeRunCoinsEarned(
+        result.kills,
+        result.stats?.bossesSlain ?? 0,
+        result.victory,
+        current.difficulty,
+        result.mode,
+      );
       const logged: SaveData = {
         ...current,
+        coins: (current.coins ?? 0) + coinsEarned,
         missions: bonusEssence > 0
           ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + bonusEssence }
           : evaluated.nextMissions,
@@ -1065,6 +1084,7 @@ export default function App() {
             onOpenArmory={() => setArmoryOpen(true)}
             onOpenArena={() => setArenaOpen(true)}
             onOpenSkillTree={() => setSkillTreeOpen(true)}
+            onOpenShop={() => setShopOpen(true)}
             unclaimedMissionsCount={unclaimedMissionsCount(save)}
             notifications={menuNotifications}
             onClaimMission={(missionId) => {
@@ -1342,7 +1362,7 @@ export default function App() {
         />
       )}
       {skillTreeOpen && (() => {
-        const totalMedals = save.missions?.unlockedMedals?.length ?? 0;
+        const totalMedals = (save.missions?.unlockedMedals?.length ?? 0) + (save.shop?.keystoneSeals ?? 0);
         const spentMedals = (Object.keys(save.skillTrees?.byHero ?? {}) as CharacterId[]).reduce(
           (sum, h) => sum + spentOnHeroTree(save.skillTrees, h).medals,
           0,
@@ -1360,7 +1380,7 @@ export default function App() {
               const prevTrees = current.skillTrees ?? emptySkillTreeSave();
               const node = getHeroSkillTree(heroId).find((n) => n.id === nodeId);
               const curEssence = current.missions?.essence ?? 0;
-              const curTotalMedals = current.missions?.unlockedMedals?.length ?? 0;
+              const curTotalMedals = (current.missions?.unlockedMedals?.length ?? 0) + (current.shop?.keystoneSeals ?? 0);
               const curSpentMedals = (Object.keys(prevTrees.byHero) as CharacterId[]).reduce(
                 (sum, h) => sum + spentOnHeroTree(prevTrees, h).medals,
                 0,
@@ -1435,6 +1455,127 @@ export default function App() {
         />
         );
       })()}
+      {shopOpen && (
+        <ShopOverlay
+          coins={save.coins ?? 0}
+          essence={save.missions?.essence ?? 0}
+          marks={save.arena?.marks ?? 0}
+          shop={save.shop ?? emptyShopSave()}
+          audio={audio}
+          onBuyMarketGear={(offer) => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              if (curCoins < offer.coinPrice || prevShop.purchasedOfferIds.includes(offer.id)) return current;
+              const prevEq = current.equipment ?? emptyEquipSave();
+              const uid = `eq-${prevEq.nextUid}`;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - offer.coinPrice,
+                shop: {
+                  ...prevShop,
+                  purchasedOfferIds: [...prevShop.purchasedOfferIds, offer.id],
+                },
+                equipment: {
+                  ...prevEq,
+                  nextUid: prevEq.nextUid + 1,
+                  inventory: [...prevEq.inventory, { uid, templateId: offer.templateId, level: 1 }],
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Gear purchased and sent to Armory!', 'gold');
+          }}
+          onRerollMarket={() => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const cost = marketRerollCost(prevShop.rerollCount);
+              if (cost === null || curCoins < cost) return current;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - cost,
+                shop: { ...prevShop, rerollCount: prevShop.rerollCount + 1 },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Market stock refreshed');
+          }}
+          onBuyEssencePouch={() => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              if (curCoins < ESSENCE_POUCH_COIN_PRICE || !current.missions) return current;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - ESSENCE_POUCH_COIN_PRICE,
+                missions: {
+                  ...current.missions,
+                  essence: current.missions.essence + ESSENCE_POUCH_AMOUNT,
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`+${ESSENCE_POUCH_AMOUNT} Demon Essence`, 'gold');
+          }}
+          onBuyKeystoneSealCoins={() => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const bought = prevShop.weeklyPurchases['market-seal'] ?? 0;
+              if (bought >= KEYSTONE_SEAL_WEEKLY_CAP || curCoins < KEYSTONE_SEAL_COIN_PRICE) return current;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - KEYSTONE_SEAL_COIN_PRICE,
+                shop: {
+                  ...prevShop,
+                  keystoneSeals: prevShop.keystoneSeals + 1,
+                  weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-seal': bought + 1 },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Keystone Seal acquired!', 'gold');
+          }}
+          onBuyArenaOffer={(offer) => {
+            setSave((current) => {
+              const prevArena = current.arena ?? emptyArenaSave();
+              const prevShop = current.shop ?? emptyShopSave();
+              if (prevArena.marks < offer.marksCost) return current;
+              if (offer.titleId && prevShop.unlockedShopTitles.includes(offer.titleId)) return current;
+              const bought = offer.weeklyCap ? (prevShop.weeklyPurchases[offer.id] ?? 0) : 0;
+              if (offer.weeklyCap !== undefined && bought >= offer.weeklyCap) return current;
+              const next: SaveData = {
+                ...current,
+                arena: { ...prevArena, marks: prevArena.marks - offer.marksCost },
+                missions:
+                  offer.essenceGrant && current.missions
+                    ? { ...current.missions, essence: current.missions.essence + offer.essenceGrant }
+                    : current.missions,
+                shop: {
+                  ...prevShop,
+                  keystoneSeals: prevShop.keystoneSeals + (offer.kind === 'seal' ? 1 : 0),
+                  unlockedShopTitles:
+                    offer.titleId
+                      ? [...prevShop.unlockedShopTitles, offer.titleId]
+                      : prevShop.unlockedShopTitles,
+                  weeklyPurchases:
+                    offer.weeklyCap !== undefined
+                      ? { ...prevShop.weeklyPurchases, [offer.id]: bought + 1 }
+                      : prevShop.weeklyPurchases,
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`Exchanged: ${offer.label}`, 'gold');
+          }}
+          onClose={() => setShopOpen(false)}
+        />
+      )}
       {armoryOpen && (
         <ArmoryOverlay
           heroId={save.char}

@@ -34,6 +34,8 @@ import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   ATLASES,
+  PET_PROJECTILES_ATLAS,
+  PET_PROJECTILE_ROW,
   STATE_ATLASES,
   HURT_POSE_SECONDS,
   PLAYER_KNOCKBACK,
@@ -1012,6 +1014,36 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ) {
       drawHanaSkillEffect(ctx, assets, effect, local);
       return;
+    }
+    if (effect.kind === 'petShot' || effect.kind === 'petShotCast' || effect.kind === 'petShotHit') {
+      const petRow = state.pet ? PET_PROJECTILE_ROW[state.pet.id] : undefined;
+      const projImg = petRow !== undefined
+        ? usableImage(assets.get(PET_PROJECTILES_ATLAS.asset), PET_PROJECTILES_ATLAS.width, PET_PROJECTILES_ATLAS.height)
+        : undefined;
+      if (projImg && petRow !== undefined) {
+        const cols = PET_PROJECTILES_ATLAS.columns;
+        const rows = PET_PROJECTILES_ATLAS.rows;
+        const cellW = projImg.naturalWidth / cols;
+        const cellH = projImg.naturalHeight / rows;
+        const col = effect.kind === 'petShotCast'
+          ? 0
+          : effect.kind === 'petShot'
+            ? 1
+            : local < effect.duration * 0.5 ? 2 : 3;
+        const drawW = effect.kind === 'petShotHit' ? 148 : 128;
+        const drawH = Math.round(drawW * (cellH / cellW));
+        const fade = clamp(Math.min(local * 18, (effect.duration - local) * 10), 0, 1);
+        ctx.save();
+        ctx.translate(effect.x, groundY(effect.lane) - 72);
+        ctx.scale(effect.facing, 1);
+        ctx.globalAlpha = fade;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+        ctx.drawImage(projImg, col * cellW, petRow * cellH, cellW, cellH, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.restore();
+        return;
+      }
+      if (effect.kind !== 'petShot') return;
     }
     // Grimm's pet-VFX sheet carries four four-frame sequences in one image, so
     // these kinds resolve to the shared atlas and window their own row.

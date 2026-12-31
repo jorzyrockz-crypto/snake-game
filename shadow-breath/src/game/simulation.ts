@@ -3379,10 +3379,13 @@ function updateSkills(state: GameState, dt: number): void {
               floatText(state, enemy.x, groundY(enemy.lane) - 130, cfg.assist.label ?? cfg.assist.name, cfg.assist.accentColor ?? '#f6d58a');
             }
             burst(state, enemy.x, groundY(enemy.lane) - 55, cfg?.assist.accentColor ?? '#f6d58a', 8, 120);
+            addSkillEffect(state, 'petShotHit', enemy.x, enemy.lane, effect.facing, 0.28, 0, true);
           }
         });
         if (effect.hit) effect.duration = Math.min(effect.duration, effect.time - effect.delay + 0.05);
       }
+    } else if (effect.kind === 'petShotCast' || effect.kind === 'petShotHit') {
+      // Visual-only muzzle flash (Col 0) and impact->fade (Col 2->3) from pet-projectiles-atlas.webp.
     } else if (effect.kind === 'cracklingBarrage' && effect.hostile) {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 360 * dt;
@@ -9732,9 +9735,12 @@ function updatePet(state: GameState, dt: number): void {
           PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
           false, [], stoneDamage, 6);
       } else {
-        // Generic companion shot (Frost Wisp's rime gust, moth pollen, crane
-        // petals): same travel envelope as Pebble's stone, pet-colored.
-        addSkillEffect(state, 'petShot', pet.x, pet.lane, facing,
+        // Generic companion shot (Frost Wisp, Ember Pup, Spark Kit, Lotus Moth,
+        // Petal Crane, Ruby Owl): Col 0 muzzle flash at launch (Col 2 / Frame 9),
+        // Col 1 traveling sprite, Col 2->3 impact/fade on hit.
+        addSkillEffect(state, 'petShotCast', pet.x + facing * 24, pet.lane, facing,
+          0.18, PEBBLE_ASSIST_ANIM.spawnDelaySec, true);
+        addSkillEffect(state, 'petShot', pet.x + facing * 24, pet.lane, facing,
           PEBBLE_ASSIST_ANIM.spawnDelaySec + clamp(travel + 0.2, 0.3, 1.1), PEBBLE_ASSIST_ANIM.spawnDelaySec,
           false, [], stoneDamage, 6);
       }
