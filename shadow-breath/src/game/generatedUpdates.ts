@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d0163b1",
+    "version": "#6476816",
     "date": "Dec 31, 2026",
     "tag": "COMBAT",
-    "title": "Remove scratch pet pose generations",
+    "title": "Phase 3: ambient quirk motes, proper…",
     "highlights": [
+      "Phase 3: ambient quirk motes, proper Crane/Owl syncs, Owl spirit element",
       "Remove scratch pet pose generations",
       "Phase 2: six companions become real combat pets",
       "Remove scratch pet style-reference crops",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
       "Hide wave pill in arena duels; extend PvP versus loading screen",
-      "Make Armory stat floaters legible: below totals, bolder, outlined",
-      "Design-skill audit fixes for Armory: 13px text floor, brisk pops"
+      "Make Armory stat floaters legible: below totals, bolder, outlined"
     ]
   },
   {
@@ -68,8 +68,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Close Boss Rush on the sovereign: seven fights, VII on the throne",
       "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
       "boss death sprite dissolve strips use image dimensions on mobile",
-      "scale PORTRAIT_BUST_CROPS coords on mobile for roster images",
-      "Key the Abyss crest off its black plate"
+      "scale PORTRAIT_BUST_CROPS coords on mobile for roster images"
     ]
   }
 ];
