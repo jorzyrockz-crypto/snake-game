@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T05:25:00.000Z",
+  "title": "Design System: Shadow Breath: Demon Hunter",
+  "extensions": {
+    "colorMeta": {
+      "obsidian-void": {
+        "role": "neutral",
+        "displayName": "Obsidian Void",
+        "canonical": "#070a12",
+        "tonalRamp": [
+          "#05070d",
+          "#070a12",
+          "#0e1424",
+          "#182138",
+          "#2b3959",
+          "#4f6285",
+          "#94a3b8",
+          "#e2e8f0"
+        ]
+      },
+      "midnight-slate": {
+        "role": "neutral",
+        "displayName": "Midnight Slate",
+        "canonical": "#0b101d",
+        "tonalRamp": [
+          "#060912",
+          "#0b101d",
+          "#131c31",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0"
+        ]
+      },
+      "frost-cyan": {
+        "role": "primary",
+        "displayName": "Frost Cyan",
+        "canonical": "#8de7ff",
+        "tonalRamp": [
+          "#0b2b36",
+          "#134555",
+          "#1c6c84",
+          "#2799b8",
+          "#4bc5e3",
+          "#8de7ff",
+          "#c4f4ff",
+          "#ecfcff"
+        ]
+      },
+      "burnished-gold": {
+        "role": "primary",
+        "displayName": "Burnished Gold",
+        "canonical": "#f6d58a",
+        "tonalRamp": [
+          "#2d2108",
+          "#4a360d",
+          "#745516",
+          "#a87d28",
+          "#d4a84c",
+          "#f6d58a",
+          "#fae7ba",
+          "#fef8ea"
+        ]
+      },
+      "amber-glow": {
+        "role": "primary",
+        "displayName": "Amber Glow",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#311f03",
+          "#523505",
+          "#7e5208",
+          "#b4770c",
+          "#e09d16",
+          "#fbbf24",
+          "#fcd86e",
+          "#fef3c7"
+        ]
+      },
+      "antique-gold": {
+        "role": "primary",
+        "displayName": "Antique Gold",
+        "canonical": "#d97706",
+        "tonalRamp": [
+          "#2d1601",
+          "#4d2702",
+          "#783d03",
+          "#aa5904",
+          "#d97706",
+          "#f59e0b",
+          "#fbbf24",
+          "#fef3c7"
+        ]
+      },
+      "easy-sky": {
+        "role": "secondary",
+        "displayName": "Easy Sky",
+        "canonical": "#7dd3fc",
+        "tonalRamp": [
+          "#082538",
+          "#0c3c5c",
+          "#125c8a",
+          "#1c82bf",
+          "#38aef0",
+          "#7dd3fc",
+          "#bae6fd",
+          "#effaff"
+        ]
+      },
+      "normal-amber": {
+        "role": "secondary",
+        "displayName": "Normal Amber",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#311f03",
+          "#523505",
+          "#7e5208",
+          "#b4770c",
+          "#e09d16",
+          "#fbbf24",
+          "#fcd86e",
+          "#fef3c7"
+        ]
+      },
+      "hell-crimson": {
+        "role": "secondary",
+        "displayName": "Hell Crimson",
+        "canonical": "#fb7185",
+        "tonalRamp": [
+          "#370b14",
+          "#5b1221",
+          "#8a1b33",
+          "#c4294a",
+          "#ea4665",
+          "#fb7185",
+          "#fda4af",
+          "#fff1f2"
+        ]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Ink Primary",
+        "canonical": "#f8fafc",
+        "tonalRamp": [
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#cbd5e1",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#f1f5f9"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#94a3b8",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hunter names, victory headers, and major overlay titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Chapter titles, drawer headings, and modal titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions, lore lines, and update copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase kickers, tabs, difficulty pills, and keycaps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "drawer-ambient",
+        "value": "0 22px 58px rgba(0, 0, 0, 0.78)",
+        "purpose": "Opposite-side World Map drawer and editorial modals."
+      },
+      {
+        "name": "medal-glow",
+        "value": "0 0 18px rgba(246, 213, 138, 0.6)",
+        "purpose": "Selected World Map Shrine Medal badge."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-dossier",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Drawer slide-in, panel fades, and screen transition veil."
+      },
+      {
+        "name": "drawer-enter",
+        "value": "0.24s",
+        "purpose": "Left/right chapter overlay drawer entrance."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "640px"
+      },
+      {
+        "name": "tablet",
+        "value": "820px"
+      },
+      {
+        "name": "landscape-phone-h",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Gold CTA",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Single primary action button (Play X-Y, Enter Abyss, Claim All).",
+      "html": "<button class=\"ds-btn-primary\">PLAY 1-1 →</button>",
+      "css": ".ds-btn-primary { min-height: 44px; padding: 12px 20px; border-radius: 12px; border: 1px solid rgba(246,213,138,0.68); background: linear-gradient(135deg, rgba(246,213,138,0.24), rgba(217,119,6,0.28)); color: #fde68a; font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: filter 0.18s, transform 0.15s; } .ds-btn-primary:hover { filter: brightness(1.16); transform: translateY(-1px); } .ds-btn-primary:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(0); }"
+    },
+    {
+      "name": "Utility Pill Button",
+      "kind": "button",
+      "refersTo": "button-util",
+      "description": "Header and map toolbar secondary actions (Missions, ← Hunter, Settings).",
+      "html": "<button class=\"ds-btn-util\">MISSIONS (3)</button>",
+      "css": ".ds-btn-util { padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(8,13,24,0.72); color: #e2e8f0; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; cursor: pointer; transition: border-color 0.2s, color 0.2s; } .ds-btn-util:hover { border-color: rgba(246,213,138,0.55); color: #f6d58a; } .ds-btn-util:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; } .ds-btn-util:active { opacity: 0.85; }"
+    },
+    {
+      "name": "Difficulty Chip",
+      "kind": "chip",
+      "refersTo": "chip-difficulty",
+      "description": "Tier selector pill for Easy, Normal, and Hell.",
+      "html": "<button class=\"ds-chip-diff ds-active\">NORMAL</button>",
+      "css": ".ds-chip-diff { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #94a3b8; font-size: 10px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; cursor: pointer; } .ds-chip-diff.ds-active { background: rgba(246,213,138,0.18); color: #f6d58a; border-color: rgba(246,213,138,0.45); } .ds-chip-diff:hover { color: #f8fafc; } .ds-chip-diff:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Mission Card",
+      "kind": "card",
+      "refersTo": "card-mission",
+      "description": "Compact mission row with reward chip, progress bar, and inline Claim trigger.",
+      "html": "<div class=\"ds-card-mission\"><div class=\"ds-card-title\">Cherry Blossom Shrine (Easy)</div><div class=\"ds-card-track\"><span class=\"ds-card-fill\"></span></div></div>",
+      "css": ".ds-card-mission { padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(246,213,138,0.58); background: linear-gradient(90deg, rgba(246,213,138,0.09), rgba(15,23,42,0.72)); color: #f8fafc; } .ds-card-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; } .ds-card-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; } .ds-card-fill { display: block; width: 70%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #d97706, #fde68a); }"
+    },
+    {
+      "name": "Opposite-Side Chapter Drawer",
+      "kind": "custom",
+      "refersTo": "panel-drawer",
+      "description": "Frosted obsidian drawer opened opposite the clicked World Map medal badge.",
+      "html": "<aside class=\"ds-drawer\"><div class=\"ds-drawer-kicker\">CHAPTER I · EASY</div><h3 class=\"ds-drawer-title\">Cherry Blossom Shrine</h3></aside>",
+      "css": ".ds-drawer { width: 320px; padding: 16px; border-radius: 16px; border: 1px solid rgba(246,213,138,0.36); background: rgba(7,11,20,0.92); color: #f8fafc; box-shadow: 0 22px 58px rgba(0,0,0,0.78); } .ds-drawer-kicker { font-size: 9px; font-weight: 900; letter-spacing: 0.16em; color: #f6d58a; text-transform: uppercase; margin-bottom: 6px; } .ds-drawer-title { margin: 0; font-family: Georgia, serif; font-size: 20px; font-weight: 500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Frameless Editorial Dossier",
+    "overview": "Screens and overlays float directly on a deep atmospheric veil rather than sitting inside heavy boxed panels or nested borders. Hairline dividers (rgba(255, 255, 255, 0.08–0.12)) and generous open negative space organize information across Hero Select, World Map, Missions, Settings, Results, and Pause — pairing moody Japanese dark-fantasy art with razor-sharp editorial typography.\n\nEvery surface balances restraint with tactile ceremony: monochrome 1.4px SVG glyphs replace cartoon emojis, slender 3px silhouette tracks carry stats and progression consistently, and strong luminous glows are reserved strictly for active selections, ready ultimates, claimable rewards, and key accents.",
+    "keyCharacteristics": [
+      "Frameless obsidian atmospheric veils with hairline rules instead of heavy nested cards.",
+      "Classical serif headings paired with small uppercase tracked sans kickers and metadata.",
+      "Unified burnished-gold and ice-cyan accent grammar with hero-specific --accent overrides.",
+      "Calm ambient depth at rest; crisp glow and gold highlights strictly on active/ready states.",
+      "Full-bleed illustrated continent cartography (public/resources/world-map.webp) with opposite-side frosted overlay drawers."
+    ],
+    "rules": [
+      {
+        "name": "The Hairline Veil Rule",
+        "body": "Float panels on translucent atmospheric veils (rgba(3, 6, 12, 0.84–0.92)) divided by 1px hairlines (rgba(255, 255, 255, 0.08–0.12)) rather than stacking opaque bordered boxes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Earned Glow Rule",
+        "body": "Reserve bright colored glow and drop-shadow exclusively for active selections, ready Ultimates, unlocked medals, and claimable Mission cards.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do float screens on translucent dark atmospheric veils (rgba(3, 6, 12, 0.84–0.92)) with 1px hairline dividers.",
+      "Do pair Georgia, serif headings with small uppercase tracked sans kickers and metadata.",
+      "Do keep 44–64dp minimum touch targets and respect prefers-reduced-motion: reduce on all animations.",
+      "Do reference shipped UI images under public/resources/ui/ (e.g., public/resources/ui/victory-emblem.webp, public/resources/ui/star-lit.webp, public/resources/ui/star-dim.webp, public/resources/ui/crest-normal.webp, public/resources/ui/crest-hell.webp, public/resources/ui/medal-shrine-1.webp).",
+      "Do keep active overlays over the live battle canvas free of backdrop-filter: blur(...) to preserve 60fps desktop performance."
+    ],
+    "donts": [
+      "Don't wrap lists in heavy nested #101b2a card-inside-card boxes.",
+      "Don't use cartoon emojis (e.g., locked orange icons) where crisp monochrome 1.4px stroke SVG glyphs belong.",
+      "Don't cover a clicked World Map medal badge with the drawer — always open on the opposite side.",
+      "Don't trigger abrupt full-screen renderScale drops on desktop during brief combat VFX bursts."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "3f43d2409c846d5d2003eff28379140e332cfb37c4631b4c52fc668b2a4b4f78"
+  }
+}
