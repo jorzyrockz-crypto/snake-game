@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, HERO_SKILL_IDS, JORUX_SKILLS, JORUX_TUNING, SCARLET_STARFALL } from './config';
 import { createGameState, startAttack, startSkill, startUltimate, updateGame } from './simulation';
+import { joruxBasicPose } from './renderer';
 
 function step(state: ReturnType<typeof createGameState>, seconds: number, dt = 1 / 60): void {
   const ticks = Math.ceil(seconds / dt);
@@ -128,6 +129,42 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(startSkill(state, 'sigilSpread')).toBe(true);
     step(state, 0.25);
     expect(state.player.joruxEmpowered).toBe(false);
+  });
+
+  it('light basic sequence loops uppercut -> roundhouse -> palm finisher -> uppercut', () => {
+    const state = createGameState('jorux', 'training', 'normal', true);
+    state.player.lane = 1;
+    state.enemies = [dummyEnemy(state, 601, state.player.x + 150, 1, 9999)];
+
+    const tiers = [
+      { combo: 1, effect: 'joruxBasicHit' },
+      { combo: 2, effect: 'joruxSwapStreak' },
+      { combo: 3, effect: 'joruxDragonHead' },
+      { combo: 1, effect: 'joruxBasicHit' },
+    ] as const;
+
+    tiers.forEach((tier, idx) => {
+      state.enemies[0].x = state.player.x + 150;
+      state.enemies[0].lane = 1;
+      state.effects.length = 0;
+      expect(startAttack(state, 'light')).toBe(true);
+      expect(state.player.attack?.combo).toBe(tier.combo);
+      step(state, 0.18);
+      expect(state.effects.some((e) => e.kind === tier.effect)).toBe(true);
+      if (idx === 2) expect(state.effects.some((e) => e.kind === 'joruxSigilErupt')).toBe(true);
+      step(state, 0.35);
+      // Dragon Ki comes only from the palm finisher (tier 3), not tiers 1-2.
+      expect(state.player.joruxKi ?? 0).toBe(idx >= 2 ? 1 : 0);
+    });
+  });
+
+  it('basic poses come from the skill-pose sheet cells per tier', () => {
+    expect(joruxBasicPose({ kind: 'light', combo: 1 })).toEqual({ row: 0, col: 0 }); // rising uppercut
+    expect(joruxBasicPose({ kind: 'light', combo: 2 })).toEqual({ row: 0, col: 2 }); // roundhouse kick
+    expect(joruxBasicPose({ kind: 'light', combo: 3 })).toEqual({ row: 0, col: 1 }); // palm thrust
+    expect(joruxBasicPose({ kind: 'heavy', combo: 0 })).toEqual({ row: 1, col: 2 }); // triple-dragon punch
+    expect(joruxBasicPose({ kind: 'sigilSpread', combo: 0 })).toBeUndefined();
+    expect(joruxBasicPose(undefined)).toBeUndefined();
   });
 
   it('Sky Dragon Descent drops a 14-comet shower + dragon dive finisher', () => {

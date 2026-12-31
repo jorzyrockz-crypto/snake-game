@@ -573,7 +573,14 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       : 1;
   if (kind === 'light') {
     const comboWindow = state.char === 'lumi' ? 1.0 : 0.7;
-    player.combo = state.elapsed - player.lastAttack < comboWindow ? Math.min(3, player.combo + 1) : 1;
+    // Jorux's martial sequence loops 1 -> 2 -> 3 -> 1 when chained (the
+    // Dragon-Fang finisher hands back to the rising uppercut); other heroes
+    // keep the shared tier cap.
+    const chainedLight = state.elapsed - player.lastAttack < comboWindow;
+    player.combo = !chainedLight ? 1
+      : state.char === 'jorux'
+        ? (player.combo >= 3 ? 1 : player.combo + 1)
+        : Math.min(3, player.combo + 1);
     player.lastAttack = state.elapsed;
     player.queued = false;
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).

@@ -1653,6 +1653,20 @@ export function pickHeroState(
   return null;
 }
 
+/** Jorux basic poses on the skill-pose sheet, by combo tier: rising uppercut
+ *  (0,0) -> roundhouse kick (0,2) -> Dragon-Fang palm thrust (0,1); heavy is
+ *  the triple-dragon punch (1,2). Specific cells, not a row animation. */
+export function joruxBasicPose(
+  attack: { kind: string; combo: number } | undefined,
+): { row: number; col: number } | undefined {
+  if (!attack) return undefined;
+  if (attack.kind === 'heavy') return { row: 1, col: 2 };
+  if (attack.kind !== 'light') return undefined;
+  if (attack.combo >= 3) return { row: 0, col: 1 };
+  if (attack.combo === 2) return { row: 0, col: 2 };
+  return { row: 0, col: 0 };
+}
+
 /** Jorux skill-pose sheet rows by cast kind (see JORUX_SKILLS_ATLAS). */
 const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
   sigilSpread: 0,
@@ -2020,10 +2034,12 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const joruxCastRow = state.char === 'jorux' && player.attack
     ? JORUX_SKILL_CAST_ROWS[player.attack.kind]
     : undefined;
-  const joruxCastImage = joruxCastRow !== undefined
+  const joruxBasicPoseCell = state.char === 'jorux' && player.attack ? joruxBasicPose(player.attack) : undefined;
+  const joruxSkillsImage = state.char === 'jorux' && player.attack
     ? usableImage(assets.get(JORUX_SKILLS_ATLAS.asset), JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height)
     : undefined;
-  if (joruxCastRow !== undefined && !joruxCastImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
+  if ((joruxCastRow !== undefined || joruxBasicPoseCell) && !joruxSkillsImage) requestAtlasArt(assets, JORUX_SKILLS_ATLAS.asset);
+  const joruxCastImage = joruxCastRow !== undefined ? joruxSkillsImage : undefined;
   // Sky Dragon Descent: synced hero poses/arc from the sequence snapshot,
   // taking precedence over reaction/cast rows while the ult plays.
   const joruxUltSeq = state.char === 'jorux' && player.attack?.kind === 'ultimate' ? state.joruxUltSeq : undefined;
@@ -2041,6 +2057,29 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ultPose.row * castCell,
       castCell,
       castCell,
+      -size / 2,
+      -size,
+      size,
+      size,
+    );
+    ctx.restore();
+  } else if (joruxBasicPoseCell && joruxSkillsImage) {
+    // Basic tier pose from the skill-pose sheet (uppercut -> roundhouse ->
+    // palm thrust; triple punch on heavy), falling back to the main attack
+    // row until the sheet lands.
+    ctx.save();
+    ctx.translate(player.x, y);
+    ctx.scale(player.facing, 1);
+    if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = heroSmoothing;
+    const poseCell = cellOf(joruxSkillsImage, JORUX_SKILLS_ATLAS.columns);
+    ctx.drawImage(
+      joruxSkillsImage,
+      joruxBasicPoseCell.col * poseCell,
+      joruxBasicPoseCell.row * poseCell,
+      poseCell,
+      poseCell,
       -size / 2,
       -size,
       size,
