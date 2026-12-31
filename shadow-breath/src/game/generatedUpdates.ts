@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#0151b3f",
+    "version": "#3a9b5c7",
     "date": "Dec 31, 2026",
     "tag": "AUDIO",
-    "title": "Make Armory stat floaters legible: below…",
+    "title": "Hide wave pill in arena duels; extend PvP…",
     "highlights": [
+      "Hide wave pill in arena duels; extend PvP versus loading screen",
       "Make Armory stat floaters legible: below totals, bolder, outlined",
       "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
       "Float stat-change text over Armory loadout totals on equip/unequip",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add agent skill triggers for research and redesign",
       "Fix mobile screen flicker from canvas, viewport and atlas churn",
       "Include audio in the title patcher check",
-      "Show hero level on the dossier figure",
-      "Add Yuki's missing dossier update entry (Reworked)"
+      "Show hero level on the dossier figure"
     ]
   },
   {

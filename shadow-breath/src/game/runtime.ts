@@ -123,6 +123,7 @@ export class GameRuntime {
   private rectTick = 0;
   private previousHp: number;
   private previousKnockT = 0;
+  private previousDuelResult: 'win' | 'lose' | undefined = undefined;
   private previousLevel = 1;
   private previousJump = 0;
   private previousLane = 1;
@@ -199,6 +200,7 @@ export class GameRuntime {
     this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
+    this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -448,6 +450,7 @@ export class GameRuntime {
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
+    this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
     this.previousJump = this.state.player.jump;
     this.previousLane = this.state.player.lane;
@@ -1256,6 +1259,18 @@ export class GameRuntime {
     }
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
+    // Arena duels end via dojoDuelResult, never state.over, so the stage
+    // result block below never announces them. Fire the duel equivalents of
+    // the victory/defeat callouts on the transition frame (arena only;
+    // training dojo bouts stay quiet).
+    if (
+      this.state.mode === 'arena'
+      && this.state.dojoDuelResult
+      && this.state.dojoDuelResult !== this.previousDuelResult
+    ) {
+      this.audio.playAnnouncer(this.state.dojoDuelResult === 'win' ? 'victory' : 'defeat', 0.1);
+    }
+    this.previousDuelResult = this.state.dojoDuelResult;
     if (this.state.over && !this.resultSent) {
       this.resultSent = true;
       // Event stings fire on every outcome (victory/defeat land even when
