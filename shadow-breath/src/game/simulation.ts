@@ -154,6 +154,7 @@ import type {
   GameMode,
   FloatTextTier,
   GameState,
+  PetState,
   HudSnapshot,
   InputState,
   RunResult,
@@ -400,6 +401,7 @@ export function createGameState(
       assistTimer: 0,
       syncTimer: 0,
       syncCd: 0,
+      quirkTimer: 1.2,
     } : null,
   };
 }
@@ -7896,6 +7898,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
     state.pet.lane = state.player.lane;
     // Pet assists reset to fresh-spawn state (Pebble slam / Grimm sync).
     state.pet.assistCd = state.pet.id === 'pebble' ? 1.2 : 1.6; // as in createGameState
+    state.pet.quirkTimer = 1.2;
     state.pet.syncCd = 0;
     state.pet.syncTimer = 0;
     state.pet.assistTimer = 0;
@@ -9640,6 +9643,28 @@ function applyPetAssistDebuff(state: GameState, enemy: EnemyStateData, cfg: PetC
   }
 }
 
+function spawnQuirkParticles(state: GameState, pet: PetState, cfg: PetConfig): void {
+  const q = cfg.quirk;
+  if (!q) return;
+  // Deterministic variation (phase from elapsed time): ambient garnish must
+  // never consume the Math.random stream other systems roll from.
+  const baseY = groundY(pet.lane) - 78;
+  const phase = state.elapsed * 1.7 + pet.x * 0.013;
+  for (let i = 0; i < q.count; i += 1) {
+    const life = 1.1 + 0.25 * Math.sin(phase + i * 2.4);
+    state.particles.push({
+      x: pet.x + Math.sin(phase * 1.3 + i * 2.1) * 24,
+      y: baseY + Math.cos(phase + i * 1.7) * 17,
+      vx: Math.sin(phase + i * 2.9) * 9,
+      vy: q.rise ? -(16 + 8 * Math.abs(Math.sin(phase * 0.9 + i))) : 10 + 6 * Math.abs(Math.cos(phase + i * 1.3)),
+      life,
+      max: life,
+      color: q.color,
+      size: 2.4 + 1.2 * Math.abs(Math.sin(phase * 1.1 + i * 2.2)),
+    });
+  }
+}
+
 function updatePet(state: GameState, dt: number): void {
   const pet = state.pet;
   if (!pet || state.over || state.stageCleared) return;
@@ -9726,6 +9751,13 @@ function updatePet(state: GameState, dt: number): void {
   pet.state = pet.syncTimer > 0 ? 'sync'
     : pet.assistTimer > 0 ? 'assist'
       : Math.abs(dx) > 24 || player.moving ? 'follow' : 'idle';
+
+  // Ambient quirk motes shed while trailing the hero (snow, embers, pollen).
+  pet.quirkTimer -= dt;
+  if (pet.quirkTimer <= 0) {
+    pet.quirkTimer = cfg.quirk?.interval ?? 2.2;
+    spawnQuirkParticles(state, pet, cfg);
+  }
 }
 
 function updateEffects(state: GameState, dt: number): void {

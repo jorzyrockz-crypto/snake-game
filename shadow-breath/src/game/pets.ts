@@ -100,6 +100,18 @@ export interface PetConfig {
     /** First assist frame to play (default 0 = the whole row). */
     assistStartFrame?: number;
   };
+  /**
+   * Ambient idle garnish shed while trailing the hero (snow, embers,
+   * pollen...). Absent = no ambient motes.
+   */
+  quirk?: {
+    /** Seconds between puffs. */
+    interval: number;
+    color: string;
+    count: number;
+    /** True: motes rise like embers/wisps. False: they drift down (snow/petals). */
+    rise: boolean;
+  };
 }
 
 export const PET_CONFIGS: Record<PetId, PetConfig> = {
@@ -156,6 +168,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
         sync: 3,
       },
     },
+    quirk: { interval: 2.6, color: '#6ee7b7', count: 2, rise: false },
   },
   grimm: {
     id: 'grimm',
@@ -228,6 +241,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       syncAnimSec: 0.9,
       assistStartFrame: 1,
     },
+    quirk: { interval: 2.4, color: '#c084fc', count: 2, rise: true },
   },
   'frost-wisp': {
     id: 'frost-wisp',
@@ -281,6 +295,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 3, followFps: 9, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 1.5, color: '#bfe9ff', count: 3, rise: false },
   },
   'ember-pup': {
     id: 'ember-pup',
@@ -334,6 +349,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 4, followFps: 12, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 1.8, color: '#ffb066', count: 3, rise: true },
   },
   'spark-kit': {
     id: 'spark-kit',
@@ -389,6 +405,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 6, followFps: 12, syncFps: 7, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 2.6, color: '#67e8f9', count: 2, rise: true },
   },
   'lotus-moth': {
     id: 'lotus-moth',
@@ -440,6 +457,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 3, followFps: 9, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 2.2, color: '#f6d58a', count: 3, rise: false },
   },
   'petal-crane': {
     id: 'petal-crane',
@@ -493,12 +511,13 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 4, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 2.8, color: '#f9a8d4', count: 2, rise: false },
   },
   'ruby-owl': {
     id: 'ruby-owl',
     name: 'Ruby Owl',
     title: 'Astral Familiar',
-    element: 'fire',
+    element: 'spirit',
     mode: 'automatic',
     followOffset: { x: -34, y: -70 },
     scale: 0.42,
@@ -547,6 +566,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
     anim: { idleFps: 3, followFps: 9, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
+    quirk: { interval: 3.0, color: '#7dd3fc', count: 2, rise: false },
   },
 };
 

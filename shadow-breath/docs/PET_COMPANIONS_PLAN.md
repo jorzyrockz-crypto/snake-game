@@ -2,7 +2,7 @@
 
 **Top line:** The six "Soon" pets (Frost Wisp, Ember Pup, Spark Kit, Lotus Moth, Petal Crane, Ruby Owl) become fully designed companions: each gets a baby-schema chibi silhouette with exactly one asymmetry, a texture signature, a folklore hook, and two idle quirks — built from the same Lorenz "baby schema" rules that make kawaii mascots effective, and themed in their hero's colors. Production rides the existing `PetConfig` system (Pebble/Grimm atlases, passives, assists, syncs) with a portrait-first art pipeline so the Sanctuary cards look adorable long before the combat atlases land.
 
-Status: **Phases 1–2 shipped** — portraits + Sanctuary cards (Phase 1), combat atlases/configs/wiring (Phase 2). Phase 3 (particle garnishes, quirk polish) remains. Two sync poses (Petal Crane, Ruby Owl) were built from assist art due to a generation cap and can be regenerated for final polish.
+Status: **Phases 1–3 shipped** — portraits + Sanctuary cards (Phase 1), combat atlases/configs/wiring (Phase 2), ambient quirk motes + proper Crane/Owl sync poses (Phase 3). Ruby Owl's element was settled to `spirit`.
 
 ---
 
@@ -115,7 +115,7 @@ Behavior garnishes (code-side, cheap): element particle puffs on quirks (snow/sp
 - **Phase 2 — Combat pets.** ✅ shipped: 4×4 atlases (desktop + mobile), six `PetConfig`s, generalized assist/sync presentation, signature defaults per hero.
 - **Phase 1 — Portraits + cards.** Generate 6 master portraits (§4.2); refresh Sanctuary cards (§3). Pets remain "Soon" but now with faces. *Unlocks owner art review.*
 - **Phase 2 — Combat pets.** Atlases (§4.3), `PetId` widening + six `PetConfig` entries, signature bonds, Sanctuary equip wiring (universal override already exists).
-- **Phase 3 — Quirk polish.** Particle garnishes, follow drift, reaction poses; QA at combat scale and 390×844; balance pass on §5 sketches.
+- **Phase 3 — Quirk polish.** ✅ shipped: per-pet ambient quirk motes (snow/embers/sparks/pollen/petals/star motes) shed from `updatePet`, proper sync poses for Petal Crane and Ruby Owl regenerated, Ruby Owl element settled to `spirit`. Deferred garnish: Spark Kit's boss-ult hiding reaction.
 
 ## Sources
 

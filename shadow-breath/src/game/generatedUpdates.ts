@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c4a4d7a",
+    "version": "#d0163b1",
     "date": "Dec 31, 2026",
-    "tag": "AUDIO",
-    "title": "Remove scratch pet style-reference crops",
+    "tag": "COMBAT",
+    "title": "Remove scratch pet pose generations",
     "highlights": [
+      "Remove scratch pet pose generations",
+      "Phase 2: six companions become real combat pets",
       "Remove scratch pet style-reference crops",
       "Phase 1: pet portraits and Sanctuary teaser cards",
       "Add pet companions plan: creative cute roster design",
@@ -22,9 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Announcer callouts for arena duel win/lose",
       "Hide wave pill in arena duels; extend PvP versus loading screen",
       "Make Armory stat floaters legible: below totals, bolder, outlined",
-      "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
-      "Float stat-change text over Armory loadout totals on equip/unequip",
-      "Add number animations and distinct SFX to Armory actions"
+      "Design-skill audit fixes for Armory: 13px text floor, brisk pops"
     ]
   },
   {
@@ -69,9 +69,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
       "boss death sprite dissolve strips use image dimensions on mobile",
       "scale PORTRAIT_BUST_CROPS coords on mobile for roster images",
-      "Key the Abyss crest off its black plate",
-      "state atlas cell sizing on mobile — death/jump frames showed all 4 at once",
-      "cache Stage 3 hazard gradients and gate expensive hazard rendering on richEffectsEnabled"
+      "Key the Abyss crest off its black plate"
     ]
   }
 ];

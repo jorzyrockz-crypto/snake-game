@@ -1014,6 +1014,8 @@ export interface PetState {
   syncTimer: number;
   /** Earth-Spirit Resonance internal cooldown (seconds remaining). */
   syncCd: number;
+  /** Seconds until the pet sheds its next ambient quirk-mote puff. */
+  quirkTimer: number;
 }
 
 export interface InputState {
