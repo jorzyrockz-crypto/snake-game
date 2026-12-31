@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_CAMPAIGN_HP, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
 import {
   chapterClearOpensAbyss,
   DIFFICULTY_ORDER,
@@ -110,6 +110,14 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     const abyss = createGameState('vexa', 'abyss', 'normal', false, ABYSS_WAVE_COUNT);
     const abyssWave = spawnEnemy(abyss, { forceBoss: true, forceBossId: 'kurokage' });
     expect(abyssWave.maxHp).toBe(3200);
+
+    // Story campaign fights him at the gentler campaign pool, so the finale
+    // does not slog past the walk up to it (difficulty still scales on top).
+    const story = createGameState('vexa', 'story', 'normal', false, 6);
+    const storyBoss = spawnEnemy(story, { forceBoss: true, forceBossId: 'kurokage' });
+    expect(storyBoss.bossId).toBe('kurokage');
+    expect(storyBoss.maxHp).toBe(KUROKAGE_CAMPAIGN_HP);
+    expect(KUROKAGE_CAMPAIGN_HP).toBeLessThan(KUROKAGE_STORY_HP);
   });
 
   it('Training Dojo grants infinite HP, energy/cooldown toggles, and sandbox spawners', () => {

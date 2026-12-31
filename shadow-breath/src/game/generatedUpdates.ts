@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#03630ab",
+    "version": "#972aa28",
     "date": "Dec 31, 2026",
     "tag": "COMBAT",
-    "title": "Add Shadow Arena PvP, VS & Pause redesigns,…",
+    "title": "Reflect all Dec 31 changes in the updates…",
     "highlights": [
+      "Reflect all Dec 31 changes in the updates panel",
       "Add Shadow Arena PvP, VS & Pause redesigns, Armory, Pets, Missions, and balance updates",
       "Cache-bust Yuki's redrawn skill icons (yukiicon2)",
       "Refresh Yuki's skill icons to match her updated kit",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Make diagonal combat-cluster chain the default touch layout",
       "Yuki skill art redraw: painterly icy-blue v3 sheets for Frost Crescent, Glacial Spire, Blizzard Tempest and Glacial Nova (2048 desktop + 1024 mobile, frame layout/anchors preserved)",
       "Add Impeccable PRODUCT.md, refreshed DESIGN.md, and design.json sidecar",
-      "Desktop perf: stop mid-game sprite downgrade — 180-frame governor + full recovery, desktop scale floor/Crisp preserve, always-on shadowBlur budget, medium battle smoothing, no backdrop blur over canvas, fine-pointer low-memory exemption, optimized Jorux sheets (true 1024 mobile variants)",
-      "Rebuild production dist bundle and sw-manifest for World Map, Episodes, Missions & Jorux"
+      "Desktop perf: stop mid-game sprite downgrade — 180-frame governor + full recovery, desktop scale floor/Crisp preserve, always-on shadowBlur budget, medium battle smoothing, no backdrop blur over canvas, fine-pointer low-memory exemption, optimized Jorux sheets (true 1024 mobile variants)"
     ]
   },
   {
@@ -95,8 +95,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "SW manifest: register Kurokage's projection and skill atlases from the merge",
       "Drop the unused Survival copy alias",
       "Boss Rush enters like Survival: the rail is its loading screen, one shared entry loader",
-      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating",
-      "Boss figure: content-sized box so the pedestal lands on its feet, and match the hunter's scale"
+      "Boss Rush selection: the hunter steps out of the column the boss takes, and comes back animating"
     ]
   }
 ];
