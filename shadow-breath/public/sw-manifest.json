@@ -1,7 +1,7 @@
 {
-  "version": "81a80f366d32",
+  "version": "d89d2c725ac5",
   "totalFiles": 705,
-  "totalBytes": 246158884,
+  "totalBytes": 246182978,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -487,9 +487,9 @@
     "./resources/ui/shop/pet-fragment-bundle.webp": "f6c0f22d7fe2",
     "./resources/ui/shop/title-blood-champion.webp": "e3a701176619",
     "./resources/ui/shop/title-dawn-pilgrim.webp": "14c92d9fb9a5",
-    "./resources/ui/shop/title-lantern-bearer.webp": "c75cad735b7f",
+    "./resources/ui/shop/title-lantern-bearer.webp": "9c64ccd22a66",
     "./resources/ui/shop/title-shadow-duelist.webp": "b4eb1a26871e",
-    "./resources/ui/shop/title-shrine-tycoon.webp": "03ea89a464a8",
+    "./resources/ui/shop/title-shrine-tycoon.webp": "bc562ed990b8",
     "./resources/ui/shop/title-sovereign-blade.webp": "78f49358f17e",
     "./resources/ui/skill-tree/blade-medallion.webp": "117ac00018f0",
     "./resources/ui/skill-tree/spirit-medallion.webp": "e8115d898027",
