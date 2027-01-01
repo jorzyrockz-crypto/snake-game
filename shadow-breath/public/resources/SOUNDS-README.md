@@ -83,6 +83,7 @@ Skill + ultimate lines per hero (skill order: Skill 1 / Skill 2 / Skill 3 / Ulti
 | `hana` | `blossom-snare-1/2.mp3` | `starfall-ribbon-1/2.mp3` | `dreamstep-bloom-1/2.mp3` | `thousand-petal-eclipse-1.mp3` |
 | `jorux` | `dragon-core-blast-1.mp3` | `coiling-dragon-rush-1.mp3` | `tri-dragon-roar-1.mp3` | `inferno-dragon-descent-1.mp3` |
 | `asta` | `herb-tonic-toss-1/2.mp3` | `vine-ward-1/2.mp3` | `clover-breeze-1/2.mp3` | `sanctuary-bloom-1.mp3` |
+| `gwyn` | `sovereigns-authority-1/2.mp3` | `shadow-exchange-1/2.mp3` | `pale-domain-1/2.mp3` | `command-arise-1.mp3` |
 
 Jorux additionally ships `atk-1.mp3` / `atk-2.mp3` / `atk-3.mp3` (basic-combo
 kiai on hits 1 / 2 / 3, the finisher sharing hit 3) and `knockback-1.mp3`
@@ -93,7 +94,7 @@ in `src/audio.ts`.
 
 `asta` additionally ships basic-combo kiai (`atk-1/2/3.mp3`), dash lines
 (`dash-1/2.mp3`), and Clover Mote passive lines (`clover-spawn-1.mp3`,
-`clover-pickup-1.mp3`), all registered in `HERO_VOICE_FILES.asta`.
+`clover-pickup-1.mp3`), all registered in `HERO_VOICE_FILES.asta`. `gwyn` ships the common lines plus basics (`atk-1/2/3.mp3`), dash (`dash-1/2.mp3`), and Soul Extraction lines (`awaken-1/2.mp3`, `soldier-expire-1.mp3`, PvP `shadow-claim-1.mp3`).
 
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.
