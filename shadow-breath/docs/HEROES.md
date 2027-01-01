@@ -9,6 +9,14 @@ kit behavior in `src/game/simulation.ts` (`basicHit`, `skillHit`,
 All heroes share the same input skeleton: 3-hit light combo, heavy strike,
 dash, jump, Skill 1/2/3 (U · I · O / 1 · 2 · 3), ultimate at 100 energy (E / K).
 
+**Visual scale (rendering only).** `CharacterConfig.renderScale` scales a hero's
+in-battle body sprite about its feet (default `1` = the shipped atlas size). Theo
+ships `renderScale: 0.85` so his silhouette reads as the 14-year-old he is: the 2K
+atlas files stay untouched, his feet stay on the lane line, and his hurtbox, 148
+melee reach, S3 Aegis shield, Earth Mark VFX and Pebble all keep `1.0`. Applied in
+`renderer.ts` (`heroBodyScale` / `heroBodyBox` / `heroHeadLift`) and pinned by
+`src/game/theoRenderScale.test.ts`.
+
 ## Roster at a glance
 
 Base stats from `CHARACTERS` (before allocation/pet bonuses):
@@ -53,8 +61,18 @@ skills spend or detonate. Constants live beside the kit in `config.ts` /
   18% (×1.5, +0.35 multiplier vs Frozen); hits on Frozen trigger a Shatter
   ice burst. Blizzard Tempest raises a Hexagonal Ice Barrier (15% max HP
   pool + 20% ward, 4s). *(See COMBAT.md for the shared status rules.)*
-- **Ren — Ignite.** Basics/skills apply burning Ignite stacks over time;
-  Dragon's Breath detonates them. *(Constants: `applyIgnite` in simulation.)*
+  The Chill/Freeze/Shatter state is drawn from the Frostbite mark sheet
+  (`YUKI_FROSTBITE_MARK_ATLAS`, contract in `YUKI_FROSTBITE_MARK`; see
+  ART_ASSETS.md) — a readout only, no gameplay numbers moved.
+- **Ren — Ignite.** Basics/skills apply burning Ignite stacks over time
+  (cap 3); Dragon's Breath detonates them for +10 a stack. A dragon-fire
+  finisher (Dragon's Breath or Solar Inferno) landing on a demon already at
+  3 stacks locks the brand and consumes it — Solar Inferno detonates a maxed
+  brand instead of refreshing it, and primes anything below the cap to 3.
+  *(Constants: `applyIgnite` / `igniteStacksOf` in simulation.)* The
+  Chill-style readout is the Ignite mark sheet (`REN_IGNITE_MARK_ATLAS`,
+  contract in `REN_IGNITE_MARK`; see ART_ASSETS.md) — a readout only, no
+  damage numbers moved.
 - **Zeko — Static & Momentum.** Skills apply Static (cap 5) which detonates
   via Tempest Fang Overdrive; landing skills builds Momentum (speed/tempo).
 - **Lumi — Spirit Threads.** Basics weave Threads (max 4, −5% move speed

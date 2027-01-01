@@ -63,7 +63,7 @@ Stacking debuffs are the heart of each kit. Generic fields on every enemy:
 | Status | Source hero | Rule |
 |---|---|---|
 | Chilled → Frozen | Yuki | Max 5 stacks, 6s; −8% move/attack speed per stack; at 5, Frozen 1.5s. Hits on Frozen trigger Shatter burst (14 dmg / 95px). `applyChill` |
-| Ignite | Ren | Burning stacks over time; Dragon's Breath detonates. `applyIgnite` |
+| Ignite | Ren | Burning stacks over time (cap 3); Dragon's Breath detonates for +10 a stack, and any dragon-fire finisher on a maxed brand consumes it. `applyIgnite` / `igniteStacksOf` |
 | Static | Zeko | Max 5 stacks (`STATIC_CAP`); detonates via ult; splash to neighbors. `applyStatic` / `detonateStatic` |
 | Spirit Threads | Lumi | Max 4 stacks (`SPIRIT_THREAD`), −5% move speed each; Lattice/Weaver detonate. `applySpiritThread` |
 | Hex | Vexa | Branded demon takes amplified damage; Eclipse detonates every Hex. `applyHex` / `VEXA_HEX` |

@@ -99,6 +99,7 @@ function addEnemy(state: GameState, hp = 100, x = 360, lane = 1): EnemyStateData
     igniteStacks: 0,
     dead: false,
   });
+  // `spawnEnemy` already pushed the demon into `state.enemies`.
   state.player.x = 300;
   state.player.lane = 1;
   state.player.facing = 1;

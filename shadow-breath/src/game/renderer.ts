@@ -36,84 +36,91 @@ import {
 import { PET_CONFIGS, PEBBLE_ASSIST_ANIM, type PetId } from './pets';
 import type { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
+  ARACHNID_BOSS_ATLASES,
+  ARACHNID_BOSS_SKILLS,
+  ASURA_BOSS_ATLASES,
+  ASURA_BOSS_SKILLS,
   ATLASES,
-  PET_PROJECTILES_ATLAS,
-  PET_PROJECTILE_ROW,
-  STATE_ATLASES,
-  HURT_POSE_SECONDS,
-  PLAYER_KNOCKBACK,
+  backdropForStage,
   BOSS_ATLASES,
   BOSS_DEATH_SPRITES,
   BOSS_INTRO_ARRIVE_AT,
   BOSS_INTRO_FIGHT_AT,
   BOSS_INTRO_SPECS,
+  BOSS_RENDER_SIZES,
+  bossPhaseCount,
+  CELESTIAL_SOUL_WEAVER,
+  CHARACTERS,
+  CLONE_ULT_CD,
+  DEMON_ATLASES,
+  DEMON_GOD_BOSS_ATLASES,
+  DEMON_GOD_BOSS_SKILLS,
+  DOJO_FIGHT_FLASH_TIME,
+  dojoCountdownPhase,
+  DRAGON_ONI_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_SKILLS,
+  EARTH_AEGIS,
+  ENEMIES,
+  enemyRenderSize,
+  MARK_TONE,
+  FAERIE_WARD,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  GOLEM_AWAKENING,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
-  PEBBLE_VFX_ATLAS,
-  VEXA_BOLT_ATLAS,
-  LUMI_ARROW_VFX_ATLAS,
+  groundY,
   HANA_BOLT_VFX_ATLAS,
-  JORUX_SKILLS_ATLAS,
-  FAERIE_WARD,
+  HERO_RENDER_SIZE,
+  HURT_POSE_SECONDS,
   isGrimmVfxKind,
-  pebbleVfxFor,
-  vexaBoltVfxFor,
+  JORUX_SKILLS_ATLAS,
+  KITSUNE_BOSS_ATLASES,
+  KITSUNE_BOSS_SKILLS,
+  KITSUNE_CLONE_OFFSET,
+  KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_BOSS_SKILLS,
+  KUROKAGE_PROJECTILE_ATLASES,
+  LANE_HOP_DURATION,
+  LANE_HOP_HEIGHT,
+  LUMI_ARROW_VFX_ATLAS,
   lumiArrowVfxFor,
-  CHARACTERS,
-  DEMON_ATLASES,
-  ENEMIES,
   MINION_ATLASES,
   MINION_CONFIGS,
   MINION_VFX_ATLASES,
-  GAME_HEIGHT,
-  GAME_WIDTH,
-  DOJO_FIGHT_FLASH_TIME,
-  dojoCountdownPhase,
-  CLONE_ULT_CD,
-  HERO_RENDER_SIZE,
+  PEBBLE_VFX_ATLAS,
+  pebbleVfxFor,
+  PET_PROJECTILE_ROW,
+  PET_PROJECTILES_ATLAS,
+  PLAYER_KNOCKBACK,
+  RANGED_MINION_SPECS,
+  REN_IGNITE_MARK,
+  REN_IGNITE_MARK_ATLAS,
   SEISMIC_COUNTER,
   SPIRIT_FIST_BARRAGE,
-  EARTH_AEGIS,
-  GOLEM_AWAKENING,
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
-  CELESTIAL_SOUL_WEAVER,
   legionFrameAt,
   sanctuaryFrameAt,
-  ASURA_BOSS_ATLASES,
-  ASURA_BOSS_SKILLS,
-  DRAGON_ONI_BOSS_SKILLS,
-  DEMON_GOD_BOSS_ATLASES,
-  DEMON_GOD_BOSS_SKILLS,
-  KITSUNE_CLONE_OFFSET,
-  KITSUNE_BOSS_SKILLS,
-  ARACHNID_BOSS_ATLASES,
-  KUROKAGE_BOSS_ATLASES,
-  KUROKAGE_PROJECTILE_ATLASES,
-  ARACHNID_BOSS_SKILLS,
-  BOSS_RENDER_SIZES,
-  KUROKAGE_BOSS_SKILLS,
-  DRAGON_ONI_BOSS_ATLASES,
-  KITSUNE_BOSS_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
-  SKILL_ATLASES,
-  backdropForStage,
-  groundY,
-  LANE_HOP_DURATION,
-  LANE_HOP_HEIGHT,
-  stageFor,
   SIDE_SCROLL_PAD,
-  RANGED_MINION_SPECS,
-  bossPhaseCount,
+  SKILL_ATLASES,
+  stageFor,
+  STATE_ATLASES,
+  VEXA_BOLT_ATLAS,
+  vexaBoltVfxFor,
   YUKI_FROSTBITE,
+  YUKI_FROSTBITE_MARK,
+  YUKI_FROSTBITE_MARK_ATLAS,
 } from './config';
 import type {
   AtlasSkillEffectKind,
   BossAttackState,
   BossId,
   BossHazard,
+  CharacterConfig,
   CharacterId,
   EffectAtlasDefinition,
   EnemyStateData,
@@ -132,7 +139,7 @@ import type {
   SkillEffectKind,
 } from './types';
 import { clamp } from './random';
-import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf } from './simulation';
+import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf, enemyHurtboxHalfWidth, igniteStacksOf } from './simulation';
 
 function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
   if (!image?.complete) return undefined;
@@ -1092,10 +1099,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       const atlas = usableImage(assets.get(atlasKey), 2048, 2048);
       if (!atlas) requestAtlasArt(assets, atlasKey);
 
-      let frameIdx = 0;
-      let drawSize = 190;
-      let drawX = effect.x;
-      let drawY = gy - 72;
+      let frameIdx: number;
+      let drawSize: number;
+      let drawX: number;
+      let drawY: number;
       if (isUlt) {
         // 16 sequential frames synced 1:1 with Asta's Ult cast sheet using exact choreography timing.
         const clock = state.char === 'asta' && state.player.attack?.kind === 'ultimate'
@@ -1805,6 +1812,172 @@ function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enem
 export type HeroStateSlot = 'air' | 'knock' | 'lowHp' | 'death';
 
 /**
+ * Visual-only body scale for a hero's in-battle sprite. `CharacterConfig.
+ * renderScale` defaults to 1 (the shipped atlas size); Theo sets 0.85 so his
+ * silhouette reads as the 14-year-old he is. Nothing here touches the atlas
+ * files, the hurtbox, the melee reach, or any VFX/pet scale.
+ */
+export function heroBodyScale(character: Pick<CharacterConfig, 'renderScale'>): number {
+  const scale = character.renderScale ?? 1;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+/**
+ * The drawn body box for a hero standing at (feetX, feetY). The bottom edge
+ * stays on `feetY` whatever `renderScale` says, so a scaled hero neither
+ * floats above the stone path nor sinks into it — only the top edge moves.
+ */
+export function heroBodyBox(
+  character: Pick<CharacterConfig, 'renderScale'>,
+  feetX: number,
+  feetY: number,
+): { left: number; right: number; top: number; bottom: number; size: number } {
+  const size = HERO_RENDER_SIZE * heroBodyScale(character);
+  return { left: feetX - size / 2, right: feetX + size / 2, top: feetY - size, bottom: feetY, size };
+}
+
+/**
+ * How much shorter the drawn body is than the 148px reference, in px. Overlays
+ * that sit a fixed distance above the hero's head (the Dojo clone-mark pip
+ * rows) shift down by this much so they keep the same gap above a scaled
+ * hero's head instead of drifting up into empty air. Zero for every hero
+ * without a `renderScale`.
+ */
+export function heroHeadLift(character: Pick<CharacterConfig, 'renderScale'>): number {
+  return HERO_RENDER_SIZE * (1 - heroBodyScale(character));
+}
+
+/* ------------------------------------------------------------------ *
+ * Yuki's Frostbite passive mark (YUKI_FROSTBITE_MARK_ATLAS).
+ *
+ * The sheet is a readout, not a mechanic: Chill stacks 1–4 each loop a
+ * two-frame pair (120 ms then 130 ms), a frozen demon locks onto the four
+ * Freeze-lock frames (90 ms each), and a shatter plays the four-frame Ice
+ * Shatter burst once (90/110/120/140 ms) before the mark clears. Both
+ * mappers are pure so the timing contract is testable without a canvas.
+ * ------------------------------------------------------------------ */
+
+/** Mark frame for a demon's current Chill state, or null when there is no mark. */
+export function frostbiteMarkFrame(stacks: number, frozen: boolean, elapsedMs: number, animate = true): number | null {
+  const t = ((elapsedMs % 60000) + 60000) % 60000;
+  if (frozen) {
+    const loop = YUKI_FROSTBITE_MARK.freezeLoop;
+    return loop[Math.floor(t / YUKI_FROSTBITE_MARK.freezeHoldMs) % loop.length];
+  }
+  const capped = Math.max(0, Math.min(YUKI_FROSTBITE_MARK.chillLoop.length, Math.floor(stacks)));
+  if (capped === 0) return null;
+  const pair = YUKI_FROSTBITE_MARK.chillLoop[capped - 1];
+  // Held marks (1–2 stacks, see MARK_TONE.breatheMaxStacks) sit on the first
+  // frame of the pair; only the top tiers and the Freeze lock loop animate.
+  if (!animate) return pair[0];
+  const [firstMs, secondMs] = YUKI_FROSTBITE_MARK.chillHoldMs;
+  return t % (firstMs + secondMs) < firstMs ? pair[0] : pair[1];
+}
+
+/** One-shot Ice Shatter burst frame for a burst that started `ageMs` ago, or null once it has faded. */
+export function frostbiteShatterFrame(ageMs: number): number | null {
+  const holds = YUKI_FROSTBITE_MARK.shatterHoldMs;
+  let elapsed = 0;
+  for (let i = 0; i < holds.length; i += 1) {
+    elapsed += holds[i];
+    if (ageMs < elapsed) return YUKI_FROSTBITE_MARK.shatterBurst[i];
+  }
+  return null;
+}
+
+/**
+ * Body width a passive mark is sized against: a lord's hurtbox where the game
+ * has one, otherwise the demon's drawn body. Stack marks are a fraction of
+ * this (`MARK_TONE.stackScale`) so they sit on the target instead of over it.
+ */
+function markBodyWidth(enemy: EnemyStateData): number {
+  const half = enemyHurtboxHalfWidth(enemy);
+  return half > 0 ? half * 2 : enemyRenderSize(enemy) * (enemy.renderScale ?? 1);
+}
+
+/**
+ * Source rect for one frame of a 4×4 effect sheet — the single slicing rule
+ * every mark/VFX sheet shares: `col = frame % 4`, `row = Math.floor(frame / 4)`.
+ * The cell is derived from the image, so a 2048² sheet (512px cells) and its
+ * 1024² phone sibling (256px cells) slice identically through one draw path.
+ */
+export function atlasCellRect(
+  image: HTMLImageElement,
+  frame: number,
+  columns = 4,
+): { sx: number; sy: number; cell: number } {
+  const cell = cellOf(image, columns);
+  return {
+    sx: (frame % columns) * cell,
+    sy: Math.floor(frame / columns) * cell,
+    cell,
+  };
+}
+
+/** Frostbite mark sheet slicing (see `atlasCellRect`). */
+export function frostbiteMarkCell(
+  image: HTMLImageElement,
+  frame: number,
+): { sx: number; sy: number; cell: number } {
+  return atlasCellRect(image, frame, YUKI_FROSTBITE_MARK_ATLAS.columns);
+}
+
+/* ------------------------------------------------------------------ *
+ * Ren's Ignite passive mark (REN_IGNITE_MARK_ATLAS).
+ *
+ * Row 1–2 loop the brand by stack count (1 → four frames, 2 and 3 → a
+ * two-frame pair), row 3 is the one-shot Finisher Lock that chains into
+ * row 4's Inferno Pop when a dragon-fire finisher lands on a maxed brand.
+ * Both mappers are pure so the timing contract is testable without a canvas.
+ * ------------------------------------------------------------------ */
+
+/** Brand frame for a demon's current Ignite stacks, or null when it is not burning. */
+export function igniteMarkFrame(stacks: number, elapsedMs: number, animate = true): number | null {
+  const tiers = REN_IGNITE_MARK.igniteLoop;
+  const capped = Math.max(0, Math.min(tiers.length, Math.floor(stacks)));
+  if (capped === 0) return null;
+  const tier = tiers[capped - 1];
+  // Held marks (1–2 stacks, see MARK_TONE.breatheMaxStacks) sit on the first
+  // frame of the tier; the max tier animates.
+  if (!animate) return tier.frames[0];
+  const total = tier.holdMs.reduce((sum, ms) => sum + ms, 0);
+  let t = ((elapsedMs % total) + total) % total;
+  for (let i = 0; i < tier.frames.length; i += 1) {
+    if (t < tier.holdMs[i]) return tier.frames[i];
+    t -= tier.holdMs[i];
+  }
+  return tier.frames[tier.frames.length - 1];
+}
+
+/**
+ * One-shot finisher frame for an Ignite detonation that happened `ageMs` ago:
+ * the Finisher Lock row first (only for a max-stack brand), chained into the
+ * Inferno Pop row, then null once the smoke has faded.
+ */
+export function igniteFinisherFrame(ageMs: number, lock: boolean): { frame: number; phase: 'lock' | 'pop' } | null {
+  const { finisherLock, infernoPop, finisherLockMs } = REN_IGNITE_MARK;
+  let t = ageMs;
+  if (lock) {
+    if (t < finisherLockMs) {
+      let elapsed = 0;
+      for (let i = 0; i < finisherLock.frames.length; i += 1) {
+        elapsed += finisherLock.holdMs[i];
+        if (t < elapsed) return { frame: finisherLock.frames[i], phase: 'lock' };
+      }
+    }
+    t -= finisherLockMs;
+  }
+  if (t >= 0 && t < REN_IGNITE_MARK.infernoPopMs) {
+    let elapsed = 0;
+    for (let i = 0; i < infernoPop.frames.length; i += 1) {
+      elapsed += infernoPop.holdMs[i];
+      if (t < elapsed) return { frame: infernoPop.frames[i], phase: 'pop' };
+    }
+  }
+  return null;
+}
+
+/**
  * Signature poses that outrank every state-sheet row. Adding a state sheet to a
  * hero must never quietly delete the tell for one of their abilities, so any
  * hero-specific pose lives here rather than in `pickHeroState`.
@@ -1974,6 +2147,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
+  // Visual-only body scale (Theo 0.85). Applied to the hero BODY blits only,
+  // about the feet anchor at (player.x, y), so his silhouette reads younger
+  // while his feet stay on the lane line. Shield/brace VFX, Earth Marks and
+  // Pebble are drawn elsewhere and keep 1.0.
+  const bodyScale = heroBodyScale(character);
   // Yuki's Hexagonal Ice Barrier: a faceted ward drawn behind the sprite
   // while the Tempest barrier pool stands.
   if ((player.frostBarrier ?? 0) > 0) {
@@ -2333,7 +2511,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   if (ultPose && joruxCastImage && joruxUltSeq) {
     ctx.save();
     ctx.translate(ultPose.x, ultPose.y);
-    ctx.scale(joruxUltSeq.dir || 1, 1);
+    ctx.scale((joruxUltSeq.dir || 1) * bodyScale, bodyScale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = heroSmoothing;
     const castCell = cellOf(joruxCastImage, JORUX_SKILLS_ATLAS.columns);
@@ -2355,7 +2533,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // row until the sheet lands.
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    ctx.scale(player.facing * bodyScale, bodyScale);
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = heroSmoothing;
@@ -2377,7 +2555,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // the base atlas (both are 512px cells normalized to one ground baseline).
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    ctx.scale(player.facing * bodyScale, bodyScale);
     // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
     // middle, so mid-cast he is upside down and the storm underneath him is
     // what hits the floor.
@@ -2412,7 +2590,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // and ground anchor as the base atlas branch below.
     ctx.save();
     ctx.translate(player.x, y);
-    ctx.scale(player.facing, 1);
+    ctx.scale(player.facing * bodyScale, bodyScale);
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = heroSmoothing;
@@ -2461,7 +2639,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const ultSpriteScale = !yukiPoseImg && state.char === 'yuki' && player.attack?.kind === 'ultimate'
       ? YUKI_ULT_SPRITE_SCALE
       : 1;
-    ctx.scale(player.facing * ultSpriteScale, ultSpriteScale);
+    ctx.scale(player.facing * ultSpriteScale * bodyScale, ultSpriteScale * bodyScale);
     if (spinCast && !yukiPoseImg) {
       ctx.translate(0, -size * 0.5);
       ctx.rotate(-spinProgress * Math.PI * 2);
@@ -2525,12 +2703,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     }
     ctx.restore();
   } else if (state.char === 'zeko') {
-    drawZekoFallback(ctx, player.x, y, player.facing, size, frame, row);
+    drawZekoFallback(ctx, player.x, y, player.facing, size * bodyScale, frame, row);
   } else {
     if (state.char === 'vexa') {
-      drawVexaFallback(ctx, player.x, y, player.facing, size, state.elapsed, player.moving);
+      drawVexaFallback(ctx, player.x, y, player.facing, size * bodyScale, state.elapsed, player.moving);
     } else {
-      fallbackFighter(ctx, player.x, y, character.color, player.facing, size);
+      // Procedural stand-in for a missing atlas: same feet anchor, same
+      // visual-only body scale, so a failed art load never pops him back up.
+      fallbackFighter(ctx, player.x, y, character.color, player.facing, size * bodyScale);
     }
   }
 
@@ -2584,8 +2764,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       const sy = groundY(unit.lane);
       const scale = domainOn ? 1.16 : 1;
       const ms = Math.max(0, unit.phaseTime * 1000);
-      let row = 0;
-      let col = 0;
+      let row: number;
+      let col: number;
       if (unit.phase === 'spawn') {
         row = 0;
         col = stepFrame(ms, [110, 100, 120, 150]);
@@ -2876,6 +3056,7 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState, assets?: 
     const stacks = enemy.hexStacks ?? 1;
     const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 145 : 78);
     if (img) {
+      // Hex mark sheet (vexaPassive) — the canonical brand when it has loaded.
       const cell = hexMarkCell(stacks, state.elapsed);
       const col = cell % 4;
       const row = Math.floor(cell / 4);
@@ -2888,20 +3069,24 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState, assets?: 
       ctx.restore();
       return;
     }
+    // Procedural fallback (sheet missing): tone-down (MARK_TONE) — a small,
+    // slow brand parked just above the bar, not a sigil over the demon.
+    const fallbackY = groundY(enemy.lane) - (enemy.kind === 'boss' ? 300 : 192);
     ctx.save();
-    ctx.translate(enemy.x, y + Math.sin(state.elapsed * 5 + enemy.id) * 3);
+    ctx.translate(enemy.x, fallbackY + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
+    ctx.globalAlpha = MARK_TONE.stackAlpha;
     ctx.strokeStyle = '#c084fc';
-    ctx.fillStyle = 'rgba(168,85,247,.4)';
+    ctx.fillStyle = 'rgba(168,85,247,.28)';
     ctx.shadowColor = '#a855f7';
     ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     for (const flip of [0, Math.PI]) {
       ctx.save();
-      ctx.rotate(state.elapsed * 3 + flip);
+      ctx.rotate(state.elapsed * MARK_TONE.brandSpin + flip);
       ctx.beginPath();
-      ctx.moveTo(0, -13);
-      ctx.lineTo(12, 9);
-      ctx.lineTo(-12, 9);
+      ctx.moveTo(0, -9);
+      ctx.lineTo(8, 6);
+      ctx.lineTo(-8, 6);
       ctx.closePath();
       ctx.stroke();
       ctx.fill();
@@ -2983,18 +3168,20 @@ function drawEarthMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.save();
   state.enemies.forEach((enemy) => {
     if (enemy.dead || (enemy.earthMark ?? 0) <= 0) return;
-    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 250 : 150);
+    // Tone-down (MARK_TONE): smaller, slower and dimmer, parked above the bar.
+    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 272 : 176);
     ctx.save();
-    ctx.translate(enemy.x, y + Math.sin(state.elapsed * 5 + enemy.id) * 3);
-    ctx.rotate(state.elapsed * 4);
+    ctx.translate(enemy.x, y + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
+    ctx.rotate(state.elapsed * MARK_TONE.brandSpin);
+    ctx.globalAlpha = MARK_TONE.stackAlpha;
     ctx.fillStyle = '#34d399';
     ctx.shadowColor = '#34d399';
     ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.moveTo(0, -11);
-    ctx.lineTo(8, 0);
-    ctx.lineTo(0, 11);
-    ctx.lineTo(-8, 0);
+    ctx.moveTo(0, -7);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(0, 7);
+    ctx.lineTo(-5, 0);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -5338,6 +5525,7 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
   const flowerImg = assets ? usableImage(assets.get('lumiPassive'), 2048, 2048) : null;
   if (assets && !flowerImg) requestAtlasArt(assets, 'lumiPassive');
   if (flowerImg) {
+    // Spirit flower sheet (lumiPassive) — the canonical ring when it has loaded.
     const cell = spiritFlowerMarkCell(stacks, state.elapsed);
     const col = cell % 4;
     const row = Math.floor(cell / 4);
@@ -5350,7 +5538,9 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
     ctx.restore();
     return;
   }
-  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 9 : 6)) * (maxed ? 0.28 : 0.15);
+  // Procedural fallback (sheet missing): tone-down (MARK_TONE) — a slow
+  // breathe instead of a fast pulse so the ring does not shout over the fight.
+  const pulse = 1 + Math.sin(state.elapsed * (maxed ? 4 : Math.PI * 2 * MARK_TONE.breatheHz)) * (maxed ? 0.18 : 0.08);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pulse, pulse);
@@ -5369,7 +5559,7 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
   }
   if (maxed) {
     // Soft halo so the fully-flowered demon reads at a glance.
-    ctx.globalAlpha = 0.35 + 0.2 * Math.sin(state.elapsed * 9);
+    ctx.globalAlpha = 0.25 + 0.12 * Math.sin(state.elapsed * 4);
     ctx.beginPath();
     ctx.arc(0, 0, 11, 0, Math.PI * 2);
     ctx.stroke();
@@ -5648,10 +5838,23 @@ function drawArachnidPhaseAura(ctx: CanvasRenderingContext2D, size: number, elap
  * Earth Mark, Ren-clone Ignite, Lumi-clone Threads, Zeko-clone Static, and
  * Vexa-clone Hex (with its HEXED tag). Row slots are fixed so rows never collide.
  */
+/**
+ * Pulse scale for a PvP clone mark row. PvP clarity pass (MARK_TONE
+ * .pvpCalmStacks): a low-stack opponent mark keeps its pips but breathes
+ * slowly and shallowly instead of strobing, so peripheral marks stay quiet.
+ */
+export function cloneMarkPulse(stacks: number, elapsed: number, pulseFast: boolean): number {
+  const calm = stacks <= MARK_TONE.pvpCalmStacks;
+  return 1 + Math.sin(elapsed * (calm ? 3 : pulseFast ? 10 : 6)) * (calm ? 0.08 : 0.15);
+}
+
 function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState, dy: number, stacks: number, max: number, lit: string, dim: string, pulseFast = false): void {
   const player = state.player;
-  const y = groundY(player.lane) - player.jump + dy;
-  const pulse = 1 + Math.sin(state.elapsed * (pulseFast ? 10 : 6)) * 0.15;
+  // Rows sit a fixed distance above the hero's head, so they ride down with a
+  // scaled body (Theo 0.88) instead of drifting up into empty air. Zero for
+  // every hero without a `renderScale`.
+  const y = groundY(player.lane) - player.jump + dy + heroHeadLift(CHARACTERS[state.char]);
+  const pulse = cloneMarkPulse(stacks, state.elapsed, pulseFast);
   ctx.save();
   ctx.translate(player.x, y);
   ctx.scale(pulse, pulse);
@@ -5694,8 +5897,10 @@ function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): 
   const hexStacks = player.cloneHexStacks ?? 0;
   if (hexStacks > 0) {
     const maxed = hexStacks >= 3;
-    const y = groundY(player.lane) - player.jump - 132;
-    const pulse = 1 + Math.sin(state.elapsed * (maxed ? 10 : 6)) * (maxed ? 0.22 : 0.12);
+    // PvP clarity: same calm rule as the pip rows — slow, shallow pulse at low stacks.
+    const calm = hexStacks <= MARK_TONE.pvpCalmStacks;
+    const y = groundY(player.lane) - player.jump - 132 + heroHeadLift(CHARACTERS[state.char]);
+    const pulse = 1 + Math.sin(state.elapsed * (calm ? 3 : maxed ? 10 : 6)) * (calm ? 0.08 : maxed ? 0.22 : 0.12);
     ctx.save();
     ctx.translate(player.x, y);
     ctx.scale(pulse, pulse);
@@ -5730,7 +5935,7 @@ function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): 
     ctx.restore();
   }
   if ((player.cloneStunTimer ?? 0) > 0) {
-    const y = groundY(player.lane) - player.jump - 96;
+    const y = groundY(player.lane) - player.jump - 96 + heroHeadLift(CHARACTERS[state.char]);
     ctx.save();
     ctx.font = 'bold 11px system-ui';
     ctx.textAlign = 'center';
@@ -5879,7 +6084,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   // One shared size table (config) so the melee hurt box and the drawn sprite can
   // never disagree about how wide a lord is.
-  const baseSize = enemy.heroId ? HERO_RENDER_SIZE : boss ? BOSS_RENDER_SIZES[enemy.bossId ?? 'overlord'] : minionCfg ? minionCfg.size : config.size;
+  const baseSize = enemyRenderSize(enemy);
   // Abyss Mode minified waves shrink their lord without touching the sprite sheet.
   const size = baseSize * (enemy.renderScale ?? 1);
   const facing = enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1);
@@ -6137,26 +6342,99 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.arc(size * 0.08, -size * 0.53, 3, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Yuki's Chilled: an icy tint deepening with stacks, plus stack pips overhead.
+  // Yuki's Chilled: an icy tint deepening with stacks, plus the Frostbite
+  // mark sheet overhead (Chill 1-4 loops, Freeze lock, and the one-shot Ice
+  // Shatter burst drawn separately in drawFrostShatterBursts). The old pip
+  // row survives as the fallback when the sheet has not landed yet.
   const chillStacks = chillStacksOf(enemy);
-  if (chillStacks > 0) {
+  const frozenSolid = enemy.freeze > 0;
+  if (chillStacks > 0 || frozenSolid) {
+    const tintStacks = frozenSolid ? YUKI_FROSTBITE.maxStacks : chillStacks;
     ctx.save();
-    ctx.globalAlpha = 0.1 + chillStacks * 0.045;
+    ctx.globalAlpha = 0.1 + tintStacks * 0.045;
     ctx.fillStyle = '#67e8f9';
     ctx.beginPath();
     ctx.ellipse(0, -size * 0.45, size * 0.34, size * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    ctx.save();
-    const pipY = -size - 14;
-    for (let i = 0; i < YUKI_FROSTBITE.maxStacks; i += 1) {
-      ctx.globalAlpha = i < chillStacks ? 0.95 : 0.25;
-      ctx.fillStyle = i < chillStacks ? '#a5f3fc' : '#155e75';
-      ctx.beginPath();
-      ctx.arc((i - (YUKI_FROSTBITE.maxStacks - 1) / 2) * 9, pipY, 2.6, 0, Math.PI * 2);
-      ctx.fill();
+    const markImage = usableImage(
+      assets.get(YUKI_FROSTBITE_MARK_ATLAS.asset),
+      YUKI_FROSTBITE_MARK_ATLAS.width,
+      YUKI_FROSTBITE_MARK_ATLAS.height,
+    );
+    if (!markImage) requestAtlasArt(assets, YUKI_FROSTBITE_MARK_ATLAS.asset);
+    // Tone-down (MARK_TONE): 1–2 stacks hold the first frame of their pair and
+    // breathe slowly; the loop only animates at the top tiers and while frozen.
+    const held = !frozenSolid && chillStacks <= MARK_TONE.breatheMaxStacks;
+    const markFrame = markImage
+      ? frostbiteMarkFrame(chillStacks, frozenSolid, state.elapsed * 1000, !held)
+      : null;
+    if (markImage && markFrame !== null) {
+      // Cell bottom on the lane line, centred on the demon, at a fraction of its
+      // body width so the brand sits on the target instead of over its silhouette.
+      const { sx, sy, cell: markCell } = frostbiteMarkCell(markImage, markFrame);
+      const markSize = markBodyWidth(enemy) * MARK_TONE.stackScale;
+      const breathe = held
+        ? MARK_TONE.breatheDepth * (0.5 + 0.5 * Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz))
+        : 0;
+      ctx.save();
+      ctx.globalAlpha = (enemy.dead || enemy.hp <= 0 ? MARK_TONE.dyingMarkAlpha : 1) * (MARK_TONE.stackAlpha - breathe);
+      // Stack rows stay normal-blended; only the Freeze lock row is allowed to glow.
+      if (frozenSolid) ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(
+        markImage,
+        sx,
+        sy,
+        markCell,
+        markCell,
+        -markSize / 2,
+        -markSize,
+        markSize,
+        markSize,
+      );
+      ctx.restore();
+    } else {
+      ctx.save();
+      const pipY = -size - 14;
+      for (let i = 0; i < YUKI_FROSTBITE.maxStacks; i += 1) {
+        ctx.globalAlpha = i < chillStacks ? 0.95 : 0.25;
+        ctx.fillStyle = i < chillStacks ? '#a5f3fc' : '#155e75';
+        ctx.beginPath();
+        ctx.arc((i - (YUKI_FROSTBITE.maxStacks - 1) / 2) * 9, pipY, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
+  }
+  // Ren's Ignite brand: the ember mark loops by stack count (1–3) for as long
+  // as the demon burns; the one-shot Finisher Lock / Inferno Pop rows are drawn
+  // separately in drawIgniteFinisherBursts. Purely a readout — burn damage,
+  // stack caps and detonations stay in the simulation.
+  const igniteStacks = igniteStacksOf(enemy);
+  if (igniteStacks > 0) {
+    const markImage = usableImage(
+      assets.get(REN_IGNITE_MARK_ATLAS.asset),
+      REN_IGNITE_MARK_ATLAS.width,
+      REN_IGNITE_MARK_ATLAS.height,
+    );
+    if (!markImage) requestAtlasArt(assets, REN_IGNITE_MARK_ATLAS.asset);
+    // Tone-down (MARK_TONE): 1–2 stacks hold the first frame of their tier and
+    // breathe slowly; only the max tier animates.
+    const held = igniteStacks <= MARK_TONE.breatheMaxStacks;
+    const markFrame = markImage ? igniteMarkFrame(igniteStacks, state.elapsed * 1000, !held) : null;
+    if (markImage && markFrame !== null) {
+      // Cell bottom on the lane line, centred on the demon, at a fraction of its
+      // body width so the brand sits on the target instead of over its silhouette.
+      const { sx, sy, cell } = atlasCellRect(markImage, markFrame, REN_IGNITE_MARK_ATLAS.columns);
+      const markSize = markBodyWidth(enemy) * MARK_TONE.stackScale;
+      const breathe = held
+        ? MARK_TONE.breatheDepth * (0.5 + 0.5 * Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz))
+        : 0;
+      ctx.save();
+      ctx.globalAlpha = (enemy.dead || enemy.hp <= 0 ? MARK_TONE.dyingMarkAlpha : 1) * (MARK_TONE.stackAlpha - breathe);
+      ctx.drawImage(markImage, sx, sy, cell, cell, -markSize / 2, -markSize, markSize, markSize);
+      ctx.restore();
+    }
   }
   if (boss && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2) {
     const cycloneAtlas = SAMURAI_BOSS_ATLASES.demonicCyclone;
@@ -6604,6 +6882,99 @@ function drawEffects(
 
   ctx.restore();
   ctx.globalAlpha = 1;
+}
+
+/**
+ * Yuki's Ice Shatter bursts: the one-shot tail of the Frostbite mark sheet
+ * (row 4, F13–F16) played where a frozen demon detonated. The simulation only
+ * records where/when (visual-only `state.frostShatterBursts`); the 14 damage /
+ * 95 px radius and the mark clearing itself stay in `damageEnemy`.
+ */
+function drawFrostShatterBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const bursts = state.frostShatterBursts;
+  if (!bursts || bursts.length === 0) return;
+  const image = usableImage(
+    assets.get(YUKI_FROSTBITE_MARK_ATLAS.asset),
+    YUKI_FROSTBITE_MARK_ATLAS.width,
+    YUKI_FROSTBITE_MARK_ATLAS.height,
+  );
+  if (!image) {
+    requestAtlasArt(assets, YUKI_FROSTBITE_MARK_ATLAS.asset);
+    return;
+  }
+  // Sized to the AoE it announces: the art's visible burst fills ~83% of its
+  // cell, so 1.2× the 190 px diameter lands the ring on the 95 px radius.
+  const size = YUKI_FROSTBITE.shatterBurstRadius * 2 * YUKI_FROSTBITE_MARK.burstDiameterScale;
+  const lastFrame = YUKI_FROSTBITE_MARK.shatterBurst[YUKI_FROSTBITE_MARK.shatterBurst.length - 1];
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+  // Tone-down (MARK_TONE): the burst row is one of the two rows allowed to
+  // glow, and at most `maxBursts` of them draw in a frame (newest first) so a
+  // dense wave cannot stack a wall of flashes.
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = Math.max(0, bursts.length - MARK_TONE.maxBursts); i < bursts.length; i += 1) {
+    const burst = bursts[i];
+    const frame = frostbiteShatterFrame((state.elapsed - burst.at) * 1000);
+    if (frame === null) continue;
+    const { sx, sy, cell } = frostbiteMarkCell(image, frame);
+    const ground = groundY(burst.lane);
+    ctx.globalAlpha = frame === lastFrame ? MARK_TONE.burstTailAlpha : 1;
+    ctx.drawImage(
+      image,
+      sx,
+      sy,
+      cell,
+      cell,
+      burst.x - size / 2,
+      ground - size,
+      size,
+      size,
+    );
+  }
+  ctx.restore();
+}
+
+/**
+ * Ren's Ignite detonations: the Finisher Lock row (F09–F12) when a dragon-fire
+ * finisher landed on a max-stack brand, chained into the Inferno Pop row
+ * (F13–F16). The simulation only records where/when (`state.ignitePopBursts`,
+ * visual-only); the detonation damage and the brand clearing stay in the sim.
+ */
+function drawIgniteFinisherBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const bursts = state.ignitePopBursts;
+  if (!bursts || bursts.length === 0) return;
+  const image = usableImage(
+    assets.get(REN_IGNITE_MARK_ATLAS.asset),
+    REN_IGNITE_MARK_ATLAS.width,
+    REN_IGNITE_MARK_ATLAS.height,
+  );
+  if (!image) {
+    requestAtlasArt(assets, REN_IGNITE_MARK_ATLAS.asset);
+    return;
+  }
+  const columns = REN_IGNITE_MARK_ATLAS.columns;
+  const lockTail = REN_IGNITE_MARK.finisherLock.frames[REN_IGNITE_MARK.finisherLock.frames.length - 1];
+  const popTail = REN_IGNITE_MARK.infernoPop.frames[REN_IGNITE_MARK.infernoPop.frames.length - 1];
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+  // Tone-down (MARK_TONE): lock + pop are the glow rows, and at most
+  // `maxBursts` of them draw in a frame (newest first).
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = Math.max(0, bursts.length - MARK_TONE.maxBursts); i < bursts.length; i += 1) {
+    const burst = bursts[i];
+    const hit = igniteFinisherFrame((state.elapsed - burst.at) * 1000, burst.lock);
+    if (!hit) continue;
+    const { sx, sy, cell } = atlasCellRect(image, hit.frame, columns);
+    // The lock row is a brand-sized flourish; the pop is the detonation flash,
+    // drawn a little larger than the demon it consumed.
+    const size = burst.size * (hit.phase === 'lock' ? REN_IGNITE_MARK.markScale : REN_IGNITE_MARK.popScale);
+    const ground = groundY(burst.lane);
+    ctx.globalAlpha = hit.frame === lockTail || hit.frame === popTail ? MARK_TONE.burstTailAlpha : 1;
+    ctx.drawImage(image, sx, sy, cell, cell, burst.x - size / 2, ground - size, size, size);
+  }
+  ctx.restore();
 }
 
 function drawMinionVfxBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
@@ -7858,7 +8229,7 @@ function drawCoinDrops(
       ctx.fill();
     }
 
-    let frame = 0;
+    let frame: number;
     let drawSize = d.sizePx;
     let alpha = 1;
     if (d.state === 'spawn') {
@@ -8399,6 +8770,8 @@ export function drawGame(
       drawEnemy(ctx, state, enemy, assets);
     });
     drawMinionVfxBursts(ctx, state, assets);
+    drawFrostShatterBursts(ctx, state, assets);
+    drawIgniteFinisherBursts(ctx, state, assets);
     drawSpiritLantern(ctx, state);
     drawEnemyProjectiles(ctx, state, assets);
     drawSkillEffects(ctx, state, assets);
@@ -8684,10 +9057,10 @@ function drawJoruxSkillEffect(
       const lane = seq?.lane ?? effect.lane;
       const ground = groundY(lane);
       const tSec = local;
-      let frame = 0;
-      let anchorX = effect.x;
-      let anchorY = ground;
-      let phaseScale = 1;
+      let frame: number;
+      let anchorX: number;
+      let anchorY: number;
+      let phaseScale: number;
       let alpha = 1;
       if (seq && tSec < 0.4) {
         frame = Math.min(3, Math.floor(tSec / 0.1));

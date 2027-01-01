@@ -110,6 +110,16 @@ describe('whose figure the menu shows', () => {
     expect(html).toContain('notif-dot');
   });
 
+  it('keeps Spirit Point allocation on the hero figure, not in the stats block', () => {
+    const html = menu('story');
+    // The wide "Upgrade +N" pill is gone from the stat readout…
+    expect(html).not.toContain('spotlight-stat-upgrade');
+    expect(html).not.toContain('aria-label="Upgrade stats');
+    // …and the hero figure's action button is the single way in.
+    expect(count(html, 'aria-label="Stats upgrade')).toBe(1);
+    expect(html).toContain('class="spotlight-figure-actions"');
+  });
+
   it('puts exactly one figure on the open gauntlet, and it is the boss', () => {
     const html = plain(renderToString(
       <BossRushSelection
