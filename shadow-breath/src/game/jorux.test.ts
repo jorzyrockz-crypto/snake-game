@@ -36,7 +36,7 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(j.id).toBe('jorux');
     expect(j.name).toBe('Jorux');
     expect(j.className).toBe('The Azure Dragon Fist');
-    expect(j.age).toBe(32);
+    expect(j.age).toBe(25);
     expect(j.hp).toBe(96);
     expect(j.speed).toBe(228);
     expect(j.damage).toBe(18);

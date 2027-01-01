@@ -159,6 +159,8 @@ Verified source assets in `public/resources/`:
 | `yuki-glacial-spire-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Spire; 4×4 sequence, 512px cells |
 | `yuki-blizzard-tempest-atlas-v2.webp` | 2048×2048, transparent WebP | Blizzard Tempest; 4×4 sequence, 512px cells |
 | `yuki-glacial-nova-atlas-v2.webp` | 2048×2048, transparent WebP | Glacial Nova; 4×4 sequence, 512px cells |
+| `yuki-frostbite-mark-atlas.webp` (+ `-mobile.webp`) | 2048×2048, transparent lossy WebP (1024² phone sibling) | Frostbite passive mark: Chill 1–4 loops, Freeze lock, Ice Shatter burst; 4×4, 512px cells |
+| `ren-ignite-mark-atlas.webp` (+ `-mobile.webp`) | 2048×2048, transparent lossy WebP (1024² phone sibling) | Ignite passive mark: Ignite 1–3 loops, Finisher Lock, Inferno Pop; 4×4, 512px cells |
 | `ren-blazing-lunge-atlas.webp` | 2048×2048, transparent lossless WebP | Blazing Lunge; 4×4 sequence, 512px cells |
 | `ren-flame-wheel-atlas.webp` | 2048×2048, transparent lossless WebP | Flame Wheel; 4×4 sequence, 512px cells |
 | `ren-dragons-breath-atlas.webp` | 2048×2048, transparent lossless WebP | Dragon’s Breath; 4×4 sequence, 512px cells |

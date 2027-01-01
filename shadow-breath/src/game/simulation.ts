@@ -72,6 +72,7 @@ import {
   ARACHNID_WAVE_SPEED,
   BOSS_WALL_PAD,
   bossHurtboxHalfWidth,
+  enemyRenderSize,
   KUROKAGE_BLINK_COOLDOWN,
   KUROKAGE_BLINK_GHOST_LIFE,
   KUROKAGE_BLINK_LANDING,
@@ -1640,6 +1641,11 @@ export function damageEnemy(
   // an Ice Burst around it (never chains off its own burst splash).
   if (state.char === 'yuki' && !isShatterBurst && wasFrozen && amount > 0) {
     state.frostShatterSeq = (state.frostShatterSeq ?? 0) + 1;
+    // Visual-only: remember where the burst happened so the Frostbite mark
+    // sheet can play its 4-frame shatter row there (YUKI_FROSTBITE_MARK_ATLAS).
+    const shatterBursts = state.frostShatterBursts ?? (state.frostShatterBursts = []);
+    shatterBursts.push({ x: enemy.x, lane: enemy.lane, at: state.elapsed });
+    if (shatterBursts.length > 8) shatterBursts.splice(0, shatterBursts.length - 8);
     burst(state, enemy.x, groundY(enemy.lane) - 55, '#cffafe', 16, 200);
     floatText(state, enemy.x, groundY(enemy.lane) - 140, 'SHATTER!', '#a5f3fc');
     state.enemies.forEach((other) => {
@@ -1664,6 +1670,22 @@ function applyIgnite(enemy: EnemyStateData, duration: number, stacks = 1, addSta
   enemy.burnTick = Math.min(enemy.burnTick, 0.5);
   if (addStack && wasBurning) enemy.igniteStacks = Math.min(3, Math.max(1, currentStacks) + 1);
   else enemy.igniteStacks = Math.max(currentStacks, stacks);
+}
+
+/** Current Ignite stacks on a demon (0 once the burn has expired). */
+export function igniteStacksOf(enemy: EnemyStateData): number {
+  return enemy.burn > 0 ? Math.min(3, Math.max(0, enemy.igniteStacks ?? 0)) : 0;
+}
+
+/**
+ * Visual-only: note where an Ignite brand detonated so Ren's mark sheet can
+ * play its Inferno Pop row there (REN_IGNITE_MARK_ATLAS). `lock` marks a
+ * max-stack brand, which chains the Finisher Lock row in front of the pop.
+ */
+function noteIgnitePop(state: GameState, enemy: EnemyStateData, lock: boolean): void {
+  const bursts = state.ignitePopBursts ?? (state.ignitePopBursts = []);
+  bursts.push({ x: enemy.x, lane: enemy.lane, at: state.elapsed, lock, size: enemyRenderSize(enemy) * (enemy.renderScale ?? 1) });
+  if (bursts.length > 8) bursts.splice(0, bursts.length - 8);
 }
 
 export function hasSpiritThread(enemy: EnemyStateData): boolean {
@@ -2701,8 +2723,17 @@ export function ultimateHit(state: GameState): void {
         SOLAR_INFERNO.knockback,
       );
       if (!enemy.dead) {
-        applyIgnite(enemy, SOLAR_INFERNO.burn, 3);
-        enemy.igniteStacks = 3;
+        // A dragon-fire finisher landing on a max-stack brand locks it and
+        // detonates it (Finisher Lock → Inferno Pop): the brand clears instead
+        // of refreshing. Below the cap the brand is simply primed to 3.
+        if (igniteStacksOf(enemy) >= 3) {
+          noteIgnitePop(state, enemy, true);
+          enemy.igniteStacks = 0;
+          enemy.burn = 0;
+        } else {
+          applyIgnite(enemy, SOLAR_INFERNO.burn, 3);
+          enemy.igniteStacks = 3;
+        }
       }
     }
   });
@@ -4356,6 +4387,9 @@ function updateSkills(state: GameState, dt: number): void {
             );
             if (shouldDetonate) {
               effect.hits.push(enemy.id);
+              // Visual-only: Inferno Pop where the brand went up (the Finisher
+              // Lock row leads when it was a max-stack brand).
+              noteIgnitePop(state, enemy, stacks >= 3);
               enemy.igniteStacks = 0;
               enemy.burn = 0;
               floatText(state, enemy.x, groundY(enemy.lane) - 92, `Ignite detonated · ${stacks} stacks!`, '#ffd18a');
@@ -9975,13 +10009,15 @@ function spawnQuirkParticles(state: GameState, pet: PetState, cfg: PetConfig): v
   // never consume the Math.random stream other systems roll from.
   const baseY = groundY(pet.lane) - 78;
   const phase = state.elapsed * 1.7 + pet.x * 0.013;
+  // Tone-down: the ambient garnish is a subtle ±4 px bob around the pet until
+  // an assist/magnet actually fires — a wide mote cloud pulled the eye off the fight.
   for (let i = 0; i < q.count; i += 1) {
     const life = 1.1 + 0.25 * Math.sin(phase + i * 2.4);
     state.particles.push({
-      x: pet.x + Math.sin(phase * 1.3 + i * 2.1) * 24,
-      y: baseY + Math.cos(phase + i * 1.7) * 17,
-      vx: Math.sin(phase + i * 2.9) * 9,
-      vy: q.rise ? -(16 + 8 * Math.abs(Math.sin(phase * 0.9 + i))) : 10 + 6 * Math.abs(Math.cos(phase + i * 1.3)),
+      x: pet.x + Math.sin(phase * 1.3 + i * 2.1) * 4,
+      y: baseY + Math.cos(phase + i * 1.7) * 3.5,
+      vx: Math.sin(phase + i * 2.9) * 3,
+      vy: q.rise ? -(5 + 3 * Math.abs(Math.sin(phase * 0.9 + i))) : 4 + 2 * Math.abs(Math.cos(phase + i * 1.3)),
       life,
       max: life,
       color: q.color,

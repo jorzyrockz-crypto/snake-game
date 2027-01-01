@@ -51,6 +51,32 @@ export interface MinionVfxBurst {
   duration: number;
   size: number;
 }
+
+/**
+ * One-shot Ice Shatter burst (visual only): where Yuki's Frostbite passive
+ * detonated a frozen demon and when, so the mark sheet can play its 4-frame
+ * shatter row. Nothing in combat reads this — damage, radius and the mark
+ * clear itself stay in the simulation.
+ */
+export interface FrostShatterBurst {
+  x: number;
+  lane: number;
+  /** `state.elapsed` at the moment of the shatter. */
+  at: number;
+}
+
+/** Visual-only record of an Ignite detonation (Ren's Inferno Pop row). */
+export interface IgnitePopBurst {
+  x: number;
+  lane: number;
+  /** `state.elapsed` at the moment of the detonation. */
+  at: number;
+  /** True when the brand was at 3 stacks: the Finisher Lock row plays first. */
+  lock: boolean;
+
+  /** Drawn body size of the demon that detonated, so the rows scale with it. */
+  size: number;
+}
 export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
@@ -250,6 +276,13 @@ export interface CharacterConfig {
   skillDescription: string;
   /** Companion pet id (Theo ships with Pebble); other heroes leave this null until the universal pet system. */
   petId?: string | null;
+  /**
+   * Visual-only scale for the hero's in-battle body sprite, anchored at the
+   * feet (default 1 = the shipped atlas size). It never touches the atlas
+   * files, the hurtbox, the melee reach, or any VFX/pet scale — those stay on
+   * gameplay constants, so PvP fairness is unaffected.
+   */
+  renderScale?: number;
 }
 
 export interface SkillDefinition {
@@ -912,6 +945,10 @@ export interface GameState {
   frostFreezeSeq?: number;
   /** Increments whenever Yuki shatters a frozen demon (shatter SFX pulse for the runtime). */
   frostShatterSeq?: number;
+  /** Visual-only: recent Ice Shatter bursts, newest last (capped), for the Frostbite mark sheet. */
+  frostShatterBursts?: FrostShatterBurst[];
+  /** Visual-only Ignite detonations for Ren's mark sheet (REN_IGNITE_MARK_ATLAS). */
+  ignitePopBursts?: IgnitePopBurst[];
   /** Enables hard-clear wave gating (active in live runs). */
   hardWaveMode?: boolean;
   shake: number;

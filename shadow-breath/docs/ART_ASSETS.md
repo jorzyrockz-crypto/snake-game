@@ -43,6 +43,70 @@ atlases), the registry/loader in `src/game/assets.ts`, and drawing code in
   one combined projectile atlas (rows 0–2 = Frost Crescent / Glacial Spire /
   Blizzard Tempest via `YUKI_PROJECTILE_ROW`) plus a dedicated 16-frame
   Glacial Nova atlas played across the full ult duration.
+- **Passive marks (`YUKI_FROSTBITE_MARK_ATLAS` → `yuki-frostbite-mark-atlas.webp`):**
+  Yuki's Frostbite readout drawn over chilled demons — 2048², 4×4, 512px
+  cells, transparent WebP with a `-mobile.webp` sibling, registered under
+  `HERO_VFX_KEYS.yuki`. Frame contract lives in `YUKI_FROSTBITE_MARK`
+  (`config.ts`) and is mapped by the pure helpers `frostbiteMarkFrame` /
+  `frostbiteShatterFrame` (`renderer.ts`):
+  - **R1** F01–F02 Chill 1, F03–F04 Chill 2 — two-frame loop per stack,
+    120 ms then 130 ms;
+  - **R2** F05–F06 Chill 3, F07–F08 Chill 4 — same pair/hold pattern;
+  - **R3** F09–F12 Freeze lock — four frames at 90 ms each, looping while
+    `enemy.freeze > 0` (the 5-stack freeze);
+  - **R4** F13–F16 Ice Shatter burst — one-shot at 90/110/120/140 ms
+    (460 ms total), played where a frozen demon detonated
+    (`state.frostShatterBursts`, visual-only) before the mark clears.
+  The cell bottom sits on the demon's lane line at `markScale` × its render
+  size; the burst is `burstDiameterScale` × the 95 px AoE diameter. Purely a
+  readout — Chill/Freeze/Shatter numbers stay in `YUKI_FROSTBITE`, and if the
+  sheet is missing the renderer falls back to the old Chilled tint + pip row.
+  Tests: `src/game/yukiFrostbiteMark.test.ts`.
+- **Passive marks (`REN_IGNITE_MARK_ATLAS` → `ren-ignite-mark-atlas.webp`):**
+  Ren's Ignite brand drawn over burning demons — same 2048² / 4×4 / 512px
+  contract, transparent WebP + `-mobile.webp` sibling, registered under
+  `HERO_VFX_KEYS.ren`. Frame contract in `REN_IGNITE_MARK` (`config.ts`),
+  mapped by `igniteMarkFrame` / `igniteFinisherFrame` (`renderer.ts`):
+  - **R1** F01–F04 Ignite 1 — four frames at 120 ms each, looping at 1 stack;
+  - **R2** F05–F06 Ignite 2 (120/130 ms) and F07–F08 Ignite 3 (120/130 ms) —
+    two-frame pairs, the max tier staying clamped here on normal hits;
+  - **R3** F09–F12 Finisher Lock — one-shot convergence at 80/75/70/70 ms
+    (295 ms) when a dragon-fire finisher (Dragon's Breath / Solar Inferno)
+    lands on a demon already at 3 stacks;
+  - **R4** F13–F16 Inferno Pop — one-shot detonation burst at 90/110/120/140
+    ms (460 ms), chained straight after the lock, then the brand clears.
+  Both one-shots are recorded visual-only in `state.ignitePopBursts`
+  (`{x, lane, at, lock, size}`); the brand loop is `markScale` × the demon's
+  render size and the pop `popScale` × it (no AoE to match — single target).
+  Tests: `src/game/renIgniteMark.test.ts`.
+- **Mark tone-down (`MARK_TONE` in `config.ts`, consumed by `renderer.ts`):**
+  cosmetic knobs so a brand reads without covering the fight — no gameplay
+  number lives there.
+  - stack rows (sheet F01–F08 and the procedural brands) draw at `stackAlpha`
+    (0.72) with **normal** blending; additive `lighter` is reserved for the
+    lock / burst rows (F09–F16);
+  - a stack mark is `stackScale` (0.66) × the target's body width — a lord's
+    hurtbox where one exists, otherwise the drawn body — not a full cell;
+  - 1–2 stacks hold the first frame of their tier with a `breatheHz` (0.5 Hz)
+    alpha breathe; the loop only animates at the top tier and during bursts;
+  - at most `maxBursts` (5) one-shot bursts draw per frame (newest first) and
+    their last frame drops to `burstTailAlpha` (0.55); a mark on a demon that
+    is already dying drops to `dyingMarkAlpha` (0.3);
+  - procedural brands (Vexa's Hex, Theo's Earth Mark, Lumi's Spirit Threads)
+    shrink and slow to `brandSpin` / `brandBob`; PvP clone marks breathe slowly
+    and shallowly at ≤ `pvpCalmStacks` (2) via `cloneMarkPulse`;
+  - pet ambient motes (`spawnQuirkParticles`) stay a ±4 px bob around the pet
+    until an assist fires.
+  Note: `applyShadowPatch` in `drawGame` disables `shadowBlur` on the context
+  game-wide (`get: () => 0, set: () => {}`), so glow has to come from alpha and
+  blend mode — editing a `shadowBlur` number changes nothing at runtime.
+  Tests: `src/game/markTone.test.ts` plus the tone-down blocks in the two mark
+  suites.
+- **Slicing rule (both mark sheets):** every frame of every sheet size is cut
+  with `col = frame % 4`, `row = Math.floor(frame / 4)` — `atlasCellRect` in
+  `renderer.ts` (Yuki's `frostbiteMarkCell` delegates to it). The cell is
+  derived from the image, so a 1024² phone sibling slices at 256px cells
+  exactly like the 2048² original at 512px through one draw path.
 - **Bosses:** each lord has a body atlas (idle/run/attack/special contract),
   a death atlas, and per-attack VFX sheets (`*_BOSS_SKILLS` +
   `*_BOSS_ATLASES`). Kurokage's ten effect sheets follow the exact contract
