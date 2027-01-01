@@ -56,7 +56,7 @@ function buildFallbackFiles(): string[] {
   for (const [hero, tiers] of Object.entries(BASIC_SFX_FILES) as Array<[CharacterId, Record<string, string>]>) {
     // Jorux's basic tiers are synth-only (no files dropped in yet) — listing
     // them would make the patcher report four permanent failures.
-    if (hero === 'jorux') continue;
+    if (hero === 'jorux' || hero === 'asta' || hero === 'gwyn') continue;
     for (const file of Object.values(tiers)) files.add(`sfx/basic/${hero}/${file}`);
   }
   files.add('sfx/basic/lumi/impact.mp3');
@@ -67,7 +67,7 @@ function buildFallbackFiles(): string[] {
   for (const [hero, lines] of Object.entries(HERO_VOICE_FILES)) {
     for (const [line, takes] of Object.entries(lines)) {
       // Registered but not yet recorded — synth/silence fallback at runtime.
-      if (hero === 'jorux' && line === 'idle') continue;
+      if ((hero === 'jorux' || hero === 'asta' || hero === 'gwyn') && line === 'idle') continue;
       for (const file of takes) files.add(`voice/${hero}/${file}`);
     }
   }

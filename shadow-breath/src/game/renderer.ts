@@ -76,6 +76,7 @@ import {
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
   CELESTIAL_SOUL_WEAVER,
+  sanctuaryFrameAt,
   ASURA_BOSS_ATLASES,
   ASURA_BOSS_SKILLS,
   DRAGON_ONI_BOSS_SKILLS,
@@ -1003,6 +1004,227 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       effect.kind === 'scarletStarfall'
     ) {
       drawJoruxSkillEffect(ctx, state, assets, effect, local);
+      return;
+    }
+    if (
+      effect.kind === 'phantomReapWave' ||
+      effect.kind === 'sovereignsAuthority' ||
+      effect.kind === 'shadowExchange' ||
+      effect.kind === 'paleDomain' ||
+      effect.kind === 'legionOfAsh'
+    ) {
+      const p = Math.max(0, Math.min(1, local / Math.max(0.05, effect.duration)));
+      const gy = groundY(effect.lane);
+      const borrowedKey = effect.kind === 'phantomReapWave'
+        ? 'vexaBolt'
+        : effect.kind === 'shadowExchange'
+          ? 'vexaBlink'
+          : effect.kind === 'legionOfAsh'
+            ? 'vexaEclipse'
+            : null;
+      const borrowed = borrowedKey ? usableImage(assets.get(borrowedKey), 512, 512) : null;
+      if (borrowedKey && !borrowed) requestAtlasArt(assets, borrowedKey);
+
+      ctx.save();
+      if (effect.kind === 'paleDomain') {
+        const alpha = p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1;
+        const rad = 310 * Math.min(1, p * 4.5);
+        ctx.translate(effect.x, gy - 6);
+        ctx.globalAlpha = 0.72 * alpha;
+        ctx.fillStyle = 'rgba(4, 10, 20, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rad, rad * 0.24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rad * 0.94, rad * 0.22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rad * 0.62, rad * 0.14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 6; i += 1) {
+          const ang = (i / 6) * Math.PI * 2 + local * 0.9;
+          const wx = Math.cos(ang) * rad * 0.75;
+          const wy = Math.sin(ang) * rad * 0.16 - ((local * 40 + i * 23) % 58);
+          ctx.fillStyle = i % 2 === 0 ? '#22d3ee' : '#67e8f9';
+          ctx.beginPath();
+          ctx.arc(wx, wy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (effect.kind === 'sovereignsAuthority') {
+        const alpha = 1 - p;
+        const r = 190 * (0.35 + p * 0.85);
+        ctx.translate(effect.x, gy - 42);
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.85, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Downward crush spear
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+        ctx.fillRect(-10, -140 + p * 120, 20, 120);
+      } else if (effect.kind === 'phantomReapWave') {
+        const drawX = effect.x + effect.facing * p * 310;
+        ctx.translate(drawX, gy - 68);
+        ctx.scale(effect.facing, 1);
+        ctx.globalAlpha = 1 - p * 0.65;
+        if (borrowed) {
+          drawAtlasFrame4x4(ctx, borrowed, Math.floor(p * 12) % 16, 128, 128);
+        }
+        ctx.strokeStyle = '#0b1120';
+        ctx.lineWidth = 16;
+        ctx.beginPath();
+        ctx.arc(-18, 0, 48, -1.1, 1.1);
+        ctx.stroke();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(-16, 0, 48, -1.05, 1.05);
+        ctx.stroke();
+      } else if (effect.kind === 'shadowExchange') {
+        ctx.translate(effect.x, gy - 54);
+        ctx.globalAlpha = 1 - p;
+        if (borrowed) {
+          drawAtlasFrame4x4(ctx, borrowed, Math.min(15, Math.floor(p * 16)), 180, 180);
+        }
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+        ctx.beginPath();
+        ctx.ellipse(0, 42, 74 * (1 - p * 0.3), 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      } else if (effect.kind === 'legionOfAsh') {
+        const alpha = p > 0.82 ? (1 - p) / 0.18 : 1;
+        ctx.translate(effect.x, gy);
+        ctx.globalAlpha = alpha;
+        // Expanding Abyssal Shadow Sea
+        const seaR = 390 * Math.min(1, p * 2.6);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+        ctx.beginPath();
+        ctx.ellipse(0, -4, seaR, seaR * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        if (borrowed) {
+          ctx.save();
+          ctx.translate(0, -140);
+          ctx.globalAlpha = alpha * 0.65;
+          drawAtlasFrame4x4(ctx, borrowed, Math.min(15, Math.floor(p * 16)), 420, 420);
+          ctx.restore();
+        }
+        // Rising Shadow Knights silhouettes (blobs with glowing cyan eyes)
+        const rise = Math.min(1, p * 2.4);
+        for (let i = -3; i <= 3; i += 1) {
+          if (i === 0) continue;
+          const sx = i * 74;
+          const sh = (64 + Math.abs(i % 2) * 18) * rise;
+          ctx.fillStyle = '#060c18';
+          ctx.beginPath();
+          ctx.roundRect(sx - 18, -sh, 36, sh, [14, 14, 4, 4]);
+          ctx.fill();
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillRect(sx - 7, -sh + 14, 5, 3);
+          ctx.fillRect(sx + 2, -sh + 14, 5, 3);
+        }
+        // Towering Shadow Marshal behind Gwyn during Phase 2
+        if (p > 0.28) {
+          const mRise = Math.min(1, (p - 0.28) * 3.5);
+          const mh = 185 * mRise;
+          ctx.fillStyle = 'rgba(3, 7, 18, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(-effect.facing * 92 - 36, -mh, 72, mh, [24, 24, 6, 6]);
+          ctx.fill();
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-effect.facing * 92 - 14, -mh + 28, 9, 4);
+          ctx.fillRect(-effect.facing * 92 + 5, -mh + 28, 9, 4);
+        }
+      }
+      ctx.restore();
+      return;
+    }
+    if (
+      effect.kind === 'vitalBolt' ||
+      effect.kind === 'herbTonicToss' ||
+      effect.kind === 'vineWard' ||
+      effect.kind === 'cloverBreeze' ||
+      effect.kind === 'sanctuaryBloom'
+    ) {
+      const p = Math.max(0, Math.min(1, local / Math.max(0.05, effect.duration)));
+      const gy = groundY(effect.lane);
+      const isUlt = effect.kind === 'sanctuaryBloom';
+      const atlasKey = isUlt ? 'astaSanctuaryVfx' : 'astaProjectiles';
+      const atlas = usableImage(assets.get(atlasKey), 2048, 2048);
+      if (!atlas) requestAtlasArt(assets, atlasKey);
+
+      let frameIdx = 0;
+      let drawSize = 190;
+      let drawX = effect.x;
+      let drawY = gy - 72;
+      if (isUlt) {
+        // 16 sequential frames synced 1:1 with Asta's Ult cast sheet using exact choreography timing.
+        const clock = state.char === 'asta' && state.player.attack?.kind === 'ultimate'
+          ? state.player.attack.time
+          : local;
+        frameIdx = sanctuaryFrameAt(clock);
+        drawSize = 400;
+        drawX = state.char === 'asta' ? state.player.x : effect.x;
+        drawY = gy - drawSize * 0.44;
+      } else if (effect.kind === 'herbTonicToss') {
+        // F0–F1: flying vial arc from Asta's hand; F2: shatter splash; F3: lingering mist pool.
+        if (local < 0.1) frameIdx = 0;
+        else if (local < 0.28) frameIdx = 1;
+        else if (local < 0.48) frameIdx = 2;
+        else frameIdx = 3;
+        const flyP = Math.min(1, local / 0.28);
+        drawX = effect.x + effect.facing * (flyP * 164);
+        const arc = flyP < 1 ? Math.sin(flyP * Math.PI) * 52 : 0;
+        drawSize = frameIdx === 3 ? 210 : 175;
+        drawY = gy - 58 - arc;
+      } else if (effect.kind === 'vineWard') {
+        // F4 stamp burst -> F5 weaving vines -> F6 protective vine ring -> F7 fade.
+        frameIdx = 4 + Math.min(3, Math.floor(p * 4));
+        drawSize = 235;
+        drawX = state.char === 'asta' ? state.player.x : effect.x;
+        drawY = gy - drawSize * 0.46;
+      } else if (effect.kind === 'cloverBreeze') {
+        // F8 ring burst -> F9 clover wind jet -> F10 vortex -> F11 ribbon fade.
+        frameIdx = 8 + Math.min(3, Math.floor(p * 4));
+        drawSize = 250;
+        drawX = effect.x + effect.facing * p * 185;
+        drawY = gy - 78;
+      } else {
+        // Vital Bolt: emerald-gold seed/energy orb from Row 4 Col 1 (F12).
+        frameIdx = 12;
+        drawSize = 104 + Math.sin(p * Math.PI) * 14;
+        drawX = effect.x + effect.facing * p * 270;
+        drawY = gy - 68;
+      }
+
+      ctx.save();
+      ctx.translate(drawX, drawY);
+      if (effect.facing < 0) ctx.scale(-1, 1);
+      if (atlas) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+        drawAtlasFrame4x4(ctx, atlas, frameIdx, drawSize, drawSize);
+      } else {
+        ctx.fillStyle = isUlt ? 'rgba(246,213,138,0.45)' : 'rgba(74,222,128,0.5)';
+        ctx.beginPath();
+        ctx.arc(0, 0, drawSize * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
       return;
     }
     if (
@@ -2281,6 +2503,22 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       : null;
     if (yukiNewRow !== undefined && !yukiPoseImg) requestAtlasArt(assets, 'yukiSkillPoses');
 
+    // Use Asta's dedicated 4x4 Skills sheet (S1/S2/S3) and 16-frame Ult Cast sheet (Sanctuary of the First Bloom).
+    const isAstaUlt = state.char === 'asta' && player.attack?.kind === 'ultimate';
+    const astaSkillRow = state.char === 'asta' && player.attack
+      ? (player.attack.kind === 'herbTonicToss' ? 0
+        : player.attack.kind === 'vineWard' ? 1
+        : player.attack.kind === 'cloverBreeze' ? 2
+        : undefined)
+      : undefined;
+    const astaAltImg = isAstaUlt
+      ? usableImage(assets.get('astaUltCast'), 2048, 2048)
+      : astaSkillRow !== undefined
+        ? usableImage(assets.get('astaSkills'), 2048, 2048)
+        : null;
+    if (isAstaUlt && !astaAltImg) requestAtlasArt(assets, 'astaUltCast');
+    if (astaSkillRow !== undefined && !astaAltImg) requestAtlasArt(assets, 'astaSkills');
+
     ctx.save();
     ctx.translate(player.x, y);
     // Keep Yuki's new skill-pose sheet at crisp 1:1 base game scale (no shrinking).
@@ -2296,25 +2534,37 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = heroSmoothing; // Hero Sprite Quality dial (see drawPlayer note)
-    const activeSheet = yukiPoseImg ?? image;
-    const activeRow = yukiPoseImg && yukiNewRow !== undefined ? yukiNewRow : row;
-    const activeCols = yukiPoseImg ? 4 : atlas.columns;
-    // Slow Yuki's Skill 3 (blizzardTempest) twirl so all 4 spin frames read gracefully.
-    const activeFrame = yukiPoseImg && player.attack?.kind === 'blizzardTempest'
-      ? Math.floor(player.attack.time * 5.2) % 4
-      : frame;
-    const activeCell = cellOf(activeSheet, activeCols);
-    ctx.drawImage(
-      activeSheet,
-      activeFrame * activeCell,
-      activeRow * activeCell,
-      activeCell,
-      activeCell,
-      -size / 2,
-      -size,
-      size,
-      size,
-    );
+    if (astaAltImg && isAstaUlt && player.attack) {
+      const f16 = sanctuaryFrameAt(player.attack.time);
+      // Match Asta's levitation frames (F04–F07) so her boots rise inside the light column & drop on F08–F09.
+      const liftY = f16 === 4 ? -28 : f16 === 5 ? -46 : f16 === 6 ? -36 : f16 === 7 ? -16 : 0;
+      const c = cellOf(astaAltImg, 4);
+      ctx.drawImage(astaAltImg, (f16 % 4) * c, Math.floor(f16 / 4) * c, c, c, -size / 2, -size + liftY, size, size);
+    } else if (astaAltImg && astaSkillRow !== undefined && player.attack) {
+      const f4 = Math.min(3, Math.floor((player.attack.time / Math.max(0.05, player.attack.duration)) * 4));
+      const c = cellOf(astaAltImg, 4);
+      ctx.drawImage(astaAltImg, f4 * c, astaSkillRow * c, c, c, -size / 2, -size, size, size);
+    } else {
+      const activeSheet = yukiPoseImg ?? image;
+      const activeRow = yukiPoseImg && yukiNewRow !== undefined ? yukiNewRow : row;
+      const activeCols = yukiPoseImg ? 4 : atlas.columns;
+      // Slow Yuki's Skill 3 (blizzardTempest) twirl so all 4 spin frames read gracefully.
+      const activeFrame = yukiPoseImg && player.attack?.kind === 'blizzardTempest'
+        ? Math.floor(player.attack.time * 5.2) % 4
+        : frame;
+      const activeCell = cellOf(activeSheet, activeCols);
+      ctx.drawImage(
+        activeSheet,
+        activeFrame * activeCell,
+        activeRow * activeCell,
+        activeCell,
+        activeCell,
+        -size / 2,
+        -size,
+        size,
+        size,
+      );
+    }
     ctx.restore();
   } else if (state.char === 'zeko') {
     drawZekoFallback(ctx, player.x, y, player.facing, size, frame, row);
@@ -2344,6 +2594,45 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     else ctx.arc(0, 0, character.range * 0.72, -1.15, 1.15);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // Gwyn's awakened Shadow Soldiers orbit behind him as dark-cyan warrior silhouettes.
+  if (state.char === 'gwyn') {
+    const soldierCount = Math.max(0, Math.min(5, player.gwynSoldiers ?? 0));
+    const domainOn = (player.gwynDomainTimer ?? 0) > 0;
+    const vanguardOn = (player.gwynVanguardTimer ?? 0) > 0;
+    if (domainOn) {
+      ctx.save();
+      ctx.translate(player.x, y - 4);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.72)';
+      ctx.fillStyle = 'rgba(4, 12, 24, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 96, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = 0; i < soldierCount; i += 1) {
+      const bob = Math.sin(state.elapsed * 4.2 + i * 1.4) * 5;
+      const sx = player.x - player.facing * (48 + i * 26);
+      const sy = y - 10 + bob;
+      const scale = domainOn ? 1.18 : 1;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = vanguardOn && i === soldierCount - 1 ? '#0c1a2e' : 'rgba(6, 12, 24, 0.9)';
+      ctx.strokeStyle = vanguardOn && i === soldierCount - 1 ? '#fbbf24' : 'rgba(34, 211, 238, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-13, -52, 26, 52, [12, 12, 4, 4]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = vanguardOn && i === soldierCount - 1 ? '#fbbf24' : '#22d3ee';
+      ctx.fillRect(-5, -40, 4, 2.5);
+      ctx.fillRect(2, -40, 4, 2.5);
+      ctx.restore();
+    }
   }
 
   // Theo's brace glow and Earth-Spirit Aegis read as jade stone-spirit armor.
@@ -8348,6 +8637,8 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },
   jorux: { x: 150, y: 0, size: 215 },
+  asta: { x: 150, y: 20, size: 210 },
+  gwyn: { x: 150, y: 20, size: 210 },
 };
 
 export type PreviewSkillSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -8402,6 +8693,13 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
     ult: 'thousandPetalEclipse',
   },
   jorux: {},
+  asta: {},
+  gwyn: {
+    skill1: 'shadowBlink',
+    skill2: 'crescentSweep',
+    skill3: 'hallOfMirrors',
+    ult: 'phantomEclipse',
+  },
 };
 
 function drawPreviewSkillVfx(

@@ -81,6 +81,8 @@ const HERO_DEFAULT_STYLE: Record<CharacterId, ArenaAiStyle> = {
   lumi: 'zoner',
   hana: 'zoner',
   jorux: 'zoner',
+  asta: 'zoner',
+  gwyn: 'rushdown',
 };
 
 export function todayDateKey(now: Date = new Date()): string {

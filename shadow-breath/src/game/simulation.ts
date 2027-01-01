@@ -32,6 +32,8 @@ import {
   GLACIAL_NOVA,
   HANA_SKILLS,
   JORUX_TUNING,
+  LEGION_OF_ASH,
+  SANCTUARY_OF_FIRST_BLOOM,
   SCARLET_STARFALL,
   isJoruxSkill,
   LUMI_ARROW_VFX_FRAMES,
@@ -386,6 +388,18 @@ export function createGameState(
       sigilSpreadCd: 0,
       rubyLanceCd: 0,
       crimsonSwapCd: 0,
+      herbTonicTossCd: 0,
+      vineWardCd: 0,
+      cloverBreezeCd: 0,
+      sovereignsAuthorityCd: 0,
+      shadowExchangeCd: 0,
+      paleDomainCd: 0,
+      astaCastCount: 0,
+      astaWardTimer: 0,
+      gwynSoldiers: 0,
+      gwynAshStacks: 0,
+      gwynDomainTimer: 0,
+      gwynVanguardTimer: 0,
       guardTimer: 0,
       aegisShield: 0,
       aegisTimer: 0,
@@ -496,6 +510,12 @@ export function hudForState(state: GameState): HudSnapshot {
       sigilSpread: state.player.sigilSpreadCd ?? 0,
       rubyLance: state.player.rubyLanceCd ?? 0,
       crimsonSwap: state.player.crimsonSwapCd ?? 0,
+      herbTonicToss: state.player.herbTonicTossCd ?? 0,
+      vineWard: state.player.vineWardCd ?? 0,
+      cloverBreeze: state.player.cloverBreezeCd ?? 0,
+      sovereignsAuthority: state.player.sovereignsAuthorityCd ?? 0,
+      shadowExchange: state.player.shadowExchangeCd ?? 0,
+      paleDomain: state.player.paleDomainCd ?? 0,
     },
     kills: state.kills,
     goal: state.hardWaveMode ? totalPreBossKills(plan) : goalForState(state),
@@ -715,6 +735,12 @@ export function skillCooldown(state: GameState, skill: SkillId): number {
   if (skill === 'sigilSpread') return player.sigilSpreadCd ?? 0;
   if (skill === 'rubyLance') return player.rubyLanceCd ?? 0;
   if (skill === 'crimsonSwap') return player.crimsonSwapCd ?? 0;
+  if (skill === 'herbTonicToss') return player.herbTonicTossCd ?? 0;
+  if (skill === 'vineWard') return player.vineWardCd ?? 0;
+  if (skill === 'cloverBreeze') return player.cloverBreezeCd ?? 0;
+  if (skill === 'sovereignsAuthority') return player.sovereignsAuthorityCd ?? 0;
+  if (skill === 'shadowExchange') return player.shadowExchangeCd ?? 0;
+  if (skill === 'paleDomain') return player.paleDomainCd ?? 0;
   return player.cracklingBarrageCd;
 }
 
@@ -743,6 +769,12 @@ function setSkillCooldown(state: GameState, skill: SkillId, value: number): void
   else if (skill === 'sigilSpread') player.sigilSpreadCd = value;
   else if (skill === 'rubyLance') player.rubyLanceCd = value;
   else if (skill === 'crimsonSwap') player.crimsonSwapCd = value;
+  else if (skill === 'herbTonicToss') player.herbTonicTossCd = value;
+  else if (skill === 'vineWard') player.vineWardCd = value;
+  else if (skill === 'cloverBreeze') player.cloverBreezeCd = value;
+  else if (skill === 'sovereignsAuthority') player.sovereignsAuthorityCd = value;
+  else if (skill === 'shadowExchange') player.shadowExchangeCd = value;
+  else if (skill === 'paleDomain') player.paleDomainCd = value;
   else player.cracklingBarrageCd = value;
 }
 
@@ -758,7 +790,9 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
           || (isTheoSkill(skill) && state.char === 'theo')
           || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana')
-    || (isJoruxSkill(skill) && state.char === 'jorux');
+    || (isJoruxSkill(skill) && state.char === 'jorux')
+    || ((skill === 'herbTonicToss' || skill === 'vineWard' || skill === 'cloverBreeze') && state.char === 'asta')
+    || ((skill === 'sovereignsAuthority' || skill === 'shadowExchange' || skill === 'paleDomain') && state.char === 'gwyn');
   if (!belongsToCharacter || state.over || state.paused || dojoCountInActive(state)) return false;
   if (skillCooldown(state, skill) > 0) return false;
   // Input buffering (mirrors light attacks): a skill pressed mid-swing is
@@ -836,7 +870,35 @@ export function startUltimate(state: GameState): boolean {
           ? { time: 0, duration: THOUSAND_PETAL_ECLIPSE.duration, hitAt: 0.38, combo: 3, hit: false, kind: 'ultimate' }
           : state.char === 'jorux'
             ? { time: 0, duration: SCARLET_STARFALL.duration, hitAt: 0.35, combo: 3, hit: false, kind: 'ultimate' }
+          : state.char === 'asta'
+            ? {
+              time: 0,
+              duration: SANCTUARY_OF_FIRST_BLOOM.duration,
+              hitAt: SANCTUARY_OF_FIRST_BLOOM.impactTime,
+              combo: 3,
+              hit: false,
+              kind: 'ultimate',
+            }
+          : state.char === 'gwyn'
+            ? {
+              time: 0,
+              duration: LEGION_OF_ASH.duration,
+              hitAt: LEGION_OF_ASH.impactTime,
+              combo: 3,
+              hit: false,
+              kind: 'ultimate',
+            }
         : { time: 0, duration: 0.78, hitAt: 0.28, combo: 3, hit: false, kind: 'ultimate' };
+  if (state.char === 'gwyn') {
+    player.inv = Math.max(player.inv, LEGION_OF_ASH.duration);
+    addSkillEffect(state, 'legionOfAsh', player.x, player.lane, player.facing, LEGION_OF_ASH.duration, 0, true);
+  }
+  if (state.char === 'asta') {
+    // Spawn the 16-frame Sanctuary VFX at press (t = 0) with the exact same
+    // duration as player.attack so hero cast & VFX stay strictly 1:1 locked.
+    player.inv = Math.max(player.inv, SANCTUARY_OF_FIRST_BLOOM.duration);
+    addSkillEffect(state, 'sanctuaryBloom', player.x, player.lane, player.facing, SANCTUARY_OF_FIRST_BLOOM.duration, 0, true);
+  }
   if (state.char === 'jorux') {
     // Sky Dragon Descent sequence (cast-relative): Phase 1 summon 0-0.4s,
     // Phase 2 dive 0.4-0.76s, Phase 3 slam 0.76-1.15s, Phase 4 aftermath to
@@ -2323,6 +2385,54 @@ function joruxUltimateHit(state: GameState): void {
 
 export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy' = 'light'): void {
   breakShadowWebsInRange(state, CHARACTERS[state.char].range + (kind === 'heavy' ? 48 : combo * 10), kind === 'heavy' ? 0.85 : 0.72);
+  if (state.char === 'gwyn') {
+    const p = state.player;
+    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    const soldierBonus = (p.gwynSoldiers ?? 0) * 3;
+    const ashMult = 1 + Math.min(8, p.gwynAshStacks ?? 0) * 0.04;
+    const dmg = Math.round((CHARACTERS.gwyn.damage * (kind === 'heavy' ? 1.4 : 1 + (combo - 1) * 0.14) + soldierBonus) * domainMult * ashMult);
+    const hitRange = CHARACTERS.gwyn.range + (combo === 3 || kind === 'heavy' ? 120 : 28);
+    if (combo === 3 || kind === 'heavy') {
+      addSkillEffect(state, 'phantomReapWave', p.x + p.facing * 42, p.lane, p.facing, 0.42, 0, false);
+    }
+    const targets = state.enemies.filter((e) => !e.dead && Math.abs(e.lane - p.lane) <= 0.9 && (e.x - p.x) * p.facing >= -24 && Math.abs(e.x - p.x) <= hitRange);
+    let killed = 0;
+    targets.slice(0, kind === 'heavy' || combo === 3 ? 4 : 3).forEach((e) => {
+      const wasDead = e.dead;
+      damageEnemy(state, e, dmg, p.facing, true, combo === 3 ? 22 : 12);
+      burst(state, e.x, groundY(e.lane) - 52, '#22d3ee', 6, 120);
+      if (!wasDead && e.dead) killed += 1;
+    });
+    if (killed > 0) {
+      const cap = (p.gwynVanguardTimer ?? 0) > 0 ? 5 : 4;
+      p.gwynSoldiers = Math.min(cap, (p.gwynSoldiers ?? 0) + killed);
+      p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + killed);
+      floatText(state, p.x, groundY(p.lane) - 134, `Arise · Soldier ×${p.gwynSoldiers}`, '#22d3ee');
+    }
+    return;
+  }
+  if (state.char === 'asta') {
+    const p = state.player;
+    const dmg = Math.round(CHARACTERS.asta.damage * (kind === 'heavy' ? 1.35 : 1 + (combo - 1) * 0.12));
+    // Vital Bolt: mid-range emerald-gold orb hitting enemies ahead on her lane.
+    addSkillEffect(state, 'vitalBolt', p.x + p.facing * 42, p.lane, p.facing, 0.38, 0, false);
+    const targets = state.enemies.filter((e) => !e.dead && Math.abs(e.lane - p.lane) <= 0.85 && (e.x - p.x) * p.facing >= -18 && Math.abs(e.x - p.x) <= CHARACTERS.asta.range + 40);
+    targets.slice(0, kind === 'heavy' ? 3 : 2).forEach((e) => {
+      damageEnemy(state, e, dmg, p.facing, true, 10);
+      burst(state, e.x, groundY(e.lane) - 52, '#86efac', 7, 110);
+    });
+    // Passive — Four-Leaf Grace: every 4th cast heals ~6% max HP + clover burst.
+    const nextCount = (p.astaCastCount ?? 0) + 1;
+    p.astaCastCount = nextCount;
+    if (nextCount % 4 === 0) {
+      const heal = Math.max(4, Math.round(p.maxHp * 0.06));
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      p.astaWardTimer = Math.max(p.astaWardTimer ?? 0, 1.5);
+      burst(state, p.x, groundY(p.lane) - 48, '#4ade80', 12, 130);
+      floatText(state, p.x, groundY(p.lane) - 122, `+${heal} HP · Grace`, '#86efac');
+    }
+    return;
+  }
   if (state.char === 'jorux') {
     joruxBasicHit(state, combo, kind);
     return;
@@ -2505,6 +2615,47 @@ function theoUltimateHit(state: GameState): void {
 }
 
 export function ultimateHit(state: GameState): void {
+  if (state.char === 'gwyn') {
+    const p = state.player;
+    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    p.gwynSoldiers = 5;
+    p.gwynVanguardTimer = LEGION_OF_ASH.vanguardDuration;
+    p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + 3);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (Math.abs(enemy.x - p.x) <= LEGION_OF_ASH.radius) {
+        enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? 0.9 : 1.6);
+        damageEnemy(state, enemy, Math.round(LEGION_OF_ASH.damage * domainMult), Math.sign(enemy.x - p.x) || p.facing, false, 44);
+      }
+    });
+    burst(state, p.x, groundY(p.lane) - 55, '#22d3ee', 34, 290);
+    burst(state, p.x, groundY(p.lane) - 70, '#0f172a', 26, 260);
+    burst(state, p.x, groundY(p.lane) - 80, '#fbbf24', 18, 220);
+    floatText(state, p.x, groundY(p.lane) - 168, 'COMMAND: ARISE!', '#67e8f9');
+    state.shake = Math.max(state.shake, 16);
+    state.hitStop = Math.max(state.hitStop, 0.08);
+    return;
+  }
+  if (state.char === 'asta') {
+    const p = state.player;
+    const radius = SANCTUARY_OF_FIRST_BLOOM.radius;
+    const heal = Math.max(10, Math.round(p.maxHp * 0.25));
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    p.astaWardTimer = Math.max(p.astaWardTimer ?? 0, 4.0);
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (Math.abs(enemy.x - p.x) <= radius) {
+        enemy.slow = Math.max(enemy.slow, 2.5);
+        damageEnemy(state, enemy, SANCTUARY_OF_FIRST_BLOOM.damage, Math.sign(enemy.x - p.x) || p.facing, false, 30);
+      }
+    });
+    burst(state, p.x, groundY(p.lane) - 40, '#86efac', 28, 220);
+    burst(state, p.x, groundY(p.lane) - 50, '#f6d58a', 20, 190);
+    floatText(state, p.x, groundY(p.lane) - 148, `Sanctuary · +${heal} HP`, '#86efac');
+    state.shake = Math.max(state.shake, 10);
+    state.hitStop = Math.max(state.hitStop, 0.06);
+    return;
+  }
   if (state.char === 'jorux') {
     joruxUltimateHit(state);
     return;
@@ -2876,6 +3027,113 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     burst(state, player.x + player.facing * 70, groundY(player.lane) - 62, '#38bdf8', 18, 190);
     floatText(state, player.x, groundY(player.lane) - 145, 'Tri-Dragon Barrage!', '#38bdf8');
     state.shake = Math.max(state.shake, 5);
+    return;
+  }
+  if (skill === 'sovereignsAuthority') {
+    const centerX = player.x + player.facing * 200;
+    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    addSkillEffect(state, 'sovereignsAuthority', centerX, player.lane, player.facing, 0.72, 0, true);
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - centerX) <= 260 && Math.abs(e.lane - player.lane) <= 1.2) {
+        e.x = e.x + (centerX - e.x) * 0.65;
+        e.stun = Math.max(e.stun ?? 0, e.kind === 'boss' ? 0.55 : 1.15);
+        damageEnemy(state, e, Math.round(34 * domainMult), player.facing, true, 18);
+      }
+    });
+    burst(state, centerX, groundY(player.lane) - 36, '#22d3ee', 20, 210);
+    floatText(state, centerX, groundY(player.lane) - 130, 'Kneel.', '#67e8f9');
+    state.shake = Math.max(state.shake, 9);
+    return;
+  }
+  if (skill === 'shadowExchange') {
+    const bounds = worldBoundsX(state);
+    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    const target = state.enemies
+      .filter((e) => !e.dead && Math.abs(e.x - player.x) <= 460)
+      .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0];
+    const originX = player.x;
+    addSkillEffect(state, 'shadowExchange', originX, player.lane, player.facing, 0.52, 0, true);
+    if (target) {
+      player.x = clamp(target.x + (target.x >= originX ? 58 : -58), bounds.min + 60, bounds.max - 60);
+      player.lane = target.lane;
+      player.facing = target.x < player.x ? -1 : 1;
+    } else {
+      player.x = clamp(player.x + player.facing * 200, bounds.min + 60, bounds.max - 60);
+    }
+    player.inv = Math.max(player.inv, 0.32);
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - player.x) <= 170 && Math.abs(e.lane - player.lane) <= 1.0) {
+        const execBonus = (e.stun ?? 0) > 0 || e.hp < e.maxHp * 0.45 ? 1.55 : 1;
+        damageEnemy(state, e, Math.round(44 * domainMult * execBonus), player.facing, false, 24);
+      }
+    });
+    burst(state, player.x, groundY(player.lane) - 48, '#22d3ee', 18, 190);
+    floatText(state, player.x, groundY(player.lane) - 132, 'Shadow Exchange!', '#38bdf8');
+    return;
+  }
+  if (skill === 'paleDomain') {
+    addSkillEffect(state, 'paleDomain', player.x, player.lane, player.facing, 6.0, 0, true);
+    player.gwynDomainTimer = 6.0;
+    const cap = (player.gwynVanguardTimer ?? 0) > 0 ? 5 : 4;
+    player.gwynSoldiers = Math.max(player.gwynSoldiers ?? 0, Math.min(cap, 2));
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - player.x) <= 320 && Math.abs(e.lane - player.lane) <= 1.5) {
+        e.slow = Math.max(e.slow, 4.0);
+        damageEnemy(state, e, 26, Math.sign(e.x - player.x) || player.facing, true, 16);
+      }
+    });
+    burst(state, player.x, groundY(player.lane) - 34, '#0f172a', 26, 220);
+    burst(state, player.x, groundY(player.lane) - 44, '#22d3ee', 22, 200);
+    floatText(state, player.x, groundY(player.lane) - 142, 'Pale Domain · +35% ATK', '#67e8f9');
+    return;
+  }
+  if (skill === 'herbTonicToss') {
+    const targetX = player.x + player.facing * 200;
+    addSkillEffect(state, 'herbTonicToss', player.x + player.facing * 36, player.lane, player.facing, 1.35, 0, false);
+    const heal = Math.max(4, Math.round(player.maxHp * 0.08));
+    player.hp = Math.min(player.maxHp, player.hp + heal);
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - targetX) <= 135 && Math.abs(e.lane - player.lane) <= 0.9) {
+        e.slow = Math.max(e.slow, 2.4);
+        damageEnemy(state, e, 16, player.facing, true, 10);
+      }
+    });
+    burst(state, targetX, groundY(player.lane) - 35, '#4ade80', 16, 150);
+    floatText(state, targetX, groundY(player.lane) - 110, `Herb Tonic · +${heal}`, '#86efac');
+    return;
+  }
+  if (skill === 'vineWard') {
+    addSkillEffect(state, 'vineWard', player.x, player.lane, player.facing, 0.95, 0, true);
+    player.astaWardTimer = Math.max(player.astaWardTimer ?? 0, 3.5);
+    player.webSnareTimer = 0;
+    player.inv = Math.max(player.inv, 0.35);
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - player.x) <= 165 && Math.abs(e.lane - player.lane) <= 1.0) {
+        damageEnemy(state, e, 14, Math.sign(e.x - player.x) || player.facing, true, 32);
+      }
+    });
+    burst(state, player.x, groundY(player.lane) - 48, '#22c55e', 18, 165);
+    floatText(state, player.x, groundY(player.lane) - 130, 'Vine Ward!', '#86efac');
+    return;
+  }
+  if (skill === 'cloverBreeze') {
+    addSkillEffect(state, 'cloverBreeze', player.x + player.facing * 50, player.lane, player.facing, 0.85, 0, false);
+    const heal = Math.max(8, Math.round(player.maxHp * 0.2));
+    player.hp = Math.min(player.maxHp, player.hp + heal);
+    addEnergy(state, 15);
+    state.enemies.forEach((e) => {
+      if (e.dead) return;
+      if (Math.abs(e.x - (player.x + player.facing * 140)) <= 220 && Math.abs(e.lane - player.lane) <= 1.2) {
+        damageEnemy(state, e, 18, player.facing, true, 36);
+      }
+    });
+    burst(state, player.x + player.facing * 80, groundY(player.lane) - 55, '#a7f3d0', 22, 185);
+    floatText(state, player.x, groundY(player.lane) - 135, `Clover Breeze · +${heal} HP`, '#6ee7b7');
     return;
   }
   if (skill === 'blossomSnare') {
@@ -7702,6 +7960,10 @@ function reducePlayerCooldowns(player: GameState['player'], delta: number): void
   if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - delta);
   if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - delta);
   if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - delta);
+  if (player.herbTonicTossCd) player.herbTonicTossCd = Math.max(0, player.herbTonicTossCd - delta);
+  if (player.vineWardCd) player.vineWardCd = Math.max(0, player.vineWardCd - delta);
+  if (player.cloverBreezeCd) player.cloverBreezeCd = Math.max(0, player.cloverBreezeCd - delta);
+  if (player.astaWardTimer) player.astaWardTimer = Math.max(0, player.astaWardTimer - delta);
 }
 
 export function hurtLantern(state: GameState, amount: number): void {
@@ -8397,6 +8659,15 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if (player.sigilSpreadCd) player.sigilSpreadCd = Math.max(0, player.sigilSpreadCd - skillDt);
   if (player.rubyLanceCd) player.rubyLanceCd = Math.max(0, player.rubyLanceCd - skillDt);
   if (player.crimsonSwapCd) player.crimsonSwapCd = Math.max(0, player.crimsonSwapCd - skillDt);
+  if (player.herbTonicTossCd) player.herbTonicTossCd = Math.max(0, player.herbTonicTossCd - skillDt);
+  if (player.vineWardCd) player.vineWardCd = Math.max(0, player.vineWardCd - skillDt);
+  if (player.cloverBreezeCd) player.cloverBreezeCd = Math.max(0, player.cloverBreezeCd - skillDt);
+  if (player.sovereignsAuthorityCd) player.sovereignsAuthorityCd = Math.max(0, player.sovereignsAuthorityCd - skillDt);
+  if (player.shadowExchangeCd) player.shadowExchangeCd = Math.max(0, player.shadowExchangeCd - skillDt);
+  if (player.paleDomainCd) player.paleDomainCd = Math.max(0, player.paleDomainCd - skillDt);
+  if (player.gwynDomainTimer) player.gwynDomainTimer = Math.max(0, player.gwynDomainTimer - skillDt);
+  if (player.gwynVanguardTimer) player.gwynVanguardTimer = Math.max(0, player.gwynVanguardTimer - skillDt);
+  if (player.astaWardTimer) player.astaWardTimer = Math.max(0, player.astaWardTimer - skillDt);
   updateJoruxSystems(state, dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - skillDt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - skillDt);

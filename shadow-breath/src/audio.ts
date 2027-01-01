@@ -24,6 +24,8 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   vexa: { baseFreq: 340, endFreq: 185, harmonicFreq: 680, type: 'sawtooth', noiseFreq: 2100, volume: 0.03 },
   hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
   jorux: { baseFreq: 420, endFreq: 880, harmonicFreq: 1260, type: 'triangle', noiseFreq: 3100, volume: 0.04 },
+  asta: { baseFreq: 698, endFreq: 1046, harmonicFreq: 1397, type: 'sine', noiseFreq: 3800, volume: 0.04 },
+  gwyn: { baseFreq: 185, endFreq: 98, harmonicFreq: 370, type: 'sawtooth', noiseFreq: 1900, volume: 0.036 },
 };
 
 /**
@@ -679,6 +681,18 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     hit3: { whooshFrom: 2400, whooshMidFreq: 4200, whooshMidFrac: 0.32, whooshTo: 650, whooshQ: 1.9, whooshDur: 0.2, whooshVol: 0.084, whooshAttackSec: 0.01, whooshFilter: 'highpass', glissFrom: 1319, glissTo: 2637, glissDur: 0.1, glissVol: 0.042, glissType: 'triangle', glissDelaySec: 0.01, bodyFrom: 220, bodyTo: 72, bodyDur: 0.14, bodyVol: 0.068, bodyType: 'triangle', chimeNotes: [1175, 1760, 2349], chimeDur: 0.22, chimeVol: 0.028, chimeStepSec: 0.024, chimeDelaySec: 0.075, crackleTicks: 4, crackleFreq: 5000, crackleDur: 0.022, crackleVol: 0.024, crackleStartSec: 0.0, crackleStepSec: 0.032, totalDur: 0.34 },
     heavy: { whooshFrom: 1600, whooshMidFreq: 3800, whooshMidFrac: 0.4, whooshTo: 520, whooshQ: 1.3, whooshDur: 0.28, whooshVol: 0.098, whooshAttackSec: 0.035, whooshFilter: 'bandpass', glissFrom: 740, glissTo: 1480, glissDur: 0.22, glissVol: 0.046, glissType: 'triangle', glissDelaySec: 0.02, subFrom: 120, subTo: 42, subDur: 0.28, subVol: 0.078, subDelaySec: 0.04, bodyFrom: 220, bodyTo: 82, bodyDur: 0.18, bodyVol: 0.062, bodyType: 'triangle', chimeNotes: [587, 880, 1175, 1760], chimeDur: 0.36, chimeVol: 0.032, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 5600, shimmerDur: 0.26, shimmerVol: 0.02, shimmerDelaySec: 0.09, shimmerAttackSec: 0.06, totalDur: 0.48 },
   },
+  asta: {
+    hit1: { whooshFrom: 1400, whooshMidFreq: 2800, whooshMidFrac: 0.4, whooshTo: 700, whooshQ: 1.4, whooshDur: 0.16, whooshVol: 0.065, whooshAttackSec: 0.025, whooshFilter: 'bandpass', glissFrom: 659, glissTo: 988, glissDur: 0.14, glissVol: 0.035, glissType: 'sine', glissDelaySec: 0.01, subFrom: 150, subTo: 75, subDur: 0.14, subVol: 0.035, subDelaySec: 0.02, bodyFrom: 294, bodyTo: 165, bodyDur: 0.12, bodyVol: 0.032, bodyType: 'triangle', chimeNotes: [659, 988], chimeDur: 0.22, chimeVol: 0.028, chimeStepSec: 0.024, chimeDelaySec: 0.01, shimmerFreq: 5200, shimmerDur: 0.16, shimmerVol: 0.016, shimmerDelaySec: 0.04, shimmerAttackSec: 0.04, totalDur: 0.28 },
+    hit2: { whooshFrom: 1600, whooshMidFreq: 3100, whooshMidFrac: 0.4, whooshTo: 760, whooshQ: 1.4, whooshDur: 0.17, whooshVol: 0.068, whooshAttackSec: 0.025, whooshFilter: 'bandpass', glissFrom: 740, glissTo: 1109, glissDur: 0.15, glissVol: 0.036, glissType: 'sine', glissDelaySec: 0.01, subFrom: 155, subTo: 78, subDur: 0.15, subVol: 0.036, subDelaySec: 0.02, bodyFrom: 330, bodyTo: 185, bodyDur: 0.12, bodyVol: 0.034, bodyType: 'triangle', chimeNotes: [740, 1109], chimeDur: 0.24, chimeVol: 0.03, chimeStepSec: 0.024, chimeDelaySec: 0.01, shimmerFreq: 5400, shimmerDur: 0.17, shimmerVol: 0.018, shimmerDelaySec: 0.04, shimmerAttackSec: 0.04, totalDur: 0.3 },
+    hit3: { whooshFrom: 1800, whooshMidFreq: 3400, whooshMidFrac: 0.4, whooshTo: 820, whooshQ: 1.3, whooshDur: 0.19, whooshVol: 0.072, whooshAttackSec: 0.025, whooshFilter: 'bandpass', glissFrom: 880, glissTo: 1319, glissDur: 0.16, glissVol: 0.04, glissType: 'sine', glissDelaySec: 0.01, subFrom: 160, subTo: 80, subDur: 0.16, subVol: 0.04, subDelaySec: 0.02, bodyFrom: 392, bodyTo: 220, bodyDur: 0.14, bodyVol: 0.038, bodyType: 'triangle', chimeNotes: [880, 1319, 1760], chimeDur: 0.28, chimeVol: 0.032, chimeStepSec: 0.024, chimeDelaySec: 0.01, shimmerFreq: 5800, shimmerDur: 0.2, shimmerVol: 0.02, shimmerDelaySec: 0.05, shimmerAttackSec: 0.04, totalDur: 0.34 },
+    heavy: { whooshFrom: 1500, whooshMidFreq: 3600, whooshMidFrac: 0.4, whooshTo: 600, whooshQ: 1.3, whooshDur: 0.26, whooshVol: 0.088, whooshAttackSec: 0.03, whooshFilter: 'bandpass', glissFrom: 659, glissTo: 1319, glissDur: 0.22, glissVol: 0.044, glissType: 'triangle', glissDelaySec: 0.02, subFrom: 130, subTo: 55, subDur: 0.24, subVol: 0.062, subDelaySec: 0.03, bodyFrom: 262, bodyTo: 110, bodyDur: 0.16, bodyVol: 0.05, bodyType: 'triangle', chimeNotes: [523, 659, 988, 1319], chimeDur: 0.34, chimeVol: 0.034, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 5600, shimmerDur: 0.26, shimmerVol: 0.022, shimmerDelaySec: 0.07, shimmerAttackSec: 0.05, totalDur: 0.46 },
+  },
+  gwyn: {
+    hit1: { whooshFrom: 900, whooshMidFreq: 1850, whooshMidFrac: 0.35, whooshTo: 310, whooshQ: 1.6, whooshDur: 0.18, whooshVol: 0.074, whooshAttackSec: 0.012, whooshFilter: 'bandpass', glissFrom: 340, glissTo: 165, glissDur: 0.14, glissVol: 0.036, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 110, subTo: 48, subDur: 0.15, subVol: 0.052, subDelaySec: 0.02, bodyFrom: 220, bodyTo: 82, bodyDur: 0.12, bodyVol: 0.042, bodyType: 'triangle', chimeNotes: [440, 659], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.02, chimeDelaySec: 0.02, totalDur: 0.28 },
+    hit2: { whooshFrom: 1050, whooshMidFreq: 2150, whooshMidFrac: 0.35, whooshTo: 340, whooshQ: 1.7, whooshDur: 0.19, whooshVol: 0.078, whooshAttackSec: 0.012, whooshFilter: 'bandpass', glissFrom: 392, glissTo: 185, glissDur: 0.15, glissVol: 0.038, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 115, subTo: 46, subDur: 0.16, subVol: 0.056, subDelaySec: 0.02, bodyFrom: 240, bodyTo: 78, bodyDur: 0.13, bodyVol: 0.045, bodyType: 'triangle', chimeNotes: [494, 740], chimeDur: 0.2, chimeVol: 0.02, chimeStepSec: 0.02, chimeDelaySec: 0.02, totalDur: 0.3 },
+    hit3: { whooshFrom: 1250, whooshMidFreq: 2800, whooshMidFrac: 0.38, whooshTo: 290, whooshQ: 1.8, whooshDur: 0.22, whooshVol: 0.088, whooshAttackSec: 0.01, whooshFilter: 'highpass', glissFrom: 523, glissTo: 155, glissDur: 0.18, glissVol: 0.045, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 130, subTo: 42, subDur: 0.22, subVol: 0.072, subDelaySec: 0.02, bodyFrom: 262, bodyTo: 65, bodyDur: 0.16, bodyVol: 0.055, bodyType: 'triangle', chimeNotes: [523, 784, 1046], chimeDur: 0.26, chimeVol: 0.024, chimeStepSec: 0.022, chimeDelaySec: 0.03, totalDur: 0.36 },
+    heavy: { whooshFrom: 820, whooshMidFreq: 2600, whooshMidFrac: 0.4, whooshTo: 220, whooshQ: 1.4, whooshDur: 0.28, whooshVol: 0.095, whooshAttackSec: 0.02, whooshFilter: 'bandpass', glissFrom: 440, glissTo: 110, glissDur: 0.24, glissVol: 0.052, glissType: 'sawtooth', glissDelaySec: 0.02, subFrom: 140, subTo: 36, subDur: 0.3, subVol: 0.088, subDelaySec: 0.03, bodyFrom: 196, bodyTo: 55, bodyDur: 0.22, bodyVol: 0.068, bodyType: 'triangle', chimeNotes: [392, 587, 784], chimeDur: 0.34, chimeVol: 0.026, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 4200, shimmerDur: 0.24, shimmerVol: 0.018, shimmerDelaySec: 0.06, shimmerAttackSec: 0.04, totalDur: 0.48 },
+  },
 };
 
 
@@ -699,6 +713,8 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
   vexa: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   hana: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   jorux: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  asta: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  gwyn: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
 };
 
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
@@ -724,7 +740,7 @@ export type VoiceLineId =
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux' | 'asta' | 'gwyn';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -836,6 +852,8 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
+  asta: {},
+  gwyn: {},
 };
 
 /** Back-compat alias for Yuki's set. */

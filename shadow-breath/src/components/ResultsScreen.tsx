@@ -619,6 +619,14 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
     victory: ['The stars bowed to their rightful master.', 'A flawless performance, wouldn’t you say?'],
     defeat: ['My sigils… shattered…', 'Even a noble star must dim…'],
   },
+  asta: {
+    victory: ['A single clover still blooms through the dark!', 'Everyone safe? Take a deep breath with me.'],
+    defeat: ['My clovers… faded…', 'Hold on… I can still mend this…'],
+  },
+  gwyn: {
+    victory: ['Return to the dark. You served well.', 'Their war ended. Mine only grows stronger.'],
+    defeat: ['The lantern… dims…', 'Not yet… the shadows still answer me…'],
+  },
 };
 
 export function ResultsScreen({

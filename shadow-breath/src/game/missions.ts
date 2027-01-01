@@ -83,7 +83,7 @@ export interface MissionRunEvent {
   dateKey?: string;
 }
 
-const ALL_HERO_IDS: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const ALL_HERO_IDS: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn'];
 
 const HERO_TITLES: Readonly<Record<CharacterId, string>> = {
   yuki: 'Frost Sentinel',
@@ -94,6 +94,8 @@ const HERO_TITLES: Readonly<Record<CharacterId, string>> = {
   vexa: 'Mirror Witch',
   hana: 'Sakura Sage',
   jorux: 'Astral Sovereign',
+  asta: 'Verdant Mender',
+  gwyn: 'Pale Monarch',
 };
 
 export function todayDateKey(now = new Date()): string {

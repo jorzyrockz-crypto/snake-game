@@ -73,7 +73,7 @@ interface MainMenuProps {
   onMapJourneyConsumed?: () => void;
 }
 
-const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn'];
 
 const HUNTER_KICKERS: Record<CharacterId, string> = {
   yuki: 'Control · Defense',
@@ -84,6 +84,8 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   vexa: 'Illusion · Shadow Hex',
   hana: 'Range · Sakura Arcana',
   jorux: 'Melee · Azure Dragon Ki',
+  asta: 'Support · Nature Healing',
+  gwyn: 'Monarch · Shadow Legion',
 };
 
 type SlotKey = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
@@ -341,7 +343,7 @@ export function MainMenu({
   onBackHome,
   onSelectChar,
   onMarkHeroUpdateSeen,
-  onSelectMode,
+  onSelectMode: _onSelectMode,
   onSelectDifficulty,
   onSelectChapter,
   onStart,
@@ -384,13 +386,13 @@ export function MainMenu({
   const updateStackRafRef = useRef(0);
   const previewActionRef = useRef<{ slot: PreviewSkillSlot; startedAt: number; duration: number } | null>(null);
   const heroSwipeRef = useRef<{ x: number; y: number } | null>(null);
+  const rosterRef = useRef<HTMLDivElement>(null);
+  const [rosterOverflow, setRosterOverflow] = useState({ left: false, right: false, active: false });
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showHeroUpdates, setShowHeroUpdates] = useState(false);
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [storyView, setStoryView] = useState<'map' | 'grid'>('map');
-  const modeMenuRef = useRef<HTMLDivElement>(null);
   const [selectingStage, setSelectingStage] = useState(startSelectingStage ?? false);
   const stageSelectConsumedRef = useRef(false);
   useEffect(() => {
@@ -448,25 +450,6 @@ export function MainMenu({
     ? (entryBackdropReady ? entryBackdropFile : previousBossFile)
     : null;
   const heroBackdropId = bossBackdrop ? null : selectedChar.id;
-
-  // Mobile mode dropdown: close on outside tap / Escape
-  useEffect(() => {
-    if (!modeMenuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (modeMenuRef.current && !modeMenuRef.current.contains(event.target as Node)) {
-        setModeMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setModeMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [modeMenuOpen]);
 
   // Each mode reads `selectedChapter` as its own unit (chapter / wave / lord), so
   // switching modes returns to the dossier and resets the entry to the top rather
@@ -594,8 +577,40 @@ export function MainMenu({
     assets.prioritizeHeroVfx(selectedChar.id);
   }, [assets, selectedChar.id]);
 
+  const isMapView = selectingStage && save.mode === 'story' && storyView === 'map';
+  const showHeroFigure = figureOwner === 'hunter' && !isMapView;
+
+  // Show compact left/right chevrons only when the roster rail actually overflows.
+  useEffect(() => {
+    const el = rosterRef.current;
+    if (!el || isMapView) return;
+    const sync = () => {
+      const overflow = el.scrollWidth > el.clientWidth + 2;
+      setRosterOverflow({
+        active: overflow,
+        left: overflow && el.scrollLeft > 2,
+        right: overflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+      });
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      ro?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [isMapView]);
+
+  const scrollRoster = (dir: -1 | 1) => {
+    rosterRef.current?.scrollBy({ left: dir * 240, behavior: 'smooth' });
+  };
+
   // Animate large spotlight hunter figure + live skill VFX preview on click
   useEffect(() => {
+    if (!showHeroFigure) return;
     const canvas = heroCanvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -635,10 +650,10 @@ export function MainMenu({
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-    // `figureOwner` is in the deps because closing the gauntlet remounts the
-    // canvas: without it the loop would still be running against the old,
-    // detached node and the hunter would come back blank.
-  }, [assets, selectedChar.id, selectedChar.petId, save.pets, heroPose, figureOwner]);
+    // `showHeroFigure` is in the deps because closing the gauntlet OR leaving
+    // the Story World Map remounts the canvas: without it the loop would still
+    // be running against the old, detached node and the hunter would vanish.
+  }, [assets, selectedChar.id, selectedChar.petId, save.pets, heroPose, showHeroFigure]);
 
   const triggerSkillPreview = (slot: SlotKey) => {
     setActiveSlot(slot);
@@ -823,8 +838,6 @@ export function MainMenu({
     handleSelectHunter(HUNTER_ORDER[nextIdx]);
   };
 
-  const isMapView = selectingStage && save.mode === 'story' && storyView === 'map';
-
   return (
     <section
       ref={rootRef}
@@ -877,7 +890,9 @@ export function MainMenu({
             <span className="brand-mark">◇</span>
             <span className="spotlight-brand-text">
               <span className="brand-name">SHADOW BREATH</span>
-              <span className="brand-sub">DEMON HUNTER</span>
+              <span className="brand-sub">
+                DEMON HUNTER <span className="spotlight-mode-sep" aria-hidden="true">·</span> <span className="spotlight-mode-tag">{activeModeLabel}</span>
+              </span>
             </span>
           </button>
           ) : (
@@ -912,63 +927,6 @@ export function MainMenu({
           )}
         </div>
 
-        {!isMapView && (
-        <div className="spotlight-mode-pill" aria-label="Game mode">
-          {MODE_OPTIONS.map(([modeId, label]) => (
-            <button
-              key={modeId}
-              className={`spotlight-mode-btn${save.mode === modeId ? ' active' : ''}`}
-              type="button"
-              data-mode={modeId}
-              data-sfx="custom"
-              aria-pressed={save.mode === modeId}
-              onClick={() => onSelectMode(modeId)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        )}
-
-        {/* Mobile-only customized game-mode dropdown (pill above is desktop) */}
-        {!isMapView && (
-        <div className="spotlight-mode-select" ref={modeMenuRef}>
-          <button
-            type="button"
-            className="spotlight-mode-select-btn"
-            data-sfx="custom"
-            aria-haspopup="listbox"
-            aria-expanded={modeMenuOpen}
-            aria-label={`Game mode: ${activeModeLabel}`}
-            onClick={() => setModeMenuOpen((v) => !v)}
-          >
-            <span>{activeModeLabel}</span>
-            <span className={`spotlight-mode-caret${modeMenuOpen ? ' open' : ''}`} aria-hidden="true">▾</span>
-          </button>
-          {modeMenuOpen && (
-            <div className="spotlight-mode-menu" role="listbox" aria-label="Game mode">
-              {MODE_OPTIONS.map(([modeId, label]) => (
-                <button
-                  key={modeId}
-                  type="button"
-                  role="option"
-                  aria-selected={save.mode === modeId}
-                  className={`spotlight-mode-option${save.mode === modeId ? ' active' : ''}`}
-                  data-sfx="custom"
-                  onClick={() => {
-                    onSelectMode(modeId);
-                    setModeMenuOpen(false);
-                  }}
-                >
-                  <span>{label}</span>
-                  {save.mode === modeId && <span aria-hidden="true">✓</span>}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        )}
-
         <div className="spotlight-top-meta">
           {isMapView && (
             <span
@@ -979,132 +937,176 @@ export function MainMenu({
               ★ {totalStarsFor(save.chapterStars, save.difficulty)}/{STORY_CHAPTERS * 3}
             </span>
           )}
-          <button
-            type="button"
-            className="spotlight-best-badge spotlight-coin-badge"
-            data-sfx="toggle"
-            aria-label={`${(save.coins ?? 0).toLocaleString()} Coins — open Shop`}
-            title={`Coins (${bestLabel})`}
-            onClick={() => {
-              setShowHeroUpdates(false);
-              onOpenShop?.();
-            }}
-          >
-            <CurrencyIcon kind="coin" size={18} className="spotlight-coin-icon" />
-            <span>{(save.coins ?? 0).toLocaleString()}</span>
-          </button>
-          <button
-            type="button"
-            className="spotlight-best-badge spotlight-coin-badge is-essence"
-            data-sfx="toggle"
-            aria-label={`${(save.missions?.essence ?? 0).toLocaleString()} Demon Essence`}
-            title="Demon Essence"
-            onClick={() => {
-              setShowHeroUpdates(false);
-              if (onOpenMissions) onOpenMissions();
-              else onOpenShop?.();
-            }}
-          >
-            <CurrencyIcon kind="essence" size={18} className="spotlight-coin-icon" />
-            <span>{(save.missions?.essence ?? 0).toLocaleString()}</span>
-          </button>
-          {!isMapView && (
-          <button
-            type="button"
-            className="spotlight-best-badge spotlight-coin-badge is-marks"
-            data-sfx="toggle"
-            aria-label={`${(save.arena?.marks ?? 0).toLocaleString()} Arena Marks`}
-            title="Arena Marks"
-            onClick={() => {
-              setShowHeroUpdates(false);
-              if (onOpenArena) onOpenArena();
-              else onOpenShop?.();
-            }}
-          >
-            <CurrencyIcon kind="marks" size={18} className="spotlight-coin-icon" />
-            <span>{(save.arena?.marks ?? 0).toLocaleString()}</span>
-          </button>
-          )}
-          {!isMapView && onOpenShop && (
+
+          {/* Cluster A: Unified currency rail */}
+          <div className="spotlight-currency-rail" role="group" aria-label="Currencies">
             <button
               type="button"
-              className="spotlight-util-btn"
+              className="spotlight-currency-item is-coin"
               data-sfx="toggle"
+              aria-label={`${(save.coins ?? 0).toLocaleString()} Coins — open Shop`}
+              title={`Coins (${bestLabel})`}
               onClick={() => {
                 setShowHeroUpdates(false);
-                onOpenShop();
+                onOpenShop?.();
               }}
             >
-              Shop
+              <CurrencyIcon kind="coin" size={16} className="spotlight-coin-icon" />
+              <span>{(save.coins ?? 0).toLocaleString()}</span>
             </button>
-          )}
-          {!isMapView && onOpenArena && (
             <button
               type="button"
-              className="spotlight-util-btn notif-host-btn"
+              className="spotlight-currency-item is-essence"
               data-sfx="toggle"
-              aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
+              aria-label={`${(save.missions?.essence ?? 0).toLocaleString()} Demon Essence`}
+              title="Demon Essence"
               onClick={() => {
                 setShowHeroUpdates(false);
-                onOpenArena();
+                if (onOpenMissions) onOpenMissions();
+                else onOpenShop?.();
               }}
             >
-              Arena
-              <NotificationBadge state={notifications?.arena} />
+              <CurrencyIcon kind="essence" size={16} className="spotlight-coin-icon" />
+              <span>{(save.missions?.essence ?? 0).toLocaleString()}</span>
             </button>
-          )}
-          {onOpenMissions && (
+            {!isMapView && (
+              <button
+                type="button"
+                className="spotlight-currency-item is-marks"
+                data-sfx="toggle"
+                aria-label={`${(save.arena?.marks ?? 0).toLocaleString()} Arena Marks`}
+                title="Arena Marks"
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  if (onOpenArena) onOpenArena();
+                  else onOpenShop?.();
+                }}
+              >
+                <CurrencyIcon kind="marks" size={16} className="spotlight-coin-icon" />
+                <span>{(save.arena?.marks ?? 0).toLocaleString()}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Cluster B: Camp feature buttons */}
+          <div className="spotlight-action-group">
+            {!isMapView && onOpenShop && (
+              <button
+                type="button"
+                className="spotlight-util-btn spotlight-nav-pill is-shop"
+                data-sfx="toggle"
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  onOpenShop();
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                  <path d="M3 6h18M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                <span>Shop</span>
+              </button>
+            )}
+            {!isMapView && onOpenArena && (
+              <button
+                type="button"
+                className="spotlight-util-btn spotlight-nav-pill is-arena notif-host-btn"
+                data-sfx="toggle"
+                aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  onOpenArena();
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14.5 4.5l5 5-9.5 9.5H5v-5l9.5-9.5z" />
+                  <path d="M5 4.5l4.5 4.5M14.5 14.5L19 19" />
+                </svg>
+                <span>Arena</span>
+                <NotificationBadge state={notifications?.arena} />
+              </button>
+            )}
+            {onOpenMissions && (
+              <button
+                type="button"
+                className="spotlight-util-btn spotlight-nav-pill is-missions notif-host-btn"
+                data-sfx="toggle"
+                aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
+                title="Missions & Medals"
+                onClick={() => {
+                  setShowHeroUpdates(false);
+                  onOpenMissions();
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                <span>Missions</span>
+                <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
+              </button>
+            )}
+          </div>
+
+          {/* Cluster C: Quiet system icon buttons */}
+          <div className="spotlight-system-group">
             <button
               type="button"
-              className="spotlight-util-btn notif-host-btn"
+              className="spotlight-util-btn spotlight-sys-btn"
               data-sfx="toggle"
-              aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
-              title="Missions & Medals"
+              aria-label="Settings"
+              title="Settings"
               onClick={() => {
                 setShowHeroUpdates(false);
-                onOpenMissions();
+                onOpenSettings('audio');
               }}
             >
-              Missions
-              <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+              </svg>
             </button>
-          )}
-          <button
-            type="button"
-            className="spotlight-util-btn"
-            data-sfx="toggle"
-            aria-label="Settings"
-            title="Settings"
-            onClick={() => {
-              setShowHeroUpdates(false);
-              onOpenSettings('audio');
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="spotlight-util-btn"
-            data-sfx="toggle"
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            onClick={handleFullscreen}
-          >
-            {isFullscreen ? '⤡' : '⛶'}
-          </button>
-          <button
-            id="muteBtn"
-            type="button"
-            className="spotlight-util-btn"
-            data-sfx="custom"
-            aria-label="Toggle sound"
-            onClick={onToggleMute}
-          >
-            {muted ? '🔇' : '🔊'}
-          </button>
+            <button
+              type="button"
+              className="spotlight-util-btn spotlight-sys-btn"
+              data-sfx="toggle"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              onClick={handleFullscreen}
+            >
+              {isFullscreen ? (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              )}
+            </button>
+            <button
+              id="muteBtn"
+              type="button"
+              className={`spotlight-util-btn spotlight-sys-btn${muted ? ' is-muted' : ''}`}
+              data-sfx="custom"
+              aria-label="Toggle sound"
+              title={muted ? 'Unmute sound' : 'Mute sound'}
+              onClick={onToggleMute}
+            >
+              {muted ? (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1284,7 +1286,7 @@ export function MainMenu({
         </div>
         )}
 
-        {figureOwner === 'hunter' && !(selectingStage && save.mode === 'story' && storyView === 'map') && (
+        {showHeroFigure && (
         <div className="spotlight-figure" key={`fig-${selectedChar.id}`}>
           {casting > 0 && <div key={`cast-${casting}`} className="spotlight-cast-pulse" aria-hidden="true" />}
           <div className="spotlight-aura" aria-hidden="true" />
@@ -1520,26 +1522,57 @@ export function MainMenu({
       {/* Bottom docked 8-portrait selector + primary CTA (hidden during full-screen World Map) */}
       {!(selectingStage && save.mode === 'story' && storyView === 'map') && (
       <div className="spotlight-dock">
-        <div
-          className="spotlight-roster"
-          id="roster"
-          role="group"
-          aria-label="Choose your hunter"
-          // The dock is still the hunter's: keep its ribbons on the hero accent
-          // even while the screen above has been handed to a boss.
-          style={{ '--accent': selectedChar.color } as CSSProperties}
-        >
-          {HUNTER_ORDER.map((id, idx) => (
-            <PortraitSlot
-              key={id}
-              character={CHARACTERS[id]}
-              selected={selectedChar.id === id}
-              isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
-              assets={assets}
-              onHover={() => audio.hover(0.1 + idx * 0.14)}
-              onSelect={handleSelectHunter}
-            />
-          ))}
+        <div className={`spotlight-roster-wrap${rosterOverflow.active ? ' is-overflowing' : ''}`}>
+          {rosterOverflow.active && (
+            <button
+              type="button"
+              className="spotlight-roster-chevron is-left"
+              data-sfx="toggle"
+              aria-label="Scroll hunters left"
+              disabled={!rosterOverflow.left}
+              onClick={() => scrollRoster(-1)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+          )}
+          <div
+            ref={rosterRef}
+            className="spotlight-roster"
+            id="roster"
+            role="group"
+            aria-label="Choose your hunter"
+            // The dock is still the hunter's: keep its ribbons on the hero accent
+            // even while the screen above has been handed to a boss.
+            style={{ '--accent': selectedChar.color } as CSSProperties}
+          >
+            {HUNTER_ORDER.map((id, idx) => (
+              <PortraitSlot
+                key={id}
+                character={CHARACTERS[id]}
+                selected={selectedChar.id === id}
+                isUpdated={Boolean(HERO_UPDATES[id]) && !save.seenHeroUpdates.includes(id)}
+                assets={assets}
+                onHover={() => audio.hover(0.1 + idx * 0.14)}
+                onSelect={handleSelectHunter}
+              />
+            ))}
+          </div>
+          {rosterOverflow.active && (
+            <button
+              type="button"
+              className="spotlight-roster-chevron is-right"
+              data-sfx="toggle"
+              aria-label="Scroll hunters right"
+              disabled={!rosterOverflow.right}
+              onClick={() => scrollRoster(1)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          )}
         </div>
 
         {/* Survival's ladder carries its own CTA and its own loading meter, so the

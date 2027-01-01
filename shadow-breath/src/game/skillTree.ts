@@ -207,6 +207,40 @@ const KEYSTONES: Record<
       bonus: { ultDmgPct: 0.18, energyGainPct: 0.1 },
     },
   },
+  asta: {
+    blade: {
+      name: 'Verdant Thorns',
+      description: '+8% attack and +6% crit chance.',
+      bonus: { atkPct: 0.08, critChance: 0.06 },
+    },
+    step: {
+      name: 'Grove Step',
+      description: '+12% max HP and +6% move speed.',
+      bonus: { hpPct: 0.12, speedPct: 0.06 },
+    },
+    spirit: {
+      name: 'First Bloom',
+      description: '+15% ultimate power and +12% energy gain.',
+      bonus: { ultDmgPct: 0.15, energyGainPct: 0.12 },
+    },
+  },
+  gwyn: {
+    blade: {
+      name: 'Monarch’s Ash',
+      description: '+10% attack and +8% crit chance.',
+      bonus: { atkPct: 0.1, critChance: 0.08 },
+    },
+    step: {
+      name: 'Shadow Exchange',
+      description: '+8% move speed and +10% energy gain.',
+      bonus: { speedPct: 0.08, energyGainPct: 0.1 },
+    },
+    spirit: {
+      name: 'Legion of Ash',
+      description: '+20% ultimate damage and +8% crit chance.',
+      bonus: { ultDmgPct: 0.2, critChance: 0.08 },
+    },
+  },
 };
 
 export function getHeroSkillTree(heroId: CharacterId): SkillNodeDef[] {
@@ -320,7 +354,7 @@ export function getHeroSkillTree(heroId: CharacterId): SkillNodeDef[] {
   ];
 }
 
-const VALID_HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const VALID_HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn'];
 
 export function sanitizeSkillTreeSave(raw: unknown): SkillTreeSaveState {
   if (!raw || typeof raw !== 'object') return emptySkillTreeSave();

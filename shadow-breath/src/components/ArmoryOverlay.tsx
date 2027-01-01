@@ -79,6 +79,8 @@ const HERO_GEAR_AFFINITY: Readonly<
   vexa: { primary: 'critChance', secondary: 'speedPct' },
   hana: { primary: 'energyPct', secondary: 'speedPct' },
   jorux: { primary: 'atkPct', secondary: 'energyPct' },
+  asta: { primary: 'hpPct', secondary: 'energyPct' },
+  gwyn: { primary: 'critChance', secondary: 'atkPct' },
 };
 
 function formatStatLine(stats: EquipStatBonuses): string {

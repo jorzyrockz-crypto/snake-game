@@ -1176,6 +1176,8 @@ export default function App() {
             onEnter={enterStory}
             onContinue={() => openMenu(save.mode)}
             onSurvival={() => openMenu('survival', { stageSelect: true })}
+            onSelectMode={(mode) => openMenu(mode, { stageSelect: mode === 'survival' || mode === 'bossRush' })}
+            onOpenArena={() => setArenaOpen(true)}
             onToggleMute={toggleMute}
             onCredits={() => setScreen('credits')}
           />

@@ -306,6 +306,8 @@ const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
   vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
   hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse', 'petalCranePet'],
   jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills', 'rubyOwlPet'],
+  asta: ['astaSkills', 'astaProjectiles', 'astaUltCast', 'astaSanctuaryVfx'],
+  gwyn: ['vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaEclipse'],
 };
 
 const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];
@@ -487,6 +489,18 @@ export class AssetLibrary {
     this.bootKeys.push(registerAtlas('levelUp', 'level-up-atlas.webp', 1024, 1024));
     // Register Yuki's new 4x4 character skill-pose sheet (R1 Crescent, R2 Spire, R3 Blizzard, R4 Ult orb).
     this.bootKeys.push(registerAtlas('yukiSkillPoses', 'yuki-skill-poses-atlas.webp', 2048, 2048));
+    // Register Asta's 4x4 action sheet (R1 Idle, R2 Run, R3 Jump & Air, R4 Vital Bolt basic attack).
+    registerAtlas('astaAction', 'asta-action-atlas.webp', 2048, 2048);
+    // Register Asta's 4x4 states sheet (R1 Celebrate, R2 Knock Back, R3 Low HP, R4 Death).
+    registerAtlas('astaStates', 'asta-states-atlas.webp', 2048, 2048);
+    // Register Asta's 4x4 skills cast sheet (R1 Herb Tonic Toss, R2 Vine Ward, R3 Clover Breeze, R4 Sanctuary Ult).
+    registerAtlas('astaSkills', 'asta-skills-atlas.webp', 2048, 2048);
+    // Register Asta's 4x4 projectile & VFX sheet.
+    registerAtlas('astaProjectiles', 'asta-projectile-atlas.webp', 2048, 2048);
+    // Register Asta's dedicated 16-frame hero Ultimate cast sheet (Sanctuary of the First Bloom).
+    registerAtlas('astaUltCast', 'asta-ult-cast-atlas.webp', 2048, 2048);
+    // Register Asta's dedicated 16-frame Ultimate VFX-only sheet synced 1:1 with astaUltCast.
+    registerAtlas('astaSanctuaryVfx', 'asta-sanctuary-vfx-atlas.webp', 2048, 2048);
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {

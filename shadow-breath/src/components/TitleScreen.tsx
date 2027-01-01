@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { assetUrl, type DownloadProgress } from '../game/assets';
 import { GAME_UPDATES } from '../game/updates';
-import type { SaveData } from '../game/types';
+import type { GameMode, SaveData } from '../game/types';
+import { STORY_CHAPTERS } from '../game/config';
+import { totalStarsFor } from '../game/difficulty';
 import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
@@ -21,9 +23,63 @@ interface TitleScreenProps {
   onEnter: () => void;
   onContinue: () => void;
   onSurvival: () => void;
+  onSelectMode?: (mode: GameMode) => void;
+  onOpenArena?: () => void;
   onToggleMute: () => void;
   onCredits: () => void;
 }
+
+type HomeModeCard = {
+  id: 'survival' | 'bossRush' | 'lanternDefense' | 'arena' | 'training';
+  label: string;
+  sub: string;
+  accent: string;
+  icon: string;
+  backdrop: string;
+};
+
+const HOME_MODE_CARDS: readonly HomeModeCard[] = [
+  {
+    id: 'survival',
+    label: 'Survival',
+    sub: 'Endless',
+    accent: '#f87171',
+    icon: 'ui/mode-survival.webp',
+    backdrop: 'boss-4-blood-citadel-backdrop-mobile.webp',
+  },
+  {
+    id: 'bossRush',
+    label: 'Boss Rush',
+    sub: 'Gauntlet',
+    accent: '#fbbf24',
+    icon: 'ui/mode-boss-rush.webp',
+    backdrop: 'boss-1-shrine-backdrop-mobile.webp',
+  },
+  {
+    id: 'lanternDefense',
+    label: 'Lantern',
+    sub: 'Defense',
+    accent: '#34d399',
+    icon: 'ui/mode-lantern.webp',
+    backdrop: 'lantern-shrine-bg-mobile.webp',
+  },
+  {
+    id: 'arena',
+    label: 'Arena',
+    sub: 'Ranked PvP',
+    accent: '#a78bfa',
+    icon: 'ui/mode-arena.webp',
+    backdrop: 'boss-5-kitsune-shrine-backdrop-mobile.webp',
+  },
+  {
+    id: 'training',
+    label: 'Dojo',
+    sub: 'Sparring',
+    accent: '#38bdf8',
+    icon: 'ui/mode-dojo.webp',
+    backdrop: 'boss-1-shrine-backdrop-mobile.webp',
+  },
+];
 
 const LOADING_MESSAGES = [
   'Awakening the hunters…',
@@ -45,9 +101,27 @@ export function TitleScreen({
   onEnter,
   onContinue,
   onSurvival,
+  onSelectMode,
+  onOpenArena,
   onToggleMute,
   onCredits,
 }: TitleScreenProps) {
+  const storyStars = totalStarsFor(save.chapterStars, save.difficulty);
+  const maxStoryStars = STORY_CHAPTERS * 3;
+  const hasStoryProgress = storyStars > 0 || save.best > 0;
+  const handleModeCard = (id: HomeModeCard['id']) => {
+    if (id === 'arena') {
+      if (onOpenArena) onOpenArena();
+      else onContinue();
+      return;
+    }
+    if (id === 'survival' && !onSelectMode) {
+      onSurvival();
+      return;
+    }
+    if (onSelectMode) onSelectMode(id);
+    else onContinue();
+  };
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updatesHidden, setUpdatesHidden] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
@@ -115,10 +189,66 @@ export function TitleScreen({
             )}
           </div>
         ) : (
-          <div className="title-actions">
-            <button className="title-primary cta-pulse" onClick={onEnter}>ENTER <b>→</b></button>
-            <button className="title-secondary" onClick={onContinue}>CONTINUE <b>↗</b></button>
-            <button className="title-secondary" onClick={onSurvival}>ENDLESS SURVIVAL <b>↗</b></button>
+          <div className="title-mode-deck" aria-label="Game modes">
+            <button
+              type="button"
+              className="title-mode-hero cta-pulse"
+              data-mode="story"
+              data-sfx="custom"
+              style={{
+                backgroundImage: `linear-gradient(96deg, rgba(6,13,24,0.92) 0%, rgba(9,20,35,0.78) 54%, rgba(16,44,64,0.52) 100%), url("${assetUrl('world-map-mobile.webp')}")`,
+              }}
+              onClick={() => (onSelectMode ? onSelectMode('story') : onEnter())}
+            >
+              <img
+                className="title-mode-hero-art"
+                src={assetUrl('ui/mode-story.webp')}
+                alt=""
+                aria-hidden="true"
+              />
+              <span className="title-mode-hero-copy">
+                <span className="title-mode-hero-kicker">CAMPAIGN</span>
+                <strong>{hasStoryProgress ? 'Continue Story' : 'Play Story'}</strong>
+                <small>
+                  {storyStars > 0
+                    ? `★ ${storyStars}/${maxStoryStars} · ${save.difficulty.toUpperCase()} · Wisteria Frontier`
+                    : '7 Chapters · Wisteria Frontier'}
+                </small>
+              </span>
+              <span className="title-mode-hero-go" aria-hidden="true">→</span>
+            </button>
+
+            <div className="title-mode-grid">
+              {HOME_MODE_CARDS.map((card) => {
+                const isActive = card.id !== 'arena' && save.mode === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    className={`title-mode-card${isActive ? ' is-active' : ''}`}
+                    style={{
+                      '--mode-accent': card.accent,
+                      backgroundImage: `linear-gradient(180deg, rgba(8,14,24,0.48) 0%, rgba(6,11,20,0.88) 72%, rgba(5,9,17,0.96) 100%), url("${assetUrl(card.backdrop)}")`,
+                    } as React.CSSProperties}
+                    data-mode={card.id}
+                    data-sfx="custom"
+                    onClick={() => handleModeCard(card.id)}
+                  >
+                    <img
+                      className="title-mode-card-art"
+                      src={assetUrl(card.icon)}
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span className="title-mode-card-text">
+                      <strong>{card.label}</strong>
+                      <small>{card.sub}</small>
+                    </span>
+                    {isActive && <span className="title-mode-dot" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -159,7 +289,7 @@ export function TitleScreen({
       )}
 
       <div className="title-bottomline">
-        <span>EIGHT HUNTERS. ONE FRONTIER.</span>
+        <span>TEN HUNTERS. ONE FRONTIER.</span>
         {loading ? <span className="title-loading-footer">PLEASE WAIT · THE HUNT IS ALMOST READY</span> : (
           <div>
             <button

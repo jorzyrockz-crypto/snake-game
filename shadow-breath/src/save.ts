@@ -176,7 +176,7 @@ function sanitizeRunLog(value: unknown): RunLogEntry[] {
     .slice(-RUN_LOG_LIMIT);
 }
 
-const HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn'];
 
 /** Highest in-run level reached per hero; unknown ids and junk values drop. */
 function sanitizeHeroLevels(value: unknown): Partial<Record<CharacterId, number>> {
@@ -233,7 +233,9 @@ export function loadSave(): SaveData {
       raw.char === 'theo' ||
       raw.char === 'vexa' ||
       raw.char === 'hana'
-    || raw.char === 'jorux'
+      || raw.char === 'jorux'
+      || raw.char === 'asta'
+      || raw.char === 'gwyn'
         ? raw.char
         : 'yuki';
     const audio = sanitizeAudioSettings(raw.audio, raw.muted);
@@ -269,7 +271,7 @@ export function loadSave(): SaveData {
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
     const seenHeroUpdates = (Array.isArray(raw.seenHeroUpdates) ? raw.seenHeroUpdates : []).filter(
       (id): id is CharacterId =>
-        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux',
+        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux' || id === 'asta' || id === 'gwyn',
     );
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';

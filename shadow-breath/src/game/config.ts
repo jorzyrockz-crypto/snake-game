@@ -232,6 +232,42 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     description: 'Jorux wears the crimson sash of a borderland demon hunter, but the power burning inside him is pure azure lightning-flame — the unbound spirit of an ancient sky-dragon he tamed bare-handed. Refusing blades or staves, he channels the dragon’s ki directly through his fists and kicks, sending glowing blue spirit-dragons tearing across the battlefield.',
     skillDescription: 'Sphere · Rush · Barrage · Descent',
   },
+  asta: {
+    id: 'asta',
+    name: 'Asta',
+    className: 'The Verdant Mender',
+    age: 21,
+    asset: 'astaAction',
+    cellSize: 512,
+    atlasSize: 2048,
+    hp: 94,
+    speed: 224,
+    damage: 14,
+    range: 340,
+    color: '#4ade80',
+    secondary: '#f6d58a',
+    ultimate: 'Sanctuary of the First Bloom',
+    description: 'A gentle woodland apothecary and elf herbalist who followed the spreading corruption out of the ancient groves to keep warriors alive. Tending wounds with bottled emerald elixirs, living ivy, and clover-blessed wind magic, she stays warm even in dense demon waves.',
+    skillDescription: 'Tonic · Vine Ward · Breeze · Sanctuary',
+  },
+  gwyn: {
+    id: 'gwyn',
+    name: 'Gwyn',
+    className: 'The Pale Monarch',
+    age: 22,
+    asset: 'gwynAction',
+    cellSize: 512,
+    atlasSize: 2048,
+    hp: 98,
+    speed: 248,
+    damage: 19,
+    range: 195,
+    color: '#22d3ee',
+    secondary: '#fbbf24',
+    ultimate: 'Command: Arise — Legion of Ash',
+    description: 'Fall once to the demons, and you are gone. Fall before Gwyn, and your war just begins. Wielding the Ossuary Lantern-Scythe, he crushes waves with telekinetic authority, blinks through ink-black pools, expands a pale domain, and commands a rising legion of Shadow Soldiers.',
+    skillDescription: 'Authority · Exchange · Domain · Arise',
+  },
 };
 
 /**
@@ -346,6 +382,27 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // kneeling critical idle, then the collapse.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
+  asta: {
+    asset: 'astaStates',
+    file: 'asta-states-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: R1 Celebrate, R2 Knock Back, R3 Low HP, R4 Death.
+    rowMap: { air: 1, knock: 1, lowHp: 2, death: 3 },
+  },
+  gwyn: {
+    asset: 'gwynStates',
+    file: 'ui/gwyn-portrait.webp',
+    width: 512,
+    height: 512,
+    columns: 1,
+    rows: 1,
+    cellSize: 512,
+    rowMap: { air: 0, knock: 0, lowHp: 0, death: 0 },
+  },
 };
 
 export const ATLASES: Record<CharacterId, AtlasDefinition> = {
@@ -438,6 +495,27 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
+  asta: {
+    asset: 'astaAction',
+    file: 'asta-action-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
+    cellSize: 512,
+    // Authored order: R1 Idle, R2 Run, R3 Jump & Air, R4 Vital Bolt basic attack.
+    rowMap: { idle: 0, run: 1, attack: 3, special: 3 },
+  },
+  gwyn: {
+    asset: 'gwynAction',
+    file: 'ui/gwyn-portrait.webp',
+    width: 512,
+    height: 512,
+    columns: 1,
+    rows: 1,
+    cellSize: 512,
+    rowMap: { idle: 0, run: 0, attack: 0, special: 0 },
+  },
 };
 
 export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
@@ -474,6 +552,8 @@ export const HUNTER_BACKDROPS: Record<CharacterId, string> = {
   vexa: 'boss-4-blood-citadel-backdrop.webp',
   hana: 'lantern-shrine-bg.webp',
   jorux: 'boss-4-blood-citadel-backdrop.webp',
+  asta: 'forest-stage.webp',
+  gwyn: 'survival-3-bone-graveyard.webp',
 };
 
 export const SURVIVAL_BACKGROUNDS: readonly BackgroundDefinition[] = [
@@ -994,12 +1074,109 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
   },
 };
 
+export const SANCTUARY_OF_FIRST_BLOOM = {
+  name: 'Sanctuary of the First Bloom',
+  key: 'E / K',
+  damage: 54,
+  radius: 340,
+  // Exact 16-frame choreography durations (ms) matching Asta's hero Ult sheet & VFX sheet 1:1.
+  frameDurationsMs: [
+    120, 120, 110, 110, // Row 1 (F01–F04): Activation, gather, lift, overhead apex
+    110, 160, 100, 90,  // Row 2 (F05–F08): Levitation, clover circle hang, wind-up, plunge
+    80, 120, 140, 160,  // Row 3 (F09–F12): Impact shockwave, roots, first bloom, peak sanctuary
+    130, 130, 140, 150, // Row 4 (F13–F16): Dissipation, staff twirl, breath, ready reset
+  ] as readonly number[],
+  duration: 1.97,
+  impactTime: 0.92, // Start of F09 (R3C1) impact shockwave
+} as const;
+
+export function sanctuaryFrameAt(elapsedSec: number): number {
+  const ms = Math.max(0, elapsedSec * 1000);
+  let acc = 0;
+  const durations = SANCTUARY_OF_FIRST_BLOOM.frameDurationsMs;
+  for (let i = 0; i < durations.length; i += 1) {
+    acc += durations[i];
+    if (ms < acc) return i;
+  }
+  return 15;
+}
+
+export const ASTA_SKILLS: Record<'herbTonicToss' | 'vineWard' | 'cloverBreeze', SkillDefinition> = {
+  herbTonicToss: {
+    name: 'Herb Tonic Toss',
+    description: 'Hurls a glowing emerald potion vial forward that shatters into a mist pool — damaging & slowing demons while restoring HP over time.',
+    key: 'U / 1',
+    cooldown: 6,
+    castDuration: 0.45,
+    hitAt: 0.14,
+    damage: 16,
+  },
+  vineWard: {
+    name: 'Vine Ward',
+    description: 'Stamps the lotus staff to weave emerald vines around Asta — knocking back nearby demons and granting a regenerating barrier.',
+    key: 'I / 2',
+    cooldown: 10,
+    castDuration: 0.5,
+    hitAt: 0.12,
+    damage: 14,
+  },
+  cloverBreeze: {
+    name: 'Clover Breeze',
+    description: 'Twirls the staff to sweep wind and clover leaves across the lane — pushing demons back, healing 20% max HP, and restoring energy.',
+    key: 'O / 3',
+    cooldown: 12,
+    castDuration: 0.62,
+    hitAt: 0.16,
+    damage: 18,
+  },
+};
+
 export const SCARLET_STARFALL = {
   name: 'Sky Dragon Descent (Shadow Burst)',
   key: 'E / K',
   damage: 88,
   radius: 1600,
   duration: 1.85,
+} as const;
+
+export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'paleDomain', SkillDefinition> = {
+  sovereignsAuthority: {
+    name: 'Sovereign’s Authority',
+    description: 'Extends his gloved left hand, violently yanking demons inward and slamming them into the stone path with heavy pressure and stun.',
+    key: 'U / 1',
+    cooldown: 6,
+    castDuration: 0.48,
+    hitAt: 0.16,
+    damage: 34,
+  },
+  shadowExchange: {
+    name: 'Shadow Exchange',
+    description: 'Dissolves into an ink-black shadow pool and blinks behind the nearest target, unleashing a spinning scythe execution cleave with bonus crit vs stunned or low-HP foes.',
+    key: 'I / 2',
+    cooldown: 8,
+    castDuration: 0.44,
+    hitAt: 0.14,
+    damage: 44,
+  },
+  paleDomain: {
+    name: 'Domain of the Pale Monarch',
+    description: 'Plunges the Lantern-Scythe into the lane, flooding a churning black-and-cyan territory for 6s that slows and burns foes while empowering Gwyn & Shadow Soldiers (+35% ATK).',
+    key: 'O / 3',
+    cooldown: 13,
+    castDuration: 0.58,
+    hitAt: 0.2,
+    damage: 26,
+  },
+};
+
+export const LEGION_OF_ASH = {
+  name: 'Command: Arise — Legion of Ash',
+  key: 'E / K',
+  damage: 92,
+  radius: 640,
+  duration: 1.9,
+  impactTime: 0.72,
+  vanguardDuration: 8.0,
 } as const;
 
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
@@ -1011,6 +1188,8 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...VEXA_SKILLS,
   ...HANA_SKILLS,
   ...JORUX_SKILLS,
+  ...ASTA_SKILLS,
+  ...GWYN_SKILLS,
 };
 
 export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
@@ -1022,6 +1201,8 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
   hana: ['blossomSnare', 'starfallRibbon', 'dreamstepBloom'],
   jorux: ['sigilSpread', 'rubyLance', 'crimsonSwap'],
+  asta: ['herbTonicToss', 'vineWard', 'cloverBreeze'],
+  gwyn: ['sovereignsAuthority', 'shadowExchange', 'paleDomain'],
 };
 
 export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
@@ -1033,6 +1214,8 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
   jorux: 'Dragon-Fang Martial Arts',
+  asta: 'Vital Bolt',
+  gwyn: 'Phantom Reap',
 };
 
 /** One-liner shown for each hero's basic attack in the dossier. */
@@ -1045,6 +1228,8 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
   jorux: 'Rising dragon uppercut, sweeping roundhouse kick, and a forward dragon-palm thrust that fires a roaring azure dragon head down the lane — combo finishers build Dragon Ki stacks (max 5).',
+  asta: 'Emerald-gold energy orbs fired from her palm and staff. Every 4th cast triggers Four-Leaf Grace — healing a small burst of HP and granting brief movement speed.',
+  gwyn: 'Fast 3-hit Lantern-Scythe combo with shadowy afterimages. The 3rd hit fires a piercing ink-and-cyan crescent wave; kills Awaken up to 4 Shadow Soldiers.',
 };
 
 export interface HeroUpdateEntry {
@@ -1222,6 +1407,8 @@ export const ULT_ENERGY_GAIN_MULT: Partial<Record<CharacterId, number>> = {
   ren: 0.61,
   hana: 0.68,
   jorux: 0.72,
+  asta: 0.78,
+  gwyn: 0.76,
 };
 
 /** Seconds for a Dojo hero clone to charge its ultimate — every tier

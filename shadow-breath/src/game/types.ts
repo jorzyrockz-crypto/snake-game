@@ -4,7 +4,7 @@ import type { MissionsState } from './missions';
 import type { PetSaveState } from './pets';
 import type { EquipmentSaveState } from './equipment';
 
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux' | 'asta' | 'gwyn';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss' | 'arena';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -162,7 +162,9 @@ export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
 export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
 export type HanaSkill = 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom';
 export type JoruxSkill = 'sigilSpread' | 'rubyLance' | 'crimsonSwap';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill | JoruxSkill;
+export type AstaSkill = 'herbTonicToss' | 'vineWard' | 'cloverBreeze';
+export type GwynSkill = 'sovereignsAuthority' | 'shadowExchange' | 'paleDomain';
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill | JoruxSkill | AstaSkill | GwynSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -221,7 +223,9 @@ export type JoruxEffectKind =
   | 'joruxDragonOrb'
   | 'joruxDragonHead'
   | 'joruxFlamePillar';
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind;
+export type AstaEffectKind = AstaSkill | 'sanctuaryBloom' | 'vitalBolt';
+export type GwynEffectKind = GwynSkill | 'legionOfAsh' | 'phantomReapWave';
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind | AstaEffectKind | GwynEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export type DojoHeroDifficulty = 'easy' | 'normal' | 'hard';
@@ -454,6 +458,24 @@ export interface PlayerState {
   sigilSpreadCd?: number;
   rubyLanceCd?: number;
   crimsonSwapCd?: number;
+  herbTonicTossCd?: number;
+  vineWardCd?: number;
+  cloverBreezeCd?: number;
+  sovereignsAuthorityCd?: number;
+  shadowExchangeCd?: number;
+  paleDomainCd?: number;
+  /** Asta's Four-Leaf Grace cast counter (triggers heal + speed mote every 4th cast). */
+  astaCastCount?: number;
+  /** Asta's Vine Ward regenerating barrier timer (seconds remaining). */
+  astaWardTimer?: number;
+  /** Gwyn's active Shadow Soldiers count (0..4, boosted to 5 during Vanguard). */
+  gwynSoldiers?: number;
+  /** Gwyn's Monarch's Ash passive stacks (attack speed & crit rate). */
+  gwynAshStacks?: number;
+  /** Gwyn's Domain of the Pale Monarch timer (seconds remaining). */
+  gwynDomainTimer?: number;
+  /** Gwyn's Legion of Ash Vanguard timer (seconds remaining). */
+  gwynVanguardTimer?: number;
   /** Theo's Seismic Counter brace window (seconds remaining). */
   guardTimer: number;
   /** Theo's Earth-Spirit Aegis shield pool (absorbs damage before HP). */

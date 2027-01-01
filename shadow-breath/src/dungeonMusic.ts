@@ -24,6 +24,8 @@ const HUNTER_ROOTS: Record<CharacterId, number> = {
   vexa: 69.3, // C#2 — eclipse blood citadel
   hana: 65.41, // C2 — sakura starlight sanctum
   jorux: 69.3, // C#2 — crimson astral noble court
+  asta: 73.42, // D2 — verdant woodland grove
+  gwyn: 55.0, // A1 — pale monarch ossuary
 };
 
 // Menu: traditional dark Japanese Hirajoshi intervals
