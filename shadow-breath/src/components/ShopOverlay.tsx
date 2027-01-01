@@ -218,6 +218,7 @@ export function ShopOverlay({
                     <span className="shop-rarity is-mark">
                       {offer.weeklyCap ? `${offer.weeklyCap - boughtThisWeek}/${offer.weeklyCap} left this week` : 'One-time prestige'}
                     </span>
+                    <img src={assetUrl(offer.icon)} alt="" className="shop-item-icon" />
                     <h3 className="shop-card-title">{offer.label}</h3>
                     <p className="shop-card-desc">{offer.description}</p>
                     <button
@@ -247,6 +248,7 @@ export function ShopOverlay({
             </div>
             <div className="shop-grid">
               <article className="shop-card">
+                <img src={assetUrl('ui/shop/keystone-seal.webp')} alt="" className="shop-item-icon" />
                 <span className="shop-rarity is-coin">{sealCoinLeft}/{KEYSTONE_SEAL_WEEKLY_CAP} left this week</span>
                 <h3 className="shop-card-title">Keystone Seal</h3>
                 <p className="shop-card-desc">
@@ -269,6 +271,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity">Always in stock</span>
+                <img src={assetUrl('ui/shop/essence-pouch.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title ui-currency-inline">
                   <CurrencyIcon kind="essence" size={16} /> Essence Pouch (+{ESSENCE_POUCH_AMOUNT})
                 </h3>
@@ -290,6 +293,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity">Always in stock</span>
+                <img src={assetUrl('ui/shop/essence-pouch.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title ui-currency-inline">
                   <CurrencyIcon kind="essence" size={16} /> Grand Essence Pouch (+{GRAND_ESSENCE_POUCH_AMOUNT})
                 </h3>
@@ -311,6 +315,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity">Always in stock</span>
+                <img src={assetUrl('ui/shop/coin-purse.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title ui-currency-inline">
                   <CurrencyIcon kind="coin" size={16} /> Sell Essence (−{ESSENCE_SELL_AMOUNT})
                 </h3>
@@ -332,6 +337,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity is-coin">{crateLeft}/{GEAR_CRATE_WEEKLY_CAP} left this week</span>
+                <img src={assetUrl('ui/shop/gear-crate.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title">Shrine Gear Crate</h3>
                 <p className="shop-card-desc">
                   A sealed crate of shrine-forged gear — random Common to Sovereign, delivered straight to your Armory.
@@ -353,6 +359,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity is-coin">{tonicLeft}/{HERO_TONIC_WEEKLY_CAP} left this week</span>
+                <img src={assetUrl('ui/shop/hero-heart-tonic.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title">Hero Heart Tonic (+{HERO_TONIC_XP} XP)</h3>
                 <p className="shop-card-desc">
                   Grants {HERO_TONIC_XP} XP to {heroName}, your currently selected hero. Hero levels raise HP and attack permanently.
@@ -374,6 +381,7 @@ export function ShopOverlay({
 
               <article className="shop-card">
                 <span className="shop-rarity">{sealEssenceLeft}/{KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP} left this week</span>
+                <img src={assetUrl('ui/shop/keystone-seal.webp')} alt="" className="shop-item-icon" />
                 <h3 className="shop-card-title ui-currency-inline">
                   <CurrencyIcon kind="essence" size={16} /> Keystone Seal
                 </h3>
@@ -400,6 +408,7 @@ export function ShopOverlay({
                 return (
                   <article key={offer.titleId} className="shop-card">
                     <span className="shop-rarity is-coin">{owned ? 'Prestige owned' : 'One-time prestige'}</span>
+                    <img src={assetUrl(offer.icon)} alt="" className="shop-item-icon" />
                     <h3 className="shop-card-title">{offer.label}</h3>
                     <p className="shop-card-desc">A coin-bought honor title for your profile showcase.</p>
                     <button
@@ -422,7 +431,8 @@ export function ShopOverlay({
               {onBuyPetFragments && (
                 <article className="shop-card">
                   <span className="shop-rarity is-coin">{fragBundleLeft}/{PET_FRAGMENT_BUNDLE_WEEKLY_CAP} left this week</span>
-                  <h3 className="shop-card-title">Pet Fragment Bundle (+{PET_FRAGMENT_BUNDLE_AMOUNT})</h3>
+                  <img src={assetUrl('ui/shop/pet-fragment-bundle.webp')} alt="" className="shop-item-icon" />
+                <h3 className="shop-card-title">Pet Fragment Bundle (+{PET_FRAGMENT_BUNDLE_AMOUNT})</h3>
                   <p className="shop-card-desc">
                     Grants {PET_FRAGMENT_BUNDLE_AMOUNT} fragments toward your active hero&apos;s locked companion (or lowest-progress pet).
                   </p>

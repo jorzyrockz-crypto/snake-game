@@ -180,6 +180,11 @@
   object-fit: contain;
   flex-shrink: 0;
 }
+/* Painted shop icons are full-bleed squares on navy — round them to sit
+   as medallions inside text cards (gear icons are transparent, unaffected). */
+.shop-card .shop-item-icon {
+  border-radius: 10px;
+}
 
 .shop-rarity {
   font-size: 12px;
