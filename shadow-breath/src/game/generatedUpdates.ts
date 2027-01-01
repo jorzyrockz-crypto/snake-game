@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#30e838d",
+    "version": "#91aaab3",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Level-up crest: park above hero head, 10%…",
+    "title": "Rename hero Vexa → Asta (id, assets, saves…",
     "highlights": [
+      "Rename hero Vexa → Asta (id, assets, saves migrated)",
       "Level-up crest: park above hero head, 10% smaller",
       "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
       "Document mandatory build & deploy rules for all agents",
