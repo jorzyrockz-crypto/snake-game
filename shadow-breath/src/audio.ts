@@ -756,6 +756,8 @@ export type VoiceLineId =
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
   | 'herbTonicToss' | 'vineWard' | 'cloverBreeze' | 'sanctuaryBloom'
   | 'dash' | 'cloverSpawn' | 'cloverPickup'
+  | 'sovereignsAuthority' | 'shadowExchange' | 'paleDomain' | 'commandArise'
+  | 'awaken' | 'soldierExpire' | 'shadowClaim'
   | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
@@ -893,7 +895,26 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     cloverSpawn: ['clover-spawn-1.mp3'],
     cloverPickup: ['clover-pickup-1.mp3'],
   },
-  gwyn: {},
+  gwyn: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    sovereignsAuthority: ['sovereigns-authority-1.mp3', 'sovereigns-authority-2.mp3'],
+    shadowExchange: ['shadow-exchange-1.mp3', 'shadow-exchange-2.mp3'],
+    paleDomain: ['pale-domain-1.mp3', 'pale-domain-2.mp3'],
+    commandArise: ['command-arise-1.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    dash: ['dash-1.mp3', 'dash-2.mp3'],
+    awaken: ['awaken-1.mp3', 'awaken-2.mp3'],
+    soldierExpire: ['soldier-expire-1.mp3'],
+    shadowClaim: ['shadow-claim-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -953,6 +974,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     herbTonicToss: 'herbTonicToss',
     vineWard: 'vineWard',
     cloverBreeze: 'cloverBreeze',
+  },
+  gwyn: {
+    sovereignsAuthority: 'sovereignsAuthority',
+    shadowExchange: 'shadowExchange',
+    paleDomain: 'paleDomain',
   },
 };
 
@@ -1968,9 +1994,9 @@ export class AudioManager {
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
-    // Jorux's and Asta's basic combos carry recorded kiai (atk1/2/3 by tier)
+    // Jorux's, Asta's, and Gwyn's basic combos carry recorded kiai (atk1/2/3 by tier)
     // over the punch SFX; heroes without a set stay silent here.
-    const atkVoice = characterId === 'jorux' || characterId === 'asta'
+    const atkVoice = characterId === 'jorux' || characterId === 'asta' || characterId === 'gwyn'
       ? (tierKey === 'hit1' ? 'atk1' as const : tierKey === 'hit2' ? 'atk2' as const : 'atk3' as const)
       : undefined;
     if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) {
@@ -2693,6 +2719,12 @@ export class AudioManager {
         if (includeVoice) this.playVoice('sanctuaryBloom', 0.25, 'asta');
         break;
       }
+      case 'gwyn': {
+        // Command: Arise — voice-only for now (skill SFX recipes pending,
+        // cf. Asta's ASTA_SFX pass); the universal hit + voice carry it.
+        if (includeVoice) this.playVoice('commandArise', 0.3, 'gwyn');
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -2756,7 +2788,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse' || line === 'sanctuaryBloom';
+    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse' || line === 'sanctuaryBloom' || line === 'commandArise';
     const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
     const isReactive = line === 'hurt' || line === 'lowHp' || line === 'kb';
     const isFinish = line === 'victory' || line === 'death';
