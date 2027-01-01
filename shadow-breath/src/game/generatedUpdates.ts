@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#40045f0",
+    "version": "#5027271",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Repaint Lantern Bearer and Shrine Tycoon…",
+    "title": "Shop cards: icon-left layout for Arena…",
     "highlights": [
+      "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
       "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",
       "Add 100-fragment Pet Unlock system, Sakura Mon coin icon & 4x4 drop atlas",
-      "Add Coins + 3-tab Shrine Market, 6 pet atlases, projectile sheet, and Abyss minimap fix",
-      "Wire remaining 6 Armory passives, apply emil-design-eng UI & Canvas easing polish"
+      "Add Coins + 3-tab Shrine Market, 6 pet atlases, projectile sheet, and Abyss minimap fix"
     ]
   },
   {
