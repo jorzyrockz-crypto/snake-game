@@ -4,15 +4,14 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a937f6b",
+    "version": "#c8a66e6",
     "date": "Jan 1, 2027",
-    "tag": "AUDIO",
-    "title": "Gwyn SFX: synth recipes for skills, ult,…",
+    "tag": "COMBAT",
+    "title": "Give Jorux his own dossier backdrop instead…",
     "highlights": [
-      "Gwyn SFX: synth recipes for skills, ult, and Soul Extraction cues",
-      "Gwyn: full voice set (29 lines) + Soul Extraction voice hooks",
-      "Asta SFX: synth recipes for skills, ult, and Clover Mote cues",
-      "Asta: full finalized voice set (28 lines) + dash/clover/basic hooks",
+      "Give Jorux his own dossier backdrop instead of Vexa's",
+      "Redraw Gwyn's S1, S3 and Ult skill icons to match the painterly basic + S2 set",
+      "Fix Asta & Gwyn skill previews in the hero menu",
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
@@ -20,11 +19,12 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
-      "Raise mobile overlay touch targets to 36-44px floors",
-      "Fix mobile landscape hub: topbar crush and small touch targets",
-      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
-      "Pet selection: compact icon strip instead of full roster cards"
+      "Pet selection: compact icon strip instead of full roster cards",
+      "Shop cards: icon-left layout for Arena Exchange and Staples",
+      "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
+      "Add painted WebP icons for every Arena Exchange and Staples item",
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks"
     ]
   },
   {
