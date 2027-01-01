@@ -103,6 +103,8 @@ interface BattleScreenProps {
   droppedItems?: EquipTemplate[];
   /** Exact total rewards banked at run end (incl. equipment bonuses & overflow). */
   lastRunRewards?: { coins: number; essence: number } | null;
+  /** Optional offline AI companion hero fighting alongside the player in Story mode. */
+  storySupport?: { char: CharacterId; rosterLevel?: number } | null;
   arenaRival?: ArenaRivalProfile | null;
   arenaRuleset?: ArenaRuleset;
   arenaSave?: ArenaSaveState;
@@ -188,6 +190,7 @@ export function BattleScreen({
   equipSpecials,
   droppedItems = [],
   lastRunRewards = null,
+  storySupport = null,
   arenaRival = null,
   arenaRuleset,
   arenaSave,
@@ -369,7 +372,9 @@ export function BattleScreen({
           && current.stage === nextSnapshot.stage
           && current.stageCleared === nextSnapshot.stageCleared
           && current.dojoDuelResult === nextSnapshot.dojoDuelResult
-          && current.dojoCountdownActive === nextSnapshot.dojoCountdownActive) return;
+          && current.dojoCountdownActive === nextSnapshot.dojoCountdownActive
+          && (current.ally?.downed ?? false) === (nextSnapshot.ally?.downed ?? false)
+          && Math.ceil(current.ally?.assistCd ?? 0) === Math.ceil(nextSnapshot.ally?.assistCd ?? 0)) return;
         snapshotRef.current = nextSnapshot;
         setSnapshot(nextSnapshot);
         // A duel intro/count-in just started: close the hero selection
@@ -411,7 +416,7 @@ export function BattleScreen({
         setFps(value);
         if (detail) setFrameCost(detail);
       },
-    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset, skillTreeBonuses, heroProgress);
+    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset, skillTreeBonuses, heroProgress, mode === 'story' ? storySupport : null);
     runtimeRef.current = runtime;
     // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
     // demand so it never competes with the boot block, and only for the hero
@@ -421,7 +426,11 @@ export function BattleScreen({
     // six heroes' atlases (~17 MB decoded each at 2048²) before the stage
     // art decodes. No-op on desktop. The menu's portrait self-heal and the
     // Dojo clone draws re-request from the SW cache when needed again.
-    assets.releaseInactiveHeroAtlases(char);
+    assets.releaseInactiveHeroAtlases(
+      mode === 'story' && storySupport && storySupport.char !== char
+        ? [char, storySupport.char]
+        : char,
+    );
     // The opening lord's body sheet (and the Awakened Form, for the sovereign) is
     // requested before the first frame. Otherwise a fight starts on the procedural
     // stand-in until the first draw's self-heal lands, and on low-memory devices
@@ -752,6 +761,54 @@ export function BattleScreen({
       <div className="canvas-shell" ref={shellRef}>
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
+      {snapshot.ally && !result && (
+        <button
+          type="button"
+          className={`ally-assist-chip${snapshot.ally.downed ? ' is-downed' : snapshot.ally.assistCd <= 0 ? ' is-ready' : ''}`}
+          style={{
+            position: 'absolute',
+            left: touchMode ? '14px' : '20px',
+            top: touchMode ? '74px' : '112px',
+            zIndex: 18,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '5px 10px 5px 5px',
+            borderRadius: '999px',
+            border: `1px solid ${snapshot.ally.downed ? 'rgba(148,163,184,0.4)' : snapshot.ally.assistCd <= 0 ? CHARACTERS[snapshot.ally.char].color : 'rgba(255,255,255,0.18)'}`,
+            background: 'rgba(7, 13, 24, 0.78)',
+            color: '#f1f5f9',
+            backdropFilter: 'blur(8px)',
+            cursor: snapshot.ally.downed || snapshot.ally.assistCd > 0 ? 'default' : 'pointer',
+            boxShadow: snapshot.ally.assistCd <= 0 && !snapshot.ally.downed ? `0 0 14px ${CHARACTERS[snapshot.ally.char].color}55` : 'none',
+          }}
+          data-sfx="toggle"
+          title={`${CHARACTERS[snapshot.ally.char].name} Assist (Q)`}
+          onClick={() => runtimeRef.current?.triggerAllyAssist()}
+        >
+          <span
+            style={{
+              width: '28px',
+              height: '28px',
+              borderRadius: '50%',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: '11px',
+              fontWeight: 900,
+              color: '#06101e',
+              background: snapshot.ally.downed ? '#64748b' : CHARACTERS[snapshot.ally.char].color,
+            }}
+          >
+            {snapshot.ally.downed ? Math.ceil(snapshot.ally.reviveTimer) : snapshot.ally.assistCd > 0 ? Math.ceil(snapshot.ally.assistCd) : 'Q'}
+          </span>
+          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
+            <strong style={{ fontSize: '11px', letterSpacing: '0.02em' }}>{CHARACTERS[snapshot.ally.char].name}</strong>
+            <small style={{ fontSize: '9.5px', color: snapshot.ally.downed ? '#cbd5e1' : snapshot.ally.assistCd <= 0 ? '#a7f3d0' : '#94a3b8', fontWeight: 700 }}>
+              {snapshot.ally.downed ? 'Reviving' : snapshot.ally.assistCd <= 0 ? 'Assist Ready' : 'Cooling'}
+            </small>
+          </span>
+        </button>
+      )}
         {!touchMode && (
           <DesktopCanvasHUD
             snapshot={snapshot}

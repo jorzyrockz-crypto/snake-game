@@ -815,6 +815,60 @@ export interface BlinkGhost {
   maxLife: number;
 }
 
+export type CloverMotePhase = 'spawn' | 'idle' | 'magnet' | 'burst' | 'expire';
+
+export interface HexBurstState {
+  id: number;
+  x: number;
+  lane: number;
+  stacks: number;
+  time: number;
+}
+
+export interface SpiritFlowerBurstState {
+  id: number;
+  x: number;
+  lane: number;
+  stacks: number;
+  time: number;
+}
+
+export interface CloverMoteState {
+  id: number;
+  x: number;
+  lane: number;
+  facing: 1 | -1;
+  phase: CloverMotePhase;
+  phaseTime: number;
+  life: number;
+  targetIsAlly: boolean;
+}
+
+export interface HanaPetalState {
+  id: number;
+  x: number;
+  lane: number;
+  phase: 'spawn' | 'drift' | 'lock' | 'pop';
+  phaseTime: number;
+  life: number;
+  popKind?: 'shield' | 'sting';
+}
+
+export interface ShadowSoldierState {
+  id: number;
+  x: number;
+  lane: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  phase: 'spawn' | 'chase' | 'attack' | 'death';
+  phaseTime: number;
+  life: number;
+  hit1Done: boolean;
+  hit2Done: boolean;
+  deathBurstDone: boolean;
+}
+
 export interface GameState {
   char: CharacterId;
   mode: GameMode;
@@ -932,6 +986,18 @@ export interface GameState {
   player: PlayerState;
   /** Theo's companion pet entity (Pebble); null for every other hero. */
   pet: PetState | null;
+  /** Optional offline AI companion hero fighting alongside the player in Story mode. */
+  ally?: AllyHeroState | null;
+  /** Gwyn's active autonomous Shadow Soldier minions (gwyn-passive-atlas.webp). */
+  shadowSoldiers?: ShadowSoldierState[];
+  /** Hana's drifting Blossom Ward petals (hana-passive-atlas.webp). */
+  hanaPetals?: HanaPetalState[];
+  /** Asta's Four-Leaf Grace floating Clover Motes (asta-passive-atlas.webp). */
+  cloverMotes?: CloverMoteState[];
+  /** Lumi's Spirit Flower harvest burst VFX (lumi-passive-atlas.webp F09–F16). */
+  spiritFlowerBursts?: SpiritFlowerBurstState[];
+  /** Vexa's Eclipse Hex detonation burst VFX (vexa-passive-atlas.webp F09–F16). */
+  hexBursts?: HexBurstState[];
   /** Additive attack & defeat VFX bursts for boss-clan minions. */
   minionVfxBursts?: MinionVfxBurst[];
   /** Travelling dodgeable projectiles fired by ranged caster minions. */
@@ -1096,6 +1162,31 @@ export interface PetState {
   quirkTimer: number;
 }
 
+export type AllyAiState = 'follow' | 'engage' | 'peel' | 'evade' | 'downed';
+
+/** Offline AI-controlled hero companion fighting alongside the player in Story mode. */
+export interface AllyHeroState {
+  char: CharacterId;
+  x: number;
+  lane: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  inv: number;
+  level: number;
+  atkMult: number;
+  moving: boolean;
+  aiState: AllyAiState;
+  attackCd: number;
+  assistCd: number;
+  assistMaxCd: number;
+  reviveTimer: number;
+  combo: number;
+  attack: { time: number; duration: number; kind: 'light' | 'assist' } | null;
+  stuckTimer: number;
+  hurtTimer: number;
+}
+
 export interface InputState {
   left: boolean;
   right: boolean;
@@ -1107,6 +1198,15 @@ export interface HudSnapshot {
   char: CharacterId;
   mode: GameMode;
   stage: number;
+  ally?: {
+    char: CharacterId;
+    hp: number;
+    maxHp: number;
+    assistCd: number;
+    assistMaxCd: number;
+    reviveTimer: number;
+    downed: boolean;
+  } | null;
   episodePart?: EpisodePart;
   /** Active special equipment passive IDs equipped for this run. */
   equipSpecials?: string[];
@@ -1163,6 +1263,15 @@ export interface RunResult {
   gearDrops?: import('./equipment').EquipTemplate[];
   /** Coins collected live from Sakura Mon drops during the run. */
   runCoins?: number;
+  ally?: {
+    char: CharacterId;
+    hp: number;
+    maxHp: number;
+    assistCd: number;
+    assistMaxCd: number;
+    reviveTimer: number;
+    downed: boolean;
+  } | null;
 }
 
 import type { AudioSettings } from './audioSettings';
@@ -1241,4 +1350,6 @@ export interface SaveData {
   equippedTitle?: string | null;
   /** Account-wide equipped showcase Shrine Medal asset path. */
   equippedMedal?: string | null;
+  /** Chosen offline AI companion hero for Story mode (null = solo). */
+  storySupportChar?: CharacterId | null;
 }

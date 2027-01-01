@@ -1232,6 +1232,13 @@ export default function App() {
             onStartSelectingStageConsumed={() => setMenuStageSelectIntent(false)}
             mapJourney={pendingMapJourney}
             onMapJourneyConsumed={() => setPendingMapJourney(null)}
+            onSelectStorySupport={(supportChar) => {
+              setSave((current) => {
+                const next: SaveData = { ...current, storySupportChar: supportChar };
+                persistSave(next);
+                return next;
+              });
+            }}
           />
           </Suspense>
         ) : screen === 'credits' ? (
@@ -1400,6 +1407,14 @@ export default function App() {
             }}
             droppedItems={lastDrops}
             lastRunRewards={lastRunRewards}
+            storySupport={
+              save.mode === 'story' && save.storySupportChar && save.storySupportChar !== save.char
+                ? {
+                  char: save.storySupportChar,
+                  rosterLevel: save.heroLevels?.[save.storySupportChar] ?? 1,
+                }
+                : null
+            }
           />
           </Suspense>
         )}

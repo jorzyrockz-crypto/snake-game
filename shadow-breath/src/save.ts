@@ -338,6 +338,10 @@ export function loadSave(): SaveData {
       runLog: sanitizeRunLog(raw.runLog),
       heroLevels: sanitizeHeroLevels(raw.heroLevels),
       heroXp: sanitizeHeroXp(raw.heroXp),
+      storySupportChar:
+        raw.storySupportChar && HERO_IDS.includes(raw.storySupportChar) && raw.storySupportChar !== char
+          ? raw.storySupportChar
+          : null,
       char,
       mode,
       muted: audio.muted,

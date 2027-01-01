@@ -5,7 +5,8 @@ import type { MapJourneyEvent } from '../game/mapJourney';
 import type { CharacterId } from '../game/types';
 import { WorldMapHeroRunner } from './WorldMapHeroRunner';
 import { CurrencyIcon } from './CurrencyIcon';
-import { ABYSS_WAVE_COUNT, BACKGROUNDS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
+import { ABYSS_WAVE_COUNT, BACKGROUNDS, CHARACTERS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
+import { ALLY_ASSIST_DEFS } from '../game/allyAi';
 import {
   DIFFICULTY_CONFIG,
   isAbyssPlayable,
@@ -59,6 +60,9 @@ export interface WorldMapPanelProps {
   onClaimMission?: (missionId: string) => void;
   /** Active hero ID to display standing/running on the map. */
   activeHero?: CharacterId;
+  /** Selected offline AI companion hero for Story mode (null = solo). */
+  storySupportChar?: CharacterId | null;
+  onSelectStorySupport?: (char: CharacterId | null) => void;
   /** One-shot post-dungeon victory journey (hero runs along the path, then drawer opens). */
   journey?: MapJourneyEvent | null;
   onJourneyConsumed?: () => void;
@@ -117,6 +121,8 @@ export function WorldMapPanel({
   missions,
   onClaimMission,
   activeHero = 'yuki',
+  storySupportChar = null,
+  onSelectStorySupport,
   journey,
   onJourneyConsumed,
 }: WorldMapPanelProps) {
@@ -127,6 +133,8 @@ export function WorldMapPanel({
   const [activeJourney, setActiveJourney] = useState<MapJourneyEvent | null>(journey ?? null);
   const [journeyDone, setJourneyDone] = useState(false);
   const [highlightClaim, setHighlightClaim] = useState(false);
+  const [supportPickerOpen, setSupportPickerOpen] = useState(false);
+  const companionOptions = (Object.keys(CHARACTERS) as CharacterId[]).filter((id) => id !== activeHero);
 
   // Start the post-dungeon victory journey once when mounted with a pending journey event.
   useEffect(() => {
@@ -570,6 +578,98 @@ export function WorldMapPanel({
                     </button>
                   ) : null}
                 </div>
+              </div>
+            )}
+
+            {activeNode.kind === 'chapter' && onSelectStorySupport && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                <button
+                  type="button"
+                  data-sfx="toggle"
+                  onClick={() => setSupportPickerOpen((v) => !v)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: '10px',
+                    border: `1px solid ${storySupportChar ? CHARACTERS[storySupportChar].color : 'rgba(255,255,255,0.16)'}`,
+                    background: 'rgba(8, 15, 28, 0.78)',
+                    color: '#f1f5f9',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                    <small style={{ fontSize: '9.5px', letterSpacing: '0.12em', color: '#94a3b8', fontWeight: 800 }}>COMPANION ALLY</small>
+                    <strong style={{ fontSize: '13px' }}>
+                      {storySupportChar
+                        ? `${CHARACTERS[storySupportChar].name} · ${ALLY_ASSIST_DEFS[storySupportChar].roleLabel}`
+                        : 'Solo (No Companion)'}
+                    </strong>
+                  </span>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#7dd3fc' }}>
+                    {supportPickerOpen ? 'Close' : 'Change'}
+                  </span>
+                </button>
+                {supportPickerOpen && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', maxHeight: '170px', overflowY: 'auto' }}>
+                    <button
+                      type="button"
+                      data-sfx="toggle"
+                      onClick={() => {
+                        onSelectStorySupport(null);
+                        setSupportPickerOpen(false);
+                      }}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: '8px',
+                        border: `1px solid ${storySupportChar === null ? '#7dd3fc' : 'rgba(255,255,255,0.12)'}`,
+                        background: storySupportChar === null ? 'rgba(56,189,248,0.16)' : 'rgba(8,15,28,0.6)',
+                        color: '#cbd5e1',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Solo (None)
+                    </button>
+                    {companionOptions.map((cid) => {
+                      const c = CHARACTERS[cid];
+                      const a = ALLY_ASSIST_DEFS[cid];
+                      const active = storySupportChar === cid;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          data-sfx="toggle"
+                          onClick={() => {
+                            onSelectStorySupport(cid);
+                            setSupportPickerOpen(false);
+                          }}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'flex-start',
+                            padding: '6px 8px',
+                            borderRadius: '8px',
+                            border: `1px solid ${active ? c.color : 'rgba(255,255,255,0.12)'}`,
+                            background: active ? `${c.color}22` : 'rgba(8,15,28,0.6)',
+                            color: '#f1f5f9',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <strong style={{ color: c.color }}>{c.name}</strong>
+                          <small style={{ fontSize: '9.5px', color: '#94a3b8' }}>{a.roleLabel} · {a.name}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

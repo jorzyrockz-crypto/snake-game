@@ -71,6 +71,7 @@ interface MainMenuProps {
   onStartSelectingStageConsumed?: () => void;
   mapJourney?: MapJourneyEvent | null;
   onMapJourneyConsumed?: () => void;
+  onSelectStorySupport?: (char: CharacterId | null) => void;
 }
 
 const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn'];
@@ -353,6 +354,7 @@ export function MainMenu({
   onStartSelectingStageConsumed,
   mapJourney,
   onMapJourneyConsumed,
+  onSelectStorySupport,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
@@ -1144,6 +1146,8 @@ export function MainMenu({
               assets={assets}
               audio={audio}
               activeHero={save.char}
+              storySupportChar={save.storySupportChar && save.storySupportChar !== save.char ? save.storySupportChar : null}
+              onSelectStorySupport={onSelectStorySupport}
               journey={mapJourney}
               onJourneyConsumed={onMapJourneyConsumed}
               onOpenMissions={onOpenMissions}
