@@ -1333,14 +1333,21 @@ export class GameRuntime {
       const curSoldierIds = new Set(soldiers.map((s) => s.id));
       let soldierSpawned = false;
       for (const id of curSoldierIds) if (!this.prevShadowSoldierIds.has(id)) soldierSpawned = true;
-      if (soldierSpawned) this.audio.playVoice('awaken', 0, 'gwyn');
+      if (soldierSpawned) {
+        this.audio.playGwynAwaken();
+        this.audio.playVoice('awaken', 0, 'gwyn');
+      }
       for (const s of soldiers) {
         if (s.phase === 'death' && this.prevShadowSoldierPhases.has(s.id) && this.prevShadowSoldierPhases.get(s.id) !== 'death') {
+          this.audio.playGwynSoldierExpire();
           this.audio.playVoice('soldierExpire', 0, 'gwyn');
         }
       }
       const soldierCount = this.state.player.gwynSoldiers ?? 0;
-      if (this.state.mode === 'arena' && soldierCount >= 3 && this.prevGwynSoldierCount < 3) this.audio.playVoice('shadowClaim', 0, 'gwyn');
+      if (this.state.mode === 'arena' && soldierCount >= 3 && this.prevGwynSoldierCount < 3) {
+        this.audio.playGwynShadowClaim();
+        this.audio.playVoice('shadowClaim', 0, 'gwyn');
+      }
       this.prevGwynSoldierCount = soldierCount;
       this.prevShadowSoldierIds = curSoldierIds;
       this.prevShadowSoldierPhases = new Map(soldiers.map((s) => [s.id, s.phase] as const));

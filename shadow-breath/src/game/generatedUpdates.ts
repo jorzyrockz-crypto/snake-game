@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ebcb75f",
+    "version": "#ce43fd1",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Asta SFX: synth recipes for skills, ult,…",
+    "title": "Gwyn: full voice set (29 lines) + Soul…",
     "highlights": [
+      "Gwyn: full voice set (29 lines) + Soul Extraction voice hooks",
       "Asta SFX: synth recipes for skills, ult, and Clover Mote cues",
       "Asta: full finalized voice set (28 lines) + dash/clover/basic hooks",
       "Give Asta the established voice set (shared common-line takes)",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
-      "Shop cards: icon-left layout for Arena Exchange and Staples",
-      "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style"
+      "Shop cards: icon-left layout for Arena Exchange and Staples"
     ]
   },
   {
