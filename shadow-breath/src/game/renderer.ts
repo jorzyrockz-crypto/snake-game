@@ -7745,11 +7745,15 @@ function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState, asset
         badgeAlpha = Math.max(0, 1 - (badgeElapsed - 915) / 505);
       }
 
-      const crestSize = 172;
+      const crestSize = Math.round(172 * 0.9); // 10% smaller per feedback
       const halfCrest = crestSize * 0.5 + 8;
       const camX = Math.max(0, Math.min(Math.max(0, state.player.x - activeViewWidth * 0.4), 99999));
       const clampedX = Math.max(camX - viewExtraHalf() + halfCrest, Math.min(px, camX - viewExtraHalf() + activeViewWidth - halfCrest));
-      const crestY = gy - 122 + driftY;
+      // Park the crest fully above the hero's head (head top ≈ gy-136 at
+      // HERO_RENDER_SIZE 148): crest bottom clears the head by ~14px.
+      // Clamped so the raised crest never clips off the top of the screen.
+      const crestBaseY = Math.max(crestSize * 0.5 + 8, gy - 228);
+      const crestY = crestBaseY + driftY;
 
       ctx.save();
       ctx.globalAlpha = badgeAlpha;
@@ -7766,8 +7770,8 @@ function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState, asset
         const subLabel = fx.isMax ? `LV ${fx.level} MAX` : `LV ${fx.level}`;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, subAlpha * badgeAlpha));
-        ctx.translate(clampedX, crestY + 48);
-        ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+        ctx.translate(clampedX, crestY + 43);
+        ctx.font = '800 10px system-ui, -apple-system, sans-serif';
         const sw = ctx.measureText(subLabel).width + 16;
         ctx.fillStyle = 'rgba(20, 16, 28, 0.88)';
         ctx.beginPath();
