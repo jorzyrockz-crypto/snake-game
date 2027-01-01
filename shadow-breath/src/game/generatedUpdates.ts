@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#91aaab3",
+    "version": "#f3af4e8",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Rename hero Vexa → Asta (id, assets, saves…",
+    "title": "Add missing lord death sprite -mobile twins",
     "highlights": [
+      "Add missing lord death sprite -mobile twins",
       "Rename hero Vexa → Asta (id, assets, saves migrated)",
       "Level-up crest: park above hero head, 10% smaller",
       "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
@@ -66,15 +67,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Jorux skill SFX: suction-launch cast, starburst detonation (now audible), dragon rush, tri-roar, comet hits + ult surge synths with sfx/jorux drop-in hooks",
       "Jorux voice set pt2: knockback/low-HP/death/victory lines recorded; kb cue wired to knockTimer rising edge; SOUNDS-README jorux row",
       "Jorux voice set pt1: Crimson Dragon Fist lines in new Zeko-style voice (select/intro/basic kiai/skills/ult/hurt) + basic-combo voice wiring, runtime cast-voice gate includes jorux"
-    ]
-  },
-  {
-    "version": "#f0ef5eb",
-    "date": "Dec 29, 2026",
-    "tag": "NEW",
-    "title": "Optimize Shadow Breath for mobile/tablet…",
-    "highlights": [
-      "Optimize Shadow Breath for mobile/tablet Android"
     ]
   }
 ];
