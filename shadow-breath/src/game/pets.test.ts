@@ -12,13 +12,13 @@ import {
 import { createGameState } from './simulation';
 
 describe('Pet Sanctuary system', () => {
-  it('seeds Pebble and Grimm unlocked at Rank 1 and bonded to Theo and Vexa', () => {
+  it('seeds Pebble and Grimm unlocked at Rank 1 and bonded to Theo and Asta', () => {
     const save = emptyPetSave();
     expect(save.unlockedIds).toEqual(['pebble', 'grimm']);
     expect(petRankFor(save, 'pebble')).toBe(1);
     expect(petRankFor(save, 'grimm')).toBe(1);
     expect(resolveActivePetId('theo', save, 'pebble')).toBe('pebble');
-    expect(resolveActivePetId('vexa', save, 'grimm')).toBe('grimm');
+    expect(resolveActivePetId('asta', save, 'grimm')).toBe('grimm');
     expect(resolveActivePetId('ren', save)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe('Pet Sanctuary system', () => {
   it('activates Signature Bond bonus only when paired with the rightful hero', () => {
     expect(isSignatureBondActive('pebble', 'theo')).toBe(true);
     expect(isSignatureBondActive('pebble', 'ren')).toBe(false);
-    expect(isSignatureBondActive('grimm', 'vexa')).toBe(true);
+    expect(isSignatureBondActive('grimm', 'asta')).toBe(true);
 
     const theoWithPebble = createGameState('theo', 'story', 'easy', true, 1, undefined, 1, { id: 'pebble', rank: 1 });
     const theoBare = createGameState('theo', 'story', 'easy', true, 1, undefined, 1, { id: null, rank: 1 });

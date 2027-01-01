@@ -40,7 +40,7 @@ anything when two change sets are compared against each other on the same seed c
 
 Why the dash and not the stat sheet: Zeko has the roster's shortest reach (102 vs Yuki 108,
 Lumi 215), near-lowest HP (105), and **no sustain at all** — no heal, shield, ward or
-decoy, unlike Hana, Theo, Lumi and Vexa. His only defensive tool is 0.35 s of i-frames on
+decoy, unlike Hana, Theo, Lumi and Asta. His only defensive tool is 0.35 s of i-frames on
 Volt Dash, so the cooldown *is* his survivability. Flat stat tests confirmed the point:
 +13 HP → 230 s, +16 range → 245 s, both → 251 s, all still worse than trimming the
 cooldown alone.
@@ -210,7 +210,7 @@ directly, with no slow multiplier.
 | --- | --- | --- | --- | --- |
 | **zeko** | **39.5** | **157** | 240.0 | 95 |
 | lumi | 37.7 | 126 | 240.0 | 189 |
-| vexa | 35.3 | 110 | 240.0 | 168 |
+| asta | 35.3 | 110 | 240.0 | 168 |
 | ren | 33.0 | 123 | 240.0 | 137 |
 | hana | 31.0 | 130 | 240.0 | 196 |
 | yuki | 28.5 | 100 | 240.0 | 169 |

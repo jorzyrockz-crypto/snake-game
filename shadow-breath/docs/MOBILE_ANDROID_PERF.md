@@ -725,7 +725,7 @@ second micro-zip 45ms later), dense highpass ticks simulating the
 45–60Hz gated static, 2200→90Hz crack transient on hit3/heavy; Lumi
 triangle pluck + true FM bell pair stepping C6→D6→G6 (heavy C6+G6
 fifth); Theo sub thud pitch-drop (95→28Hz hit3) + 600→950Hz Pebble
-chirp; Vexa Q4 cloth swish + detuned 220/226Hz swell drone (slow
+chirp; Asta Q4 cloth swish + detuned 220/226Hz swell drone (slow
 attack), hit3 up-down screech pair, heavy 330Hz FM metallic bell;
 Hana Q8 wood tap + 3200Hz bead clink, wind + lunar bells, hit3 rising
 1320→1760Hz chime, heavy 1046Hz bell + 4200Hz ting. New primitives:
@@ -897,8 +897,8 @@ with `voice-16` (tokens `zeko2`); `idle-2` (4.56s) followed,
 completing Zeko's full-set British re-record (21/21, 283,377 B).
 SFX/recipes unchanged.
 
-**Vexa SFX v1 + voice core (layered spec).** The user's Vexa sheet was
-implemented as `VEXA_SFX` in `audio.ts` with names mapped to the game's
+**Asta SFX v1 + voice core (layered spec).** The user's Asta sheet was
+implemented as `ASTA_SFX` in `audio.ts` with names mapped to the game's
 skills (Hex Lash→Shadow Blink, Phantom Grasp→Crescent Sweep, Soul
 Siphon→Hall of Mirrors, Abyssal Requiem→Phantom Eclipse): whisper
 whoosh + crackle + Grim chitter → vacuum warp snap → decoy chime →
@@ -910,16 +910,16 @@ echo-shriek + gravity swell → void detonation (sub + crack + tolling
 dark bell + rift roar at 0.15s, compressed from the sheet's 0.65s
 build-up because the eclipse bursts at cast; voice rides it through
 the shared ult reverb) → sub drone + panning ghost whispers (~2.8s).
-The voice system gained `vexa` as a sixth hero; two Slavic-inflected
+The voice system gained `asta` as a sixth hero; two Slavic-inflected
 audition pairs were skipped by the user in favor of a velvet Gothic
 British read — user selected `voice-19`; core batch (10 files,
-155,970 B, `vexa1` tokens) wired; reactive/idle pending. The reactive
+155,970 B, `asta1` tokens) wired; reactive/idle pending. The reactive
 batch (hurt ×3, low-HP ×2, victory ×2, death ×2) plus `idle-1` were
-then recorded with `voice-19` (20/21 files, 313,284 B, `vexa1` tokens)
+then recorded with `voice-19` (20/21 files, 313,284 B, `asta1` tokens)
 and wired through the shared hero-aware runtime gates; `idle-2`
-(5.83s) was then recorded with `voice-19`, completing Vexa's **21/21**
+(5.83s) was then recorded with `voice-19`, completing Asta's **21/21**
 voice set (336,753 B) — six heroes now voiced on the shared
-multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo/Vexa 21/21).
+multi-hero system (Yuki 19/19, Ren/Zeko/Lumi/Theo/Asta 21/21).
 
 **Hana SFX v1 (layered spec).** The user's Hana sheet (already locked
 to canon names/timings — verified against `config.ts`) was implemented
@@ -950,4 +950,4 @@ including the `dreamstep-bloom-2` re-take (10.2s→2.35s, token `hana3`)
 494,361 B); idle takes remain. Both idle takes (4.23s/3.68s) were then
 recorded in English mode, completing Hana's **21/21** voice set
 (557,717 B) and the full roster — all seven heroes voiced on the shared
-multi-hero system (Yuki 19/19; Ren/Zeko/Lumi/Theo/Vexa/Hana 21/21).
+multi-hero system (Yuki 19/19; Ren/Zeko/Lumi/Theo/Asta/Hana 21/21).

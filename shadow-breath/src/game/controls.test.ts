@@ -25,7 +25,7 @@ import { HERO_SKILL_IDS, SKILL_DEFINITIONS } from './config';
 import type { CharacterId } from './types';
 import { DEFAULT_SAVE, defaultShowTouchKeyHints, loadSave, persistSave } from '../save';
 
-const HEROES: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa'];
+const HEROES: readonly CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta'];
 
 describe('unified desktop & touch controls', () => {
   it('sanitizes and resolves touch overlay modes deterministically', () => {

@@ -217,12 +217,12 @@
   animation: ult-ready-pulse 1.5s ease-in-out infinite;
 }
 
-/* 4. Loading screen --hero tokens for Theo & Vexa (matches styles.css [data-char]) */
+/* 4. Loading screen --hero tokens for Theo & Asta (matches styles.css [data-char]) */
 .loading-hero[data-char="theo"] {
   --hero: #34d399;
 }
 
-.loading-hero[data-char="vexa"] {
+.loading-hero[data-char="asta"] {
   --hero: #c084fc;
 }
 

@@ -8,15 +8,15 @@ import {
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
   HEX_BOLT,
-  VEXA_BOLT_ATLAS,
-  VEXA_BOLT_FRAMES,
+  ASTA_BOLT_ATLAS,
+  ASTA_BOLT_FRAMES,
   HERO_SKILL_IDS,
   PHANTOM_ECLIPSE,
-  VEXA_DECOYS,
-  VEXA_HEX,
-  VEXA_SKILLS,
-  VEXA_SKILL_ATLASES,
-  isVexaSkill,
+  ASTA_DECOYS,
+  ASTA_HEX,
+  ASTA_SKILLS,
+  ASTA_SKILL_ATLASES,
+  isAstaSkill,
 } from './config';
 import { PET_CONFIGS } from './pets';
 import {
@@ -42,7 +42,7 @@ function step(state: GameState, seconds: number): void {
 function setup(withPet = true): GameState {
   // Grimm's crit rolls Math.random — pin it off (0.99 > 8% chance) for deterministic damage.
   vi.spyOn(Math, 'random').mockReturnValue(0.99);
-  const state = createGameState('vexa', 'story');
+  const state = createGameState('asta', 'story');
   state.spawnIn = 999;
   state.enemies = [];
   state.decoys = [];
@@ -86,32 +86,32 @@ function addEnemy(state: GameState, hp = 1000, x = 420, lane = 1): EnemyStateDat
   return enemy;
 }
 
-describe('Vexa roster wiring', () => {
-  it('registers Vexa with Grimm, her kit names/cooldowns, and the Mattock-style guards', () => {
-    expect(CHARACTERS.vexa).toMatchObject({
-      name: 'Vexa',
+describe('Asta roster wiring', () => {
+  it('registers Asta with Grimm, her kit names/cooldowns, and the Mattock-style guards', () => {
+    expect(CHARACTERS.asta).toMatchObject({
+      name: 'Asta',
       className: 'Mirage Trickster',
       petId: 'grimm',
       hp: 98,
       damage: 21, // SB_B10 balance pass (15 -> 21)
       ultimate: 'Phantom Eclipse (Shadow Burst)',
     });
-    expect(ATLASES.vexa).toMatchObject({ asset: 'vexa', columns: 4, rows: 4, cellSize: 512 });
+    expect(ATLASES.asta).toMatchObject({ asset: 'asta', columns: 4, rows: 4, cellSize: 512 });
     // Supplied witch sheet: idle/run/attack/special rows at 2048², 512 cells.
-    expect(ATLASES.vexa).toMatchObject({
-      file: 'vexa-mirage-trickster-spritesheet.webp',
+    expect(ATLASES.asta).toMatchObject({
+      file: 'asta-mirage-trickster-spritesheet.webp',
       width: 2048,
       height: 2048,
       rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
     });
     // Spec cooldowns: S1 6.0s, S2 4.5s, S3 11.0s.
-    expect(VEXA_SKILLS.shadowBlink).toMatchObject({ name: 'Shadow Blink', key: 'U / 1', cooldown: 6 });
-    expect(VEXA_SKILLS.crescentSweep).toMatchObject({ name: 'Crescent Sweep', key: 'I / 2', cooldown: 4.5 });
-    expect(VEXA_SKILLS.hallOfMirrors).toMatchObject({ name: 'Hall of Mirrors', key: 'O / 3', cooldown: 11 });
-    expect(HERO_SKILL_IDS.vexa).toEqual(['shadowBlink', 'crescentSweep', 'hallOfMirrors']);
-    expect(BASIC_ATTACK_NAMES.vexa).toBe('Crescent Hex Bolt');
-    expect(isVexaSkill('shadowBlink')).toBe(true);
-    expect(isVexaSkill('spiritFistBarrage')).toBe(false);
+    expect(ASTA_SKILLS.shadowBlink).toMatchObject({ name: 'Shadow Blink', key: 'U / 1', cooldown: 6 });
+    expect(ASTA_SKILLS.crescentSweep).toMatchObject({ name: 'Crescent Sweep', key: 'I / 2', cooldown: 4.5 });
+    expect(ASTA_SKILLS.hallOfMirrors).toMatchObject({ name: 'Hall of Mirrors', key: 'O / 3', cooldown: 11 });
+    expect(HERO_SKILL_IDS.asta).toEqual(['shadowBlink', 'crescentSweep', 'hallOfMirrors']);
+    expect(BASIC_ATTACK_NAMES.asta).toBe('Crescent Hex Bolt');
+    expect(isAstaSkill('shadowBlink')).toBe(true);
+    expect(isAstaSkill('spiritFistBarrage')).toBe(false);
   });
 
   it('bonds Grimm with Guile (speed/crit) and a 4.0s hex-seeking Shadow Pounce', () => {
@@ -122,7 +122,7 @@ describe('Vexa roster wiring', () => {
     // Supplied Grimm sheet rows: idle / follow / Shadow Pounce / Eclipse Howl.
     expect(grimm.atlas).toMatchObject({
       asset: 'grimmPet',
-      path: 'vexa-grimm-pet-atlas.webp',
+      path: 'asta-grimm-pet-atlas.webp',
       grid: { cols: 4, rows: 4 },
       rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     });
@@ -132,14 +132,14 @@ describe('Vexa roster wiring', () => {
     const state = setup();
     expect(state.pet?.id).toBe('grimm');
     // 252 base speed with Grimm's +6% Guile bonus baked in.
-    expect(state.player.speed).toBe(Math.round(CHARACTERS.vexa.speed * 1.06));
-    expect(state.player.maxHp).toBe(CHARACTERS.vexa.hp);
+    expect(state.player.speed).toBe(Math.round(CHARACTERS.asta.speed * 1.06));
+    expect(state.player.maxHp).toBe(CHARACTERS.asta.hp);
     expect(state.decoys).toEqual([]);
     expect(hudForState(state).skillCooldowns.shadowBlink).toBe(0);
     expect(hudForState(state).skillCooldowns.hallOfMirrors).toBe(0);
   });
 
-  it('rejects Vexa skills on other heroes', () => {
+  it('rejects Asta skills on other heroes', () => {
     const ren = createGameState('ren', 'story');
     ren.spawnIn = 999;
     expect(startSkill(ren, 'shadowBlink')).toBe(false);
@@ -194,18 +194,18 @@ describe('Mirage decoys (Mirage Step, Blink, Mirrors)', () => {
     expect(state.decoys).toHaveLength(1);
     expect(state.decoys[0].x).toBe(400);
 
-    step(state, VEXA_DECOYS.dash.duration + 0.25);
+    step(state, ASTA_DECOYS.dash.duration + 0.25);
     expect(state.decoys).toHaveLength(0);
     expect(victim.hp).toBeLessThan(1000);
     expect(victim.hexTimer).toBeGreaterThan(0);
     expect(victim.slow).toBeGreaterThan(0);
   });
 
-  it('a demon striking a decoy bursts it in its face and never touches Vexa', () => {
+  it('a demon striking a decoy bursts it in its face and never touches Asta', () => {
     const state = setup(false);
     state.player.x = 400;
     startDash(state, { ...idleInput, right: true });
-    state.player.x = 850; // Vexa is long gone; the decoy holds her spot
+    state.player.x = 850; // Asta is long gone; the decoy holds her spot
     const attacker = addEnemy(state, 1000, 430, 1);
     attacker.state = 'windup';
     attacker.timer = 0.03;
@@ -216,7 +216,7 @@ describe('Mirage decoys (Mirage Step, Blink, Mirrors)', () => {
     expect(state.player.hp).toBe(hpBefore);
   });
 
-  it('demons in taunt range chase the decoy instead of Vexa', () => {
+  it('demons in taunt range chase the decoy instead of Asta', () => {
     const state = setup(false);
     state.player.x = 400;
     startDash(state, { ...idleInput, right: true });
@@ -227,7 +227,7 @@ describe('Mirage decoys (Mirage Step, Blink, Mirrors)', () => {
     demon.state = 'chase';
     demon.timer = 0;
     step(state, 0.3);
-    expect(demon.x).toBeLessThan(520); // marching left toward the mirage, right away from Vexa
+    expect(demon.x).toBeLessThan(520); // marching left toward the mirage, right away from Asta
   });
 
   it('Shadow Blink teleports forward through enemies and leaves a trapping decoy', () => {
@@ -242,7 +242,7 @@ describe('Mirage decoys (Mirage Step, Blink, Mirrors)', () => {
     expect(victim.hexTimer).toBeGreaterThan(0);
     expect(hudForState(state).skillCooldowns.shadowBlink).toBeGreaterThan(0);
 
-    step(state, VEXA_DECOYS.blink.duration + 0.3);
+    step(state, ASTA_DECOYS.blink.duration + 0.3);
     expect(state.decoys).toHaveLength(0);
     expect(victim.hp).toBeLessThan(985); // detonation on top of the pass-through
   });
@@ -256,11 +256,11 @@ describe('Mirage decoys (Mirage Step, Blink, Mirrors)', () => {
     step(state, 0.2); // cast resolves at hitAt; decoys live 2.4s/2.85s/3.3s from then
     expect(state.decoys).toHaveLength(3);
 
-    step(state, VEXA_DECOYS.mirrors.duration);
+    step(state, ASTA_DECOYS.mirrors.duration);
     expect(state.decoys).toHaveLength(2); // first mirror has burst, the others still mock
-    step(state, VEXA_DECOYS.mirrors.step + 0.05);
+    step(state, ASTA_DECOYS.mirrors.step + 0.05);
     expect(state.decoys).toHaveLength(1);
-    step(state, VEXA_DECOYS.mirrors.step + 0.4);
+    step(state, ASTA_DECOYS.mirrors.step + 0.4);
     expect(state.decoys).toHaveLength(0);
     expect(byLane0.hp).toBeLessThan(1000);
     expect(byLane1.hp).toBeLessThan(1000);
@@ -310,7 +310,7 @@ describe('Grimm + Phantom Eclipse', () => {
     expect(state.decoys).toHaveLength(3);
     state.decoys.forEach((decoy) => {
       expect(decoy.empowered).toBe(true);
-      expect(decoy.damage).toBe(Math.round(VEXA_DECOYS.mirrors.damage * VEXA_DECOYS.empoweredMultiplier));
+      expect(decoy.damage).toBe(Math.round(ASTA_DECOYS.mirrors.damage * ASTA_DECOYS.empoweredMultiplier));
     });
     expect(state.player.energy).toBe(8);
   });
@@ -318,7 +318,7 @@ describe('Grimm + Phantom Eclipse', () => {
   it('Phantom Eclipse detonates every Hex and stuns the survivors', () => {
     const state = setup();
     const hexed = addEnemy(state, 1000, 500, 1);
-    hexed.hexTimer = VEXA_HEX.duration;
+    hexed.hexTimer = ASTA_HEX.duration;
     const plain = addEnemy(state, 1000, 620, 1);
     const far = addEnemy(state, 1000, 700, 0);
     state.player.energy = 100;
@@ -385,7 +385,7 @@ describe('Grimm pet-VFX sheet (windowed rows)', () => {
     expect(hexBurst!.duration).toBe(GRIMM_VFX_FRAMES.grimmHexBurst.duration);
   });
 
-  it('rings the Eclipse Howl on Vexa and overlays the empowerment flame on buffed decoys', () => {
+  it('rings the Eclipse Howl on Asta and overlays the empowerment flame on buffed decoys', () => {
     const state = setup();
     expect(startSkill(state, 'hallOfMirrors')).toBe(true);
     step(state, 0.2);
@@ -403,19 +403,19 @@ describe('Grimm pet-VFX sheet (windowed rows)', () => {
 
 describe('Crescent Hex Bolt sheet + projectile tuning', () => {
   it('registers the supplied bolt sheet with its four windowed rows', () => {
-    expect(VEXA_BOLT_ATLAS).toMatchObject({
-      asset: 'vexaBolt',
-      file: 'vexa-crescent-hex-bolt-atlas.webp',
+    expect(ASTA_BOLT_ATLAS).toMatchObject({
+      asset: 'astaBolt',
+      file: 'asta-crescent-hex-bolt-atlas.webp',
       width: 2048,
       height: 2048,
       columns: 4,
       rows: 4,
       cellSize: 512,
     });
-    expect(VEXA_BOLT_FRAMES.hexBoltCast).toMatchObject({ first: 0, last: 3 });
-    expect(VEXA_BOLT_FRAMES.hexBolt).toMatchObject({ first: 4, last: 7, progress: true });
-    expect(VEXA_BOLT_FRAMES.hexBoltHit).toMatchObject({ first: 8, last: 11 });
-    expect(VEXA_BOLT_FRAMES.hexBoltFade).toMatchObject({ first: 12, last: 15 });
+    expect(ASTA_BOLT_FRAMES.hexBoltCast).toMatchObject({ first: 0, last: 3 });
+    expect(ASTA_BOLT_FRAMES.hexBolt).toMatchObject({ first: 4, last: 7, progress: true });
+    expect(ASTA_BOLT_FRAMES.hexBoltHit).toMatchObject({ first: 8, last: 11 });
+    expect(ASTA_BOLT_FRAMES.hexBoltFade).toMatchObject({ first: 12, last: 15 });
   });
 
   it('matches the supplied projectile tuning (560 px/s, 350px reach, pierce 2, +4 energy)', () => {
@@ -463,13 +463,13 @@ describe('Crescent Hex Bolt sheet + projectile tuning', () => {
   });
 });
 
-describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', () => {
-  it('registers the four supplied skill atlases on the Vexa sheet paths', () => {
-    expect(VEXA_SKILL_ATLASES.shadowBlink.file).toBe('vexa-shadow-blink-atlas.webp');
-    expect(VEXA_SKILL_ATLASES.crescentSweep.file).toBe('vexa-crescent-sweep-atlas.webp');
-    expect(VEXA_SKILL_ATLASES.hallOfMirrors.file).toBe('vexa-hall-of-mirrors-atlas.webp');
-    expect(VEXA_SKILL_ATLASES.phantomEclipse.file).toBe('vexa-phantom-eclipse-atlas.webp');
-    Object.values(VEXA_SKILL_ATLASES).forEach((atlas) => {
+describe('Asta spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', () => {
+  it('registers the four supplied skill atlases on the Asta sheet paths', () => {
+    expect(ASTA_SKILL_ATLASES.shadowBlink.file).toBe('asta-shadow-blink-atlas.webp');
+    expect(ASTA_SKILL_ATLASES.crescentSweep.file).toBe('asta-crescent-sweep-atlas.webp');
+    expect(ASTA_SKILL_ATLASES.hallOfMirrors.file).toBe('asta-hall-of-mirrors-atlas.webp');
+    expect(ASTA_SKILL_ATLASES.phantomEclipse.file).toBe('asta-phantom-eclipse-atlas.webp');
+    Object.values(ASTA_SKILL_ATLASES).forEach((atlas) => {
       expect(atlas).toMatchObject({ width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512 });
     });
   });
@@ -478,11 +478,11 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     const state = setup(false);
     const demon = addEnemy(state, 1000, 700, 1);
     expect(applyHex(state, demon)).toBe(1);
-    expect(demon.hexTimer).toBe(VEXA_HEX.duration);
+    expect(demon.hexTimer).toBe(ASTA_HEX.duration);
     expect(applyHex(state, demon)).toBe(2);
-    expect(applyHex(state, demon)).toBe(VEXA_HEX.maxStacks);
-    expect(applyHex(state, demon)).toBe(VEXA_HEX.maxStacks); // capped, never overflows
-    step(state, VEXA_HEX.duration + 0.05);
+    expect(applyHex(state, demon)).toBe(ASTA_HEX.maxStacks);
+    expect(applyHex(state, demon)).toBe(ASTA_HEX.maxStacks); // capped, never overflows
+    step(state, ASTA_HEX.duration + 0.05);
     expect(demon.hexTimer).toBe(0);
     expect(demon.hexStacks).toBe(0); // stacks ride the brand and die with it
   });
@@ -496,7 +496,7 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     step(state, 0.12);
     expect(state.decoys[0].blinds).toBe(true);
     expect(demon.blindTimer ?? 0).toBe(0); // the blast lands when the decoy detonates
-    step(state, VEXA_DECOYS.blink.duration + 0.2);
+    step(state, ASTA_DECOYS.blink.duration + 0.2);
     expect(demon.blindTimer ?? 0).toBeGreaterThan(2);
     expect(boss.blindTimer ?? 0).toBe(0);
   });
@@ -504,7 +504,7 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
   it('feeds +2 Energy per connecting Crescent Sweep blade', () => {
     const state = setup(false);
     // Blades launch lane-offset (±0.5) and curve home, so put the demons in
-    // their opening lanes right in front of Vexa.
+    // their opening lanes right in front of Asta.
     addEnemy(state, 1000, 360, 0);
     addEnemy(state, 1000, 360, 2);
     expect(startSkill(state, 'crescentSweep')).toBe(true);
@@ -513,7 +513,7 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     expect(state.stats.shadowArtCharge).toBe(CRESCENT_SWEEP.energyPerBlade * 2);
   });
 
-  it("Eclipse Howl on Hall of Mirrors detonates nearby Hex and surges Vexa's crits", () => {
+  it("Eclipse Howl on Hall of Mirrors detonates nearby Hex and surges Asta's crits", () => {
     const state = setup();
     const hexed = addEnemy(state, 1000, 400, 1); // inside the 150px howl ring
     applyHex(state, hexed);
@@ -525,7 +525,7 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
 
     expect(state.player.critBonusTimer).toBeGreaterThan(ECLIPSE_HOWL.critBuffDuration - 0.5);
     // Detonation damage is rounded in the sim before the Hex multiplier applies.
-    const expected = Math.round(CHARACTERS.vexa.damage * ECLIPSE_HOWL.hexDetonationPct * 2) * VEXA_HEX.damageTakenMultiplier;
+    const expected = Math.round(CHARACTERS.asta.damage * ECLIPSE_HOWL.hexDetonationPct * 2) * ASTA_HEX.damageTakenMultiplier;
     expect(hexed.hp).toBeCloseTo(1000 - expected, 5);
     expect(hexed.hexStacks).toBe(1); // spent, then re-branded by the howl
     expect(distant.hp).toBe(1000);
@@ -534,10 +534,10 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
   it('Phantom Eclipse scales its burst with the Hex stacks it consumes and grants the surge', () => {
     const state = setup();
     const triple = addEnemy(state, 1000, 980, 1);
-    triple.hexTimer = VEXA_HEX.duration;
+    triple.hexTimer = ASTA_HEX.duration;
     triple.hexStacks = 3;
     const single = addEnemy(state, 1000, 940, 1);
-    single.hexTimer = VEXA_HEX.duration;
+    single.hexTimer = ASTA_HEX.duration;
     single.hexStacks = 1;
     state.player.energy = 100;
 
@@ -545,22 +545,22 @@ describe('Vexa spec pass (S1-S4 tuning, Hex stacks, blind, Grimm synergies)', ()
     step(state, 0.7);
 
     const base = PHANTOM_ECLIPSE.damage;
-    expect(triple.hp).toBeCloseTo(1000 - Math.round(base * (1 + VEXA_HEX.stackDetonationBonusPct * 3)), 5);
-    expect(single.hp).toBeCloseTo(1000 - Math.round(base * (1 + VEXA_HEX.stackDetonationBonusPct)), 5);
+    expect(triple.hp).toBeCloseTo(1000 - Math.round(base * (1 + ASTA_HEX.stackDetonationBonusPct * 3)), 5);
+    expect(single.hp).toBeCloseTo(1000 - Math.round(base * (1 + ASTA_HEX.stackDetonationBonusPct)), 5);
     expect(triple.hexStacks).toBe(0);
     expect(state.player.hexSpeedTimer).toBeGreaterThan(PHANTOM_ECLIPSE.speedBuffDuration - 0.5);
   });
 
   it('caps the S4 stack multiplier at 1.9x and never lets a burst be double-dipped', () => {
     // 3 stacks x +30% = 1.9x ceiling: an unbounded formula would snowball bosses.
-    expect(VEXA_HEX.maxStacks).toBe(3);
-    expect(1 + VEXA_HEX.stackDetonationBonusPct * VEXA_HEX.maxStacks).toBeCloseTo(1.9, 5);
+    expect(ASTA_HEX.maxStacks).toBe(3);
+    expect(1 + ASTA_HEX.stackDetonationBonusPct * ASTA_HEX.maxStacks).toBeCloseTo(1.9, 5);
 
     // Pet off: Grimm's auto-pounce would muddy the damage delta.
     const state = setup(false);
     const victim = addEnemy(state, 5000, 900, 1);
-    victim.hexTimer = VEXA_HEX.duration;
-    victim.hexStacks = VEXA_HEX.maxStacks;
+    victim.hexTimer = ASTA_HEX.duration;
+    victim.hexStacks = ASTA_HEX.maxStacks;
     state.player.energy = 100;
     expect(startUltimate(state)).toBe(true);
     step(state, 1.3); // past the 0.55s hit and the 1.1s cast

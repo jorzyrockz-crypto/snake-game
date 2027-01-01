@@ -38,7 +38,7 @@ const IDLE: InputState = { left: false, right: false, up: false, down: false };
 
 describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
   it('Boss Rush spawns bosses directly with zero mob adds and runs all seven fights to victory', () => {
-    const state = createGameState('vexa', 'bossRush', 'normal', false, 1);
+    const state = createGameState('asta', 'bossRush', 'normal', false, 1);
     expect(state.mode).toBe('bossRush');
     expect(state.chapter).toBe(1);
     expect(state.banner).toContain('Boss Rush · 1 / 7');
@@ -82,7 +82,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
   });
 
   it('ends the gauntlet on the sovereign, not on another lord', () => {
-    const state = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    const state = createGameState('asta', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
     expect(state.chapter).toBe(BOSS_RUSH_FIGHTS);
     state.spawnIn = 0;
     updateGame(state, 0.016, IDLE);
@@ -94,26 +94,26 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
   });
 
   it('gives the rush finale its own pool, not the gauntlet curve and not story HP', () => {
-    const rush = createGameState('vexa', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
+    const rush = createGameState('asta', 'bossRush', 'normal', false, BOSS_RUSH_FIGHTS);
     rush.spawnIn = 0;
     updateGame(rush, 0.016, IDLE);
     const rushBoss = rush.enemies.find((e) => e.kind === 'boss')!;
     // His seals are HP-gated, so the curve's ~364 would skip Phase 1 entirely.
     expect(rushBoss.maxHp).toBe(KUROKAGE_RUSH_HP);
     // The six lords still fight on the rush curve — only the finale is authored.
-    const lordSix = createGameState('vexa', 'bossRush', 'normal', false, 6);
+    const lordSix = createGameState('asta', 'bossRush', 'normal', false, 6);
     lordSix.spawnIn = 0;
     updateGame(lordSix, 0.016, IDLE);
     expect(lordSix.enemies.find((e) => e.kind === 'boss')!.maxHp).toBeCloseTo(333, 1);
 
     // Abyss still fights him at his authored 3,200.
-    const abyss = createGameState('vexa', 'abyss', 'normal', false, ABYSS_WAVE_COUNT);
+    const abyss = createGameState('asta', 'abyss', 'normal', false, ABYSS_WAVE_COUNT);
     const abyssWave = spawnEnemy(abyss, { forceBoss: true, forceBossId: 'kurokage' });
     expect(abyssWave.maxHp).toBe(3200);
 
     // Story campaign fights him at the gentler campaign pool, so the finale
     // does not slog past the walk up to it (difficulty still scales on top).
-    const story = createGameState('vexa', 'story', 'normal', false, 6);
+    const story = createGameState('asta', 'story', 'normal', false, 6);
     const storyBoss = spawnEnemy(story, { forceBoss: true, forceBossId: 'kurokage' });
     expect(storyBoss.bossId).toBe('kurokage');
     expect(storyBoss.maxHp).toBe(KUROKAGE_CAMPAIGN_HP);
@@ -332,9 +332,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       expect(st.player.hp).toBeLessThan(playerHp); // counter-slam answers
     }
 
-    // Vexa: Hall of Mirrors decoys are hostile and detonate onto the player.
+    // Asta: Hall of Mirrors decoys are hostile and detonate onto the player.
     {
-      const { st, clone } = makeClone('zeko', 'vexa');
+      const { st, clone } = makeClone('zeko', 'asta');
       clone.x = st.player.x + 400; clone.lane = st.player.lane;
       zeroKit(clone);
       step(st, 0.1);
@@ -411,13 +411,13 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       const { st } = ultCase('lumi', (s) => s.player.x + 300, 1.6);
       expect(st.effects.some((e) => e.kind === 'celestialSoulWeaver' && e.hostile)).toBeDefined();
     }
-    // A Vexa clone's bolts brand the PLAYER visibly: stacks mirror onto the hero.
+    // A Asta clone's bolts brand the PLAYER visibly: stacks mirror onto the hero.
     {
       const st = createGameState('zeko', 'training', 'normal', false, 1);
       dojoClearArena(st);
-      dojoSummonHero(st, 'vexa');
+      dojoSummonHero(st, 'asta');
       st.dojoCountdown = 0; st.dojoIntro = 0;
-      const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
+      const clone = st.enemies.find((e) => e.heroId === 'asta')!;
       clone.x = st.player.x + 300; clone.lane = st.player.lane;
       clone.cloneSkillCds = { shadowBlink: 99, crescentSweep: 99, hallOfMirrors: 99 };
       clone.cloneUltCd = 99;
@@ -425,9 +425,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       expect(st.player.cloneHexStacks ?? 0).toBeGreaterThanOrEqual(1);
       expect(clone.cloneHexStacks ?? 0).toBeGreaterThanOrEqual(1);
     }
-    // Vexa Phantom Eclipse spends banked Hex stacks (+30% each): 26 x 1.9 = 49.
+    // Asta Phantom Eclipse spends banked Hex stacks (+30% each): 26 x 1.9 = 49.
     {
-      const { st, clone, hp } = ultCase('vexa', (s) => s.player.x + 300, 0.2);
+      const { st, clone, hp } = ultCase('asta', (s) => s.player.x + 300, 0.2);
       clone.cloneHexStacks = 3;
       st.player.cloneHexStacks = 3;
       clone.cloneUltCd = 0;
@@ -443,9 +443,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     {
       const st = createGameState('lumi', 'training', 'normal', false, 1);
       dojoClearArena(st);
-      dojoSummonHero(st, 'vexa');
+      dojoSummonHero(st, 'asta');
       st.dojoCountdown = 0; st.dojoIntro = 0;
-      const clone = st.enemies.find((e) => e.heroId === 'vexa')!;
+      const clone = st.enemies.find((e) => e.heroId === 'asta')!;
       clone.cloneHexStacks = 2;
       st.player.cloneHexStacks = 2;
       st.player.cloneHexTimer = 4;
@@ -758,12 +758,12 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     expect(state.pet?.id).toBe('pebble');
     expect(state.player.maxHp).toBe(135); // bonded: 125 x 1.08
 
-    dojoChangeHero(state, 'vexa');
+    dojoChangeHero(state, 'asta');
     expect(state.pet?.id).toBe('grimm');
     expect(state.player.speed).toBe(267); // bonded: 252 x 1.06
 
-    dojoChangeHero(state, 'vexa'); // same hero: no-op, state intact
-    expect(state.char).toBe('vexa');
+    dojoChangeHero(state, 'asta'); // same hero: no-op, state intact
+    expect(state.char).toBe('asta');
     expect(state.player.hp).toBe(state.player.maxHp);
 
     const story = createGameState('lumi', 'story', 'normal', false, 1);
@@ -1164,7 +1164,7 @@ describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
     expect(bandEnergy('ren')).toBeCloseTo(45 * 0.61, 1); // ~36s band
     expect(bandEnergy('hana')).toBeCloseTo(45 * 0.74, 1); // ~36s band
     expect(bandEnergy('lumi')).toBeCloseTo(45, 1); // mid band unchanged
-    expect(bandEnergy('vexa')).toBeCloseTo(45, 1); // mid band unchanged
+    expect(bandEnergy('asta')).toBeCloseTo(45, 1); // mid band unchanged
   });
 
   it('level-up grants +50 energy, never a free ultimate', () => {

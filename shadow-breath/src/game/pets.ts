@@ -178,7 +178,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     mode: 'automatic',
     followOffset: { x: -54, y: -34 },
     scale: 0.38,
-    signatureHeroId: 'vexa',
+    signatureHeroId: 'asta',
     signatureBond: {
       id: 'lunar_pact',
       name: 'Lunar Pact',
@@ -217,7 +217,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'grimmPet',
-      path: 'vexa-grimm-pet-atlas.webp',
+      path: 'asta-grimm-pet-atlas.webp',
       grid: { cols: 4, rows: 4 },
       rows: {
         idle: 0,
@@ -586,7 +586,7 @@ export const PET_IDS: readonly PetId[] = [
 export const PET_MAX_RANK = 5;
 /** Demon Essence cost to upgrade from Rank N -> N+1 (index = current rank). */
 export const PET_UPGRADE_COSTS: readonly number[] = [0, 300, 600, 1000, 1600];
-/** Free starter companions (Theo's Pebble & Vexa's Grimm). */
+/** Free starter companions (Theo's Pebble & Asta's Grimm). */
 export const STARTER_PET_IDS: readonly PetId[] = ['pebble', 'grimm'];
 export const PET_UNLOCK_FRAGMENTS = 100;
 export const PET_OVERFLOW_COINS_PER_FRAG = 20;
@@ -604,7 +604,7 @@ export function emptyPetSave(): PetSaveState {
   return {
     unlockedIds: [...STARTER_PET_IDS],
     ranks: { pebble: 1, grimm: 1 },
-    equippedByHero: { theo: 'pebble', vexa: 'grimm' },
+    equippedByHero: { theo: 'pebble', asta: 'grimm' },
     fragments: {},
   };
 }

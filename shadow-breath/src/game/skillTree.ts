@@ -139,7 +139,7 @@ const KEYSTONES: Record<
       bonus: { ultDmgPct: 0.14, energyGainPct: 0.1 },
     },
   },
-  vexa: {
+  asta: {
     blade: {
       name: 'Nightfall Echo',
       description: '+6% crit chance and +10% conditional damage.',
@@ -320,7 +320,7 @@ export function getHeroSkillTree(heroId: CharacterId): SkillNodeDef[] {
   ];
 }
 
-const VALID_HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const VALID_HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta', 'hana', 'jorux'];
 
 export function sanitizeSkillTreeSave(raw: unknown): SkillTreeSaveState {
   if (!raw || typeof raw !== 'object') return emptySkillTreeSave();

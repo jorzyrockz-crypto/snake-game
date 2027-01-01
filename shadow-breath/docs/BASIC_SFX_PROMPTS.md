@@ -54,7 +54,7 @@ generated file can replace its synth tier independently.
 - `hit-3.mp3` — `Short anime game SFX, crushing boulder slam with a sharp mineral crack and a tiny cute stone-chirp accent, punchy bass, no music`
 - `heavy.mp3` — `Anime game SFX, massive ground-shaking tectonic slam with bursting rock shards and a brief low seismic rumble, heavy impact, no music`
 
-## Vexa & Grim (Shadow Magic / Hexes) — `sfx/basic/vexa/`
+## Asta & Grim (Shadow Magic / Hexes) — `sfx/basic/asta/`
 
 - `hit-1.mp3` — `Short anime game SFX, silky dark-cloth whoosh with an eerie whispered shadow snap, sharp and mysterious, no music`
 - `hit-2.mp3` — `Short anime game SFX, whipping shadow-tendril lash layered with a hollow spectral chime, sleek dark magic SFX, no music`
