@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { CHARACTERS } from '../game/config';
 import {
   PET_CONFIGS,
@@ -163,7 +164,10 @@ export function PetSanctuaryOverlay({
             <p className="pets-sub">{unlockedCount} / {PET_IDS.length} Unlocked · Equip companions for {hero.name} and strengthen their bond.</p>
           </div>
           <div className="pets-header-right">
-            <span className="pets-essence">{essence.toLocaleString()} Essence</span>
+            <span className="pets-essence ui-currency-inline">
+              <CurrencyIcon kind="essence" size={16} />
+              {essence.toLocaleString()} Essence
+            </span>
             <button type="button" className="pets-close" data-sfx="toggle" aria-label="Close Pet Sanctuary" onClick={onClose}>
               ✕
             </button>
@@ -256,7 +260,9 @@ export function PetSanctuaryOverlay({
                       onUpgrade(selectedId);
                     }}
                   >
-                    {nextCost === null ? 'Max Rank' : `Upgrade Rank (${nextCost} Essence)`}
+                    {nextCost === null ? 'Max Rank' : (
+                      <span className="ui-currency-inline">Upgrade Rank (<CurrencyIcon kind="essence" size={13} /> {nextCost} Essence)</span>
+                    )}
                   </button>
                 </>
               ) : (

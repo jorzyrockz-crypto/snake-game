@@ -13,7 +13,7 @@ const base: HudSnapshot = {
   xp: 0, nextXp: 100, energy: 40, stageCleared: false, ultimateName: 'Tempest Fang Overdrive',
   momentum: 0,
   skillCooldowns: Object.fromEntries(Object.keys(SKILL_DEFINITIONS).map((k) => [k, 0])) as HudSnapshot['skillCooldowns'],
-  kills: 0, goal: 10, stageGoal: 10, score: 0, elapsed: 0, difficulty: 'easy',
+  kills: 0, goal: 10, stageGoal: 10, score: 0, runCoins: 0, elapsed: 0, difficulty: 'easy',
   waveIndex: 0, totalWaves: 2, waveKills: 10, waveGoal: 10, bossSpawned: false,
 };
 const runtimeRef = { current: null } as never;

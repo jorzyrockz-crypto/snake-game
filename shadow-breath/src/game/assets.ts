@@ -481,6 +481,8 @@ export class AssetLibrary {
       // only the active hero's twin is ever requested, by the renderer).
       if (phoneDevice) register(`${atlas.asset}-full`, atlas.file, atlas.width, atlas.height);
     }
+    // Register Sakura Mon 4x4 coin-drop atlas (automatically picks 512x512 mobile variant on phones).
+    this.bootKeys.push(registerAtlas('coinDrop', 'coin-drop-atlas.webp', 1024, 1024));
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {

@@ -990,3 +990,18 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
     display: none;
   }
 }
+
+.ui-currency-icon {
+  display: inline-block;
+  object-fit: contain;
+  flex-shrink: 0;
+  vertical-align: -2px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-currency-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

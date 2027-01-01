@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHARACTERS } from '../game/config';
+import { heroLevelBonuses } from '../game/heroLevel';
 import {
   STAT_MAX_RANK,
   STAT_SOFT_CAP_RANK,
@@ -20,6 +21,7 @@ interface StatsAllocationOverlayProps {
   char: CharacterId;
   initial: HeroStatAllocation;
   totalPoints: number;
+  heroLevel?: number;
   onConfirm: (next: HeroStatAllocation) => void;
   onClose: () => void;
   onClickSfx?: (variant?: 'soft' | 'toggle' | 'danger') => void;
@@ -29,11 +31,13 @@ export function StatsAllocationOverlay({
   char,
   initial,
   totalPoints,
+  heroLevel = 1,
   onConfirm,
   onClose,
   onClickSfx,
 }: StatsAllocationOverlayProps) {
   const hero = CHARACTERS[char];
+  const levelBonuses = heroLevelBonuses(heroLevel);
   const [draft, setDraft] = useState<HeroStatAllocation>(() => ({ ...initial }));
   const doneRef = useRef<HTMLButtonElement>(null);
 
@@ -86,8 +90,8 @@ export function StatsAllocationOverlay({
 
   const previewValue = (id: StatUpgradeId, rank: number): string => {
     const mult = 1 + statBonusPct(id, rank);
-    if (id === 'hp') return String(Math.round(hero.hp * mult));
-    if (id === 'attack') return String(Math.round(hero.damage * mult));
+    if (id === 'hp') return String(Math.round((hero.hp + levelBonuses.hpBonus) * mult));
+    if (id === 'attack') return String(Math.round(hero.damage * levelBonuses.atkMult * mult));
     if (id === 'speed') return String(Math.round(hero.speed * mult));
     if (id === 'crit') {
       const base = char === 'vexa' ? 8 : 0;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { EQUIP_RARITY_META, getEquipTemplate } from '../game/equipment';
 import {
   ARENA_EXCHANGE_OFFERS,
@@ -72,12 +73,18 @@ export function ShopOverlay({
             <p className="shop-sub">In-game currency only · {shop.keystoneSeals} Keystone Seal{shop.keystoneSeals === 1 ? '' : 's'} owned</p>
           </div>
           <div className="shop-balances">
-            <span className="shop-bal is-coin" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <img src={assetUrl('ui/coin.webp')} alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} draggable={false} />
+            <span className="shop-bal is-coin ui-currency-inline">
+              <CurrencyIcon kind="coin" size={18} />
               <strong>{coins.toLocaleString()}</strong> Coins
             </span>
-            <span className="shop-bal"><strong>{essence.toLocaleString()}</strong> Essence</span>
-            <span className="shop-bal is-mark"><strong>{marks.toLocaleString()}</strong> Marks</span>
+            <span className="shop-bal ui-currency-inline">
+              <CurrencyIcon kind="essence" size={18} />
+              <strong>{essence.toLocaleString()}</strong> Essence
+            </span>
+            <span className="shop-bal is-mark ui-currency-inline">
+              <CurrencyIcon kind="marks" size={18} />
+              <strong>{marks.toLocaleString()}</strong> Marks
+            </span>
             <button type="button" className="shop-close" onClick={onClose} aria-label="Close Shop">×</button>
           </div>
         </header>
@@ -117,7 +124,9 @@ export function ShopOverlay({
                   onRerollMarket();
                 }}
               >
-                {rerollCost === null ? 'Reroll limit reached' : `Refresh · ${rerollCost} Coins`}
+                {rerollCost === null ? 'Reroll limit reached' : (
+                  <span className="ui-currency-inline">Refresh · <CurrencyIcon kind="coin" size={13} /> {rerollCost} Coins</span>
+                )}
               </button>
             </div>
             <div className="shop-grid">
@@ -148,7 +157,9 @@ export function ShopOverlay({
                         onBuyMarketGear(offer);
                       }}
                     >
-                      {bought ? 'Purchased' : `${offer.coinPrice.toLocaleString()} Coins`}
+                      {bought ? 'Purchased' : (
+                        <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {offer.coinPrice.toLocaleString()} Coins</span>
+                      )}
                     </button>
                   </article>
                 );
@@ -184,7 +195,9 @@ export function ShopOverlay({
                         onBuyArenaOffer(offer);
                       }}
                     >
-                      {isTitleOwned ? 'Owned' : capped ? 'Weekly cap reached' : `${offer.marksCost} Marks`}
+                      {isTitleOwned ? 'Owned' : capped ? 'Weekly cap reached' : (
+                        <span className="ui-currency-inline"><CurrencyIcon kind="marks" size={14} /> {offer.marksCost} Marks</span>
+                      )}
                     </button>
                   </article>
                 );
@@ -214,13 +227,17 @@ export function ShopOverlay({
                     onBuyKeystoneSealCoins();
                   }}
                 >
-                  {sealCoinLeft <= 0 ? 'Weekly cap reached' : `${KEYSTONE_SEAL_COIN_PRICE.toLocaleString()} Coins`}
+                  {sealCoinLeft <= 0 ? 'Weekly cap reached' : (
+                    <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {KEYSTONE_SEAL_COIN_PRICE.toLocaleString()} Coins</span>
+                  )}
                 </button>
               </article>
 
               <article className="shop-card">
                 <span className="shop-rarity">Always in stock</span>
-                <h3 className="shop-card-title">Essence Pouch (+{ESSENCE_POUCH_AMOUNT})</h3>
+                <h3 className="shop-card-title ui-currency-inline">
+                  <CurrencyIcon kind="essence" size={16} /> Essence Pouch (+{ESSENCE_POUCH_AMOUNT})
+                </h3>
                 <p className="shop-card-desc">
                   Convert spare Coins into Demon Essence for Armory, Pet, or Skill Tree upgrades.
                 </p>
@@ -233,7 +250,7 @@ export function ShopOverlay({
                     onBuyEssencePouch();
                   }}
                 >
-                  {ESSENCE_POUCH_COIN_PRICE.toLocaleString()} Coins
+                  <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {ESSENCE_POUCH_COIN_PRICE.toLocaleString()} Coins</span>
                 </button>
               </article>
 
@@ -257,7 +274,7 @@ export function ShopOverlay({
                       ? 'All pets unlocked'
                       : fragBundleLeft <= 0
                         ? 'Weekly cap reached'
-                        : `${PET_FRAGMENT_BUNDLE_COIN_PRICE.toLocaleString()} Coins`}
+                        : <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {PET_FRAGMENT_BUNDLE_COIN_PRICE.toLocaleString()} Coins</span>}
                   </button>
                 </article>
               )}

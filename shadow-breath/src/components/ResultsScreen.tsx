@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
+import { computeRunCoinsEarned } from '../game/shop';
 import { CHARACTERS, STATE_ATLASES, backdropForStage, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import type { MissionSnapshot } from '../game/missions';
@@ -46,6 +48,12 @@ interface ResultsScreenProps {
   unspentStatPoints?: number;
   /** Optional gear drop rolled on Victory. */
   droppedItems?: EquipTemplate[];
+  /** Actual Sakura Mon coins collected from drops during the run (excl. completion bonus). */
+  coinsCollected?: number;
+  /** Exact total coins banked at run end (incl. completion bonus & overflow). */
+  coinsEarnedOverride?: number;
+  /** Exact total essence banked at run end (incl. Armory bonus & overflow). */
+  essenceEarnedOverride?: number;
 }
 
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
@@ -614,7 +622,8 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
   assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
-  levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [],
+  levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [], coinsCollected,
+  coinsEarnedOverride, essenceEarnedOverride,
 }: ResultsScreenProps) {
   const isEntryRun = (entryStage ?? 1) > 1;
   const character = CHARACTERS[char];
@@ -738,7 +747,18 @@ export function ResultsScreen({
   const diffMult = difficulty === 'hell' ? 1.3 : difficulty === 'normal' ? 1.0 : 0.8;
   const demonsCount = Math.max(0, Math.floor(stats.demonsSlain || 0));
   const bossesCount = Math.max(0, Math.floor(stats.bossesSlain || 0));
-  const realEssence = Math.round((demonsCount * 8 + bossesCount * 65 + (victory ? 90 : 20)) * diffMult);
+  const computedEssence = Math.round((demonsCount * 8 + bossesCount * 65 + (victory ? 90 : 20)) * diffMult);
+  const realEssence = essenceEarnedOverride !== undefined
+    ? Math.max(0, Math.round(essenceEarnedOverride))
+    : computedEssence;
+  const completionBonusCoins = mode === 'training' ? 0 : Math.round((victory ? 120 : 25) * diffMult);
+  const realCoins = mode === 'training'
+    ? 0
+    : coinsEarnedOverride !== undefined
+      ? Math.max(0, Math.round(coinsEarnedOverride))
+      : coinsCollected !== undefined
+        ? Math.max(0, Math.round(coinsCollected)) + completionBonusCoins
+        : computeRunCoinsEarned(demonsCount, bossesCount, victory, difficulty ?? 'normal', mode);
   const lastBoss = [...(stats.bossLog ?? [])].reverse().find((b) => !b.slain && b.maxHp > 0);
   const pctLeft = lastBoss
     ? Math.max(1, Math.round((1 - Math.min(1, lastBoss.damageDealt / lastBoss.maxHp)) * 100))
@@ -878,9 +898,21 @@ export function ResultsScreen({
 
                 <div className="vres-ledger">
                   <div className="vres-ledger-row">
-                    <span>{victory ? 'Demon Essence' : 'Consolation Essence'}</span>
+                    <span className="ui-currency-inline">
+                      <CurrencyIcon kind="essence" size={16} />
+                      {victory ? 'Demon Essence' : 'Consolation Essence'}
+                    </span>
                     <RewardAmount amount={`+${realEssence.toLocaleString()}`} countTo={realEssence} prefix="+" delay={0.3} />
                   </div>
+                  {realCoins > 0 && (
+                    <div className="vres-ledger-row">
+                      <span className="ui-currency-inline">
+                        <CurrencyIcon kind="coin" size={16} />
+                        Sakura Mon Coins
+                      </span>
+                      <RewardAmount amount={`+${realCoins.toLocaleString()}`} countTo={realCoins} prefix="+" delay={0.38} />
+                    </div>
+                  )}
                   {droppedItems.map((item, idx) => (
                     <div className="vres-ledger-row vres-drop-row" key={`${item.id}-${idx}`}>
                       <span className="vres-drop-label">
@@ -900,7 +932,7 @@ export function ResultsScreen({
                       ) : levelMission.complete && onClaimMission ? (
                         <button
                           type="button"
-                          className="vres-claim-link"
+                          className="vres-claim-link ui-currency-inline"
                           data-sfx="custom"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -908,7 +940,7 @@ export function ResultsScreen({
                             onClaimMission(levelMission.def.id);
                           }}
                         >
-                          Claim +{levelMission.def.reward.essence}
+                          Claim <CurrencyIcon kind="essence" size={13} /> +{levelMission.def.reward.essence}
                         </button>
                       ) : (
                         <span className="vres-ledger-val">{levelMission.progress}/{levelMission.def.target}</span>

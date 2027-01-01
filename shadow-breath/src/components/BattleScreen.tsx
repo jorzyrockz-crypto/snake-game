@@ -7,7 +7,7 @@ import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, bossForBossRush, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
-import { createGameState, hudForState, stageForState } from '../game/simulation';
+import { createGameState, hudForState, resultForState, stageForState } from '../game/simulation';
 import { GameRuntime } from '../game/runtime';
 import { drawCharacterPreview } from '../game/renderer';
 import type { HeroStatAllocation } from '../game/statUpgrades';
@@ -82,6 +82,9 @@ interface BattleScreenProps {
   onToggleMute: () => void;
   onExit: () => void;
   onRunEnd: (result: RunResult) => void;
+  onRecordHeroLevel?: (char: CharacterId, level: number) => void;
+  /** Banks collected mid-run Sakura Mon coins when leaving early or replaying. */
+  onBankCoins?: (coins: number) => void;
   onStoryChapterClear?: (
     difficulty: DifficultyId,
     chapter: number,
@@ -98,12 +101,16 @@ interface BattleScreenProps {
   equipBonuses?: EquipStatBonuses;
   equipSpecials?: string[];
   droppedItems?: EquipTemplate[];
+  /** Exact total rewards banked at run end (incl. equipment bonuses & overflow). */
+  lastRunRewards?: { coins: number; essence: number } | null;
   arenaRival?: ArenaRivalProfile | null;
   arenaRuleset?: ArenaRuleset;
   arenaSave?: ArenaSaveState;
   arenaRanked?: boolean;
   onArenaResult?: (won: boolean) => void;
   skillTreeBonuses?: SkillTreeBonuses;
+  heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number };
+  onHeroProgress?: (level: number, xp: number) => void;
 }
 
 /**
@@ -167,6 +174,8 @@ export function BattleScreen({
   onExit,
   onRunEnd,
   onStoryChapterClear,
+  onRecordHeroLevel,
+  onBankCoins,
   onEnterUnlockedDifficulty,
   onEnterAbyss,
   onBossMusicChange,
@@ -177,12 +186,15 @@ export function BattleScreen({
   equipBonuses,
   equipSpecials,
   droppedItems = [],
+  lastRunRewards = null,
   arenaRival = null,
   arenaRuleset,
   arenaSave,
   arenaRanked = true,
   onArenaResult,
   skillTreeBonuses,
+  heroProgress,
+  onHeroProgress,
 }: BattleScreenProps) {
   const arenaReportedRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -192,6 +204,7 @@ export function BattleScreen({
   const recordedChapterRef = useRef<string>('');
   /** Pending hand-off from the death row to the results overlay. */
   const resultTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stageClearBankedRef = useRef(false);
   /** True while the death row is playing and the report has not taken over. */
   const [dying, setDying] = useState(false);
   const { isFullscreen, supported: canFullscreen, toggleFullscreen } = useFullscreen(shellRef, canvasRef);
@@ -277,7 +290,7 @@ export function BattleScreen({
     const observer = hero ? new ResizeObserver(measure) : null;
     if (hero && observer) observer.observe(hero);
     window.addEventListener('resize', measure);
-    return () => {
+  return () => {
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
@@ -324,7 +337,7 @@ export function BattleScreen({
     primaryPointer.addEventListener('change', updateTouchMode);
     window.addEventListener('touchstart', latchTouch, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    return () => {
+  return () => {
       primaryPointer.removeEventListener('change', updateTouchMode);
       window.removeEventListener('touchstart', latchTouch);
       window.removeEventListener('pointerdown', onPointerDown);
@@ -335,7 +348,7 @@ export function BattleScreen({
     const app = document.getElementById('app');
     app?.classList.toggle('battle-touch-mode', touchMode);
     document.body.classList.toggle('battle-touch-active', touchMode);
-    return () => {
+  return () => {
       app?.classList.remove('battle-touch-mode');
       document.body.classList.remove('battle-touch-active');
     };
@@ -396,7 +409,7 @@ export function BattleScreen({
         setFps(value);
         if (detail) setFrameCost(detail);
       },
-    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset, skillTreeBonuses);
+    }, difficulty, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, arenaRival ?? undefined, arenaRuleset, skillTreeBonuses, heroProgress);
     runtimeRef.current = runtime;
     // Optional per-hero state sheet (hurt / knockback / jump / death). Loaded on
     // demand so it never competes with the boot block, and only for the hero
@@ -420,7 +433,7 @@ export function BattleScreen({
     runtime.start();
     setDojoTick((tick) => tick + 1);
     canvas.focus();
-    return () => {
+  return () => {
       if (resultTimerRef.current !== undefined) {
         clearTimeout(resultTimerRef.current);
         resultTimerRef.current = undefined;
@@ -453,7 +466,7 @@ export function BattleScreen({
       runtimeRef.current?.togglePause();
     };
     window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
-    return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
+  return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
   }, [onExit, pendingStage, result]);
 
   // First frame of a run: the loading card can give up on a cold cache (two
@@ -545,7 +558,7 @@ export function BattleScreen({
   }, [onBossMusicChange, pendingStage, result, snapshot]);
 
   useEffect(() => {
-    return () => {
+  return () => {
       if (onBossMusicChange && lastBossMusicRef.current !== 'off') {
         lastBossMusicRef.current = 'off';
         onBossMusicChange(false, 1);
@@ -582,7 +595,7 @@ export function BattleScreen({
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(() => setUnlockOverlayVisible(true), reduced ? 0 : 1550);
-    return () => window.clearTimeout(timer);
+  return () => window.clearTimeout(timer);
   }, [unlockedDifficulty, unlockOverlayDismissed]);
 
   useEffect(() => {
@@ -599,7 +612,7 @@ export function BattleScreen({
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(() => setAbyssOverlayVisible(true), reduced ? 0 : 700);
-    return () => window.clearTimeout(timer);
+  return () => window.clearTimeout(timer);
   }, [abyssQueued, abyssOverlayDismissed, unlockOverlayVisible]);
 
   // Record Story chapter star rating as soon as a chapter is cleared (mid-campaign
@@ -621,10 +634,13 @@ export function BattleScreen({
     const { stars } = rankFor(stats, snapshot.stageGoal || goalFor(mode, chapter), snapshot.maxHp);
     // Guarantee every Story Victory records at least 1 star so sequential chapter unlocking never softlocks
     const earnedStars = Math.max(1, stars);
+    if (clearedMid && onRecordHeroLevel) {
+      onRecordHeroLevel(snapshot.char, snapshot.level);
+    }
     const cleared = onStoryChapterClear(difficulty, chapter, earnedStars, part);
     if (cleared.unlocked) setUnlockedDifficulty(cleared.unlocked);
     if (cleared.abyssUnlocked) setAbyssQueued(true);
-  }, [difficulty, episodePart, mode, onStoryChapterClear, result, snapshot.episodePart, snapshot.goal, snapshot.maxHp, snapshot.stage, snapshot.stageCleared]);
+  }, [difficulty, episodePart, mode, onRecordHeroLevel, onStoryChapterClear, result, snapshot.char, snapshot.episodePart, snapshot.goal, snapshot.level, snapshot.maxHp, snapshot.stage, snapshot.stageCleared]);
 
   const enterStage = () => {
     pendingRef.current = false;
@@ -641,12 +657,27 @@ export function BattleScreen({
   useEffect(() => {
     if (!showFightFlash) return undefined;
     const timer = window.setTimeout(() => setShowFightFlash(false), 780);
-    return () => window.clearTimeout(timer);
+  return () => window.clearTimeout(timer);
   }, [fightFlashKey, showFightFlash]);
 
   // Results-screen actions: replay restarts the current stage in place,
   // Next Stage advances the sim (which then triggers the loading screen).
   const replayStage = () => {
+    const runtime = runtimeRef.current;
+    // If replaying from a cleared stage (or mid-run before onRunEnd), bank any
+    // collected Sakura Mon coins before restartStage() resets runCoins to 0.
+    if (
+      runtime
+      && !result
+      && !stageClearBankedRef.current
+      && runtime.state.runCoins > 0
+      && mode !== 'training'
+      && mode !== 'arena'
+    ) {
+      onBankCoins?.(runtime.state.runCoins);
+      runtime.state.runCoins = 0;
+    }
+    stageClearBankedRef.current = false;
     setResult(null);
     setToast('');
     setUnlockOverlayVisible(false);
@@ -655,7 +686,6 @@ export function BattleScreen({
     setAbyssOverlayVisible(false);
     setAbyssOverlayDismissed(false);
     setAbyssQueued(false);
-    const runtime = runtimeRef.current;
     runtime?.restartStage();
     if (runtime) {
       // A defeat retry has the same stage/clear flags as the finished run,
@@ -697,6 +727,18 @@ export function BattleScreen({
   const moveRightKey = formatKeyLabel(keybindings.moveRight);
   const moveUpKey = formatKeyLabel(keybindings.moveUp);
   const moveDownKey = formatKeyLabel(keybindings.moveDown);
+
+  const handleExitToCamp = () => {
+    const rt = runtimeRef.current;
+    if (rt && mode !== 'training' && mode !== 'arena') {
+      onHeroProgress?.(rt.state.player.level, rt.state.player.xp);
+      if (!result && !stageClearBankedRef.current && rt.state.runCoins > 0) {
+        onBankCoins?.(rt.state.runCoins);
+        rt.state.runCoins = 0;
+      }
+    }
+    onExit();
+  };
 
   return (
     <section
@@ -946,7 +988,7 @@ export function BattleScreen({
                 {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
                   const hero = CHARACTERS[id];
                   const current = runtimeRef.current?.state.char === id;
-                  return (
+  return (
                     <button
                       key={id}
                       type="button"
@@ -988,7 +1030,7 @@ export function BattleScreen({
               <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', paddingTop: '2px' }}>
                 {(Object.keys(CHARACTERS) as CharacterId[]).map((id) => {
                   const hero = CHARACTERS[id];
-                  return (
+  return (
                     <button
                       key={id}
                       type="button"
@@ -1027,7 +1069,7 @@ export function BattleScreen({
               <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(243,244,246,0.7)' }}>OPPONENT</span>
               {(['easy', 'normal', 'hard'] as const).map((level) => {
                 const active = (runtimeRef.current?.state.dojoHeroDifficulty ?? 'normal') === level;
-                return (
+  return (
                   <button
                     key={level}
                     type="button"
@@ -1229,7 +1271,13 @@ export function BattleScreen({
                   id="pauseMenuBtn"
                   className="pause-gfd-link is-quiet"
                   type="button"
-                  onClick={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+                  onClick={() => {
+                    if (mode !== 'training' && mode !== 'arena') {
+                      onRecordHeroLevel?.(snapshot.char, runtimeRef.current?.state.player.level ?? snapshot.level);
+                    }
+                    if (isFullscreen) void toggleFullscreen();
+                    onExit();
+                  }}
                 >
                   {mode === 'arena' ? 'Leave Arena' : 'Main Menu'}
                 </button>
@@ -1263,7 +1311,7 @@ export function BattleScreen({
             assets={assets}
             audio={audio}
             ambientParticles={graphicsSettings.ambientParticles}
-            onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+            onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); handleExitToCamp(); }}
             onReplay={replayStage}
             survivalBestScore={survivalBestScore}
             survivalBestWave={survivalBestWave}
@@ -1274,6 +1322,9 @@ export function BattleScreen({
             onClaimMission={onClaimMission}
             unspentStatPoints={unspentStatPoints}
             droppedItems={droppedItems}
+            coinsCollected={result.runCoins}
+            coinsEarnedOverride={lastRunRewards?.coins}
+            essenceEarnedOverride={lastRunRewards?.essence}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
@@ -1293,7 +1344,18 @@ export function BattleScreen({
             assets={assets}
             audio={audio}
             ambientParticles={graphicsSettings.ambientParticles}
-            onReturnCamp={() => { if (isFullscreen) void toggleFullscreen(); onExit(); }}
+            onReturnCamp={() => {
+              const rt = runtimeRef.current;
+              if (rt && mode !== 'training' && mode !== 'arena' && !stageClearBankedRef.current) {
+                stageClearBankedRef.current = true;
+                onRunEnd({ ...resultForState(rt.state), victory: true });
+                rt.state.runCoins = 0;
+              } else if (mode !== 'training' && mode !== 'arena') {
+                onRecordHeroLevel?.(snapshot.char, rt?.state.player.level ?? snapshot.level);
+              }
+              if (isFullscreen) void toggleFullscreen();
+              onExit();
+            }}
             onReplay={replayStage}
             onNextStage={nextStage}
             unlockedDifficulty={unlockedDifficulty}
@@ -1302,6 +1364,7 @@ export function BattleScreen({
             onClaimMission={onClaimMission}
             unspentStatPoints={unspentStatPoints}
             droppedItems={droppedItems}
+            coinsCollected={snapshot.runCoins}
           />
         )}
         {unlockOverlayVisible

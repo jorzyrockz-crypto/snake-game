@@ -974,6 +974,62 @@ export interface GameState {
   /** Gear banked from mid-run monster drops this run (kept even on defeat;
    *  merged into the Armory inventory when the run ends). */
   gearDrops?: import('./equipment').EquipTemplate[];
+  /** Active physical Sakura Mon coin drops bouncing/magnetizing in world space. */
+  coinDrops: CoinDrop[];
+  /** Total coins collected & banked live during this run (excl. completion bonus). */
+  runCoins: number;
+  /** Monotonic counter incremented on every coin pickup to drive audio chimes. */
+  coinPickupSeq: number;
+  /** Current rapid-pickup combo step (0..8) for pentatonic pitch escalation. */
+  coinPickupCombo: number;
+  /** Stereo pan (-0.7..0.7) of the most recent coin pickup. */
+  coinLastPickupPan: number;
+  /** Tier of the most recent coin pickup for pitch/timbre nuance. */
+  coinLastPickupTier: CoinDropTier;
+  /** Seconds since the last coin pickup (resets combo after 0.65s). */
+  coinPickupTimer: number;
+  /** Next unique ID for spawned CoinDrop entities. */
+  nextCoinDropId: number;
+  /** Highest persistent Hero Level across the player's 8-hero roster (drives +100% alt XP catch-up). */
+  maxRosterLevel?: number;
+  /** Transient cute celebratory level-up VFX anchored to the player. */
+  levelUpFx?: LevelUpFxState | null;
+}
+
+export interface LevelUpFxState {
+  level: number;
+  timer: number;
+  duration: number;
+  isMax: boolean;
+}
+
+export type CoinDropTier = 'sm' | 'md' | 'lg' | 'boss';
+
+export interface CoinDrop {
+  id: number;
+  x: number;
+  lane: number;
+  /** Height above ground plane (px). */
+  z: number;
+  vx: number;
+  vLane: number;
+  vz: number;
+  /** Exact integer coins granted when collected. */
+  value: number;
+  tier: CoinDropTier;
+  /** Base rendered square size (px). */
+  sizePx: number;
+  state: 'spawn' | 'idle' | 'magnet' | 'collect';
+  age: number;
+  /** Seconds before auto-magnet pull can engage. */
+  linger: number;
+  bounces: number;
+  /** Phase offset so adjacent idle coins do not spin in lockstep. */
+  spinOffset: number;
+  /** Stagger delay before the coin pops out (used for boss fountains). */
+  spawnDelay: number;
+  /** Progress (0..1) through Row 4 Collect VFX animation. */
+  collectT: number;
 }
 
 export interface DecoyState {
@@ -1051,6 +1107,8 @@ export interface HudSnapshot {
   /** Kills required by this stage incl. its boss (>= 1). Scales results bars/rank. */
   stageGoal: number;
   score: number;
+  /** Coins collected live from Sakura Mon drops this run. */
+  runCoins: number;
   elapsed: number;
   difficulty?: DifficultyId;
   waveIndex?: number;
@@ -1071,6 +1129,7 @@ export interface RunResult {
   score: number;
   kills: number;
   level: number;
+  xp?: number;
   stage: number;
   /** The wave / lord this run began at. 1 means it qualifies for records. */
   entryStage: number;
@@ -1080,6 +1139,8 @@ export interface RunResult {
   stats: RunStats;
   /** Gear collected from monster drops during the run (banked on run end). */
   gearDrops?: import('./equipment').EquipTemplate[];
+  /** Coins collected live from Sakura Mon drops during the run. */
+  runCoins?: number;
 }
 
 import type { AudioSettings } from './audioSettings';
@@ -1134,8 +1195,10 @@ export interface SaveData {
   missions?: MissionsState;
   /** Heroes whose update showcase has been viewed (badges clear on view). */
   seenHeroUpdates: CharacterId[];
-  /** Highest in-run level reached with each hero (dossier figure chip). */
+  /** Persistent Hero Level (1..25) per hero. */
   heroLevels?: Partial<Record<CharacterId, number>>;
+  /** Persistent XP progress toward next Hero Level per hero. */
+  heroXp?: Partial<Record<CharacterId, number>>;
   /** Per-hero manual stat-point allocations (Vitality, Might, Agility, Precision, Spirit). */
   heroAllocations?: HeroAllocationsMap;
   /** Automatically enter fullscreen on the first user gesture when opening the game (default true). */

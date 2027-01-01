@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react';
 import { assetUrl } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import type { AssetLibrary } from '../game/assets';
 import {
   ABYSS_WAVE_COUNT,
@@ -202,6 +203,7 @@ export function DesktopCanvasHUD({
   const waveBossNodeRef = useRef<HTMLSpanElement | null>(null);
   const killsTextRef = useRef<HTMLElement>(null);
   const scoreTextRef = useRef<HTMLElement>(null);
+  const coinsTextRef = useRef<HTMLElement>(null);
   const timerTextRef = useRef<HTMLElement>(null);
   const basicHintRef = useRef<HTMLElement>(null);
   const skillSlotRefs = useRef<Partial<Record<SkillId, HTMLButtonElement | null>>>({});
@@ -326,6 +328,7 @@ export function DesktopCanvasHUD({
         energyGroupRef.current?.classList.toggle('is-ready', isUltReady);
         if (killsTextRef.current) killsTextRef.current.textContent = `${Math.min(state.kills, goal)} / ${goal}`;
         if (scoreTextRef.current) scoreTextRef.current.textContent = state.score.toLocaleString();
+        if (coinsTextRef.current) coinsTextRef.current.textContent = (state.runCoins ?? 0).toLocaleString();
         if (timerTextRef.current && state.mode === 'survival') {
           timerTextRef.current.textContent = formatRunClock(state.elapsed);
         }
@@ -551,6 +554,15 @@ export function DesktopCanvasHUD({
             <span>SCORE</span>
             <strong ref={scoreTextRef}>{snapshot.score.toLocaleString()}</strong>
           </div>
+          {snapshot.mode !== 'training' && snapshot.mode !== 'arena' && (
+            <div className="desktop-score-readout desktop-coin-readout" title="Sakura Mon Coins collected this run">
+              <span className="ui-currency-inline">
+                <CurrencyIcon kind="coin" size={12} />
+                COINS
+              </span>
+              <strong ref={coinsTextRef} style={{ color: '#f6d58a' }}>{(snapshot.runCoins ?? 0).toLocaleString()}</strong>
+            </div>
+          )}
           <button
             className="desktop-hud-btn hud-interactive"
             type="button"

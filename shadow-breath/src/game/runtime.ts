@@ -147,6 +147,7 @@ export class GameRuntime {
   private bossIntroAudioPlayed = false;
   private bossDeathAudioPlayed = false;
   private lastWaveBannerSeq = 0;
+  private lastCoinPickupSeq = 0;
   private lastFrostFreezeSeq = 0;
   private lastFrostShatterSeq = 0;
   private currentBackdropBoss: BossId;
@@ -177,6 +178,7 @@ export class GameRuntime {
     arenaRival?: ArenaRivalProfile,
     arenaRuleset?: ArenaRuleset,
     skillTreeBonuses?: SkillTreeBonuses,
+    heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number },
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -192,12 +194,13 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, skillTreeBonuses);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, skillTreeBonuses, heroProgress);
     if (mode === 'arena' && arenaRival) {
       startArenaDuel(this.state, arenaRival, arenaRuleset ?? 'equalized');
     }
     this.triggerEntranceDrop();
     this.lastWaveBannerSeq = this.state.waveBannerSeq ?? 0;
+    this.lastCoinPickupSeq = this.state.coinPickupSeq ?? 0;
     this.lastFrostFreezeSeq = this.state.frostFreezeSeq ?? 0;
     this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
@@ -694,6 +697,16 @@ export class GameRuntime {
     if (seq !== this.lastWaveBannerSeq) {
       this.lastWaveBannerSeq = seq;
       this.audio.playWaveAdvance();
+    }
+    // Pentatonic Sakura Mon coin pickup chime (rate-limited inside AudioManager)
+    const coinSeq = this.state.coinPickupSeq ?? 0;
+    if (coinSeq !== this.lastCoinPickupSeq) {
+      this.lastCoinPickupSeq = coinSeq;
+      this.audio.playCoinPickup(
+        this.state.coinPickupCombo ?? 0,
+        this.state.coinLastPickupTier ?? 'sm',
+        this.state.coinLastPickupPan ?? 0,
+      );
     }
     // Yuki Frostbite cues: freeze snap (5 Chilled) and Shatter-burst hits.
     const freezeSeq = this.state.frostFreezeSeq ?? 0;

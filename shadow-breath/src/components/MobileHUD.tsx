@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import type { AssetLibrary } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { CHARACTERS, stageContentFor } from '../game/config';
 import { drawCharacterPreview } from '../game/renderer';
 import { DIFFICULTY_CONFIG, wavePlanFor } from '../game/difficulty';
@@ -46,6 +47,7 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
   const hpTextRef = useRef<HTMLSpanElement>(null);
   const energyTextRef = useRef<HTMLSpanElement>(null);
   const scoreTextRef = useRef<HTMLElement>(null);
+  const coinsTextRef = useRef<HTMLElement>(null);
   const killsTextRef = useRef<HTMLElement>(null);
   const comboRef = useRef<HTMLDivElement>(null);
   const comboTextRef = useRef<HTMLElement>(null);
@@ -124,6 +126,7 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
         setTextContent(hpTextRef, `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`);
         setTextContent(energyTextRef, `${Math.floor(state.player.energy)}%`);
         setTextContent(scoreTextRef, state.score.toLocaleString());
+        setTextContent(coinsTextRef, (state.runCoins ?? 0).toLocaleString());
         setTextContent(killsTextRef, `${Math.min(state.kills, goal)} / ${goal}`);
 
         const combo = state.stats.comboChain ?? 0;
@@ -204,6 +207,12 @@ export function MobileHUD({ snapshot, assets, runtimeRef, paused, disabled, onPa
       <div className="mobile-score-hud">
         <span>SCORE</span>
         <strong ref={scoreTextRef}>{snapshot.score.toLocaleString()}</strong>
+        {snapshot.mode !== 'training' && snapshot.mode !== 'arena' && (
+          <span className="ui-currency-inline" style={{ fontSize: '0.68rem', color: '#f6d58a', marginTop: 2 }}>
+            <CurrencyIcon kind="coin" size={11} />
+            <strong ref={coinsTextRef} style={{ fontSize: '0.72rem', color: '#f6d58a' }}>{(snapshot.runCoins ?? 0).toLocaleString()}</strong>
+          </span>
+        )}
         <div className="mobile-bar xp-bar"><i /></div>
       </div>
 

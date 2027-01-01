@@ -16,6 +16,14 @@ import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { earnedStatPointsFor, heroAllocationFor, type HeroStatAllocation } from './game/statUpgrades';
+import {
+  ENDGAME_MODE_XP_LOSS,
+  ENDGAME_MODE_XP_WIN,
+  HERO_LEVEL_CAP,
+  applyAltCatchUpXp,
+  grantHeroXp,
+  maxRosterHeroLevel,
+} from './game/heroLevel';
 import { episodeStageId, type EpisodePart } from './game/episodes';
 import {
   claimAllReadyMissions,
@@ -205,6 +213,7 @@ export default function App() {
   const [activeArenaRival, setActiveArenaRival] = useState<ArenaRivalProfile | null>(null);
   const [activeArenaRanked, setActiveArenaRanked] = useState(true);
   const [lastDrops, setLastDrops] = useState<EquipTemplate[]>([]);
+  const [lastRunRewards, setLastRunRewards] = useState<{ coins: number; essence: number } | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -598,6 +607,23 @@ export default function App() {
     audio.click('toggle');
   }, [audio]);
 
+  const handleRecordHeroLevel = useCallback((heroChar: CharacterId, level: number) => {
+    const safeLevel = Math.max(1, Math.floor(level));
+    setSave((current) => {
+      const prev = current.heroLevels?.[heroChar] ?? 1;
+      if (safeLevel <= prev) return current;
+      const next: SaveData = {
+        ...current,
+        heroLevels: {
+          ...(current.heroLevels ?? {}),
+          [heroChar]: safeLevel,
+        },
+      };
+      persistSave(next);
+      return next;
+    });
+  }, []);
+
   const handleStoryChapterClear = useCallback((
     difficulty: DifficultyId,
     chapter: number,
@@ -838,13 +864,19 @@ export default function App() {
       setLastDrops(collectedDrops);
       const activeSpecs = activeSpecialIds(current.char, current.equipment);
       const bonusEssence = Math.round(evaluated.essenceEarned * equipEssenceBonusPct(activeSpecs));
-      const coinsEarned = computeRunCoinsEarned(
-        result.kills,
-        result.stats?.bossesSlain ?? 0,
-        result.victory,
-        current.difficulty,
-        result.mode,
-      );
+      const diffMult = current.difficulty === 'hell' ? 1.3 : current.difficulty === 'normal' ? 1.0 : 0.8;
+      const completionBonusCoins = (result.mode === 'training' || result.mode === 'arena')
+        ? 0
+        : Math.round((result.victory ? 120 : 25) * diffMult);
+      const coinsEarned = result.runCoins !== undefined
+        ? Math.max(0, Math.round(result.runCoins)) + completionBonusCoins
+        : computeRunCoinsEarned(
+            result.kills,
+            result.stats?.bossesSlain ?? 0,
+            result.victory,
+            current.difficulty,
+            result.mode,
+          );
       let nextPetsState = current.pets ?? emptyPetSave();
       let overflowCoinsFromFrags = 0;
       let overflowEssenceFromFrags = 0;
@@ -864,20 +896,49 @@ export default function App() {
         }
       }
       const totalExtraEssence = bonusEssence + overflowEssenceFromFrags;
+      const totalCoinsEarned = coinsEarned + overflowCoinsFromFrags;
+      const totalEssenceEarned = evaluated.essenceEarned + totalExtraEssence;
+      setLastRunRewards({ coins: totalCoinsEarned, essence: totalEssenceEarned });
+      const curHeroLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(current.heroLevels?.[current.char] ?? 1)));
+      const curHeroXp = Math.max(0, Math.floor(current.heroXp?.[current.char] ?? 0));
+      const maxRosterLvl = maxRosterHeroLevel(current.heroLevels);
+      let nextHeroLvl = curHeroLvl;
+      let nextHeroXp = curHeroXp;
+      if (result.mode === 'abyss' || result.mode === 'arena') {
+        const flatXp = applyAltCatchUpXp(
+          result.victory ? ENDGAME_MODE_XP_WIN : ENDGAME_MODE_XP_LOSS,
+          curHeroLvl,
+          maxRosterLvl,
+        );
+        const granted = grantHeroXp(curHeroLvl, curHeroXp, flatXp);
+        nextHeroLvl = granted.level;
+        nextHeroXp = granted.xp;
+      } else if (result.mode !== 'training') {
+        const resLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(result.level ?? curHeroLvl)));
+        nextHeroLvl = Math.max(curHeroLvl, resLvl);
+        nextHeroXp = nextHeroLvl >= HERO_LEVEL_CAP
+          ? 0
+          : Math.max(0, Math.floor(result.xp ?? curHeroXp));
+      }
       const logged: SaveData = {
         ...current,
-        coins: (current.coins ?? 0) + coinsEarned + overflowCoinsFromFrags,
+        coins: (current.coins ?? 0) + totalCoinsEarned,
         pets: nextPetsState,
         missions: totalExtraEssence > 0
           ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + totalExtraEssence }
           : evaluated.nextMissions,
         equipment: nextEquipment,
-        // Dossier hero level: best in-run level reached with this hero.
         heroLevels: result.mode === 'training'
           ? current.heroLevels
           : {
             ...(current.heroLevels ?? {}),
-            [current.char]: Math.max(current.heroLevels?.[current.char] ?? 1, Math.max(1, Math.floor(result.level ?? 1))),
+            [current.char]: nextHeroLvl,
+          },
+        heroXp: result.mode === 'training'
+          ? current.heroXp
+          : {
+            ...(current.heroXp ?? {}),
+            [current.char]: nextHeroXp,
           },
         runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
       };
@@ -996,6 +1057,16 @@ export default function App() {
     audio.startHunt();
     setScreen('battle');
   }, [assets, audio, save.char]);
+
+  const handleBankCoins = useCallback((amount: number) => {
+    const safe = Math.max(0, Math.floor(amount));
+    if (safe <= 0) return;
+    setSave((current) => {
+      const next: SaveData = { ...current, coins: (current.coins ?? 0) + safe };
+      persistSave(next);
+      return next;
+    });
+  }, []);
 
   const exit = useCallback(() => {
     audio.click('toggle', 0.2);
@@ -1212,6 +1283,8 @@ export default function App() {
             onExit={exit}
             onRunEnd={runEnded}
             onStoryChapterClear={handleStoryChapterClear}
+            onRecordHeroLevel={handleRecordHeroLevel}
+            onBankCoins={handleBankCoins}
             onEnterUnlockedDifficulty={enterUnlockedDifficulty}
             onEnterAbyss={enterAbyss}
             onBossMusicChange={handleBossMusicChange}
@@ -1239,6 +1312,25 @@ export default function App() {
             arenaSave={save.arena ?? emptyArenaSave()}
             arenaRanked={activeArenaRanked}
             skillTreeBonuses={computeSkillTreeBonuses(save.char, save.skillTrees)}
+            heroProgress={{
+              level: save.heroLevels?.[save.char] ?? 1,
+              xp: save.heroXp?.[save.char] ?? 0,
+              maxRosterLevel: maxRosterHeroLevel(save.heroLevels),
+            }}
+            onHeroProgress={(lvl, xp) => {
+              setSave((current) => {
+                const prevLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(current.heroLevels?.[current.char] ?? 1)));
+                const nextLvl = Math.max(prevLvl, Math.min(HERO_LEVEL_CAP, Math.floor(lvl)));
+                const nextXp = nextLvl >= HERO_LEVEL_CAP ? 0 : Math.max(0, Math.floor(xp));
+                const next: SaveData = {
+                  ...current,
+                  heroLevels: { ...(current.heroLevels ?? {}), [current.char]: nextLvl },
+                  heroXp: { ...(current.heroXp ?? {}), [current.char]: nextXp },
+                };
+                persistSave(next);
+                return next;
+              });
+            }}
             onArenaResult={(won) => {
               const rival = activeArenaRival;
               if (!rival) return;
@@ -1273,6 +1365,7 @@ export default function App() {
               });
             }}
             droppedItems={lastDrops}
+            lastRunRewards={lastRunRewards}
           />
           </Suspense>
         )}
@@ -1621,6 +1714,11 @@ export default function App() {
           }}
           hasLockedPet={PET_IDS.some((id) => !isPetUnlocked(save.pets, id))}
           onBuyPetFragments={() => {
+            const previewTarget = targetFragmentPetForHero(save.char, save.pets);
+            const boughtBefore = (save.shop ?? emptyShopSave()).weeklyPurchases['market-pet-frag'] ?? 0;
+            if (!previewTarget || boughtBefore >= PET_FRAGMENT_BUNDLE_WEEKLY_CAP || (save.coins ?? 0) < PET_FRAGMENT_BUNDLE_COIN_PRICE) {
+              return;
+            }
             setSave((current) => {
               const curCoins = current.coins ?? 0;
               const prevShop = current.shop ?? emptyShopSave();
@@ -1634,15 +1732,19 @@ export default function App() {
                 ...current,
                 coins: curCoins - PET_FRAGMENT_BUNDLE_COIN_PRICE + granted.overflowCoins,
                 pets: granted.nextPetSave,
+                missions:
+                  granted.overflowEssence > 0 && current.missions
+                    ? { ...current.missions, essence: current.missions.essence + granted.overflowEssence }
+                    : current.missions,
                 shop: {
                   ...prevShop,
                   weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-pet-frag': bought + 1 },
                 },
               };
               persistSave(next);
-              pushToast(`+${PET_FRAGMENT_BUNDLE_AMOUNT} ${PET_CONFIGS[target].name} fragments`, 'gold');
               return next;
             });
+            pushToast(`+${PET_FRAGMENT_BUNDLE_AMOUNT} ${PET_CONFIGS[previewTarget].name} fragments`, 'gold');
           }}
           onBuyArenaOffer={(offer) => {
             setSave((current) => {
@@ -1780,6 +1882,7 @@ export default function App() {
           char={save.char}
           initial={heroAllocationFor(save.heroAllocations, save.char)}
           totalPoints={earnedStatPointsFor(save.chapterStars)}
+          heroLevel={save.heroLevels?.[save.char] ?? 1}
           onConfirm={(next: HeroStatAllocation) => {
             updateSave({
               heroAllocations: {

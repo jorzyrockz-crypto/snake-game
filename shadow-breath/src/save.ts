@@ -151,6 +151,7 @@ export const DEFAULT_SAVE: SaveData = {
   chapterStars: emptyChapterStars(),
   seenHeroUpdates: [],
   heroLevels: {},
+  heroXp: {},
   heroAllocations: {},
   autoFullscreen: true,
 };
@@ -189,6 +190,19 @@ function sanitizeHeroLevels(value: unknown): Partial<Record<CharacterId, number>
     }
   }
   return levels;
+}
+
+function sanitizeHeroXp(value: unknown): Partial<Record<CharacterId, number>> {
+  if (!value || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  const out: Partial<Record<CharacterId, number>> = {};
+  for (const id of HERO_IDS) {
+    const xp = raw[id];
+    if (typeof xp === 'number' && Number.isFinite(xp) && xp > 0) {
+      out[id] = Math.floor(xp);
+    }
+  }
+  return out;
 }
 
 export function loadSave(): SaveData {
@@ -277,6 +291,7 @@ export function loadSave(): SaveData {
       lanternBestWave: Math.floor(nonNegativeNumber(raw.lanternBestWave)),
       runLog: sanitizeRunLog(raw.runLog),
       heroLevels: sanitizeHeroLevels(raw.heroLevels),
+      heroXp: sanitizeHeroXp(raw.heroXp),
       char,
       mode,
       muted: audio.muted,

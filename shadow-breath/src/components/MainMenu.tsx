@@ -4,6 +4,7 @@ import { assetUrl, type AssetLibrary } from '../game/assets';
 import { resolveActivePetId, type PetId } from '../game/pets';
 import type { MenuNotifications } from '../game/notifications';
 import { NotificationBadge } from './NotificationBadge';
+import { CurrencyIcon } from './CurrencyIcon';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
   isChapterUnlocked,
@@ -23,6 +24,7 @@ import { BossRushSelection } from './BossRushSelectorPanel';
 import { bossRushEntryTheme, menuFigureOwner, menuPanelOwnsEntry, menuScreenAccent } from '../game/bossRushTheme';
 import { toggleDocumentFullscreen } from './LandscapeGate';
 import { earnedStatPointsFor, heroAllocationFor, statBonusPct, totalAllocatedPoints } from '../game/statUpgrades';
+import { HERO_LEVEL_CAP, heroLevelBonuses, heroXpForNextLevel, maxRosterHeroLevel } from '../game/heroLevel';
 import { computeEquipBonuses } from '../game/equipment';
 import { computeSkillTreeBonuses } from '../game/skillTree';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
@@ -744,6 +746,8 @@ export function MainMenu({
   const activeSkill = skillItems.find((item) => item.slot === activeSlot) ?? skillItems[skillItems.length - 1];
 
   const heroAlloc = heroAllocationFor(save.heroAllocations, selectedChar.id);
+  const heroLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(save.heroLevels?.[selectedChar.id] ?? 1)));
+  const levelBonuses = heroLevelBonuses(heroLvl);
   const equipBonuses = computeEquipBonuses(selectedChar.id, save.equipment);
   const skillBonuses = computeSkillTreeBonuses(selectedChar.id, save.skillTrees);
   const totalStatPts = earnedStatPointsFor(save.chapterStars);
@@ -756,13 +760,13 @@ export function MainMenu({
   const critBonus = statBonusPct('crit', heroAlloc.crit) + equipBonuses.critChance + skillBonuses.critChance;
   const engBonus = statBonusPct('energy', heroAlloc.energy) + equipBonuses.energyPct + skillBonuses.energyGainPct;
 
-  const hpVal = Math.round(selectedChar.hp * (1 + hpPct));
-  const atkVal = Math.round(selectedChar.damage * (1 + atkPct));
+  const hpVal = Math.round((selectedChar.hp + levelBonuses.hpBonus) * (1 + hpPct));
+  const atkVal = Math.round(selectedChar.damage * levelBonuses.atkMult * (1 + atkPct));
   const spdVal = Math.round(selectedChar.speed * (1 + spdPct));
 
   const statRows = [
-    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: hpPct > 0 },
-    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: atkPct > 0 },
+    { label: 'HP', value: String(hpVal), pct: Math.min(100, Math.round((hpVal / 155) * 100)), boosted: hpPct > 0 || levelBonuses.hpBonus > 0 },
+    { label: 'ATK', value: String(atkVal), pct: Math.min(100, Math.round((atkVal / 28) * 100)), boosted: atkPct > 0 || levelBonuses.atkMult > 1 },
     { label: 'SPD', value: String(spdVal), pct: Math.min(100, Math.round((spdVal / 305) * 100)), boosted: spdPct > 0 },
     { label: 'CRIT', value: `${Math.round(critBonus * 100)}%`, pct: Math.min(100, Math.round((critBonus / 0.08) * 100)), boosted: critBonus > 0 },
     { label: 'ENG', value: `+${Math.round(engBonus * 100)}%`, pct: Math.min(100, Math.round((engBonus / 0.12) * 100)), boosted: engBonus > 0 },
@@ -923,14 +927,44 @@ export function MainMenu({
             className="spotlight-best-badge spotlight-coin-badge"
             data-sfx="toggle"
             aria-label={`${(save.coins ?? 0).toLocaleString()} Coins — open Shop`}
-            title={`Coins (Best: ${bestLabel})`}
+            title={`Coins (${bestLabel})`}
             onClick={() => {
               setShowHeroUpdates(false);
               onOpenShop?.();
             }}
           >
-            <img src={assetUrl('ui/coin.webp')} alt="" className="spotlight-coin-icon" draggable={false} />
+            <CurrencyIcon kind="coin" size={18} className="spotlight-coin-icon" />
             <span>{(save.coins ?? 0).toLocaleString()}</span>
+          </button>
+          <button
+            type="button"
+            className="spotlight-best-badge spotlight-coin-badge is-essence"
+            data-sfx="toggle"
+            aria-label={`${(save.missions?.essence ?? 0).toLocaleString()} Demon Essence`}
+            title="Demon Essence"
+            onClick={() => {
+              setShowHeroUpdates(false);
+              if (onOpenMissions) onOpenMissions();
+              else onOpenShop?.();
+            }}
+          >
+            <CurrencyIcon kind="essence" size={18} className="spotlight-coin-icon" />
+            <span>{(save.missions?.essence ?? 0).toLocaleString()}</span>
+          </button>
+          <button
+            type="button"
+            className="spotlight-best-badge spotlight-coin-badge is-marks"
+            data-sfx="toggle"
+            aria-label={`${(save.arena?.marks ?? 0).toLocaleString()} Arena Marks`}
+            title="Arena Marks"
+            onClick={() => {
+              setShowHeroUpdates(false);
+              if (onOpenArena) onOpenArena();
+              else onOpenShop?.();
+            }}
+          >
+            <CurrencyIcon kind="marks" size={18} className="spotlight-coin-icon" />
+            <span>{(save.arena?.marks ?? 0).toLocaleString()}</span>
           </button>
           {onOpenShop && (
             <button
@@ -1187,12 +1221,31 @@ export function MainMenu({
               height={512}
               aria-label={`${selectedChar.name} animated preview`}
             />
-            <span
-              className="spotlight-level-chip"
-              aria-label={`${selectedChar.name} level ${save.heroLevels?.[selectedChar.id] ?? 1}`}
-            >
-              LV {save.heroLevels?.[selectedChar.id] ?? 1}
-            </span>
+            {(() => {
+              const lvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(save.heroLevels?.[selectedChar.id] ?? 1)));
+              const xp = lvl >= HERO_LEVEL_CAP ? 0 : Math.max(0, Math.floor(save.heroXp?.[selectedChar.id] ?? 0));
+              const nextXp = heroXpForNextLevel(lvl);
+              const pct = lvl >= HERO_LEVEL_CAP ? 100 : Math.min(100, Math.round((xp / Math.max(1, nextXp)) * 100));
+              const isAltBoosted = lvl < maxRosterHeroLevel(save.heroLevels);
+              return (
+                <span
+                  className="spotlight-level-chip"
+                  aria-label={`${selectedChar.name} level ${lvl}${lvl >= HERO_LEVEL_CAP ? ' max' : ''}${isAltBoosted ? ', alt +100% XP active' : ''}`}
+                  title={lvl >= HERO_LEVEL_CAP ? 'Max Hero Level reached' : `${xp.toLocaleString()} / ${nextXp.toLocaleString()} XP${isAltBoosted ? ' · ALT +100% XP' : ''}`}
+                  style={{ display: 'inline-flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}
+                >
+                  <span>
+                    LV {lvl}{lvl >= HERO_LEVEL_CAP ? ' MAX' : ''}
+                    {isAltBoosted && (
+                      <small style={{ marginLeft: 5, fontSize: '0.62em', color: '#7dd3fc', letterSpacing: '0.04em' }}>+100% XP</small>
+                    )}
+                  </span>
+                  <span style={{ display: 'block', width: '100%', minWidth: 54, height: 3, background: 'rgba(255,255,255,0.16)', borderRadius: 99, overflow: 'hidden' }}>
+                    <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: lvl >= HERO_LEVEL_CAP ? '#f6d58a' : '#7dd3fc', borderRadius: 99 }} />
+                  </span>
+                </span>
+              );
+            })()}
             {(Object.keys(HERO_UPDATES).length > 0 || onOpenArmory || onOpenPets || onOpenSkillTree || onOpenStats) && (
               <div className="spotlight-figure-actions">
                 {Object.keys(HERO_UPDATES).length > 0 && (

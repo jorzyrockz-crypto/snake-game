@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import {
   getMissionSnapshots,
   sanitizeMissionsState,
@@ -86,8 +87,9 @@ export function MissionsOverlay({
           </div>
 
           <div className="miss-header-meta">
-            <span className="miss-essence-pill" title="Demon Essence">
-              ◆ {m.essence.toLocaleString()} Essence
+            <span className="miss-essence-pill ui-currency-inline" title="Demon Essence">
+              <CurrencyIcon kind="essence" size={16} />
+              {m.essence.toLocaleString()} Essence
             </span>
             <span className="miss-medal-pill" title="Shrine Medals Collected">
               ♛ {m.unlockedMedals.length}/8 Medals
@@ -231,8 +233,8 @@ export function MissionsOverlay({
                         )}
                         {def.title}
                       </h3>
-                      <span className="miss-card-reward">
-                        ◆ +{def.reward.essence}
+                      <span className="miss-card-reward ui-currency-inline">
+                        <CurrencyIcon kind="essence" size={13} /> +{def.reward.essence}
                         {def.reward.medal ? ' · Medal' : ''}
                         {def.reward.title ? ` · "${def.reward.title}"` : ''}
                       </span>

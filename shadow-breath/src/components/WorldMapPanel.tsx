@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { ABYSS_WAVE_COUNT, BACKGROUNDS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
 import {
   DIFFICULTY_CONFIG,
@@ -525,8 +526,8 @@ export function WorldMapPanel({
                       ? `Level ${activeNode.chapter}-${selectedPart} Mission`
                       : 'Abyss Mission'}
                   </span>
-                  <span className="wmap-mission-reward">
-                    ◆ +{chapterMission.def.reward.essence}
+                  <span className="wmap-mission-reward ui-currency-inline">
+                    <CurrencyIcon kind="essence" size={13} /> +{chapterMission.def.reward.essence}
                     {chapterMission.def.reward.medal ? ' · Medal' : ''}
                   </span>
                 </div>

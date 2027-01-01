@@ -2782,9 +2782,20 @@
   transform: scale(0.97);
 }
 
+.spotlight-coin-badge.is-essence {
+  border-color: rgba(140, 210, 255, 0.34);
+  color: #dff3ff;
+}
+
+.spotlight-coin-badge.is-marks {
+  border-color: rgba(203, 213, 225, 0.34);
+  color: #e2e8f0;
+}
+
 .spotlight-coin-icon {
   width: 18px;
   height: 18px;
   object-fit: contain;
   flex-shrink: 0;
+  vertical-align: middle;
 }

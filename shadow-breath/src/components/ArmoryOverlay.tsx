@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { frameGate } from '../game/frameGate';
 import { drawCharacterPreview } from '../game/renderer';
 import { CHARACTERS, stageContentFor } from '../game/config';
@@ -145,7 +146,8 @@ function AnimatedEssence({ value }: { value: number }) {
   }, [flash]);
 
   return (
-    <span className={`arm-essence${flash === 'up' ? ' is-up' : flash === 'down' ? ' is-down' : ''}`}>
+    <span className={`arm-essence ui-currency-inline${flash === 'up' ? ' is-up' : flash === 'down' ? ' is-down' : ''}`}>
+      <CurrencyIcon kind="essence" size={16} />
       {displayed.toLocaleString()} Essence
     </span>
   );
@@ -609,7 +611,9 @@ export function ArmoryOverlay({
                       onUpgrade(selected.uid);
                     }}
                   >
-                    {upgradeCost === null ? 'Max level' : `Upgrade (${upgradeCost} Essence)`}
+                    {upgradeCost === null ? 'Max level' : (
+                      <span className="ui-currency-inline">Upgrade (<CurrencyIcon kind="essence" size={13} /> {upgradeCost} Essence)</span>
+                    )}
                   </button>
                   {!selectedEquipped && (
                     <button

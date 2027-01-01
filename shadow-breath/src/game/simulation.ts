@@ -1,4 +1,6 @@
 import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
+import { flushAllCoins, spawnEnemyCoins, updateCoinDrops } from './coinDrops';
+import { HERO_LEVEL_CAP, applyAltCatchUpXp, heroLevelBonuses, heroXpForNextLevel } from './heroLevel';
 import { scaledEpisodeWavePlan, type EpisodePart } from './episodes';
 import {
   BOSS_DEATH_DURATION,
@@ -208,6 +210,7 @@ export function createGameState(
   equipBonuses?: EquipStatBonuses,
   equipSpecials?: string[],
   skillTreeBonuses?: SkillTreeBonuses,
+  heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number },
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -238,8 +241,13 @@ export function createGameState(
   const spdAllocMult = 1 + statBonusPct('speed', statAllocation?.speed ?? 0) + (equipBonuses?.speedPct ?? 0) + (skillTreeBonuses?.speedPct ?? 0);
   const petHpBonus = (passiveCfg ? passiveCfg.bonusMaxHpPct * petMult : 0) + (sigBond?.bonusMaxHpPct ?? 0);
   const petSpdBonus = (passiveCfg ? (passiveCfg.bonusSpeedPct ?? 0) * petMult : 0) + (sigBond?.bonusSpeedPct ?? 0);
-  const bondedHp = Math.round(character.hp * (1 + petHpBonus) * hpAllocMult);
+  const startHeroLevel = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(heroProgress?.level ?? 1)));
+  const startHeroXp = startHeroLevel >= HERO_LEVEL_CAP ? 0 : Math.max(0, Math.floor(heroProgress?.xp ?? 0));
+  const levelBonuses = mode === 'arena' ? { hpBonus: 0, atkMult: 1 } : heroLevelBonuses(startHeroLevel);
+  const bondedHp = Math.round((character.hp + levelBonuses.hpBonus) * (1 + petHpBonus) * hpAllocMult);
   const bondedSpeed = Math.round(character.speed * (1 + petSpdBonus) * spdAllocMult);
+  const initialStats = freshRunStats();
+  initialStats.levelAtStart = startHeroLevel;
   return {
     char,
     mode,
@@ -248,10 +256,11 @@ export function createGameState(
     equipSpecials,
     equipBonuses,
     skillTreeBonuses,
+    maxRosterLevel: Math.max(startHeroLevel, Math.floor(heroProgress?.maxRosterLevel ?? startHeroLevel)),
     elapsed: 0,
     kills: 0,
     score: 0,
-    stats: freshRunStats(),
+    stats: initialStats,
     chapter: startChapter,
     // Boss Rush keeps wave in step with the lord index (see config.stageFor);
     // it is a label here, never the progression counter.
@@ -317,6 +326,14 @@ export function createGameState(
     paused: false,
     victory: false,
     stageCleared: false,
+    coinDrops: [],
+    runCoins: 0,
+    coinPickupSeq: 0,
+    coinPickupCombo: 0,
+    coinLastPickupPan: 0,
+    coinLastPickupTier: 'sm',
+    coinPickupTimer: 9,
+    nextCoinDropId: 1,
     player: {
       x: 220,
       lane: 1,
@@ -338,9 +355,9 @@ export function createGameState(
       combo: 0,
       lastAttack: -99,
       energy: equipSpecials?.includes('star-tuned') ? 25 : 0,
-      level: 1,
-      xp: 0,
-      nextXp: 60,
+      level: startHeroLevel,
+      xp: startHeroXp,
+      nextXp: heroXpForNextLevel(startHeroLevel),
       dash: 0,
       dashCd: 0,
       dashBoost: 0,
@@ -490,6 +507,7 @@ export function hudForState(state: GameState): HudSnapshot {
       ? (state.mode === 'bossRush' || state.mode === 'training' || state.mode === 'arena' ? 1 : totalPreBossKills(plan) + 1)
       : Math.max(1, goalForState(state) - (stage > 1 ? goalFor(state.mode, stage - 1) : 0)),
     score: state.score,
+    runCoins: state.runCoins,
     elapsed: state.elapsed,
     difficulty,
     waveIndex,
@@ -521,12 +539,14 @@ export function resultForState(state: GameState): RunResult {
     score: state.score,
     kills: state.kills,
     level: state.player.level,
+    xp: state.player.xp,
     stage: stageForState(state),
     entryStage: state.entryStage ?? 1,
     victory: state.victory,
     mode: state.mode,
     stats: { ...state.stats },
     gearDrops: state.gearDrops ? [...state.gearDrops] : undefined,
+    runCoins: state.runCoins,
   };
 }
 
@@ -1046,19 +1066,35 @@ function addEnergy(state: GameState, amount: number): number {
 
 function gainXp(state: GameState, amount: number): void {
   const player = state.player;
-  player.xp += amount;
-  while (player.xp >= player.nextXp) {
+  if (player.level >= HERO_LEVEL_CAP) {
+    player.xp = 0;
+    return;
+  }
+  const scaledAmount = applyAltCatchUpXp(amount, player.level, state.maxRosterLevel ?? 1);
+  player.xp += scaledAmount;
+  while (player.level < HERO_LEVEL_CAP && player.xp >= player.nextXp) {
     player.xp -= player.nextXp;
     player.level += 1;
-    player.nextXp = Math.floor(player.nextXp * 1.42);
-    player.maxHp += 10;
+    player.nextXp = heroXpForNextLevel(player.level);
+    player.maxHp += 4;
     player.hp = Math.min(player.maxHp, player.hp + 22);
     // Modest +25 head start: levelling should never enable ult spam.
     player.energy = clamp(player.energy + 25, 0, 100);
     state.stats.shadowArtCharge += 25;
-    state.banner = `Level ${player.level}`;
+    state.banner = player.level >= HERO_LEVEL_CAP ? `Level ${player.level} · MAX` : `Level ${player.level}`;
     state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art +25' : 'Vitality restored · ultimate +25 energy';
     state.bannerTime = 1.5;
+    burst(state, player.x, groundY(player.lane) - 55, '#f6d58a', 20, 165);
+    floatText(state, player.x, groundY(player.lane) - 108, 'LEVEL UP!', '#f6d58a');
+    state.levelUpFx = {
+      level: player.level,
+      timer: 0,
+      duration: 1.55,
+      isMax: player.level >= HERO_LEVEL_CAP,
+    };
+  }
+  if (player.level >= HERO_LEVEL_CAP) {
+    player.xp = 0;
   }
 }
 
@@ -1217,6 +1253,7 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   }
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+  spawnEnemyCoins(state, enemy);
   rollMonsterGearDrop(state, enemy);
 }
 
@@ -1394,8 +1431,10 @@ export function damageEnemy(
   // Spirit Lattice shatter / Celestial Soul Weaver sunburst instead.
   const tree = state.skillTreeBonuses;
   const equip = state.equipBonuses;
+  const lvlAtkMult = state.mode === 'arena' ? 1 : heroLevelBonuses(state.player.level).atkMult;
   let finalAmount =
     amount *
+    lvlAtkMult *
     (1 +
       statBonusPct('attack', state.statAllocation?.attack ?? 0) +
       (equip?.atkPct ?? 0) +
@@ -4410,6 +4449,7 @@ export function finishRun(state: GameState, victory: boolean): void {
     record.seconds = Math.max(0, state.stats.clearTime - record.startedAt);
     record.playerLevel = state.player.level;
   }
+  flushAllCoins(state);
   state.over = true;
   state.player.queuedSkill = null;
   state.player.queuedUlt = false;
@@ -9462,6 +9502,7 @@ function checkProgress(state: GameState): void {
   }
   // Story stage cleared: clear active monsters/hazards and freeze the sim so
   // nothing spawns or attacks behind the results screen before advanceStage().
+  flushAllCoins(state);
   state.enemies = [];
   state.effects = [];
   state.bossHazards = [];
@@ -9502,6 +9543,8 @@ export function advanceStage(state: GameState): void {
   state.texts = [];
   state.decoys = [];
   state.minionVfxBursts = [];
+  state.coinDrops = [];
+  state.levelUpFx = null;
   state.stageCleared = false;
   state.paused = false;
   state.bossSpawned = false;
@@ -9543,6 +9586,9 @@ export function restartStage(state: GameState): void {
   state.particles = [];
   state.texts = [];
   state.minionVfxBursts = [];
+  state.coinDrops = [];
+  state.levelUpFx = null;
+  state.runCoins = 0;
   state.enemyProjectiles = [];
   state.bossSpawned = false;
   state.bossDefeated = false;
@@ -9767,6 +9813,12 @@ function updatePet(state: GameState, dt: number): void {
 }
 
 function updateEffects(state: GameState, dt: number): void {
+  if (state.levelUpFx) {
+    state.levelUpFx.timer += dt;
+    if (state.levelUpFx.timer >= state.levelUpFx.duration) {
+      state.levelUpFx = null;
+    }
+  }
   // In-place compaction (mirrors texts below) — no per-frame array allocation.
   let particleWrite = 0;
   for (let i = 0; i < state.particles.length; i += 1) {
@@ -9874,6 +9926,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
       });
     }
     // Keep player smoothly grounded & effects drifting in dramatic slow motion
+    updateCoinDrops(state, step, bd.timer > 1.35);
     updateEffects(state, step * 0.45);
     checkProgress(state);
     return;
@@ -10036,6 +10089,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   updateEnemies(state, step);
   updateEnemyProjectiles(state, step);
   updateBossHazards(state, step);
+  updateCoinDrops(state, step, false);
   updateCamera(state, step);
   checkProgress(state);
   if (state.over || state.stageCleared) return;
@@ -10134,6 +10188,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
           state.waveBannerSeq = (state.waveBannerSeq ?? 0) + 1;
         } else if (state.mode === 'story' && (state.episodePart === 1 || state.episodePart === 2)) {
           // Episode parts 1 (Approach) and 2 (Stronghold) clear after the final wave — no boss.
+          flushAllCoins(state);
           state.enemies = [];
           state.effects = [];
           state.bossHazards = [];
@@ -10148,6 +10203,7 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
           state.spawnIn = spawnInterval;
         }
       }
+      updateCoinDrops(state, step, true);
       updateEffects(state, step);
       return;
     }

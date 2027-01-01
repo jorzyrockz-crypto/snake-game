@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
+import { CurrencyIcon } from './CurrencyIcon';
 import { CHARACTERS } from '../game/config';
 import {
   SKILL_BRANCHES,
@@ -180,7 +181,8 @@ export function SkillTreeOverlay({
             <p className="stree-subtitle">{hero.className} · 1 active Keystone</p>
           </div>
           <div className="stree-resources">
-            <span className="stree-res-item">
+            <span className="stree-res-item ui-currency-inline">
+              <CurrencyIcon kind="essence" size={16} />
               <strong className="stree-gold">{essence.toLocaleString()}</strong> Essence
             </span>
             <span className="stree-res-item">
@@ -337,8 +339,8 @@ export function SkillTreeOverlay({
             {cost && (
               <div className="stree-insp-row">
                 <span>Cost</span>
-                <strong className={!unlockable && prereqMet ? 'stree-warn' : 'stree-gold'}>
-                  {cost.essence} Essence
+                <strong className={`ui-currency-inline${!unlockable && prereqMet ? ' stree-warn' : ' stree-gold'}`}>
+                  <CurrencyIcon kind="essence" size={14} /> {cost.essence} Essence
                   {cost.medals > 0 && (
                     <>
                       {' · '}

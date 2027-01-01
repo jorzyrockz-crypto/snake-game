@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CHARACTERS } from '../game/config';
+import { CurrencyIcon } from './CurrencyIcon';
 import {
   ARENA_RULES,
   ARENA_TIERS,
@@ -98,7 +99,10 @@ export function ArenaOverlay({
             </div>
             <div className="arena-stat-pill">
               <span className="arena-stat-label">Marks</span>
-              <span className="arena-stat-val arena-gold">{arenaSave.marks}</span>
+              <span className="arena-stat-val arena-gold ui-currency-inline">
+                <CurrencyIcon kind="marks" size={16} />
+                {arenaSave.marks}
+              </span>
             </div>
             <div className="arena-stat-pill">
               <span className="arena-stat-label">Tickets</span>
@@ -194,10 +198,12 @@ export function ArenaOverlay({
           <div className="arena-claims">
             {claimableTiers.map((tier) => (
               <div key={tier.id} className="arena-claim-row">
-                <span>
+                <span className="ui-currency-inline">
                   <strong style={{ color: tier.color }}>{tier.label}</strong> milestone unlocked
                   {' — '}
-                  +{tier.marksReward} Marks · +{tier.essenceReward} Essence
+                  <CurrencyIcon kind="marks" size={13} /> +{tier.marksReward}
+                  {' · '}
+                  <CurrencyIcon kind="essence" size={13} /> +{tier.essenceReward}
                 </span>
                 <button
                   type="button"

@@ -3747,6 +3747,29 @@ export class AudioManager {
     this.tone(t.tollFreq, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99, t.tollDelaySec, true);
   }
 
+  private lastCoinPickupAt = 0;
+
+  /** Pentatonic bell chime played when picking up a Sakura Mon coin drop. */
+  playCoinPickup(comboStep = 0, tier: 'sm' | 'md' | 'lg' | 'boss' = 'sm', pan = 0): void {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastCoinPickupAt < 45) return;
+    this.lastCoinPickupAt = nowMs;
+
+    const scaleSemitones = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+    const step = Math.max(0, Math.min(scaleSemitones.length - 1, Math.floor(comboStep)));
+    const base = tier === 'boss' ? 440 : tier === 'lg' ? 523.25 : tier === 'md' ? 587.33 : 659.25;
+    const freq = base * Math.pow(2, scaleSemitones[step] / 12);
+    const vol = tier === 'boss' ? 0.095 : tier === 'lg' ? 0.08 : 0.064;
+    const _pan = Math.max(-0.7, Math.min(0.7, pan));
+    void _pan; // subtle spatial stereo cue reserved for StereoPanner nodes
+
+    this.tone(freq, 0.14, 'triangle', vol, freq * 1.008, 0, false);
+    this.tone(freq * 2, 0.09, 'sine', vol * 0.42, freq * 2.02, 0.012, false);
+    if (tier === 'boss' || tier === 'lg') {
+      this.tone(freq * 1.5, 0.16, 'sine', vol * 0.35, freq * 1.51, 0.025, false);
+    }
+  }
+
   /** Dramatic rising tally tick played while results-screen stat numbers count up. */
   playStatTick(progress = 0): void {
     const p = Math.max(0, Math.min(1, progress));

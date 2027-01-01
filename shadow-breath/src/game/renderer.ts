@@ -7486,6 +7486,256 @@ function drawUltCinemaOverlay(
   ctx.restore();
 }
 
+function drawCoinDrops(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets: AssetLibrary,
+  richEffectsEnabled: boolean,
+): void {
+  const drops = state.coinDrops;
+  if (!drops || drops.length === 0) return;
+
+  const raw = assets.get('coinDrop');
+  const atlas = usableImage(raw, 1024, 1024);
+  if (!atlas) requestAtlasArt(assets, 'coinDrop');
+
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+
+  for (let i = 0; i < drops.length; i += 1) {
+    const d = drops[i];
+    if (d.spawnDelay > 0) continue;
+
+    const gy = groundY(d.lane);
+    const py = gy - d.z;
+
+    // Ground shadow anchored on the lane plane (shrinks & fades with bounce height)
+    if (d.state !== 'collect') {
+      const heightRatio = Math.max(0, Math.min(1, d.z / 90));
+      const rx = d.sizePx * (0.34 - heightRatio * 0.14);
+      const ry = Math.max(2.5, d.sizePx * 0.11 * (1 - heightRatio * 0.45));
+      ctx.fillStyle = `rgba(0,0,0,${(0.32 * (1 - heightRatio * 0.55)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(d.x, gy + 3, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    let frame = 0;
+    let drawSize = d.sizePx;
+    let alpha = 1;
+    if (d.state === 'spawn') {
+      // Row 1 (0..3): Spawn & Bounce
+      frame = Math.min(3, Math.floor((d.age * 10 + d.bounces) % 4));
+    } else if (d.state === 'idle') {
+      // Row 2 (4..7): Seamless 360° Spin Loop (phase-shifted per coin)
+      frame = 4 + (Math.floor(d.age * 9 + d.spinOffset) % 4);
+    } else if (d.state === 'magnet') {
+      // Row 3 (8..11): Idle Glint & Magnet Pull
+      frame = 8 + (Math.floor(d.age * 12) % 4);
+      drawSize = d.sizePx * 1.06;
+    } else {
+      // Row 4 (12..15): Collect VFX sakura petal burst
+      frame = 12 + Math.min(3, Math.floor(d.collectT * 4));
+      drawSize = d.sizePx * (1.15 + d.collectT * 0.55);
+      alpha = Math.max(0, 1 - d.collectT * 0.85);
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(d.x, py - d.sizePx * 0.42);
+    if (atlas) {
+      drawAtlasFrame4x4(ctx, atlas, frame, drawSize, drawSize);
+    } else {
+      // Clean fallback disc while the atlas finishes decoding on cold cache
+      ctx.fillStyle = '#f5c542';
+      ctx.beginPath();
+      ctx.arc(0, 0, drawSize * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b1b0e';
+      ctx.fillRect(-drawSize * 0.09, -drawSize * 0.09, drawSize * 0.18, drawSize * 0.18);
+    }
+    ctx.restore();
+  }
+
+  ctx.imageSmoothingEnabled = prevSmooth;
+}
+
+function drawSparkleStar(ctx: CanvasRenderingContext2D, r: number, color: string): void {
+  const inner = r * 0.28;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(inner, -inner);
+  ctx.lineTo(r, 0);
+  ctx.lineTo(inner, inner);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-inner, inner);
+  ctx.lineTo(-r, 0);
+  ctx.lineTo(-inner, -inner);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function easeOutBackLevelUp(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+/** Back layer (behind hero): double sakura-gold ground ring + warm shrine light pillar. */
+function drawLevelUpBack(ctx: CanvasRenderingContext2D, state: GameState, richEffects: boolean): void {
+  const fx = state.levelUpFx;
+  if (!fx) return;
+  const p = Math.max(0, Math.min(1, fx.timer / Math.max(0.1, fx.duration)));
+  const fade = p < 0.16 ? p / 0.16 : Math.max(0, 1 - (p - 0.16) / 0.84);
+  const px = state.player.x;
+  const gy = groundY(state.player.lane) + 4;
+
+  ctx.save();
+  // Soft vertical shrine light pillar
+  const pillarW = 54 * (1 - p * 0.25);
+  const pillarH = 175 * Math.min(1, p * 4.5);
+  const pillarAlpha = fade * (richEffects ? 0.34 : 0.22);
+  if (richEffects) {
+    const grad = ctx.createLinearGradient(px, gy, px, gy - pillarH);
+    grad.addColorStop(0, `rgba(246, 213, 138, ${pillarAlpha.toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(249, 168, 212, ${(pillarAlpha * 0.65).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(255, 247, 214, 0)');
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = `rgba(246, 213, 138, ${(pillarAlpha * 0.55).toFixed(3)})`;
+  }
+  ctx.beginPath();
+  ctx.moveTo(px - pillarW * 0.55, gy);
+  ctx.lineTo(px + pillarW * 0.55, gy);
+  ctx.lineTo(px + pillarW * 0.9, gy - pillarH);
+  ctx.lineTo(px - pillarW * 0.9, gy - pillarH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Outer sakura ripple ring
+  const outerT = Math.min(1, p * 1.15);
+  const outerRx = 26 + outerT * 66;
+  const outerRy = 8 + outerT * 18;
+  ctx.strokeStyle = `rgba(249, 168, 212, ${(fade * 0.85).toFixed(3)})`;
+  ctx.lineWidth = 3 * (1 - outerT * 0.45);
+  ctx.beginPath();
+  ctx.ellipse(px, gy, outerRx, outerRy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner gold ring
+  const innerT = Math.min(1, p * 1.4);
+  const innerRx = 18 + innerT * 44;
+  const innerRy = 6 + innerT * 12;
+  ctx.strokeStyle = `rgba(246, 213, 138, ${(fade * 0.95).toFixed(3)})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(px, gy, innerRx, innerRy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Front layer (in front of hero): spiraling sakura petals, twinkling stars, bouncy LV pill. */
+function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const fx = state.levelUpFx;
+  if (!fx) return;
+  const p = Math.max(0, Math.min(1, fx.timer / Math.max(0.1, fx.duration)));
+  const px = state.player.x;
+  const gy = groundY(state.player.lane) - state.player.jump;
+
+  ctx.save();
+
+  // 10 cute pink sakura petals spiraling upward around the hero
+  const petalCount = 10;
+  for (let i = 0; i < petalCount; i += 1) {
+    const start = i * 0.035;
+    const localP = (p - start) / Math.max(0.1, 0.92 - start);
+    if (localP <= 0 || localP >= 1) continue;
+    const angle = localP * Math.PI * 2.6 + (i / petalCount) * Math.PI * 2;
+    const radius = 26 + Math.sin(localP * Math.PI) * 26;
+    const sx = px + Math.cos(angle) * radius;
+    const sy = gy - 8 - localP * 135 + Math.sin(angle * 2) * 5;
+    const alpha = localP < 0.15 ? localP / 0.15 : Math.max(0, 1 - (localP - 0.15) / 0.85);
+    const tilt = Math.sin(fx.timer * 7 + i * 1.4) * 0.7;
+
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.95;
+    ctx.translate(sx, sy);
+    ctx.rotate(tilt);
+    ctx.fillStyle = i % 2 === 0 ? '#ffd6e7' : '#f9a8d4';
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.quadraticCurveTo(5.5, -1.5, 0, 5.5);
+    ctx.quadraticCurveTo(-5.5, -1.5, 0, -5);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 6 twinkling 4-point gold/ivory stars with overshoot pop
+  const starDefs = [
+    { ox: -38, oy: -46, r: 9.5, d: 0.0 },
+    { ox: 42, oy: -64, r: 10.5, d: 0.08 },
+    { ox: -24, oy: -98, r: 8.0, d: 0.14 },
+    { ox: 28, oy: -112, r: 8.5, d: 0.2 },
+    { ox: -48, oy: -82, r: 7.5, d: 0.26 },
+    { ox: 46, oy: -38, r: 7.0, d: 0.32 },
+  ];
+  for (let i = 0; i < starDefs.length; i += 1) {
+    const s = starDefs[i];
+    const localP = (p - s.d) / Math.max(0.1, 0.62);
+    if (localP <= 0 || localP >= 1) continue;
+    const scale = localP < 0.35
+      ? easeOutBackLevelUp(localP / 0.35)
+      : Math.max(0, 1 - (localP - 0.35) / 0.65);
+    const alpha = localP < 0.2 ? localP / 0.2 : Math.max(0, 1 - (localP - 0.2) / 0.8);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(px + s.ox, gy + s.oy - localP * 18);
+    ctx.rotate(fx.timer * 1.8 + i);
+    ctx.scale(scale, scale);
+    drawSparkleStar(ctx, s.r, i % 2 === 0 ? '#fff7d6' : '#f6d58a');
+    ctx.restore();
+  }
+
+  // Bouncy floating ribbon badge "✦ LV N! ✦"
+  const badgeIn = Math.min(1, p / 0.18);
+  const badgeOut = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+  const badgeScale = p < 0.18
+    ? 0.45 + easeOutBackLevelUp(badgeIn) * 0.55
+    : 1 + Math.sin((p - 0.18) * Math.PI * 5) * 0.04 * badgeOut;
+  const badgeBob = Math.sin(fx.timer * 6.5) * 3;
+  const badgeY = gy - 128 - p * 22 + badgeBob;
+  const label = fx.isMax ? `✦ LV ${fx.level} MAX! ✦` : `✦ LV ${fx.level}! ✦`;
+
+  ctx.save();
+  ctx.globalAlpha = badgeOut;
+  ctx.translate(px, badgeY);
+  ctx.scale(badgeScale, badgeScale);
+  ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+  const tw = ctx.measureText(label).width;
+  const bw = tw + 22;
+  const bh = 24;
+  const br = 12;
+  // Pill background
+  ctx.fillStyle = 'rgba(20, 16, 28, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect(-bw / 2, -bh / 2, bw, bh, br);
+  ctx.fill();
+  // Crisp sakura-gold border
+  ctx.strokeStyle = fx.isMax ? '#f6d58a' : '#f9a8d4';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Label
+  ctx.fillStyle = '#fff7d6';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, 1);
+  ctx.restore();
+
+  ctx.restore();
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -7540,6 +7790,7 @@ export function drawGame(
     drawKurokageAttackEffects(ctx, state, assets);
     drawStormSplash(ctx, state, assets);
     drawBlinkGhosts(ctx, state, assets);
+    drawCoinDrops(ctx, state, assets, richEffectsEnabled);
     laneDrawOrder.length = 0;
     for (let i = 0; i < state.enemies.length; i += 1) laneDrawOrder.push(state.enemies[i]);
     laneDrawOrder.sort(byLane);
@@ -7554,7 +7805,9 @@ export function drawGame(
     drawSkillEffects(ctx, state, assets);
     drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
+    drawLevelUpBack(ctx, state, richEffectsEnabled);
     drawPlayer(ctx, state, assets, overT);
+    drawLevelUpFront(ctx, state);
     drawPlayerWebSnare(ctx, state);
     drawJoruxKiAura(ctx, state);
     drawPlayerCloneMarks(ctx, state);
