@@ -7,7 +7,7 @@ Documented from `shadow-breath/src/game/simulation.ts` & `shadow-breath/src/game
 ## Changes Applied
 - **No Zeko rebrand** — kept his existing Static → Overload → stun + Momentum Tempo + Chain Spark assassin kit.
 - **Stormbell Spin unchanged** — left `ZEKO_SKILLS.stormbellSpin.castDuration` at `0.9` s per B15 recommendation.
-- **Fixed boss stun gap** — `detonateStatic()` previously stunned bosses for the full `1.5` s with no resistance (unlike Lumi `0.8` s / `2` s, Asta `0.8` s / `2` s, Theo `0.35` s / `0.9` s and `0.6` s / `1.4` s). Added `bossStun: 0.6` (40%) to `TEMPEST_FANG_OVERDRIVE` and gated boss stun in `simulation.ts:932`. Regular demons still take the full `1.5` s stun.
+- **Fixed boss stun gap** — `detonateStatic()` previously stunned bosses for the full `1.5` s with no resistance (unlike Lumi `0.8` s / `2` s, Vexa `0.8` s / `2` s, Theo `0.35` s / `0.9` s and `0.6` s / `1.4` s). Added `bossStun: 0.6` (40%) to `TEMPEST_FANG_OVERDRIVE` and gated boss stun in `simulation.ts:932`. Regular demons still take the full `1.5` s stun.
 - Added unit test in `shadow-breath/src/game/zeko.test.ts` verifying `bossStun` on bosses.
 
 ## Step-by-Step Results (30 s, 60 Hz, shipped `simulation.ts`)

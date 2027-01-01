@@ -47,7 +47,7 @@ One folder per hero, same four filenames in each:
 | `hit-3.mp3` | Basic combo hit 3 |
 | `heavy.mp3` | Heavy finisher |
 
-Hero folders: `yuki/`, `ren/`, `zeko/`, `lumi/`, `theo/`, `asta/`, `hana/`
+Hero folders: `yuki/`, `ren/`, `zeko/`, `lumi/`, `theo/`, `vexa/`, `hana/`
 
 - **Length:** short one-shots, under ~0.5 s, no leading silence.
 - Played at **65% volume** with ±5% pitch wobble and a 3-voice pool (fast tapping works). Err on the loud side when normalizing.
@@ -79,7 +79,7 @@ Skill + ultimate lines per hero (skill order: Skill 1 / Skill 2 / Skill 3 / Ulti
 | `zeko` | `volt-dash-1/2.mp3` | `stormbell-spin-1/2.mp3` | `crackling-barrage-1/2.mp3` | `tempest-fang-overdrive-1.mp3` |
 | `lumi` | `faerie-ward-1/2.mp3` | `spirit-lattice-1/2.mp3` | `spirit-bloom-barrage-1/2.mp3` | `celestial-soul-weaver-1.mp3` |
 | `theo` | `spirit-fist-barrage-1/2.mp3` | `seismic-counter-1/2.mp3` | `earth-spirit-aegis-1/2.mp3` | `colossal-golem-awakening-1.mp3` |
-| `asta` | `shadow-blink-1/2.mp3` | `crescent-sweep-1/2.mp3` | `hall-of-mirrors-1/2.mp3` | `phantom-eclipse-1.mp3` |
+| `vexa` | `shadow-blink-1/2.mp3` | `crescent-sweep-1/2.mp3` | `hall-of-mirrors-1/2.mp3` | `phantom-eclipse-1.mp3` |
 | `hana` | `blossom-snare-1/2.mp3` | `starfall-ribbon-1/2.mp3` | `dreamstep-bloom-1/2.mp3` | `thousand-petal-eclipse-1.mp3` |
 | `jorux` | `dragon-core-blast-1.mp3` | `coiling-dragon-rush-1.mp3` | `tri-dragon-roar-1.mp3` | `inferno-dragon-descent-1.mp3` |
 

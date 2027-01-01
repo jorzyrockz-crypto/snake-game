@@ -415,11 +415,11 @@ go through one conversion, `bodyGapFrom()`, which measures from a point to the
 nearest edge of the drawn body (0 once the effect is inside it):
 
 - **Circles:** Yuki's Blizzard Tempest, Zeko's Stormbell Spin, Hana's Dreamstep
-  Bloom, Theo's Golem Awakening, Asta's Eclipse Howl, the Faerie Ward burst, Lumi's
+  Bloom, Theo's Golem Awakening, Vexa's Eclipse Howl, the Faerie Ward burst, Lumi's
   Spirit Bloom zone, the Yuki/Ren ultimate nova.
-- **Cones and dashes:** Theo's Spirit Fist Barrage, Asta's Shadow Blink sweep,
+- **Cones and dashes:** Theo's Spirit Fist Barrage, Vexa's Shadow Blink sweep,
   Zeko's Volt Dash, Ren's Blazing Lunge, Pebble's assist.
-- **Travelling projectiles:** Asta's Hex Bolt and Crescent Sweep, Lumi's Spirit
+- **Travelling projectiles:** Vexa's Hex Bolt and Crescent Sweep, Lumi's Spirit
   Arrow, Yuki's Frost Crescent — their contact windows extend by the body, so the
   bolt touches the cloak instead of the centre.
 - **Fixed-target skills:** Yuki's Glacial Spire, Ren's Dragon's Breath ticks, Zeko's

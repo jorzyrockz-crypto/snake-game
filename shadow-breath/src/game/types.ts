@@ -4,7 +4,7 @@ import type { MissionsState } from './missions';
 import type { PetSaveState } from './pets';
 import type { EquipmentSaveState } from './equipment';
 
-export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'asta' | 'hana' | 'jorux';
+export type CharacterId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 export type GameMode = 'story' | 'survival' | 'bossRush' | 'training' | 'lanternDefense' | 'abyss' | 'arena';
 export type EnemyKind = 'demon' | 'fast' | 'armored' | 'winged' | 'reaper' | 'inferno' | 'boss';
 export type DemonAsset = 'forestDemon' | 'crimsonElite' | 'overlord' | 'purpleWinged' | 'tealReaper' | 'fireArmored';
@@ -159,10 +159,10 @@ export type RenSkill = 'blazingLunge' | 'flameWheel' | 'dragonsBreath';
 export type ZekoSkill = 'voltDash' | 'stormbellSpin' | 'cracklingBarrage';
 export type LumiSkill = 'spiritBloomBarrage' | 'spiritLattice' | 'faerieWard';
 export type TheoSkill = 'spiritFistBarrage' | 'seismicCounter' | 'earthAegis';
-export type AstaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
+export type VexaSkill = 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors';
 export type HanaSkill = 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom';
 export type JoruxSkill = 'sigilSpread' | 'rubyLance' | 'crimsonSwap';
-export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | AstaSkill | HanaSkill | JoruxSkill;
+export type SkillId = YukiSkill | RenSkill | ZekoSkill | LumiSkill | TheoSkill | VexaSkill | HanaSkill | JoruxSkill;
 export type YukiEffectKind = YukiSkill | 'glacialNova';
 export type RenEffectKind = RenSkill | 'solarInferno';
 export type ZekoEffectKind = ZekoSkill | 'tempestFangOverdrive' | 'chainSpark' | 'overload';
@@ -178,10 +178,10 @@ export type LumiAtlasEffectKind = LumiSkill | 'celestialSoulWeaver';
 export type LumiArrowVfxKind = 'lumiArrowCast' | 'spiritArrow' | 'lumiArrowHit' | 'lumiArrowFade';
 /** Effects with a supplied atlas; Zeko's chainSpark/overload stays procedural. */
 export type TheoAtlasEffectKind = TheoSkill | 'golemAwakening';
-/** Asta's four supplied skill sheets; her bolts, hex mist, howl and pounce stay procedural. */
-export type AstaAtlasEffectKind = AstaSkill | 'phantomEclipse';
+/** Vexa's four supplied skill sheets; her bolts, hex mist, howl and pounce stay procedural. */
+export type VexaAtlasEffectKind = VexaSkill | 'phantomEclipse';
 export type HanaAtlasEffectKind = HanaSkill | 'thousandPetalEclipse';
-export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | AstaAtlasEffectKind | HanaAtlasEffectKind;
+export type AtlasSkillEffectKind = YukiEffectKind | RenEffectKind | ZekoAtlasEffectKind | LumiAtlasEffectKind | TheoAtlasEffectKind | VexaAtlasEffectKind | HanaAtlasEffectKind;
 export type TheoEffectKind = TheoSkill | 'golemAwakening' | 'pebbleStone' | 'petShot' | 'petShotCast' | 'petShotHit' | 'spiritEcho';
 /** Grimm's supplied pet-VFX sheet drives these four sequences (see GRIMM_VFX_FRAMES). */
 export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'grimmEmpower';
@@ -191,12 +191,12 @@ export type GrimmVfxKind = 'grimmPounce' | 'grimmHexBurst' | 'eclipseHowl' | 'gr
  */
 export type PebbleVfxKind = 'pebbleStoneCast' | 'pebbleEarthMark' | 'pebbleResonance' | 'pebbleShield';
 /**
- * Asta's supplied Crescent Hex Bolt sheet: cast flash, the travelling bolt
+ * Vexa's supplied Crescent Hex Bolt sheet: cast flash, the travelling bolt
  * itself (`hexBolt`), its impact and its max-range fade.
  */
-export type AstaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBoltFade';
-/** Procedural Asta effect: the decoy's hex mist. */
-export type AstaEffectKind = AstaAtlasEffectKind | 'hexMist' | GrimmVfxKind | AstaBoltVfxKind;
+export type VexaBoltVfxKind = 'hexBoltCast' | 'hexBolt' | 'hexBoltHit' | 'hexBoltFade';
+/** Procedural Vexa effect: the decoy's hex mist. */
+export type VexaEffectKind = VexaAtlasEffectKind | 'hexMist' | GrimmVfxKind | VexaBoltVfxKind;
 export type HanaBoltVfxKind = 'petalBoltCast' | 'petalBolt' | 'petalBoltHit' | 'petalBoltFade';
 export type HanaEffectKind = HanaAtlasEffectKind | HanaBoltVfxKind;
 export type JoruxEffectKind =
@@ -221,7 +221,7 @@ export type JoruxEffectKind =
   | 'joruxDragonOrb'
   | 'joruxDragonHead'
   | 'joruxFlamePillar';
-export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | AstaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind;
+export type SkillEffectKind = AtlasSkillEffectKind | ZekoEffectKind | LumiEffectKind | TheoEffectKind | VexaEffectKind | PebbleVfxKind | HanaEffectKind | JoruxEffectKind;
 export type AttackKind = 'light' | 'heavy' | 'ultimate' | SkillId;
 
 export type DojoHeroDifficulty = 'easy' | 'normal' | 'hard';
@@ -463,7 +463,7 @@ export interface PlayerState {
   arrowCd: number;
   /** Lumi's Faerie Ward speed blessing (+15% movement while the dome holds). */
   wardTimer: number;
-  /** Eclipse Howl (Grimm sync on S3): Asta's crits bite harder while this runs. */
+  /** Eclipse Howl (Grimm sync on S3): Vexa's crits bite harder while this runs. */
   critBonusTimer: number;
   /** Equipment passives: internal cooldown for crit-heal procs (Siphon Bell / Blood Moon). */
   critHealCd?: number;
@@ -475,11 +475,11 @@ export interface PlayerState {
   aegisRelicCd?: number;
   /** Equipment passives (Crimson Crescendo / Abyssal Heart): ultimate-damage window after a cast. */
   ultBonusTimer?: number;
-  /** Phantom Eclipse: Grimm's +15% movement surge after Asta's ultimate. */
+  /** Phantom Eclipse: Grimm's +15% movement surge after Vexa's ultimate. */
   hexSpeedTimer: number;
   /** Arachnid's Shadow-Silk Snare: remaining slow duration (seconds). */
   webSnareTimer?: number;
-  /** Dojo PvP prep: Hex stacks a Asta clone has banked on the player (shown above the hero). */
+  /** Dojo PvP prep: Hex stacks a Vexa clone has banked on the player (shown above the hero). */
   cloneHexStacks?: number;
   cloneHexTimer?: number;
   /** Dojo PvP prep v4: marks hero clones can leave on the player (Ren Ignite, Zeko Static, Lumi Threads, Theo Earth Mark, Zeko Overload stun). */
@@ -553,7 +553,7 @@ export interface EnemyStateData {
   cloneShieldTimer?: number;
   /** PvP v3: Theo clone's Seismic Counter brace window (next hit is negated + answered). */
   cloneGuardTimer?: number;
-  /** PvP v3: Asta clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
+  /** PvP v3: Vexa clone's Hex stacks banked on the player (spent by Phantom Eclipse). */
   cloneHexStacks?: number;
   cloneHexTimer?: number;
   /** Behaviour tiers: rolling snapshots of the player this clone perceives (age in seconds). */
@@ -625,7 +625,7 @@ export interface EnemyStateData {
   launchDur?: number;
   /** Pebble's Earth Mark: Theo's next hit on this enemy deals bonus damage, then consumes it. */
   earthMark?: number;
-  /** Asta's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */
+  /** Vexa's Hex: remaining seconds while the enemy is hexed (takes bonus damage; Grimm/Eclipse feed on it). */
   hexTimer?: number;
   /** Hex stacks (1-3): every application adds one, Phantom Eclipse spends them for bonus damage. */
   hexStacks?: number;
@@ -807,7 +807,7 @@ export interface GameState {
   entryStage: number;
   enemies: EnemyStateData[];
   effects: SkillEffect[];
-  /** Asta's mirage decoys (dash/blink/mirror clones that taunt and detonate). */
+  /** Vexa's mirage decoys (dash/blink/mirror clones that taunt and detonate). */
   decoys: DecoyState[];
   nextDecoyId: number;
   /** Jorux's primed ground sigil traps (max 4 active). */

@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f3af4e8",
+    "version": "#4af4995",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Add missing lord death sprite -mobile twins",
+    "title": "Finish Asta rename in docs, scripts, and…",
     "highlights": [
+      "Finish Asta rename in docs, scripts, and manifest leftovers",
       "Add missing lord death sprite -mobile twins",
       "Rename hero Vexa → Asta (id, assets, saves migrated)",
       "Level-up crest: park above hero head, 10% smaller",

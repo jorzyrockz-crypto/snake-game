@@ -113,7 +113,7 @@ describe('hero pose overrides', () => {
   });
 
   it('leaves other heroes alone', () => {
-    for (const char of ['lumi', 'yuki', 'ren', 'zeko', 'asta', 'hana']) {
+    for (const char of ['lumi', 'yuki', 'ren', 'zeko', 'vexa', 'hana']) {
       expect(heroPoseOverride(heroState(char, { guardTimer: 0.4 }))).toBe(false);
     }
   });
@@ -121,7 +121,7 @@ describe('hero pose overrides', () => {
 
 describe('state sheet wiring', () => {
   it('registers a sheet for the drawn heroes and none for the rest', () => {
-    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'asta', 'theo', 'zeko', 'ren', 'yuki']);
+    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren', 'yuki']);
     // The roster is complete: every playable hero has reaction art, so a new
     // hero id without a sheet is the only way this can regress.
     expect(Object.keys(STATE_ATLASES).sort()).toEqual(Object.keys(CHARACTERS).sort());

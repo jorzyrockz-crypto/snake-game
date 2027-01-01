@@ -36,7 +36,7 @@ deep-dive behind this summary.
 ## Pets & bonds
 
 Two bonded pets ship (`PET_CONFIGS` in `pets.ts`); each belongs to a
-signature hero (Pebble → Theo, Grimm → Asta), follows automatically, assists
+signature hero (Pebble → Theo, Grimm → Vexa), follows automatically, assists
 in combat, and has a sync action. Potency scales with Bond Rank (+12% per
 rank — `petPotencyScale`). Managed in the Pet Sanctuary
 (`PetSanctuaryOverlay.tsx`). Kit/passive details: [HEROES.md](./HEROES.md).

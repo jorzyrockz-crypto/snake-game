@@ -77,7 +77,7 @@ const HERO_DEFAULT_STYLE: Record<CharacterId, ArenaAiStyle> = {
   ren: 'rushdown',
   zeko: 'rushdown',
   theo: 'balanced',
-  asta: 'zoner',
+  vexa: 'zoner',
   lumi: 'zoner',
   hana: 'zoner',
   jorux: 'zoner',

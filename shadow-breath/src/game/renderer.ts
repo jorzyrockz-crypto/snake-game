@@ -47,14 +47,14 @@ import {
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
   PEBBLE_VFX_ATLAS,
-  ASTA_BOLT_ATLAS,
+  VEXA_BOLT_ATLAS,
   LUMI_ARROW_VFX_ATLAS,
   HANA_BOLT_VFX_ATLAS,
   JORUX_SKILLS_ATLAS,
   FAERIE_WARD,
   isGrimmVfxKind,
   pebbleVfxFor,
-  astaBoltVfxFor,
+  vexaBoltVfxFor,
   lumiArrowVfxFor,
   CHARACTERS,
   DEMON_ATLASES,
@@ -544,7 +544,7 @@ function drawSkillFallback(ctx: CanvasRenderingContext2D, kind: SkillEffectKind,
     ctx.restore();
     return;
   }
-  // Asta's atlas-less leftovers (the decoy's hex mist, the Howl ring, Grimm's pounce):
+  // Vexa's atlas-less leftovers (the decoy's hex mist, the Howl ring, Grimm's pounce):
   // violet shadow-hex shapes, used only if a supplied sheet fails to load.
   if (kind === 'hexBolt' || kind === 'crescentSweep' || kind === 'shadowBlink' || kind === 'hallOfMirrors'
     || kind === 'phantomEclipse' || kind === 'hexMist' || kind === 'eclipseHowl' || kind === 'grimmPounce') {
@@ -1048,13 +1048,13 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     // Grimm's pet-VFX sheet carries four four-frame sequences in one image, so
     // these kinds resolve to the shared atlas and window their own row.
     const grimmVfx = isGrimmVfxKind(effect.kind) ? GRIMM_VFX_FRAMES[effect.kind] : undefined;
-    const boltVfx = astaBoltVfxFor(effect.kind);
+    const boltVfx = vexaBoltVfxFor(effect.kind);
     const pebbleVfx = pebbleVfxFor(effect.kind);
     // Lumi's Spirit Arrow sheet carries cast/flight/impact/fade windows.
     const lumiArrowVfx = lumiArrowVfxFor(effect.kind);
     const atlas = grimmVfx
       ? GRIMM_VFX_ATLAS
-      : boltVfx ? ASTA_BOLT_ATLAS
+      : boltVfx ? VEXA_BOLT_ATLAS
         : pebbleVfx ? PEBBLE_VFX_ATLAS
           : lumiArrowVfx ? LUMI_ARROW_VFX_ATLAS
             : SKILL_ATLASES[effect.kind as AtlasSkillEffectKind] as EffectAtlasDefinition | undefined;
@@ -2319,8 +2319,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   } else if (state.char === 'zeko') {
     drawZekoFallback(ctx, player.x, y, player.facing, size, frame, row);
   } else {
-    if (state.char === 'asta') {
-      drawAstaFallback(ctx, player.x, y, player.facing, size, state.elapsed, player.moving);
+    if (state.char === 'vexa') {
+      drawVexaFallback(ctx, player.x, y, player.facing, size, state.elapsed, player.moving);
     } else {
       fallbackFighter(ctx, player.x, y, character.color, player.facing, size);
     }
@@ -2366,8 +2366,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 }
 
 
-/** Procedural Asta portrait (used until the supplied sheet lands): violet robe, crescent staff. */
-function drawAstaFallback(
+/** Procedural Vexa portrait (used until the supplied sheet lands): violet robe, crescent staff. */
+function drawVexaFallback(
   ctx: CanvasRenderingContext2D, x: number, y: number, facing: number, size: number,
   _elapsed = 0, moving = false,
 ): void {
@@ -2525,12 +2525,12 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
 }
 
 /**
- * Asta's mirage decoys: mirror clones of her own witch sheet rather than the
+ * Vexa's mirage decoys: mirror clones of her own witch sheet rather than the
  * procedural stand-in, so Shadow Blink's decoy and Hall of Mirrors' panes read
  * as *her*, ghost-lit and mocking, on the ground they taunt from.
  */
 function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: AssetLibrary): void {
-  const atlas = ATLASES.asta;
+  const atlas = ATLASES.vexa;
   const image = assets ? usableImage(assets.get(atlas.asset), atlas.width, atlas.height) : undefined;
   const size = HERO_RENDER_SIZE;
   state.decoys.forEach((decoy) => {
@@ -2552,9 +2552,9 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
     ctx.restore();
 
     if (image) {
-      // Idle row of Asta's sheet, faintly bobbing like a reflection that is not
+      // Idle row of Vexa's sheet, faintly bobbing like a reflection that is not
       // quite there. A violet aura behind the clone plus the glow on the sprite
-      // is what sells it as a mirage instead of a second Asta.
+      // is what sells it as a mirage instead of a second Vexa.
       const frame = Math.floor(state.elapsed * 3 + decoy.id * 0.7) % atlas.columns;
       const bob = Math.sin(state.elapsed * 2.6 + decoy.id) * 2.5;
       ctx.save();
@@ -2589,11 +2589,11 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.restore();
       return;
     }
-    drawAstaFallback(ctx, decoy.x, y, decoy.facing, HERO_RENDER_SIZE, state.elapsed, false);
+    drawVexaFallback(ctx, decoy.x, y, decoy.facing, HERO_RENDER_SIZE, state.elapsed, false);
   });
 }
 
-/** Asta's Hex brand hovering over hexed demons (violet counter-rotating triangles). */
+/** Vexa's Hex brand hovering over hexed demons (violet counter-rotating triangles). */
 function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.save();
   state.enemies.forEach((enemy) => {
@@ -5345,7 +5345,7 @@ function drawArachnidPhaseAura(ctx: CanvasRenderingContext2D, size: number, elap
  * pip rows above the hero's head (mirroring the demon-side status markers) so
  * every setup is readable before it detonates — top to bottom: Theo-clone
  * Earth Mark, Ren-clone Ignite, Lumi-clone Threads, Zeko-clone Static, and
- * Asta-clone Hex (with its HEXED tag). Row slots are fixed so rows never collide.
+ * Vexa-clone Hex (with its HEXED tag). Row slots are fixed so rows never collide.
  */
 function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState, dy: number, stacks: number, max: number, lit: string, dim: string, pulseFast = false): void {
   const player = state.player;
@@ -8349,7 +8349,7 @@ const PORTRAIT_BUST_CROPS: Record<CharacterId, { x: number; y: number; size: num
   zeko: { x: 155, y: 25, size: 225 },
   lumi: { x: 150, y: 98, size: 220 },
   theo: { x: 132, y: 18, size: 225 },
-  asta: { x: 162, y: 58, size: 205 },
+  vexa: { x: 162, y: 58, size: 205 },
   hana: { x: 145, y: 12, size: 220 },
   jorux: { x: 150, y: 0, size: 215 },
 };
@@ -8393,7 +8393,7 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
     skill3: 'earthAegis',
     ult: 'golemAwakening',
   },
-  asta: {
+  vexa: {
     skill1: 'shadowBlink',
     skill2: 'crescentSweep',
     skill3: 'hallOfMirrors',
@@ -8437,8 +8437,8 @@ function drawPreviewSkillVfx(
   }
 
   // Ranged signature basics use their real shipped projectile VFX sheets
-  if (action.slot === 'basic' && (characterId === 'lumi' || characterId === 'asta' || characterId === 'hana')) {
-    const atlas = characterId === 'lumi' ? LUMI_ARROW_VFX_ATLAS : characterId === 'hana' ? HANA_BOLT_VFX_ATLAS : ASTA_BOLT_ATLAS;
+  if (action.slot === 'basic' && (characterId === 'lumi' || characterId === 'vexa' || characterId === 'hana')) {
+    const atlas = characterId === 'lumi' ? LUMI_ARROW_VFX_ATLAS : characterId === 'hana' ? HANA_BOLT_VFX_ATLAS : VEXA_BOLT_ATLAS;
     const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
     if (image) {
       const idx = 4 + (Math.floor(progress * 8) % 4);
@@ -8698,7 +8698,7 @@ export function drawCharacterPreview(
   /** 'spotlight' is the menu's selection sway (default). 'battle' loops a
    *  fight-ready idle with a combat flourish every 1.9s. */
   pose: PreviewPose = 'spotlight',
-  /** Optional equipped pet override; `undefined` uses the hero's default (Theo->Pebble, Asta->Grimm), `null` hides it. */
+  /** Optional equipped pet override; `undefined` uses the hero's default (Theo->Pebble, Vexa->Grimm), `null` hides it. */
   equippedPetId?: PetId | null,
 ): void {
   activeViewWidth = GAME_WIDTH;
@@ -8710,7 +8710,7 @@ export function drawCharacterPreview(
   ctx.clearRect(0, 0, width, height);
   const pulse = mode === 'bust' ? 0.16 + Math.sin(timestamp / 620) * 0.05 : 0.18;
   const gradient = ctx.createRadialGradient(width / 2, height * (mode === 'bust' ? 0.42 : 0.35), 4, width / 2, height * 0.5, width * 0.68);
-  gradient.addColorStop(0, characterId === 'yuki' ? `rgba(141,231,255,${pulse + 0.04})` : characterId === 'zeko' ? `rgba(103,232,249,${pulse + 0.04})` : characterId === 'lumi' ? `rgba(139,233,226,${pulse + 0.04})` : characterId === 'asta' ? `rgba(192,132,252,${pulse + 0.06})` : characterId === 'hana' ? `rgba(244,114,182,${pulse + 0.06})` : characterId === 'theo' ? `rgba(52,211,153,${pulse + 0.04})` : `rgba(255,173,102,${pulse + 0.04})`);
+  gradient.addColorStop(0, characterId === 'yuki' ? `rgba(141,231,255,${pulse + 0.04})` : characterId === 'zeko' ? `rgba(103,232,249,${pulse + 0.04})` : characterId === 'lumi' ? `rgba(139,233,226,${pulse + 0.04})` : characterId === 'vexa' ? `rgba(192,132,252,${pulse + 0.06})` : characterId === 'hana' ? `rgba(244,114,182,${pulse + 0.06})` : characterId === 'theo' ? `rgba(52,211,153,${pulse + 0.04})` : `rgba(255,173,102,${pulse + 0.04})`);
   gradient.addColorStop(1, 'rgba(5,10,20,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
@@ -8747,8 +8747,8 @@ export function drawCharacterPreview(
       );
     } else if (characterId === 'zeko') {
       drawZekoFallback(ctx, width / 2, height * 1.15, 1, width * 1.2, 0, atlas.rowMap.idle);
-    } else if (characterId === 'asta') {
-      drawAstaFallback(ctx, width / 2, height * 1.15, 1, width * 1.2);
+    } else if (characterId === 'vexa') {
+      drawVexaFallback(ctx, width / 2, height * 1.15, 1, width * 1.2);
     } else {
       fallbackFighter(ctx, width / 2, height * 1.15, character.color, 1, width * 1.2);
     }
@@ -8758,7 +8758,7 @@ export function drawCharacterPreview(
   const scale = Math.min(width, height) / 256;
   ctx.fillStyle = 'rgba(255,255,255,.09)';
   ctx.beginPath();
-  ctx.ellipse(width / 2, height - 18 * scale, (characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'asta' ? 58 : 48) * scale, Math.max(3, 7 * scale), 0, 0, Math.PI * 2);
+  ctx.ellipse(width / 2, height - 18 * scale, (characterId === 'yuki' ? 76 : characterId === 'zeko' ? 62 : characterId === 'vexa' ? 58 : 48) * scale, Math.max(3, 7 * scale), 0, 0, Math.PI * 2);
   ctx.fill();
 
   const activeAction = previewAction && previewAction.elapsed < previewAction.duration ? previewAction : undefined;
@@ -8856,17 +8856,17 @@ export function drawCharacterPreview(
     );
   } else if (characterId === 'zeko') {
     drawZekoFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale, frame, row);
-  } else if (characterId === 'asta') {
-    drawAstaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale);
+  } else if (characterId === 'vexa') {
+    drawVexaFallback(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, 1, 180 * scale);
   } else {
     fallbackFighter(ctx, width / 2 + lungeX, height - 12 * scale + runBob + celebrateHop, character.color, 1, 180 * scale);
   }
 
-  // Show companion pet (equipped override, or default Pebble for Theo / Grimm for Asta)
+  // Show companion pet (equipped override, or default Pebble for Theo / Grimm for Vexa)
   // hovering at the exact canonical position and scale beside the hero.
   const previewPetId: PetId | null = equippedPetId !== undefined
     ? equippedPetId
-    : (characterId === 'theo' ? 'pebble' : characterId === 'asta' ? 'grimm' : null);
+    : (characterId === 'theo' ? 'pebble' : characterId === 'vexa' ? 'grimm' : null);
   if (previewPetId) {
     const petId: PetId = previewPetId;
     const petCfg = PET_CONFIGS[petId];

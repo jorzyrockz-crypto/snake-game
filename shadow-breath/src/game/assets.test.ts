@@ -498,7 +498,7 @@ describe('home checklist in boot load', () => {
     // Skill-loadout icons (DOM <img> files) are declared + registered.
     expect(keys).toContain('skillIcon_yuki_ult');
     expect(keys).toContain('skillIcon_hana_basic');
-    expect(keys).toContain('skillIcon_asta_skill2');
+    expect(keys).toContain('skillIcon_vexa_skill2');
     // Title splash and a hunter menu backdrop (existing manifest key).
     expect(keys).toContain('titleSplash');
     expect(keys).toContain('infernoBackground');

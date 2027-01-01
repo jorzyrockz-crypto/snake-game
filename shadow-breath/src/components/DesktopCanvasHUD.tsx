@@ -61,7 +61,7 @@ function ultimateFor(char: CharacterId) {
   if (char === 'ren') return SOLAR_INFERNO;
   if (char === 'lumi') return CELESTIAL_SOUL_WEAVER;
   if (char === 'theo') return GOLEM_AWAKENING;
-  if (char === 'asta') return PHANTOM_ECLIPSE;
+  if (char === 'vexa') return PHANTOM_ECLIPSE;
   if (char === 'hana') return THOUSAND_PETAL_ECLIPSE;
   if (char === 'jorux') return SCARLET_STARFALL;
   return TEMPEST_FANG_OVERDRIVE;
@@ -82,7 +82,7 @@ function ultimateEffectFor(char: CharacterId): string {
   if (char === 'ren') return 'solarInferno';
   if (char === 'lumi') return 'celestialSoulWeaver';
   if (char === 'theo') return 'golemAwakening';
-  if (char === 'asta') return 'phantomEclipse';
+  if (char === 'vexa') return 'phantomEclipse';
   if (char === 'hana') return 'thousandPetalEclipse';
   if (char === 'jorux') return 'scarletStarfall';
   return 'tempestFangOverdrive';
@@ -111,11 +111,11 @@ const AVAILABLE_SKILL_ICONS = new Set<string>([
   'lumi-skill2',
   'lumi-skill3',
   'lumi-ult',
-  'asta-basic',
-  'asta-skill1',
-  'asta-skill2',
-  'asta-skill3',
-  'asta-ult',
+  'vexa-basic',
+  'vexa-skill1',
+  'vexa-skill2',
+  'vexa-skill3',
+  'vexa-ult',
   'yuki-basic',
   'yuki-skill1',
   'yuki-skill2',
@@ -159,7 +159,7 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'zeko') return 'Static detonates with Tempest Fang Overdrive';
   if (char === 'lumi') return 'Spirit Threads slow · Lattice and Weaver detonate them';
   if (char === 'theo') return 'Pebble marks demons · your next hit bites +12%';
-  if (char === 'asta') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
+  if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
   if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
   if (char === 'jorux') return 'Dragon Ki stacks (max 5) — at full stacks, Azure Overdrive grants a barrier and empowers his next skill';
   return undefined;

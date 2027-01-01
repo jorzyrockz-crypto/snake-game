@@ -607,7 +607,7 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
     victory: ['Hah! Good job, Pebble — you earned a shiny rock.', 'Still standing. Just like always.'],
     defeat: ["Run… Pebble… I'm… sorry…", 'Ugh… the mountain… falls…'],
   },
-  asta: {
+  vexa: {
     victory: ['All bark, no shadow. Well done, Grimm.', 'Heh… did you really think the light would save you?'],
     defeat: ['No… the dark… is taking me…', 'Grimm… back to the void…'],
   },

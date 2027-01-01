@@ -15,7 +15,7 @@ import type { CharacterId, Difficulty } from '../src/game/types';
 import type { InputState } from '../src/game/types';
 import { createGameState, updateGame, startAttack, startSkill, startUltimate } from '../src/game/simulation';
 
-const HEROES: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta', 'hana'];
+const HEROES: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana'];
 
 /** Deterministic Math.random so every run is reproducible per seed. */
 function seedRandom(seed: number): void {
