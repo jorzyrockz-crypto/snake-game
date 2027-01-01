@@ -94,7 +94,7 @@ in `src/audio.ts`.
 
 `asta` additionally ships basic-combo kiai (`atk-1/2/3.mp3`), dash lines
 (`dash-1/2.mp3`), and Clover Mote passive lines (`clover-spawn-1.mp3`,
-`clover-pickup-1.mp3`), all registered in `HERO_VOICE_FILES.asta`. `gwyn` ships the common lines plus basics (`atk-1/2/3.mp3`), dash (`dash-1/2.mp3`), and Soul Extraction lines (`awaken-1/2.mp3`, `soldier-expire-1.mp3`, PvP `shadow-claim-1.mp3`).
+`clover-pickup-1.mp3`), all registered in `HERO_VOICE_FILES.asta`. `gwyn` ships the common lines plus basics (`atk-1/2/3.mp3`), dash (`dash-1/2.mp3`), and Soul Extraction lines (`awaken-1/2.mp3`, `soldier-expire-1.mp3`, PvP `shadow-claim-1.mp3`). Gwyn's SFX are synthesized recipes in `audio.ts` (`GWYN_SFX` + `BASIC_COMBO_SFX.gwyn`): reap basics, S1/S2/S3, Command: Arise, crescent projectile launch, remnant drop, extraction, clone slash 1/2, clone shatter/dissolve.
 
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.

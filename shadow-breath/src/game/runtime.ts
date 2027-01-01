@@ -129,7 +129,10 @@ export class GameRuntime {
   private prevCloverMotePhases = new Map<number, string>();
   private prevShadowSoldierIds = new Set<number>();
   private prevShadowSoldierPhases = new Map<number, string>();
+  private prevShadowSoldierPhaseTimes = new Map<number, number>();
+  private prevShadowSoldierHits = new Map<number, { h1: boolean; h2: boolean }>();
   private prevGwynSoldierCount = 0;
+  private seenPhantomReapWaves = new WeakSet<object>();
   private previousDuelResult: 'win' | 'lose' | undefined = undefined;
   private previousLevel = 1;
   private previousJump = 0;
@@ -215,7 +218,10 @@ export class GameRuntime {
     this.prevCloverMotePhases.clear();
     this.prevShadowSoldierIds.clear();
     this.prevShadowSoldierPhases.clear();
+    this.prevShadowSoldierPhaseTimes.clear();
+    this.prevShadowSoldierHits.clear();
     this.prevGwynSoldierCount = 0;
+    this.seenPhantomReapWaves = new WeakSet<object>();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -476,7 +482,10 @@ export class GameRuntime {
     this.prevCloverMotePhases.clear();
     this.prevShadowSoldierIds.clear();
     this.prevShadowSoldierPhases.clear();
+    this.prevShadowSoldierPhaseTimes.clear();
+    this.prevShadowSoldierHits.clear();
     this.prevGwynSoldierCount = 0;
+    this.seenPhantomReapWaves = new WeakSet<object>();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -1325,22 +1334,42 @@ export class GameRuntime {
       this.prevCloverMoteIds = curIds;
       this.prevCloverMotePhases = new Map(motes.map((m) => [m.id, m.phase] as const));
     }
-    // Gwyn's Soul Extraction barks: diff shadow soldier ids/phases across
-    // the frame — a new id is an Awaken spawn, a phase flip to 'death' is
-    // an expiry, and reaching 3 soldiers in the arena is the claim taunt.
+    // Gwyn's Soul Extraction barks + soldier SFX: diff shadow soldier ids,
+    // phases, phase times, and hit flags across the frame. A new id is a
+    // remnant drop (Awaken bark); the spawn-phase crossing into materialize
+    // is the extraction flare; hit-flag flips are clone slashes; a phase
+    // flip to 'death' shatters (hp spent) or dissolves (natural expiry);
+    // reaching 3 soldiers in the arena is the claim taunt. A fresh Phantom
+    // Reap crescent wave is the spectral projectile launch.
     if (this.state.char === 'gwyn' && !this.state.over) {
       const soldiers = this.state.shadowSoldiers ?? [];
       const curSoldierIds = new Set(soldiers.map((s) => s.id));
       let soldierSpawned = false;
       for (const id of curSoldierIds) if (!this.prevShadowSoldierIds.has(id)) soldierSpawned = true;
       if (soldierSpawned) {
-        this.audio.playGwynAwaken();
+        this.audio.playGwynRemnantDrop();
         this.audio.playVoice('awaken', 0, 'gwyn');
       }
       for (const s of soldiers) {
         if (s.phase === 'death' && this.prevShadowSoldierPhases.has(s.id) && this.prevShadowSoldierPhases.get(s.id) !== 'death') {
-          this.audio.playGwynSoldierExpire();
+          if (s.hp <= 0) this.audio.playGwynCloneShatter();
+          else this.audio.playGwynCloneDissolve();
           this.audio.playVoice('soldierExpire', 0, 'gwyn');
+        }
+        if (s.phase === 'spawn') {
+          const prevT = this.prevShadowSoldierPhaseTimes.get(s.id);
+          if (prevT !== undefined && prevT < 0.21 && s.phaseTime >= 0.21) this.audio.playGwynCloneExtract();
+        }
+        const prevHits = this.prevShadowSoldierHits.get(s.id);
+        if (prevHits) {
+          if (s.hit1Done && !prevHits.h1) this.audio.playGwynCloneSlash1();
+          if (s.hit2Done && !prevHits.h2) this.audio.playGwynCloneSlash2();
+        }
+      }
+      for (const effect of this.state.effects) {
+        if (effect.kind === 'phantomReapWave' && !effect.hostile && !this.seenPhantomReapWaves.has(effect)) {
+          this.seenPhantomReapWaves.add(effect);
+          this.audio.playGwynProjLaunch();
         }
       }
       const soldierCount = this.state.player.gwynSoldiers ?? 0;
@@ -1351,6 +1380,8 @@ export class GameRuntime {
       this.prevGwynSoldierCount = soldierCount;
       this.prevShadowSoldierIds = curSoldierIds;
       this.prevShadowSoldierPhases = new Map(soldiers.map((s) => [s.id, s.phase] as const));
+      this.prevShadowSoldierPhaseTimes = new Map(soldiers.map((s) => [s.id, s.phaseTime] as const));
+      this.prevShadowSoldierHits = new Map(soldiers.map((s) => [s.id, { h1: s.hit1Done, h2: s.hit2Done }] as const));
     }
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
