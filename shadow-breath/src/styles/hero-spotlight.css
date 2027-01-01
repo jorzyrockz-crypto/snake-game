@@ -3150,3 +3150,33 @@
   .spotlight-currency-item { position: relative; }
   .spotlight-sys-btn { min-width: 36px; }
 }
+
+/* ── Minimized map topbar (<=680px landscape) ─────────────────────────────
+   The map's left cluster (Hunter + difficulty) plus the shared meta cluster
+   wrapped to a second row at 568px — ~105px of a 320px-high screen covered
+   the canvas and pushed the chapter drawer down to top:120px. Map view
+   only: keep one compact row by tightening paddings/gaps (targets stay
+   >=36px; currency values were already icon-only in this tier). */
+@media (max-width: 680px) and (max-height: 520px) and (orientation: landscape) {
+  .spotlight-screen.is-map-view .spotlight-top {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 10px 4px;
+  }
+  .spotlight-screen.is-map-view .spotlight-top-left,
+  .spotlight-screen.is-map-view .spotlight-top-meta {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .spotlight-screen.is-map-view .spotlight-top-meta { gap: 5px; }
+  .spotlight-screen.is-map-view .wmap-topbar-left { gap: 6px; min-width: 0; }
+  .spotlight-screen.is-map-view .wmap-btn { padding: 5px 9px; font-size: 11.5px; }
+  .spotlight-screen.is-map-view .wmap-diff-pills { gap: 2px; padding: 2px; }
+  .spotlight-screen.is-map-view .wmap-diff-btn { padding: 4px 8px; font-size: 11px; letter-spacing: 0.2px; white-space: nowrap; }
+  .spotlight-screen.is-map-view .wmap-progress-pill { padding: 4px 8px; font-size: 11px; }
+  .spotlight-screen.is-map-view .spotlight-currency-rail { padding: 0 2px; }
+  .spotlight-screen.is-map-view .spotlight-currency-item { padding: 4px 4px; min-width: 32px; }
+  .spotlight-screen.is-map-view .spotlight-nav-pill { padding: 6px 7px; min-width: 34px; }
+  .spotlight-screen.is-map-view .spotlight-action-group,
+  .spotlight-screen.is-map-view .spotlight-system-group { gap: 4px; }
+}

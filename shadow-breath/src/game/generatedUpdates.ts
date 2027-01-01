@@ -10,7 +10,10 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Mobile audit: Spirit Points sheet — pinned…",
     "highlights": [
       "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
+      "Give Jorux his own dossier backdrop instead of Vexa's",
+      "Redraw Gwyn's S1, S3 and Ult skill icons to match the painterly basic + S2 set",
       "Gwyn SFX v2: full spec pass — basics, projectile, remnant/extract, clone slash/shatter/dissolve",
+      "Fix Asta & Gwyn skill previews in the hero menu",
       "Gwyn SFX: synth recipes for skills, ult, and Soul Extraction cues",
       "Gwyn: full voice set (29 lines) + Soul Extraction voice hooks",
       "Asta SFX: synth recipes for skills, ult, and Clover Mote cues",
@@ -21,10 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
-      "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
-      "Raise mobile overlay touch targets to 36-44px floors",
-      "Fix mobile landscape hub: topbar crush and small touch targets",
-      "Fix home/hub layout at preview and short-landscape sizes"
+      "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives"
     ]
   },
   {
