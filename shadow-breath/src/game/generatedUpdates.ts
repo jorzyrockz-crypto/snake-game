@@ -4,27 +4,27 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a91b0ac",
+    "version": "#2c9a42e",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Passive mark VFX atlases, tone-down pass,…",
+    "title": "Asta: full finalized voice set (28 lines) +…",
     "highlights": [
-      "Passive mark VFX atlases, tone-down pass, and menu fixes",
+      "Asta: full finalized voice set (28 lines) + dash/clover/basic hooks",
+      "Give Asta the established voice set (shared common-line takes)",
+      "Mobile drawer mission card: real Claim button size + legible rewards",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
+      "Raise mobile overlay touch targets to 36-44px floors",
+      "Fix mobile landscape hub: topbar crush and small touch targets",
+      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
-      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
-      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers",
-      "Add missing lord death sprite -mobile twins",
-      "Rename hero Vexa → Asta (id, assets, saves migrated)"
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks"
     ]
   },
   {

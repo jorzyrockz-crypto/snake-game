@@ -125,6 +125,7 @@ export class GameRuntime {
   private rectTick = 0;
   private previousHp: number;
   private previousKnockT = 0;
+  private prevCloverMoteIds = new Set<number>();
   private previousDuelResult: 'win' | 'lose' | undefined = undefined;
   private previousLevel = 1;
   private previousJump = 0;
@@ -206,6 +207,7 @@ export class GameRuntime {
     this.lastFrostFreezeSeq = this.state.frostFreezeSeq ?? 0;
     this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.prevCloverMoteIds.clear();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -462,6 +464,7 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.prevCloverMoteIds.clear();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -481,7 +484,10 @@ export class GameRuntime {
       return;
     }
     if (action === 'dash') {
-      if (startDash(this.state, this.input)) this.audio.dash(this.state.player.facing >= 0 ? 0.35 : -0.35);
+      if (startDash(this.state, this.input)) {
+        this.audio.dash(this.state.player.facing >= 0 ? 0.35 : -0.35);
+        if (this.state.char === 'asta') this.audio.playVoice('dash', 0, 'asta');
+      }
       return;
     }
     if (action === 'slash') {
@@ -1284,6 +1290,19 @@ export class GameRuntime {
       } else if (tookDamage) {
         this.audio.playVoice('hurt', 0, tickVoiceHero);
       }
+    }
+    // Asta's Four-Leaf Grace barks: diff clover mote ids across the frame —
+    // a new id is a spawn; a vanished id while HP rose is a pickup heal.
+    if (this.state.char === 'asta' && !this.state.over) {
+      const motes = this.state.cloverMotes ?? [];
+      const curIds = new Set(motes.map((m) => m.id));
+      let moteSpawned = false;
+      let moteRemoved = false;
+      for (const id of curIds) if (!this.prevCloverMoteIds.has(id)) moteSpawned = true;
+      for (const id of this.prevCloverMoteIds) if (!curIds.has(id)) moteRemoved = true;
+      if (moteSpawned) this.audio.playVoice('cloverSpawn', 0, 'asta');
+      else if (moteRemoved && this.state.player.hp > this.previousHp) this.audio.playVoice('cloverPickup', 0, 'asta');
+      this.prevCloverMoteIds = curIds;
     }
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
