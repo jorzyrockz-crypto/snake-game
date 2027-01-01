@@ -1,7 +1,7 @@
 {
-  "version": "fd21e66abc30",
-  "totalFiles": 691,
-  "totalBytes": 245870316,
+  "version": "90618b8d02ba",
+  "totalFiles": 693,
+  "totalBytes": 245927606,
   "assets": {
     "./resources/asta-crescent-hex-bolt-atlas-mobile.webp": "c4605316733e",
     "./resources/asta-crescent-hex-bolt-atlas.webp": "d209f9667969",
@@ -183,6 +183,7 @@
     "./resources/lord-1-throne-six-seals-backdrop.webp": "16c7f65e1f88",
     "./resources/lord1-base-atlas-mobile.webp": "07e86108031a",
     "./resources/lord1-base-atlas.webp": "938f7ba43df5",
+    "./resources/lord1-death-mobile.webp": "a7c4c9efa326",
     "./resources/lord1-death.webp": "ee01911d94c9",
     "./resources/lord1-phase3-atlas-mobile.webp": "14dc4df5cff7",
     "./resources/lord1-phase3-atlas.webp": "2808d4d592a5",
@@ -305,6 +306,7 @@
     "./resources/music/survival.m4a": "09e4616e1419",
     "./resources/music/survival.mp3": "30aeadac94ab",
     "./resources/music/victory.mp3": "3a2fb696117a",
+    "./resources/overlord-death-mobile.webp": "29981ecd29f9",
     "./resources/overlord-death.webp": "33105c6a211f",
     "./resources/pebble-skill-vfx-atlas-mobile.webp": "9c671648c598",
     "./resources/pebble-skill-vfx-atlas.webp": "2788b450ce78",
