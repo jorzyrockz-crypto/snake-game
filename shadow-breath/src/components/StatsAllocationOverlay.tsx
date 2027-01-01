@@ -46,7 +46,7 @@ export function StatsAllocationOverlay({
   const dirty = STAT_UPGRADE_IDS.some((id) => draft[id] !== initial[id]);
 
   useEffect(() => {
-    doneRef.current?.focus();
+    if (window.matchMedia('(pointer: fine)').matches) doneRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -109,7 +109,7 @@ export function StatsAllocationOverlay({
       }}
     >
       <div
-        className="title-modal title-modal-editorial"
+        className="title-modal title-modal-editorial stats-alloc-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="stats-alloc-title"
@@ -133,18 +133,7 @@ export function StatsAllocationOverlay({
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-            padding: '10px 0 14px',
-            borderBottom: '1px solid rgba(255,255,255,0.1)',
-            fontSize: 13,
-            color: '#cbd5e1',
-          }}
-        >
+        <div className="stats-alloc-unspent">
           <span>
             Unspent:{' '}
             <strong style={{ color: remaining > 0 ? '#fde68a' : '#94a3b8', fontSize: 16 }}>
@@ -166,17 +155,7 @@ export function StatsAllocationOverlay({
             const pastSoft = rank >= STAT_SOFT_CAP_RANK && rank < STAT_MAX_RANK;
             const maxed = rank >= STAT_MAX_RANK;
             return (
-              <div
-                key={id}
-                className="audio-row"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(130px, 1.3fr) minmax(140px, 1.4fr) auto',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '12px 0',
-                }}
-              >
+              <div key={id} className="audio-row stats-alloc-row">
                 <div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                     <strong style={{ color: '#f8fafc', fontSize: 15 }}>{spec.label}</strong>
@@ -272,17 +251,7 @@ export function StatsAllocationOverlay({
           })}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginTop: 18,
-            paddingTop: 14,
-            borderTop: '1px solid rgba(255,255,255,0.1)',
-          }}
-        >
+        <div className="stats-alloc-footer">
           <button
             type="button"
             className="audio-toggle"
