@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5f27c22",
+    "version": "#9fe6290",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Mobile audit round 3: mini-phone topbar,…",
+    "title": "Mobile chapter drawer: near-full-height…",
     "highlights": [
+      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
       "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers",
-      "Add missing lord death sprite -mobile twins"
+      "Finish Asta rename in docs, scripts, and manifest leftovers"
     ]
   },
   {
