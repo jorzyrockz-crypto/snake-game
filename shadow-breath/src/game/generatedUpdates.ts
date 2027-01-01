@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f42f5e2",
+    "version": "#40045f0",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Add painted WebP icons for every Arena…",
+    "title": "Repaint Lantern Bearer and Shrine Tycoon…",
     "highlights": [
+      "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",

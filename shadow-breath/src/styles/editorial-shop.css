@@ -186,6 +186,39 @@
   border-radius: 10px;
 }
 
+/* Icon-left cards (Arena Exchange + Staples): the painted icon anchors a
+   left column while the meta line, name, and description stack on the
+   right; the buy button spans the card bottom. Scoped to cards whose
+   icon is a direct child — Gear Stall cards (icon inside .shop-card-top)
+   keep their existing header layout. Browsers without :has() simply keep
+   the stacked layout. */
+.shop-card:has(> .shop-item-icon) {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    "icon meta"
+    "icon title"
+    "icon desc"
+    "btn btn";
+  column-gap: 14px;
+  row-gap: 6px;
+  align-items: start;
+}
+.shop-card:has(> .shop-item-icon) > .shop-item-icon {
+  grid-area: icon;
+  width: 76px;
+  height: 76px;
+}
+.shop-card:has(> .shop-item-icon) > .shop-rarity { grid-area: meta; }
+.shop-card:has(> .shop-item-icon) > .shop-card-title { grid-area: title; }
+.shop-card:has(> .shop-item-icon) > .shop-card-desc { grid-area: desc; }
+.shop-card:has(> .shop-item-icon) > .shop-buy-btn {
+  grid-area: btn;
+  align-self: end;
+  margin-top: 6px;
+}
+
 .shop-rarity {
   font-size: 12px;
   text-transform: capitalize;
