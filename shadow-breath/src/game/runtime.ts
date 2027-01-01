@@ -125,6 +125,14 @@ export class GameRuntime {
   private rectTick = 0;
   private previousHp: number;
   private previousKnockT = 0;
+  private prevCloverMoteIds = new Set<number>();
+  private prevCloverMotePhases = new Map<number, string>();
+  private prevShadowSoldierIds = new Set<number>();
+  private prevShadowSoldierPhases = new Map<number, string>();
+  private prevShadowSoldierPhaseTimes = new Map<number, number>();
+  private prevShadowSoldierHits = new Map<number, { h1: boolean; h2: boolean }>();
+  private prevGwynSoldierCount = 0;
+  private seenPhantomReapWaves = new WeakSet<object>();
   private previousDuelResult: 'win' | 'lose' | undefined = undefined;
   private previousLevel = 1;
   private previousJump = 0;
@@ -206,6 +214,14 @@ export class GameRuntime {
     this.lastFrostFreezeSeq = this.state.frostFreezeSeq ?? 0;
     this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
+    this.prevCloverMoteIds.clear();
+    this.prevCloverMotePhases.clear();
+    this.prevShadowSoldierIds.clear();
+    this.prevShadowSoldierPhases.clear();
+    this.prevShadowSoldierPhaseTimes.clear();
+    this.prevShadowSoldierHits.clear();
+    this.prevGwynSoldierCount = 0;
+    this.seenPhantomReapWaves = new WeakSet<object>();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -462,6 +478,14 @@ export class GameRuntime {
     this.overDrawnKey = '';
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
+    this.prevCloverMoteIds.clear();
+    this.prevCloverMotePhases.clear();
+    this.prevShadowSoldierIds.clear();
+    this.prevShadowSoldierPhases.clear();
+    this.prevShadowSoldierPhaseTimes.clear();
+    this.prevShadowSoldierHits.clear();
+    this.prevGwynSoldierCount = 0;
+    this.seenPhantomReapWaves = new WeakSet<object>();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -481,7 +505,10 @@ export class GameRuntime {
       return;
     }
     if (action === 'dash') {
-      if (startDash(this.state, this.input)) this.audio.dash(this.state.player.facing >= 0 ? 0.35 : -0.35);
+      if (startDash(this.state, this.input)) {
+        this.audio.dash(this.state.player.facing >= 0 ? 0.35 : -0.35);
+        if (this.state.char === 'asta' || this.state.char === 'gwyn') this.audio.playVoice('dash', 0, this.state.char);
+      }
       return;
     }
     if (action === 'slash') {
@@ -516,7 +543,7 @@ export class GameRuntime {
       if (startSkill(this.state, skill)) {
         this.previousAttackRef = this.state.player.attack;
         this.audio.playSkill(skill);
-        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' ? this.state.char : null;
+        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' || this.state.char === 'gwyn' ? this.state.char : null;
         const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
         if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
       }
@@ -1192,7 +1219,7 @@ export class GameRuntime {
         } else {
           const skill = atkNow.kind as SkillId;
           this.audio.playSkill(skill);
-          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' ? this.state.char : null;
+          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' || this.state.char === 'gwyn' ? this.state.char : null;
           const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
           if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
         }
@@ -1269,7 +1296,7 @@ export class GameRuntime {
     // killing blow — the death line below owns that moment. Crossing into
     // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
     // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
-    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' ? this.state.char : null;
+    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' || this.state.char === 'asta' || this.state.char === 'gwyn' ? this.state.char : null;
     if (!this.state.over && tickVoiceHero) {
       const maxHp = this.state.player.maxHp;
       const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;
@@ -1284,6 +1311,77 @@ export class GameRuntime {
       } else if (tookDamage) {
         this.audio.playVoice('hurt', 0, tickVoiceHero);
       }
+    }
+    // Asta's Four-Leaf Grace barks: diff clover mote ids across the frame —
+    // a new id is a spawn; a vanished id while HP rose is a pickup heal.
+    if (this.state.char === 'asta' && !this.state.over) {
+      const motes = this.state.cloverMotes ?? [];
+      const curIds = new Set(motes.map((m) => m.id));
+      let moteSpawned = false;
+      let moteRemoved = false;
+      for (const id of curIds) if (!this.prevCloverMoteIds.has(id)) moteSpawned = true;
+      for (const id of this.prevCloverMoteIds) if (!curIds.has(id)) moteRemoved = true;
+      if (moteSpawned) {
+        this.audio.playCloverSpawn();
+        this.audio.playVoice('cloverSpawn', 0, 'asta');
+      } else if (moteRemoved && this.state.player.hp > this.previousHp) {
+        this.audio.playCloverPickup();
+        this.audio.playVoice('cloverPickup', 0, 'asta');
+      }
+      for (const m of motes) {
+        if (m.phase === 'magnet' && this.prevCloverMotePhases.get(m.id) !== 'magnet') this.audio.playCloverMagnet();
+      }
+      this.prevCloverMoteIds = curIds;
+      this.prevCloverMotePhases = new Map(motes.map((m) => [m.id, m.phase] as const));
+    }
+    // Gwyn's Soul Extraction barks + soldier SFX: diff shadow soldier ids,
+    // phases, phase times, and hit flags across the frame. A new id is a
+    // remnant drop (Awaken bark); the spawn-phase crossing into materialize
+    // is the extraction flare; hit-flag flips are clone slashes; a phase
+    // flip to 'death' shatters (hp spent) or dissolves (natural expiry);
+    // reaching 3 soldiers in the arena is the claim taunt. A fresh Phantom
+    // Reap crescent wave is the spectral projectile launch.
+    if (this.state.char === 'gwyn' && !this.state.over) {
+      const soldiers = this.state.shadowSoldiers ?? [];
+      const curSoldierIds = new Set(soldiers.map((s) => s.id));
+      let soldierSpawned = false;
+      for (const id of curSoldierIds) if (!this.prevShadowSoldierIds.has(id)) soldierSpawned = true;
+      if (soldierSpawned) {
+        this.audio.playGwynRemnantDrop();
+        this.audio.playVoice('awaken', 0, 'gwyn');
+      }
+      for (const s of soldiers) {
+        if (s.phase === 'death' && this.prevShadowSoldierPhases.has(s.id) && this.prevShadowSoldierPhases.get(s.id) !== 'death') {
+          if (s.hp <= 0) this.audio.playGwynCloneShatter();
+          else this.audio.playGwynCloneDissolve();
+          this.audio.playVoice('soldierExpire', 0, 'gwyn');
+        }
+        if (s.phase === 'spawn') {
+          const prevT = this.prevShadowSoldierPhaseTimes.get(s.id);
+          if (prevT !== undefined && prevT < 0.21 && s.phaseTime >= 0.21) this.audio.playGwynCloneExtract();
+        }
+        const prevHits = this.prevShadowSoldierHits.get(s.id);
+        if (prevHits) {
+          if (s.hit1Done && !prevHits.h1) this.audio.playGwynCloneSlash1();
+          if (s.hit2Done && !prevHits.h2) this.audio.playGwynCloneSlash2();
+        }
+      }
+      for (const effect of this.state.effects) {
+        if (effect.kind === 'phantomReapWave' && !effect.hostile && !this.seenPhantomReapWaves.has(effect)) {
+          this.seenPhantomReapWaves.add(effect);
+          this.audio.playGwynProjLaunch();
+        }
+      }
+      const soldierCount = this.state.player.gwynSoldiers ?? 0;
+      if (this.state.mode === 'arena' && soldierCount >= 3 && this.prevGwynSoldierCount < 3) {
+        this.audio.playGwynShadowClaim();
+        this.audio.playVoice('shadowClaim', 0, 'gwyn');
+      }
+      this.prevGwynSoldierCount = soldierCount;
+      this.prevShadowSoldierIds = curSoldierIds;
+      this.prevShadowSoldierPhases = new Map(soldiers.map((s) => [s.id, s.phase] as const));
+      this.prevShadowSoldierPhaseTimes = new Map(soldiers.map((s) => [s.id, s.phaseTime] as const));
+      this.prevShadowSoldierHits = new Map(soldiers.map((s) => [s.id, { h1: s.hit1Done, h2: s.hit2Done }] as const));
     }
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;

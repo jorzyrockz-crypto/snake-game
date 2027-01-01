@@ -82,6 +82,8 @@ Skill + ultimate lines per hero (skill order: Skill 1 / Skill 2 / Skill 3 / Ulti
 | `vexa` | `shadow-blink-1/2.mp3` | `crescent-sweep-1/2.mp3` | `hall-of-mirrors-1/2.mp3` | `phantom-eclipse-1.mp3` |
 | `hana` | `blossom-snare-1/2.mp3` | `starfall-ribbon-1/2.mp3` | `dreamstep-bloom-1/2.mp3` | `thousand-petal-eclipse-1.mp3` |
 | `jorux` | `dragon-core-blast-1.mp3` | `coiling-dragon-rush-1.mp3` | `tri-dragon-roar-1.mp3` | `inferno-dragon-descent-1.mp3` |
+| `asta` | `herb-tonic-toss-1/2.mp3` | `vine-ward-1/2.mp3` | `clover-breeze-1/2.mp3` | `sanctuary-bloom-1.mp3` |
+| `gwyn` | `sovereigns-authority-1/2.mp3` | `shadow-exchange-1/2.mp3` | `pale-domain-1/2.mp3` | `command-arise-1.mp3` |
 
 Jorux additionally ships `atk-1.mp3` / `atk-2.mp3` / `atk-3.mp3` (basic-combo
 kiai on hits 1 / 2 / 3, the finisher sharing hit 3) and `knockback-1.mp3`
@@ -90,12 +92,9 @@ ship single takes (`select-1`, `hurt-1`, `lowhp-1`, `victory-1`, `death-1`);
 recorded `-2` variants go live by listing them in `HERO_VOICE_FILES.jorux`
 in `src/audio.ts`.
 
-`asta` ships the common lines above (takes shared with `vexa`). Her
-Skill 1/2/3 + Ultimate lines are not recorded yet — record them as
-`voice/asta/herb-tonic-toss-1.mp3`, `vine-ward-1.mp3`,
-`clover-breeze-1.mp3`, `sanctuary-bloom-1.mp3` and list the takes under
-`HERO_VOICE_FILES.asta` in `src/audio.ts`; cast routing is already wired
-via `HERO_CAST_VOICE.asta` and `playUltimate`.
+`asta` additionally ships basic-combo kiai (`atk-1/2/3.mp3`), dash lines
+(`dash-1/2.mp3`), and Clover Mote passive lines (`clover-spawn-1.mp3`,
+`clover-pickup-1.mp3`), all registered in `HERO_VOICE_FILES.asta`. `gwyn` ships the common lines plus basics (`atk-1/2/3.mp3`), dash (`dash-1/2.mp3`), and Soul Extraction lines (`awaken-1/2.mp3`, `soldier-expire-1.mp3`, PvP `shadow-claim-1.mp3`). Gwyn's SFX are synthesized recipes in `audio.ts` (`GWYN_SFX` + `BASIC_COMBO_SFX.gwyn`): reap basics, S1/S2/S3, Command: Arise, crescent projectile launch, remnant drop, extraction, clone slash 1/2, clone shatter/dissolve.
 
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.

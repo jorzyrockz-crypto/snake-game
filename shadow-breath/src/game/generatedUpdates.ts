@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#80f04a2",
+    "version": "#c8a66e6",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Redraw Gwyn's S1, S3 and Ult skill icons to…",
+    "title": "Give Jorux his own dossier backdrop instead…",
     "highlights": [
+      "Give Jorux his own dossier backdrop instead of Vexa's",
       "Redraw Gwyn's S1, S3 and Ult skill icons to match the painterly basic + S2 set",
       "Fix Asta & Gwyn skill previews in the hero menu",
       "Give Asta the established voice set (shared common-line takes)",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
-      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
-      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps"
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks"
     ]
   },
   {

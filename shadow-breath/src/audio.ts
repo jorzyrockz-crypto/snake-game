@@ -688,13 +688,73 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     heavy: { whooshFrom: 1500, whooshMidFreq: 3600, whooshMidFrac: 0.4, whooshTo: 600, whooshQ: 1.3, whooshDur: 0.26, whooshVol: 0.088, whooshAttackSec: 0.03, whooshFilter: 'bandpass', glissFrom: 659, glissTo: 1319, glissDur: 0.22, glissVol: 0.044, glissType: 'triangle', glissDelaySec: 0.02, subFrom: 130, subTo: 55, subDur: 0.24, subVol: 0.062, subDelaySec: 0.03, bodyFrom: 262, bodyTo: 110, bodyDur: 0.16, bodyVol: 0.05, bodyType: 'triangle', chimeNotes: [523, 659, 988, 1319], chimeDur: 0.34, chimeVol: 0.034, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 5600, shimmerDur: 0.26, shimmerVol: 0.022, shimmerDelaySec: 0.07, shimmerAttackSec: 0.05, totalDur: 0.46 },
   },
   gwyn: {
-    hit1: { whooshFrom: 900, whooshMidFreq: 1850, whooshMidFrac: 0.35, whooshTo: 310, whooshQ: 1.6, whooshDur: 0.18, whooshVol: 0.074, whooshAttackSec: 0.012, whooshFilter: 'bandpass', glissFrom: 340, glissTo: 165, glissDur: 0.14, glissVol: 0.036, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 110, subTo: 48, subDur: 0.15, subVol: 0.052, subDelaySec: 0.02, bodyFrom: 220, bodyTo: 82, bodyDur: 0.12, bodyVol: 0.042, bodyType: 'triangle', chimeNotes: [440, 659], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.02, chimeDelaySec: 0.02, totalDur: 0.28 },
-    hit2: { whooshFrom: 1050, whooshMidFreq: 2150, whooshMidFrac: 0.35, whooshTo: 340, whooshQ: 1.7, whooshDur: 0.19, whooshVol: 0.078, whooshAttackSec: 0.012, whooshFilter: 'bandpass', glissFrom: 392, glissTo: 185, glissDur: 0.15, glissVol: 0.038, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 115, subTo: 46, subDur: 0.16, subVol: 0.056, subDelaySec: 0.02, bodyFrom: 240, bodyTo: 78, bodyDur: 0.13, bodyVol: 0.045, bodyType: 'triangle', chimeNotes: [494, 740], chimeDur: 0.2, chimeVol: 0.02, chimeStepSec: 0.02, chimeDelaySec: 0.02, totalDur: 0.3 },
-    hit3: { whooshFrom: 1250, whooshMidFreq: 2800, whooshMidFrac: 0.38, whooshTo: 290, whooshQ: 1.8, whooshDur: 0.22, whooshVol: 0.088, whooshAttackSec: 0.01, whooshFilter: 'highpass', glissFrom: 523, glissTo: 155, glissDur: 0.18, glissVol: 0.045, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 130, subTo: 42, subDur: 0.22, subVol: 0.072, subDelaySec: 0.02, bodyFrom: 262, bodyTo: 65, bodyDur: 0.16, bodyVol: 0.055, bodyType: 'triangle', chimeNotes: [523, 784, 1046], chimeDur: 0.26, chimeVol: 0.024, chimeStepSec: 0.022, chimeDelaySec: 0.03, totalDur: 0.36 },
+    hit1: { whooshFrom: 900, whooshMidFreq: 1850, whooshMidFrac: 0.35, whooshTo: 310, whooshQ: 1.6, whooshDur: 0.18, whooshVol: 0.074, whooshAttackSec: 0.012, whooshFilter: 'bandpass', tickFrom: 3400, tickTo: 2500, tickDur: 0.03, tickVol: 0.016, tickDelaySec: 0.03, glissFrom: 340, glissTo: 165, glissDur: 0.14, glissVol: 0.036, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 110, subTo: 48, subDur: 0.15, subVol: 0.052, subDelaySec: 0.02, bodyFrom: 220, bodyTo: 82, bodyDur: 0.12, bodyVol: 0.042, bodyType: 'triangle', chimeNotes: [440, 659], chimeDur: 0.18, chimeVol: 0.018, chimeStepSec: 0.02, chimeDelaySec: 0.02, shimmerFreq: 2400, shimmerDur: 0.18, shimmerVol: 0.008, shimmerDelaySec: 0.05, shimmerAttackSec: 0.06, totalDur: 0.28 },
+    hit2: { whooshFrom: 1050, whooshMidFreq: 2150, whooshMidFrac: 0.35, whooshTo: 340, whooshQ: 1.7, whooshDur: 0.19, whooshVol: 0.078, whooshAttackSec: 0.012, whooshFilter: 'bandpass', tickFrom: 3600, tickTo: 2700, tickDur: 0.03, tickVol: 0.018, tickDelaySec: 0.03, glissFrom: 392, glissTo: 185, glissDur: 0.15, glissVol: 0.038, glissType: 'sawtooth', glissDelaySec: 0.01, subFrom: 115, subTo: 46, subDur: 0.16, subVol: 0.056, subDelaySec: 0.02, bodyFrom: 240, bodyTo: 78, bodyDur: 0.13, bodyVol: 0.045, bodyType: 'triangle', chimeNotes: [494, 740], chimeDur: 0.2, chimeVol: 0.02, chimeStepSec: 0.02, chimeDelaySec: 0.02, shimmerFreq: 2600, shimmerDur: 0.18, shimmerVol: 0.009, shimmerDelaySec: 0.05, shimmerAttackSec: 0.06, totalDur: 0.28 },
+    hit3: { whooshFrom: 1100, whooshMidFreq: 3000, whooshMidFrac: 0.38, whooshTo: 260, whooshQ: 1.8, whooshDur: 0.26, whooshVol: 0.095, whooshAttackSec: 0.01, whooshFilter: 'highpass', glissFrom: 523, glissTo: 155, glissDur: 0.18, glissVol: 0.045, glissType: 'sawtooth', glissDelaySec: 0.01, gliss2From: 1046, gliss2To: 1568, gliss2Dur: 0.2, gliss2Vol: 0.02, gliss2Type: 'sine', gliss2DelaySec: 0.04, subFrom: 120, subTo: 38, subDur: 0.26, subVol: 0.085, subDelaySec: 0.02, bodyFrom: 262, bodyTo: 65, bodyDur: 0.16, bodyVol: 0.055, bodyType: 'triangle', chimeNotes: [523, 784, 1046, 1568], chimeDur: 0.26, chimeVol: 0.024, chimeStepSec: 0.022, chimeDelaySec: 0.03, totalDur: 0.38 },
     heavy: { whooshFrom: 820, whooshMidFreq: 2600, whooshMidFrac: 0.4, whooshTo: 220, whooshQ: 1.4, whooshDur: 0.28, whooshVol: 0.095, whooshAttackSec: 0.02, whooshFilter: 'bandpass', glissFrom: 440, glissTo: 110, glissDur: 0.24, glissVol: 0.052, glissType: 'sawtooth', glissDelaySec: 0.02, subFrom: 140, subTo: 36, subDur: 0.3, subVol: 0.088, subDelaySec: 0.03, bodyFrom: 196, bodyTo: 55, bodyDur: 0.22, bodyVol: 0.068, bodyType: 'triangle', chimeNotes: [392, 587, 784], chimeDur: 0.34, chimeVol: 0.026, chimeStepSec: 0.026, chimeDelaySec: 0.02, shimmerFreq: 4200, shimmerDur: 0.24, shimmerVol: 0.018, shimmerDelaySec: 0.06, shimmerAttackSec: 0.04, totalDur: 0.48 },
   },
 };
 
+
+/** Asta (Verdant Mender) synth recipes — skills, ultimate, Clover Mote cues. */
+export const ASTA_SFX = {
+  // S1 Herb Tonic Toss (~0.45s): guiding-breeze whoosh + ascending celesta pluck.
+  tonicToss: { whooshDur: 0.3, whooshFrom: 900, whooshTo: 2600, whooshVol: 0.05, pluckNotes: [880, 1318], pluckDur: 0.22, pluckStepSec: 0.09, pluckVol: 0.045 },
+  // S2 Vine Ward (~0.55s): three fluttering petal-dart whooshes + chime ticks.
+  vineWard: { dartDur: 0.12, dartFrom: 1800, dartTo: 3200, dartVol: 0.04, dartStepSec: 0.11, chimeFrom: 2400, chimeStepFreq: 220, chimeVol: 0.025 },
+  // S3 Clover Breeze (~0.75s): warm bloom chord + leaf rustle + emerald bell.
+  cloverBreeze: { chordNotes: [392, 494, 587], chordDur: 0.6, chordVol: 0.038, rustleDur: 0.5, rustleFrom: 500, rustleTo: 1400, rustleVol: 0.032, bellFreq: 1175, bellDur: 0.45, bellVol: 0.05, bellDelaySec: 0.18 },
+  // Ultimate Sanctuary of the First Bloom (~1.4s): chord swell + harp arp + heal shimmer.
+  sanctuary: { chordNotes: [262, 330, 392, 523], chordDur: 1.1, chordVol: 0.042, arpNotes: [659, 784, 988, 1319], arpStepSec: 0.09, arpDur: 0.3, arpVol: 0.04, washDur: 1.2, washFrom: 600, washTo: 2400, washVol: 0.028, tailFreq: 1568, tailDur: 0.7, tailVol: 0.018, tailDelaySec: 0.7 },
+  // Clover Mote spawn (~0.4s): sprouting pop + dewdrop plink + two-note golden chime.
+  cloverSpawn: { popFreq: 520, popDur: 0.07, popVol: 0.04, notes: [1319, 1760], noteDur: 0.18, noteStepSec: 0.09, vol: 0.04 },
+  // Clover Mote magnet zip (~0.3s): airy sparkle sweep rising in pitch.
+  cloverMagnet: { zipFrom: 1200, zipTo: 2400, zipDur: 0.22, vol: 0.032, sparkleNotes: [2093, 2637], sparkleVol: 0.02 },
+  // Clover Mote pickup burst (~0.55s): warm bell + chime cascade + breeze fade.
+  cloverPickup: { bellFreq: 1047, bellDur: 0.4, bellVol: 0.05, cascadeNotes: [1319, 1047, 784], cascadeStepSec: 0.07, cascadeDur: 0.25, cascadeVol: 0.028, breezeDur: 0.45, breezeFrom: 900, breezeTo: 300, breezeVol: 0.022 },
+};
+
+/** Gwyn (Pale Monarch) synth recipes — skills, ultimate, projectiles, Soul Extraction cues.
+ *  Cue names mirror the text-to-SFX prompt list (gwyn_basic_reap ... gwyn_clone_dissolve). */
+export const GWYN_SFX = {
+  // S1 Sovereign's Authority — gwyn_s1_authority (~0.55s): telekinetic shadow-pull snap.
+  // Deep vacuum whoosh sucking inward + sub groan -> dark-glass crush + cyan resonance tail.
+  authority: { swellDur: 0.34, swellFrom: 260, swellTo: 1900, swellVol: 0.05, groanFreq: 78, groanDur: 0.46, groanVol: 0.06, crackFreq: 3400, crackDur: 0.1, crackVol: 0.055, crackDelaySec: 0.34, resoFreq: 1568, resoDur: 0.3, resoVol: 0.022, subFrom: 66, subTo: 38, subDur: 0.24, subVol: 0.055 },
+  // S2 Shadow Exchange — gwyn_s2_exchange (~0.40s): instant shadowy teleport blink.
+  // Low-frequency phasing sweep -> smoky vanish pop + crisp blade-draw tick.
+  exchange: { phaseFrom: 260, phaseTo: 70, phaseDur: 0.22, phaseVol: 0.035, wipeDur: 0.18, wipeFrom: 3000, wipeTo: 450, wipeVol: 0.055, popDelaySec: 0.24, popFreq: 210, popTo: 90, popDur: 0.14, popVol: 0.05, bladeFreq: 3400, bladeDur: 0.05, bladeVol: 0.03, bladeDelaySec: 0.18 },
+  // S3 Domain of the Pale Monarch — gwyn_s3_domain (~1.0s): spectral territory deployment.
+  // Deep tolling lantern bell (double toll) -> eerie obsidian drone + swirling ash wind.
+  domain: { bellFreq: 98, bellDur: 1.0, bellVol: 0.07, bell2DelaySec: 0.28, bell2Vol: 0.035, droneFrom: 55, droneTo: 83, drone2From: 58, drone2To: 87, droneDur: 0.95, droneVol: 0.05, washDur: 0.9, washFrom: 350, washTo: 1500, washVol: 0.03, crownNotes: [1568, 2093, 2637], crownStepSec: 0.08, crownDelaySec: 0.18, crownDur: 0.32, crownVol: 0.022 },
+  // Ultimate Command: Arise — gwyn_ult_arise (~1.6s): necromancer ultimate.
+  // Rising spectral whoosh -> legion chord + toll -> obsidian ground slam (F06) ->
+  // echoing armor clatter (F08) -> sweeping shadow cleave (F10) -> ash detonation tail (F11).
+  arise: { riseDur: 0.85, riseFrom: 180, riseTo: 1700, riseVol: 0.042, chordNotes: [110, 131, 165, 220], chordDur: 1.1, chordVol: 0.042, chordDelaySec: 0.45, tollFreq: 196, tollDur: 0.9, tollVol: 0.045, tollDelaySec: 0.6, slamDelaySec: 0.85, slamFrom: 120, slamTo: 34, slamDur: 0.5, slamVol: 0.11, clatterFreq: 2900, clatterTicks: 4, clatterStepSec: 0.09, clatterDelaySec: 0.95, clatterVol: 0.028, cleaveDur: 0.3, cleaveFrom: 600, cleaveTo: 3200, cleaveVol: 0.045, cleaveDelaySec: 1.0, ashDur: 0.65, ashFrom: 900, ashTo: 2400, ashVol: 0.04, ashDelaySec: 0.95 },
+  // Spectral Crescent projectile — gwyn_proj_fire/travel/hit (~0.5s gesture on the
+  // phantomReapWave launch): icy-cyan launch zing + whispering travel hum with
+  // ember crackle -> cold glass-tick impact pop.
+  projLaunch: { fireDur: 0.16, fireFrom: 900, fireTo: 2800, fireVol: 0.04, zingFreq: 3200, zingDur: 0.12, zingVol: 0.02, humFreq: 620, humTo: 540, humDur: 0.34, humVol: 0.016, humDelaySec: 0.05, crackleFreq: 3600, crackleTicks: 2, crackleStepSec: 0.12, crackleVol: 0.012, hitDelaySec: 0.2, hitTickFreq: 2400, hitTickDur: 0.05, hitTickVol: 0.03, hitBurstVol: 0.03 },
+  // Soul Remnant Drop — gwyn_remnant_drop (F01, ~0.35s): soft ghostly lantern chime
+  // falling into a faint bubbling obsidian puddle; subtle spawn cue.
+  remnantDrop: { chimeFreq: 1568, chimeTo: 1175, chimeDur: 0.3, chimeVol: 0.032, dropFrom: 880, dropTo: 440, dropDur: 0.28, dropVol: 0.022, bubbleFreq: 520, bubbleDur: 0.07, bubbleVol: 0.014, bubbleDelaySec: 0.18, bubbleStepSec: 0.09 },
+  // Extraction Trigger — gwyn_clone_extract (F02-F03, ~0.55s): dark rune ring flaring
+  // open with a rushing shadow-smoke column, rattling plate armor, cyan ignition.
+  cloneExtract: { ringDur: 0.3, ringFrom: 300, ringTo: 1600, ringVol: 0.04, smokeDur: 0.45, smokeFrom: 700, smokeTo: 1800, smokeVol: 0.035, armorFreq: 2100, armorTicks: 4, armorStepSec: 0.07, armorDelaySec: 0.12, armorVol: 0.02, igniteFreq: 2637, igniteDur: 0.22, igniteVol: 0.036, igniteDelaySec: 0.3, subFrom: 140, subTo: 70, subDur: 0.3, subVol: 0.04, subDelaySec: 0.28 },
+  // Clone Slash Hit 1 — gwyn_clone_slash_1 (F10, ~0.26s): short sharp ghostly greatsword
+  // cleave, pitched higher and quieter than Gwyn's hero attacks.
+  cloneSlash1: { whooshFrom: 1600, whooshTo: 500, whooshDur: 0.16, whooshVol: 0.034, hissFreq: 5200, hissDur: 0.12, hissVol: 0.012, ringFreq: 2489, ringDur: 0.14, ringVol: 0.012 },
+  // Clone Follow-Through — gwyn_clone_slash_2 (F11, ~0.34s): compact dark crescent sweep
+  // with cyan ember crackle and a brief muted sub-thump.
+  cloneSlash2: { whooshFrom: 1400, whooshTo: 380, whooshDur: 0.22, whooshVol: 0.038, crackleFreq: 3600, crackleTicks: 3, crackleStepSec: 0.05, crackleVol: 0.016, crackleDelaySec: 0.04, subFrom: 150, subTo: 70, subDur: 0.16, subVol: 0.03, subDelaySec: 0.06 },
+  // Clone Hit / Death — gwyn_clone_shatter (F13-F15, ~0.48s): hollow obsidian armor
+  // cracking/shattering into smoky fragments + muffled spectral burst + ash wisps.
+  cloneShatter: { crackFreq: 3800, crackDur: 0.07, crackVol: 0.05, crack2Freq: 3100, crack2DelaySec: 0.09, crack2Vol: 0.035, burstDur: 0.3, burstFrom: 500, burstTo: 120, burstVol: 0.045, burstDelaySec: 0.06, ashDur: 0.35, ashFrom: 2600, ashTo: 600, ashVol: 0.022, ashDelaySec: 0.14, subFrom: 130, subTo: 45, subDur: 0.3, subVol: 0.05, subDelaySec: 0.05 },
+  // Clone Expiry Fade — gwyn_clone_dissolve (F16, ~0.35s): quiet exhaling puff of cold
+  // wind with sparse tiny dying crystal sparks vanishing cleanly.
+  cloneDissolve: { puffDur: 0.32, puffFrom: 1200, puffTo: 300, puffVol: 0.03, fallFrom: 700, fallTo: 180, fallDur: 0.3, fallVol: 0.018, sparkNotes: [2637, 2093, 1568], sparkStepSec: 0.07, sparkDelaySec: 0.12, sparkDur: 0.16, sparkVol: 0.016 },
+  // PvP shadow-claim (~0.6s): cold toll + claim shimmer at 3 soldiers.
+  shadowClaim: { tollFreq: 147, tollDur: 0.6, tollVol: 0.055, shimmerNotes: [1175, 1568], shimmerVol: 0.024, shimmerStepSec: 0.08 },
+};
 
 export type BasicTierKey = 'hit1' | 'hit2' | 'hit3' | 'heavy';
 
@@ -737,6 +797,9 @@ export type VoiceLineId =
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
   | 'herbTonicToss' | 'vineWard' | 'cloverBreeze' | 'sanctuaryBloom'
+  | 'dash' | 'cloverSpawn' | 'cloverPickup'
+  | 'sovereignsAuthority' | 'shadowExchange' | 'paleDomain' | 'commandArise'
+  | 'awaken' | 'soldierExpire' | 'shadowClaim'
   | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
@@ -854,9 +917,8 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
   asta: {
-    // Asta ships the established common-line takes (shared with Vexa's set).
-    // Her skill/ult buckets above are registered but not recorded yet —
-    // list the takes here when the recordings land in voice/asta/.
+    // Asta's full set, recorded in her finalized voice: common lines,
+    // skills, basics, dash, and the Clover Mote passive.
     select: ['select-1.mp3', 'select-2.mp3'],
     battleStart: ['battle-start-1.mp3'],
     hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
@@ -864,8 +926,37 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     victory: ['victory-1.mp3', 'victory-2.mp3'],
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
+    herbTonicToss: ['herb-tonic-toss-1.mp3', 'herb-tonic-toss-2.mp3'],
+    vineWard: ['vine-ward-1.mp3', 'vine-ward-2.mp3'],
+    cloverBreeze: ['clover-breeze-1.mp3', 'clover-breeze-2.mp3'],
+    sanctuaryBloom: ['sanctuary-bloom-1.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    dash: ['dash-1.mp3', 'dash-2.mp3'],
+    cloverSpawn: ['clover-spawn-1.mp3'],
+    cloverPickup: ['clover-pickup-1.mp3'],
   },
-  gwyn: {},
+  gwyn: {
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    sovereignsAuthority: ['sovereigns-authority-1.mp3', 'sovereigns-authority-2.mp3'],
+    shadowExchange: ['shadow-exchange-1.mp3', 'shadow-exchange-2.mp3'],
+    paleDomain: ['pale-domain-1.mp3', 'pale-domain-2.mp3'],
+    commandArise: ['command-arise-1.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    dash: ['dash-1.mp3', 'dash-2.mp3'],
+    awaken: ['awaken-1.mp3', 'awaken-2.mp3'],
+    soldierExpire: ['soldier-expire-1.mp3'],
+    shadowClaim: ['shadow-claim-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
 };
 
 /** Back-compat alias for Yuki's set. */
@@ -926,6 +1017,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     vineWard: 'vineWard',
     cloverBreeze: 'cloverBreeze',
   },
+  gwyn: {
+    sovereignsAuthority: 'sovereignsAuthority',
+    shadowExchange: 'shadowExchange',
+    paleDomain: 'paleDomain',
+  },
 };
 
 /** Back-compat alias. */
@@ -953,6 +1049,8 @@ export class AudioManager {
   private activeVoiceEl: HTMLAudioElement | null = null;
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
+  private lastCloverSfxAt: Record<'spawn' | 'magnet' | 'pickup', number> = { spawn: 0, magnet: 0, pickup: 0 };
+  private lastGwynSfxAt: Record<'remnant' | 'extract' | 'slash1' | 'slash2' | 'shatter' | 'dissolve' | 'proj' | 'claim', number> = { remnant: 0, extract: 0, slash1: 0, slash2: 0, shatter: 0, dissolve: 0, proj: 0, claim: 0 };
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
   private lastKbVoiceAt = 0;
@@ -1939,17 +2037,17 @@ export class AudioManager {
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
-    // Jorux's basic combo carries recorded kiai (atk1/2/3 by tier) over the
-    // punch SFX; heroes without a set stay silent here.
-    const atkVoice = characterId === 'jorux'
+    // Jorux's, Asta's, and Gwyn's basic combos carry recorded kiai (atk1/2/3 by tier)
+    // over the punch SFX; heroes without a set stay silent here.
+    const atkVoice = characterId === 'jorux' || characterId === 'asta' || characterId === 'gwyn'
       ? (tierKey === 'hit1' ? 'atk1' as const : tierKey === 'hit2' ? 'atk2' as const : 'atk3' as const)
       : undefined;
     if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) {
-      if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+      if (atkVoice) this.playVoice(atkVoice, 0, characterId);
       return;
     }
     this.playBasicSynth(characterId, tier, j);
-    if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+    if (atkVoice) this.playVoice(atkVoice, 0, characterId);
   }
 
   /** Yuki Frostbite: a demon froze solid at 5 Chilled stacks (glass snap). */
@@ -1973,6 +2071,153 @@ export class AudioManager {
     }
     this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j);
     this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, 0);
+  }
+
+  /** Asta Clover Mote spawn: sprouting pop + dewdrop plink + two-note chime. */
+  playCloverSpawn(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.spawn < 180) return;
+    this.lastCloverSfxAt.spawn = now;
+    const t = ASTA_SFX.cloverSpawn;
+    const j = this.jitter(0.04);
+    this.tone(t.popFreq * j, t.popDur, 'triangle', t.popVol, t.popFreq * 0.6 * j, 0);
+    t.notes.forEach((f, i) => this.tone(f * j, t.noteDur, 'sine', t.vol, undefined, 0.03 + i * t.noteStepSec));
+  }
+
+  /** Asta Clover Mote magnet zip: sparkle sweep rising toward the hero. */
+  playCloverMagnet(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.magnet < 300) return;
+    this.lastCloverSfxAt.magnet = now;
+    const t = ASTA_SFX.cloverMagnet;
+    const j = this.jitter(0.04);
+    this.tone(t.zipFrom * j, t.zipDur, 'sine', t.vol, t.zipTo * j, 0);
+    t.sparkleNotes.forEach((f, i) => this.tone(f * j, 0.12, 'sine', t.sparkleVol, undefined, 0.08 + i * 0.07));
+  }
+
+  /** Asta Clover Mote pickup: warm bell burst + chime cascade + breeze fade. */
+  playCloverPickup(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.pickup < 200) return;
+    this.lastCloverSfxAt.pickup = now;
+    const t = ASTA_SFX.cloverPickup;
+    const j = this.jitter(0.04);
+    this.tone(t.bellFreq * j, t.bellDur, 'sine', t.bellVol, t.bellFreq * 0.995 * j, 0);
+    this.tone(t.bellFreq * 2.76 * j, t.bellDur * 0.5, 'sine', t.bellVol * 0.32, undefined, 0);
+    t.cascadeNotes.forEach((f, i) => this.tone(f * j, t.cascadeDur, 'sine', t.cascadeVol, undefined, 0.04 + i * t.cascadeStepSec));
+    this.noiseBurst(t.breezeDur, t.breezeFrom * j, 0.8, t.breezeVol, 0.05, t.breezeTo * j, false, 'bandpass', 0.12);
+  }
+
+  /** Gwyn projectile launch (gwyn_proj_fire/travel/hit): spectral crescent zing +
+   *  whispering travel hum with ember crackle -> cold glass-tick impact. */
+  playGwynProjLaunch(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.proj < 160) return;
+    this.lastGwynSfxAt.proj = now;
+    const t = GWYN_SFX.projLaunch;
+    const j = this.jitter(0.04);
+    this.noiseBurst(t.fireDur, t.fireFrom * j, 1.6, t.fireVol, 0, t.fireTo * j, false, 'bandpass', 0.02);
+    this.tone(t.zingFreq * j, t.zingDur, 'sine', t.zingVol, t.zingFreq * 1.3 * j, 0);
+    this.tone(t.humFreq * j, t.humDur, 'triangle', t.humVol, t.humTo * j, t.humDelaySec);
+    for (let i = 0; i < t.crackleTicks; i += 1) {
+      this.noiseBurst(0.03, t.crackleFreq * j, 2.2, t.crackleVol, t.humDelaySec + 0.07 + i * t.crackleStepSec, undefined, false, 'highpass');
+    }
+    this.tone(t.hitTickFreq * j, t.hitTickDur, 'sine', t.hitTickVol, t.hitTickFreq * 0.7 * j, t.hitDelaySec);
+    this.noiseBurst(0.09, 1100 * j, 0.9, t.hitBurstVol, t.hitDelaySec, 350 * j, false, 'lowpass', 0.01);
+  }
+
+  /** Gwyn remnant drop (F01): soft lantern chime falling into an obsidian puddle blip. */
+  playGwynRemnantDrop(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.remnant < 180) return;
+    this.lastGwynSfxAt.remnant = now;
+    const t = GWYN_SFX.remnantDrop;
+    const j = this.jitter(0.04);
+    this.tone(t.chimeFreq * j, t.chimeDur, 'sine', t.chimeVol, t.chimeTo * j, 0);
+    this.tone(t.dropFrom * j, t.dropDur, 'sine', t.dropVol, t.dropTo * j, 0.02);
+    this.tone(t.bubbleFreq * j, t.bubbleDur, 'sine', t.bubbleVol, t.bubbleFreq * 1.4 * j, t.bubbleDelaySec);
+    this.tone(t.bubbleFreq * 1.18 * j, t.bubbleDur, 'sine', t.bubbleVol * 0.8, t.bubbleFreq * 1.6 * j, t.bubbleDelaySec + t.bubbleStepSec);
+  }
+
+  /** Gwyn extraction trigger (F02-F03): rune ring flare + shadow-smoke column +
+   *  rattling plate armor -> spectral cyan ignition. */
+  playGwynCloneExtract(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.extract < 220) return;
+    this.lastGwynSfxAt.extract = now;
+    const t = GWYN_SFX.cloneExtract;
+    const j = this.jitter(0.04);
+    this.noiseBurst(t.ringDur, t.ringFrom * j, 1.2, t.ringVol, 0, t.ringTo * j, false, 'bandpass', 0.05);
+    this.noiseBurst(t.smokeDur, t.smokeFrom * j, 0.7, t.smokeVol, 0.02, t.smokeTo * j, false, 'lowpass', 0.1);
+    for (let i = 0; i < t.armorTicks; i += 1) {
+      this.noiseBurst(0.035, (t.armorFreq + i * 260) * j, 2.6, t.armorVol, t.armorDelaySec + i * t.armorStepSec, undefined, false, 'bandpass');
+    }
+    this.tone(t.igniteFreq * j, t.igniteDur, 'sine', t.igniteVol, t.igniteFreq * 1.01 * j, t.igniteDelaySec);
+    this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+  }
+
+  /** Gwyn clone slash 1 (F10): short ghostly cleave, higher + quieter than hero basics. */
+  playGwynCloneSlash1(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.slash1 < 120) return;
+    this.lastGwynSfxAt.slash1 = now;
+    const t = GWYN_SFX.cloneSlash1;
+    const j = this.jitter(0.05);
+    this.noiseBurst(t.whooshDur, t.whooshFrom * j, 1.8, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', 0.015);
+    this.noiseBurst(t.hissDur, t.hissFreq * j, 1.2, t.hissVol, 0.02, t.hissFreq * 0.6 * j, false, 'highpass', 0.02);
+    this.tone(t.ringFreq * j, t.ringDur, 'sine', t.ringVol, t.ringFreq * 0.94 * j, 0.03);
+  }
+
+  /** Gwyn clone slash 2 (F11): dark crescent sweep + cyan ember crackle + sub-thump. */
+  playGwynCloneSlash2(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.slash2 < 140) return;
+    this.lastGwynSfxAt.slash2 = now;
+    const t = GWYN_SFX.cloneSlash2;
+    const j = this.jitter(0.05);
+    this.noiseBurst(t.whooshDur, t.whooshFrom * j, 1.6, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', 0.02);
+    for (let i = 0; i < t.crackleTicks; i += 1) {
+      this.noiseBurst(0.03, t.crackleFreq * j, 2.4, t.crackleVol, t.crackleDelaySec + i * t.crackleStepSec, undefined, false, 'highpass');
+    }
+    this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+  }
+
+  /** Gwyn clone shatter (F13-F15, hp death): obsidian armor crack + spectral burst. */
+  playGwynCloneShatter(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.shatter < 200) return;
+    this.lastGwynSfxAt.shatter = now;
+    const t = GWYN_SFX.cloneShatter;
+    const j = this.jitter(0.05);
+    this.noiseBurst(t.crackDur, t.crackFreq * j, 3.0, t.crackVol, 0, undefined, false, 'highpass');
+    this.noiseBurst(t.crackDur, t.crack2Freq * j, 3.0, t.crack2Vol, t.crack2DelaySec, undefined, false, 'highpass');
+    this.noiseBurst(t.burstDur, t.burstFrom * j, 0.8, t.burstVol, t.burstDelaySec, t.burstTo * j, false, 'lowpass', 0.02);
+    this.noiseBurst(t.ashDur, t.ashFrom * j, 1.0, t.ashVol, t.ashDelaySec, t.ashTo * j, false, 'highpass', 0.08);
+    this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.subDelaySec);
+  }
+
+  /** Gwyn clone dissolve (F16, natural expiry): exhaling cold puff + dying crystal sparks. */
+  playGwynCloneDissolve(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.dissolve < 260) return;
+    this.lastGwynSfxAt.dissolve = now;
+    const t = GWYN_SFX.cloneDissolve;
+    const j = this.jitter(0.04);
+    this.noiseBurst(t.puffDur, t.puffFrom * j, 0.9, t.puffVol, 0, t.puffTo * j, false, 'lowpass', 0.08);
+    this.tone(t.fallFrom * j, t.fallDur, 'sine', t.fallVol, t.fallTo * j, 0);
+    t.sparkNotes.forEach((f, i) => this.tone(f * j, t.sparkDur, 'sine', t.sparkVol, f * 0.97 * j, t.sparkDelaySec + i * t.sparkStepSec));
+  }
+
+
+  /** Gwyn PvP shadow-claim: cold toll + claim shimmer at 3 soldiers. */
+  playGwynShadowClaim(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.claim < 400) return;
+    this.lastGwynSfxAt.claim = now;
+    const t = GWYN_SFX.shadowClaim;
+    const j = this.jitter(0.03);
+    this.tone(t.tollFreq * j, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99 * j, 0);
+    t.shimmerNotes.forEach((f, i) => this.tone(f * j, 0.3, 'sine', t.shimmerVol, undefined, i * t.shimmerStepSec));
   }
 
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
@@ -2391,6 +2636,72 @@ export class AudioManager {
         this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
         break;
       }
+
+      // ── Gwyn (Pale Monarch) ──
+      case 'sovereignsAuthority': {
+        // Telekinetic shadow-pull snap: vacuum swell + sub groan -> dark-glass crush
+        // + sub slam + faint cyan resonance (~0.55s).
+        const t = GWYN_SFX.authority;
+        this.noiseBurst(t.swellDur, t.swellFrom * j, 0.9, t.swellVol, 0, t.swellTo * j, false, 'bandpass', 0.18);
+        this.tone(t.groanFreq * j, t.groanDur, 'sine', t.groanVol, t.groanFreq * 0.7 * j, 0);
+        this.noiseBurst(t.crackDur, t.crackFreq * j, 2.5, t.crackVol, t.crackDelaySec, t.crackFreq * 0.5 * j, false, 'highpass');
+        this.tone(t.subFrom * j, t.subDur, 'sine', t.subVol, t.subTo * j, t.crackDelaySec);
+        this.tone(t.resoFreq * j, t.resoDur, 'sine', t.resoVol, t.resoFreq * 0.99 * j, t.crackDelaySec + 0.02);
+        break;
+      }
+      case 'shadowExchange': {
+        // Shadowy teleport blink: low phasing sweep + ink wipe -> blade-draw tick ->
+        // smoky vanish pop (~0.40s).
+        const t = GWYN_SFX.exchange;
+        this.tone(t.phaseFrom * j, t.phaseDur, 'sawtooth', t.phaseVol, t.phaseTo * j, 0);
+        this.noiseBurst(t.wipeDur, t.wipeFrom * j, 1.4, t.wipeVol, 0, t.wipeTo * j);
+        this.noiseBurst(t.bladeDur, t.bladeFreq * j, 2.0, t.bladeVol, t.bladeDelaySec, t.bladeFreq * 0.6 * j, false, 'highpass');
+        this.noiseBurst(t.popDur, 800 * j, 0.8, t.popVol, t.popDelaySec, 300 * j, false, 'lowpass', 0.03);
+        this.tone(t.popFreq * j, t.popDur, 'triangle', t.popVol * 0.8, t.popTo * j, t.popDelaySec);
+        break;
+      }
+      case 'paleDomain': {
+        // Spectral territory deployment: double lantern-bell toll + eerie drone pair
+        // + swirling ash wash + frost chime crown (~1.0s).
+        const t = GWYN_SFX.domain;
+        this.noiseBurst(t.washDur, t.washFrom * j, 0.7, t.washVol, 0, t.washTo * j, false, 'lowpass', 0.3);
+        this.tone(t.bellFreq * j, t.bellDur, 'sine', t.bellVol, t.bellFreq * 0.99 * j, 0);
+        this.tone(t.bellFreq * 1.5 * j, t.bellDur * 0.7, 'sine', t.bellVol * 0.35, undefined, 0);
+        this.tone(t.bellFreq * j, t.bellDur * 0.7, 'sine', t.bell2Vol, t.bellFreq * 0.99 * j, t.bell2DelaySec);
+        this.tone(t.droneFrom * j, t.droneDur, 'triangle', t.droneVol, t.droneTo * j, 0);
+        this.tone(t.drone2From * j, t.droneDur, 'triangle', t.droneVol * 0.6, t.drone2To * j, 0);
+        t.crownNotes.forEach((f, i) => this.tone(f * j, t.crownDur, 'sine', t.crownVol, undefined, t.crownDelaySec + i * t.crownStepSec));
+        break;
+      }
+
+
+
+      // ── Asta (Verdant Mender) ──
+      case 'herbTonicToss': {
+        // Guiding breeze whoosh -> ascending celesta pluck pair.
+        const t = ASTA_SFX.tonicToss;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, 1.1, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', 0.08);
+        t.pluckNotes.forEach((f, i) => this.tone(f * j, t.pluckDur, 'sine', t.pluckVol, undefined, i * t.pluckStepSec));
+        break;
+      }
+      case 'vineWard': {
+        // Three fluttering petal-dart whooshes + wind-chime ticks.
+        const t = ASTA_SFX.vineWard;
+        for (let i = 0; i < 3; i += 1) {
+          this.noiseBurst(t.dartDur, t.dartFrom * j * (1 + i * 0.08), 2.2, t.dartVol, i * t.dartStepSec, t.dartTo * j);
+          this.tone((t.chimeFrom + i * t.chimeStepFreq) * j, 0.12, 'sine', t.chimeVol, undefined, i * t.dartStepSec + 0.03);
+        }
+        break;
+      }
+      case 'cloverBreeze': {
+        // Warm bloom chord + spring-leaf rustle -> emerald bell ring.
+        const t = ASTA_SFX.cloverBreeze;
+        this.noiseBurst(t.rustleDur, t.rustleFrom * j, 0.7, t.rustleVol, 0, t.rustleTo * j, false, 'lowpass', 0.2);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.003 * j, i * 0.06));
+        this.tone(t.bellFreq * j, t.bellDur, 'sine', t.bellVol, t.bellFreq * 0.995 * j, t.bellDelaySec);
+        this.tone(t.bellFreq * 2.76 * j, t.bellDur * 0.5, 'sine', t.bellVol * 0.35, undefined, t.bellDelaySec);
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -2592,9 +2903,33 @@ export class AudioManager {
         break;
       }
       case 'asta': {
-        // Sanctuary of the First Bloom — synth-only until her recorded ult
-        // line lands (bucket registered in HERO_VOICE_FILES above).
+        // Sanctuary of the First Bloom: blessing chord swell -> harp arpeggio
+        // -> airy heal shimmer tail (~1.4s); the voice lands over the swell.
+        const t = ASTA_SFX.sanctuary;
+        this.noiseBurst(t.washDur, t.washFrom * j, 0.7, t.washVol, 0, t.washTo * j, false, 'bandpass', 0.35);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, i === 0 ? 'triangle' : 'sine', t.chordVol, f * 1.002 * j, i * 0.05));
+        t.arpNotes.forEach((f, i) => this.tone(f * j, t.arpDur, 'sine', t.arpVol, undefined, 0.15 + i * t.arpStepSec));
+        this.tone(t.tailFreq * j, t.tailDur, 'sine', t.tailVol, t.tailFreq * 1.01 * j, t.tailDelaySec);
         if (includeVoice) this.playVoice('sanctuaryBloom', 0.25, 'asta');
+        break;
+      }
+      case 'gwyn': {
+        // Command: Arise (~1.6s): spectral rise -> legion chord + toll -> ground
+        // slam (F06) -> armor clatter (F08) -> shadow cleave (F10) -> ash tail (F11);
+        // the voice lands over the rise.
+        const t = GWYN_SFX.arise;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, 0.8, t.riseVol, 0, t.riseTo * j, false, 'bandpass', 0.4);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, i === 3 ? 'triangle' : 'sine', t.chordVol, f * 1.001 * j, t.chordDelaySec + i * 0.07));
+        this.tone(t.tollFreq * j, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99 * j, t.tollDelaySec);
+        this.tone(t.slamFrom * j, t.slamDur, 'sine', t.slamVol, t.slamTo * j, t.slamDelaySec);
+        this.noiseBurst(0.22, 300 * j, 0.8, t.slamVol * 0.55, t.slamDelaySec, 90 * j, false, 'lowpass', 0.01);
+        for (let i = 0; i < t.clatterTicks; i += 1) {
+          this.noiseBurst(0.04, (t.clatterFreq + i * 350) * j, 3.0, t.clatterVol, t.clatterDelaySec + i * t.clatterStepSec, undefined, false, 'highpass');
+          this.tone((t.clatterFreq * 0.72 + i * 210) * j, 0.07, 'triangle', t.clatterVol * 0.6, undefined, t.clatterDelaySec + i * t.clatterStepSec);
+        }
+        this.noiseBurst(t.cleaveDur, t.cleaveFrom * j, 1.1, t.cleaveVol, t.cleaveDelaySec, t.cleaveTo * j, false, 'bandpass', 0.05);
+        this.noiseBurst(t.ashDur, t.ashFrom * j, 0.8, t.ashVol, t.ashDelaySec, t.ashTo * j, false, 'lowpass', 0.25);
+        if (includeVoice) this.playVoice('commandArise', 0.3, 'gwyn');
         break;
       }
     }
@@ -2660,7 +2995,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse';
+    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse' || line === 'sanctuaryBloom' || line === 'commandArise';
     const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
     const isReactive = line === 'hurt' || line === 'lowHp' || line === 'kb';
     const isFinish = line === 'victory' || line === 'death';
