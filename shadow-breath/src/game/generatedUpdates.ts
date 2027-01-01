@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d367c23",
+    "version": "#58ccbb0",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Fix mobile landscape hub: topbar crush and…",
+    "title": "Raise mobile overlay touch targets to…",
     "highlights": [
+      "Raise mobile overlay touch targets to 36-44px floors",
       "Fix mobile landscape hub: topbar crush and small touch targets",
       "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add missing lord death sprite -mobile twins",
       "Rename hero Vexa → Asta (id, assets, saves migrated)",
       "Level-up crest: park above hero head, 10% smaller",
-      "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
-      "Document mandatory build & deploy rules for all agents"
+      "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires"
     ]
   },
   {

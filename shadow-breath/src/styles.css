@@ -1094,3 +1094,14 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   .title-mode-card-art{width:38px;height:38px}
   .title-updates-card{display:none}
 }
+/* Hyper-short landscape (<=340px tall, e.g. Fold-class): even the compressed
+   stack outgrows the viewport and the mode cards' labels slide under the
+   bottom line. Drop the flavor description and tighten the deck in this
+   tier only; every taller size keeps the full composition. */
+@media(max-height:340px) and (orientation:landscape){
+  .title-description{display:none}
+  .title-mode-hero{min-height:58px}
+  .title-mode-card{min-height:76px}
+  .title-mode-deck{gap:6px}
+  .title-mode-grid{gap:6px}
+}
