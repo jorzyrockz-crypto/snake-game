@@ -989,3 +989,32 @@
      touch) — slightly larger so the pictograms read at a glance */
   .wmap-drop-chip { width: 38px; height: 38px; }
 }
+
+/* ── Minimized mobile map (coarse short landscape) ───────────────────────
+   Smaller pins/labels reveal more terrain and stop neighbouring medallions
+   crowding at 568px; the drawer narrows and starts under the one-row map
+   topbar instead of the old two-row wrap point (120px). Pin tap targets
+   stay large (buttons remain ~90px tall); episode pills / Claim / Play
+   keep their coarse floors above. */
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  .wmap-pin { gap: 2px; padding: 4px; min-width: 52px; }
+  .wmap-pin-badge { width: 56px; height: 56px; }
+  .wmap-pin-roman-chip { min-width: 18px; height: 18px; padding: 0 4px; font-size: 10px; }
+  .wmap-pin-label { font-size: 9px; letter-spacing: 0.3px; }
+  .wmap-pin-sub { font-size: 8px; }
+  .wmap-stars { font-size: 9px; }
+  .wmap-region-label { font-size: 9px; letter-spacing: 1.4px; opacity: 0.62; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .wmap-left-drawer { width: min(360px, calc(100vw - 20px)); }
+}
+@media (max-height: 520px) and (max-width: 680px) and (orientation: landscape) {
+  .wmap-left-drawer {
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    width: min(340px, calc(100vw - 16px));
+  }
+  .wmap-preview-banner { flex-basis: 64px; height: 64px; min-height: 56px; }
+  .wmap-drawer-medal { width: 38px; height: 38px; }
+  .wmap-preview-kicker { margin-left: 46px; }
+  .wmap-preview-portrait { width: 46px; height: 46px; }
+}
