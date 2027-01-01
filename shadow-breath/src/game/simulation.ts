@@ -1,6 +1,11 @@
 import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
 import { flushAllCoins, spawnEnemyCoins, updateCoinDrops } from './coinDrops';
 import { HERO_LEVEL_CAP, applyAltCatchUpXp, heroLevelBonuses, heroXpForNextLevel } from './heroLevel';
+import { createAllyState, resetAllyForStage, triggerAllyAssist, updateAlly } from './allyAi';
+import { PASSIVE_CONFIG } from './gwynPassive';
+import { spawnCloverMote, updateCloverMotes } from './astaPassive';
+import { spawnSpiritFlowerBurst, updateSpiritFlowerBursts } from './lumiPassive';
+import { spawnHexBurst, updateHexBursts } from './vexaPassive';
 import { scaledEpisodeWavePlan, type EpisodePart } from './episodes';
 import {
   BOSS_DEATH_DURATION,
@@ -31,6 +36,7 @@ import {
   SAMURAI_BOSS_SIZE,
   GLACIAL_NOVA,
   HANA_SKILLS,
+  GWYN_DAMAGE,
   JORUX_TUNING,
   LEGION_OF_ASH,
   SANCTUARY_OF_FIRST_BLOOM,
@@ -214,6 +220,7 @@ export function createGameState(
   equipSpecials?: string[],
   skillTreeBonuses?: SkillTreeBonuses,
   heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number },
+  storySupport?: { char: CharacterId; rosterLevel?: number } | null,
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -435,6 +442,17 @@ export function createGameState(
       syncCd: 0,
       quirkTimer: 1.2,
     } : null,
+    ally:
+      mode === 'story' && storySupport && storySupport.char !== char
+        ? createAllyState(
+          storySupport.char,
+          210,
+          1,
+          1,
+          startHeroLevel,
+          storySupport.rosterLevel ?? 1,
+        )
+        : null,
   };
 }
 
@@ -539,6 +557,17 @@ export function hudForState(state: GameState): HudSnapshot {
     dojoDuelResult: state.dojoDuelResult,
     dojoCountdownActive: dojoCountInActive(state),
     dojoDuelStats: state.dojoDuelStats,
+    ally: state.ally
+      ? {
+        char: state.ally.char,
+        hp: state.ally.hp,
+        maxHp: state.ally.maxHp,
+        assistCd: state.ally.assistCd,
+        assistMaxCd: state.ally.assistMaxCd,
+        reviveTimer: state.ally.reviveTimer,
+        downed: state.ally.aiState === 'downed',
+      }
+      : null,
   };
 }
 
@@ -1720,9 +1749,9 @@ export function applyHex(state: GameState, enemy: EnemyStateData, duration: numb
 
 /** Spend Hex stacks (Phantom Eclipse / Eclipse Howl detonations). Returns the stacks consumed. */
 export function consumeHexStacks(state: GameState, enemy: EnemyStateData): number {
-  void state;
   const stacks = enemy.hexStacks ?? (hasHex(enemy) ? 1 : 0);
   enemy.hexStacks = 0;
+  if (stacks > 0) spawnHexBurst(state, enemy.x, enemy.lane, stacks);
   return stacks;
 }
 
@@ -1768,10 +1797,13 @@ export function applySpiritThread(state: GameState, enemy: EnemyStateData, stack
 }
 
 /** Spend a demon's Spirit Threads (lattice shatter / sunburst). Returns the stacks consumed. */
-export function consumeSpiritThreads(enemy: EnemyStateData): number {
+export function consumeSpiritThreads(enemy: EnemyStateData, state?: GameState): number {
   const stacks = spiritThreadStacks(enemy);
   enemy.threadStacks = 0;
   enemy.threadTimer = 0;
+  if (stacks > 0 && state) {
+    spawnSpiritFlowerBurst(state, enemy.x, enemy.lane, stacks);
+  }
   return stacks;
 }
 
@@ -2409,10 +2441,12 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
   breakShadowWebsInRange(state, CHARACTERS[state.char].range + (kind === 'heavy' ? 48 : combo * 10), kind === 'heavy' ? 0.85 : 0.72);
   if (state.char === 'gwyn') {
     const p = state.player;
-    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
+    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1 + gcfg.s3DomainSoldierAtkBonus : 1;
     const soldierBonus = (p.gwynSoldiers ?? 0) * 3;
     const ashMult = 1 + Math.min(8, p.gwynAshStacks ?? 0) * 0.04;
-    const dmg = Math.round((CHARACTERS.gwyn.damage * (kind === 'heavy' ? 1.4 : 1 + (combo - 1) * 0.14) + soldierBonus) * domainMult * ashMult);
+    const comboFlat = gcfg.basicCombo[Math.max(0, Math.min(2, combo - 1))] ?? gcfg.baseDmg;
+    const dmg = Math.round(((kind === 'heavy' ? comboFlat * 1.25 : comboFlat) + soldierBonus) * domainMult * ashMult);
     const hitRange = CHARACTERS.gwyn.range + (combo === 3 || kind === 'heavy' ? 120 : 28);
     if (combo === 3 || kind === 'heavy') {
       addSkillEffect(state, 'phantomReapWave', p.x + p.facing * 42, p.lane, p.facing, 0.42, 0, false);
@@ -2425,12 +2459,31 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
       burst(state, e.x, groundY(e.lane) - 52, '#22d3ee', 6, 120);
       if (!wasDead && e.dead) killed += 1;
     });
-    if (killed > 0) {
-      const cap = (p.gwynVanguardTimer ?? 0) > 0 ? 5 : 4;
-      p.gwynSoldiers = Math.min(cap, (p.gwynSoldiers ?? 0) + killed);
-      p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + killed);
-      floatText(state, p.x, groundY(p.lane) - 134, `Arise · Soldier ×${p.gwynSoldiers}`, '#22d3ee');
-    }
+      if (killed > 0) {
+        const cap = (p.gwynVanguardTimer ?? 0) > 0 ? 4 : (p.gwynDomainTimer ?? 0) > 0 ? 4 : 3;
+        if (!state.shadowSoldiers) state.shadowSoldiers = [];
+        for (let k = 0; k < killed; k += 1) {
+          if (state.shadowSoldiers.filter((s) => s.phase !== 'death').length >= cap) break;
+          const spawnX = (targets[0]?.x ?? p.x + p.facing * 90);
+          state.shadowSoldiers.push({
+            id: state.nextEnemyId++,
+            x: spawnX,
+            lane: p.lane,
+            facing: p.facing >= 0 ? 1 : -1,
+            hp: Math.round(p.maxHp * 0.6),
+            maxHp: Math.round(p.maxHp * 0.6),
+            phase: 'spawn',
+            phaseTime: 0,
+            life: 12,
+            hit1Done: false,
+            hit2Done: false,
+            deathBurstDone: false,
+          });
+        }
+        p.gwynSoldiers = state.shadowSoldiers.filter((s) => s.phase !== 'death').length;
+        p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + killed);
+        floatText(state, p.x, groundY(p.lane) - 134, `Arise · Soldier ×${p.gwynSoldiers}`, '#22d3ee');
+      }
     return;
   }
   if (state.char === 'asta') {
@@ -2443,15 +2496,11 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
       damageEnemy(state, e, dmg, p.facing, true, 10);
       burst(state, e.x, groundY(e.lane) - 52, '#86efac', 7, 110);
     });
-    // Passive — Four-Leaf Grace: every 4th cast heals ~6% max HP + clover burst.
+    // Passive — Four-Leaf Grace: every 4th cast spawns a floating Clover Mote (asta-passive-atlas.webp).
     const nextCount = (p.astaCastCount ?? 0) + 1;
     p.astaCastCount = nextCount;
     if (nextCount % 4 === 0) {
-      const heal = Math.max(4, Math.round(p.maxHp * 0.06));
-      p.hp = Math.min(p.maxHp, p.hp + heal);
-      p.astaWardTimer = Math.max(p.astaWardTimer ?? 0, 1.5);
-      burst(state, p.x, groundY(p.lane) - 48, '#4ade80', 12, 130);
-      floatText(state, p.x, groundY(p.lane) - 122, `+${heal} HP · Grace`, '#86efac');
+      spawnCloverMote(state, p.x + p.facing * 64, p.lane);
     }
     return;
   }
@@ -2460,6 +2509,9 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
     return;
   }
   if (state.char === 'hana') {
+    const nextCount = (state.player.astaCastCount ?? 0) + 1;
+    state.player.astaCastCount = nextCount;
+    if (nextCount % 4 === 0) spawnHanaPetal(state);
     hanaBasicHit(state, combo, kind);
     return;
   }
@@ -2565,7 +2617,7 @@ function lumiUltimateHit(state: GameState): void {
     const direction = Math.sign(enemy.x - originX) || player.facing;
     const stacks = spiritThreadStacks(enemy);
     const finisher = Math.round(CELESTIAL_SOUL_WEAVER.burstDamage * (1 + SPIRIT_THREAD.weaverBonusPerStack * stacks));
-    consumeSpiritThreads(enemy);
+    consumeSpiritThreads(enemy, state);
     damageEnemy(state, enemy, finisher, direction, false, 18);
     if (!enemy.dead) {
       enemy.stun = Math.max(enemy.stun ?? 0,
@@ -2639,23 +2691,22 @@ function theoUltimateHit(state: GameState): void {
 export function ultimateHit(state: GameState): void {
   if (state.char === 'gwyn') {
     const p = state.player;
-    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
-    p.gwynSoldiers = 5;
-    p.gwynVanguardTimer = LEGION_OF_ASH.vanguardDuration;
-    p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + 3);
+    const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
+    const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1 + gcfg.s3DomainSoldierAtkBonus : 1;
+    // F06 (Ground Impact): Hit 1 (flat from s4Hits[0]), 50ms hitstop, 7px shake, pull inward.
     state.enemies.forEach((enemy) => {
       if (enemy.dead) return;
       if (Math.abs(enemy.x - p.x) <= LEGION_OF_ASH.radius) {
-        enemy.stun = Math.max(enemy.stun ?? 0, enemy.kind === 'boss' ? 0.9 : 1.6);
-        damageEnemy(state, enemy, Math.round(LEGION_OF_ASH.damage * domainMult), Math.sign(enemy.x - p.x) || p.facing, false, 44);
+        enemy.x = enemy.x + (p.x - enemy.x) * 0.25;
+        enemy.slow = Math.max(enemy.slow, 2.2);
+        damageEnemy(state, enemy, Math.max(1, Math.round(gcfg.s4Hits[0] * domainMult)), Math.sign(enemy.x - p.x) || p.facing, false, 14);
       }
     });
-    burst(state, p.x, groundY(p.lane) - 55, '#22d3ee', 34, 290);
-    burst(state, p.x, groundY(p.lane) - 70, '#0f172a', 26, 260);
-    burst(state, p.x, groundY(p.lane) - 80, '#fbbf24', 18, 220);
+    burst(state, p.x, groundY(p.lane) - 36, '#22d3ee', 20, 210);
+    burst(state, p.x, groundY(p.lane) - 42, '#0f172a', 18, 190);
     floatText(state, p.x, groundY(p.lane) - 168, 'COMMAND: ARISE!', '#67e8f9');
-    state.shake = Math.max(state.shake, 16);
-    state.hitStop = Math.max(state.hitStop, 0.08);
+    state.shake = Math.max(state.shake, 7);
+    state.hitStop = Math.max(state.hitStop, 0.05);
     return;
   }
   if (state.char === 'asta') {
@@ -3061,15 +3112,16 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'sovereignsAuthority') {
+    const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
     const centerX = player.x + player.facing * 200;
-    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1 + gcfg.s3DomainSoldierAtkBonus : 1;
     addSkillEffect(state, 'sovereignsAuthority', centerX, player.lane, player.facing, 0.72, 0, true);
     state.enemies.forEach((e) => {
       if (e.dead) return;
       if (Math.abs(e.x - centerX) <= 260 && Math.abs(e.lane - player.lane) <= 1.2) {
         e.x = e.x + (centerX - e.x) * 0.65;
         e.stun = Math.max(e.stun ?? 0, e.kind === 'boss' ? 0.55 : 1.15);
-        damageEnemy(state, e, Math.round(34 * domainMult), player.facing, true, 18);
+        damageEnemy(state, e, Math.round(gcfg.s1Authority * domainMult), player.facing, true, 18);
       }
     });
     burst(state, centerX, groundY(player.lane) - 36, '#22d3ee', 20, 210);
@@ -3096,8 +3148,9 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     state.enemies.forEach((e) => {
       if (e.dead) return;
       if (Math.abs(e.x - player.x) <= 170 && Math.abs(e.lane - player.lane) <= 1.0) {
-        const execBonus = (e.stun ?? 0) > 0 || e.hp < e.maxHp * 0.45 ? 1.55 : 1;
-        damageEnemy(state, e, Math.round(44 * domainMult * execBonus), player.facing, false, 24);
+        const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
+        const execBonus = (e.stun ?? 0) > 0 || e.hp < e.maxHp * 0.3 ? 1 + gcfg.s2ExecuteBonus : 1;
+        damageEnemy(state, e, Math.round(gcfg.s2Exchange * domainMult * execBonus), player.facing, false, 24);
       }
     });
     burst(state, player.x, groundY(player.lane) - 48, '#22d3ee', 18, 190);
@@ -3109,11 +3162,14 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     player.gwynDomainTimer = 6.0;
     const cap = (player.gwynVanguardTimer ?? 0) > 0 ? 5 : 4;
     player.gwynSoldiers = Math.max(player.gwynSoldiers ?? 0, Math.min(cap, 2));
+    const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
     state.enemies.forEach((e) => {
       if (e.dead) return;
       if (Math.abs(e.x - player.x) <= 320 && Math.abs(e.lane - player.lane) <= 1.5) {
         e.slow = Math.max(e.slow, 4.0);
-        damageEnemy(state, e, 26, Math.sign(e.x - player.x) || player.facing, true, 16);
+        if (gcfg.s3DomainFlat > 0) {
+          damageEnemy(state, e, gcfg.s3DomainFlat, Math.sign(e.x - player.x) || player.facing, true, 16);
+        }
       }
     });
     burst(state, player.x, groundY(player.lane) - 34, '#0f172a', 26, 220);
@@ -3362,6 +3418,73 @@ function updateSkills(state: GameState, dt: number): void {
   const player = state.player;
   state.effects.forEach((effect) => {
     effect.time += dt;
+    if (effect.kind === 'legionOfAsh' && !effect.hostile) {
+      const p = state.player;
+      const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
+      const domainMult = (p.gwynDomainTimer ?? 0) > 0 ? 1 + gcfg.s3DomainSoldierAtkBonus : 1;
+      // Hit 2 (F08, 0.79s): Shadow Knights surge
+      if (effect.pulse < 1 && effect.time >= 0.79) {
+        effect.pulse = 1;
+        state.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - p.x) <= LEGION_OF_ASH.radius) {
+            damageEnemy(state, e, Math.max(1, Math.round(gcfg.s4Hits[1] * domainMult)), Math.sign(e.x - p.x) || p.facing, false, 16);
+          }
+        });
+        burst(state, p.x, groundY(p.lane) - 42, '#22d3ee', 18, 220);
+      }
+      // Hit 3 (F10, 1.07s): Shadow Marshal Cleave + 80ms heavy hitstop + 13px shake
+      if (effect.pulse < 2 && effect.time >= 1.07) {
+        effect.pulse = 2;
+        state.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - p.x) <= LEGION_OF_ASH.radius + 80) {
+            e.stun = Math.max(e.stun ?? 0, e.kind === 'boss' ? 0.8 : 1.4);
+            damageEnemy(state, e, Math.max(1, Math.round(gcfg.s4Hits[2] * domainMult)), Math.sign(e.x - p.x) || p.facing, false, 34);
+          }
+        });
+        burst(state, p.x, groundY(p.lane) - 65, '#67e8f9', 26, 280);
+        state.shake = Math.max(state.shake, 13);
+        state.hitStop = Math.max(state.hitStop, 0.08);
+      }
+      // Hit 4 (F11, 1.16s): Crater Detonation + Vanguard summon + full Soldier refresh
+      if (effect.pulse < 3 && effect.time >= 1.16) {
+        effect.pulse = 3;
+        if (!state.shadowSoldiers) state.shadowSoldiers = [];
+        state.shadowSoldiers.forEach((s) => {
+          if (s.phase !== 'death') {
+            s.hp = s.maxHp;
+            s.life = 12;
+          }
+        });
+        while (state.shadowSoldiers.filter((s) => s.phase !== 'death').length < 4) {
+          const offset = (state.shadowSoldiers.length - 1.5) * 90;
+          state.shadowSoldiers.push({
+            id: state.nextEnemyId++,
+            x: p.x + offset,
+            lane: p.lane,
+            facing: p.facing >= 0 ? 1 : -1,
+            hp: Math.round(p.maxHp * 0.6),
+            maxHp: Math.round(p.maxHp * 0.6),
+            phase: 'spawn',
+            phaseTime: 0,
+            life: 12,
+            hit1Done: false,
+            hit2Done: false,
+            deathBurstDone: false,
+          });
+        }
+        p.gwynSoldiers = state.shadowSoldiers.filter((s) => s.phase !== 'death').length;
+        p.gwynVanguardTimer = LEGION_OF_ASH.vanguardDuration;
+        p.gwynAshStacks = Math.min(8, (p.gwynAshStacks ?? 0) + 3);
+        state.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - p.x) <= LEGION_OF_ASH.radius) {
+            damageEnemy(state, e, Math.max(1, Math.round(gcfg.s4Hits[3] * domainMult)), Math.sign(e.x - p.x) || p.facing, false, 40);
+          }
+        });
+        burst(state, p.x, groundY(p.lane) - 55, '#fbbf24', 18, 220);
+        floatText(state, p.x, groundY(p.lane) - 148, 'Vanguard Arises!', '#fbbf24');
+      }
+      return;
+    }
     if (effect.kind === 'voltDash') {
       if (effect.time < effect.delay) return;
       effect.x += effect.facing * 1250 * dt;
@@ -4146,7 +4269,7 @@ function updateSkills(state: GameState, dt: number): void {
           if (!inBloomZone(enemy)) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
           // Payoff hit: harvest the demon's flowers for +5 damage each.
-          const harvested = consumeSpiritThreads(enemy);
+          const harvested = consumeSpiritThreads(enemy, state);
           damageEnemy(state, enemy, SPIRIT_BLOOM_BARRAGE.detonateDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, 10);
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#fef3c7', 10, 150);
         });
@@ -4214,7 +4337,7 @@ function updateSkills(state: GameState, dt: number): void {
           pack.forEach((enemy, index) => {
             const direction = Math.sign(enemy.x - effect.x) || effect.facing;
             const stacks = spiritThreadStacks(enemy);
-            consumeSpiritThreads(enemy);
+            consumeSpiritThreads(enemy, state);
             damageEnemy(state, enemy, splitShare(pool, index, pack.length), direction, false, SPIRIT_LATTICE.shatterKnockback);
             if (stacks > 0 && !enemy.dead) {
               floatText(state, enemy.x, groundY(enemy.lane) - 110, `Shatter x${stacks}!`, '#a7f3d0');
@@ -4294,7 +4417,7 @@ function updateSkills(state: GameState, dt: number): void {
           if (bodyGapFrom(enemy, effect.x, effect.lane) >= FAERIE_WARD.burstRadius) return;
           const direction = Math.sign(enemy.x - effect.x) || effect.facing;
           // Payoff hit: the burst harvests the demon's flowers for +5 each.
-          const harvested = consumeSpiritThreads(enemy);
+          const harvested = consumeSpiritThreads(enemy, state);
           damageEnemy(state, enemy, FAERIE_WARD.burstDamage + SPIRIT_THREAD.skillBonusPerStack * harvested, direction, false, FAERIE_WARD.burstKnockback / 5);
           if (enemy.kind !== 'boss') {
             enemy.x = clamp(enemy.x + direction * FAERIE_WARD.knockback, 50, GAME_WIDTH - 50);
@@ -9879,6 +10002,7 @@ export function advanceStage(state: GameState): void {
   state.player.jump = 0;
   state.player.jumpVy = 0;
   state.player.webSnareTimer = 0;
+  resetAllyForStage(state);
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(state.mode === 'story' ? state.chapter : state.wave).name} · vitality restored`;
   state.bannerTime = 2;
@@ -9961,6 +10085,7 @@ export function restartStage(state: GameState): void {
   player.momentum = 0;
   player.momentumTimer = 0;
   player.laneCd = 0;
+  resetAllyForStage(state);
   state.banner = state.mode === 'story' ? `Chapter ${state.chapter}` : `Wave ${state.wave}`;
   state.bannerSub = `${stageContentFor(stage).name} · Survive the hunt.`;
   state.bannerTime = 2.2;
@@ -10176,6 +10301,200 @@ function updateEffects(state: GameState, dt: number): void {
     }
     bursts.length = bw;
   }
+}
+
+function updateShadowSoldiers(state: GameState, dt: number): void {
+  const list = state.shadowSoldiers;
+  if (!list || list.length === 0) return;
+  const p = state.player;
+  const isPvp = state.mode === 'arena';
+  const cfg = PASSIVE_CONFIG[isPvp ? 'pvp' : 'pve'];
+  const domainOn = (p.gwynDomainTimer ?? 0) > 0;
+  const speed = cfg.moveSpeed * (domainOn ? 1 + cfg.domainSpeedBonus : 1);
+  const atkMult = (domainOn ? 1 + cfg.domainAtkBonus : 1) * cfg.soldierAtkRatio;
+  const baseDmg = Math.max(1, Math.round(CHARACTERS.gwyn.damage * atkMult));
+
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const s = list[i];
+    s.phaseTime += dt;
+    if (s.phase !== 'death') {
+      s.life -= dt;
+      if (s.life <= 0 || s.hp <= 0) {
+        s.phase = 'death';
+        s.phaseTime = 0;
+        s.deathBurstDone = false;
+      }
+    }
+
+    if (s.phase === 'spawn') {
+      // R1 (F01-F04): 110 + 100 + 120 + 150 = 480ms
+      if (s.phaseTime >= 0.48) {
+        s.phase = 'chase';
+        s.phaseTime = 0;
+      }
+      continue;
+    }
+
+    if (s.phase === 'death') {
+      // R4 (F13-F16): 100 + 100 + 120 + 140 = 460ms; parting AoE burst at F15 (0.20s)
+      if (!s.deathBurstDone && s.phaseTime >= 0.2) {
+        s.deathBurstDone = true;
+        state.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - s.x) <= 130 && Math.abs(e.lane - s.lane) <= 1) {
+            damageEnemy(state, e, Math.max(1, Math.round(baseDmg * 0.8)), Math.sign(e.x - s.x) || s.facing, false, 14);
+          }
+        });
+        burst(state, s.x, groundY(s.lane) - 36, '#22d3ee', 12, 160);
+      }
+      if (s.phaseTime >= 0.46) {
+        list.splice(i, 1);
+      }
+      continue;
+    }
+
+    const target = state.enemies
+      .filter((e) => !e.dead && Math.abs(e.x - p.x) <= 620)
+      .sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0] ?? null;
+
+    if (s.phase === 'attack') {
+      // R3 (F09-F12): 110 + 90 + 110 + 120 = 430ms
+      // Hit 1 (F10, 0.11s): 40% DMG + mini-stagger
+      if (!s.hit1Done && s.phaseTime >= 0.11) {
+        s.hit1Done = true;
+        if (target && Math.abs(target.x - s.x) <= 155) {
+          const hitDmg = Math.max(1, Math.round(baseDmg * 0.4));
+          damageEnemy(state, target, hitDmg, s.facing, false, 10);
+          if (domainOn && cfg.domainLifestealToGwyn > 0) p.hp = Math.min(p.maxHp, p.hp + Math.max(1, Math.round(hitDmg * cfg.domainLifestealToGwyn)));
+          burst(state, target.x, groundY(target.lane) - 46, '#22d3ee', 5, 100);
+        }
+      }
+      // Hit 2 (F11, 0.20s): 60% DMG cleave
+      if (!s.hit2Done && s.phaseTime >= 0.2) {
+        s.hit2Done = true;
+        let total = 0;
+        state.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - s.x) <= 165 && Math.abs(e.lane - s.lane) <= 1.1) {
+            const hitDmg = Math.max(1, Math.round(baseDmg * 0.6));
+            damageEnemy(state, e, hitDmg, s.facing, false, 16);
+            total += hitDmg;
+          }
+        });
+        if (domainOn && total > 0 && cfg.domainLifestealToGwyn > 0) p.hp = Math.min(p.maxHp, p.hp + Math.max(1, Math.round(total * cfg.domainLifestealToGwyn)));
+      }
+      if (s.phaseTime >= 0.43) {
+        s.phase = 'chase';
+        s.phaseTime = 0;
+        s.hit1Done = false;
+        s.hit2Done = false;
+      }
+      continue;
+    }
+
+    // Chase phase (R2 loop: 410ms)
+    const destX = target ? target.x - Math.sign(target.x - s.x || 1) * 90 : p.x - p.facing * (70 + (i % 3) * 32);
+    const destLane = target ? target.lane : p.lane;
+    const dx = destX - s.x;
+    if (Math.abs(dx) > 14) {
+      s.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
+      s.facing = dx >= 0 ? 1 : -1;
+    } else if (target) {
+      s.facing = target.x >= s.x ? 1 : -1;
+    } else {
+      s.facing = p.facing >= 0 ? 1 : -1;
+    }
+    const dl = destLane - s.lane;
+    if (Math.abs(dl) > 0.04) s.lane += clamp(dl, -dt * 2.4, dt * 2.4);
+
+    if (target && Math.abs(target.x - s.x) <= 120 && Math.abs(target.lane - s.lane) <= 0.9) {
+      s.phase = 'attack';
+      s.phaseTime = 0;
+      s.hit1Done = false;
+      s.hit2Done = false;
+    }
+  }
+  p.gwynSoldiers = list.filter((s) => s.phase !== 'death').length;
+}
+
+function spawnHanaPetal(state: GameState): void {
+  const p = state.player;
+  if (state.char !== 'hana') return;
+  if (!state.hanaPetals) state.hanaPetals = [];
+  const cap = p.attack?.kind === 'ultimate' ? 3 : 2;
+  if (state.hanaPetals.filter((pt) => pt.phase !== 'pop').length >= cap) return;
+  state.hanaPetals.push({
+    id: state.nextEnemyId++,
+    x: p.x + p.facing * 54,
+    lane: p.lane,
+    phase: 'spawn',
+    phaseTime: 0,
+    life: 6.0,
+  });
+}
+
+function updateHanaPetals(state: GameState, dt: number): void {
+  const list = state.hanaPetals;
+  if (!list || list.length === 0) return;
+  const p = state.player;
+  const isPvp = state.mode === 'arena';
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const pt = list[i];
+    pt.phaseTime += dt;
+    if (pt.phase !== 'pop') {
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        pt.phase = 'pop';
+        pt.phaseTime = 0;
+        pt.popKind = 'sting';
+      }
+    }
+    if (pt.phase === 'spawn') {
+      if (pt.phaseTime >= 0.36) {
+        pt.phase = 'drift';
+        pt.phaseTime = 0;
+      }
+      continue;
+    }
+    if (pt.phase === 'pop') {
+      if (pt.phaseTime >= 0.42) list.splice(i, 1);
+      continue;
+    }
+    // Gentle drift toward Hana when close or low HP.
+    const dx = p.x - pt.x;
+    if (Math.abs(dx) <= 220 && p.hp < p.maxHp * 0.85) {
+      pt.x += Math.sign(dx) * Math.min(Math.abs(dx), 95 * dt);
+    }
+    // Self touch: Jade-Rose Shield + active skill CD refund.
+    if (Math.abs(p.x - pt.x) <= 56 && Math.abs(p.lane - pt.lane) <= 0.85) {
+      pt.phase = 'pop';
+      pt.phaseTime = 0;
+      pt.popKind = 'shield';
+      const shield = Math.round(p.maxHp * (isPvp ? 0.08 : 0.13));
+      p.aegisShield = Math.max(p.aegisShield ?? 0, shield);
+      p.aegisTimer = Math.max(p.aegisTimer ?? 0, 3.0);
+      const refund = isPvp ? 0.95 : 0.9;
+      p.blossomSnareCd *= refund;
+      p.starfallRibbonCd *= refund;
+      p.dreamstepBloomCd *= refund;
+      burst(state, pt.x, groundY(pt.lane) - 52, '#f9a8d4', 12, 140);
+      floatText(state, pt.x, groundY(pt.lane) - 108, `Petal Ward · +${shield}`, '#fbcfe8');
+      continue;
+    }
+    // Enemy contact: Blossom Sting burst + light slow.
+    const foe = state.enemies.find((e) => !e.dead && Math.abs(e.x - pt.x) <= 58 && Math.abs(e.lane - pt.lane) <= 0.9);
+    if (foe) {
+      pt.phase = 'pop';
+      pt.phaseTime = 0;
+      pt.popKind = 'sting';
+      const dmg = Math.max(1, Math.round(CHARACTERS.hana.damage * (isPvp ? 0.35 : 0.5)));
+      foe.slow = Math.max(foe.slow, 1.2);
+      damageEnemy(state, foe, dmg, Math.sign(foe.x - pt.x) || 1, false, 10);
+      burst(state, foe.x, groundY(foe.lane) - 46, '#f472b6', 10, 130);
+    }
+  }
+}
+
+export function castAllyAssist(state: GameState): boolean {
+  return triggerAllyAssist(state, { damageEnemy, burst, floatText, addEnergy });
 }
 
 export function updateGame(state: GameState, dt: number, input: InputState): void {
@@ -10398,6 +10717,12 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   updateSkills(state, step);
   updateDecoys(state, step);
   updatePet(state, step);
+  updateShadowSoldiers(state, step);
+  updateHanaPetals(state, step);
+  updateCloverMotes(state, step, { burst, floatText });
+  updateSpiritFlowerBursts(state, step);
+  updateHexBursts(state, step);
+  updateAlly(state, step, { damageEnemy, burst, floatText, addEnergy });
   updateEnemies(state, step);
   updateEnemyProjectiles(state, step);
   updateBossHazards(state, step);

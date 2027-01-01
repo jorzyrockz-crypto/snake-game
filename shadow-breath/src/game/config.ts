@@ -263,9 +263,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'gwynAction',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 98,
-    speed: 248,
-    damage: 19,
+    hp: 94,
+    speed: 238,
+    damage: 16,
     range: 195,
     color: '#22d3ee',
     secondary: '#fbbf24',
@@ -400,13 +400,14 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
   },
   gwyn: {
     asset: 'gwynStates',
-    file: 'ui/gwyn-portrait.webp',
-    width: 512,
-    height: 512,
-    columns: 1,
-    rows: 1,
+    file: 'gwyn-states-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
     cellSize: 512,
-    rowMap: { air: 0, knock: 0, lowHp: 0, death: 0 },
+    // Authored order: R1 Celebrate, R2 Knock Back, R3 Low HP, R4 Death.
+    rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
 };
 
@@ -513,13 +514,14 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
   },
   gwyn: {
     asset: 'gwynAction',
-    file: 'ui/gwyn-portrait.webp',
-    width: 512,
-    height: 512,
-    columns: 1,
-    rows: 1,
+    file: 'gwyn-action-atlas.webp',
+    width: 2048,
+    height: 2048,
+    columns: 4,
+    rows: 4,
     cellSize: 512,
-    rowMap: { idle: 0, run: 0, attack: 0, special: 0 },
+    // Authored order: R1 Idle, R2 Run, R3 Jump, R4 Basic Attack (Phantom Reap).
+    rowMap: { idle: 0, run: 1, attack: 3, special: 3 },
   },
 };
 
@@ -1174,15 +1176,72 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
   },
 };
 
+export interface GwynDamageConfig {
+  baseHp: number;
+  baseDmg: number;
+  basicCombo: [number, number, number];
+  s1Authority: number;
+  s2Exchange: number;
+  s2ExecuteBonus: number;
+  s3DomainFlat: number;
+  s3DomainSoldierAtkBonus: number;
+  s4Hits: [number, number, number, number];
+  soldierAtkRatio: number;
+}
+
+export const GWYN_DAMAGE: Record<'pve' | 'pvp', GwynDamageConfig> = {
+  pve: {
+    baseHp: 94,
+    baseDmg: 16,
+    basicCombo: [10, 12, 18],
+    s1Authority: 18,
+    s2Exchange: 22,
+    s2ExecuteBonus: 0.20,
+    s3DomainFlat: 12,
+    s3DomainSoldierAtkBonus: 0.25,
+    s4Hits: [15, 19, 27, 15],
+    soldierAtkRatio: 0.40,
+  },
+  pvp: {
+    baseHp: 94,
+    baseDmg: 16,
+    basicCombo: [9, 10, 15],
+    s1Authority: 13,
+    s2Exchange: 16,
+    s2ExecuteBonus: 0.15,
+    s3DomainFlat: 0,
+    s3DomainSoldierAtkBonus: 0.15,
+    s4Hits: [10, 13, 18, 11],
+    soldierAtkRatio: 0.25,
+  },
+};
+
 export const LEGION_OF_ASH = {
   name: 'Command: Arise — Legion of Ash',
   key: 'E / K',
   damage: 92,
-  radius: 640,
-  duration: 1.9,
-  impactTime: 0.72,
+  radius: 360,
+  frameDurationsMs: [
+    110, 110, 110, 150, // Row 1 (F01–F04): Awakening, Beacon, Ascent, Apex Hold
+    80, 90, 140, 150,   // Row 2 (F05–F08): Plunge, Impact (Hit 1), Arise, Emergence (Hit 2)
+    130, 90, 130, 140,  // Row 3 (F09–F12): Marshal Manifest, Cleave (Hit 3), Climax (Hit 4), Vanguard
+    120, 120, 130, 130, // Row 4 (F13–F16): Dissipation, Smoke Drift, Calm Breath, Ready Reset
+  ] as readonly number[],
+  duration: 1.93,
+  impactTime: 0.56, // F06 Ground Impact (20% DMG + 50ms hitstop)
   vanguardDuration: 8.0,
 } as const;
+
+export function legionFrameAt(elapsedSec: number): number {
+  const ms = Math.max(0, elapsedSec * 1000);
+  let acc = 0;
+  const durations = LEGION_OF_ASH.frameDurationsMs;
+  for (let i = 0; i < durations.length; i += 1) {
+    acc += durations[i];
+    if (ms < acc) return i;
+  }
+  return 15;
+}
 
 export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...YUKI_SKILLS,

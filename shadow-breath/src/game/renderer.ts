@@ -1,4 +1,7 @@
 import { AssetLibrary, assetUrl } from './assets';
+import { cloverMoteCellIndex } from './astaPassive';
+import { spiritFlowerBurstCell, spiritFlowerMarkCell } from './lumiPassive';
+import { hexBurstCell, hexMarkCell } from './vexaPassive';
 
 let spiritLanternImg: HTMLImageElement | null = null;
 function getSpiritLanternImage(): HTMLImageElement | null {
@@ -93,16 +96,17 @@ import {
   RANGED_MINION_SPECS,
   REN_IGNITE_MARK,
   REN_IGNITE_MARK_ATLAS,
-  SAMURAI_BOSS_ATLASES,
-  SAMURAI_BOSS_SKILLS,
-  sanctuaryFrameAt,
   SEISMIC_COUNTER,
-  SIDE_SCROLL_PAD,
-  SKILL_ATLASES,
-  SPIRIT_BLOOM_BARRAGE,
   SPIRIT_FIST_BARRAGE,
+  SPIRIT_BLOOM_BARRAGE,
   SPIRIT_LATTICE,
   SPIRIT_THREAD,
+  legionFrameAt,
+  sanctuaryFrameAt,
+  SAMURAI_BOSS_ATLASES,
+  SAMURAI_BOSS_SKILLS,
+  SIDE_SCROLL_PAD,
+  SKILL_ATLASES,
   stageFor,
   STATE_ATLASES,
   VEXA_BOLT_ATLAS,
@@ -1022,139 +1026,60 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     ) {
       const p = Math.max(0, Math.min(1, local / Math.max(0.05, effect.duration)));
       const gy = groundY(effect.lane);
-      const borrowedKey = effect.kind === 'phantomReapWave'
-        ? 'vexaBolt'
-        : effect.kind === 'shadowExchange'
-          ? 'vexaBlink'
-          : effect.kind === 'legionOfAsh'
-            ? 'vexaEclipse'
-            : null;
-      const borrowed = borrowedKey ? usableImage(assets.get(borrowedKey), 512, 512) : null;
-      if (borrowedKey && !borrowed) requestAtlasArt(assets, borrowedKey);
+      const projImg = usableImage(assets.get('gwynProjectiles'), 2048, 2048);
+      if (!projImg) requestAtlasArt(assets, 'gwynProjectiles');
+      const passiveImg = effect.kind === 'legionOfAsh' ? usableImage(assets.get('gwynPassive'), 2048, 2048) : null;
+      if (effect.kind === 'legionOfAsh' && !passiveImg) requestAtlasArt(assets, 'gwynPassive');
 
       ctx.save();
-      if (effect.kind === 'paleDomain') {
-        const alpha = p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1;
-        const rad = 310 * Math.min(1, p * 4.5);
-        ctx.translate(effect.x, gy - 6);
-        ctx.globalAlpha = 0.72 * alpha;
-        ctx.fillStyle = 'rgba(4, 10, 20, 0.78)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rad, rad * 0.24, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rad * 0.94, rad * 0.22, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rad * 0.62, rad * 0.14, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let i = 0; i < 6; i += 1) {
-          const ang = (i / 6) * Math.PI * 2 + local * 0.9;
-          const wx = Math.cos(ang) * rad * 0.75;
-          const wy = Math.sin(ang) * rad * 0.16 - ((local * 40 + i * 23) % 58);
-          ctx.fillStyle = i % 2 === 0 ? '#22d3ee' : '#67e8f9';
-          ctx.beginPath();
-          ctx.arc(wx, wy, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (effect.kind === 'sovereignsAuthority') {
-        const alpha = 1 - p;
-        const r = 190 * (0.35 + p * 0.85);
-        ctx.translate(effect.x, gy - 42);
-        ctx.globalAlpha = alpha * 0.92;
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 18;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r, r * 0.42, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.85, r * 0.34, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        // Downward crush spear
-        ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
-        ctx.fillRect(-10, -140 + p * 120, 20, 120);
+      ctx.imageSmoothingEnabled = true;
+      if (effect.kind === 'sovereignsAuthority') {
+        const frameIdx = Math.min(3, Math.floor(p * 4));
+        ctx.translate(effect.x, gy - 84);
+        if (effect.facing < 0) ctx.scale(-1, 1);
+        if (projImg) drawAtlasFrame4x4(ctx, projImg, frameIdx, 270, 270);
+      } else if (effect.kind === 'shadowExchange') {
+        const frameIdx = 4 + Math.min(3, Math.floor(p * 4));
+        ctx.translate(effect.x, gy - 68);
+        if (effect.facing < 0) ctx.scale(-1, 1);
+        if (projImg) drawAtlasFrame4x4(ctx, projImg, frameIdx, 230, 230);
+      } else if (effect.kind === 'paleDomain') {
+        const frameIdx = p < 0.08 ? 8 : p < 0.22 ? 9 : p < 0.85 ? 10 : 11;
+        ctx.translate(effect.x, gy - 96);
+        ctx.globalAlpha = p > 0.88 ? (1 - p) / 0.12 : 0.92;
+        if (projImg) drawAtlasFrame4x4(ctx, projImg, frameIdx, 390, 310);
       } else if (effect.kind === 'phantomReapWave') {
         const drawX = effect.x + effect.facing * p * 310;
-        ctx.translate(drawX, gy - 68);
-        ctx.scale(effect.facing, 1);
-        ctx.globalAlpha = 1 - p * 0.65;
-        if (borrowed) {
-          drawAtlasFrame4x4(ctx, borrowed, Math.floor(p * 12) % 16, 128, 128);
-        }
-        ctx.strokeStyle = '#0b1120';
-        ctx.lineWidth = 16;
-        ctx.beginPath();
-        ctx.arc(-18, 0, 48, -1.1, 1.1);
-        ctx.stroke();
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.arc(-16, 0, 48, -1.05, 1.05);
-        ctx.stroke();
-      } else if (effect.kind === 'shadowExchange') {
-        ctx.translate(effect.x, gy - 54);
-        ctx.globalAlpha = 1 - p;
-        if (borrowed) {
-          drawAtlasFrame4x4(ctx, borrowed, Math.min(15, Math.floor(p * 16)), 180, 180);
-        }
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
-        ctx.beginPath();
-        ctx.ellipse(0, 42, 74 * (1 - p * 0.3), 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
+        ctx.translate(drawX, gy - 72);
+        if (effect.facing < 0) ctx.scale(-1, 1);
+        ctx.globalAlpha = 1 - p * 0.55;
+        if (projImg) drawAtlasFrame4x4(ctx, projImg, 6, 170, 170);
       } else if (effect.kind === 'legionOfAsh') {
-        const alpha = p > 0.82 ? (1 - p) / 0.18 : 1;
-        ctx.translate(effect.x, gy);
-        ctx.globalAlpha = alpha;
-        // Expanding Abyssal Shadow Sea
-        const seaR = 390 * Math.min(1, p * 2.6);
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
-        ctx.beginPath();
-        ctx.ellipse(0, -4, seaR, seaR * 0.22, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-        if (borrowed) {
+        const ultVfxImg = usableImage(assets.get('gwynUltVfx'), 2048, 2048);
+        if (!ultVfxImg) requestAtlasArt(assets, 'gwynUltVfx');
+        // Lock strictly 1:1 with Gwyn's Ult cast timer using exact 16-frame choreography.
+        const clock = state.char === 'gwyn' && state.player.attack?.kind === 'ultimate'
+          ? state.player.attack.time
+          : local;
+        const f16 = legionFrameAt(clock);
+        const anchorX = state.char === 'gwyn' ? state.player.x : effect.x;
+        // Lift VFX vertically with Gwyn during Spectral Ascent / Apex Charge (F03–F05).
+        const liftY = f16 === 2 ? -64 : f16 === 3 ? -86 : f16 === 4 ? -32 : 0;
+        const isGroundSea = f16 >= 6 && f16 <= 11;
+        const drawW = isGroundSea ? 440 : 390;
+        const drawH = isGroundSea ? 330 : 360;
+        ctx.translate(anchorX, gy - drawH * 0.44 + liftY);
+        if (effect.facing < 0) ctx.scale(-1, 1);
+        ctx.globalAlpha = f16 >= 14 ? Math.max(0, 1 - (f16 - 13.5) / 3) : 1;
+        if (ultVfxImg) drawAtlasFrame4x4(ctx, ultVfxImg, f16, drawW, drawH);
+        // Real Shadow Vanguard manifestation behind Gwyn at F11–F12!
+        if (passiveImg && f16 >= 10 && f16 <= 12) {
+          const sf = Math.floor(local * 10) % 4;
+          const c = cellOf(passiveImg, 4);
           ctx.save();
-          ctx.translate(0, -140);
-          ctx.globalAlpha = alpha * 0.65;
-          drawAtlasFrame4x4(ctx, borrowed, Math.min(15, Math.floor(p * 16)), 420, 420);
+          ctx.translate(-128, drawH * 0.44);
+          ctx.drawImage(passiveImg, sf * c, 2 * c, c, c, -72, -144, 144, 144);
           ctx.restore();
-        }
-        // Rising Shadow Knights silhouettes (blobs with glowing cyan eyes)
-        const rise = Math.min(1, p * 2.4);
-        for (let i = -3; i <= 3; i += 1) {
-          if (i === 0) continue;
-          const sx = i * 74;
-          const sh = (64 + Math.abs(i % 2) * 18) * rise;
-          ctx.fillStyle = '#060c18';
-          ctx.beginPath();
-          ctx.roundRect(sx - 18, -sh, 36, sh, [14, 14, 4, 4]);
-          ctx.fill();
-          ctx.fillStyle = '#22d3ee';
-          ctx.fillRect(sx - 7, -sh + 14, 5, 3);
-          ctx.fillRect(sx + 2, -sh + 14, 5, 3);
-        }
-        // Towering Shadow Marshal behind Gwyn during Phase 2
-        if (p > 0.28) {
-          const mRise = Math.min(1, (p - 0.28) * 3.5);
-          const mh = 185 * mRise;
-          ctx.fillStyle = 'rgba(3, 7, 18, 0.92)';
-          ctx.beginPath();
-          ctx.roundRect(-effect.facing * 92 - 36, -mh, 72, mh, [24, 24, 6, 6]);
-          ctx.fill();
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(-effect.facing * 92 - 14, -mh + 28, 9, 4);
-          ctx.fillRect(-effect.facing * 92 + 5, -mh + 28, 9, 4);
         }
       }
       ctx.restore();
@@ -2512,7 +2437,18 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   }
 
   const stateMeta = STATE_ATLASES[state.char];
-  const statePick = stateMeta && !heroPoseOverride(state)
+  // Gwyn & Asta put Celebrate (not Jump) in Row 0 of their state sheet;
+  // their real Jump & Air cycle lives in Row 2 of their base action atlas.
+  const useActionJumpRow = (state.char === 'gwyn' || state.char === 'asta')
+    && !player.attack
+    && (player.hurtT ?? 0) <= 0
+    && !state.over
+    && (player.jump > 0 || (player.laneHop ?? 0) > 0);
+  if (useActionJumpRow) {
+    row = 2;
+    frame = player.jumpVy > 220 ? 0 : player.jumpVy > 40 ? 1 : player.jumpVy > -120 ? 2 : 3;
+  }
+  const statePick = stateMeta && !heroPoseOverride(state) && !useActionJumpRow
     ? pickHeroState(
         {
           hp: player.hp,
@@ -2722,6 +2658,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       const f4 = Math.min(3, Math.floor((player.attack.time / Math.max(0.05, player.attack.duration)) * 4));
       const c = cellOf(astaAltImg, 4);
       ctx.drawImage(astaAltImg, f4 * c, astaSkillRow * c, c, c, -size / 2, -size, size, size);
+    } else if (state.char === 'gwyn' && player.attack?.kind === 'ultimate') {
+      const gwynUltImg = usableImage(assets.get('gwynUltCast'), 2048, 2048);
+      if (!gwynUltImg) requestAtlasArt(assets, 'gwynUltCast');
+      const f16 = legionFrameAt(player.attack.time);
+      const liftY = f16 === 2 ? -64 : f16 === 3 ? -86 : f16 === 4 ? -32 : 0;
+      const gSheet = gwynUltImg ?? image;
+      const c = cellOf(gSheet, 4);
+      ctx.drawImage(gSheet, (f16 % 4) * c, Math.floor(f16 / 4) * c, c, c, -size / 2, -size + liftY, size, size);
+    } else if (state.char === 'gwyn' && player.attack && (
+      player.attack.kind === 'sovereignsAuthority' ||
+      player.attack.kind === 'shadowExchange' ||
+      player.attack.kind === 'paleDomain'
+    )) {
+      const gwynSkillImg = usableImage(assets.get('gwynSkills'), 2048, 2048);
+      if (!gwynSkillImg) requestAtlasArt(assets, 'gwynSkills');
+      const gRow = player.attack.kind === 'sovereignsAuthority' ? 0
+        : player.attack.kind === 'shadowExchange' ? 1
+        : 2;
+      const gFrame = Math.min(3, Math.floor((player.attack.time / Math.max(0.05, player.attack.duration)) * 4));
+      const gSheet = gwynSkillImg ?? image;
+      const c = cellOf(gSheet, 4);
+      ctx.drawImage(gSheet, gFrame * c, gRow * c, c, c, -size / 2, -size, size, size);
     } else {
       const activeSheet = yukiPoseImg ?? image;
       const activeRow = yukiPoseImg && yukiNewRow !== undefined ? yukiNewRow : row;
@@ -2778,9 +2736,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 
   // Gwyn's awakened Shadow Soldiers orbit behind him as dark-cyan warrior silhouettes.
   if (state.char === 'gwyn') {
-    const soldierCount = Math.max(0, Math.min(5, player.gwynSoldiers ?? 0));
     const domainOn = (player.gwynDomainTimer ?? 0) > 0;
-    const vanguardOn = (player.gwynVanguardTimer ?? 0) > 0;
     if (domainOn) {
       ctx.save();
       ctx.translate(player.x, y - 4);
@@ -2793,24 +2749,52 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       ctx.stroke();
       ctx.restore();
     }
-    for (let i = 0; i < soldierCount; i += 1) {
-      const bob = Math.sin(state.elapsed * 4.2 + i * 1.4) * 5;
-      const sx = player.x - player.facing * (48 + i * 26);
-      const sy = y - 10 + bob;
-      const scale = domainOn ? 1.18 : 1;
+    const passiveImg = usableImage(assets.get('gwynPassive'), 2048, 2048);
+    const units = state.shadowSoldiers ?? [];
+    if (!passiveImg && units.length > 0) requestAtlasArt(assets, 'gwynPassive');
+    const stepFrame = (ms: number, durs: readonly number[]) => {
+      let acc = 0;
+      for (let k = 0; k < durs.length; k += 1) {
+        acc += durs[k];
+        if (ms < acc) return k;
+      }
+      return durs.length - 1;
+    };
+    for (const unit of units) {
+      const sy = groundY(unit.lane);
+      const scale = domainOn ? 1.16 : 1;
+      const ms = Math.max(0, unit.phaseTime * 1000);
+      let row = 0;
+      let col = 0;
+      if (unit.phase === 'spawn') {
+        row = 0;
+        col = stepFrame(ms, [110, 100, 120, 150]);
+      } else if (unit.phase === 'chase') {
+        row = 1;
+        col = stepFrame(ms % 410, [100, 100, 100, 110]);
+      } else if (unit.phase === 'attack') {
+        row = 2;
+        col = stepFrame(ms, [110, 90, 110, 120]);
+      } else {
+        row = 3;
+        col = stepFrame(ms, [100, 100, 120, 140]);
+      }
       ctx.save();
-      ctx.translate(sx, sy);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = vanguardOn && i === soldierCount - 1 ? '#0c1a2e' : 'rgba(6, 12, 24, 0.9)';
-      ctx.strokeStyle = vanguardOn && i === soldierCount - 1 ? '#fbbf24' : 'rgba(34, 211, 238, 0.65)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(-13, -52, 26, 52, [12, 12, 4, 4]);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = vanguardOn && i === soldierCount - 1 ? '#fbbf24' : '#22d3ee';
-      ctx.fillRect(-5, -40, 4, 2.5);
-      ctx.fillRect(2, -40, 4, 2.5);
+      ctx.translate(unit.x, sy);
+      ctx.scale(unit.facing * scale, scale);
+      if (unit.phase === 'death' && col === 3) ctx.globalAlpha = 0.55;
+      if (passiveImg) {
+        const c = cellOf(passiveImg, 4);
+        ctx.drawImage(passiveImg, col * c, row * c, c, c, -60, -120, 120, 120);
+      } else {
+        ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-13, -52, 26, 52, [12, 12, 4, 4]);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3063,15 +3047,33 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
 }
 
 /** Vexa's Hex brand hovering over hexed demons (violet counter-rotating triangles). */
-function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
+function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState, assets?: AssetLibrary): void {
+  const img = assets ? usableImage(assets.get('vexaPassive'), 2048, 2048) : null;
+  if (assets && !img) requestAtlasArt(assets, 'vexaPassive');
   ctx.save();
   state.enemies.forEach((enemy) => {
     if (enemy.dead || (enemy.hexTimer ?? 0) <= 0) return;
-    // Tone-down (MARK_TONE): a small, slow brand parked just above the bar —
-    // it reads as a status icon instead of a sigil over the demon.
-    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 300 : 192);
+    const stacks = enemy.hexStacks ?? 1;
+    const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 145 : 78);
+    if (img) {
+      // Hex mark sheet (vexaPassive) — the canonical brand when it has loaded.
+      const cell = hexMarkCell(stacks, state.elapsed);
+      const col = cell % 4;
+      const row = Math.floor(cell / 4);
+      const size = stacks >= 5 ? 84 : 68;
+      const cw = img.naturalWidth / 4;
+      const ch = img.naturalHeight / 4;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, col * cw, row * ch, cw, ch, enemy.x - size / 2, y - size / 2, size, size);
+      ctx.restore();
+      return;
+    }
+    // Procedural fallback (sheet missing): tone-down (MARK_TONE) — a small,
+    // slow brand parked just above the bar, not a sigil over the demon.
+    const fallbackY = groundY(enemy.lane) - (enemy.kind === 'boss' ? 300 : 192);
     ctx.save();
-    ctx.translate(enemy.x, y + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
+    ctx.translate(enemy.x, fallbackY + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
     ctx.globalAlpha = MARK_TONE.stackAlpha;
     ctx.strokeStyle = '#c084fc';
     ctx.fillStyle = 'rgba(168,85,247,.28)';
@@ -5513,18 +5515,31 @@ function drawBossAttackLabel(ctx: CanvasRenderingContext2D, state: GameState): v
  * stacks (4) the whole flower turns a subtle pulsating pink — the "careful,
  * big payout ready" signal. Planted only by basic arrows; harvested by skills.
  */
-function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, centerX: number, barY: number): void {
+function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState, enemy: EnemyStateData, centerX: number, barY: number, assets?: AssetLibrary): void {
   if ((enemy.threadTimer ?? 0) <= 0) return;
   const stacks = enemy.threadStacks ?? 0;
   if (stacks <= 0) return;
   const maxed = stacks >= SPIRIT_THREAD.maxStacks;
-  // Seated just above the health bar (and its name tag), centered on the bar —
-  // the old sprite-relative height landed it on the bar line, tangled with the
-  // nameplate and horns. Clamped so it stays on screen when the bar hugs the top.
   const x = centerX;
-  const y = Math.max(12, barY - 25);
-  // Tone-down (MARK_TONE): a slow breathe instead of a fast pulse, and a
-  // lighter glow so the ring above the bar does not shout over the fight.
+  const y = Math.max(20, barY - 26);
+  const flowerImg = assets ? usableImage(assets.get('lumiPassive'), 2048, 2048) : null;
+  if (assets && !flowerImg) requestAtlasArt(assets, 'lumiPassive');
+  if (flowerImg) {
+    // Spirit flower sheet (lumiPassive) — the canonical ring when it has loaded.
+    const cell = spiritFlowerMarkCell(stacks, state.elapsed);
+    const col = cell % 4;
+    const row = Math.floor(cell / 4);
+    const drawSize = maxed ? 48 : 38;
+    const cw = flowerImg.naturalWidth / 4;
+    const ch = flowerImg.naturalHeight / 4;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(flowerImg, col * cw, row * ch, cw, ch, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);
+    ctx.restore();
+    return;
+  }
+  // Procedural fallback (sheet missing): tone-down (MARK_TONE) — a slow
+  // breathe instead of a fast pulse so the ring does not shout over the fight.
   const pulse = 1 + Math.sin(state.elapsed * (maxed ? 4 : Math.PI * 2 * MARK_TONE.breatheHz)) * (maxed ? 0.18 : 0.08);
   ctx.save();
   ctx.translate(x, y);
@@ -6644,7 +6659,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   ctx.restore();
   }
-  drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY);
+  drawSpiritThreadStatus(ctx, state, enemy, statusCenterX, statusTopY, assets);
   drawZekoStaticPips(ctx, state, enemy, statusCenterX, statusTopY);
 }
 
@@ -8516,6 +8531,181 @@ function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.restore();
 }
 
+function drawHanaPetals(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const list = state.hanaPetals;
+  if (!list || list.length === 0) return;
+  const img = usableImage(assets.get('hanaPassive'), 2048, 2048);
+  if (!img) requestAtlasArt(assets, 'hanaPassive');
+  for (const pt of list) {
+    const y = groundY(pt.lane) - 56 + Math.sin(state.elapsed * 3.8 + pt.id) * 6;
+    const row = pt.phase === 'spawn' ? 0 : pt.phase === 'drift' ? 1 : pt.phase === 'lock' ? 2 : 3;
+    const col = Math.min(3, Math.floor(pt.phaseTime * (pt.phase === 'drift' ? 6 : 9)) % 4);
+    ctx.save();
+    ctx.translate(pt.x, y);
+    if (img) {
+      const c = cellOf(img, 4);
+      ctx.drawImage(img, col * c, row * c, c, c, -48, -48, 96, 96);
+    } else {
+      ctx.fillStyle = 'rgba(249, 168, 212, 0.72)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawAlly(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const ally = state.ally;
+  if (!ally) return;
+  const cfg = CHARACTERS[ally.char];
+  const atlas = ATLASES[ally.char];
+  const y = groundY(ally.lane);
+  const size = Math.round(HERO_RENDER_SIZE * 0.92);
+  const isDowned = ally.aiState === 'downed';
+
+  ctx.save();
+  ctx.translate(ally.x, y);
+  ctx.fillStyle = isDowned ? 'rgba(148,163,184,0.22)' : 'rgba(6,12,24,0.34)';
+  ctx.strokeStyle = isDowned ? 'rgba(148,163,184,0.45)' : cfg.color;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = isDowned ? 0.45 : 0.65;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 38, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  const img = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
+  if (!img) requestAtlasArt(assets, atlas.asset);
+  ctx.save();
+  ctx.translate(ally.x, y);
+  if (isDowned) ctx.globalAlpha = 0.42;
+  else if (ally.inv > 0 && Math.floor(state.elapsed * 18) % 2) ctx.globalAlpha = 0.6;
+  ctx.scale(ally.facing, 1);
+  if (img) {
+    const cell = cellOf(img, atlas.columns);
+    let row = atlas.rowMap.idle;
+    let frame = 0;
+    if (atlas.columns > 1) {
+      if (ally.attack) {
+        row = atlas.rowMap.attack;
+        frame = Math.min(atlas.columns - 1, Math.floor((ally.attack.time / Math.max(0.05, ally.attack.duration)) * atlas.columns));
+      } else if (ally.moving) {
+        row = atlas.rowMap.run;
+        frame = Math.floor(state.elapsed * 9) % atlas.columns;
+      } else {
+        row = atlas.rowMap.idle;
+        frame = Math.floor(state.elapsed * 4.5) % atlas.columns;
+      }
+    }
+    const downOffset = isDowned ? 22 : 0;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, frame * cell, row * cell, cell, cell, -size / 2, -size + downOffset, size, size);
+  } else {
+    fallbackFighter(ctx, 0, 0, cfg.color, 1, size);
+  }
+  ctx.restore();
+
+  const barW = 54;
+  const barH = 5;
+  const topY = y - size - 14 + (isDowned ? 24 : 0);
+  const pct = Math.max(0, Math.min(1, ally.hp / Math.max(1, ally.maxHp)));
+  ctx.save();
+  ctx.font = '800 9px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = isDowned ? '#cbd5e1' : cfg.color;
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 4;
+  ctx.fillText(isDowned ? `REVIVE ${Math.ceil(ally.reviveTimer)}s` : `${cfg.name.toUpperCase()} · LV${ally.level}`, ally.x, topY - 4);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(6,12,24,0.78)';
+  ctx.fillRect(ally.x - barW / 2, topY, barW, barH);
+  ctx.fillStyle = isDowned ? '#64748b' : cfg.color;
+  ctx.fillRect(ally.x - barW / 2, topY, barW * pct, barH);
+  ctx.restore();
+}
+
+function drawCloverMotesLayer(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets: AssetLibrary,
+  layer: 'back' | 'front',
+): void {
+  const list = state.cloverMotes;
+  if (!list || list.length === 0) return;
+  const img = usableImage(assets.get('astaPassive'), 2048, 2048);
+  if (!img) requestAtlasArt(assets, 'astaPassive');
+  for (const mote of list) {
+    const isFront = mote.phase === 'magnet' || mote.phase === 'burst' || mote.phase === 'expire';
+    if ((layer === 'front') !== isFront) continue;
+    const cell = cloverMoteCellIndex(mote);
+    const col = cell % 4;
+    const row = Math.floor(cell / 4);
+    const bobY = mote.phase === 'idle' ? Math.sin(mote.phaseTime * 5.6) * 6 : 0;
+    const popY = mote.phase === 'spawn' ? -12 * Math.min(1, mote.phaseTime / 0.35) : 0;
+    const drawSize = mote.phase === 'burst' ? 148 : 88;
+    const gy = groundY(mote.lane);
+    ctx.save();
+    ctx.translate(mote.x, gy - 46 + bobY + popY);
+    if (mote.phase === 'magnet' && mote.facing < 0) ctx.scale(-1, 1);
+    if (img) {
+      ctx.imageSmoothingEnabled = true;
+      const cw = img.naturalWidth / 4;
+      const ch = img.naturalHeight / 4;
+      ctx.drawImage(img, col * cw, row * ch, cw, ch, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    } else {
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawSpiritFlowerBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const list = state.spiritFlowerBursts;
+  if (!list || list.length === 0) return;
+  const img = usableImage(assets.get('lumiPassive'), 2048, 2048);
+  if (!img) requestAtlasArt(assets, 'lumiPassive');
+  if (!img) return;
+  const cw = img.naturalWidth / 4;
+  const ch = img.naturalHeight / 4;
+  for (const b of list) {
+    const cell = spiritFlowerBurstCell(b.time);
+    const col = cell % 4;
+    const row = Math.floor(cell / 4);
+    const drawSize = cell >= 12 ? 156 : 112;
+    ctx.save();
+    ctx.translate(b.x, groundY(b.lane) - 58);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, col * cw, row * ch, cw, ch, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    ctx.restore();
+  }
+}
+
+function drawHexBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const list = state.hexBursts;
+  if (!list || list.length === 0) return;
+  const img = usableImage(assets.get('vexaPassive'), 2048, 2048);
+  if (!img) requestAtlasArt(assets, 'vexaPassive');
+  if (!img) return;
+  const cw = img.naturalWidth / 4;
+  const ch = img.naturalHeight / 4;
+  for (const b of list) {
+    const cell = hexBurstCell(b.time);
+    const col = cell % 4;
+    const row = Math.floor(cell / 4);
+    const size = cell >= 12 ? 168 : 118;
+    ctx.save();
+    ctx.translate(b.x, groundY(b.lane) - 62);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, col * cw, row * ch, cw, ch, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -8588,14 +8778,20 @@ export function drawGame(
     drawLatticeTargetIndicators(ctx, state);
     drawDecoys(ctx, state, assets);
     drawLevelUpBack(ctx, state, richEffectsEnabled);
+    drawCloverMotesLayer(ctx, state, assets, 'back');
+    drawAlly(ctx, state, assets);
+    drawHanaPetals(ctx, state, assets);
     drawPlayer(ctx, state, assets, overT);
+    drawCloverMotesLayer(ctx, state, assets, 'front');
+    drawSpiritFlowerBursts(ctx, state, assets);
     drawLevelUpFront(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);
     drawJoruxKiAura(ctx, state);
     drawPlayerCloneMarks(ctx, state);
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
-    drawHexMarks(ctx, state);
+    drawHexMarks(ctx, state, assets);
+    drawHexBursts(ctx, state, assets);
     drawBossAttackLabel(ctx, state);
     drawEffects(ctx, state, graphics);
     ctx.restore();

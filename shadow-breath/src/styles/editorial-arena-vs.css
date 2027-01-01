@@ -409,3 +409,10 @@
     animation: none;
   }
 }
+
+/* Short-landscape: the centered rotating tip ran through both fighters'
+   skill lines at the bottom corners. It yields in this tier (the
+   tap-to-enter hint stays). */
+@media (max-height: 520px) and (orientation: landscape) {
+  .avs-tip { display: none; }
+}

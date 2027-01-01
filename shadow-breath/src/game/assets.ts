@@ -303,13 +303,13 @@ const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
   yuki: ['yukiProjectiles', 'yukiGlacialNova', 'yukiFrostbiteMark', 'frostWispPet'],
   ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno', 'renIgniteMark', 'emberPupPet'],
   zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive', 'sparkKitPet'],
-  lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver', 'lotusMothPet'],
+  lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver', 'lumiPassive', 'lotusMothPet'],
   theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
-  vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse'],
-  hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse', 'petalCranePet'],
+  vexa: ['grimmPet', 'grimmVfx', 'vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaMirrors', 'vexaEclipse', 'vexaPassive'],
+  hana: ['hanaPetalBolt', 'hanaBlossomSnare', 'hanaStarfallRibbon', 'hanaDreamstepBloom', 'hanaThousandPetalEclipse', 'petalCranePet', 'hanaPassive'],
   jorux: ['joruxVfx', 'joruxUlt', 'joruxSkills', 'rubyOwlPet'],
-  asta: ['astaSkills', 'astaProjectiles', 'astaUltCast', 'astaSanctuaryVfx'],
-  gwyn: ['vexaBolt', 'vexaBlink', 'vexaSweep', 'vexaEclipse'],
+  asta: ['astaSkills', 'astaProjectiles', 'astaUltCast', 'astaSanctuaryVfx', 'astaPassive'],
+  gwyn: ['gwynSkills', 'gwynProjectiles', 'gwynPassive', 'gwynUltCast', 'gwynUltVfx'],
 };
 
 const BOSS_ORDER: readonly Exclude<BossId, 'overlord'>[] = ['samurai', 'inferno', 'dragononi', 'demongod', 'kitsune', 'arachnid', 'kurokage'];
@@ -503,6 +503,17 @@ export class AssetLibrary {
     registerAtlas('astaUltCast', 'asta-ult-cast-atlas.webp', 2048, 2048);
     // Register Asta's dedicated 16-frame Ultimate VFX-only sheet synced 1:1 with astaUltCast.
     registerAtlas('astaSanctuaryVfx', 'asta-sanctuary-vfx-atlas.webp', 2048, 2048);
+    registerAtlas('astaPassive', 'asta-passive-atlas.webp', 2048, 2048);
+    registerAtlas('lumiPassive', 'lumi-passive-atlas.webp', 2048, 2048);
+    registerAtlas('vexaPassive', 'vexa-passive-atlas.webp', 2048, 2048);
+    registerAtlas('gwynAction', 'gwyn-action-atlas.webp', 2048, 2048);
+    registerAtlas('gwynStates', 'gwyn-states-atlas.webp', 2048, 2048);
+    registerAtlas('gwynSkills', 'gwyn-skills-atlas.webp', 2048, 2048);
+    registerAtlas('gwynProjectiles', 'gwyn-projectile-atlas.webp', 2048, 2048);
+    registerAtlas('gwynPassive', 'gwyn-passive-atlas.webp', 2048, 2048);
+    registerAtlas('gwynUltCast', 'gwyn-ult-cast-atlas.webp', 2048, 2048);
+    registerAtlas('gwynUltVfx', 'gwyn-ult-vfx-atlas.webp', 2048, 2048);
+    registerAtlas('hanaPassive', 'hana-passive-atlas.webp', 2048, 2048);
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {
@@ -863,10 +874,11 @@ export class AssetLibrary {
    * The menu re-requests evicted portraits via the same self-heal, so
    * returning from a battle repaints real sprites within a frame or two.
    */
-  releaseInactiveHeroAtlases(activeId: CharacterId): void {
+  releaseInactiveHeroAtlases(activeIds: CharacterId | readonly CharacterId[]): void {
     if (!this.lowMemory) return;
+    const keep = new Set<CharacterId>(Array.isArray(activeIds) ? activeIds : [activeIds]);
     for (const id of Object.keys(ATLASES) as CharacterId[]) {
-      if (id === activeId) continue;
+      if (keep.has(id)) continue;
       this.dropLoaded(ATLASES[id].asset);
       this.dropLoaded(`${ATLASES[id].asset}-full`);
       const stateAtlas = STATE_ATLASES[id];

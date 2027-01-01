@@ -130,8 +130,22 @@ function recordingCtx(shapes: Shape[]): CanvasRenderingContext2D {
   }) as unknown as CanvasRenderingContext2D;
 }
 
+/**
+ * Passive-mark sheets that arrived on `main` (lumi / vexa / hana / asta / gwyn).
+ * Hidden here so the *procedural fallback* paths — the ones MARK_TONE tunes —
+ * are the code under test; `renderBlits` covers the sheet path separately.
+ */
+const PASSIVE_SHEETS = new Set(['lumiPassive', 'vexaPassive', 'hanaPassive', 'astaPassive', 'gwynPassive']);
+
+const fakeImage = (key: string) => ({ __key: key, complete: true, naturalWidth: 2048, naturalHeight: 2048, src: 'fake' });
+
 const fakeAssets = {
-  get: (key: string) => ({ __key: key, complete: true, naturalWidth: 2048, naturalHeight: 2048, src: 'fake' }),
+  get: (key: string) => (PASSIVE_SHEETS.has(key) ? undefined : fakeImage(key)),
+  ensureLoaded: () => Promise.resolve(),
+} as unknown as Parameters<typeof drawGame>[2];
+
+const sheetAssets = {
+  get: (key: string) => fakeImage(key),
   ensureLoaded: () => Promise.resolve(),
 } as unknown as Parameters<typeof drawGame>[2];
 
@@ -157,7 +171,7 @@ function pinDemon(enemy: EnemyStateData): EnemyStateData {
   });
 }
 
-function renderWith(draw: (state: GameState) => void = () => undefined): Shape[] {
+function renderWith(draw: (state: GameState) => void = () => undefined, assets: Parameters<typeof drawGame>[2] = fakeAssets): Shape[] {
   const shapes: Shape[] = [];
   const state = createGameState('ren', 'story');
   state.enemies = [];
@@ -167,7 +181,7 @@ function renderWith(draw: (state: GameState) => void = () => undefined): Shape[]
   state.shake = 0;
   state.enemies = [pinDemon(spawnEnemy(state))];
   draw(state);
-  drawGame(recordingCtx(shapes), state, fakeAssets, undefined, GRAPHICS);
+  drawGame(recordingCtx(shapes), state, assets, undefined, GRAPHICS);
   return shapes;
 }
 
@@ -177,6 +191,48 @@ expect(MARK_TONE.stackScale).toBeLessThanOrEqual(0.7);
 expect(MARK_TONE.breatheHz).toBeCloseTo(0.5, 9);
 expect(MARK_TONE.maxBursts).toBeGreaterThanOrEqual(4);
 expect(MARK_TONE.maxBursts).toBeLessThanOrEqual(6);
+
+interface Blit {
+  key: string;
+  w: number;
+  h: number;
+}
+
+/** Records drawImage() calls (key + canvas-space size) for the sheet-driven marks. */
+function renderBlits(draw: (state: GameState) => void, assets: Parameters<typeof drawGame>[2] = sheetAssets): Blit[] {
+  const blits: Blit[] = [];
+  const grad = { addColorStop: () => undefined };
+  const target: Record<string, unknown> = {
+    canvas: { width: 960, height: 540 },
+    measureText: () => ({ width: 10 }),
+    createLinearGradient: () => grad,
+    createRadialGradient: () => grad,
+    drawImage: (...args: unknown[]) => {
+      if (args.length < 9) return;
+      const img = args[0] as { __key?: string };
+      const dw = args[7] as number;
+      const dh = args[8] as number;
+      blits.push({ key: img.__key ?? 'unknown', w: dw, h: dh });
+    },
+  };
+  const ctx = new Proxy(target, {
+    get: (t, prop) => (prop in t ? t[prop as string] : () => undefined),
+    set: (t, prop, value) => {
+      t[prop as string] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  const state = createGameState('ren', 'story');
+  state.enemies = [];
+  state.bossHazards = [];
+  state.effects = [];
+  state.pet = null;
+  state.shake = 0;
+  state.enemies = [pinDemon(spawnEnemy(state))];
+  draw(state);
+  drawGame(ctx, state, assets, undefined, GRAPHICS);
+  return blits;
+}
 
 const width = (s: Shape) => s.x1 - s.x0;
 const height = (s: Shape) => s.y1 - s.y0;
@@ -221,6 +277,24 @@ describe('tone-down — procedural brands', () => {
       expect(width(sh)).toBeLessThanOrEqual(12);
       expect(height(sh)).toBeLessThanOrEqual(12);
     }
+  });
+});
+
+describe('passive marks — sheet path merged from main', () => {
+  it('draws the canonical Hex / Spirit Flower sheets when they have loaded', () => {
+    const blits = renderBlits((s) => {
+      s.enemies[0].hexTimer = 3;
+      s.enemies[0].hexStacks = 2;
+      s.enemies[0].threadTimer = 3;
+      s.enemies[0].threadStacks = 2;
+    });
+    const hex = blits.filter((b) => b.key === 'vexaPassive');
+    const flower = blits.filter((b) => b.key === 'lumiPassive');
+    expect(hex.length).toBeGreaterThan(0);
+    expect(flower.length).toBeGreaterThan(0);
+    // Sizes are the sheet branch's own (68 / 38 px), not the procedural fallback's.
+    for (const b of hex) expect(b.w).toBe(68);
+    for (const b of flower) expect(b.w).toBe(38);
   });
 });
 

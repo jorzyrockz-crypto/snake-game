@@ -12,6 +12,7 @@ import { BossBackdropParticles } from './vfx/BossBackdropParticles';
 import {
   advanceStage as advanceStageState,
   createGameState,
+  castAllyAssist,
   dojoClearArena,
   dojoSpawnBoss,
   dojoSpawnHero,
@@ -179,6 +180,7 @@ export class GameRuntime {
     arenaRuleset?: ArenaRuleset,
     skillTreeBonuses?: SkillTreeBonuses,
     heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number },
+    storySupport?: { char: CharacterId; rosterLevel?: number } | null,
   ) {
     // `alpha: false` drops per-pixel blending for the whole frame — the stage
     // backdrop covers every pixel, so nothing is lost. `desynchronized` lets the
@@ -194,7 +196,7 @@ export class GameRuntime {
     this.assets = assets;
     this.audio = audio;
     this.callbacks = callbacks;
-    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, skillTreeBonuses, heroProgress);
+    this.state = createGameState(char, mode, difficulty, true, initialChapter, statAllocation, episodePart, petOverride, equipBonuses, equipSpecials, skillTreeBonuses, heroProgress, storySupport);
     if (mode === 'arena' && arenaRival) {
       startArenaDuel(this.state, arenaRival, arenaRuleset ?? 'equalized');
     }
@@ -232,6 +234,12 @@ export class GameRuntime {
     // Android Chrome dims the screen mid-battle without a wake lock; the
     // lock is mobile-only so desktop battery behaviour is unchanged.
     if (this.isMobile) void this.requestWakeLock();
+  }
+
+  triggerAllyAssist(): void {
+    if (castAllyAssist(this.state)) {
+      this.callbacks.onHud(hudForState(this.state));
+    }
   }
 
   destroy(): void {
@@ -611,6 +619,11 @@ export class GameRuntime {
       return;
     }
     if (this.state.paused || this.state.over) return;
+    if (key === 'q' && this.state.ally) {
+      event.preventDefault();
+      this.triggerAllyAssist();
+      return;
+    }
     // Allow Space / Enter after Act 1 arrival (0.85s) to skip straight to FIGHT!
     if (this.state.bossIntro && (key === ' ' || key === 'enter')) {
       event.preventDefault();
