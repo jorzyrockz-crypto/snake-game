@@ -12,6 +12,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Asta: full finalized voice set (28 lines) + dash/clover/basic hooks",
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
+      "Passive mark VFX atlases, tone-down pass, and menu fixes",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
-      "Add painted WebP icons for every Arena Exchange and Staples item",
-      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks"
+      "Add painted WebP icons for every Arena Exchange and Staples item"
     ]
   },
   {

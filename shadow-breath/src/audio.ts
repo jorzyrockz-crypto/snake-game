@@ -696,6 +696,24 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
 };
 
 
+/** Asta (Verdant Mender) synth recipes — skills, ultimate, Clover Mote cues. */
+export const ASTA_SFX = {
+  // S1 Herb Tonic Toss (~0.45s): guiding-breeze whoosh + ascending celesta pluck.
+  tonicToss: { whooshDur: 0.3, whooshFrom: 900, whooshTo: 2600, whooshVol: 0.05, pluckNotes: [880, 1318], pluckDur: 0.22, pluckStepSec: 0.09, pluckVol: 0.045 },
+  // S2 Vine Ward (~0.55s): three fluttering petal-dart whooshes + chime ticks.
+  vineWard: { dartDur: 0.12, dartFrom: 1800, dartTo: 3200, dartVol: 0.04, dartStepSec: 0.11, chimeFrom: 2400, chimeStepFreq: 220, chimeVol: 0.025 },
+  // S3 Clover Breeze (~0.75s): warm bloom chord + leaf rustle + emerald bell.
+  cloverBreeze: { chordNotes: [392, 494, 587], chordDur: 0.6, chordVol: 0.038, rustleDur: 0.5, rustleFrom: 500, rustleTo: 1400, rustleVol: 0.032, bellFreq: 1175, bellDur: 0.45, bellVol: 0.05, bellDelaySec: 0.18 },
+  // Ultimate Sanctuary of the First Bloom (~1.4s): chord swell + harp arp + heal shimmer.
+  sanctuary: { chordNotes: [262, 330, 392, 523], chordDur: 1.1, chordVol: 0.042, arpNotes: [659, 784, 988, 1319], arpStepSec: 0.09, arpDur: 0.3, arpVol: 0.04, washDur: 1.2, washFrom: 600, washTo: 2400, washVol: 0.028, tailFreq: 1568, tailDur: 0.7, tailVol: 0.018, tailDelaySec: 0.7 },
+  // Clover Mote spawn (~0.4s): sprouting pop + dewdrop plink + two-note golden chime.
+  cloverSpawn: { popFreq: 520, popDur: 0.07, popVol: 0.04, notes: [1319, 1760], noteDur: 0.18, noteStepSec: 0.09, vol: 0.04 },
+  // Clover Mote magnet zip (~0.3s): airy sparkle sweep rising in pitch.
+  cloverMagnet: { zipFrom: 1200, zipTo: 2400, zipDur: 0.22, vol: 0.032, sparkleNotes: [2093, 2637], sparkleVol: 0.02 },
+  // Clover Mote pickup burst (~0.55s): warm bell + chime cascade + breeze fade.
+  cloverPickup: { bellFreq: 1047, bellDur: 0.4, bellVol: 0.05, cascadeNotes: [1319, 1047, 784], cascadeStepSec: 0.07, cascadeDur: 0.25, cascadeVol: 0.028, breezeDur: 0.45, breezeFrom: 900, breezeTo: 300, breezeVol: 0.022 },
+};
+
 export type BasicTierKey = 'hit1' | 'hit2' | 'hit3' | 'heavy';
 
 /**
@@ -963,6 +981,7 @@ export class AudioManager {
   private activeVoiceEl: HTMLAudioElement | null = null;
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
+  private lastCloverSfxAt: Record<'spawn' | 'magnet' | 'pickup', number> = { spawn: 0, magnet: 0, pickup: 0 };
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
   private lastKbVoiceAt = 0;
@@ -1985,6 +2004,41 @@ export class AudioManager {
     this.tone(t.bodyFrom * j, t.bodyDur, 'triangle', t.bodyVol, t.bodyTo * j, 0);
   }
 
+  /** Asta Clover Mote spawn: sprouting pop + dewdrop plink + two-note chime. */
+  playCloverSpawn(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.spawn < 180) return;
+    this.lastCloverSfxAt.spawn = now;
+    const t = ASTA_SFX.cloverSpawn;
+    const j = this.jitter(0.04);
+    this.tone(t.popFreq * j, t.popDur, 'triangle', t.popVol, t.popFreq * 0.6 * j, 0);
+    t.notes.forEach((f, i) => this.tone(f * j, t.noteDur, 'sine', t.vol, undefined, 0.03 + i * t.noteStepSec));
+  }
+
+  /** Asta Clover Mote magnet zip: sparkle sweep rising toward the hero. */
+  playCloverMagnet(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.magnet < 300) return;
+    this.lastCloverSfxAt.magnet = now;
+    const t = ASTA_SFX.cloverMagnet;
+    const j = this.jitter(0.04);
+    this.tone(t.zipFrom * j, t.zipDur, 'sine', t.vol, t.zipTo * j, 0);
+    t.sparkleNotes.forEach((f, i) => this.tone(f * j, 0.12, 'sine', t.sparkleVol, undefined, 0.08 + i * 0.07));
+  }
+
+  /** Asta Clover Mote pickup: warm bell burst + chime cascade + breeze fade. */
+  playCloverPickup(): void {
+    const now = performance.now();
+    if (now - this.lastCloverSfxAt.pickup < 200) return;
+    this.lastCloverSfxAt.pickup = now;
+    const t = ASTA_SFX.cloverPickup;
+    const j = this.jitter(0.04);
+    this.tone(t.bellFreq * j, t.bellDur, 'sine', t.bellVol, t.bellFreq * 0.995 * j, 0);
+    this.tone(t.bellFreq * 2.76 * j, t.bellDur * 0.5, 'sine', t.bellVol * 0.32, undefined, 0);
+    t.cascadeNotes.forEach((f, i) => this.tone(f * j, t.cascadeDur, 'sine', t.cascadeVol, undefined, 0.04 + i * t.cascadeStepSec));
+    this.noiseBurst(t.breezeDur, t.breezeFrom * j, 0.8, t.breezeVol, 0.05, t.breezeTo * j, false, 'bandpass', 0.12);
+  }
+
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const nowMs = performance.now();
@@ -2401,6 +2455,33 @@ export class AudioManager {
         this.noiseBurst(t.washDur, t.washFrom * j, t.washQ, t.washVol, t.washDelaySec, t.washTo * j, false, 'bandpass', t.washAttackSec);
         break;
       }
+
+      // ── Asta (Verdant Mender) ──
+      case 'herbTonicToss': {
+        // Guiding breeze whoosh -> ascending celesta pluck pair.
+        const t = ASTA_SFX.tonicToss;
+        this.noiseBurst(t.whooshDur, t.whooshFrom * j, 1.1, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', 0.08);
+        t.pluckNotes.forEach((f, i) => this.tone(f * j, t.pluckDur, 'sine', t.pluckVol, undefined, i * t.pluckStepSec));
+        break;
+      }
+      case 'vineWard': {
+        // Three fluttering petal-dart whooshes + wind-chime ticks.
+        const t = ASTA_SFX.vineWard;
+        for (let i = 0; i < 3; i += 1) {
+          this.noiseBurst(t.dartDur, t.dartFrom * j * (1 + i * 0.08), 2.2, t.dartVol, i * t.dartStepSec, t.dartTo * j);
+          this.tone((t.chimeFrom + i * t.chimeStepFreq) * j, 0.12, 'sine', t.chimeVol, undefined, i * t.dartStepSec + 0.03);
+        }
+        break;
+      }
+      case 'cloverBreeze': {
+        // Warm bloom chord + spring-leaf rustle -> emerald bell ring.
+        const t = ASTA_SFX.cloverBreeze;
+        this.noiseBurst(t.rustleDur, t.rustleFrom * j, 0.7, t.rustleVol, 0, t.rustleTo * j, false, 'lowpass', 0.2);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, 'triangle', t.chordVol, f * 1.003 * j, i * 0.06));
+        this.tone(t.bellFreq * j, t.bellDur, 'sine', t.bellVol, t.bellFreq * 0.995 * j, t.bellDelaySec);
+        this.tone(t.bellFreq * 2.76 * j, t.bellDur * 0.5, 'sine', t.bellVol * 0.35, undefined, t.bellDelaySec);
+        break;
+      }
     }
     this.skillBoost = 1;
   }
@@ -2602,8 +2683,13 @@ export class AudioManager {
         break;
       }
       case 'asta': {
-        // Sanctuary of the First Bloom — synth-only until her recorded ult
-        // line lands (bucket registered in HERO_VOICE_FILES above).
+        // Sanctuary of the First Bloom: blessing chord swell -> harp arpeggio
+        // -> airy heal shimmer tail (~1.4s); the voice lands over the swell.
+        const t = ASTA_SFX.sanctuary;
+        this.noiseBurst(t.washDur, t.washFrom * j, 0.7, t.washVol, 0, t.washTo * j, false, 'bandpass', 0.35);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, i === 0 ? 'triangle' : 'sine', t.chordVol, f * 1.002 * j, i * 0.05));
+        t.arpNotes.forEach((f, i) => this.tone(f * j, t.arpDur, 'sine', t.arpVol, undefined, 0.15 + i * t.arpStepSec));
+        this.tone(t.tailFreq * j, t.tailDur, 'sine', t.tailVol, t.tailFreq * 1.01 * j, t.tailDelaySec);
         if (includeVoice) this.playVoice('sanctuaryBloom', 0.25, 'asta');
         break;
       }

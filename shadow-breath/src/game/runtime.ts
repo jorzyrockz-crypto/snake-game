@@ -126,6 +126,7 @@ export class GameRuntime {
   private previousHp: number;
   private previousKnockT = 0;
   private prevCloverMoteIds = new Set<number>();
+  private prevCloverMotePhases = new Map<number, string>();
   private previousDuelResult: 'win' | 'lose' | undefined = undefined;
   private previousLevel = 1;
   private previousJump = 0;
@@ -208,6 +209,7 @@ export class GameRuntime {
     this.lastFrostShatterSeq = this.state.frostShatterSeq ?? 0;
     this.previousHp = this.state.player.hp;
     this.prevCloverMoteIds.clear();
+    this.prevCloverMotePhases.clear();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -465,6 +467,7 @@ export class GameRuntime {
     this.overSince = 0;
     this.previousHp = this.state.player.hp;
     this.prevCloverMoteIds.clear();
+    this.prevCloverMotePhases.clear();
     this.previousKnockT = this.state.player.knockTimer ?? 0;
     this.previousDuelResult = this.state.dojoDuelResult;
     this.previousLevel = this.state.player.level;
@@ -1300,9 +1303,18 @@ export class GameRuntime {
       let moteRemoved = false;
       for (const id of curIds) if (!this.prevCloverMoteIds.has(id)) moteSpawned = true;
       for (const id of this.prevCloverMoteIds) if (!curIds.has(id)) moteRemoved = true;
-      if (moteSpawned) this.audio.playVoice('cloverSpawn', 0, 'asta');
-      else if (moteRemoved && this.state.player.hp > this.previousHp) this.audio.playVoice('cloverPickup', 0, 'asta');
+      if (moteSpawned) {
+        this.audio.playCloverSpawn();
+        this.audio.playVoice('cloverSpawn', 0, 'asta');
+      } else if (moteRemoved && this.state.player.hp > this.previousHp) {
+        this.audio.playCloverPickup();
+        this.audio.playVoice('cloverPickup', 0, 'asta');
+      }
+      for (const m of motes) {
+        if (m.phase === 'magnet' && this.prevCloverMotePhases.get(m.id) !== 'magnet') this.audio.playCloverMagnet();
+      }
       this.prevCloverMoteIds = curIds;
+      this.prevCloverMotePhases = new Map(motes.map((m) => [m.id, m.phase] as const));
     }
     this.previousHp = this.state.player.hp;
     this.previousKnockT = this.state.player.knockTimer ?? 0;
