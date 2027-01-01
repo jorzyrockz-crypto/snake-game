@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#2080832",
+    "version": "#47a92e4",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Add Asta & Gwyn heroes, home mode cards,…",
+    "title": "Fix home/hub layout at preview and…",
     "highlights": [
+      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Level-up crest: park above hero head, 10% smaller",
       "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
       "Document mandatory build & deploy rules for all agents",
-      "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
-      "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX"
+      "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP"
     ]
   },
   {
