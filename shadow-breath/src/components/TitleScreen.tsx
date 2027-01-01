@@ -157,9 +157,11 @@ export function TitleScreen({
       <TitleBackdropParticles mode={save.graphics.ambientParticles} />
       <div className="title-topline"><span>AN ORIGINAL ACTION RPG</span><span>WISTERIA FRONTIER</span></div>
       <div className="title-content">
-        <h1>SHADOW<br/><em>BREATH</em></h1>
-        <div className="title-subtitle">DEMON HUNTER</div>
-        <p className="title-description">When darkness rises, the blade remembers.<br/>Choose your path. Defy the night.</p>
+        <div className="title-copy">
+          <h1>SHADOW<br/><em>BREATH</em></h1>
+          <div className="title-subtitle">DEMON HUNTER</div>
+          <p className="title-description">When darkness rises, the blade remembers.<br/>Choose your path. Defy the night.</p>
+        </div>
         {loading ? (
           <div className="title-loading-panel" role="status" aria-live="polite">
             <div className="title-loading-message"><span className="title-loading-orb" />{loadingLabel ? <span className="title-loading-file">{loadingLabel}</span> : LOADING_MESSAGES[messageIndex]}</div>
