@@ -586,18 +586,26 @@ export const PET_IDS: readonly PetId[] = [
 export const PET_MAX_RANK = 5;
 /** Demon Essence cost to upgrade from Rank N -> N+1 (index = current rank). */
 export const PET_UPGRADE_COSTS: readonly number[] = [0, 300, 600, 1000, 1600];
+/** Free starter companions (Theo's Pebble & Vexa's Grimm). */
+export const STARTER_PET_IDS: readonly PetId[] = ['pebble', 'grimm'];
+export const PET_UNLOCK_FRAGMENTS = 100;
+export const PET_OVERFLOW_COINS_PER_FRAG = 20;
+export const PET_OVERFLOW_ESSENCE_PER_FRAG = 8;
+export const HERO_MISSION_FRAGMENTS: readonly number[] = [10, 15, 20];
 
 export interface PetSaveState {
   unlockedIds: PetId[];
   ranks: Partial<Record<PetId, number>>;
   equippedByHero: Partial<Record<string, PetId | null>>;
+  fragments?: Partial<Record<PetId, number>>;
 }
 
 export function emptyPetSave(): PetSaveState {
   return {
-    unlockedIds: [...PET_IDS],
-    ranks: { pebble: 1, grimm: 1, 'frost-wisp': 1, 'ember-pup': 1, 'spark-kit': 1, 'lotus-moth': 1, 'petal-crane': 1, 'ruby-owl': 1 },
+    unlockedIds: [...STARTER_PET_IDS],
+    ranks: { pebble: 1, grimm: 1 },
     equippedByHero: { theo: 'pebble', vexa: 'grimm' },
+    fragments: {},
   };
 }
 
@@ -606,18 +614,30 @@ export function sanitizePetSave(raw: unknown): PetSaveState {
   if (!raw || typeof raw !== 'object') return base;
   const src = raw as Partial<PetSaveState>;
   const validIds = new Set<PetId>(PET_IDS);
-  const unlocked = new Set<PetId>(base.unlockedIds);
-  if (Array.isArray(src.unlockedIds)) {
-    for (const id of src.unlockedIds) {
-      if (typeof id === 'string' && validIds.has(id as PetId)) unlocked.add(id as PetId);
-    }
-  }
+  const unlocked = new Set<PetId>(STARTER_PET_IDS);
   const ranks: Partial<Record<PetId, number>> = { ...base.ranks };
   if (src.ranks && typeof src.ranks === 'object') {
     for (const [k, v] of Object.entries(src.ranks)) {
       if (!validIds.has(k as PetId)) continue;
       if (typeof v === 'number' && Number.isFinite(v) && v >= 1) {
-        ranks[k as PetId] = Math.min(PET_MAX_RANK, Math.floor(v));
+        const clamped = Math.min(PET_MAX_RANK, Math.floor(v));
+        ranks[k as PetId] = clamped;
+        // Preserve already-invested companions from pre-fragment saves.
+        if (clamped > 1) unlocked.add(k as PetId);
+      }
+    }
+  }
+  if (Array.isArray(src.unlockedIds)) {
+    for (const id of src.unlockedIds) {
+      if (typeof id === 'string' && validIds.has(id as PetId)) {
+        // On legacy saves where all 8 were auto-listed, only keep explicitly invested or equipped ones.
+        const isStarter = STARTER_PET_IDS.includes(id as PetId);
+        const isExplicitlyEquipped =
+          src.equippedByHero && Object.values(src.equippedByHero).includes(id as PetId);
+        const isLegacyAllEight = src.unlockedIds.length === PET_IDS.length && !src.fragments;
+        if (isStarter || isExplicitlyEquipped || !isLegacyAllEight) {
+          unlocked.add(id as PetId);
+        }
       }
     }
   }
@@ -631,11 +651,104 @@ export function sanitizePetSave(raw: unknown): PetSaveState {
       }
     }
   }
+  const fragments: Partial<Record<PetId, number>> = {};
+  if (src.fragments && typeof src.fragments === 'object') {
+    for (const [k, v] of Object.entries(src.fragments)) {
+      if (!validIds.has(k as PetId)) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        fragments[k as PetId] = Math.floor(v);
+      }
+    }
+  }
   return {
     unlockedIds: [...unlocked],
     ranks,
     equippedByHero,
+    fragments,
   };
+}
+
+export function isPetUnlocked(petSave: PetSaveState | undefined, petId: PetId): boolean {
+  if (STARTER_PET_IDS.includes(petId)) return true;
+  return Boolean(petSave?.unlockedIds.includes(petId));
+}
+
+export function petFragmentsFor(petSave: PetSaveState | undefined, petId: PetId): number {
+  const raw = petSave?.fragments?.[petId] ?? 0;
+  return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
+export function canSummonPet(petSave: PetSaveState | undefined, petId: PetId): boolean {
+  return !isPetUnlocked(petSave, petId) && petFragmentsFor(petSave, petId) >= PET_UNLOCK_FRAGMENTS;
+}
+
+export function summonablePetsCount(petSave: PetSaveState | undefined): number {
+  return PET_IDS.filter((id) => canSummonPet(petSave, id)).length;
+}
+
+export function signaturePetForHero(heroId: string): PetId | null {
+  for (const id of PET_IDS) {
+    if (PET_CONFIGS[id]?.signatureHeroId === heroId) return id;
+  }
+  return null;
+}
+
+export function targetFragmentPetForHero(heroId: string, petSave: PetSaveState | undefined): PetId | null {
+  const sig = signaturePetForHero(heroId);
+  if (sig && !isPetUnlocked(petSave, sig)) return sig;
+  const locked = PET_IDS.filter((id) => !isPetUnlocked(petSave, id));
+  if (locked.length === 0) return null;
+  locked.sort((a, b) => petFragmentsFor(petSave, a) - petFragmentsFor(petSave, b));
+  return locked[0];
+}
+
+export function grantPetFragments(
+  petSave: PetSaveState | undefined,
+  petId: PetId,
+  amount: number,
+): { nextPetSave: PetSaveState; added: number; overflowCoins: number; overflowEssence: number } {
+  const base = petSave ?? emptyPetSave();
+  const safe = Math.max(0, Math.floor(amount));
+  if (safe === 0) {
+    return { nextPetSave: base, added: 0, overflowCoins: 0, overflowEssence: 0 };
+  }
+  if (isPetUnlocked(base, petId)) {
+    return {
+      nextPetSave: base,
+      added: 0,
+      overflowCoins: safe * PET_OVERFLOW_COINS_PER_FRAG,
+      overflowEssence: safe * PET_OVERFLOW_ESSENCE_PER_FRAG,
+    };
+  }
+  const prev = petFragmentsFor(base, petId);
+  const nextVal = prev + safe;
+  return {
+    nextPetSave: {
+      ...base,
+      fragments: { ...(base.fragments ?? {}), [petId]: nextVal },
+    },
+    added: safe,
+    overflowCoins: 0,
+    overflowEssence: 0,
+  };
+}
+
+export function summonPet(petSave: PetSaveState | undefined, petId: PetId): PetSaveState | null {
+  const base = petSave ?? emptyPetSave();
+  if (!canSummonPet(base, petId)) return null;
+  const remaining = Math.max(0, petFragmentsFor(base, petId) - PET_UNLOCK_FRAGMENTS);
+  return {
+    ...base,
+    unlockedIds: Array.from(new Set<PetId>([...base.unlockedIds, petId])),
+    ranks: { ...base.ranks, [petId]: Math.max(1, base.ranks[petId] ?? 1) },
+    fragments: { ...(base.fragments ?? {}), [petId]: remaining },
+  };
+}
+
+export function fragmentSourceHint(petId: PetId): string {
+  const sigHero = PET_CONFIGS[petId]?.signatureHeroId;
+  const heroLabel = sigHero ? sigHero.charAt(0).toUpperCase() + sigHero.slice(1) : 'Any hero';
+  return `Play ${heroLabel} (stages +2–5), Hero Missions (+45), or Shop (+10/wk).`;
 }
 
 export function petRankFor(petSave: PetSaveState | undefined, petId: PetId): number {

@@ -1,7 +1,7 @@
 {
-  "version": "12d6f7deac78",
-  "totalFiles": 682,
-  "totalBytes": 241518522,
+  "version": "f1b6b8c4136a",
+  "totalFiles": 685,
+  "totalBytes": 242367830,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -109,6 +109,8 @@
     "./resources/boss-6-arachnid-stomp-atlas.webp": "23f66054c670",
     "./resources/boss-6-webbed-cavern-backdrop-mobile.webp": "8a9780747c90",
     "./resources/boss-6-webbed-cavern-backdrop.webp": "a9a128eb51bc",
+    "./resources/coin-drop-atlas-mobile.webp": "cffef50c1522",
+    "./resources/coin-drop-atlas.webp": "e51a97dcdd9d",
     "./resources/crimson-elite-atlas-mobile.webp": "596be14c5015",
     "./resources/crimson-elite-atlas.webp": "be0a9e0aee78",
     "./resources/demon-4-purple-winged-atlas-mobile.webp": "40dfd3d42b43",
@@ -414,6 +416,7 @@
     "./resources/theo-spirit-fist-spritesheet-v2.webp": "d168c8a20f32",
     "./resources/theo-states-mobile.webp": "e915d2744518",
     "./resources/theo-states.webp": "f45173449463",
+    "./resources/ui/coin.webp": "dd9b9b16ef8e",
     "./resources/ui/crest-abyss.webp": "cf1d69a6bf3e",
     "./resources/ui/crest-hell.webp": "53a9e83580ad",
     "./resources/ui/crest-normal.webp": "1bd4a198a604",

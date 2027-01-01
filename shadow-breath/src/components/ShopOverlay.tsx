@@ -8,6 +8,9 @@ import {
   ESSENCE_POUCH_COIN_PRICE,
   KEYSTONE_SEAL_COIN_PRICE,
   KEYSTONE_SEAL_WEEKLY_CAP,
+  PET_FRAGMENT_BUNDLE_AMOUNT,
+  PET_FRAGMENT_BUNDLE_COIN_PRICE,
+  PET_FRAGMENT_BUNDLE_WEEKLY_CAP,
   generateDailyMarketOffers,
   marketRerollCost,
   type ArenaExchangeOffer,
@@ -27,6 +30,8 @@ interface ShopOverlayProps {
   onRerollMarket: () => void;
   onBuyEssencePouch: () => void;
   onBuyKeystoneSealCoins: () => void;
+  onBuyPetFragments?: () => void;
+  hasLockedPet?: boolean;
   onBuyArenaOffer: (offer: ArenaExchangeOffer) => void;
   onClose: () => void;
 }
@@ -41,6 +46,8 @@ export function ShopOverlay({
   onRerollMarket,
   onBuyEssencePouch,
   onBuyKeystoneSealCoins,
+  onBuyPetFragments,
+  hasLockedPet = false,
   onBuyArenaOffer,
   onClose,
 }: ShopOverlayProps) {
@@ -53,6 +60,8 @@ export function ShopOverlay({
   const rerollCost = marketRerollCost(shop.rerollCount);
   const sealCoinBought = shop.weeklyPurchases['market-seal'] ?? 0;
   const sealCoinLeft = Math.max(0, KEYSTONE_SEAL_WEEKLY_CAP - sealCoinBought);
+  const fragBundleBought = shop.weeklyPurchases['market-pet-frag'] ?? 0;
+  const fragBundleLeft = Math.max(0, PET_FRAGMENT_BUNDLE_WEEKLY_CAP - fragBundleBought);
 
   return (
     <div className="shop-backdrop" role="dialog" aria-modal="true" aria-label="In-Game Shop">
@@ -63,7 +72,10 @@ export function ShopOverlay({
             <p className="shop-sub">In-game currency only · {shop.keystoneSeals} Keystone Seal{shop.keystoneSeals === 1 ? '' : 's'} owned</p>
           </div>
           <div className="shop-balances">
-            <span className="shop-bal is-coin"><strong>{coins.toLocaleString()}</strong> Coins</span>
+            <span className="shop-bal is-coin" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <img src={assetUrl('ui/coin.webp')} alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} draggable={false} />
+              <strong>{coins.toLocaleString()}</strong> Coins
+            </span>
             <span className="shop-bal"><strong>{essence.toLocaleString()}</strong> Essence</span>
             <span className="shop-bal is-mark"><strong>{marks.toLocaleString()}</strong> Marks</span>
             <button type="button" className="shop-close" onClick={onClose} aria-label="Close Shop">×</button>
@@ -224,6 +236,31 @@ export function ShopOverlay({
                   {ESSENCE_POUCH_COIN_PRICE.toLocaleString()} Coins
                 </button>
               </article>
+
+              {onBuyPetFragments && (
+                <article className="shop-card">
+                  <span className="shop-rarity is-coin">{fragBundleLeft}/{PET_FRAGMENT_BUNDLE_WEEKLY_CAP} left this week</span>
+                  <h3 className="shop-card-title">Pet Fragment Bundle (+{PET_FRAGMENT_BUNDLE_AMOUNT})</h3>
+                  <p className="shop-card-desc">
+                    Grants {PET_FRAGMENT_BUNDLE_AMOUNT} fragments toward your active hero&apos;s locked companion (or lowest-progress pet).
+                  </p>
+                  <button
+                    type="button"
+                    className="shop-buy-btn"
+                    disabled={!hasLockedPet || fragBundleLeft <= 0 || coins < PET_FRAGMENT_BUNDLE_COIN_PRICE}
+                    onClick={() => {
+                      audio?.click();
+                      onBuyPetFragments();
+                    }}
+                  >
+                    {!hasLockedPet
+                      ? 'All pets unlocked'
+                      : fragBundleLeft <= 0
+                        ? 'Weekly cap reached'
+                        : `${PET_FRAGMENT_BUNDLE_COIN_PRICE.toLocaleString()} Coins`}
+                  </button>
+                </article>
+              )}
             </div>
           </section>
         )}

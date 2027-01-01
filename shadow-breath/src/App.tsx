@@ -36,6 +36,9 @@ import {
   ESSENCE_POUCH_COIN_PRICE,
   KEYSTONE_SEAL_COIN_PRICE,
   KEYSTONE_SEAL_WEEKLY_CAP,
+  PET_FRAGMENT_BUNDLE_AMOUNT,
+  PET_FRAGMENT_BUNDLE_COIN_PRICE,
+  PET_FRAGMENT_BUNDLE_WEEKLY_CAP,
   computeRunCoinsEarned,
   emptyShopSave,
   marketRerollCost,
@@ -58,7 +61,21 @@ import {
   type ArenaRivalProfile,
   type ArenaRuleset,
 } from './game/arena';
-import { emptyPetSave, petRankFor, petUpgradeCost, resolveActivePetId, type PetId } from './game/pets';
+import {
+  HERO_MISSION_FRAGMENTS,
+  PET_CONFIGS,
+  PET_IDS,
+  emptyPetSave,
+  grantPetFragments,
+  isPetUnlocked,
+  petRankFor,
+  petUpgradeCost,
+  resolveActivePetId,
+  signaturePetForHero,
+  summonPet,
+  targetFragmentPetForHero,
+  type PetId,
+} from './game/pets';
 import {
   activeSpecialIds,
   computeEquipBonuses,
@@ -828,11 +845,31 @@ export default function App() {
         current.difficulty,
         result.mode,
       );
+      let nextPetsState = current.pets ?? emptyPetSave();
+      let overflowCoinsFromFrags = 0;
+      let overflowEssenceFromFrags = 0;
+      if (result.mode !== 'training' && result.mode !== 'arena') {
+        const fragTarget = targetFragmentPetForHero(current.char, nextPetsState);
+        if (fragTarget) {
+          const isBoss = (result.stats?.bossesSlain ?? 0) > 0 || result.mode === 'bossRush' || result.mode === 'abyss';
+          const fragAmt = isBoss ? (current.difficulty === 'hell' ? 5 : 4) : 2;
+          const granted = grantPetFragments(nextPetsState, fragTarget, fragAmt);
+          nextPetsState = granted.nextPetSave;
+          overflowCoinsFromFrags = granted.overflowCoins;
+          overflowEssenceFromFrags = granted.overflowEssence;
+          const petName = PET_CONFIGS[fragTarget].name;
+          if (granted.added > 0) {
+            pushToast(`+${granted.added} ${petName} fragments`);
+          }
+        }
+      }
+      const totalExtraEssence = bonusEssence + overflowEssenceFromFrags;
       const logged: SaveData = {
         ...current,
-        coins: (current.coins ?? 0) + coinsEarned,
-        missions: bonusEssence > 0
-          ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + bonusEssence }
+        coins: (current.coins ?? 0) + coinsEarned + overflowCoinsFromFrags,
+        pets: nextPetsState,
+        missions: totalExtraEssence > 0
+          ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + totalExtraEssence }
           : evaluated.nextMissions,
         equipment: nextEquipment,
         // Dossier hero level: best in-run level reached with this hero.
@@ -1247,7 +1284,38 @@ export default function App() {
           audio={audio}
           onClaim={(missionId) => {
             setSave((current) => {
-              const next = { ...current, missions: claimMissionById(current, missionId) };
+              const prevClaimed = current.missions?.claimedIds ?? [];
+              const nextMissions = claimMissionById(current, missionId);
+              let nextPets = current.pets ?? emptyPetSave();
+              let extraCoins = 0;
+              let extraEssence = 0;
+              if (!prevClaimed.includes(missionId) && nextMissions.claimedIds.includes(missionId)) {
+                const heroMatch = /^(yuki|ren|zeko|lumi|theo|vexa|hana|jorux)-([123])$/.exec(missionId);
+                if (heroMatch) {
+                  const sigPet = signaturePetForHero(heroMatch[1]);
+                  const amt = HERO_MISSION_FRAGMENTS[Number(heroMatch[2]) - 1] ?? 10;
+                  if (sigPet) {
+                    const granted = grantPetFragments(nextPets, sigPet, amt);
+                    nextPets = granted.nextPetSave;
+                    extraCoins = granted.overflowCoins;
+                    extraEssence = granted.overflowEssence;
+                    pushToast(
+                      granted.added > 0
+                        ? `+${granted.added} ${PET_CONFIGS[sigPet].name} fragments!`
+                        : `Overflow: +${extraCoins} Coins, +${extraEssence} Essence`,
+                      'gold',
+                    );
+                  }
+                }
+              }
+              const next = {
+                ...current,
+                coins: (current.coins ?? 0) + extraCoins,
+                pets: nextPets,
+                missions: extraEssence > 0
+                  ? { ...nextMissions, essence: nextMissions.essence + extraEssence }
+                  : nextMissions,
+              };
               persistSave(next);
               return next;
             });
@@ -1308,6 +1376,17 @@ export default function App() {
               persistSave(next);
               return next;
             });
+          }}
+          onSummon={(petId) => {
+            setSave((current) => {
+              const prevPets = current.pets ?? emptyPetSave();
+              const nextPets = summonPet(prevPets, petId);
+              if (!nextPets) return current;
+              const next = { ...current, pets: nextPets };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`${PET_CONFIGS[petId].name} summoned!`, 'gold');
           }}
           onClose={() => setPetsOpen(false)}
         />
@@ -1539,6 +1618,31 @@ export default function App() {
               return next;
             });
             pushToast('Keystone Seal acquired!', 'gold');
+          }}
+          hasLockedPet={PET_IDS.some((id) => !isPetUnlocked(save.pets, id))}
+          onBuyPetFragments={() => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const bought = prevShop.weeklyPurchases['market-pet-frag'] ?? 0;
+              const target = targetFragmentPetForHero(current.char, current.pets);
+              if (!target || bought >= PET_FRAGMENT_BUNDLE_WEEKLY_CAP || curCoins < PET_FRAGMENT_BUNDLE_COIN_PRICE) {
+                return current;
+              }
+              const granted = grantPetFragments(current.pets, target, PET_FRAGMENT_BUNDLE_AMOUNT);
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - PET_FRAGMENT_BUNDLE_COIN_PRICE + granted.overflowCoins,
+                pets: granted.nextPetSave,
+                shop: {
+                  ...prevShop,
+                  weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-pet-frag': bought + 1 },
+                },
+              };
+              persistSave(next);
+              pushToast(`+${PET_FRAGMENT_BUNDLE_AMOUNT} ${PET_CONFIGS[target].name} fragments`, 'gold');
+              return next;
+            });
           }}
           onBuyArenaOffer={(offer) => {
             setSave((current) => {

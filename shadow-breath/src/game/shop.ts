@@ -52,6 +52,9 @@ export const ESSENCE_POUCH_COIN_PRICE = 450;
 export const ESSENCE_POUCH_AMOUNT = 150;
 export const KEYSTONE_SEAL_COIN_PRICE = 1500;
 export const KEYSTONE_SEAL_WEEKLY_CAP = 2;
+export const PET_FRAGMENT_BUNDLE_COIN_PRICE = 650;
+export const PET_FRAGMENT_BUNDLE_AMOUNT = 10;
+export const PET_FRAGMENT_BUNDLE_WEEKLY_CAP = 2;
 
 export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   {

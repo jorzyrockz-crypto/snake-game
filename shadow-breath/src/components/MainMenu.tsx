@@ -918,7 +918,20 @@ export function MainMenu({
         </div>
 
         <div className="spotlight-top-meta">
-          <span className="spotlight-best-badge">✦ {bestLabel}</span>
+          <button
+            type="button"
+            className="spotlight-best-badge spotlight-coin-badge"
+            data-sfx="toggle"
+            aria-label={`${(save.coins ?? 0).toLocaleString()} Coins — open Shop`}
+            title={`Coins (Best: ${bestLabel})`}
+            onClick={() => {
+              setShowHeroUpdates(false);
+              onOpenShop?.();
+            }}
+          >
+            <img src={assetUrl('ui/coin.webp')} alt="" className="spotlight-coin-icon" draggable={false} />
+            <span>{(save.coins ?? 0).toLocaleString()}</span>
+          </button>
           {onOpenShop && (
             <button
               type="button"

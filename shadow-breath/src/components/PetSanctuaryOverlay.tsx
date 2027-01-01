@@ -6,7 +6,12 @@ import {
   PET_CONFIGS,
   PET_IDS,
   PET_MAX_RANK,
+  PET_UNLOCK_FRAGMENTS,
+  canSummonPet,
+  fragmentSourceHint,
+  isPetUnlocked,
   isSignatureBondActive,
+  petFragmentsFor,
   petRankFor,
   petStatMultiplierForRank,
   petUpgradeCost,
@@ -27,6 +32,7 @@ export interface PetSanctuaryOverlayProps {
   audio: AudioManager;
   onEquip: (heroId: CharacterId, petId: PetId | null) => void;
   onUpgrade: (petId: PetId) => void;
+  onSummon?: (petId: PetId) => void;
   onClose: () => void;
 }
 
@@ -111,6 +117,7 @@ export function PetSanctuaryOverlay({
   audio,
   onEquip,
   onUpgrade,
+  onSummon,
   onClose,
 }: PetSanctuaryOverlayProps) {
   const hero = CHARACTERS[heroId];
@@ -119,6 +126,10 @@ export function PetSanctuaryOverlay({
   const [animState, setAnimState] = useState<PetAnimState>('idle');
 
   const cfg = PET_CONFIGS[selectedId];
+  const unlocked = isPetUnlocked(petSave, selectedId);
+  const frags = petFragmentsFor(petSave, selectedId);
+  const readyToSummon = canSummonPet(petSave, selectedId);
+  const unlockedCount = PET_IDS.filter((id) => isPetUnlocked(petSave, id)).length;
   const rank = petRankFor(petSave, selectedId);
   const mult = petStatMultiplierForRank(rank);
   const nextCost = petUpgradeCost(rank);
@@ -149,7 +160,7 @@ export function PetSanctuaryOverlay({
         <header className="pets-header">
           <div>
             <h2 className="pets-title">Companion Sanctuary</h2>
-            <p className="pets-sub">Equip any unlocked companion for {hero.name} and strengthen their bond with Demon Essence.</p>
+            <p className="pets-sub">{unlockedCount} / {PET_IDS.length} Unlocked · Equip companions for {hero.name} and strengthen their bond.</p>
           </div>
           <div className="pets-header-right">
             <span className="pets-essence">{essence.toLocaleString()} Essence</span>
@@ -184,7 +195,9 @@ export function PetSanctuaryOverlay({
           <div className="pets-detail-col">
             <div className="pets-name-row">
               <h3 className="pets-name">{cfg.name}</h3>
-              <span className="pets-rank-text">Rank {rank} / {PET_MAX_RANK}</span>
+              <span className="pets-rank-text">
+                {unlocked ? `Rank ${rank} / ${PET_MAX_RANK}` : `${Math.min(frags, PET_UNLOCK_FRAGMENTS)} / ${PET_UNLOCK_FRAGMENTS} Fragments`}
+              </span>
             </div>
             <p className="pets-role">{cfg.title} · Automatic companion</p>
 
@@ -222,27 +235,53 @@ export function PetSanctuaryOverlay({
             </div>
 
             <div className="pets-actions">
-              <button
-                type="button"
-                className="pets-btn-primary"
-                data-sfx="toggle"
-                onClick={() => onEquip(heroId, isEquipped ? null : selectedId)}
-              >
-                {isEquipped ? `Unequip from ${hero.name}` : `Equip to ${hero.name}`}
-              </button>
-              <button
-                type="button"
-                className="pets-btn-upgrade"
-                data-sfx="custom"
-                disabled={!canAfford}
-                onClick={() => {
-                  if (!canAfford) return;
-                  audio.playLevelUp();
-                  onUpgrade(selectedId);
-                }}
-              >
-                {nextCost === null ? 'Max Rank' : `Upgrade Rank (${nextCost} Essence)`}
-              </button>
+              {unlocked ? (
+                <>
+                  <button
+                    type="button"
+                    className="pets-btn-primary"
+                    data-sfx="toggle"
+                    onClick={() => onEquip(heroId, isEquipped ? null : selectedId)}
+                  >
+                    {isEquipped ? `Unequip from ${hero.name}` : `Equip to ${hero.name}`}
+                  </button>
+                  <button
+                    type="button"
+                    className="pets-btn-upgrade"
+                    data-sfx="custom"
+                    disabled={!canAfford}
+                    onClick={() => {
+                      if (!canAfford) return;
+                      audio.playLevelUp();
+                      onUpgrade(selectedId);
+                    }}
+                  >
+                    {nextCost === null ? 'Max Rank' : `Upgrade Rank (${nextCost} Essence)`}
+                  </button>
+                </>
+              ) : (
+                <div className="pets-frag-panel">
+                  <div className="pets-frag-bar">
+                    <div
+                      className="pets-frag-fill"
+                      style={{ width: `${Math.min(100, Math.round((frags / PET_UNLOCK_FRAGMENTS) * 100))}%` }}
+                    />
+                  </div>
+                  <p className="pets-frag-hint">{fragmentSourceHint(selectedId)}</p>
+                  <button
+                    type="button"
+                    className="pets-btn-primary"
+                    disabled={!readyToSummon || !onSummon}
+                    onClick={() => {
+                      if (!readyToSummon || !onSummon) return;
+                      audio.playLevelUp();
+                      onSummon(selectedId);
+                    }}
+                  >
+                    {readyToSummon ? `Summon ${cfg.name}!` : `${frags} / ${PET_UNLOCK_FRAGMENTS} Fragments`}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -251,13 +290,16 @@ export function PetSanctuaryOverlay({
           {PET_IDS.map((id) => {
             const p = PET_CONFIGS[id];
             const active = selectedId === id;
+            const pUnlocked = isPetUnlocked(petSave, id);
+            const pFrags = petFragmentsFor(petSave, id);
+            const pReady = canSummonPet(petSave, id);
             const pRank = petRankFor(petSave, id);
             return (
               <button
                 key={id}
                 type="button"
                 data-sfx="toggle"
-                className={`pets-roster-btn${active ? ' is-active' : ''}`}
+                className={`pets-roster-btn${active ? ' is-active' : ''}${!pUnlocked ? ' is-locked' : ''}${pReady ? ' is-ready' : ''}`}
                 onClick={() => setSelectedId(id)}
               >
                 <span
@@ -266,7 +308,11 @@ export function PetSanctuaryOverlay({
                   style={{ backgroundImage: `url(${assetUrl(p.atlas.path)})` }}
                 />
                 <span>{p.name}</span>
-                <em>R{pRank}{equippedPetId === id ? ' · Equipped' : ''}</em>
+                <em>
+                  {!pUnlocked
+                    ? (pReady ? 'Ready!' : `${pFrags}/${PET_UNLOCK_FRAGMENTS}`)
+                    : `R${pRank}${equippedPetId === id ? ' · Equipped' : ''}`}
+                </em>
               </button>
             );
           })}

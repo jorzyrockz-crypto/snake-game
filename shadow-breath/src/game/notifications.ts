@@ -2,7 +2,7 @@ import { ARENA_TIERS } from './arena';
 import { CHARACTERS } from './config';
 import { EQUIP_SLOTS, getEquipTemplate } from './equipment';
 import { unclaimedMissionsCount } from './missions';
-import { petRankFor, petUpgradeCost, resolveActivePetId, type PetId } from './pets';
+import { petRankFor, petUpgradeCost, resolveActivePetId, summonablePetsCount, type PetId } from './pets';
 import { canUnlockNode, getHeroSkillTree, spentOnHeroTree } from './skillTree';
 import { earnedStatPointsFor, heroAllocationFor, totalAllocatedPoints } from './statUpgrades';
 import type { CharacterId, SaveData } from './types';
@@ -85,11 +85,16 @@ export function computeMenuNotifications(save: SaveData): MenuNotifications {
   }
   const armory = hasEmptySlotUpgrade ? dotBadge(' (gear ready to equip)') : NONE_BADGE;
 
-  // 5. Pets — quiet dot if active hero's companion can rank up
+  // 5. Pets — gold count pill if any pet can be summoned (100+ fragments), else quiet dot if rank upgrade ready
+  const readyToSummon = summonablePetsCount(save.pets);
   const defaultPet = CHARACTERS[save.char].petId as PetId | undefined;
   const activePetId = resolveActivePetId(save.char, save.pets, defaultPet);
   const petCost = activePetId ? petUpgradeCost(petRankFor(save.pets, activePetId)) : null;
-  const pets = petCost !== null && essence >= petCost ? dotBadge(' (rank upgrade ready)') : NONE_BADGE;
+  const pets = readyToSummon > 0
+    ? countBadge(readyToSummon, 'ready to summon')
+    : petCost !== null && essence >= petCost
+      ? dotBadge(' (rank upgrade ready)')
+      : NONE_BADGE;
 
   // 6. Stats — count of unspent manual stat points for active hero
   const alloc = heroAllocationFor(save.heroAllocations, save.char);

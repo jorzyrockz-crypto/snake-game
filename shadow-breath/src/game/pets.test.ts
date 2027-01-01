@@ -14,7 +14,7 @@ import { createGameState } from './simulation';
 describe('Pet Sanctuary system', () => {
   it('seeds Pebble and Grimm unlocked at Rank 1 and bonded to Theo and Vexa', () => {
     const save = emptyPetSave();
-    expect(save.unlockedIds).toEqual(['pebble', 'grimm', 'frost-wisp', 'ember-pup', 'spark-kit', 'lotus-moth', 'petal-crane', 'ruby-owl']);
+    expect(save.unlockedIds).toEqual(['pebble', 'grimm']);
     expect(petRankFor(save, 'pebble')).toBe(1);
     expect(petRankFor(save, 'grimm')).toBe(1);
     expect(resolveActivePetId('theo', save, 'pebble')).toBe('pebble');
