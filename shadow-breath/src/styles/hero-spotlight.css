@@ -3053,3 +3053,44 @@
   }
   .spotlight-update-list::-webkit-scrollbar { display: none; }
 }
+
+/* ── Mobile landscape hardening ───────────────────────────────────────────
+   Audit at real phone sizes (740×360 up) found: (1) at ≤820px wide the
+   top-meta cluster (currency rail + labelled nav pills + system buttons)
+   is ~554px, crushing the brand lockup under the rail — nav pills go
+   icon-only there (their text stays in the accessibility tree via the
+   visually-hidden span). (2) Touch targets under the 40px floor: currency
+   items (28px tall), the stat-upgrade pill (16px), and the figure action
+   column (34px in the ≤440px tier). Desktop/fine-pointer sizes untouched. */
+@media (max-width: 820px) and (max-height: 520px) and (orientation: landscape) {
+  .spotlight-nav-pill { position: relative; padding: 6px 9px; }
+  .spotlight-nav-pill > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .spotlight-brand .brand-name { font-size: 12.5px; }
+  .spotlight-currency-item { padding: 4px 6px; }
+}
+
+@media (max-height: 440px) and (orientation: landscape) {
+  .spotlight-figure-actions .spotlight-update-icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+
+@media (pointer: coarse) {
+  .spotlight-currency-rail { height: 42px; }
+  .spotlight-currency-item { min-height: 38px; }
+  .spotlight-sys-btn { min-width: 40px; }
+  .spotlight-stat-upgrade { min-height: 32px; padding: 5px 12px; }
+}
