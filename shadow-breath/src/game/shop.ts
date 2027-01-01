@@ -23,14 +23,31 @@ export interface MarketGearOffer {
 
 export interface ArenaExchangeOffer {
   id: string;
-  kind: 'title' | 'essence' | 'seal';
+  kind: 'title' | 'essence' | 'seal' | 'coins' | 'fragments';
   label: string;
   description: string;
   marksCost: number;
   weeklyCap?: number;
   essenceGrant?: number;
+  coinGrant?: number;
+  fragmentGrant?: number;
   titleId?: string;
 }
+
+/** One-time prestige titles bought with Coins from the Staples stall.
+ *  IDs must exist in TITLE_CATALOG (source 'shop') so the profile's
+ *  title grid unlocks them everywhere. */
+export interface CoinTitleOffer {
+  titleId: string;
+  label: string;
+  coinPrice: number;
+}
+
+export const COIN_TITLE_OFFERS: readonly CoinTitleOffer[] = [
+  { titleId: 'title-dawn-pilgrim', label: 'Title: Dawn Pilgrim', coinPrice: 350 },
+  { titleId: 'title-lantern-bearer', label: 'Title: Lantern Bearer', coinPrice: 750 },
+  { titleId: 'title-shrine-tycoon', label: 'Title: Shrine Tycoon', coinPrice: 2000 },
+];
 
 export const SHOP_GEAR_COIN_PRICE: Readonly<Record<EquipRarity, number>> = {
   common: 250,
@@ -55,6 +72,31 @@ export const KEYSTONE_SEAL_WEEKLY_CAP = 2;
 export const PET_FRAGMENT_BUNDLE_COIN_PRICE = 650;
 export const PET_FRAGMENT_BUNDLE_AMOUNT = 10;
 export const PET_FRAGMENT_BUNDLE_WEEKLY_CAP = 2;
+// Bulk pouch: better essence rate than repeated small pouches (2.8 vs 3.0
+// Coins per Essence) — the wide-wallet convenience tier.
+export const GRAND_ESSENCE_POUCH_COIN_PRICE = 1400;
+export const GRAND_ESSENCE_POUCH_AMOUNT = 500;
+// Reverse converter. Deliberately worse than the pouch buy rate (2.5 Coins
+// per Essence vs 3.0) so buy->sell loops always lose Coins.
+export const ESSENCE_SELL_AMOUNT = 100;
+export const ESSENCE_SELL_COIN_GAIN = 250;
+// Mystery crate: weighted random gear straight into the Armory.
+export const GEAR_CRATE_COIN_PRICE = 750;
+export const GEAR_CRATE_WEEKLY_CAP = 3;
+export const GEAR_CRATE_RARITY_WEIGHTS: Readonly<Record<EquipRarity, number>> = {
+  common: 0.4,
+  rare: 0.35,
+  epic: 0.2,
+  sovereign: 0.05,
+};
+// Hero XP tonic for the currently selected hero (uses grantHeroXp).
+export const HERO_TONIC_COIN_PRICE = 400;
+export const HERO_TONIC_XP = 250;
+export const HERO_TONIC_WEEKLY_CAP = 2;
+// Keystone Seal priced in Essence — a late-game Essence sink beside the
+// Coins (1500) and Marks (120) seal routes, each with its own weekly cap.
+export const KEYSTONE_SEAL_ESSENCE_PRICE = 800;
+export const KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP = 2;
 
 export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   {
@@ -89,6 +131,24 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
     description: 'Earned proof of sustained victories in Shadow Arena.',
     marksCost: 180,
     titleId: 'title-blood-champion',
+  },
+  {
+    id: 'arena-coin-purse',
+    kind: 'coins',
+    label: 'Coin Purse (+800 Coins)',
+    description: 'Bank a fat pouch of Sakura Mon Coins for the Gear Stall and Staples.',
+    marksCost: 60,
+    weeklyCap: 2,
+    coinGrant: 800,
+  },
+  {
+    id: 'arena-pet-frag',
+    kind: 'fragments',
+    label: 'Pet Fragment Bundle (+10)',
+    description: 'Grants 10 fragments toward your active hero\'s locked companion (or lowest-progress pet).',
+    marksCost: 75,
+    weeklyCap: 2,
+    fragmentGrant: 10,
   },
   {
     id: 'arena-title-sovereign',
@@ -202,9 +262,17 @@ function pickFromRarity(rarity: EquipRarity, seed: number): EquipTemplate {
   return safePool[Math.abs(seed) % safePool.length];
 }
 
+/**
+ * Six daily slots: one of each rarity up front (the original four, kept in
+ * the same order/indices so offers already purchased today stay valid),
+ * then a second Rare and Epic for builders chasing a specific passive.
+ */
+export const DAILY_MARKET_RARITIES: readonly EquipRarity[] = [
+  'common', 'rare', 'epic', 'sovereign', 'rare', 'epic',
+];
+
 export function generateDailyMarketOffers(dateKey: string, rerollCount: number): MarketGearOffer[] {
-  const rarities: EquipRarity[] = ['common', 'rare', 'epic', 'sovereign'];
-  return rarities.map((rarity, idx) => {
+  return DAILY_MARKET_RARITIES.map((rarity, idx) => {
     const seed = hashSeed(`${dateKey}:${rerollCount}:${rarity}:${idx}`);
     const tpl = pickFromRarity(rarity, seed);
     return {
@@ -215,4 +283,27 @@ export function generateDailyMarketOffers(dateKey: string, rerollCount: number):
       coinPrice: SHOP_GEAR_COIN_PRICE[tpl.rarity],
     };
   });
+}
+
+/**
+ * Roll one Shrine Gear Crate result: rarity by GEAR_CRATE_RARITY_WEIGHTS,
+ * then a uniform template of that rarity. Expected shop value of the roll
+ * (~710 Coins at GEAR_CRATE_COIN_PRICE) sits below the 750-Coin price, and
+ * the weekly cap bounds farming — the crate sells convenience/surprise,
+ * not arbitrage. `rng` is injectable for tests.
+ */
+export function rollGearCrateTemplate(rng: () => number = Math.random): EquipTemplate {
+  const roll = Math.min(0.999999, Math.max(0, rng()));
+  let rarity: EquipRarity = 'sovereign';
+  let cumulative = 0;
+  for (const r of ['common', 'rare', 'epic', 'sovereign'] as const) {
+    cumulative += GEAR_CRATE_RARITY_WEIGHTS[r];
+    if (roll < cumulative) {
+      rarity = r;
+      break;
+    }
+  }
+  const pool = EQUIP_CATALOG.filter((t) => t.rarity === rarity);
+  const idx = Math.min(pool.length - 1, Math.floor(Math.max(0, rng()) * pool.length));
+  return pool[idx];
 }
