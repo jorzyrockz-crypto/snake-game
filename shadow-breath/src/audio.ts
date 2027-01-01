@@ -714,6 +714,24 @@ export const ASTA_SFX = {
   cloverPickup: { bellFreq: 1047, bellDur: 0.4, bellVol: 0.05, cascadeNotes: [1319, 1047, 784], cascadeStepSec: 0.07, cascadeDur: 0.25, cascadeVol: 0.028, breezeDur: 0.45, breezeFrom: 900, breezeTo: 300, breezeVol: 0.022 },
 };
 
+/** Gwyn (Pale Monarch) synth recipes — skills, ultimate, Soul Extraction cues. */
+export const GWYN_SFX = {
+  // S1 Sovereign's Authority (~0.5s): telekinetic pull — rising swell + sub groan + crystal crack.
+  authority: { swellDur: 0.32, swellFrom: 300, swellTo: 1800, swellVol: 0.045, groanFreq: 82, groanDur: 0.4, groanVol: 0.055, crackFreq: 3200, crackDur: 0.09, crackVol: 0.05, crackDelaySec: 0.3 },
+  // S2 Shadow Exchange (~0.35s): ink-wipe blink + phase shimmer + arrival pop.
+  exchange: { wipeDur: 0.16, wipeFrom: 3200, wipeTo: 500, wipeVol: 0.055, shimmerFrom: 1800, shimmerTo: 700, shimmerDur: 0.28, shimmerVol: 0.03, popFreq: 340, popDur: 0.1, popVol: 0.045, popDelaySec: 0.14 },
+  // S3 Domain of the Pale Monarch (~0.9s): pale gong toll + domain drone + frost chime crown.
+  domain: { gongFreq: 98, gongDur: 0.9, gongVol: 0.065, droneFrom: 55, droneTo: 110, droneDur: 0.8, droneVol: 0.045, crownNotes: [1568, 2093, 2637], crownStepSec: 0.07, crownDur: 0.3, crownVol: 0.026, washDur: 0.7, washFrom: 400, washTo: 1600, washVol: 0.028 },
+  // Ultimate Command: Arise (~1.5s): soul-wind rise + legion chord + ash burst tail.
+  arise: { chordNotes: [110, 131, 165, 220], chordDur: 1.2, chordVol: 0.045, riseDur: 0.9, riseFrom: 200, riseTo: 1800, riseVol: 0.04, tollFreq: 196, tollDur: 0.8, tollVol: 0.05, tollDelaySec: 0.25, ashDur: 0.7, ashFrom: 2400, ashTo: 500, ashVol: 0.032, ashDelaySec: 0.55 },
+  // Soul Extraction spawn (~0.3s): ash rising shimmer.
+  awaken: { riseFrom: 600, riseTo: 1500, riseDur: 0.25, vol: 0.033, ashFreq: 2400, ashDur: 0.15, ashVol: 0.018 },
+  // Soldier expiry (~0.3s): ash scatter falling.
+  soldierExpire: { fallFrom: 900, fallTo: 180, fallDur: 0.3, vol: 0.03, puffDur: 0.18, puffVol: 0.022 },
+  // PvP shadow-claim (~0.6s): cold toll + claim shimmer.
+  shadowClaim: { tollFreq: 147, tollDur: 0.6, tollVol: 0.055, shimmerNotes: [1175, 1568], shimmerVol: 0.024, shimmerStepSec: 0.08 },
+};
+
 export type BasicTierKey = 'hit1' | 'hit2' | 'hit3' | 'heavy';
 
 /**
@@ -1008,6 +1026,7 @@ export class AudioManager {
   private reverbBuffer: AudioBuffer | null = null;
   private lastVoiceAt = 0;
   private lastCloverSfxAt: Record<'spawn' | 'magnet' | 'pickup', number> = { spawn: 0, magnet: 0, pickup: 0 };
+  private lastGwynSfxAt: Record<'awaken' | 'expire' | 'claim', number> = { awaken: 0, expire: 0, claim: 0 };
   private lastHurtVoiceAt = 0;
   private lastAtkVoiceAt = 0;
   private lastKbVoiceAt = 0;
@@ -2065,6 +2084,39 @@ export class AudioManager {
     this.noiseBurst(t.breezeDur, t.breezeFrom * j, 0.8, t.breezeVol, 0.05, t.breezeTo * j, false, 'bandpass', 0.12);
   }
 
+  /** Gwyn Soul Extraction spawn: ash rising shimmer as a soldier awakens. */
+  playGwynAwaken(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.awaken < 220) return;
+    this.lastGwynSfxAt.awaken = now;
+    const t = GWYN_SFX.awaken;
+    const j = this.jitter(0.04);
+    this.tone(t.riseFrom * j, t.riseDur, 'sine', t.vol, t.riseTo * j, 0);
+    this.noiseBurst(t.ashDur, t.ashFreq * j, 1.2, t.ashVol, 0.05, t.ashFreq * 0.6 * j);
+  }
+
+  /** Gwyn soldier expiry: ash scatter settling back down. */
+  playGwynSoldierExpire(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.expire < 260) return;
+    this.lastGwynSfxAt.expire = now;
+    const t = GWYN_SFX.soldierExpire;
+    const j = this.jitter(0.04);
+    this.tone(t.fallFrom * j, t.fallDur, 'sine', t.vol, t.fallTo * j, 0);
+    this.noiseBurst(t.puffDur, 900 * j, 0.8, t.puffVol, 0.05, 300 * j, false, 'lowpass', 0.06);
+  }
+
+  /** Gwyn PvP shadow-claim: cold toll + claim shimmer at 3 soldiers. */
+  playGwynShadowClaim(): void {
+    const now = performance.now();
+    if (now - this.lastGwynSfxAt.claim < 400) return;
+    this.lastGwynSfxAt.claim = now;
+    const t = GWYN_SFX.shadowClaim;
+    const j = this.jitter(0.03);
+    this.tone(t.tollFreq * j, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99 * j, 0);
+    t.shimmerNotes.forEach((f, i) => this.tone(f * j, 0.3, 'sine', t.shimmerVol, undefined, i * t.shimmerStepSec));
+  }
+
   /** Unique Web Audio synthesis recipe for each of the 18 hunter skills. */
   playSkill(skill: SkillId): void {
     const nowMs = performance.now();
@@ -2482,6 +2534,35 @@ export class AudioManager {
         break;
       }
 
+      // ── Gwyn (Pale Monarch) ──
+      case 'sovereignsAuthority': {
+        // Telekinetic pull: rising swell + sub pressure groan -> crystal crack.
+        const t = GWYN_SFX.authority;
+        this.noiseBurst(t.swellDur, t.swellFrom * j, 0.9, t.swellVol, 0, t.swellTo * j, false, 'bandpass', 0.18);
+        this.tone(t.groanFreq * j, t.groanDur, 'sine', t.groanVol, t.groanFreq * 0.7 * j, 0);
+        this.noiseBurst(t.crackDur, t.crackFreq * j, 2.5, t.crackVol, t.crackDelaySec, t.crackFreq * 0.5 * j);
+        this.tone(68 * j, 0.22, 'sine', 0.05, 40 * j, t.crackDelaySec);
+        break;
+      }
+      case 'shadowExchange': {
+        // Ink-wipe blink + phase shimmer + arrival pop.
+        const t = GWYN_SFX.exchange;
+        this.noiseBurst(t.wipeDur, t.wipeFrom * j, 1.4, t.wipeVol, 0, t.wipeTo * j);
+        this.tone(t.shimmerFrom * j, t.shimmerDur, 'sine', t.shimmerVol, t.shimmerTo * j, 0);
+        this.tone(t.popFreq * j, t.popDur, 'triangle', t.popVol, t.popFreq * 0.6 * j, t.popDelaySec);
+        break;
+      }
+      case 'paleDomain': {
+        // Pale gong toll + domain drone swell + frost chime crown.
+        const t = GWYN_SFX.domain;
+        this.noiseBurst(t.washDur, t.washFrom * j, 0.7, t.washVol, 0, t.washTo * j, false, 'lowpass', 0.3);
+        this.tone(t.gongFreq * j, t.gongDur, 'sine', t.gongVol, t.gongFreq * 0.99 * j, 0);
+        this.tone(t.gongFreq * 1.5 * j, t.gongDur * 0.7, 'sine', t.gongVol * 0.35, undefined, 0);
+        this.tone(t.droneFrom * j, t.droneDur, 'triangle', t.droneVol, t.droneTo * j, 0);
+        t.crownNotes.forEach((f, i) => this.tone(f * j, t.crownDur, 'sine', t.crownVol, undefined, 0.12 + i * t.crownStepSec));
+        break;
+      }
+
       // ── Asta (Verdant Mender) ──
       case 'herbTonicToss': {
         // Guiding breeze whoosh -> ascending celesta pluck pair.
@@ -2720,8 +2801,13 @@ export class AudioManager {
         break;
       }
       case 'gwyn': {
-        // Command: Arise — voice-only for now (skill SFX recipes pending,
-        // cf. Asta's ASTA_SFX pass); the universal hit + voice carry it.
+        // Command: Arise: soul-wind rise -> legion minor chord + toll ->
+        // ash burst tail (~1.5s); the voice lands over the rise.
+        const t = GWYN_SFX.arise;
+        this.noiseBurst(t.riseDur, t.riseFrom * j, 0.8, t.riseVol, 0, t.riseTo * j, false, 'bandpass', 0.4);
+        t.chordNotes.forEach((f, i) => this.tone(f * j, t.chordDur, i === 3 ? 'triangle' : 'sine', t.chordVol, f * 1.001 * j, i * 0.07));
+        this.tone(t.tollFreq * j, t.tollDur, 'sine', t.tollVol, t.tollFreq * 0.99 * j, t.tollDelaySec);
+        this.noiseBurst(t.ashDur, t.ashFrom * j, 0.9, t.ashVol, t.ashDelaySec, t.ashTo * j, false, 'highpass', 0.1);
         if (includeVoice) this.playVoice('commandArise', 0.3, 'gwyn');
         break;
       }
