@@ -94,7 +94,7 @@ export function StatsAllocationOverlay({
     if (id === 'attack') return String(Math.round(hero.damage * levelBonuses.atkMult * mult));
     if (id === 'speed') return String(Math.round(hero.speed * mult));
     if (id === 'crit') {
-      const base = char === 'vexa' ? 8 : 0;
+      const base = char === 'asta' ? 8 : 0;
       return `${base + Math.round(statBonusPct('crit', rank) * 100)}%`;
     }
     return `${Math.round(mult * 100)}%`;

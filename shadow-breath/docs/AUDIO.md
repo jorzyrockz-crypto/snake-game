@@ -35,7 +35,7 @@ One exported spec object per hero/system — edit values there, not in callers:
 | `ZEKO_SFX` | volt dash, stormbell, barrage, Tempest Fang |
 | `LUMI_SFX` | spirit bloom, lattice, ward, Soul Weaver rain/burst |
 | `THEO_SFX` | fist barrage, seismic counter, aegis, golem |
-| `VEXA_SFX` | blink, crescent sweep, mirrors/decoys, Phantom Eclipse |
+| `ASTA_SFX` | blink, crescent sweep, mirrors/decoys, Phantom Eclipse |
 | `HANA_SFX` | blossom snare, starfall ribbon, dreamstep, petal eclipse |
 | `JORUX_SFX` | dragon sphere/rush/barrage, Sky Dragon Descent (`renUlt`-style reverb on ult lines) |
 | `EVENT_STING_SFX` | FIGHT / VICTORY / DEFEAT stings |
@@ -59,7 +59,7 @@ Per-hero scripts (the words behind the takes) live in:
 
 - `docs/YUKI_VOICE_LINES.md`, `docs/REN_VOICE_LINES.md`,
   `docs/ZEKO_VOICE_LINES.md`, `docs/LUMI_VOICE_LINES.md`,
-  `docs/THEO_VOICE_LINES.md`, `docs/VEXA_VOICE_LINES.md`,
+  `docs/THEO_VOICE_LINES.md`, `docs/ASTA_VOICE_LINES.md`,
   `docs/HANA_VOICE_LINES.md`
 
 (Jorux's takes ship in `voice/jorux/` but don't have a script doc yet — add

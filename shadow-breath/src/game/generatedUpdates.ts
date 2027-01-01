@@ -10,6 +10,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Level-up crest: park above hero head, 10%…",
     "highlights": [
       "Level-up crest: park above hero head, 10% smaller",
+      "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
       "Document mandatory build & deploy rules for all agents",
       "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
       "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",

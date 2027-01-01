@@ -50,7 +50,7 @@ export const TITLE_CATALOG: readonly TitleDef[] = [
   { id: 'Tempest Fang', label: 'Tempest Fang', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Zeko', accent: '#facc15' },
   { id: 'Spirit Weaver', label: 'Spirit Weaver', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Lumi', accent: '#f472b6' },
   { id: 'Stone Bulwark', label: 'Stone Bulwark', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Theo', accent: '#a8a29e' },
-  { id: 'Mirror Witch', label: 'Mirror Witch', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Vexa', accent: '#c084fc' },
+  { id: 'Mirror Witch', label: 'Mirror Witch', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Asta', accent: '#c084fc' },
   { id: 'Sakura Sage', label: 'Sakura Sage', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Hana', accent: '#f9a8d4' },
   { id: 'Astral Sovereign', label: 'Astral Sovereign', source: 'mission', category: 'heroes', hint: 'Win Normal+ or Boss Rush as Jorux', accent: '#60a5fa' },
   // Feats (3)

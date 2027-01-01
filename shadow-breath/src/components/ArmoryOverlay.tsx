@@ -76,7 +76,7 @@ const HERO_GEAR_AFFINITY: Readonly<
   zeko: { primary: 'speedPct', secondary: 'energyPct' },
   lumi: { primary: 'energyPct', secondary: 'atkPct' },
   theo: { primary: 'hpPct', secondary: 'atkPct' },
-  vexa: { primary: 'critChance', secondary: 'speedPct' },
+  asta: { primary: 'critChance', secondary: 'speedPct' },
   hana: { primary: 'energyPct', secondary: 'speedPct' },
   jorux: { primary: 'atkPct', secondary: 'energyPct' },
 };

@@ -43,8 +43,8 @@ knockback, hitstop on some heroes' skills, particles, floating text, and
 the attacker's signature status.
 
 **Critical strikes:** base crit comes from allocation (Precision —
-`statBonusPct('crit')`, ×1.5 for everyone) plus hero traits: Vexa
-(`VEXA_HEX.critChance`, higher multiplier, Eclipse Howl bonus) and Yuki
+`statBonusPct('crit')`, ×1.5 for everyone) plus hero traits: Asta
+(`ASTA_HEX.critChance`, higher multiplier, Eclipse Howl bonus) and Yuki
 (`YUKI_FROSTBITE.critChance` 18% ×1.5, +0.35 multiplier vs Frozen).
 
 ## Player damage pipeline (`hurtPlayer`)
@@ -66,7 +66,7 @@ Stacking debuffs are the heart of each kit. Generic fields on every enemy:
 | Ignite | Ren | Burning stacks over time; Dragon's Breath detonates. `applyIgnite` |
 | Static | Zeko | Max 5 stacks (`STATIC_CAP`); detonates via ult; splash to neighbors. `applyStatic` / `detonateStatic` |
 | Spirit Threads | Lumi | Max 4 stacks (`SPIRIT_THREAD`), −5% move speed each; Lattice/Weaver detonate. `applySpiritThread` |
-| Hex | Vexa | Branded demon takes amplified damage; Eclipse detonates every Hex. `applyHex` / `VEXA_HEX` |
+| Hex | Asta | Branded demon takes amplified damage; Eclipse detonates every Hex. `applyHex` / `ASTA_HEX` |
 | Earth Mark | Theo (+Pebble) | Marked demon takes +12% damage from the next hit (3s). Pebble assist |
 | Slow / Root / Snare | many | Flat slows (`slowFactor` ≈ 0.42 when slowed), web snares (Arachnid), clone roots in Dojo |
 | Stun / Freeze / Launch | skills & ults | Hard crowd control; bosses resist (shorter stuns, no launch) |

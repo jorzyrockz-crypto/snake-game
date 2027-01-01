@@ -7,7 +7,7 @@ idle/run/attack/special contract untouched. Shipped so far:
 | --- | --- | --- | --- |
 | Lumi | `lumi-states.webp` (810 KB q90) | `Gemini_Generated_Image_d44878a09692ea85.png` | 18–21px gap (base-sheet median 20) |
 | Hana | `hana-states.webp` (860 KB q90) | `Gemini_Generated_Image_8a4621e4a1396e1a hero 7 sheet 2.png` | 14px gap (base-sheet median 14) |
-| Vexa | `vexa-states.webp` (556 KB q90) | `Gemini_Generated_Image_e0b457f24c90e825 vexa sheet 2.png` | 27px gap (base-sheet median 27, its widest spread) |
+| Asta | `asta-states.webp` (556 KB q90) | `Gemini_Generated_Image_e0b457f24c90e825 asta sheet 2.png` | 27px gap (base-sheet median 27, its widest spread) |
 | Theo | `theo-states.webp` (601 KB q90) | `Gemini_Generated_Image_8605d80eb62e389b theo sheet 2.png` | 12px gap (base-sheet median 12, the roster's tightest) |
 | Zeko | `zeko-states.webp` (799 KB q90) | `Gemini_Generated_Image_5f0583111c4f1611 zeko.png` | 16px gap (base-sheet median 16) |
 | Ren | `ren-states.webp` (592 KB q90) | `Gemini_Generated_Image_84cb9e8cecb790ad ren.png` | 18px gap (base-sheet median 18) |
@@ -16,7 +16,7 @@ idle/run/attack/special contract untouched. Shipped so far:
 Artifacts: `lumi-states-qc.png` (cells with baselines), `lumi-states-preview.gif` (rows
 animating at game scale), `lumi-states-ingame.png` and `hana-states-ingame.png` (shipped
 atlases on the lane line at game scale — `lumi-states-ingame.png`, `hana-states-ingame.png`,
-`vexa-states-ingame.png`, `theo-states-ingame.png`, `zeko-states-ingame.png`, `ren-states-ingame.png`, `yuki-states-ingame.png`).
+`asta-states-ingame.png`, `theo-states-ingame.png`, `zeko-states-ingame.png`, `ren-states-ingame.png`, `yuki-states-ingame.png`).
 
 ## Rows, as authored
 
@@ -28,7 +28,7 @@ atlases on the lane line at game scale — `lumi-states-ingame.png`, `hana-state
 | 3 | **death** | run over and not a victory | one frame per 0.25s over a 1s hold, then the report |
 
 All seven shipped sheets were authored in that row order — Lumi's is a hover/flail/critical/collapse
-row set and Hana's is standing/hit-and-thrown/kneeling/collapse. For Hana, Vexa, Theo, Zeko, Ren and Yuki row 0 is a standing
+row set and Hana's is standing/hit-and-thrown/kneeling/collapse. For Hana, Asta, Theo, Zeko, Ren and Yuki row 0 is a standing
 pose rather than a real takeoff, so their jump reads as the standing pose lifted; a
 purpose-drawn jump row would fix that (the row map is per hero, so re-ordering costs nothing).
 Theo's Seismic Counter brace outranks every row through `heroPoseOverride`.
@@ -67,7 +67,7 @@ Nothing in the renderer, the picker or the sim is Lumi-specific — the system i
 1. **Draw the sheet** — 2048², 4×4 of 512px cells. Any row order: `rowMap` maps
    `air / knock / lowHp / death` to whatever row you drew.
 2. **Normalize it onto that hero's baseline** — every base sheet sits on its own gap
-   (theo 12 · hana 14 · zeko 16 · ren 18 · lumi 18–21 · yuki 19 · vexa 27):
+   (theo 12 · hana 14 · zeko 16 · ren 18 · lumi 18–21 · yuki 19 · asta 27):
 
    ```
    python3 scripts/normalize-state-sheet.py sheet.png \

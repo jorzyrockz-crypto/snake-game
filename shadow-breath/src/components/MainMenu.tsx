@@ -73,7 +73,7 @@ interface MainMenuProps {
   onMapJourneyConsumed?: () => void;
 }
 
-const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
+const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta', 'hana', 'jorux'];
 
 const HUNTER_KICKERS: Record<CharacterId, string> = {
   yuki: 'Control · Defense',
@@ -81,7 +81,7 @@ const HUNTER_KICKERS: Record<CharacterId, string> = {
   zeko: 'Mobility · Chain Lightning',
   lumi: 'Range · Spirit Threads',
   theo: 'Guard · Companion',
-  vexa: 'Illusion · Shadow Hex',
+  asta: 'Illusion · Shadow Hex',
   hana: 'Range · Sakura Arcana',
   jorux: 'Melee · Azure Dragon Ki',
 };
@@ -491,7 +491,7 @@ export function MainMenu({
     const idx = HUNTER_ORDER.indexOf(id);
     audio.click('soft', 0.1 + Math.max(0, idx) * 0.14);
     onSelectChar(id);
-    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux') audio.playVoice('select', 0, id);
+    if (id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'asta' || id === 'hana' || id === 'jorux') audio.playVoice('select', 0, id);
     // Pressing any hero portrait reveals the hero dossier again
     setSelectingStage(false);
   };
@@ -572,11 +572,11 @@ export function MainMenu({
     setUpdateCardIndex(0);
   }, [selectedChar.id]);
 
-  // Ren/Zeko/Lumi/Theo/Vexa/Hana idle bark: linger on their select screen and they start
+  // Ren/Zeko/Lumi/Theo/Asta/Hana idle bark: linger on their select screen and they start
   // grumbling (first at 12s, then every 45s; reset whenever the hero changes).
   useEffect(() => {
     const id = selectedChar.id;
-    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi' && id !== 'theo' && id !== 'vexa' && id !== 'hana' && id !== 'jorux') return;
+    if (id !== 'ren' && id !== 'zeko' && id !== 'lumi' && id !== 'theo' && id !== 'asta' && id !== 'hana' && id !== 'jorux') return;
     const first = window.setTimeout(() => audio.playVoice('idle', 0, id), 12000);
     const repeat = window.setInterval(() => audio.playVoice('idle', 0, id), 45000);
     return () => {
