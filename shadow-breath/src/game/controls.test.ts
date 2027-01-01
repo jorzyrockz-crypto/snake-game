@@ -57,9 +57,9 @@ describe('unified desktop & touch controls', () => {
     expect(touchFrameScale(1080)).toBe(1);
     // 404px-tall landscape phone (the reported "insane" case): ~0.75x, so a
     // 140px joystick at layout scale 1.4 renders ~147px instead of ~196px.
-    expect(touchFrameScale(404)).toBeCloseTo(404 / 540, 5);
-    expect(Math.round(140 * 1.4 * touchFrameScale(404))).toBe(147);
-    expect(touchFrameScale(200)).toBe(0.62); // floor keeps buttons tappable
+    expect(touchFrameScale(404)).toBeCloseTo(404 / 480, 5);
+    expect(Math.round(140 * 1.4 * touchFrameScale(404))).toBe(165);
+    expect(touchFrameScale(200)).toBe(0.7); // floor keeps buttons tappable
     expect(touchFrameScale(0)).toBe(1); // unmeasured frame: no scaling
   });
 

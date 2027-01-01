@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#840a2ab",
+    "version": "#87e4204",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Mobile map minimized: one-row topbar,…",
+    "title": "Mobile title: two-column mode deck so cards…",
     "highlights": [
+      "Mobile title: two-column mode deck so cards never clip",
       "Mobile map minimized: one-row topbar, smaller pins, narrower drawer",
       "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
       "Give Jorux his own dossier backdrop instead of Vexa's",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
-      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
-      "Deep mobile audit round 2: short-screen panels, brand, targets"
+      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip"
     ]
   },
   {

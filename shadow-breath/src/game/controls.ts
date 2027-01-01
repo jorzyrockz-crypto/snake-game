@@ -95,16 +95,19 @@ export const HEAVY_COOLDOWN_SEC = 1.1;
 export const TOUCH_MIN_SCALE = 0.7;
 export const TOUCH_MAX_SCALE = 1.4;
 /** Design height (canvas px) the fixed-size touch clusters are authored for. */
-export const TOUCH_FRAME_REFERENCE_HEIGHT = 540;
+export const TOUCH_FRAME_REFERENCE_HEIGHT = 480;
 /** Smallest frame factor applied on short screens (keeps buttons tappable). */
-export const TOUCH_FRAME_MIN_SCALE = 0.62;
+export const TOUCH_FRAME_MIN_SCALE = 0.7;
 
 /**
  * Viewport-aware factor for cluster rendering: on a short landscape phone
  * (~390-430px tall) the fixed-px clusters (140px joystick, 88px attack)
  * would otherwise cover half the screen at scale 1. Short frames shrink
- * proportionally toward the 540px design height; tall frames stay at 1.
+ * proportionally toward the 480px design height; tall frames stay at 1.
  * The saved layout scale is untouched — this only affects rendering.
+ * The floor/reference were raised after a touch audit measured skill
+ * buttons at ~30-35px on phone landscape tiers (58px base × 0.84 compact
+ * layout × frame factor) — well under a comfortable touch target.
  */
 export function touchFrameScale(frameHeightPx: number): number {
   if (!Number.isFinite(frameHeightPx) || frameHeightPx <= 0) return 1;
