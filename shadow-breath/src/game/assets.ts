@@ -485,6 +485,8 @@ export class AssetLibrary {
     this.bootKeys.push(registerAtlas('coinDrop', 'coin-drop-atlas.webp', 1024, 1024));
     // Register 4x4 animated winged LEVEL UP! crest atlas (512x512 mobile variant on phones).
     this.bootKeys.push(registerAtlas('levelUp', 'level-up-atlas.webp', 1024, 1024));
+    // Register Yuki's new 4x4 character skill-pose sheet (R1 Crescent, R2 Spire, R3 Blizzard, R4 Ult orb).
+    this.bootKeys.push(registerAtlas('yukiSkillPoses', 'yuki-skill-poses-atlas.webp', 2048, 2048));
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {

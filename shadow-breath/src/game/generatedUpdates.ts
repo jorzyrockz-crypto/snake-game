@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f53ac20",
+    "version": "#30e838d",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Document mandatory build & deploy rules for…",
+    "title": "Level-up crest: park above hero head, 10%…",
     "highlights": [
+      "Level-up crest: park above hero head, 10% smaller",
       "Document mandatory build & deploy rules for all agents",
       "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
       "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",
@@ -68,11 +69,10 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
     "version": "#f0ef5eb",
     "date": "Dec 29, 2026",
-    "tag": "COMBAT",
+    "tag": "NEW",
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
-      "Optimize Shadow Breath for mobile/tablet Android",
-      "self-heal missing boss skill/body atlas art at draw sites"
+      "Optimize Shadow Breath for mobile/tablet Android"
     ]
   }
 ];
