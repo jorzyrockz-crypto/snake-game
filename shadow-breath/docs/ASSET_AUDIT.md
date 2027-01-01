@@ -63,7 +63,27 @@ Neither README is shipped: `scripts/generate-sw-manifest.mjs` only hashes
   are identical to the pre-prune baseline (compared with `comm`): no
   regressions, nothing newly fixed. These 21 are the long-standing pre-existing
   failures on `main`.
-- Bundle: `dist/assets/index-DWRNSNqP.js`.
+- Bundle: `dist/assets/index-BaDVykGe.js` (rebuilt again after merging `main`;
+  `index-DWRNSNqP.js` was the pre-merge build).
+
+### Re-checked after merging `main`
+
+Eight commits landed on `main` between the audit and this prune (mobile title
+and world-map work from another branch). Re-verified on the merged tree:
+
+- none of the 23 deleted filenames is referenced by the new code, and `main`
+  added no files under `public/` (827 → 804 files, exactly the 23 removed);
+- `sw-manifest.json` matches disk exactly — 798 entries, 798 asset files, no
+  stale and no unlisted entries;
+- the only merge conflicts were the generated paths (`dist/assets/*` hashed
+  chunks, `dist/index.html`, `generatedUpdates.ts`), resolved by rebuilding
+  from a clean `dist/`.
+
+The full suite is timing-sensitive: three consecutive runs on the merged tree
+gave 21 / 22 / 22 failures, and the one extra failure differed each time
+(`bossFightLog`, then a `simulation` Cataclysm test) — both pass when their file
+is run alone, and a clean `origin/main` worktree gives the baseline 21. Treat a
+22nd failure as flake, not as a regression from this prune.
 
 Because every dead file was also in the committed `dist/` and hashed into
 `sw-manifest.json`, the service worker had been pre-caching all 23 for every
