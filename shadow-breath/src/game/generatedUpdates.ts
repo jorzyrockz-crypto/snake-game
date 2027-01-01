@@ -10,6 +10,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Deep mobile audit round 2: short-screen…",
     "highlights": [
       "Deep mobile audit round 2: short-screen panels, brand, targets",
+      "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
       "Raise mobile overlay touch targets to 36-44px floors",
       "Fix mobile landscape hub: topbar crush and small touch targets",
       "Fix home/hub layout at preview and short-landscape sizes",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Undo hero rename: Asta is Vexa again",
       "Finish Asta rename in docs, scripts, and manifest leftovers",
       "Add missing lord death sprite -mobile twins",
-      "Rename hero Vexa → Asta (id, assets, saves migrated)",
-      "Level-up crest: park above hero head, 10% smaller"
+      "Rename hero Vexa → Asta (id, assets, saves migrated)"
     ]
   },
   {

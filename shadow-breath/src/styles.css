@@ -1105,3 +1105,8 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   .title-mode-deck{gap:6px}
   .title-mode-grid{gap:6px}
 }
+/* Updates-card touch targets (measured 17x16 / 131x11 on coarse pointers) */
+@media(pointer:coarse){
+  .title-updates-dismiss{min-width:36px;min-height:36px}
+  .title-updates-more{padding:10px 6px}
+}
