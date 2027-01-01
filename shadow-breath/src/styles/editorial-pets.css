@@ -247,57 +247,128 @@
 .pets-roster {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 14px;
+  gap: 6px 10px;
+  padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* Compact icon selection: bare circular portraits with micro-badges
+   (rank / fragment count / ready) and a one-line name caption — the
+   full status text lives in the tooltip + aria-label, and the detail
+   column above carries the numbers. */
 .pets-roster-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  width: 132px;
-  padding: 12px 10px 10px;
+  gap: 4px;
+  width: 66px;
+  padding: 4px 2px 2px;
   border-radius: 12px;
+  border: none;
+  background: transparent;
   font-family: inherit;
-  font-size: 0.8125rem;
-  text-align: center;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(15, 23, 42, 0.65);
-  color: #f8fafc;
+  color: #cbd5e1;
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+}
+
+.pets-roster-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .pets-roster-btn:active {
-  transform: scale(0.97);
-}
-
-.pets-roster-btn.is-active {
-  border-color: #f6d58a;
-  background: rgba(246, 213, 138, 0.16);
-}
-
-.pets-roster-btn em {
-  font-style: normal;
-  font-size: 0.75rem;
-  color: #94a3b8;
+  transform: scale(0.94);
 }
 
 .pets-roster-portrait {
-  width: 64px;
-  height: 64px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background-color: #05070c;
   background-size: 400% 400%;
   background-position: 0% 0%;
   background-repeat: no-repeat;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2), 0 6px 14px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.16s ease;
+}
+
+.pets-roster-btn.is-active {
+  color: #f8fafc;
 }
 
 .pets-roster-btn.is-active .pets-roster-portrait {
-  box-shadow: 0 0 0 2px #f6d58a, 0 0 16px rgba(246, 213, 138, 0.45);
+  box-shadow: 0 0 0 2px #f6d58a, 0 0 14px rgba(246, 213, 138, 0.45);
+}
+
+/* Equipped gets a second outer ring so it stays distinguishable from
+   merely selected. */
+.pets-roster-btn.is-equipped .pets-roster-portrait {
+  outline: 2px solid rgba(246, 213, 138, 0.55);
+  outline-offset: 2px;
+}
+
+.pets-roster-btn.is-equipped .pets-roster-name {
+  color: #f6d58a;
+  font-weight: 700;
+}
+
+.pets-roster-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 213, 138, 0.5);
+  background: rgba(7, 10, 18, 0.92);
+  color: #f6d58a;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.pets-roster-badge.is-ready {
+  background: #f6d58a;
+  color: #231603;
+  border-color: #ffe9b0;
+}
+
+.pets-roster-name {
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pets-roster-btn.is-locked .pets-roster-portrait {
+  filter: grayscale(0.9) brightness(0.6);
+}
+
+.pets-roster-btn.is-ready .pets-roster-portrait {
+  animation: pets-ready-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pets-ready-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(246, 213, 138, 0.9), 0 0 8px rgba(246, 213, 138, 0.3); }
+  50% { box-shadow: 0 0 0 2px rgba(246, 213, 138, 0.9), 0 0 18px rgba(246, 213, 138, 0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pets-roster-btn.is-ready .pets-roster-portrait {
+    animation: none;
+    box-shadow: 0 0 0 2px #f6d58a, 0 0 12px rgba(246, 213, 138, 0.45);
+  }
 }
 
 @media (max-width: 680px) {
@@ -307,12 +378,18 @@
   .pets-stage {
     max-width: 220px;
   }
+  .pets-roster {
+    justify-content: center;
+  }
   .pets-roster-btn {
-    width: 112px;
+    width: 58px;
   }
   .pets-roster-portrait {
-    width: 54px;
-    height: 54px;
+    width: 48px;
+    height: 48px;
+  }
+  .pets-roster-name {
+    max-width: 58px;
   }
 }
 
