@@ -67,7 +67,7 @@ function buildFallbackFiles(): string[] {
   for (const [hero, lines] of Object.entries(HERO_VOICE_FILES)) {
     for (const [line, takes] of Object.entries(lines)) {
       // Registered but not yet recorded — synth/silence fallback at runtime.
-      if ((hero === 'jorux' || hero === 'asta' || hero === 'gwyn') && line === 'idle') continue;
+      if ((hero === 'jorux' || hero === 'gwyn') && line === 'idle') continue;
       for (const file of takes) files.add(`voice/${hero}/${file}`);
     }
   }

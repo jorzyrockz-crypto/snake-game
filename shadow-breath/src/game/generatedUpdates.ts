@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9fe6290",
+    "version": "#ecd859e",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Mobile chapter drawer: near-full-height…",
+    "title": "Mobile drawer mission card: real Claim…",
     "highlights": [
+      "Mobile drawer mission card: real Claim button size + legible rewards",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers"
+      "Undo hero rename: Asta is Vexa again"
     ]
   },
   {
