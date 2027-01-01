@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#38ca09d",
+    "version": "#2c9a42e",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Give Asta the established voice set (shared…",
+    "title": "Asta: full finalized voice set (28 lines) +…",
     "highlights": [
+      "Asta: full finalized voice set (28 lines) + dash/clover/basic hooks",
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
-      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
-      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps"
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks"
     ]
   },
   {

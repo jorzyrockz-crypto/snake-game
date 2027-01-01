@@ -1,7 +1,7 @@
 {
-  "version": "af4db6029340",
-  "totalFiles": 787,
-  "totalBytes": 273229829,
+  "version": "1b9d78ac6e65",
+  "totalFiles": 791,
+  "totalBytes": 277017459,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -338,6 +338,8 @@
     "./resources/ren-flame-striker-spritesheet-v3.webp": "51809bf42bd9",
     "./resources/ren-flame-wheel-atlas-mobile.webp": "33ec0131347e",
     "./resources/ren-flame-wheel-atlas.webp": "1c6065761645",
+    "./resources/ren-ignite-mark-atlas-mobile.webp": "744d2e2a9292",
+    "./resources/ren-ignite-mark-atlas.webp": "5d49aa2ea9f5",
     "./resources/ren-solar-inferno-atlas-mobile.webp": "ccb39d46885c",
     "./resources/ren-solar-inferno-atlas.webp": "482365f0f2cf",
     "./resources/ren-states-mobile.webp": "a789a4bd5d0f",
@@ -766,6 +768,8 @@
     "./resources/world-map.webp": "63c74e7b606e",
     "./resources/yuki-frost-wisp-pet-atlas-mobile.webp": "14482f4ad6d3",
     "./resources/yuki-frost-wisp-pet-atlas.webp": "4d1c33f4e7c7",
+    "./resources/yuki-frostbite-mark-atlas-mobile.webp": "8958e7363d3b",
+    "./resources/yuki-frostbite-mark-atlas.webp": "0bf37d33e5a2",
     "./resources/yuki-frostblade-spritesheet-v3-mobile.webp": "8ed72c64fa4c",
     "./resources/yuki-frostblade-spritesheet-v3.webp": "103b558f38cc",
     "./resources/yuki-glacial-nova-atlas-v5-mobile.webp": "35ba47fb61bb",

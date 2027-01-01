@@ -684,41 +684,6 @@
   color: #f6d58a;
 }
 
-.spotlight-stat-upgrade {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
-  font-size: clamp(9px, 0.72vw, 13px);
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-}
-
-.spotlight-stat-upgrade:hover {
-  border-color: rgba(246, 213, 138, 0.55);
-  background: rgba(246, 213, 138, 0.12);
-  color: #f6d58a;
-}
-
-.spotlight-stat-upgrade.has-points {
-  border-color: rgba(246, 213, 138, 0.5);
-  background: rgba(246, 213, 138, 0.1);
-  color: #f6d58a;
-}
-
-.spotlight-stat-upgrade-badge {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.9;
-}
-
 .spotlight-stat-label {
   font-size: clamp(9px, 0.72vw, 14px);
   font-weight: 800;
@@ -3060,8 +3025,8 @@
    is ~554px, crushing the brand lockup under the rail — nav pills go
    icon-only there (their text stays in the accessibility tree via the
    visually-hidden span). (2) Touch targets under the 40px floor: currency
-   items (28px tall), the stat-upgrade pill (16px), and the figure action
-   column (34px in the ≤440px tier). Desktop/fine-pointer sizes untouched. */
+   items (28px tall) and the figure action column (34px in the ≤440px
+   tier). Desktop/fine-pointer sizes untouched. */
 @media (max-width: 900px) and (max-height: 520px) and (orientation: landscape) {
   .spotlight-nav-pill { position: relative; padding: 6px 9px; }
   .spotlight-nav-pill > span {
@@ -3092,7 +3057,6 @@
   .spotlight-currency-rail { height: 42px; }
   .spotlight-currency-item { min-height: 38px; }
   .spotlight-sys-btn { min-width: 40px; }
-  .spotlight-stat-upgrade { min-height: 32px; padding: 5px 12px; }
 }
 
 /* ── Overlay touch targets (deep mobile audit) ────────────────────────────

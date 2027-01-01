@@ -778,9 +778,9 @@ export function MainMenu({
   const levelBonuses = heroLevelBonuses(heroLvl);
   const equipBonuses = computeEquipBonuses(selectedChar.id, save.equipment);
   const skillBonuses = computeSkillTreeBonuses(selectedChar.id, save.skillTrees);
-  const totalStatPts = earnedStatPointsFor(save.chapterStars);
-  const usedStatPts = totalAllocatedPoints(heroAlloc);
-  const unspentStatPts = Math.max(0, totalStatPts - usedStatPts);
+  // Spirit Points: allocation is reached from the hero figure's action button,
+  // which carries the unspent-count badge.
+  const unspentStatPts = Math.max(0, earnedStatPointsFor(save.chapterStars) - totalAllocatedPoints(heroAlloc));
 
   const hpPct = statBonusPct('hp', heroAlloc.hp) + equipBonuses.hpPct + skillBonuses.hpPct;
   const atkPct = statBonusPct('attack', heroAlloc.attack) + equipBonuses.atkPct + skillBonuses.atkPct;
@@ -1231,24 +1231,6 @@ export function MainMenu({
                 <span className="spotlight-stat-val">{stat.value}</span>
               </div>
             ))}
-            {onOpenStats && (
-              <button
-                type="button"
-                className={`spotlight-stat-upgrade${unspentStatPts > 0 ? ' has-points' : ''}`}
-                data-sfx="toggle"
-                aria-label={`Upgrade stats (${unspentStatPts} unspent Spirit Points)`}
-                title="Allocate Spirit Points"
-                onClick={() => {
-                  setShowHeroUpdates(false);
-                  onOpenStats();
-                }}
-              >
-                <span>Upgrade</span>
-                <span className="spotlight-stat-upgrade-badge">
-                  {unspentStatPts > 0 ? `+${unspentStatPts}` : `${usedStatPts}/${totalStatPts}`}
-                </span>
-              </button>
-            )}
           </div>
 
           <div className="spotlight-skills">

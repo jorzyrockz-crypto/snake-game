@@ -7,6 +7,8 @@ import {
   JORUX_ULT_ATLAS,
   JORUX_SKILLS_ATLAS,
   PEBBLE_VFX_ATLAS,
+  REN_IGNITE_MARK_ATLAS,
+  YUKI_FROSTBITE_MARK_ATLAS,
   PET_PROJECTILES_ATLAS,
   VEXA_BOLT_ATLAS,
   DEMON_GOD_BOSS_ATLASES,
@@ -298,8 +300,8 @@ interface AssetManifestEntry {
 }
 
 const HERO_VFX_KEYS: Readonly<Record<CharacterId, readonly string[]>> = {
-  yuki: ['yukiProjectiles', 'yukiGlacialNova', 'frostWispPet'],
-  ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno', 'emberPupPet'],
+  yuki: ['yukiProjectiles', 'yukiGlacialNova', 'yukiFrostbiteMark', 'frostWispPet'],
+  ren: ['renBlazingLunge', 'renFlameWheel', 'renDragonsBreath', 'renSolarInferno', 'renIgniteMark', 'emberPupPet'],
   zeko: ['zekoVoltDash', 'zekoStormbellSpin', 'zekoCracklingBarrage', 'zekoTempestFangOverdrive', 'sparkKitPet'],
   lumi: ['lumiSpiritArrow', 'lumiSpiritBloomBarrage', 'lumiSpiritLattice', 'lumiFaerieWard', 'lumiCelestialSoulWeaver', 'lumiPassive', 'lotusMothPet'],
   theo: ['pebblePet', 'pebbleVfx', 'theoBarrage', 'theoCounter', 'theoAegis', 'theoGolem'],
@@ -541,6 +543,20 @@ export class AssetLibrary {
       registerAtlas(JORUX_SKILLS_ATLAS.asset, JORUX_SKILLS_ATLAS.file, JORUX_SKILLS_ATLAS.width, JORUX_SKILLS_ATLAS.height),
       registerAtlas(GRIMM_VFX_ATLAS.asset, GRIMM_VFX_ATLAS.file, GRIMM_VFX_ATLAS.width, GRIMM_VFX_ATLAS.height),
       registerAtlas(PEBBLE_VFX_ATLAS.asset, PEBBLE_VFX_ATLAS.file, PEBBLE_VFX_ATLAS.width, PEBBLE_VFX_ATLAS.height),
+      // Yuki's Frostbite passive mark sheet (Chill 1-4 / Freeze lock / Shatter burst).
+      registerAtlas(
+        YUKI_FROSTBITE_MARK_ATLAS.asset,
+        YUKI_FROSTBITE_MARK_ATLAS.file,
+        YUKI_FROSTBITE_MARK_ATLAS.width,
+        YUKI_FROSTBITE_MARK_ATLAS.height,
+      ),
+      // Ren's Ignite passive mark sheet (Ignite 1-3 / Finisher Lock / Inferno Pop).
+      registerAtlas(
+        REN_IGNITE_MARK_ATLAS.asset,
+        REN_IGNITE_MARK_ATLAS.file,
+        REN_IGNITE_MARK_ATLAS.width,
+        REN_IGNITE_MARK_ATLAS.height,
+      ),
       registerAtlas(PET_PROJECTILES_ATLAS.asset, PET_PROJECTILES_ATLAS.file, PET_PROJECTILES_ATLAS.width, PET_PROJECTILES_ATLAS.height),
     );
     // State sheets are per-hero and heavy: a 2048² atlas decodes to ~16.8MB of

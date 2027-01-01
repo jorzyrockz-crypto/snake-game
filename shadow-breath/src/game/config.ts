@@ -156,6 +156,11 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'theo',
     cellSize: 512,
     atlasSize: 2048,
+    // Visual-only: the 2K atlas ships untouched at full resolution, but his
+    // body sprite is drawn at 0.85 (feet anchored on the lane line) so the
+    // silhouette reads as the 14-year-old he is. Collision, his 148 melee
+    // reach, the S3 Aegis shield, the Earth Mark VFX and Pebble all keep 1.0.
+    renderScale: 0.85,
     // Frontline companion brawler: the roster's tankiest hunter, mid-reach
     // spirit-fists, lower burst speed than Zeko. Ships with Pebble the pet.
     hp: 125,
@@ -218,7 +223,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     name: 'Jorux',
     petId: 'ruby-owl',
     className: 'The Azure Dragon Fist',
-    age: 32,
+    age: 25,
     asset: 'jorux',
     cellSize: 512,
     atlasSize: 2048,
@@ -1711,6 +1716,138 @@ export const YUKI_SKILL_ATLASES: Record<YukiEffectKind, EffectAtlasDefinition> =
   },
 };
 
+/**
+ * Yuki's Frostbite passive mark — the Chilled / Frozen / Shatter readout drawn
+ * on a demon. 4×4, 512px cells, row-major:
+ *   R1  F01–F02 Chill 1 · F03–F04 Chill 2
+ *   R2  F05–F06 Chill 3 · F07–F08 Chill 4
+ *   R3  F09–F12 Stack-5 Freeze lock (loops while the demon is frozen solid)
+ *   R4  F13–F16 Ice Shatter burst (one-shot on shatter, then the mark clears)
+ * It is a pure readout: slow, freeze and shatter numbers stay in YUKI_FROSTBITE.
+ */
+export const YUKI_FROSTBITE_MARK_ATLAS: EffectAtlasDefinition = {
+  asset: 'yukiFrostbiteMark',
+  file: 'yuki-frostbite-mark-atlas.webp',
+  width: 2048,
+  height: 2048,
+  columns: 4,
+  rows: 4,
+  cellSize: 512,
+};
+
+/** Frame / hold-time contract for YUKI_FROSTBITE_MARK_ATLAS (milliseconds). */
+export const YUKI_FROSTBITE_MARK = {
+  /** Two-frame loop per Chill stack (1–4), row-major frame indices. */
+  chillLoop: [[0, 1], [2, 3], [4, 5], [6, 7]],
+  /** Hold time of the first / second frame of each Chill pair. */
+  chillHoldMs: [120, 130],
+  /** Freeze lock: four frames looping while `enemy.freeze > 0`. */
+  freezeLoop: [8, 9, 10, 11],
+  freezeHoldMs: 90,
+  /** Ice Shatter burst: one-shot, then the mark clears. */
+  shatterBurst: [12, 13, 14, 15],
+  shatterHoldMs: [90, 110, 120, 140],
+  /**
+   * Mark draw size as a multiple of the enemy's render size (cell bottom on
+   * the lane line). The sheet's own art grows with intensity — Chill 1 fills
+   * ~35% of its cell, Chill 4 ~70%, Freeze ~78%, the burst ~83% — so one
+   * shared scale is the honest read. 1.35 keeps the burst within ~7% of the
+   * 95 px AoE ring while lifting the Chill 1–2 motifs off the floor.
+   */
+  markScale: 1.35,
+  /** Shatter burst draw size as a multiple of the AoE diameter (2 × shatterBurstRadius). */
+  burstDiameterScale: 1.2,
+  /** Total time the shatter burst stays on screen. */
+  shatterBurstMs: 90 + 110 + 120 + 140,
+} as const;
+
+/**
+ * Ren's Ignite passive mark sheet — the ember brand drawn over burning demons.
+ * 2048², 4×4, 512px cells, transparent WebP with a `-mobile.webp` sibling.
+ * Frame contract lives in `REN_IGNITE_MARK` below; slicing is the shared
+ * `col = frame % 4`, `row = Math.floor(frame / 4)` rule (`atlasCellRect`).
+ */
+export const REN_IGNITE_MARK_ATLAS: EffectAtlasDefinition = {
+  asset: 'renIgniteMark',
+  file: 'ren-ignite-mark-atlas.webp',
+  width: 2048,
+  height: 2048,
+  columns: 4,
+  rows: 4,
+  cellSize: 512,
+};
+
+/**
+ * Frame / hold-time contract for REN_IGNITE_MARK_ATLAS (milliseconds).
+ *
+ * Row 1  F01–F04  Ignite 1 loop (1 burn stack)      120 ms each
+ * Row 2  F05–F06  Ignite 2 loop (2 stacks)           120 / 130 ms
+ *        F07–F08  Ignite 3 loop (3 stacks, max)      120 / 130 ms
+ * Row 3  F09–F12  Finisher Lock — one-shot convergence when a dragon-fire
+ *                finisher (Dragon's Breath / Solar Inferno) lands on a demon
+ *                already at 3 stacks; chains straight into the Inferno Pop.
+ * Row 4  F13–F16  Inferno Pop — detonation burst, then the brand clears.
+ */
+export const REN_IGNITE_MARK = {
+  /** Loop per Ignite stack count (index 0 = 1 stack … index 2 = 3 stacks). */
+  igniteLoop: [
+    { frames: [0, 1, 2, 3], holdMs: [120, 120, 120, 120] },
+    { frames: [4, 5], holdMs: [120, 130] },
+    { frames: [6, 7], holdMs: [120, 130] },
+  ],
+  /** Finisher Lock: one-shot convergence on a max-stack target. */
+  finisherLock: { frames: [8, 9, 10, 11], holdMs: [80, 75, 70, 70] },
+  /** Inferno Pop: one-shot detonation burst, chained after the lock. */
+  infernoPop: { frames: [12, 13, 14, 15], holdMs: [90, 110, 120, 140] },
+  /** Mark draw size as a multiple of the enemy's render size (cell bottom on the lane line). */
+  markScale: 1.35,
+  /** Inferno Pop draw size as a multiple of the enemy's render size (no AoE to match — single-target detonation). */
+  popScale: 1.6,
+  /** Total time the Finisher Lock stays on screen. */
+  finisherLockMs: 80 + 75 + 70 + 70,
+  /** Total time the Inferno Pop stays on screen. */
+  infernoPopMs: 90 + 110 + 120 + 140,
+} as const;
+
+/**
+ * Visual tone-down for passive marks (consumed by `renderer.ts`).
+ *
+ * Purely cosmetic — no gameplay number lives here. The knobs exist so a
+ * Chilled / Ignited / Hexed / Threaded demon still reads at a glance without
+ * the brand covering its silhouette, its HP bar, or the fight behind it:
+ *
+ *  - stack rows (sheet F01–F08 and the procedural brands) draw at `stackAlpha`
+ *    with normal blending; additive glow is reserved for the lock / burst rows;
+ *  - a stack mark is `stackScale` × the target's body width, not a full cell;
+ *  - 1–2 stacks hold a static frame with a `breatheHz` alpha breathe instead
+ *    of looping; the loop only animates at the top tiers and during bursts;
+ *  - at most `maxBursts` one-shot bursts draw in a frame, and their last frame
+ *    drops to `burstTailAlpha` so old bursts fade fast;
+ *  - a mark on a demon that is already dying drops to `dyingMarkAlpha`.
+ */
+export const MARK_TONE = {
+  /** Alpha for looping stack marks. */
+  stackAlpha: 0.72,
+  /** Stack-mark cell size as a fraction of the target's body width. */
+  stackScale: 0.66,
+  /** Stacks at or below this hold a static frame + slow breathe instead of looping. */
+  breatheMaxStacks: 2,
+  /** Breathe rate (Hz) and depth (alpha swing) for held stack marks. */
+  breatheHz: 0.5,
+  breatheDepth: 0.1,
+  /** Most one-shot bursts drawn per frame (newest first). */
+  maxBursts: 5,
+  /** Alpha multiplier on the final frame of a burst row. */
+  burstTailAlpha: 0.55,
+  /** Alpha multiplier for a mark on a demon that is already dying. */
+  dyingMarkAlpha: 0.3,
+  /** Procedural brand idle after tone-down: spin (rad/s) and bob (px). */
+  brandSpin: 0.8,
+  brandBob: 1.5,
+  /** PvP clone marks drop their halo and slow their pulse at or below this many stacks. */
+  pvpCalmStacks: 2,
+} as const;
+
 export const REN_SKILL_ATLASES: Record<RenEffectKind, EffectAtlasDefinition> = {
   blazingLunge: {
     asset: 'renBlazingLunge',
@@ -2987,6 +3124,23 @@ export const BOSS_HURTBOX_HALF_FRACTION = 0.28;
 export function bossHurtboxHalfWidth(bossId: BossId | undefined, renderScale = 1): number {
   if (!bossId) return 0;
   return BOSS_RENDER_SIZES[bossId] * renderScale * BOSS_HURTBOX_HALF_FRACTION;
+}
+
+/**
+ * Drawn body size (px) of any enemy — hero duelists, lords, summoned minions
+ * and ordinary demons all read from the same tables the renderer seats, so VFX
+ * sized against a body (Ren's Inferno Pop) can never disagree with the sprite.
+ */
+export function enemyRenderSize(enemy: {
+  heroId?: CharacterId;
+  kind: EnemyKind;
+  bossId?: BossId;
+  minionId?: MinionId;
+}): number {
+  if (enemy.heroId) return HERO_RENDER_SIZE;
+  if (enemy.kind === 'boss') return BOSS_RENDER_SIZES[enemy.bossId ?? 'overlord'];
+  const minion = enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+  return minion ? minion.size : ENEMIES[enemy.kind].size;
 }
 
 /**
