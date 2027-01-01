@@ -1,16 +1,16 @@
-# Asta — Voice Lines (Speech) Documentation
+# Vexa — Voice Lines (Speech) Documentation
 
-Reference for Asta's (Shadow/Curse Weaver, with her companion Grim)
+Reference for Vexa's (Shadow/Curse Weaver, with her companion Grim)
 spoken voice lines, vocal direction, and layered skill SFX. Companion to
 `YUKI_VOICE_LINES.md` / `REN_VOICE_LINES.md` / `ZEKO_VOICE_LINES.md` /
 `LUMI_VOICE_LINES.md` / `THEO_VOICE_LINES.md` — same playback system,
 per-hero file sets.
 
-- **Hero:** Asta — Mirage Trickster (Shadow Blink · Crescent Sweep ·
+- **Hero:** Vexa — Mirage Trickster (Shadow Blink · Crescent Sweep ·
   Hall of Mirrors · Phantom Eclipse).
-- **Files:** `public/resources/voice/asta/<bucket>-<n>.mp3` (copied to
-  `dist/resources/voice/asta/` on build), precached by the service-worker
-  manifest. Cache-bust tokens (`?v=asta1`) in `ASSET_CACHE_BUST`
+- **Files:** `public/resources/voice/vexa/<bucket>-<n>.mp3` (copied to
+  `dist/resources/voice/vexa/` on build), precached by the service-worker
+  manifest. Cache-bust tokens (`?v=vexa1`) in `ASSET_CACHE_BUST`
   (`assets.ts`) — bump when a take is replaced.
 - **Voice:** `voice-19` — velvet Gothic British female, user-selected
   (two Slavic-inflected audition pairs were skipped in favor of the
@@ -21,8 +21,8 @@ per-hero file sets.
 
 ## Core vocal profile
 
-Asta is the chaos pole of the roster — where Yuki is cold and stoic,
-Asta is **amused by the darkness**: cunning, darkly playful, and
+Vexa is the chaos pole of the roster — where Yuki is cold and stoic,
+Vexa is **amused by the darkness**: cunning, darkly playful, and
 theatrically commanding, purring through calm lines and snapping with
 eerie authority when she unleashes shadow magic.
 
@@ -35,7 +35,7 @@ eerie authority when she unleashes shadow magic.
   tone sharp; the ult (line 12) rides the shared light ult reverb for
   uncanny resonance over the detonation.
 - **Grim:** Her companion's shadow-chitter / echoed shriek / ghostly
-  giggle is layered into the skill SFX in `ASTA_SFX` (blink chitters,
+  giggle is layered into the skill SFX in `VEXA_SFX` (blink chitters,
   ult echo-shriek, whisper ticks), since voice files can't embed
   performed sound effects.
 
@@ -52,7 +52,7 @@ eerie authority when she unleashes shadow magic.
 
 | # | Planned file | Trigger bucket | Spoken text (exact) | Delivery |
 |---|---|---|---|---|
-| 1 | `select-1.mp3` | Hero select | "Asta. And don't mind Grim — he only bites the living." | Smooth, amused smirk; slight pause after *Asta*, playful purr landing on *only bites the living*. |
+| 1 | `select-1.mp3` | Hero select | "Vexa. And don't mind Grim — he only bites the living." | Smooth, amused smirk; slight pause after *Vexa*, playful purr landing on *only bites the living*. |
 | 2 | `select-2.mp3` | Hero select | "Shadows obey those who aren't afraid of the dark." | Low, hypnotic cadence — stretch *Shadows* slightly, end coolly on *dark*. |
 | 3 | `battle-start-1.mp3` | Battle start | "Come, Grim… let's see what shadows they cast." | Quiet, menacing delight — almost a whisper on *Come, Grim…*, lifting into a sharp confident grin. |
 | 4 | `idle-1.mp3` | Idle (hero-select linger) | "Hush, Grim. You'll get your soul snack soon enough." | Fond, teasing scold — casual and slightly wicked. Dry. |
@@ -84,16 +84,16 @@ hurt 0.91s/2.69s/2.83s, lowhp 5.71s/5.40s, victory 4.03s/4.80s, death
 
 | Bucket | Fires when | Code hook |
 |--------|-----------|-----------|
-| `select` | Asta picked in hero selection | `MainMenu.handleSelectHunter` → `playVoice('select', 0, 'asta')` |
-| `battleStart` | Stage intro completes | `StageLoadingScreen.enter()` (also `preloadHeroVoice('asta')`) |
-| `shadowBlink` / `crescentSweep` / `hallOfMirrors` | Skill successfully cast | `GameRuntime` dispatch via `HERO_CAST_VOICE.asta` |
-| `phantomEclipse` | Ult cast, delayed 0.15 s (`ASTA_SFX.phantomEclipse.voiceDelaySec`), light ult reverb | `AudioManager.playUltimate('asta')` |
+| `select` | Vexa picked in hero selection | `MainMenu.handleSelectHunter` → `playVoice('select', 0, 'vexa')` |
+| `battleStart` | Stage intro completes | `StageLoadingScreen.enter()` (also `preloadHeroVoice('vexa')`) |
+| `shadowBlink` / `crescentSweep` / `hallOfMirrors` | Skill successfully cast | `GameRuntime` dispatch via `HERO_CAST_VOICE.vexa` |
+| `phantomEclipse` | Ult cast, delayed 0.15 s (`VEXA_SFX.phantomEclipse.voiceDelaySec`), light ult reverb | `AudioManager.playUltimate('vexa')` |
 | `hurt` / `lowHp` / `victory` / `death` | Same gates as Yuki/Ren/Zeko/Lumi/Theo | `GameRuntime.tick` hero-aware hooks |
-| `idle` | Hero-select linger (12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (Ren/Zeko/Lumi/Theo/Asta) |
+| `idle` | Hero-select linger (12 s / 45 s repeat, 20 s gate) | `MainMenu` effect (Ren/Zeko/Lumi/Theo/Vexa) |
 
-## Asta SFX (layered spec)
+## Vexa SFX (layered spec)
 
-Implemented in `ASTA_SFX` (`audio.ts`) from the supplied layer sheet,
+Implemented in `VEXA_SFX` (`audio.ts`) from the supplied layer sheet,
 mapped to the actual skills:
 
 | Sound | Layers (start → peak → tail) | Total |
@@ -115,16 +115,16 @@ Shared voice spec (`YUKI_SFX.voice`): `volume` 0.7 (select/battle/idle),
 `lowHpVolume` 0.42, `victoryVolume` 0.6, `deathVolume` 0.55,
 `cooldownMs` 1500, `hurtCooldownMs` 4500, `idleCooldownMs` 20000.
 Skill/ult SFX loudness rides the global `SKILL_SFX_GAIN` (4.0×).
-Settings → Audio → Voice Lines slider scales all Asta lines identically.
+Settings → Audio → Voice Lines slider scales all Vexa lines identically.
 
 ## File management
 
-- **Location:** `shadow-breath/public/resources/voice/asta/<bucket>-<n>.mp3`
+- **Location:** `shadow-breath/public/resources/voice/vexa/<bucket>-<n>.mp3`
   via `assetUrl()`.
 - **Naming:** `<bucket>-<variant#>.mp3` — buckets: `select`,
   `battle-start`, `idle`, `shadow-blink`, `crescent-sweep`,
   `hall-of-mirrors`, `phantom-eclipse`, `hurt`, `lowhp`, `victory`,
   `death`.
-- **Replace a take:** regenerate same filename, bump `?v=asta1` token in
+- **Replace a take:** regenerate same filename, bump `?v=vexa1` token in
   `ASSET_CACHE_BUST`, rebuild. **Add files:** extend
-  `HERO_VOICE_FILES.asta` in `audio.ts`.
+  `HERO_VOICE_FILES.vexa` in `audio.ts`.

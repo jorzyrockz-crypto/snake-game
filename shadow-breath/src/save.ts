@@ -53,7 +53,7 @@ export const RUN_LOG_LIMIT = 40;
  * up to `SAVE_VERSION` before sanitizing, so old saves are upgraded
  * transparently and never silently lose data.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /**
  * One save migration. `from` is the version the save is coming *from*;
@@ -87,6 +87,24 @@ function renameLegacyHeroSaveKeys(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Inverse of the v3 → v4 remap: the hero id `asta` was renamed back to
+ * `vexa`. Same deep remap in the other direction so saves written while
+ * the hero was called Asta keep their progress under the restored id.
+ */
+function renameHeroKeyBackToVexa(value: unknown): unknown {
+  if (value === 'asta') return 'vexa';
+  if (Array.isArray(value)) return value.map(renameHeroKeyBackToVexa);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      out[key.split('asta').join('vexa')] = renameHeroKeyBackToVexa(entry);
+    }
+    return out;
+  }
+  return value;
+}
+
 const MIGRATIONS: readonly SaveMigration[] = [
   // v0 → v1: Initial schema. Pre-versioned saves (from before SAVE_VERSION
   // existed) had no `version` field. This migration is a no-op passthrough —
@@ -104,6 +122,9 @@ const MIGRATIONS: readonly SaveMigration[] = [
 
   // v3 → v4: hero 'vexa' renamed to 'asta' — remap legacy ids in saves.
   (raw) => renameLegacyHeroSaveKeys(raw) as Record<string, unknown>,
+
+  // v4 → v5: hero 'asta' renamed back to 'vexa' — remap ids in saves.
+  (raw) => renameHeroKeyBackToVexa(raw) as Record<string, unknown>,
 ];
 
 /**
@@ -199,7 +220,7 @@ function sanitizeRunLog(value: unknown): RunLogEntry[] {
     .slice(-RUN_LOG_LIMIT);
 }
 
-const HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta', 'hana', 'jorux'];
+const HERO_IDS: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
 
 /** Highest in-run level reached per hero; unknown ids and junk values drop. */
 function sanitizeHeroLevels(value: unknown): Partial<Record<CharacterId, number>> {
@@ -254,7 +275,7 @@ export function loadSave(): SaveData {
       raw.char === 'zeko' ||
       raw.char === 'lumi' ||
       raw.char === 'theo' ||
-      raw.char === 'asta' ||
+      raw.char === 'vexa' ||
       raw.char === 'hana'
     || raw.char === 'jorux'
         ? raw.char
@@ -292,7 +313,7 @@ export function loadSave(): SaveData {
     const chapterStars = sanitizeChapterStars(raw.chapterStars);
     const seenHeroUpdates = (Array.isArray(raw.seenHeroUpdates) ? raw.seenHeroUpdates : []).filter(
       (id): id is CharacterId =>
-        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'asta' || id === 'hana' || id === 'jorux',
+        id === 'yuki' || id === 'ren' || id === 'zeko' || id === 'lumi' || id === 'theo' || id === 'vexa' || id === 'hana' || id === 'jorux',
     );
     const requestedDifficulty = sanitizeDifficulty(raw.difficulty);
     const difficulty = isDifficultyUnlocked(chapterStars, requestedDifficulty) ? requestedDifficulty : 'easy';

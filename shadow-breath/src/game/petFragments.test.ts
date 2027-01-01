@@ -47,7 +47,7 @@ describe('pet fragment unlock system', () => {
     expect(overflow.overflowEssence).toBe(5 * PET_OVERFLOW_ESSENCE_PER_FRAG);
   });
 
-  it('routes Theo/Asta drops to the lowest-progress locked pet', () => {
+  it('routes Theo/Vexa drops to the lowest-progress locked pet', () => {
     let s = emptyPetSave();
     s = grantPetFragments(s, 'frost-wisp', 50).nextPetSave;
     expect(targetFragmentPetForHero('yuki', s)).toBe('frost-wisp');

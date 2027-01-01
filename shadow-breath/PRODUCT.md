@@ -23,7 +23,7 @@ Eight distinct anime demon hunters — each with custom spoken voice lines, dedi
 ## Capabilities and Constraints
 - **Platform & Save:** Pure client-side web PWA (`localStorage` save, zero backend/server; offline deterministic daily missions keyed by local date).
 - **Modes:** Story (`6` Chapters × `3` Episode parts = `18` stages), Abyss (`7`-boss timed gauntlet, `0` EXP, unlocked by `2★` on all 6 chapters per difficulty), Survival, Boss Rush, Lantern Defense, and Training Dojo.
-- **Roster:** `8` playable hunters (`yuki`, `ren`, `zeko`, `lumi`, `theo`, `asta`, `hana`, `jorux`).
+- **Roster:** `8` playable hunters (`yuki`, `ren`, `zeko`, `lumi`, `theo`, `vexa`, `hana`, `jorux`).
 - **Progression Balance:** Permanent stat allocation is capped at `MAX_STAT_POINTS = 12` (`statUpgrades.ts`) so `Hell` and `Abyss` endgame balance remains intact; Missions grant Demon Essence, collectible Shrine Medals (`medal-shrine-1..8.webp`), Difficulty Crests, and Titles without inflating combat power.
 - **Performance Target:** Maintain crisp desktop & mobile sprites and stable 60fps canvas rendering without abrupt mid-fight quality downgrades.
 - **Undecided Facts:** Future spend/shop destination for `Demon Essence` and future continent expansion chapters beyond `VIII` (`Beyond the Seals`).

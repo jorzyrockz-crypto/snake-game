@@ -11,7 +11,7 @@ import {
 } from './skillTree';
 import type { CharacterId } from './types';
 
-const HEROES: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'asta', 'hana', 'jorux'];
+const HEROES: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
 
 describe('skillTree domain', () => {
   it('defines 9 valid nodes (3 branches x 3 tiers) for every hero', () => {

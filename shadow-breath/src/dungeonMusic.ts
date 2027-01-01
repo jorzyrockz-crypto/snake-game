@@ -21,7 +21,7 @@ const HUNTER_ROOTS: Record<CharacterId, number> = {
   zeko: 82.41, // E2 — tempest watchtower
   lumi: 55.0, // A1 — misty spirit shrine
   theo: 61.74, // B1 — ancient stone sanctum
-  asta: 69.3, // C#2 — eclipse blood citadel
+  vexa: 69.3, // C#2 — eclipse blood citadel
   hana: 65.41, // C2 — sakura starlight sanctum
   jorux: 69.3, // C#2 — crimson astral noble court
 };

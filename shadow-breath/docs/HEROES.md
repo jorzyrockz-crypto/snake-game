@@ -20,7 +20,7 @@ Base stats from `CHARACTERS` (before allocation/pet bonuses):
 | Zeko | Thunder-Spark Assassin | 105 | 270 | 17 | 102 | Lightning — fastest, tempo |
 | Lumi | Spirit Weaver | 82 | 235 | 20 | 215 | Spirit — ranged support |
 | Theo | Spirit-Fist Prodigy | 125 | 232 | 19 | 148 | Earth — tanky counter |
-| Asta | Mirage Trickster | 98 | 252 | 21 | 205 | Shadow — ranged crit/hex |
+| Vexa | Mirage Trickster | 98 | 252 | 21 | 205 | Shadow — ranged crit/hex |
 | Hana | Sakura Arcanist | 102 | 236 | 16 | 200 | Sakura — ranged control/heal |
 | Jorux | The Azure Dragon Fist | 96 | 228 | 18 | 240 | Azure dragon — ranged rush |
 
@@ -37,7 +37,7 @@ add a small per-level term in `skillHit`). Ultimates are energy-gated
 | Zeko | Volt Dash — 24 dmg, 2s | Stormbell Spin — 10/tick, 5.5s | Crackling Barrage — 18 dmg, 7s | Tempest Fang Overdrive — 64, stun 1.5s |
 | Lumi | Spirit Bloom Barrage — 9/hit, 5.5s | Spirit Lattice — 12 dmg, 8.5s | Faerie Ward — 16 dmg, 11s | Celestial Soul Weaver — rain 12 + burst 42, radius 1400 |
 | Theo | Spirit Fist Barrage — 6/hit, 5s | Seismic Counter — 30 dmg, 7s | Earth-Spirit Aegis — shield, 10s | Colossal Golem Awakening — 48 + quakes, radius 430 |
-| Asta | Shadow Blink — 8 dmg, 6s | Crescent Sweep — 16 dmg, 4.5s | Hall of Mirrors — decoys, 11s | Phantom Eclipse — 26, radius 1600, hex detonation |
+| Vexa | Shadow Blink — 8 dmg, 6s | Crescent Sweep — 16 dmg, 4.5s | Hall of Mirrors — decoys, 11s | Phantom Eclipse — 26, radius 1600, hex detonation |
 | Hana | Blossom Snare — 24 dmg, 5.5s | Starfall Ribbon — 28 dmg, 6s | Dreamstep Bloom — 20 dmg, 7.5s | Thousand-Petal Eclipse — 94, radius 1600, heals |
 | Jorux | Azure Dragon Sphere — 22 dmg, 6.5s | Coiling Dragon Rush — 26 dmg, 7s | Tri-Dragon Barrage — 20/hit, 8.5s | Sky Dragon Descent — 88 total, 1.85s sequence |
 
@@ -45,7 +45,7 @@ add a small per-level term in `skillHit`). Ultimates are energy-gated
 
 Each hero builds a hero-specific resource on the enemy (or self) that their
 skills spend or detonate. Constants live beside the kit in `config.ts` /
-`simulation.ts` (e.g. `YUKI_FROSTBITE`, `SPIRIT_THREAD`, `ASTA_HEX`,
+`simulation.ts` (e.g. `YUKI_FROSTBITE`, `SPIRIT_THREAD`, `VEXA_HEX`,
 `STATIC_CAP`).
 
 - **Yuki — Frostbite.** Basics/frost skills apply Chilled (max 5, 6s; −8%
@@ -63,7 +63,7 @@ skills spend or detonate. Constants live beside the kit in `config.ts` /
   (+12% damage taken, 3s); Seismic Counter braces/parries and answers.
   Earth-Spirit Aegis is a shield pool (Pebble's Mossy Bulwark also grants
   +8% max HP and +15% stagger resist).
-- **Asta — Hex & crit.** Hex brands a demon (+15% damage taken) and feeds
+- **Vexa — Hex & crit.** Hex brands a demon (+15% damage taken) and feeds
   her crit; Grimm's Nightstalker's Guile adds +6% speed and crit chance.
   Phantom Eclipse detonates Hex and empowers decoys (Eclipse Howl).
 - **Hana — Sakura.** Petal spells pull waves, clear enemy projectiles, and
@@ -80,5 +80,5 @@ Bond Rank (+12% per rank):
 - **Pebble** (Theo) — Earth-Sprite Guardian: Mossy Bulwark passive, Jade Stone
   Toss assist (applies Earth Mark), Earth-Spirit Resonance sync on S3/ult.
   Signature bond *Mountain's Vow*: +6% max HP, +25% sync shield.
-- **Grimm** (Asta) — Shadow-Cat Familiar: Nightstalker's Guile passive,
+- **Grimm** (Vexa) — Shadow-Cat Familiar: Nightstalker's Guile passive,
   decoy/claw assists, Eclipse Howl sync (empowers decoys, crit buff).

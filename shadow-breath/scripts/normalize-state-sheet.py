@@ -4,7 +4,7 @@
 Every hero's base spritesheet has its own ground baseline — the gap between the
 art's bottom pixel and the cell's bottom edge. Measured 2026-12:
 
-    theo 12 · hana 14 · zeko 16 · ren 18 · lumi 18-21 · yuki 19 · asta 27
+    theo 12 · hana 14 · zeko 16 · ren 18 · lumi 18-21 · yuki 19 · vexa 27
 
 The renderer draws a cell with its bottom edge at the hero's feet, so a state
 frame that does not sit on the same baseline makes the hero hop the instant the

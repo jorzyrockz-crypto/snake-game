@@ -40,9 +40,9 @@ import type {
   GrimmVfxKind,
   PebbleVfxKind,
   TheoAtlasEffectKind,
-  AstaAtlasEffectKind,
-  AstaBoltVfxKind,
-  AstaSkill,
+  VexaAtlasEffectKind,
+  VexaBoltVfxKind,
+  VexaSkill,
   ZekoAtlasEffectKind,
   ZekoSkill,
 } from './types';
@@ -169,12 +169,12 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     skillDescription: 'Barrage · Counter · Aegis · Awakening',
     petId: 'pebble',
   },
-  asta: {
-    id: 'asta',
-    name: 'Asta',
+  vexa: {
+    id: 'vexa',
+    name: 'Vexa',
     className: 'Mirage Trickster',
     age: 28,
-    asset: 'asta',
+    asset: 'vexa',
     cellSize: 512,
     atlasSize: 2048,
     // High-mobility skirmisher: fragile-ish, fast (plus Grimm's +6% bonded
@@ -182,7 +182,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     hp: 98,
     speed: 252,
     // SB_B10: 15 -> 21 (+6). Cleanest single change: 58% -> 85% in the
-    // narrow arena; Asta behaves like a normal hero (damage works).
+    // narrow arena; Vexa behaves like a normal hero (damage works).
     damage: 21,
     range: 205,
     color: '#a855f7',
@@ -271,9 +271,9 @@ export const STATE_ATLASES: Partial<Record<CharacterId, StateAtlasDefinition>> =
     // critical idle, then the collapse and the petals leaving.
     rowMap: { air: 0, knock: 1, lowHp: 2, death: 3 },
   },
-  asta: {
-    asset: 'astaStates',
-    file: 'asta-states.webp',
+  vexa: {
+    asset: 'vexaStates',
+    file: 'vexa-states.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -404,13 +404,13 @@ export const ATLASES: Record<CharacterId, AtlasDefinition> = {
     cellSize: 512,
     rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
   },
-  asta: {
-    asset: 'asta',
+  vexa: {
+    asset: 'vexa',
     // Supplied 2048² witch sheet, built from its real alpha (4×4, cell 512).
     // Rows: idle 0-3 / run 4-7 / attack-orb & crescent 8-11 / special mirage
-    // crystals, afterimages and mirror doubles 12-15. drawAstaFallback stays as
+    // crystals, afterimages and mirror doubles 12-15. drawVexaFallback stays as
     // the load-failure path.
-    file: 'asta-mirage-trickster-spritesheet.webp',
+    file: 'vexa-mirage-trickster-spritesheet.webp',
     width: 2048,
     height: 2048,
     columns: 4,
@@ -471,7 +471,7 @@ export const HUNTER_BACKDROPS: Record<CharacterId, string> = {
   zeko: 'survival-2-tempest-bridge.webp',
   lumi: 'boss-5-kitsune-shrine-backdrop.webp',
   theo: 'survival-1-ash-colosseum.webp',
-  asta: 'boss-4-blood-citadel-backdrop.webp',
+  vexa: 'boss-4-blood-citadel-backdrop.webp',
   hana: 'lantern-shrine-bg.webp',
   jorux: 'boss-4-blood-citadel-backdrop.webp',
 };
@@ -706,10 +706,10 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
   },
 };
 
-export const ASTA_SKILLS: Record<AstaSkill, SkillDefinition> = {
+export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
   shadowBlink: {
     name: 'Shadow Blink',
-    description: 'Asta blinks through shadow to a new spot, dealing pass-through damage as she goes.',
+    description: 'Vexa blinks through shadow to a new spot, dealing pass-through damage as she goes.',
     key: 'U / 1',
     cooldown: 6,
     castDuration: 0.35,
@@ -718,7 +718,7 @@ export const ASTA_SKILLS: Record<AstaSkill, SkillDefinition> = {
   },
   crescentSweep: {
     name: 'Crescent Sweep',
-    description: 'Asta sweeps a hexed crescent through demons ahead, marking them with Eclipse Hex.',
+    description: 'Vexa sweeps a hexed crescent through demons ahead, marking them with Eclipse Hex.',
     key: 'I / 2',
     cooldown: 4.5,
     castDuration: 0.4,
@@ -727,21 +727,21 @@ export const ASTA_SKILLS: Record<AstaSkill, SkillDefinition> = {
   },
   hallOfMirrors: {
     name: 'Hall of Mirrors',
-    description: 'Asta splits into mirror decoys that draw demon attacks away from her.',
+    description: 'Vexa splits into mirror decoys that draw demon attacks away from her.',
     key: 'O / 3',
     cooldown: 11,
     castDuration: 0.5,
     hitAt: 0.15,
-    damage: 0, // the three decoys carry the damage (see ASTA_DECOYS)
+    damage: 0, // the three decoys carry the damage (see VEXA_DECOYS)
   },
 };
 
 /**
- * Asta's Hex brand: hexed demons take +15% damage. Every application adds a
+ * Vexa's Hex brand: hexed demons take +15% damage. Every application adds a
  * stack (max 3) and refreshes the 4s brand; Phantom Eclipse spends the stacks
  * for bonus damage. Shadow Blink's decoy detonation also blinds.
  */
-export const ASTA_HEX = {
+export const VEXA_HEX = {
   duration: 4,
   damageTakenMultiplier: 1.15,
   maxStacks: 3,
@@ -750,7 +750,7 @@ export const ASTA_HEX = {
   blindMissChance: 0.4,
   /** Phantom Eclipse: bonus damage per Hex stack consumed (fraction of its hit). */
   stackDetonationBonusPct: 0.3,
-  /** Grimm's Guile crit applied to Asta's landed damage (see pets.ts). */
+  /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
   critChance: 0.08,
   critMultiplier: 1.5,
 } as const;
@@ -772,7 +772,7 @@ export const HEX_BOLT = {
 } as const;
 
 /** Mirage decoy tuning: dash step, Shadow Blink trap, and the S3 mirror swarm. */
-export const ASTA_DECOYS = {
+export const VEXA_DECOYS = {
   tauntRange: 320,
   /** Mirage Step decoy left by a plain dash (no blind). */
   dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
@@ -807,7 +807,7 @@ export const PHANTOM_ECLIPSE = {
 
 /**
  * Grimm's Eclipse Howl (auto-sync on Hall of Mirrors or the ultimate): the
- * lunar ring detonates every live Hex within `radius` for a slice of Asta's
+ * lunar ring detonates every live Hex within `radius` for a slice of Vexa's
  * damage per stack, and its caster-side crit surge lasts `critBuffDuration`.
  */
 export const ECLIPSE_HOWL = {
@@ -875,7 +875,7 @@ export const PEBBLE_PET = {
 /** Grimm the shadow-cat pet sheet (pending re-upload of the supplied art; procedural fallback meanwhile). */
 export const GRIMM_PET = {
   asset: 'grimmPet',
-  file: 'asta-grimm-pet-atlas.webp',
+  file: 'vexa-grimm-pet-atlas.webp',
   width: 2048,
   height: 2048,
   columns: 4,
@@ -1008,7 +1008,7 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
   ...ZEKO_SKILLS,
   ...LUMI_SKILLS,
   ...THEO_SKILLS,
-  ...ASTA_SKILLS,
+  ...VEXA_SKILLS,
   ...HANA_SKILLS,
   ...JORUX_SKILLS,
 };
@@ -1019,7 +1019,7 @@ export const HERO_SKILL_IDS: Record<CharacterId, SkillId[]> = {
   zeko: ['voltDash', 'stormbellSpin', 'cracklingBarrage'],
   lumi: ['spiritBloomBarrage', 'spiritLattice', 'faerieWard'],
   theo: ['spiritFistBarrage', 'seismicCounter', 'earthAegis'],
-  asta: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
+  vexa: ['shadowBlink', 'crescentSweep', 'hallOfMirrors'],
   hana: ['blossomSnare', 'starfallRibbon', 'dreamstepBloom'],
   jorux: ['sigilSpread', 'rubyLance', 'crimsonSwap'],
 };
@@ -1030,7 +1030,7 @@ export const BASIC_ATTACK_NAMES: Record<CharacterId, string> = {
   zeko: 'Dagger Slash',
   lumi: 'Spirit Arrow',
   theo: 'Spirit-Fist Combo',
-  asta: 'Crescent Hex Bolt',
+  vexa: 'Crescent Hex Bolt',
   hana: 'Petal Bolt',
   jorux: 'Dragon-Fang Martial Arts',
 };
@@ -1042,7 +1042,7 @@ export const BASIC_ATTACK_DESCRIPTIONS: Record<CharacterId, string> = {
   zeko: 'Rapid dagger strikes — the fastest hands in the roster. Hits build Static and Momentum, speeding Zeko up (his crackling aura shows the build); it holds 5s without a hit, and at full Momentum his orbiting sparks burn incoming shots for a stack each.',
   lumi: 'Long-range spirit arrows loosed on a steady rhythm — the farthest reach in the roster. Each hit plants a Spirit Flower (max 4); her skills harvest flowers for bonus damage. Presses buffer so no shot is ever dropped.',
   theo: 'Spirit-fist combos that pound demons up close and keep his guard rhythm flowing.',
-  asta: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
+  vexa: 'Hex bolts that spread Eclipse Hex, priming demons to detonate.',
   hana: 'Petal bolts from range whose sting lingers on their targets.',
   jorux: 'Rising dragon uppercut, sweeping roundhouse kick, and a forward dragon-palm thrust that fires a roaring azure dragon head down the lane — combo finishers build Dragon Ki stacks (max 5).',
 };
@@ -1138,7 +1138,7 @@ export function isTheoSkill(skill: SkillId): skill is TheoSkill {
   return skill === 'spiritFistBarrage' || skill === 'seismicCounter' || skill === 'earthAegis';
 }
 
-export function isAstaSkill(skill: SkillId): skill is AstaSkill {
+export function isVexaSkill(skill: SkillId): skill is VexaSkill {
   return skill === 'shadowBlink' || skill === 'crescentSweep' || skill === 'hallOfMirrors';
 }
 
@@ -1212,7 +1212,7 @@ export const DOJO_INTRO_PAN_TIME = 0.8;
 export const DOJO_DUEL_EDGE_INSET = 80;
 /** Ult economy bands: per-hero Shadow Art gain multipliers so charge times
  *  band by ult worth instead of one flat rate — narrow ults (Yuki, Zeko)
- *  charge in ~18s, wide ults (Ren, Hana) in ~36s; mid ults (Lumi, Asta)
+ *  charge in ~18s, wide ults (Ren, Hana) in ~36s; mid ults (Lumi, Vexa)
  *  and the reference point Theo keep the standard rate (×1). Multipliers
  *  derive from measured flat-rate charge times (Zeko 22.1s, Hana 26.5s).
  *  Dojo clones keep their own flat CLONE_ULT_CD below. */
@@ -1629,26 +1629,26 @@ export const THEO_SKILL_ATLASES: Record<TheoAtlasEffectKind, EffectAtlasDefiniti
   },
 };
 
-/** Asta's four supplied skill sheets (2048², 4×4, cell 512, 16-frame sequences). */
-export const ASTA_SKILL_ATLASES: Record<AstaAtlasEffectKind, EffectAtlasDefinition> = {
+/** Vexa's four supplied skill sheets (2048², 4×4, cell 512, 16-frame sequences). */
+export const VEXA_SKILL_ATLASES: Record<VexaAtlasEffectKind, EffectAtlasDefinition> = {
   shadowBlink: {
-    asset: 'astaBlink',
-    file: 'asta-shadow-blink-atlas.webp',
+    asset: 'vexaBlink',
+    file: 'vexa-shadow-blink-atlas.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   crescentSweep: {
-    asset: 'astaSweep',
-    file: 'asta-crescent-sweep-atlas.webp',
+    asset: 'vexaSweep',
+    file: 'vexa-crescent-sweep-atlas.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   hallOfMirrors: {
-    asset: 'astaMirrors',
-    file: 'asta-hall-of-mirrors-atlas.webp',
+    asset: 'vexaMirrors',
+    file: 'vexa-hall-of-mirrors-atlas.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
   phantomEclipse: {
-    asset: 'astaEclipse',
-    file: 'asta-phantom-eclipse-atlas.webp',
+    asset: 'vexaEclipse',
+    file: 'vexa-phantom-eclipse-atlas.webp',
     width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
   },
 };
@@ -1689,17 +1689,17 @@ export function isGrimmVfxKind(kind: string): kind is GrimmVfxKind {
 }
 
 /**
- * Asta's supplied Crescent Hex Bolt sheet (2048², 4×4, cell 512), again one
+ * Vexa's supplied Crescent Hex Bolt sheet (2048², 4×4, cell 512), again one
  * image with four windowed rows: cast/muzzle flash, the bolt in flight, the
  * impact + Hex tag, and the max-range fade.
  */
-export const ASTA_BOLT_ATLAS: EffectAtlasDefinition = {
-  asset: 'astaBolt',
-  file: 'asta-crescent-hex-bolt-atlas.webp',
+export const VEXA_BOLT_ATLAS: EffectAtlasDefinition = {
+  asset: 'vexaBolt',
+  file: 'vexa-crescent-hex-bolt-atlas.webp',
   width: 2048, height: 2048, columns: 4, rows: 4, cellSize: 512,
 };
 
-export const ASTA_BOLT_FRAMES: Record<AstaBoltVfxKind, VfxWindow> = {
+export const VEXA_BOLT_FRAMES: Record<VexaBoltVfxKind, VfxWindow> = {
   // 0-3 cast: crescent spark -> runic ring -> bolt surge -> fading ring, at the staff tip.
   hexBoltCast: { first: 0, last: 3, fps: 17, duration: 0.24 },
   // 4-7 flight: hex dart -> shadow-flame crescent -> crescent -> glowing tail,
@@ -1792,9 +1792,9 @@ export function lumiArrowVfxFor(kind: string): VfxWindow | undefined {
   return undefined;
 }
 
-export function astaBoltVfxFor(kind: string): VfxWindow | undefined {
+export function vexaBoltVfxFor(kind: string): VfxWindow | undefined {
   if (kind === 'hexBoltCast' || kind === 'hexBolt' || kind === 'hexBoltHit' || kind === 'hexBoltFade') {
-    return ASTA_BOLT_FRAMES[kind];
+    return VEXA_BOLT_FRAMES[kind];
   }
   return undefined;
 }
@@ -1877,7 +1877,7 @@ export const SKILL_ATLASES: Record<AtlasSkillEffectKind, EffectAtlasDefinition> 
   ...ZEKO_SKILL_ATLASES,
   ...LUMI_SKILL_ATLASES,
   ...THEO_SKILL_ATLASES,
-  ...ASTA_SKILL_ATLASES,
+  ...VEXA_SKILL_ATLASES,
   ...HANA_SKILL_ATLASES,
 };
 

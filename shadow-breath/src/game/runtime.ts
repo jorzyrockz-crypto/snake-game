@@ -508,7 +508,7 @@ export class GameRuntime {
       if (startSkill(this.state, skill)) {
         this.previousAttackRef = this.state.player.attack;
         this.audio.playSkill(skill);
-        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'asta' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
+        const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
         const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
         if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
       }
@@ -524,7 +524,7 @@ export class GameRuntime {
               ? 'Celestial Soul Weaver charging · land hits to build energy'
               : this.state.char === 'theo'
                 ? 'Colossal Golem Awakening charging · land hits to build energy'
-                : this.state.char === 'asta'
+                : this.state.char === 'vexa'
                   ? 'Phantom Eclipse charging · hex demons with bolts to build energy'
                   : this.state.char === 'hana'
                     ? 'Thousand-Petal Eclipse charging · land petal bolts to build energy'
@@ -1179,7 +1179,7 @@ export class GameRuntime {
         } else {
           const skill = atkNow.kind as SkillId;
           this.audio.playSkill(skill);
-          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'asta' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
+          const voiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
           const castVoice = voiceHero ? HERO_CAST_VOICE[voiceHero]?.[skill] : undefined;
           if (castVoice && voiceHero) this.audio.playVoice(castVoice, 0, voiceHero);
         }
@@ -1256,7 +1256,7 @@ export class GameRuntime {
     // killing blow — the death line below owns that moment. Crossing into
     // low HP (≤30%) swaps the bark for the one-shot low-HP line; healing to
     // ≥40% re-arms it (hysteresis so it can't flap around the threshold).
-    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'asta' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
+    const tickVoiceHero = this.state.char === 'yuki' || this.state.char === 'ren' || this.state.char === 'zeko' || this.state.char === 'lumi' || this.state.char === 'theo' || this.state.char === 'vexa' || this.state.char === 'hana' || this.state.char === 'jorux' ? this.state.char : null;
     if (!this.state.over && tickVoiceHero) {
       const maxHp = this.state.player.maxHp;
       const hpFrac = maxHp > 0 ? this.state.player.hp / maxHp : 1;

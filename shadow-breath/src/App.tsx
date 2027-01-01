@@ -1417,7 +1417,7 @@ export default function App() {
               let extraCoins = 0;
               let extraEssence = 0;
               if (!prevClaimed.includes(missionId) && nextMissions.claimedIds.includes(missionId)) {
-                const heroMatch = /^(yuki|ren|zeko|lumi|theo|asta|hana|jorux)-([123])$/.exec(missionId);
+                const heroMatch = /^(yuki|ren|zeko|lumi|theo|vexa|hana|jorux)-([123])$/.exec(missionId);
                 if (heroMatch) {
                   const sigPet = signaturePetForHero(heroMatch[1]);
                   const amt = HERO_MISSION_FRAGMENTS[Number(heroMatch[2]) - 1] ?? 10;

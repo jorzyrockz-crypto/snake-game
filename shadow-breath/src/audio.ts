@@ -21,7 +21,7 @@ const HUNTER_VOICES: Record<CharacterId, ElementVoice> = {
   zeko: { baseFreq: 680, endFreq: 1380, harmonicFreq: 2040, type: 'square', noiseFreq: 3400, volume: 0.024 },
   lumi: { baseFreq: 784, endFreq: 1175, harmonicFreq: 1568, type: 'triangle', noiseFreq: 3600, volume: 0.042 },
   theo: { baseFreq: 138, endFreq: 74, harmonicFreq: 276, type: 'triangle', noiseFreq: 620, volume: 0.055 },
-  asta: { baseFreq: 340, endFreq: 185, harmonicFreq: 680, type: 'sawtooth', noiseFreq: 2100, volume: 0.03 },
+  vexa: { baseFreq: 340, endFreq: 185, harmonicFreq: 680, type: 'sawtooth', noiseFreq: 2100, volume: 0.03 },
   hana: { baseFreq: 880, endFreq: 1319, harmonicFreq: 1760, type: 'sine', noiseFreq: 4200, volume: 0.038 },
   jorux: { baseFreq: 420, endFreq: 880, harmonicFreq: 1260, type: 'triangle', noiseFreq: 3100, volume: 0.04 },
 };
@@ -333,14 +333,14 @@ export const THEO_SFX = {
 };
 
 /**
- * ── ASTA SFX TUNING SPEC ─────────────────────────────────────────────────
- * Layered shadow recipes per the Asta sound-design sheet (start → peak →
+ * ── VEXA SFX TUNING SPEC ─────────────────────────────────────────────────
+ * Layered shadow recipes per the Vexa sound-design sheet (start → peak →
  * tail, seconds; volumes pre-master). Grim's presence is voiced by short
  * shadow-chitter/shriek tick layers. Her ult detonates screen-wide at
  * cast, so the sheet's build-up compresses to a quick swell with the
  * detonation (and voice line) at ~0.15s.
  */
-export const ASTA_SFX = {
+export const VEXA_SFX = {
   hexDart: { // basic attack: dark-glass hex dart (ping + tick + body)
     pingFrom: 880, pingTo: 520, pingDur: 0.08, pingVol: 0.02,
     tickFreq: 3600, tickDur: 0.04, tickVol: 0.016, tickDelaySec: 0.01,
@@ -661,7 +661,7 @@ export const BASIC_COMBO_SFX: Record<CharacterId, { hit1: BasicHitSpec; hit2: Ba
     hit3: { tickFrom: 2600, tickTo: 640, tickDur: 0.038, tickVol: 0.052, subFrom: 98, subTo: 28, subDur: 0.24, subVol: 0.125, whooshFrom: 840, whooshTo: 110, whooshQ: 1.3, whooshDur: 0.21, whooshVol: 0.092, whooshFilter: 'lowpass', bodyFrom: 155, bodyTo: 44, bodyDur: 0.19, bodyVol: 0.096, bodyType: 'sine', bodyClipK: 2.4, crackleTicks: 5, crackleFreq: 1950, crackleDur: 0.038, crackleVol: 0.032, crackleStartSec: 0.035, crackleStepSec: 0.04, glissFrom: 680, glissTo: 1180, glissDur: 0.06, glissVol: 0.04, glissType: 'triangle', glissDelaySec: 0.075, totalDur: 0.42 },
     heavy: { glissFrom: 140, glissTo: 360, glissDur: 0.09, glissVol: 0.032, glissType: 'triangle', tickFrom: 2800, tickTo: 580, tickDur: 0.045, tickVol: 0.058, tickDelaySec: 0.075, subFrom: 96, subTo: 26, subDur: 0.48, subVol: 0.15, subDelaySec: 0.075, whooshFrom: 920, whooshTo: 90, whooshQ: 1.2, whooshDur: 0.34, whooshVol: 0.105, whooshDelaySec: 0.08, whooshFilter: 'lowpass', bodyFrom: 145, bodyTo: 40, bodyDur: 0.32, bodyVol: 0.11, bodyType: 'sine', bodyClipK: 2.8, crackleTicks: 7, crackleFreq: 2200, crackleDur: 0.042, crackleVol: 0.036, crackleStartSec: 0.095, crackleStepSec: 0.044, shimmerFreq: 3800, shimmerDur: 0.24, shimmerVol: 0.018, shimmerDelaySec: 0.14, shimmerAttackSec: 0.06, totalDur: 0.58 },
   },
-  asta: { // Shadow Hex Bolt v3: dark mirror flick + falling hex-bolt projectile whistle + eerie FM glass & wisps
+  vexa: { // Shadow Hex Bolt v3: dark mirror flick + falling hex-bolt projectile whistle + eerie FM glass & wisps
     hit1: { whooshFrom: 1200, whooshMidFreq: 2100, whooshMidFrac: 0.3, whooshTo: 340, whooshQ: 2.2, whooshDur: 0.14, whooshVol: 0.08, whooshAttackSec: 0.015, whooshFilter: 'bandpass', glissFrom: 780, glissTo: 260, glissDur: 0.12, glissVol: 0.042, glissType: 'triangle', glissDelaySec: 0.01, tickFrom: 2400, tickTo: 1650, tickDur: 0.03, tickVol: 0.028, swellNotes: [220, 233], swellDur: 0.16, swellVol: 0.022, swellDelaySec: 0.02, swellAttackSec: 0.04, bodyFrom: 240, bodyTo: 110, bodyDur: 0.09, bodyVol: 0.046, crackleTicks: 2, crackleFreq: 3400, crackleDur: 0.028, crackleVol: 0.02, crackleStartSec: 0.03, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.24 },
     hit2: { whooshFrom: 1300, whooshMidFreq: 2400, whooshMidFrac: 0.3, whooshTo: 360, whooshQ: 2.4, whooshDur: 0.16, whooshVol: 0.085, whooshAttackSec: 0.015, whooshFilter: 'bandpass', glissFrom: 960, glissTo: 310, glissDur: 0.12, glissVol: 0.044, glissType: 'triangle', glissDelaySec: 0.01, gliss2From: 1180, gliss2To: 440, gliss2Dur: 0.09, gliss2Vol: 0.026, gliss2Type: 'sine', gliss2DelaySec: 0.045, tickFrom: 2800, tickTo: 1800, tickDur: 0.03, tickVol: 0.03, chimeNotes: [988], chimeDur: 0.16, chimeVol: 0.018, chimeDelaySec: 0.035, bodyFrom: 260, bodyTo: 105, bodyDur: 0.1, bodyVol: 0.048, crackleTicks: 3, crackleFreq: 3600, crackleDur: 0.03, crackleVol: 0.022, crackleStartSec: 0.03, crackleStepSec: 0.04, crackleFilter: 'highpass', totalDur: 0.28 },
     hit3: { whooshFrom: 1500, whooshMidFreq: 2900, whooshMidFrac: 0.32, whooshTo: 240, whooshQ: 2.0, whooshDur: 0.19, whooshVol: 0.095, whooshAttackSec: 0.018, whooshFilter: 'bandpass', glissFrom: 620, glissTo: 1180, glissDur: 0.055, glissVol: 0.038, glissType: 'triangle', glissDelaySec: 0.01, gliss2From: 1180, gliss2To: 340, gliss2Dur: 0.14, gliss2Vol: 0.046, gliss2Type: 'sawtooth', gliss2DelaySec: 0.055, fmNotes: [330], fmDur: 0.22, fmVol: 0.026, fmDelaySec: 0.05, fmRatio: 3.0, fmIndex: 2.4, bodyFrom: 220, bodyTo: 82, bodyDur: 0.12, bodyVol: 0.058, crackleTicks: 4, crackleFreq: 3400, crackleDur: 0.032, crackleVol: 0.024, crackleStartSec: 0.03, crackleStepSec: 0.038, crackleFilter: 'highpass', shimmerFreq: 4400, shimmerDur: 0.22, shimmerVol: 0.018, shimmerDelaySec: 0.07, shimmerAttackSec: 0.08, totalDur: 0.34 },
@@ -696,7 +696,7 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
   zeko: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   lumi: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   theo: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
-  asta: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
+  vexa: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   hana: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
   jorux: { hit1: 'hit-1.mp3', hit2: 'hit-2.mp3', hit3: 'hit-3.mp3', heavy: 'heavy.mp3' },
 };
@@ -724,7 +724,7 @@ export type VoiceLineId =
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
 /** Heroes with recorded voice sets (files in public/resources/voice/<hero>/). */
-export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'asta' | 'hana' | 'jorux';
+export type VoiceHeroId = 'yuki' | 'ren' | 'zeko' | 'lumi' | 'theo' | 'vexa' | 'hana' | 'jorux';
 
 export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, string[]>>> = {
   yuki: {
@@ -791,7 +791,7 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
-  asta: {
+  vexa: {
     select: ['select-1.mp3', 'select-2.mp3'],
     battleStart: ['battle-start-1.mp3'],
     shadowBlink: ['shadow-blink-1.mp3', 'shadow-blink-2.mp3'],
@@ -876,7 +876,7 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     seismicCounter: 'seismicCounter',
     earthAegis: 'earthAegis',
   },
-  asta: {
+  vexa: {
     shadowBlink: 'shadowBlink',
     crescentSweep: 'crescentSweep',
     hallOfMirrors: 'hallOfMirrors',
@@ -1623,7 +1623,7 @@ export class AudioManager {
     }
   }
 
-  /** FM bell voice (carrier + modulator, index decays over the ring) — Lumi bells, Asta heavy clang. */
+  /** FM bell voice (carrier + modulator, index decays over the ring) — Lumi bells, Vexa heavy clang. */
   private fmTone(carrierFreq: number, duration: number, volume: number, delay = 0, modRatio = 2, index = 3, reverbSend = 0): void {
     const scale = this.gainFor(false);
     if (scale <= 0.0005) return;
@@ -1665,7 +1665,7 @@ export class AudioManager {
     }
   }
 
-  /** Slow-swell triangle (detuned pairs swell then cut — Asta's reverse-reverb drone feel). */
+  /** Slow-swell triangle (detuned pairs swell then cut — Vexa's reverse-reverb drone feel). */
   private swellTone(freq: number, duration: number, volume: number, delay = 0, attackSec = 0.09): void {
     const scale = this.gainFor(false);
     if (scale <= 0.0005) return;
@@ -1865,7 +1865,7 @@ export class AudioManager {
           ? (tierKey === 'hit2' ? 1.14 : tierKey === 'hit3' ? 0.86 : tierKey === 'heavy' ? 0.78 : 1)
           : hero === 'lumi'
             ? (tierKey === 'hit2' ? 1.1 : tierKey === 'hit3' ? 0.92 : tierKey === 'heavy' ? 0.82 : 1)
-            : hero === 'asta' || hero === 'hana'
+            : hero === 'vexa' || hero === 'hana'
               ? (tierKey === 'hit2' ? 1.12 : tierKey === 'hit3' ? 0.88 : tierKey === 'heavy' ? 0.8 : 1)
               : hero === 'theo'
                 ? (tierKey === 'hit2' ? 0.86 : tierKey === 'hit3' ? 0.74 : tierKey === 'heavy' ? 0.62 : 0.98)
@@ -2207,10 +2207,10 @@ export class AudioManager {
         break;
       }
 
-      // ── Asta (Mirage Trickster) ──
+      // ── Vexa (Mirage Trickster) ──
       case 'shadowBlink': {
         // Whisper-whoosh + dark crackle + Grim chitter -> vacuum warp snap -> decoy chime -> smoky hiss tail.
-        const t = ASTA_SFX.shadowBlink;
+        const t = VEXA_SFX.shadowBlink;
         this.noiseBurst(t.whooshDur, t.whooshFrom * j, t.whooshQ, t.whooshVol, 0, t.whooshTo * j, false, 'bandpass', t.whooshAttackSec);
         for (let i = 0; i < t.crackleTicks; i += 1) {
           this.noiseBurst(t.crackleDur, t.crackleFreq * j * (0.85 + Math.random() * 0.35), 2.8, t.crackleVol, t.crackleStartSec + i * t.crackleStepSec, undefined, false, 'highpass');
@@ -2228,7 +2228,7 @@ export class AudioManager {
       }
       case 'crescentSweep': {
         // Void groan -> crescent slash whoosh -> spectral claw ticks (panning) -> snare lock -> hex chime -> whisper tail.
-        const t = ASTA_SFX.crescentSweep;
+        const t = VEXA_SFX.crescentSweep;
         this.noiseBurst(t.groanDur, t.groanFrom * j, 0.7, t.groanVol, 0, t.groanTo * j, false, 'lowpass', t.groanAttackSec);
         this.tone(t.groanToneFrom * j, t.groanToneDur, 'sine', t.groanToneVol, t.groanToneTo * j);
         this.noiseBurst(t.slashDur, t.slashFrom * j, t.slashQ, t.slashVol, t.slashDelaySec, t.slashTo * j);
@@ -2244,7 +2244,7 @@ export class AudioManager {
       }
       case 'hallOfMirrors': {
         // Suction swell -> splitting mirror chimes panning L->R -> spectral hum -> mirror echoes -> decoy lock chimes -> shimmer tail.
-        const t = ASTA_SFX.hallOfMirrors;
+        const t = VEXA_SFX.hallOfMirrors;
         this.noiseBurst(t.swellDur, t.swellFrom * j, t.swellQ, t.swellVol, 0, t.swellTo * j, false, 'bandpass', t.swellAttackSec);
         t.splitNotes.forEach((f, idx) => {
           const pan = t.splitPans[idx % t.splitPans.length];
@@ -2484,10 +2484,10 @@ export class AudioManager {
         if (includeVoice) this.playVoice('golemAwakening', t.voiceDelaySec, 'theo');
         break;
       }
-      case 'asta': {
+      case 'vexa': {
         // Phantom Eclipse: Grim echo-shriek + gravity swell -> void detonation
         // (sub + crack + tolling dark bell + rift roar) -> sub drone + ghost-whisper tail.
-        const t = ASTA_SFX.phantomEclipse;
+        const t = VEXA_SFX.phantomEclipse;
         for (let i = 0; i < t.shriekTicks; i += 1) {
           this.noiseBurst(t.shriekDur, (t.shriekFrom - i * 350) * j, t.shriekQ, t.shriekVol, t.shriekStartSec + i * t.shriekStepSec, t.shriekTo * j);
         }
@@ -2504,7 +2504,7 @@ export class AudioManager {
           const pan = t.whisperPans[i % t.whisperPans.length];
           this.noiseBurst(t.whisperDur, t.whisperFreq * j * (0.85 + Math.random() * 0.3), 2.8, t.whisperVol, t.whisperStartSec + i * t.whisperStepSec, undefined, false, 'highpass', 0, pan);
         }
-        if (includeVoice) this.playVoice('phantomEclipse', t.voiceDelaySec, 'asta');
+        if (includeVoice) this.playVoice('phantomEclipse', t.voiceDelaySec, 'vexa');
         break;
       }
       case 'hana': {
@@ -3319,7 +3319,7 @@ export class AudioManager {
     }
   }
 
-  /** Asta Hex Bolt in flight: hollow shadow-veil whoosh + falling spectral whistle. */
+  /** Vexa Hex Bolt in flight: hollow shadow-veil whoosh + falling spectral whistle. */
   hexBoltFly(pan = 0): void {
     const j = this.jitter(0.06);
     const prevBoost = this.skillBoost;
@@ -3333,7 +3333,7 @@ export class AudioManager {
     }
   }
 
-  /** Asta Hex Bolt impact: mirror-glass crack + shadow thump + eerie FM ping + wisps. */
+  /** Vexa Hex Bolt impact: mirror-glass crack + shadow thump + eerie FM ping + wisps. */
   hexBoltHit(pan = 0): void {
     const j = this.jitter(0.06);
     const prevBoost = this.skillBoost;
@@ -3381,7 +3381,7 @@ export class AudioManager {
     }
   }
 
-  // ── Asta's pet: Grimm (Shadow Fox) ──
+  // ── Vexa's pet: Grimm (Shadow Fox) ──
 
   /** Grimm assist pounce: shadow-blink snap + razor claw swipe + dark yip. */
   grimmPounce(pan = 0): void {

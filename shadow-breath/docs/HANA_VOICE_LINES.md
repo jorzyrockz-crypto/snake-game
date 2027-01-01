@@ -3,7 +3,7 @@
 Reference for Hana's (Sakura Arcanist, ageless elf arcanist) spoken voice
 lines, vocal direction, and layered skill SFX. Companion to
 `YUKI_VOICE_LINES.md` / `REN_VOICE_LINES.md` / `ZEKO_VOICE_LINES.md` /
-`LUMI_VOICE_LINES.md` / `THEO_VOICE_LINES.md` / `ASTA_VOICE_LINES.md` —
+`LUMI_VOICE_LINES.md` / `THEO_VOICE_LINES.md` / `VEXA_VOICE_LINES.md` —
 same playback system, per-hero file sets.
 
 - **Hero:** Hana — Sakura Arcanist (Blossom Snare · Starfall Ribbon ·

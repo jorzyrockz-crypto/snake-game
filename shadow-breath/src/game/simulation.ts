@@ -104,18 +104,18 @@ import {
   GOLEM_AWAKENING,
   SPIRIT_FIST_BARRAGE,
   HERO_SKILL_IDS,
-  ASTA_SKILLS,
-  ASTA_HEX,
+  VEXA_SKILLS,
+  VEXA_HEX,
   HEX_BOLT,
-  ASTA_DECOYS,
+  VEXA_DECOYS,
   CRESCENT_SWEEP,
   PHANTOM_ECLIPSE,
   ECLIPSE_HOWL,
   GRIMM_VFX_FRAMES,
   PEBBLE_VFX_FRAMES,
-  ASTA_BOLT_FRAMES,
+  VEXA_BOLT_FRAMES,
   isTheoSkill,
-  isAstaSkill,
+  isVexaSkill,
   isHanaSkill,
   isLumiSkill,
   isRenSkill,
@@ -586,10 +586,10 @@ export function startDash(state: GameState, input: InputState): boolean {
   if (player.dashCd > 0 || player.dash > 0) return false;
   const direction = inputDirection(input);
   if (direction.x) player.facing = direction.x;
-  // Mirage Step (Asta passive): the dash leaves a mocking decoy at the start spot.
-  if (state.char === 'asta') {
+  // Mirage Step (Vexa passive): the dash leaves a mocking decoy at the start spot.
+  if (state.char === 'vexa') {
     spawnDecoy(state, player.x, player.lane, player.facing,
-      ASTA_DECOYS.dash.duration, ASTA_DECOYS.dash.damage, ASTA_DECOYS.dash.radius, ASTA_DECOYS.dash.slowDuration);
+      VEXA_DECOYS.dash.duration, VEXA_DECOYS.dash.damage, VEXA_DECOYS.dash.radius, VEXA_DECOYS.dash.slowDuration);
   }
   player.dash = 0.18;
   // Equipment passives keyed off the dash itself (all read state.equipSpecials,
@@ -672,8 +672,8 @@ export function startAttack(state: GameState, kind: 'light' | 'heavy' = 'light')
       );
     }
     // SB_B08b_Corrections: Yuki light attack 0.34s -> 0.30s (Theo stays 0.34s).
-    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'asta' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.32 : 0.34;
-    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'asta' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.1 : 0.11;
+    const baseDuration = state.char === 'ren' ? 0.28 : state.char === 'zeko' ? 0.3 : state.char === 'vexa' ? 0.3 : state.char === 'yuki' ? 0.3 : state.char === 'lumi' ? 0.5 : state.char === 'hana' ? 0.36 : state.char === 'jorux' ? 0.32 : 0.34;
+    const baseHitAt = state.char === 'ren' ? 0.08 : state.char === 'zeko' ? 0.09 : state.char === 'vexa' ? 0.09 : state.char === 'lumi' ? 0.22 : state.char === 'hana' ? 0.13 : state.char === 'jorux' ? 0.1 : 0.11;
     player.attack = {
       time: 0,
       duration: baseDuration / tempo,
@@ -756,7 +756,7 @@ export function startSkill(state: GameState, skill: SkillId): boolean {
         ? state.char === 'zeko'
         : (isLumiSkill(skill) && state.char === 'lumi')
           || (isTheoSkill(skill) && state.char === 'theo')
-          || (isAstaSkill(skill) && state.char === 'asta')
+          || (isVexaSkill(skill) && state.char === 'vexa')
           || (isHanaSkill(skill) && state.char === 'hana')
     || (isJoruxSkill(skill) && state.char === 'jorux');
   if (!belongsToCharacter || state.over || state.paused || dojoCountInActive(state)) return false;
@@ -830,7 +830,7 @@ export function startUltimate(state: GameState): boolean {
         : state.char === 'theo'
           // Manifest frames 0-3, descent 4-6, first heavy hit on frame 7 (see GOLEM_AWAKENING).
           ? { time: 0, duration: GOLEM_AWAKENING.duration, hitAt: GOLEM_AWAKENING.firstHitFrame / GOLEM_AWAKENING.fps, combo: 3, hit: false, kind: 'ultimate' }
-        : state.char === 'asta'
+        : state.char === 'vexa'
           ? { time: 0, duration: 1.1, hitAt: 0.55, combo: 3, hit: false, kind: 'ultimate' }
         : state.char === 'hana'
           ? { time: 0, duration: THOUSAND_PETAL_ECLIPSE.duration, hitAt: 0.38, combo: 3, hit: false, kind: 'ultimate' }
@@ -1448,21 +1448,21 @@ export function damageEnemy(
     if (tree.bossDmgPct > 0 && enemy.kind === 'boss') finalAmount *= 1 + tree.bossDmgPct;
     if (tree.ultDmgPct > 0 && state.player.attack?.kind === 'ultimate') finalAmount *= 1 + tree.ultDmgPct;
   }
-  // Asta's Hex brand: hexed demons take amplified damage while it burns.
+  // Vexa's Hex brand: hexed demons take amplified damage while it burns.
   if ((enemy.hexTimer ?? 0) > 0 && amount > 0) {
-    finalAmount *= ASTA_HEX.damageTakenMultiplier;
+    finalAmount *= VEXA_HEX.damageTakenMultiplier;
   }
-  // Crit chance: Asta inherits Grimm's Nightstalker's Guile + Eclipse Howl,
+  // Crit chance: Vexa inherits Grimm's Nightstalker's Guile + Eclipse Howl,
   // Yuki carries her own high crit rate, and Precision stat allocation
   // grants crit chance (1.5×) to every hero.
   let crit = false;
   const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0) + (equip?.critChance ?? 0) + (tree?.critChance ?? 0);
-  const baseCrit = state.char === 'asta' ? ASTA_HEX.critChance
+  const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
     : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
   const totalCrit = baseCrit + allocCrit;
   if (totalCrit > 0 && amount > 0 && Math.random() < totalCrit) {
-    const critMultiplier = state.char === 'asta'
-      ? ASTA_HEX.critMultiplier + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0)
+    const critMultiplier = state.char === 'vexa'
+      ? VEXA_HEX.critMultiplier + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0)
       : state.char === 'yuki'
         ? YUKI_FROSTBITE.critMultiplier + (enemy.freeze > 0 ? YUKI_FROSTBITE.shatterCritBonus : 0)
         : 1.5;
@@ -1623,14 +1623,14 @@ export function hasHex(enemy: EnemyStateData): boolean {
  * and restarts the 4s brand; Phantom Eclipse spends those stacks as bonus
  * damage. Returns the stack count after the application.
  */
-export function applyHex(state: GameState, enemy: EnemyStateData, duration: number = ASTA_HEX.duration): number {
+export function applyHex(state: GameState, enemy: EnemyStateData, duration: number = VEXA_HEX.duration): number {
   void state;
   if (enemy.dead) return enemy.hexStacks ?? 0;
   // A fresh brand (or one whose stacks were just spent) starts at 1; refresh
   // adds a stack up to the cap.
   const current = (enemy.hexTimer ?? 0) > 0 ? (enemy.hexStacks ?? 0) : 0;
   enemy.hexTimer = duration;
-  enemy.hexStacks = Math.min(ASTA_HEX.maxStacks, current + 1);
+  enemy.hexStacks = Math.min(VEXA_HEX.maxStacks, current + 1);
   return enemy.hexStacks;
 }
 
@@ -1935,7 +1935,7 @@ function theoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   }
 }
 
-function astaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
+function vexaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'): void {
   const player = state.player;
   // Crescent Hex Bolt: true travelling violet bolts (pierce on contact in
   // updateSkills). Lights flick fast; the heavy looses a twin pair. The cast
@@ -1943,7 +1943,7 @@ function astaBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   // SB_B10: bolt damage scaled x1.4 with her damage stat (15 -> 21);
   // light 10+combo*2 -> 14+combo*3, heavy twin 23 -> 32.
   addSkillEffect(state, 'hexBoltCast', player.x + player.facing * HEX_BOLT.spawnOffset, player.lane,
-    player.facing, ASTA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
+    player.facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
   if (kind === 'heavy') {
     [-0.4, 0.4].forEach((laneOffset) => {
       addSkillEffect(
@@ -2331,8 +2331,8 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
     hanaBasicHit(state, combo, kind);
     return;
   }
-  if (state.char === 'asta') {
-    astaBasicHit(state, combo, kind);
+  if (state.char === 'vexa') {
+    vexaBasicHit(state, combo, kind);
     return;
   }
   if (state.char === 'theo') {
@@ -2449,7 +2449,7 @@ function lumiUltimateHit(state: GameState): void {
   floatText(state, player.x, groundY(player.lane) - 190, 'Celestial Soul Weaver!', '#8be9e2');
 }
 
-function astaUltimateHit(state: GameState): void {
+function vexaUltimateHit(state: GameState): void {
   const player = state.player;
   const pet = state.pet;
   if (pet) pet.syncTimer = Math.max(pet.syncTimer, 1.5);
@@ -2465,7 +2465,7 @@ function astaUltimateHit(state: GameState): void {
     const stacks = hasHex(enemy) ? consumeHexStacks(state, enemy) : 0;
     enemy.hexTimer = 0;
     const direction = Math.sign(enemy.x - player.x) || player.facing;
-    const amount = PHANTOM_ECLIPSE.damage * (1 + ASTA_HEX.stackDetonationBonusPct * stacks);
+    const amount = PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * stacks);
     damageEnemy(state, enemy, Math.round(amount), direction, false, 18);
     if (stacks > 0) {
       floatText(state, enemy.x, groundY(enemy.lane) - 105, `HEX ×${stacks}!`, '#e9d5ff');
@@ -2513,8 +2513,8 @@ export function ultimateHit(state: GameState): void {
     hanaUltimateHit(state);
     return;
   }
-  if (state.char === 'asta') {
-    astaUltimateHit(state);
+  if (state.char === 'vexa') {
+    vexaUltimateHit(state);
     return;
   }
   if (state.char === 'theo') {
@@ -2780,8 +2780,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     const startLane = player.lane;
     const startFacing = player.facing;
     spawnDecoy(state, startX, startLane, startFacing,
-      ASTA_DECOYS.blink.duration, ASTA_DECOYS.blink.damage, ASTA_DECOYS.blink.radius,
-      ASTA_DECOYS.blink.slowDuration, true);
+      VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
+      VEXA_DECOYS.blink.slowDuration, true);
     player.x = clamp(player.x + player.facing * 230, 46, GAME_WIDTH - 46);
     player.inv = Math.max(player.inv, 0.35);
     const nearX = Math.min(startX, player.x);
@@ -2791,7 +2791,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
       const body = enemyHurtboxHalfWidth(enemy);
       if (enemy.x < nearX - 12 - body || enemy.x > farX + 12 + body
         || Math.abs(enemy.lane - startLane) >= 0.62) return;
-      damageEnemy(state, enemy, ASTA_SKILLS.shadowBlink.damage, startFacing, false, 6);
+      damageEnemy(state, enemy, VEXA_SKILLS.shadowBlink.damage, startFacing, false, 6);
       if (!enemy.dead) applyHex(state, enemy);
     });
     // The supplied sheet runs swirl -> streak -> dash blur -> mirage -> fade.
@@ -2807,7 +2807,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
       addSkillEffect(
         state, 'crescentSweep', player.x + player.facing * 40,
         clamp(player.lane + laneOffset, 0, 2), player.facing,
-        CRESCENT_SWEEP.duration, 0, false, [], ASTA_SKILLS.crescentSweep.damage, 12,
+        CRESCENT_SWEEP.duration, 0, false, [], VEXA_SKILLS.crescentSweep.damage, 12,
       );
     });
     burst(state, player.x + player.facing * 80, groundY(player.lane) - 70, '#c084fc', 16, 180);
@@ -2943,7 +2943,7 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'hallOfMirrors') {
-    // Three mirage clones fan out around Asta and detonate in sequence.
+    // Three mirage clones fan out around Vexa and detonate in sequence.
     const offsets = [
       { dx: -150, laneOffset: -1 },
       { dx: 30, laneOffset: 0 },
@@ -2955,10 +2955,10 @@ function triggerSkill(state: GameState, skill: SkillId): void {
         player.x + offset.dx * player.facing,
         clamp(player.lane + offset.laneOffset, 0, 2),
         player.facing,
-        ASTA_DECOYS.mirrors.duration + index * ASTA_DECOYS.mirrors.step,
-        ASTA_DECOYS.mirrors.damage,
-        ASTA_DECOYS.mirrors.radius,
-        ASTA_DECOYS.mirrors.slowDuration,
+        VEXA_DECOYS.mirrors.duration + index * VEXA_DECOYS.mirrors.step,
+        VEXA_DECOYS.mirrors.damage,
+        VEXA_DECOYS.mirrors.radius,
+        VEXA_DECOYS.mirrors.slowDuration,
       );
     });
     addSkillEffect(state, 'hallOfMirrors', player.x, player.lane, player.facing, 1.0, 0, true);
@@ -3001,13 +3001,13 @@ function cloneScaledDamage(state: GameState, amount: number): number {
   return Math.max(1, Math.round(amount * dojoHeroDifficultyOf(state).dmgMult));
 }
 
-/** PvP v3: a Asta clone banks a Hex stack on the player per landed hit (max 3). */
+/** PvP v3: a Vexa clone banks a Hex stack on the player per landed hit (max 3). */
 function addCloneHexStacks(state: GameState, ownerId?: number): void {
   if (ownerId === undefined) return;
-  const owner = state.enemies.find((enemy) => enemy.id === ownerId && !enemy.dead && enemy.heroId === 'asta');
+  const owner = state.enemies.find((enemy) => enemy.id === ownerId && !enemy.dead && enemy.heroId === 'vexa');
   if (!owner) return;
-  owner.cloneHexStacks = Math.min(ASTA_HEX.maxStacks, (owner.cloneHexStacks ?? 0) + 1);
-  owner.cloneHexTimer = ASTA_HEX.duration;
+  owner.cloneHexStacks = Math.min(VEXA_HEX.maxStacks, (owner.cloneHexStacks ?? 0) + 1);
+  owner.cloneHexTimer = VEXA_HEX.duration;
   // Mirror onto the player so the brand they are fighting is visible on their hero.
   state.player.cloneHexStacks = owner.cloneHexStacks;
   state.player.cloneHexTimer = owner.cloneHexTimer;
@@ -3161,7 +3161,7 @@ function updateSkills(state: GameState, dt: number): void {
         hurtPlayer(state, effect.damage ?? 10);
         addCloneHexStacks(state, effect.hostileOwnerId);
         addSkillEffect(state, 'hexBoltHit', player.x, player.lane, effect.facing,
-          ASTA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
+          VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
         burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 6, 120);
         effect.time = effect.delay + effect.duration;
       }
@@ -3181,13 +3181,13 @@ function updateSkills(state: GameState, dt: number): void {
         if (!enemy.dead) applyHex(state, enemy);
         // Row 2 of the bolt sheet anchors the impact + Hex tag over the demon (also on lethal hits so audio always fires).
         addSkillEffect(state, 'hexBoltHit', enemy.x, enemy.lane, effect.facing,
-          ASTA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
+          VEXA_BOLT_FRAMES.hexBoltHit.duration, 0, true);
         burst(state, enemy.x, groundY(enemy.lane) - 55, '#c084fc', 6, 110);
       });
       // Nothing in its path: the bolt breaks apart at max range (row 3).
       if (effect.hits.length === 0 && effect.time + dt >= effect.delay + effect.duration) {
         addSkillEffect(state, 'hexBoltFade', effect.x, effect.lane, effect.facing,
-          ASTA_BOLT_FRAMES.hexBoltFade.duration, 0, true);
+          VEXA_BOLT_FRAMES.hexBoltFade.duration, 0, true);
       }
     } else if (effect.kind === 'crescentSweep' && effect.hostile) {
       effect.x += effect.facing * CRESCENT_SWEEP.speed * dt;
@@ -3195,7 +3195,7 @@ function updateSkills(state: GameState, dt: number): void {
       const pdx = (player.x - effect.x) * effect.facing;
       if (!effect.hits.includes(-1) && pdx > -56 && pdx < 76 && Math.abs(player.lane - effect.lane) < 0.62) {
         effect.hits.push(-1);
-        hurtPlayer(state, cloneScaledDamage(state, effect.damage ?? ASTA_SKILLS.crescentSweep.damage));
+        hurtPlayer(state, cloneScaledDamage(state, effect.damage ?? VEXA_SKILLS.crescentSweep.damage));
         addCloneHexStacks(state, effect.hostileOwnerId);
         burst(state, player.x, groundY(player.lane) - 55, '#c084fc', 8, 140);
       }
@@ -3208,7 +3208,7 @@ function updateSkills(state: GameState, dt: number): void {
         const body = enemyHurtboxHalfWidth(enemy);
         if (dx <= -56 - body || dx >= 76 + body || Math.abs(enemy.lane - effect.lane) >= 0.62) return;
         effect.hits.push(enemy.id);
-        damageEnemy(state, enemy, effect.damage ?? ASTA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
+        damageEnemy(state, enemy, effect.damage ?? VEXA_SKILLS.crescentSweep.damage, effect.facing, false, effect.knockback ?? 12);
         // Each blade that bites feeds Grimm's Auto-Sync gauge.
         addEnergy(state, CRESCENT_SWEEP.energyPerBlade);
         if (!enemy.dead) {
@@ -3976,13 +3976,13 @@ function updateSkills(state: GameState, dt: number): void {
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         floatText(state, effect.x, groundY(effect.lane) - 150, `Ward +${heal} HP`, '#a7f3d0');
         // The fairy-elf's sanctuary purifies: casting Faerie Ward shakes off a
-        // Asta clone's Hex brand (draining the stacks she banked for Eclipse)
+        // Vexa clone's Hex brand (draining the stacks she banked for Eclipse)
         // and shrugs off clone snares/roots/chills/webbing alike.
         if ((state.player.cloneHexStacks ?? 0) > 0) {
           state.player.cloneHexStacks = 0;
           state.player.cloneHexTimer = 0;
           state.enemies.forEach((enemy) => {
-            if (enemy.heroId === 'asta') {
+            if (enemy.heroId === 'vexa') {
               enemy.cloneHexStacks = 0;
               enemy.cloneHexTimer = 0;
             }
@@ -4154,7 +4154,7 @@ function detonateDecoy(state: GameState, decoy: DecoyState): void {
       enemy.slow = Math.max(enemy.slow, decoy.slowDuration);
       // Shadow Blink's mirage shatters into blinding hex mist (regular demons).
       if (decoy.blinds && enemy.kind !== 'boss') {
-        enemy.blindTimer = Math.max(enemy.blindTimer ?? 0, ASTA_HEX.blindDuration);
+        enemy.blindTimer = Math.max(enemy.blindTimer ?? 0, VEXA_HEX.blindDuration);
       }
     }
   });
@@ -4171,9 +4171,9 @@ function updateDecoys(state: GameState, dt: number): void {
 
 /**
  * Companion sync (10s ICD): Pebble's Earth-Spirit Resonance (micro-shield +
- * energy, Theo) or Grimm's Eclipse Howl (empowers live decoys + energy, Asta).
+ * energy, Theo) or Grimm's Eclipse Howl (empowers live decoys + energy, Vexa).
  * `trigger` decides which half of the Howl fires: the S3 cast detonates nearby
- * Hex and surges Asta's crits, the ultimate adds the post-eclipse speed surge.
+ * Hex and surges Vexa's crits, the ultimate adds the post-eclipse speed surge.
  */
 function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): boolean {
   const pet = state.pet;
@@ -4187,11 +4187,11 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
   player.aegisTimer = Math.max(player.aegisTimer, 3);
   addEnergy(state, cfg.bonusEnergy);
   if (pet.id === 'grimm') {
-    // Eclipse Howl: lunar ring around Asta; every live decoy empowers (+30% burst).
+    // Eclipse Howl: lunar ring around Vexa; every live decoy empowers (+30% burst).
     state.decoys.filter((decoy) => !decoy.hostile).forEach((decoy) => {
       if (!decoy.empowered) {
         decoy.empowered = true;
-        decoy.damage = Math.round(decoy.damage * ASTA_DECOYS.empoweredMultiplier);
+        decoy.damage = Math.round(decoy.damage * VEXA_DECOYS.empoweredMultiplier);
         // Row 3's rising spirit flame is the empowerment overlay on each buffed decoy.
         addSkillEffect(state, 'grimmEmpower', decoy.x, decoy.lane, decoy.facing, GRIMM_VFX_FRAMES.grimmEmpower.duration, 0, true);
       }
@@ -4200,13 +4200,13 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
     // Row 2: vortex -> star-ray eclipse -> runic halo -> expanding shockwave ring.
     addSkillEffect(state, 'eclipseHowl', player.x, player.lane, player.facing, GRIMM_VFX_FRAMES.eclipseHowl.duration, 0, true);
     if (state.decoys.length === 0) {
-      // No mirrors up: the buff lands on Asta herself.
+      // No mirrors up: the buff lands on Vexa herself.
       addSkillEffect(state, 'grimmEmpower', player.x, player.lane, player.facing, GRIMM_VFX_FRAMES.grimmEmpower.duration, 0, true);
     }
     burst(state, player.x, groundY(player.lane) - 60, '#c084fc', 18, 170);
     floatText(state, player.x, groundY(player.lane) - 165, 'Eclipse Howl!', '#e9d5ff');
     if (trigger === 's3') {
-      // Howl detonates the marks it catches (a slice per stack) and Asta's
+      // Howl detonates the marks it catches (a slice per stack) and Vexa's
       // crits hit +20% harder for the surge.
       player.critBonusTimer = Math.max(player.critBonusTimer, ECLIPSE_HOWL.critBuffDuration);
       state.enemies.forEach((enemy) => {
@@ -4221,7 +4221,7 @@ function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): 
         }
       });
     } else {
-      // The eclipse's aftermath leaves Asta surging with Grimm's energy.
+      // The eclipse's aftermath leaves Vexa surging with Grimm's energy.
       player.hexSpeedTimer = Math.max(player.hexSpeedTimer, PHANTOM_ECLIPSE.speedBuffDuration);
     }
     return true;
@@ -7488,7 +7488,7 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
       continue;
     }
 
-    // Decoy intercept: ranged minion shots detonate Asta's mirage clones
+    // Decoy intercept: ranged minion shots detonate Vexa's mirage clones
     const hitDecoy = state.decoys.find(
       (d) => Math.abs(d.lane - p.lane) < 0.5 && Math.abs(d.x - p.x) < p.radius + 20,
     );
@@ -7755,7 +7755,7 @@ function dojoHeroDifficultyOf(state: GameState) {
 }
 
 function dojoCloneSpeed(heroId: CharacterId, level: DojoHeroDifficulty): number {
-  const isRanged = heroId === 'lumi' || heroId === 'asta' || heroId === 'hana';
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
   return Math.round(CHARACTERS[heroId].speed * DOJO_HERO_DIFFICULTY[level].speedMult * (isRanged ? 0.92 : 1));
 }
 
@@ -7862,7 +7862,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   const hero = CHARACTERS[heroId];
   if (!hero) return;
   const diff = dojoHeroDifficultyOf(state);
-  const isRanged = heroId === 'lumi' || heroId === 'asta' || heroId === 'hana';
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
   // Clean stage for the one-on-one: every other character (dummies,
   // casters, bosses, stray minions, a previous clone) leaves the arena
   // before the intro pan starts, along with any leftover hazards.
@@ -8601,7 +8601,7 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
 
 const CLONE_BASIC_CD: Partial<Record<CharacterId, number>> = {
   yuki: 0.45, ren: 0.5, zeko: 0.34, theo: 0.55,
-  lumi: SPIRIT_ARROW.cooldown, asta: 0.55, hana: 0.5,
+  lumi: SPIRIT_ARROW.cooldown, vexa: 0.55, hana: 0.5,
 };
 /** A clone's basic attack, resolved at windup end with the real hero formulas. */
 function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: number): void {
@@ -8635,9 +8635,9 @@ function resolveHeroCloneBasic(state: GameState, enemy: EnemyStateData, facing: 
       LUMI_ARROW_VFX_FRAMES.lumiArrowCast.duration, 0, true);
     addSkillEffect(state, 'spiritArrow', originX, enemy.lane, facing,
       SPIRIT_ARROW.duration, 0, true, [], Math.max(1, Math.round(SPIRIT_ARROW.damage * dmgMult)), 9, undefined, true);
-  } else if (heroId === 'asta') {
+  } else if (heroId === 'vexa') {
     addSkillEffect(state, 'hexBoltCast', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane,
-      facing, ASTA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
+      facing, VEXA_BOLT_FRAMES.hexBoltCast.duration, 0, true);
     addSkillEffect(state, 'hexBolt', enemy.x + facing * HEX_BOLT.spawnOffset, enemy.lane, facing,
       HEX_BOLT.duration, 0, true, [], Math.max(1, Math.round((14 + combo * 3) * dmgMult)), 9, undefined, true, enemy.id);
   } else if (heroId === 'hana') {
@@ -8887,7 +8887,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       }
       return undefined;
     }
-    case 'asta': {
+    case 'vexa': {
       if (ultReady && ((enemy.cloneHexStacks ?? 0) > 0 || playerDist < 520)) {
         const stacks = enemy.cloneHexStacks ?? 0;
         enemy.cloneHexStacks = 0;
@@ -8895,7 +8895,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         player.cloneHexStacks = Math.max(0, (player.cloneHexStacks ?? 0) - stacks);
         if (player.cloneHexStacks <= 0) player.cloneHexTimer = 0;
         addSkillEffect(state, 'phantomEclipse', enemy.x, enemy.lane, facing, 1.2, 0, true, [], PHANTOM_ECLIPSE.damage, undefined, undefined, true, enemy.id);
-        hurt(Math.round(PHANTOM_ECLIPSE.damage * (1 + ASTA_HEX.stackDetonationBonusPct * stacks)));
+        hurt(Math.round(PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * stacks)));
         burst(state, enemy.x, groundY(enemy.lane) - 65, '#c084fc', 30, 240);
         shout('PHANTOM ECLIPSE!', '#e9d5ff');
         state.shake = Math.max(state.shake, 18);
@@ -8907,8 +8907,8 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         ];
         offsets.forEach((offset, index) => {
           spawnDecoy(state, enemy.x + offset.dx * facing, clamp(enemy.lane + offset.laneOffset, 0, 2), facing,
-            ASTA_DECOYS.mirrors.duration + index * ASTA_DECOYS.mirrors.step,
-            ASTA_DECOYS.mirrors.damage, ASTA_DECOYS.mirrors.radius, ASTA_DECOYS.mirrors.slowDuration,
+            VEXA_DECOYS.mirrors.duration + index * VEXA_DECOYS.mirrors.step,
+            VEXA_DECOYS.mirrors.damage, VEXA_DECOYS.mirrors.radius, VEXA_DECOYS.mirrors.slowDuration,
             false, true, enemy.id);
         });
         addSkillEffect(state, 'hallOfMirrors', enemy.x, enemy.lane, facing, 1.0, 0, true, [], undefined, undefined, undefined, true, enemy.id);
@@ -8918,7 +8918,7 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
       if (cloneSkillReady(enemy, 'crescentSweep') && distX < 540 && laneDiff < 1.2) {
         [-CRESCENT_SWEEP.laneOffset, CRESCENT_SWEEP.laneOffset].forEach((laneOffset) => {
           addSkillEffect(state, 'crescentSweep', enemy.x + facing * 40, clamp(enemy.lane + laneOffset, 0, 2), facing,
-            CRESCENT_SWEEP.duration, 0, false, [], ASTA_SKILLS.crescentSweep.damage, 12, undefined, true, enemy.id);
+            CRESCENT_SWEEP.duration, 0, false, [], VEXA_SKILLS.crescentSweep.damage, 12, undefined, true, enemy.id);
         });
         shout('Crescent Sweep!', '#e9d5ff');
         return 'crescentSweep';
@@ -8927,13 +8927,13 @@ function tryCastHeroClone(state: GameState, enemy: EnemyStateData, facing: numbe
         const startX = enemy.x;
         const startLane = enemy.lane;
         spawnDecoy(state, startX, startLane, facing,
-          ASTA_DECOYS.blink.duration, ASTA_DECOYS.blink.damage, ASTA_DECOYS.blink.radius,
-          ASTA_DECOYS.blink.slowDuration, true, true, enemy.id);
+          VEXA_DECOYS.blink.duration, VEXA_DECOYS.blink.damage, VEXA_DECOYS.blink.radius,
+          VEXA_DECOYS.blink.slowDuration, true, true, enemy.id);
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
         enemy.x = clamp(target.x + (enemy.x >= target.x ? 100 : -100), bounds.min + 40, bounds.max - 40);
         enemy.lane = target.lane;
         burst(state, enemy.x, groundY(enemy.lane) - 60, '#c084fc', 12, 150);
-        hurt(ASTA_SKILLS.shadowBlink.damage);
+        hurt(VEXA_SKILLS.shadowBlink.damage);
         addSkillEffect(state, 'shadowBlink', startX, startLane, facing, 0.8, 0, true, [], undefined, undefined, undefined, true, enemy.id);
         enemy.attackCd = Math.min(enemy.attackCd, 0.18);
         shout('Shadow Blink!', '#e9d5ff');
@@ -9113,7 +9113,7 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     return;
   }
 
-  const isRangedClone = heroId === 'lumi' || heroId === 'asta' || heroId === 'hana';
+  const isRangedClone = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
   if (!isRangedClone) {
     const strikeRange = hero.range + 10;
     if (distX > strikeRange) {
@@ -9128,8 +9128,8 @@ function updateHeroClone(state: GameState, enemy: EnemyStateData, dt: number): v
     return;
   }
 
-  const preferred = heroId === 'lumi' ? 430 : heroId === 'asta' ? 290 : 235;
-  const fireRange = heroId === 'lumi' ? 720 : heroId === 'asta' ? 420 : 285;
+  const preferred = heroId === 'lumi' ? 430 : heroId === 'vexa' ? 290 : 235;
+  const fireRange = heroId === 'lumi' ? 720 : heroId === 'vexa' ? 420 : 285;
   enemy.lane += clamp(laneDiff, -dt * 1.6, dt * 1.6);
   // Kite discipline: hold the preferred band — retreat inside 0.8x, advance
   // beyond 1.2x, and the drift-in stop line rises toward the full range as
@@ -9258,10 +9258,10 @@ function updateEnemies(state: GameState, dt: number): void {
       return;
     }
 
-    // Mirage taunt: regular demons chase the nearest decoy in range instead of Asta.
+    // Mirage taunt: regular demons chase the nearest decoy in range instead of Vexa.
     const decoyDist = (candidate: DecoyState) => Math.hypot(candidate.x - enemy.x, (candidate.lane - enemy.lane) * 85);
     const decoy = enemy.kind === 'boss' ? undefined
-      : nearestBy(state.decoys, decoyDist, (candidate) => decoyDist(candidate) < ASTA_DECOYS.tauntRange, 1)[0];
+      : nearestBy(state.decoys, decoyDist, (candidate) => decoyDist(candidate) < VEXA_DECOYS.tauntRange, 1)[0];
     // Lantern Defense: non-boss mobs press toward the center Spirit Lantern if it's closer than the hero
     const distLantern = state.mode === 'lanternDefense' && enemy.kind !== 'boss' && !decoy
       ? Math.hypot(GAME_WIDTH / 2 - enemy.x, (1 - enemy.lane) * 85)
@@ -9281,7 +9281,7 @@ function updateEnemies(state: GameState, dt: number): void {
           pushMinionVfx(state, enemy, MINION_CONFIGS[enemy.minionId].attackVfxRow, 0.36);
         }
         if (rangedSpec && enemy.minionId) {
-          if ((enemy.blindTimer ?? 0) > 0 && Math.random() < ASTA_HEX.blindMissChance) {
+          if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
           } else {
             const dir = dx >= 0 ? 1 : -1;
@@ -9310,7 +9310,7 @@ function updateEnemies(state: GameState, dt: number): void {
         if (distanceX < reach && Math.abs(laneDifference) < 0.58) {
           if (decoy) detonateDecoy(state, decoy); // struck: the mirage bursts in the attacker's face
           else if (targetingLantern) hurtLantern(state, enemy.damage);
-          else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < ASTA_HEX.blindMissChance) {
+          else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
           } else hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
         }
