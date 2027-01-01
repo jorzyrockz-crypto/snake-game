@@ -32,6 +32,8 @@ export interface ArenaExchangeOffer {
   coinGrant?: number;
   fragmentGrant?: number;
   titleId?: string;
+  /** Painted 256px WebP under public/resources/ui/shop/. */
+  icon: string;
 }
 
 /** One-time prestige titles bought with Coins from the Staples stall.
@@ -41,12 +43,13 @@ export interface CoinTitleOffer {
   titleId: string;
   label: string;
   coinPrice: number;
+  icon: string;
 }
 
 export const COIN_TITLE_OFFERS: readonly CoinTitleOffer[] = [
-  { titleId: 'title-dawn-pilgrim', label: 'Title: Dawn Pilgrim', coinPrice: 350 },
-  { titleId: 'title-lantern-bearer', label: 'Title: Lantern Bearer', coinPrice: 750 },
-  { titleId: 'title-shrine-tycoon', label: 'Title: Shrine Tycoon', coinPrice: 2000 },
+  { titleId: 'title-dawn-pilgrim', label: 'Title: Dawn Pilgrim', coinPrice: 350, icon: 'ui/shop/title-dawn-pilgrim.webp' },
+  { titleId: 'title-lantern-bearer', label: 'Title: Lantern Bearer', coinPrice: 750, icon: 'ui/shop/title-lantern-bearer.webp' },
+  { titleId: 'title-shrine-tycoon', label: 'Title: Shrine Tycoon', coinPrice: 2000, icon: 'ui/shop/title-shrine-tycoon.webp' },
 ];
 
 export const SHOP_GEAR_COIN_PRICE: Readonly<Record<EquipRarity, number>> = {
@@ -101,6 +104,7 @@ export const KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP = 2;
 export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   {
     id: 'arena-seal',
+    icon: 'ui/shop/keystone-seal.webp',
     kind: 'seal',
     label: 'Keystone Seal',
     description: 'Unlocks one Tier-3 Skill Tree Keystone (counts as a Shrine Medal).',
@@ -109,6 +113,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-essence-pouch',
+    icon: 'ui/shop/essence-pouch.webp',
     kind: 'essence',
     label: 'Essence Pouch (+500)',
     description: 'Adds 500 Demon Essence for permanent Armory, Pet, or Skill Tree upgrades.',
@@ -118,6 +123,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-title-duelist',
+    icon: 'ui/shop/title-shadow-duelist.webp',
     kind: 'title',
     label: 'Title: Shadow Duelist',
     description: 'Exclusive Arena prestige title displayed on your profile.',
@@ -126,6 +132,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-title-champion',
+    icon: 'ui/shop/title-blood-champion.webp',
     kind: 'title',
     label: 'Title: Blood Champion',
     description: 'Earned proof of sustained victories in Shadow Arena.',
@@ -134,6 +141,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-coin-purse',
+    icon: 'ui/shop/coin-purse.webp',
     kind: 'coins',
     label: 'Coin Purse (+800 Coins)',
     description: 'Bank a fat pouch of Sakura Mon Coins for the Gear Stall and Staples.',
@@ -143,6 +151,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-pet-frag',
+    icon: 'ui/shop/pet-fragment-bundle.webp',
     kind: 'fragments',
     label: 'Pet Fragment Bundle (+10)',
     description: 'Grants 10 fragments toward your active hero\'s locked companion (or lowest-progress pet).',
@@ -152,6 +161,7 @@ export const ARENA_EXCHANGE_OFFERS: readonly ArenaExchangeOffer[] = [
   },
   {
     id: 'arena-title-sovereign',
+    icon: 'ui/shop/title-sovereign-blade.webp',
     kind: 'title',
     label: 'Title: Sovereign Blade',
     description: 'The highest Arena Exchange honor.',

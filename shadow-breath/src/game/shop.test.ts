@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ARENA_EXCHANGE_OFFERS,
@@ -113,6 +116,24 @@ describe('shop economy domain', () => {
     }
     const ids = COIN_TITLE_OFFERS.map((o) => o.titleId);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('ships a WebP icon file for every arena, coin-title, and staple item', () => {
+    const publicDir = fileURLToPath(new URL('../../public/', import.meta.url));
+    const icons = [
+      ...ARENA_EXCHANGE_OFFERS.map((o) => o.icon),
+      ...COIN_TITLE_OFFERS.map((o) => o.icon),
+      // Shared staple artwork (seal/pouches also serve the Arena tab).
+      'ui/shop/keystone-seal.webp',
+      'ui/shop/essence-pouch.webp',
+      'ui/shop/coin-purse.webp',
+      'ui/shop/gear-crate.webp',
+      'ui/shop/hero-heart-tonic.webp',
+      'ui/shop/pet-fragment-bundle.webp',
+    ];
+    for (const icon of icons) {
+      expect(existsSync(join(publicDir, 'resources', icon)), icon).toBe(true);
+    }
   });
 
   it('resets daily/weekly counters on new date/week while keeping permanent seals and titles', () => {
