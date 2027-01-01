@@ -2985,3 +2985,71 @@
     flex-wrap: wrap;
   }
 }
+
+/* ── Hub-screen responsive hardening ──────────────────────────────────────
+   Two breakages at preview/laptop sizes: (1) the dossier had no height cap
+   outside the short-landscape tier, so a tall update callout overflowed its
+   grid cell, slid under the dock and pushed the roster off-screen — the
+   dossier now caps at its cell and scrolls internally (safe center keeps
+   the centered look when it fits). (2) The brand lockup wrapped its sub-line
+   ("DEMON HUNTER · STORY" broke onto a second row) when the currency rail +
+   nav pills squeezed the top bar under ~1100px — the lockup no longer wraps
+   and the chrome compacts. Short-landscape phone tuning above is untouched:
+   these blocks are scoped to taller viewports where they apply. */
+.spotlight-dossier {
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+.spotlight-dossier::-webkit-scrollbar { display: none; }
+.spotlight-figure { min-width: 0; }
+.spotlight-brand-text { min-width: 0; }
+.spotlight-brand .brand-name,
+.spotlight-brand .brand-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spotlight-brand .brand-sub { margin-top: 2px; }
+
+@media (max-width: 1100px) and (min-height: 521px) {
+  .spotlight-top { padding: 10px 18px 6px; gap: 10px; }
+  .spotlight-brand .brand-name { font-size: 13.5px; letter-spacing: 1px; }
+  .spotlight-brand .brand-sub { font-size: 8px; letter-spacing: 1.6px; }
+  .spotlight-brand .brand-mark { width: 30px; height: 30px; font-size: 16px; }
+  .spotlight-home-arrow { display: none; }
+  .spotlight-top-meta,
+  .spotlight-action-group,
+  .spotlight-system-group { gap: 6px; }
+  .spotlight-nav-pill { padding: 5px 10px; font-size: 10.5px; }
+  .spotlight-currency-item { padding: 4px 7px; }
+}
+
+@media (min-height: 521px) and (max-height: 780px) {
+  .spotlight-dossier { gap: 8px; }
+  .spotlight-update-callout { padding: 8px 12px; margin-top: 6px; }
+  .spotlight-update-list {
+    font-size: 11.5px;
+    line-height: 1.45;
+    max-height: 150px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .spotlight-update-list::-webkit-scrollbar { display: none; }
+}
+
+@media (min-height: 521px) and (max-height: 640px) {
+  .spotlight-desc { display: none; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .spotlight-update-list {
+    max-height: 118px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .spotlight-update-list::-webkit-scrollbar { display: none; }
+}
