@@ -4,11 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5027271",
+    "version": "#d367c23",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Shop cards: icon-left layout for Arena…",
+    "title": "Fix mobile landscape hub: topbar crush and…",
     "highlights": [
+      "Fix mobile landscape hub: topbar crush and small touch targets",
+      "Fix home/hub layout at preview and short-landscape sizes",
+      "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
+      "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
@@ -20,11 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Rename hero Vexa → Asta (id, assets, saves migrated)",
       "Level-up crest: park above hero head, 10% smaller",
       "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
-      "Document mandatory build & deploy rules for all agents",
-      "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
-      "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",
-      "Add 100-fragment Pet Unlock system, Sakura Mon coin icon & 4x4 drop atlas",
-      "Add Coins + 3-tab Shrine Market, 6 pet atlases, projectile sheet, and Abyss minimap fix"
+      "Document mandatory build & deploy rules for all agents"
     ]
   },
   {
