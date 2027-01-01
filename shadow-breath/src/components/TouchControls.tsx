@@ -78,9 +78,23 @@ function isDirection(action: ControlAction): action is DirectionAction {
   return action === 'left' || action === 'right' || action === 'up' || action === 'down';
 }
 
-function directionFromDelta(x: number, y: number): DirectionAction {
-  if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right';
-  return y < 0 ? 'up' : 'down';
+/**
+ * Joystick axes from a pad delta. Keyboard movement has independent X/Y
+ * axes (sim reads inputDirection as two booleans), so a held diagonal key
+ * pair moves AND lane-hops at once — the stick must match that instead of
+ * collapsing to a single dominant axis. An axis counts when its component
+ * clears the 12px deadzone AND is at least half the dominant component:
+ * near-axis drags stay purely axial, a true diagonal engages both.
+ */
+export function directionsFromDelta(dx: number, dy: number): DirectionAction[] {
+  if (Math.hypot(dx, dy) < 12) return [];
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  const max = Math.max(adx, ady);
+  const out: DirectionAction[] = [];
+  if (adx >= 12 && adx >= max * 0.5) out.push(dx < 0 ? 'left' : 'right');
+  if (ady >= 12 && ady >= max * 0.5) out.push(dy < 0 ? 'up' : 'down');
+  return out;
 }
 
 const CUSTOM_ACTION_ICONS: Partial<Record<GameAction, string>> = {
@@ -138,7 +152,7 @@ export function TouchControls({
   const rootRef = useRef<HTMLDivElement>(null);
   const movePadRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLSpanElement>(null);
-  const directionPointers = useRef(new Map<number, DirectionAction | null>());
+  const directionPointers = useRef(new Map<number, DirectionAction[]>());
   const actionRefs = useRef(new Map<GameAction, HTMLButtonElement>());
   const cooldownTextRefs = useRef(new Map<GameAction, HTMLSpanElement>());
   const dragRef = useRef<DragState | null>(null);
@@ -227,7 +241,7 @@ export function TouchControls({
   const releaseAllDirections = () => {
     if (directionPointers.current.size === 0) return;
     for (const [pointerId, current] of directionPointers.current.entries()) {
-      if (current) onTouchRef.current?.(current, pointerId, false);
+      for (const dir of current) onTouchRef.current?.(dir, pointerId, false);
       onReleaseRef.current?.(pointerId);
     }
     directionPointers.current.clear();
@@ -236,8 +250,8 @@ export function TouchControls({
 
   const releaseDirection = (pointerId: number) => {
     if (!directionPointers.current.has(pointerId)) return;
-    const current = directionPointers.current.get(pointerId);
-    if (current) onTouch?.(current, pointerId, false);
+    const current = directionPointers.current.get(pointerId) ?? [];
+    for (const dir of current) onTouch?.(dir, pointerId, false);
     directionPointers.current.delete(pointerId);
     onRelease?.(pointerId);
     if (directionPointers.current.size === 0) setKnob();
@@ -259,13 +273,17 @@ export function TouchControls({
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
     const distance = Math.hypot(dx, dy);
-    const next = distance < 12 ? null : directionFromDelta(dx, dy);
-    const previous = directionPointers.current.get(pointerId);
-    if (previous !== next) {
-      if (previous) onTouch?.(previous, pointerId, false);
-      if (next) onTouch?.(next, pointerId, true);
-      directionPointers.current.set(pointerId, next);
+    const next = directionsFromDelta(dx, dy);
+    const previous = directionPointers.current.get(pointerId) ?? [];
+    // Diff the axis sets so a diagonal roll adds/drops one axis at a time
+    // without re-firing (or double-tap-dash registering) the held axis.
+    for (const dir of previous) {
+      if (!next.includes(dir)) onTouch?.(dir, pointerId, false);
     }
+    for (const dir of next) {
+      if (!previous.includes(dir)) onTouch?.(dir, pointerId, true);
+    }
+    directionPointers.current.set(pointerId, next);
     const maxOffset = Math.max(24, rect.width * 0.28);
     const clamped = Math.min(distance, maxOffset);
     const angle = Math.atan2(dy, dx);
@@ -282,9 +300,9 @@ export function TouchControls({
     const rect = pad.getBoundingClientRect();
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
-    const next = Math.hypot(dx, dy) < 12 ? null : directionFromDelta(dx, dy);
+    const next = directionsFromDelta(dx, dy);
     directionPointers.current.set(event.pointerId, next);
-    if (next) onTouch?.(next, event.pointerId, true);
+    for (const dir of next) onTouch?.(dir, event.pointerId, true);
     updateJoystick(event);
   };
 
