@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#38ca09d",
+    "version": "#5596593",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Give Asta the established voice set (shared…",
+    "title": "Fix Asta & Gwyn skill previews in the hero…",
     "highlights": [
+      "Fix Asta & Gwyn skill previews in the hero menu",
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers"
+      "Undo hero rename: Asta is Vexa again"
     ]
   },
   {

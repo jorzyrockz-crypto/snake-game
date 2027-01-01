@@ -1,7 +1,7 @@
 {
-  "version": "6f6ca88cfc5f",
+  "version": "02ffc1c0f350",
   "totalFiles": 777,
-  "totalBytes": 276913428,
+  "totalBytes": 276922752,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -385,10 +385,10 @@
     "./resources/skills/asta-skill3.webp": "e431be460b49",
     "./resources/skills/asta-ult.webp": "ff65b16fe5f2",
     "./resources/skills/gwyn-basic.webp": "8dcb996a9e33",
-    "./resources/skills/gwyn-skill1.webp": "650a7a388ffc",
+    "./resources/skills/gwyn-skill1.webp": "6e3591264465",
     "./resources/skills/gwyn-skill2.webp": "fcde8ae6fcf9",
-    "./resources/skills/gwyn-skill3.webp": "f287b5d8cb21",
-    "./resources/skills/gwyn-ult.webp": "2f281b08cf6b",
+    "./resources/skills/gwyn-skill3.webp": "68bfd5702f8c",
+    "./resources/skills/gwyn-ult.webp": "6e85b3fbb64c",
     "./resources/skills/hana-basic.webp": "03fbce6b5fd3",
     "./resources/skills/hana-skill1.webp": "c649e3758250",
     "./resources/skills/hana-skill2.webp": "2f4e6decc986",
