@@ -1167,3 +1167,12 @@
   object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75));
 }
+
+/* Short-height scroll: at <=560px tall the results column (portrait, stats,
+   mission rows, CTAs) is taller than the viewport and the bottom rows were
+   clipped by the overlay's overflow:hidden. The overlay scrolls instead;
+   the shell keeps a full-viewport minimum so short content still fills. */
+@media (max-height: 560px) {
+  .vres-overlay { overflow-y: auto; }
+  .vres-gfd-shell { flex: 0 0 auto; min-height: 100%; }
+}
