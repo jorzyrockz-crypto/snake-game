@@ -44,7 +44,18 @@ import { ShopOverlay } from './components/ShopOverlay';
 import {
   ESSENCE_POUCH_AMOUNT,
   ESSENCE_POUCH_COIN_PRICE,
+  ESSENCE_SELL_AMOUNT,
+  ESSENCE_SELL_COIN_GAIN,
+  GEAR_CRATE_COIN_PRICE,
+  GEAR_CRATE_WEEKLY_CAP,
+  GRAND_ESSENCE_POUCH_AMOUNT,
+  GRAND_ESSENCE_POUCH_COIN_PRICE,
+  HERO_TONIC_COIN_PRICE,
+  HERO_TONIC_WEEKLY_CAP,
+  HERO_TONIC_XP,
   KEYSTONE_SEAL_COIN_PRICE,
+  KEYSTONE_SEAL_ESSENCE_PRICE,
+  KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP,
   KEYSTONE_SEAL_WEEKLY_CAP,
   PET_FRAGMENT_BUNDLE_AMOUNT,
   PET_FRAGMENT_BUNDLE_COIN_PRICE,
@@ -52,6 +63,7 @@ import {
   computeRunCoinsEarned,
   emptyShopSave,
   marketRerollCost,
+  rollGearCrateTemplate,
 } from './game/shop';
 import { ToastHost, type AppToast } from './components/ToastHost';
 import { computeMenuNotifications } from './game/notifications';
@@ -1782,6 +1794,144 @@ export default function App() {
             });
             pushToast(`+${PET_FRAGMENT_BUNDLE_AMOUNT} ${PET_CONFIGS[previewTarget].name} fragments`, 'gold');
           }}
+          onBuyGrandEssencePouch={() => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              if (curCoins < GRAND_ESSENCE_POUCH_COIN_PRICE || !current.missions) return current;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - GRAND_ESSENCE_POUCH_COIN_PRICE,
+                missions: {
+                  ...current.missions,
+                  essence: current.missions.essence + GRAND_ESSENCE_POUCH_AMOUNT,
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`+${GRAND_ESSENCE_POUCH_AMOUNT} Demon Essence`, 'gold');
+          }}
+          onSellEssence={() => {
+            setSave((current) => {
+              const curEssence = current.missions?.essence ?? 0;
+              if (curEssence < ESSENCE_SELL_AMOUNT || !current.missions) return current;
+              const next: SaveData = {
+                ...current,
+                coins: (current.coins ?? 0) + ESSENCE_SELL_COIN_GAIN,
+                missions: {
+                  ...current.missions,
+                  essence: curEssence - ESSENCE_SELL_AMOUNT,
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`+${ESSENCE_SELL_COIN_GAIN} Coins`, 'gold');
+          }}
+          onBuyGearCrate={() => {
+            const rolled = rollGearCrateTemplate();
+            const boughtBefore = (save.shop ?? emptyShopSave()).weeklyPurchases['market-crate'] ?? 0;
+            if (boughtBefore >= GEAR_CRATE_WEEKLY_CAP || (save.coins ?? 0) < GEAR_CRATE_COIN_PRICE) return;
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const bought = prevShop.weeklyPurchases['market-crate'] ?? 0;
+              if (bought >= GEAR_CRATE_WEEKLY_CAP || curCoins < GEAR_CRATE_COIN_PRICE) return current;
+              const prevEq = current.equipment ?? emptyEquipSave();
+              const uid = `eq-${prevEq.nextUid}`;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - GEAR_CRATE_COIN_PRICE,
+                shop: {
+                  ...prevShop,
+                  weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-crate': bought + 1 },
+                },
+                equipment: {
+                  ...prevEq,
+                  nextUid: prevEq.nextUid + 1,
+                  inventory: [...prevEq.inventory, { uid, templateId: rolled.id, level: 1 }],
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`Crate opened: ${rolled.name}!`, 'gold');
+          }}
+          onBuyHeroTonic={() => {
+            const hero = save.char;
+            const curLevel = save.heroLevels?.[hero] ?? 1;
+            const boughtBefore = (save.shop ?? emptyShopSave()).weeklyPurchases['market-tonic'] ?? 0;
+            if (curLevel >= HERO_LEVEL_CAP || boughtBefore >= HERO_TONIC_WEEKLY_CAP || (save.coins ?? 0) < HERO_TONIC_COIN_PRICE) {
+              return;
+            }
+            const preview = grantHeroXp(curLevel, save.heroXp?.[hero] ?? 0, HERO_TONIC_XP);
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const bought = prevShop.weeklyPurchases['market-tonic'] ?? 0;
+              const level = current.heroLevels?.[hero] ?? 1;
+              if (bought >= HERO_TONIC_WEEKLY_CAP || level >= HERO_LEVEL_CAP || curCoins < HERO_TONIC_COIN_PRICE) return current;
+              const granted = grantHeroXp(level, current.heroXp?.[hero] ?? 0, HERO_TONIC_XP);
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - HERO_TONIC_COIN_PRICE,
+                heroLevels: { ...(current.heroLevels ?? {}), [hero]: granted.level },
+                heroXp: { ...(current.heroXp ?? {}), [hero]: granted.xp },
+                shop: {
+                  ...prevShop,
+                  weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-tonic': bought + 1 },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(
+              preview.levelsGained > 0
+                ? `${CHARACTERS[hero].name} reached Lv ${preview.level}!`
+                : `+${HERO_TONIC_XP} XP for ${CHARACTERS[hero].name}`,
+              'gold',
+            );
+          }}
+          heroAtCap={(save.heroLevels?.[save.char] ?? 1) >= HERO_LEVEL_CAP}
+          heroName={CHARACTERS[save.char].name}
+          onBuyKeystoneSealEssence={() => {
+            setSave((current) => {
+              const curEssence = current.missions?.essence ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              const bought = prevShop.weeklyPurchases['market-seal-essence'] ?? 0;
+              if (bought >= KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP || curEssence < KEYSTONE_SEAL_ESSENCE_PRICE || !current.missions) return current;
+              const next: SaveData = {
+                ...current,
+                missions: { ...current.missions, essence: curEssence - KEYSTONE_SEAL_ESSENCE_PRICE },
+                shop: {
+                  ...prevShop,
+                  keystoneSeals: prevShop.keystoneSeals + 1,
+                  weeklyPurchases: { ...prevShop.weeklyPurchases, 'market-seal-essence': bought + 1 },
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast('Keystone Seal acquired!', 'gold');
+          }}
+          onBuyCoinTitle={(offer) => {
+            setSave((current) => {
+              const curCoins = current.coins ?? 0;
+              const prevShop = current.shop ?? emptyShopSave();
+              if (curCoins < offer.coinPrice || prevShop.unlockedShopTitles.includes(offer.titleId)) return current;
+              const next: SaveData = {
+                ...current,
+                coins: curCoins - offer.coinPrice,
+                shop: {
+                  ...prevShop,
+                  unlockedShopTitles: [...prevShop.unlockedShopTitles, offer.titleId],
+                },
+              };
+              persistSave(next);
+              return next;
+            });
+            pushToast(`Title unlocked: ${offer.label.replace('Title: ', '')}`, 'gold');
+          }}
           onBuyArenaOffer={(offer) => {
             setSave((current) => {
               const prevArena = current.arena ?? emptyArenaSave();
@@ -1790,12 +1940,22 @@ export default function App() {
               if (offer.titleId && prevShop.unlockedShopTitles.includes(offer.titleId)) return current;
               const bought = offer.weeklyCap ? (prevShop.weeklyPurchases[offer.id] ?? 0) : 0;
               if (offer.weeklyCap !== undefined && bought >= offer.weeklyCap) return current;
+              const fragTarget = offer.fragmentGrant
+                ? targetFragmentPetForHero(current.char, current.pets)
+                : null;
+              if (offer.fragmentGrant && !fragTarget) return current;
+              const fragGrant = offer.fragmentGrant && fragTarget
+                ? grantPetFragments(current.pets, fragTarget, offer.fragmentGrant)
+                : null;
+              const essenceDelta = (offer.essenceGrant ?? 0) + (fragGrant?.overflowEssence ?? 0);
               const next: SaveData = {
                 ...current,
+                coins: (current.coins ?? 0) + (offer.coinGrant ?? 0) + (fragGrant?.overflowCoins ?? 0),
+                pets: fragGrant ? fragGrant.nextPetSave : current.pets,
                 arena: { ...prevArena, marks: prevArena.marks - offer.marksCost },
                 missions:
-                  offer.essenceGrant && current.missions
-                    ? { ...current.missions, essence: current.missions.essence + offer.essenceGrant }
+                  essenceDelta > 0 && current.missions
+                    ? { ...current.missions, essence: current.missions.essence + essenceDelta }
                     : current.missions,
                 shop: {
                   ...prevShop,

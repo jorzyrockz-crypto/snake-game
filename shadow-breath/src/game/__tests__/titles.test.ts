@@ -8,10 +8,11 @@ import {
 } from '../titles';
 
 describe('Badge, Medal & Title Equip Catalog', () => {
-  it('contains all 25 titles (22 mission + 3 shop) and 8 Shrine Medals', () => {
-    expect(TITLE_CATALOG.length).toBe(25);
+  it('contains all 28 titles (22 mission + 6 shop) and 8 Shrine Medals', () => {
+    expect(TITLE_CATALOG.length).toBe(28);
     expect(TITLE_CATALOG.filter((t) => t.source === 'mission').length).toBe(22);
-    expect(TITLE_CATALOG.filter((t) => t.source === 'shop').length).toBe(3);
+    // 3 Arena Exchange titles (Marks) + 3 Coin titles (Staples stall).
+    expect(TITLE_CATALOG.filter((t) => t.source === 'shop').length).toBe(6);
     expect(SHRINE_MEDAL_CATALOG.length).toBe(8);
   });
 

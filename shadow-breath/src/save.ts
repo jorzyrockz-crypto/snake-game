@@ -53,7 +53,7 @@ export const RUN_LOG_LIMIT = 40;
  * up to `SAVE_VERSION` before sanitizing, so old saves are upgraded
  * transparently and never silently lose data.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 5;
 
 /**
  * One save migration. `from` is the version the save is coming *from*;
@@ -67,6 +67,44 @@ type SaveMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
  * Ordered migration pipeline. Index 0 = migration from v0 → v1, index 1 = v1 → v2,
  * and so on. To upgrade, append a new function; never reorder or edit old entries.
  */
+/**
+ * Deep-remap the legacy hero id `vexa` → `asta` throughout a raw save:
+ * object keys containing the id (per-hero records, mission progress,
+ * pet equip-by-hero) and bare id strings (selected char, seen updates).
+ * Runs as the v3 → v4 migration so existing players keep the renamed
+ * hero's progress instead of the sanitizers dropping it as unknown ids.
+ */
+function renameLegacyHeroSaveKeys(value: unknown): unknown {
+  if (value === 'vexa') return 'asta';
+  if (Array.isArray(value)) return value.map(renameLegacyHeroSaveKeys);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      out[key.split('vexa').join('asta')] = renameLegacyHeroSaveKeys(entry);
+    }
+    return out;
+  }
+  return value;
+}
+
+/**
+ * Inverse of the v3 → v4 remap: the hero id `asta` was renamed back to
+ * `vexa`. Same deep remap in the other direction so saves written while
+ * the hero was called Asta keep their progress under the restored id.
+ */
+function renameHeroKeyBackToVexa(value: unknown): unknown {
+  if (value === 'asta') return 'vexa';
+  if (Array.isArray(value)) return value.map(renameHeroKeyBackToVexa);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      out[key.split('asta').join('vexa')] = renameHeroKeyBackToVexa(entry);
+    }
+    return out;
+  }
+  return value;
+}
+
 const MIGRATIONS: readonly SaveMigration[] = [
   // v0 → v1: Initial schema. Pre-versioned saves (from before SAVE_VERSION
   // existed) had no `version` field. This migration is a no-op passthrough —
@@ -81,6 +119,12 @@ const MIGRATIONS: readonly SaveMigration[] = [
 
   // v2 → v3: Add additive Missions, Daily Hunts, Demon Essence & Shrine Medals state.
   (raw) => ({ ...raw, missions: sanitizeMissionsState(raw.missions) }),
+
+  // v3 → v4: hero 'vexa' renamed to 'asta' — remap legacy ids in saves.
+  (raw) => renameLegacyHeroSaveKeys(raw) as Record<string, unknown>,
+
+  // v4 → v5: hero 'asta' renamed back to 'vexa' — remap ids in saves.
+  (raw) => renameHeroKeyBackToVexa(raw) as Record<string, unknown>,
 ];
 
 /**

@@ -4,6 +4,30 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#5027271",
+    "date": "Jan 1, 2027",
+    "tag": "COMBAT",
+    "title": "Shop cards: icon-left layout for Arena…",
+    "highlights": [
+      "Shop cards: icon-left layout for Arena Exchange and Staples",
+      "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
+      "Add painted WebP icons for every Arena Exchange and Staples item",
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
+      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
+      "Undo hero rename: Asta is Vexa again",
+      "Finish Asta rename in docs, scripts, and manifest leftovers",
+      "Add missing lord death sprite -mobile twins",
+      "Rename hero Vexa → Asta (id, assets, saves migrated)",
+      "Level-up crest: park above hero head, 10% smaller",
+      "wire skill-poses atlas, update Glacial Nova VFX, lift hand anchor, slow S3 twirl & 5 staggered spires",
+      "Document mandatory build & deploy rules for all agents",
+      "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
+      "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",
+      "Add 100-fragment Pet Unlock system, Sakura Mon coin icon & 4x4 drop atlas",
+      "Add Coins + 3-tab Shrine Market, 6 pet atlases, projectile sheet, and Abyss minimap fix"
+    ]
+  },
+  {
     "version": "#dac7ed8",
     "date": "Dec 31, 2026",
     "tag": "COMBAT",
@@ -49,25 +73,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Jorux skill SFX: suction-launch cast, starburst detonation (now audible), dragon rush, tri-roar, comet hits + ult surge synths with sfx/jorux drop-in hooks",
       "Jorux voice set pt2: knockback/low-HP/death/victory lines recorded; kb cue wired to knockTimer rising edge; SOUNDS-README jorux row",
       "Jorux voice set pt1: Crimson Dragon Fist lines in new Zeko-style voice (select/intro/basic kiai/skills/ult/hurt) + basic-combo voice wiring, runtime cast-voice gate includes jorux"
-    ]
-  },
-  {
-    "version": "#f0ef5eb",
-    "date": "Dec 29, 2026",
-    "tag": "COMBAT",
-    "title": "Optimize Shadow Breath for mobile/tablet…",
-    "highlights": [
-      "Optimize Shadow Breath for mobile/tablet Android",
-      "self-heal missing boss skill/body atlas art at draw sites",
-      "Show the Abyss record on Chapter VII",
-      "One gate for the Abyss: Story VII, no mode tile",
-      "simplify Stage 2 Asura hazard rendering on mobile (richEffectsEnabled off)",
-      "simplify Stage 3 DragonOni hazard rendering on mobile (richEffectsEnabled off)",
-      "cache Stage 6 Arachnid hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "cache Stage 5 Kitsune hazard gradients and gate shadowBlur on richEffectsEnabled",
-      "Close Boss Rush on the sovereign: seven fights, VII on the throne",
-      "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "boss death sprite dissolve strips use image dimensions on mobile"
     ]
   }
 ];

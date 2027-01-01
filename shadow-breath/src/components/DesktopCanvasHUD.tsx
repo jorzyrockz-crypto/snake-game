@@ -210,6 +210,10 @@ export function DesktopCanvasHUD({
   const skillStatusRefs = useRef<Partial<Record<SkillId, HTMLElement | null>>>({});
   const ultSlotRef = useRef<HTMLButtonElement>(null);
   const ultStatusRef = useRef<HTMLElement>(null);
+  const comboRef = useRef<HTMLDivElement>(null);
+  const comboTextRef = useRef<HTMLElement>(null);
+  const dashBtnRef = useRef<HTMLButtonElement>(null);
+  const heavyBtnRef = useRef<HTMLButtonElement>(null);
   const [failedIcons, setFailedIcons] = useState<Record<string, true>>({});
 
   const markIconFailed = (key: string) => {
@@ -262,23 +266,49 @@ export function DesktopCanvasHUD({
     if (paused) return undefined;
     let frame = 0;
     let lastPortraitDraw = 0;
+    // MobileHUD-proven write discipline, applied to desktop: this loop runs
+    // at display rate over the live canvas, so every DOM write is guarded
+    // (text/attrs only on change, CSS vars quantized to half-percent steps
+    // and only on change) and the wave plan is cached per stage instead of
+    // re-allocated every frame. Unguarded writes here were a steady
+    // style/recalc tax competing with the canvas paint.
+    const setText = (el: HTMLElement | null, value: string) => {
+      if (el && el.textContent !== value) el.textContent = value;
+    };
+    const setAttr = (el: HTMLElement | null, name: string, value: string) => {
+      if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+    };
+    const setPctVar = (name: string, value: number) => {
+      const rootEl = rootRef.current;
+      if (!rootEl) return;
+      const next = `${Math.round(value * 2) / 2}%`;
+      if (rootEl.style.getPropertyValue(name) !== next) rootEl.style.setProperty(name, next);
+    };
+    let planKey = '';
+    let cachedPlan: ReturnType<typeof wavePlanFor> | null = null;
+    let cachedPreBossGoal = 0;
     const update = (timestamp: number) => {
       const state = runtimeRef.current?.state;
       const root = rootRef.current;
       if (state && root) {
         const hp = percent(state.player.hp, state.player.maxHp);
         const energy = percent(state.player.energy, 100);
-        const goal = state.hardWaveMode
-          ? totalPreBossKills(wavePlanFor(state.mode, stageForState(state), state.difficulty ?? 'normal'))
-          : goalForState(state);
+        const stageNum = stageForState(state);
+        const diff = state.difficulty ?? 'normal';
+        const key = `${state.mode}|${stageNum}|${diff}`;
+        if (key !== planKey || !cachedPlan) {
+          planKey = key;
+          cachedPlan = wavePlanFor(state.mode, stageNum, diff);
+          cachedPreBossGoal = totalPreBossKills(cachedPlan);
+        }
+        const plan = cachedPlan;
+        const goal = state.hardWaveMode ? cachedPreBossGoal : goalForState(state);
         const objective = percent(state.kills, goal);
         const xp = percent(state.player.xp, state.player.nextXp);
         const energyWhole = Math.floor(state.player.energy);
         const isUltReady = state.player.energy >= 100;
 
         // Live Wave -> Boss node map update (zero React re-renders)
-        const stageNum = stageForState(state);
-        const plan = wavePlanFor(state.mode, stageNum, state.difficulty ?? 'normal');
         const totalW = Math.max(1, plan.length);
         const wIdx = Math.min(totalW - 1, state.stageWaveIndex ?? 0);
         const wGoal = plan[wIdx] ?? 1;
@@ -288,16 +318,16 @@ export function DesktopCanvasHUD({
             ? Math.min(wGoal, state.stageWaveKilled ?? 0)
             : Math.min(wGoal, state.kills);
         const waveFrac = state.bossSpawned ? 1 : (wIdx + wKilled / Math.max(1, wGoal)) / totalW;
-        root.style.setProperty('--wave-pct', `${Math.max(0, Math.min(100, waveFrac * 100))}%`);
+        setPctVar('--wave-pct', Math.max(0, Math.min(100, waveFrac * 100)));
         if (waveMapRef.current) {
           waveMapRef.current.classList.toggle('is-boss', state.bossSpawned);
         }
         if (waveLabelRef.current) {
           if (state.bossSpawned) {
-            waveLabelRef.current.textContent = 'BOSS ENCOUNTER';
+            setText(waveLabelRef.current, 'BOSS ENCOUNTER');
           } else {
             const left = Math.max(0, wGoal - wKilled);
-            waveLabelRef.current.textContent = left > 0 ? `WAVE ${wIdx + 1}/${totalW} · ${left} LEFT` : `WAVE ${wIdx + 1}/${totalW} CLEAR`;
+            setText(waveLabelRef.current, left > 0 ? `WAVE ${wIdx + 1}/${totalW} · ${left} LEFT` : `WAVE ${wIdx + 1}/${totalW} CLEAR`);
           }
         }
         for (let i = 0; i < totalW; i += 1) {
@@ -308,33 +338,44 @@ export function DesktopCanvasHUD({
         }
         waveBossNodeRef.current?.classList.toggle('is-boss-active', state.bossSpawned);
 
-        root.style.setProperty('--hp-pct', `${hp}%`);
-        root.style.setProperty('--energy-pct', `${energy}%`);
-        root.style.setProperty('--objective-pct', `${objective}%`);
-        root.style.setProperty('--xp-pct', `${xp}%`);
+        setPctVar('--hp-pct', hp);
+        setPctVar('--energy-pct', energy);
+        setPctVar('--objective-pct', objective);
+        setPctVar('--xp-pct', xp);
 
-        hpBarRef.current?.setAttribute('aria-valuenow', String(Math.max(0, Math.ceil(state.player.hp))));
-        hpBarRef.current?.setAttribute('aria-valuemax', String(state.player.maxHp));
-        energyBarRef.current?.setAttribute('aria-valuenow', String(energyWhole));
-        objectiveBarRef.current?.setAttribute('aria-valuenow', String(Math.min(state.kills, goal)));
-        objectiveBarRef.current?.setAttribute('aria-valuemax', String(goal));
-        xpBarRef.current?.setAttribute('aria-valuenow', String(Math.floor(state.player.xp)));
-        xpBarRef.current?.setAttribute('aria-valuemax', String(state.player.nextXp));
-        if (xpBarRef.current) xpBarRef.current.title = `${state.player.xp} / ${state.player.nextXp} XP`;
+        setAttr(hpBarRef.current, 'aria-valuenow', String(Math.max(0, Math.ceil(state.player.hp))));
+        setAttr(hpBarRef.current, 'aria-valuemax', String(state.player.maxHp));
+        setAttr(energyBarRef.current, 'aria-valuenow', String(energyWhole));
+        setAttr(objectiveBarRef.current, 'aria-valuenow', String(Math.min(state.kills, goal)));
+        setAttr(objectiveBarRef.current, 'aria-valuemax', String(goal));
+        setAttr(xpBarRef.current, 'aria-valuenow', String(Math.floor(state.player.xp)));
+        setAttr(xpBarRef.current, 'aria-valuemax', String(state.player.nextXp));
+        if (xpBarRef.current) {
+          const xpTitle = `${state.player.xp} / ${state.player.nextXp} XP`;
+          if (xpBarRef.current.title !== xpTitle) xpBarRef.current.title = xpTitle;
+        }
 
-        if (levelRef.current) levelRef.current.textContent = `Lv. ${state.player.level}`;
-        if (hpTextRef.current) hpTextRef.current.textContent = `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`;
-        if (energyTextRef.current) energyTextRef.current.textContent = `${energyWhole}%`;
+        setText(levelRef.current, `Lv. ${state.player.level}`);
+        setText(hpTextRef.current, `${Math.max(0, Math.ceil(state.player.hp))} / ${state.player.maxHp}`);
+        setText(energyTextRef.current, `${energyWhole}%`);
         energyGroupRef.current?.classList.toggle('is-ready', isUltReady);
-        if (killsTextRef.current) killsTextRef.current.textContent = `${Math.min(state.kills, goal)} / ${goal}`;
-        if (scoreTextRef.current) scoreTextRef.current.textContent = state.score.toLocaleString();
-        if (coinsTextRef.current) coinsTextRef.current.textContent = (state.runCoins ?? 0).toLocaleString();
+        setText(killsTextRef.current, `${Math.min(state.kills, goal)} / ${goal}`);
+        setText(scoreTextRef.current, state.score.toLocaleString());
+        setText(coinsTextRef.current, (state.runCoins ?? 0).toLocaleString());
         if (timerTextRef.current && state.mode === 'survival') {
-          timerTextRef.current.textContent = formatRunClock(state.elapsed);
+          setText(timerTextRef.current, formatRunClock(state.elapsed));
         }
         if (basicHintRef.current && state.char === 'zeko') {
-          basicHintRef.current.textContent = basicHintFor(state.char, state.player.momentum);
+          setText(basicHintRef.current, basicHintFor(state.char, state.player.momentum));
         }
+
+        // Combo counter (mobile HUD always had one; desktop parity).
+        const combo = state.stats.comboChain ?? 0;
+        setText(comboTextRef.current, `${combo} COMBO!`);
+        comboRef.current?.classList.toggle('visible', combo > 1);
+        // Utility dock cooldown dimming (Jump has no cooldown).
+        dashBtnRef.current?.classList.toggle('is-cooling', state.player.dashCd > 0);
+        heavyBtnRef.current?.classList.toggle('is-cooling', state.player.heavyCd > 0);
 
         for (const id of HERO_SKILL_IDS[state.char]) {
           const def = SKILL_DEFINITIONS[id];
@@ -343,20 +384,24 @@ export function DesktopCanvasHUD({
           const btn = skillSlotRefs.current[id];
           const status = skillStatusRefs.current[id];
           if (btn) {
-            btn.style.setProperty('--cd-pct', `${cdPct}%`);
+            const pct = `${Math.round(cdPct)}%`;
+            if (btn.style.getPropertyValue('--cd-pct') !== pct) btn.style.setProperty('--cd-pct', pct);
             btn.classList.toggle('is-cooling', cd > 0);
             btn.classList.toggle('is-ready', cd <= 0);
           }
-          if (status) status.textContent = cd > 0 ? `${cd.toFixed(1)}s` : 'Ready';
+          if (status) setText(status, cd > 0 ? `${cd.toFixed(1)}s` : 'Ready');
         }
 
         if (ultSlotRef.current) {
-          ultSlotRef.current.style.setProperty('--cd-pct', `${isUltReady ? 0 : Math.max(0, 100 - energy)}%`);
+          const pct = `${Math.round(isUltReady ? 0 : Math.max(0, 100 - energy))}%`;
+          if (ultSlotRef.current.style.getPropertyValue('--cd-pct') !== pct) {
+            ultSlotRef.current.style.setProperty('--cd-pct', pct);
+          }
           ultSlotRef.current.classList.toggle('is-ready', isUltReady);
           ultSlotRef.current.classList.toggle('is-cooling', !isUltReady);
         }
         if (ultStatusRef.current) {
-          ultStatusRef.current.textContent = isUltReady ? 'Ready' : `${energyWhole}%`;
+          setText(ultStatusRef.current, isUltReady ? 'Ready' : `${energyWhole}%`);
         }
 
         if (timestamp - lastPortraitDraw >= 100) {
@@ -600,6 +645,59 @@ export function DesktopCanvasHUD({
             {paused ? '▶' : '❚❚'}
           </button>
         </div>
+      </div>
+
+      <div className="desktop-combo" ref={comboRef} aria-live="off">
+        <strong ref={comboTextRef}>0 COMBO!</strong>
+        <small>COMBO MULTIPLIER</small>
+      </div>
+
+      {/* Mouse/touchpad parity with the touch utility cluster: desktop
+          keyboards have Jump/Heavy/Dash keys, but the clickable dock only
+          carried basic/skills/ult. These mirror TouchControls' utility
+          cluster (same pointerdown dispatch, same cooldown dimming). */}
+      <div className="desktop-utility-dock" aria-label="Utility actions">
+        <button
+          ref={heavyBtnRef}
+          className="desktop-utility-btn hud-interactive"
+          type="button"
+          data-action="heavy"
+          title={`Heavy Slash (${formatKeyLabel(keybindings.heavy)})`}
+          aria-label={`Heavy Slash (${formatKeyLabel(keybindings.heavy)})`}
+          onPointerDown={(e) => triggerSkillPointerDown(e, 'heavy')}
+          onClick={(e) => triggerSkillClick(e, 'heavy')}
+        >
+          <span aria-hidden="true">⚔</span>
+          <small>HEAVY</small>
+          <kbd>{formatKeyLabel(keybindings.heavy)}</kbd>
+        </button>
+        <button
+          className="desktop-utility-btn hud-interactive"
+          type="button"
+          data-action="jump"
+          title={`Jump (${formatKeyLabel(keybindings.jump)})`}
+          aria-label={`Jump (${formatKeyLabel(keybindings.jump)})`}
+          onPointerDown={(e) => triggerSkillPointerDown(e, 'jump')}
+          onClick={(e) => triggerSkillClick(e, 'jump')}
+        >
+          <span aria-hidden="true">⤴</span>
+          <small>JUMP</small>
+          <kbd>{formatKeyLabel(keybindings.jump)}</kbd>
+        </button>
+        <button
+          ref={dashBtnRef}
+          className="desktop-utility-btn hud-interactive"
+          type="button"
+          data-action="dash"
+          title={`Dash (${formatKeyLabel(keybindings.dash)})`}
+          aria-label={`Dash (${formatKeyLabel(keybindings.dash)})`}
+          onPointerDown={(e) => triggerSkillPointerDown(e, 'dash')}
+          onClick={(e) => triggerSkillClick(e, 'dash')}
+        >
+          <span aria-hidden="true">»</span>
+          <small>DASH</small>
+          <kbd>{formatKeyLabel(keybindings.dash)}</kbd>
+        </button>
       </div>
 
       <div className="desktop-skill-dock" aria-label={`${character.name} skill controls`}>

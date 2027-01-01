@@ -1,7 +1,7 @@
 import type { SaveData } from './types';
 
 export type TitleSource = 'mission' | 'shop';
-export type TitleCategory = 'story' | 'modes' | 'heroes' | 'feats' | 'arena';
+export type TitleCategory = 'story' | 'modes' | 'heroes' | 'feats' | 'arena' | 'market';
 
 export interface TitleDef {
   /** Storage key: plain display string for mission titles, slug ID for shop titles. */
@@ -61,6 +61,10 @@ export const TITLE_CATALOG: readonly TitleDef[] = [
   { id: 'title-shadow-duelist', label: 'Shadow Duelist', source: 'shop', category: 'arena', hint: 'Shop Arena Exchange (100 Marks)', accent: '#cbd5e1' },
   { id: 'title-blood-champion', label: 'Blood Champion', source: 'shop', category: 'arena', hint: 'Shop Arena Exchange (180 Marks)', accent: '#fb7185' },
   { id: 'title-sovereign-blade', label: 'Sovereign Blade', source: 'shop', category: 'arena', hint: 'Shop Arena Exchange (250 Marks)', accent: '#f6d58a' },
+  // Shop Coin Titles (Staples stall)
+  { id: 'title-dawn-pilgrim', label: 'Dawn Pilgrim', source: 'shop', category: 'market', hint: 'Shrine Market Staples (350 Coins)', accent: '#fde68a' },
+  { id: 'title-lantern-bearer', label: 'Lantern Bearer', source: 'shop', category: 'market', hint: 'Shrine Market Staples (750 Coins)', accent: '#34d399' },
+  { id: 'title-shrine-tycoon', label: 'Shrine Tycoon', source: 'shop', category: 'market', hint: 'Shrine Market Staples (2,000 Coins)', accent: '#f59e0b' },
 ];
 
 export function isTitleUnlocked(

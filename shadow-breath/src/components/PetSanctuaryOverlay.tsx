@@ -292,7 +292,7 @@ export function PetSanctuaryOverlay({
           </div>
         </div>
 
-        <footer className="pets-roster">
+        <footer className="pets-roster" aria-label="Companion selection">
           {PET_IDS.map((id) => {
             const p = PET_CONFIGS[id];
             const active = selectedId === id;
@@ -300,25 +300,30 @@ export function PetSanctuaryOverlay({
             const pFrags = petFragmentsFor(petSave, id);
             const pReady = canSummonPet(petSave, id);
             const pRank = petRankFor(petSave, id);
+            const pEquipped = equippedPetId === id;
+            const pBadge = !pUnlocked ? (pReady ? '!' : `${pFrags}`) : `R${pRank}`;
+            const pStatus = !pUnlocked
+              ? (pReady ? 'ready to summon' : `${pFrags}/${PET_UNLOCK_FRAGMENTS} fragments`)
+              : `rank ${pRank}${pEquipped ? ', equipped' : ''}`;
             return (
               <button
                 key={id}
                 type="button"
                 data-sfx="toggle"
-                className={`pets-roster-btn${active ? ' is-active' : ''}${!pUnlocked ? ' is-locked' : ''}${pReady ? ' is-ready' : ''}`}
+                className={`pets-roster-btn${active ? ' is-active' : ''}${pEquipped ? ' is-equipped' : ''}${!pUnlocked ? ' is-locked' : ''}${pReady ? ' is-ready' : ''}`}
+                aria-label={`${p.name} — ${pStatus}`}
+                title={`${p.name} · ${pStatus}`}
+                aria-pressed={active}
                 onClick={() => setSelectedId(id)}
               >
                 <span
                   className="pets-roster-portrait"
                   aria-hidden="true"
                   style={{ backgroundImage: `url(${assetUrl(p.atlas.path)})` }}
-                />
-                <span>{p.name}</span>
-                <em>
-                  {!pUnlocked
-                    ? (pReady ? 'Ready!' : `${pFrags}/${PET_UNLOCK_FRAGMENTS}`)
-                    : `R${pRank}${equippedPetId === id ? ' · Equipped' : ''}`}
-                </em>
+                >
+                  <span className={`pets-roster-badge${pReady && !pUnlocked ? ' is-ready' : ''}`}>{pBadge}</span>
+                </span>
+                <span className="pets-roster-name">{p.name}</span>
               </button>
             );
           })}
