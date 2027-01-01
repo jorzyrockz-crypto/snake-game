@@ -1538,3 +1538,75 @@
 .settings-overlay-backdrop.settings-overlay-backdrop {
   z-index: 95;
 }
+
+/* Spirit Points sheet (StatsAllocationOverlay): rows scroll between a
+   pinned header (Close) and pinned footer (Reset/Cancel/Confirm) so every
+   action stays reachable on short landscape screens instead of the whole
+   sheet scrolling. Close gets a 44px coarse target; chrome trims at
+   hyper-short heights. Row/unspent/footer layout lives here (moved from
+   inline styles) so the short-height query can compress it. */
+.stats-alloc-unspent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.stats-alloc-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.3fr) minmax(140px, 1.4fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+.stats-alloc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.title-modal.title-modal-editorial.stats-alloc-modal {
+  max-height: calc(100dvh - 52px);
+}
+.stats-alloc-modal > *:not(.settings-body) {
+  flex-shrink: 0;
+}
+.stats-alloc-modal .settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+@media (pointer: coarse) {
+  .stats-alloc-modal .settings-done-link {
+    min-height: 44px;
+    padding: 10px 6px;
+  }
+}
+@media (max-height: 430px) {
+  .title-modal.title-modal-editorial.stats-alloc-modal {
+    gap: 8px;
+  }
+  .stats-alloc-modal .settings-header h2 {
+    font-size: 30px;
+  }
+  .stats-alloc-modal .stats-alloc-unspent {
+    padding: 6px 0 8px;
+  }
+  .stats-alloc-modal .stats-alloc-footer {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  .stats-alloc-modal .stats-alloc-row {
+    padding: 8px 0;
+  }
+  .stats-alloc-modal .settings-foot-note {
+    display: none;
+  }
+}
