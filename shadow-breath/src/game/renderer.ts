@@ -1206,8 +1206,18 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
     const lumiArrowLift = effect.kind === 'spiritArrow' || effect.kind === 'lumiArrowCast'
       || effect.kind === 'lumiArrowHit' || effect.kind === 'lumiArrowFade' ? 30 : 0;
     const lumiHover = state.char === 'lumi' ? 12 + Math.sin(state.elapsed * 3.2) * 3 : 0;
+    // Yuki's Glacial Nova crystal hovers above her raised hand during summon/charge
+    // (0..0.5), then plunges down from above toward the lane impact point (0.5..0.68).
+    const novaP = Math.max(0, Math.min(1, local / Math.max(0.05, effect.duration)));
+    const novaLift = effect.kind === 'glacialNova'
+      ? (novaP < 0.5
+        ? 172
+        : novaP < 0.68
+          ? 172 - ((novaP - 0.5) / 0.18) * 76
+          : 96)
+      : 0;
     const y = groundY(effect.lane)
-      - (effect.kind === 'glacialNova' || effect.kind === 'solarInferno' ? 100 : 75)
+      - (effect.kind === 'glacialNova' ? novaLift : effect.kind === 'solarInferno' ? 100 : 75)
       - lumiArrowLift
       - (lumiArrowLift ? state.player.jump + lumiHover : 0);
     // Lumi's four sheets carry 6-10% empty padding under their ground rune, dome
@@ -1775,6 +1785,17 @@ export function joruxUltPose(seq: NonNullable<GameState['joruxUltSeq']>, t: numb
  *  attack/special rows: Glacial Spire stabs play row 4, Blizzard Tempest
  *  spins row 5. Basics and Frost Crescent use the attack row (2);
  *  Glacial Nova uses the special row (3). */
+/** Yuki's new 4x4 character skill-pose sheet (`yuki-skill-poses-atlas.webp`).
+ *  Row 0 = Frost Crescent (Skill 1), Row 1 = Glacial Spire (Skill 2),
+ *  Row 2 = Blizzard Tempest (Skill 3), Row 3 = Glacial Nova orb summon (Ult). */
+const YUKI_NEW_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
+  frostCrescent: 0,
+  glacialSpire: 1,
+  blizzardTempest: 2,
+  ultimate: 3,
+};
+
+/** Legacy fallback rows on `yuki-frostblade-spritesheet-v3.webp`. */
 const YUKI_SKILL_POSE_ROWS: Partial<Record<string, number>> = {
   glacialSpire: 4,
   blizzardTempest: 5,
@@ -2251,16 +2272,23 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     );
     ctx.restore();
   } else if (image) {
+    // Use Yuki's new dedicated 4x4 skill-pose sheet for Skills 1, 2, 3, and Ult (not her projectile VFX).
+    const yukiNewRow = state.char === 'yuki' && player.attack
+      ? YUKI_NEW_SKILL_POSE_ROWS[player.attack.kind]
+      : undefined;
+    const yukiPoseImg = yukiNewRow !== undefined
+      ? usableImage(assets.get('yukiSkillPoses'), 2048, 2048)
+      : null;
+    if (yukiNewRow !== undefined && !yukiPoseImg) requestAtlasArt(assets, 'yukiSkillPoses');
+
     ctx.save();
     ctx.translate(player.x, y);
-    // Yuki's Nova poses are authored small in the cell (see
-    // YUKI_ULT_SPRITE_SCALE): scale about the ground anchor so she stays
-    // idle-sized through the cast instead of shrinking into the effect.
-    const ultSpriteScale = state.char === 'yuki' && player.attack?.kind === 'ultimate'
+    // Keep Yuki's new skill-pose sheet at crisp 1:1 base game scale (no shrinking).
+    const ultSpriteScale = !yukiPoseImg && state.char === 'yuki' && player.attack?.kind === 'ultimate'
       ? YUKI_ULT_SPRITE_SCALE
       : 1;
     ctx.scale(player.facing * ultSpriteScale, ultSpriteScale);
-    if (spinCast) {
+    if (spinCast && !yukiPoseImg) {
       ctx.translate(0, -size * 0.5);
       ctx.rotate(-spinProgress * Math.PI * 2);
       ctx.translate(0, size * 0.5);
@@ -2268,12 +2296,20 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = heroSmoothing; // Hero Sprite Quality dial (see drawPlayer note)
+    const activeSheet = yukiPoseImg ?? image;
+    const activeRow = yukiPoseImg && yukiNewRow !== undefined ? yukiNewRow : row;
+    const activeCols = yukiPoseImg ? 4 : atlas.columns;
+    // Slow Yuki's Skill 3 (blizzardTempest) twirl so all 4 spin frames read gracefully.
+    const activeFrame = yukiPoseImg && player.attack?.kind === 'blizzardTempest'
+      ? Math.floor(player.attack.time * 5.2) % 4
+      : frame;
+    const activeCell = cellOf(activeSheet, activeCols);
     ctx.drawImage(
-      image,
-      frame * cellOf(image, atlas.columns),
-      row * cellOf(image, atlas.columns),
-      cellOf(image, atlas.columns),
-      cellOf(image, atlas.columns),
+      activeSheet,
+      activeFrame * activeCell,
+      activeRow * activeCell,
+      activeCell,
+      activeCell,
       -size / 2,
       -size,
       size,

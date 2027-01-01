@@ -2685,18 +2685,20 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'glacialSpire') {
-    // One eruption ahead of Yuki (hero.x + dir * 60): rune circle, then the
-    // spire bursts up — knock-up AoE, 2 Chilled, brief stun (see effect tick).
-    addSkillEffect(
-      state,
-      skill,
-      player.x + player.facing * 60,
-      player.lane,
-      player.facing,
-      0.68,
-      0,
-      false,
-    );
+    // Five staggered ice spires erupting in a rolling line ahead of Yuki:
+    // rune circle -> bursting ice column, knock-up AoE, 2 Chilled, brief stun.
+    for (let i = 0; i < 5; i += 1) {
+      addSkillEffect(
+        state,
+        skill,
+        player.x + player.facing * (60 + i * 68),
+        player.lane,
+        player.facing,
+        0.68,
+        i * 0.08,
+        false,
+      );
+    }
     return;
   }
   if (skill === 'blizzardTempest') {
