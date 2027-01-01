@@ -1,0 +1,117 @@
+# Asset audit & prune — `public/`
+
+_2027-01-01. Audit complete, prune applied and verified._
+
+## What was audited
+
+All 827 files under `shadow-breath/public/` (277.8 MB) were checked against a
+reference corpus built from `src/`, `scripts/`, `index.html`, `vite.config.ts`,
+`package.json`, `public/sw.js` and `public/manifest.webmanifest`. A file counted
+as referenced if any of these matched:
+
+1. its literal `resources/...` path appears in the corpus;
+2. a template expands to it — `skills/{hero}-{basic,skill1,skill2,skill3,ult}.webp`
+   (10 heroes × 5 slots), `ui/medal-shrine-{1..8}.webp`,
+   `music/{menu,story,survival,boss,bossPhase2}.{mp3,m4a}`;
+3. its basename appears in the corpus (catches `HUNTER_VFX_KEYS`-style lists);
+4. it is the `-mobile.webp` twin of a referenced `.webp` (or vice versa);
+5. for voice, the per-hero take lists parsed out of `HERO_VOICE_FILES` in
+   `src/audio.ts`.
+
+Every candidate was then checked by hand against the code that would have to
+reference it, so the list below is not regex noise.
+
+**797 of 827 files (270.6 MB) were referenced. 30 were not** — 28 assets plus
+2 READMEs.
+
+## What was deleted — 23 files, 6.85 MB
+
+| group | files | bytes | why it was dead |
+| --- | ---: | ---: | --- |
+| Theo v1 atlases | 8 | 6,431,394 | `config.ts` registers the `-v2` sheets (lines 1994, 1999, 2004, 2014) and the v2 desktop + `-mobile` pairs are on disk; nothing names the v1 files |
+| `ui/map-shrine-{1..8}.webp` | 8 | 245,868 | the world map uses the separate `ui/medal-shrine-N.webp` set (`MissionsOverlay.tsx`, `WorldMapPanel.tsx`, `missions.ts`) |
+| `ui/victory-emblem.webp` | 1 | 42,158 | the results screen uses `ui/star-lit.webp` / `ui/star-dim.webp` |
+| `ui/pets/*.webp` | 6 | 133,176 | Pet Sanctuary draws pets from `<hero>-<pet>-pet-atlas.webp` sprite sheets (`PET_CONFIGS[...].atlas.asset`, `PetSanctuaryOverlay.tsx:75-95`), not icons |
+
+Theo v1 alone is 94% of the prune by bytes and was the least ambiguous part.
+
+## What was kept, and why
+
+- **`ui/asta-bust.webp`, `ui/asta-portrait.webp`, `ui/gwyn-bust.webp`,
+  `ui/gwyn-portrait.webp`, `jorux-bust.webp` — 5 files, 405,566 B.** Kept on
+  purpose: wanted for future dossier/portrait work. They are unwired today
+  (dossiers paint the bust on a canvas via `drawCharacterPreview`), so they
+  still ship in `dist/` and stay in `sw-manifest.json` until something uses
+  them. If they should sit in the repo but out of the shipped bundle, they need
+  to move out of `public/` — say so and I'll relocate them.
+- **`resources/music/README.md`** — provenance for the `DungeonMusicEngine`
+  tracks (Google Flow Music / Lyria); keep for licence reasons.
+- **`resources/SOUNDS-README.md`** — the "drop your own file here, exact
+  filename, synth fallback if missing" override guide.
+
+Neither README is shipped: `scripts/generate-sw-manifest.mjs` only hashes
+`.webp/.png/.jpg/.gif/.svg/.mp3/.ogg/.wav/.m4a`.
+
+## Verification after the prune
+
+- `sw-manifest.json`: **821 → 798 entries** (exactly −23).
+- No deleted filename remains anywhere in `src/`, `public/` or `dist/`.
+- The 23 are gone from `dist/resources/`; the 5 kept busts are still shipped.
+- `npm run lint` — 0 errors, 112 warnings (unchanged).
+- `tsc --noEmit` — clean (ran as part of `npm run build`).
+- `npx vitest run` — **21 failed / 912 passed**, and the failing test *titles*
+  are identical to the pre-prune baseline (compared with `comm`): no
+  regressions, nothing newly fixed. These 21 are the long-standing pre-existing
+  failures on `main`.
+- Bundle: `dist/assets/index-BaDVykGe.js` (rebuilt again after merging `main`;
+  `index-DWRNSNqP.js` was the pre-merge build).
+
+### Re-checked after merging `main`
+
+Eight commits landed on `main` between the audit and this prune (mobile title
+and world-map work from another branch). Re-verified on the merged tree:
+
+- none of the 23 deleted filenames is referenced by the new code, and `main`
+  added no files under `public/` (827 → 804 files, exactly the 23 removed);
+- `sw-manifest.json` matches disk exactly — 798 entries, 798 asset files, no
+  stale and no unlisted entries;
+- the only merge conflicts were the generated paths (`dist/assets/*` hashed
+  chunks, `dist/index.html`, `generatedUpdates.ts`), resolved by rebuilding
+  from a clean `dist/`.
+
+The full suite is timing-sensitive: three consecutive runs on the merged tree
+gave 21 / 22 / 22 failures, and the one extra failure differed each time
+(`bossFightLog`, then a `simulation` Cataclysm test) — both pass when their file
+is run alone, and a clean `origin/main` worktree gives the baseline 21. Treat a
+22nd failure as flake, not as a regression from this prune.
+
+Because every dead file was also in the committed `dist/` and hashed into
+`sw-manifest.json`, the service worker had been pre-caching all 23 for every
+visitor — the prune removes shipped bytes, not just repo weight.
+
+### Note on `src/game/generatedUpdates.ts`
+
+The build regenerated it. That is a one-time catch-up, not churn from this
+prune: `scripts/generate-updates.mjs` walks `git log --no-merges -n 200` and
+groups by date, and the committed copy had been generated *before* the `main`
+merge landed, so the 200-commit window shifted once the merge was in history.
+The next build on any branch will produce the same file.
+
+## Still open (not part of this prune)
+
+- **Jorux idle voice is declared but missing.** `HERO_VOICE_FILES.jorux.idle` in
+  `audio.ts` lists `idle-1.mp3` / `idle-2.mp3`; `public/resources/voice/jorux/`
+  has 14 files and neither take. `audioBootCheck.ts:70` deliberately skips
+  `jorux` + `idle` so the boot check stays green, and a missing take only 404s
+  an `<audio>` element (silent, no crash). Record the two lines or drop the two
+  entries.
+- **Duplicate SFX bytes: 1.13 MB.** For 7 heroes (hana, lumi, ren, theo, vexa,
+  yuki, zeko) `heavy.mp3` is byte-identical to `hit-1/2/3.mp3` — four copies of
+  one sound each. All four names are referenced from different playback paths,
+  so this is dedupe-by-pointer, not deletion.
+- **`docs/` is 15 MB across 59 files**, almost all QC PNGs (largest
+  `boss-5-kitsune-atlas-qc.png`, 2.4 MB). Not shipped, but it is repo weight.
+- Everything else is wired: all 20 registered atlases are drawn (16 from
+  `renderer.ts`, 4 from elsewhere: `astaAction`, `astaStates`, `gwynAction`,
+  `gwynStates`), and all 222 voice, 35 SFX and 11 music files resolve to a
+  reference.

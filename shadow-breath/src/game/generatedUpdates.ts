@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#87e4204",
+    "version": "#7fc3805",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Mobile title: two-column mode deck so cards…",
+    "title": "Touch audit fixes: bigger battle targets,…",
     "highlights": [
+      "Touch audit fixes: bigger battle targets, slider thumbs, pinch guards",
       "Mobile title: two-column mode deck so cards never clip",
       "Mobile map minimized: one-row topbar, smaller pins, narrower drawer",
       "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
-      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
-      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip"
+      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape"
     ]
   },
   {
