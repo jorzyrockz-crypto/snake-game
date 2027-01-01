@@ -95,7 +95,7 @@ export function splitPayoutIntoCoins(
   const total = Math.max(0, Math.round(payout));
   if (total === 0) return [];
 
-  let count = 1;
+  let count: number;
   if (primaryTier === 'boss') {
     count = isKurokage ? Math.min(20, Math.max(14, total)) : Math.min(14, Math.max(9, total));
   } else if (primaryTier === 'lg') {
@@ -113,7 +113,7 @@ export function splitPayoutIntoCoins(
   for (let i = 0; i < count; i += 1) {
     const val = base + (remainder > 0 ? 1 : 0);
     if (remainder > 0) remainder -= 1;
-    let tier: CoinDropTier = primaryTier;
+    let tier: CoinDropTier;
     if (primaryTier === 'boss') {
       tier = i < 2 ? 'boss' : i < 6 ? 'lg' : i < 10 ? 'md' : 'sm';
     } else if (primaryTier === 'lg') {

@@ -1099,10 +1099,10 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       const atlas = usableImage(assets.get(atlasKey), 2048, 2048);
       if (!atlas) requestAtlasArt(assets, atlasKey);
 
-      let frameIdx = 0;
-      let drawSize = 190;
-      let drawX = effect.x;
-      let drawY = gy - 72;
+      let frameIdx: number;
+      let drawSize: number;
+      let drawX: number;
+      let drawY: number;
       if (isUlt) {
         // 16 sequential frames synced 1:1 with Asta's Ult cast sheet using exact choreography timing.
         const clock = state.char === 'asta' && state.player.attack?.kind === 'ultimate'
@@ -2764,8 +2764,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
       const sy = groundY(unit.lane);
       const scale = domainOn ? 1.16 : 1;
       const ms = Math.max(0, unit.phaseTime * 1000);
-      let row = 0;
-      let col = 0;
+      let row: number;
+      let col: number;
       if (unit.phase === 'spawn') {
         row = 0;
         col = stepFrame(ms, [110, 100, 120, 150]);
@@ -8229,7 +8229,7 @@ function drawCoinDrops(
       ctx.fill();
     }
 
-    let frame = 0;
+    let frame: number;
     let drawSize = d.sizePx;
     let alpha = 1;
     if (d.state === 'spawn') {
@@ -9057,10 +9057,10 @@ function drawJoruxSkillEffect(
       const lane = seq?.lane ?? effect.lane;
       const ground = groundY(lane);
       const tSec = local;
-      let frame = 0;
-      let anchorX = effect.x;
-      let anchorY = ground;
-      let phaseScale = 1;
+      let frame: number;
+      let anchorX: number;
+      let anchorY: number;
+      let phaseScale: number;
       let alpha = 1;
       if (seq && tSec < 0.4) {
         frame = Math.min(3, Math.floor(tSec / 0.1));
