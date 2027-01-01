@@ -737,6 +737,7 @@ export type VoiceLineId =
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
   | 'herbTonicToss' | 'vineWard' | 'cloverBreeze' | 'sanctuaryBloom'
+  | 'dash' | 'cloverSpawn' | 'cloverPickup'
   | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
@@ -854,9 +855,8 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
   asta: {
-    // Asta ships the established common-line takes (shared with Vexa's set).
-    // Her skill/ult buckets above are registered but not recorded yet —
-    // list the takes here when the recordings land in voice/asta/.
+    // Asta's full set, recorded in her finalized voice: common lines,
+    // skills, basics, dash, and the Clover Mote passive.
     select: ['select-1.mp3', 'select-2.mp3'],
     battleStart: ['battle-start-1.mp3'],
     hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
@@ -864,6 +864,16 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     victory: ['victory-1.mp3', 'victory-2.mp3'],
     death: ['death-1.mp3', 'death-2.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
+    herbTonicToss: ['herb-tonic-toss-1.mp3', 'herb-tonic-toss-2.mp3'],
+    vineWard: ['vine-ward-1.mp3', 'vine-ward-2.mp3'],
+    cloverBreeze: ['clover-breeze-1.mp3', 'clover-breeze-2.mp3'],
+    sanctuaryBloom: ['sanctuary-bloom-1.mp3'],
+    atk1: ['atk-1.mp3'],
+    atk2: ['atk-2.mp3'],
+    atk3: ['atk-3.mp3'],
+    dash: ['dash-1.mp3', 'dash-2.mp3'],
+    cloverSpawn: ['clover-spawn-1.mp3'],
+    cloverPickup: ['clover-pickup-1.mp3'],
   },
   gwyn: {},
 };
@@ -1939,17 +1949,17 @@ export class AudioManager {
     const tiers = BASIC_COMBO_SFX[characterId];
     const tierKey: BasicTierKey = isHeavy ? 'heavy' : comboStep >= 3 ? 'hit3' : comboStep === 2 ? 'hit2' : 'hit1';
     const tier = tiers[tierKey];
-    // Jorux's basic combo carries recorded kiai (atk1/2/3 by tier) over the
-    // punch SFX; heroes without a set stay silent here.
-    const atkVoice = characterId === 'jorux'
+    // Jorux's and Asta's basic combos carry recorded kiai (atk1/2/3 by tier)
+    // over the punch SFX; heroes without a set stay silent here.
+    const atkVoice = characterId === 'jorux' || characterId === 'asta'
       ? (tierKey === 'hit1' ? 'atk1' as const : tierKey === 'hit2' ? 'atk2' as const : 'atk3' as const)
       : undefined;
     if (this.tryPlayBasicFile(characterId, tierKey, tier, j)) {
-      if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+      if (atkVoice) this.playVoice(atkVoice, 0, characterId);
       return;
     }
     this.playBasicSynth(characterId, tier, j);
-    if (atkVoice) this.playVoice(atkVoice, 0, 'jorux');
+    if (atkVoice) this.playVoice(atkVoice, 0, characterId);
   }
 
   /** Yuki Frostbite: a demon froze solid at 5 Chilled stacks (glass snap). */
@@ -2660,7 +2670,7 @@ export class AudioManager {
       : YUKI_SFX.voice.skillVolume;
     const targetVolume = Math.max(0, Math.min(1, baseVolume * voiceScale));
     el.volume = targetVolume;
-    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse';
+    const isUlt = line === 'glacialNova' || line === 'solarInferno' || line === 'celestialSoulWeaver' || line === 'golemAwakening' || line === 'phantomEclipse' || line === 'thousandPetalEclipse' || line === 'sanctuaryBloom';
     const isSelectOrIdle = line === 'select' || line === 'battleStart' || line === 'idle';
     const isReactive = line === 'hurt' || line === 'lowHp' || line === 'kb';
     const isFinish = line === 'victory' || line === 'death';
