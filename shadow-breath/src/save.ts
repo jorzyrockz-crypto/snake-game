@@ -316,6 +316,12 @@ export function loadSave(): SaveData {
       skillTrees: sanitizeSkillTreeSave((raw as { skillTrees?: SkillTreeSaveState }).skillTrees),
       coins: Math.floor(nonNegativeNumber((raw as { coins?: number }).coins)),
       shop: sanitizeShopSave((raw as { shop?: ShopSaveState }).shop),
+      equippedTitle: typeof (raw as { equippedTitle?: unknown }).equippedTitle === 'string'
+        ? (raw as { equippedTitle: string }).equippedTitle
+        : null,
+      equippedMedal: typeof (raw as { equippedMedal?: unknown }).equippedMedal === 'string'
+        ? (raw as { equippedMedal: string }).equippedMedal
+        : null,
       seenHeroUpdates,
       heroAllocations: sanitizeHeroAllocations(raw.heroAllocations),
       autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : true,

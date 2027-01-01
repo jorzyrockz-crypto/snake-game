@@ -373,7 +373,7 @@
 
 .desktop-bar.xp-bar > i {
   width: var(--xp-pct, 0%);
-  background: linear-gradient(90deg, #60a5fa, #34d399);
+  background: linear-gradient(90deg, #38bdf8, #34d399);
 }
 
 .desktop-bar.objective-bar {

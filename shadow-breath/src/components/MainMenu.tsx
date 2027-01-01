@@ -5,9 +5,15 @@ import { resolveActivePetId, type PetId } from '../game/pets';
 import type { MenuNotifications } from '../game/notifications';
 import { NotificationBadge } from './NotificationBadge';
 import { CurrencyIcon } from './CurrencyIcon';
+import { PlayerTitleBadge } from './PlayerTitleBadge';
+import { resolveEquippedMedal, resolveEquippedTitle } from '../game/titles';
 import { BASIC_ATTACK_DESCRIPTIONS, BASIC_ATTACK_NAMES, CHARACTERS, HERO_SKILL_IDS, HERO_UPDATES, HUNTER_BACKDROPS, SKILL_DEFINITIONS, STORY_CHAPTERS } from '../game/config';
 import {
+  DIFFICULTY_CONFIG,
+  DIFFICULTY_ORDER,
   isChapterUnlocked,
+  isDifficultyUnlocked,
+  totalStarsFor,
   type DifficultyId,
 } from '../game/difficulty';
 import { drawCharacterPreview, previewPoseForMode, type PreviewSkillSlot } from '../game/renderer';
@@ -16,6 +22,7 @@ import { isCoarseTouchDevice, stabilizeCanvasSize } from '../game/mobilePerf';
 import { formatKeyLabel } from '../game/keybindings';
 import type { CharacterConfig, CharacterId, GameMode, SaveData, SkillId } from '../game/types';
 import { StageSelectorPanel } from './StageSelectorPanel';
+import type { MapJourneyEvent } from '../game/mapJourney';
 import { WorldMapPanel } from './WorldMapPanel';
 import type { EpisodePart } from '../game/episodes';
 import { BOSS_ROMAN, clampBossIndex } from '../game/bossRushTheme';
@@ -62,6 +69,8 @@ interface MainMenuProps {
    *  so returning from battle later lands on the hunter dossier as usual. */
   startSelectingStage?: boolean;
   onStartSelectingStageConsumed?: () => void;
+  mapJourney?: MapJourneyEvent | null;
+  onMapJourneyConsumed?: () => void;
 }
 
 const HUNTER_ORDER: CharacterId[] = ['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux'];
@@ -340,6 +349,8 @@ export function MainMenu({
   onResetSave: _onResetSave,
   startSelectingStage,
   onStartSelectingStageConsumed,
+  mapJourney,
+  onMapJourneyConsumed,
 }: MainMenuProps) {
   const selectedChar = CHARACTERS[save.char] ?? CHARACTERS.yuki;
   // Hero Updates are scoped to the hero in the dossier: the panel (and the
@@ -812,10 +823,12 @@ export function MainMenu({
     handleSelectHunter(HUNTER_ORDER[nextIdx]);
   };
 
+  const isMapView = selectingStage && save.mode === 'story' && storyView === 'map';
+
   return (
     <section
       ref={rootRef}
-      className={`screen spotlight-screen spotlight-fullscreen${selectingStage ? ' is-selecting-stage' : ''}`}
+      className={`screen spotlight-screen spotlight-fullscreen${selectingStage ? ' is-selecting-stage' : ''}${isMapView ? ' is-map-view' : ''}`}
       id="menuScreen"
       style={{ '--accent': screenAccent, '--px': 0, '--py': 0 } as CSSProperties}
       onPointerMove={handlePointerMove}
@@ -851,6 +864,7 @@ export function MainMenu({
       {/* Integrated full-screen top bar */}
       <header className="spotlight-top">
         <div className="spotlight-top-left">
+          {!isMapView ? (
           <button
             type="button"
             className="spotlight-brand spotlight-brand-btn spotlight-home-combo"
@@ -866,8 +880,39 @@ export function MainMenu({
               <span className="brand-sub">DEMON HUNTER</span>
             </span>
           </button>
+          ) : (
+            <div className="wmap-topbar-left">
+              <button
+                type="button"
+                className="wmap-btn"
+                data-sfx="toggle"
+                onClick={() => setSelectingStage(false)}
+              >
+                ← Hunter
+              </button>
+              <div className="wmap-diff-pills" role="group" aria-label="Difficulty">
+                {DIFFICULTY_ORDER.map((diff) => {
+                  const unlocked = isDifficultyUnlocked(save.chapterStars, diff);
+                  return (
+                    <button
+                      key={diff}
+                      type="button"
+                      disabled={!unlocked}
+                      data-sfx="toggle"
+                      className={`wmap-diff-btn${save.difficulty === diff ? ' is-active' : ''}`}
+                      onClick={() => onSelectDifficulty(diff)}
+                      title={unlocked ? DIFFICULTY_CONFIG[diff].label : `Locked ${DIFFICULTY_CONFIG[diff].label}`}
+                    >
+                      {DIFFICULTY_CONFIG[diff].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
+        {!isMapView && (
         <div className="spotlight-mode-pill" aria-label="Game mode">
           {MODE_OPTIONS.map(([modeId, label]) => (
             <button
@@ -883,8 +928,10 @@ export function MainMenu({
             </button>
           ))}
         </div>
+        )}
 
         {/* Mobile-only customized game-mode dropdown (pill above is desktop) */}
+        {!isMapView && (
         <div className="spotlight-mode-select" ref={modeMenuRef}>
           <button
             type="button"
@@ -920,8 +967,18 @@ export function MainMenu({
             </div>
           )}
         </div>
+        )}
 
         <div className="spotlight-top-meta">
+          {isMapView && (
+            <span
+              className="wmap-progress-pill"
+              aria-label={`Total stars on ${DIFFICULTY_CONFIG[save.difficulty].label}: ${totalStarsFor(save.chapterStars, save.difficulty)} of ${STORY_CHAPTERS * 3}`}
+              title={`Stars earned on ${DIFFICULTY_CONFIG[save.difficulty].label}`}
+            >
+              ★ {totalStarsFor(save.chapterStars, save.difficulty)}/{STORY_CHAPTERS * 3}
+            </span>
+          )}
           <button
             type="button"
             className="spotlight-best-badge spotlight-coin-badge"
@@ -951,6 +1008,7 @@ export function MainMenu({
             <CurrencyIcon kind="essence" size={18} className="spotlight-coin-icon" />
             <span>{(save.missions?.essence ?? 0).toLocaleString()}</span>
           </button>
+          {!isMapView && (
           <button
             type="button"
             className="spotlight-best-badge spotlight-coin-badge is-marks"
@@ -966,7 +1024,8 @@ export function MainMenu({
             <CurrencyIcon kind="marks" size={18} className="spotlight-coin-icon" />
             <span>{(save.arena?.marks ?? 0).toLocaleString()}</span>
           </button>
-          {onOpenShop && (
+          )}
+          {!isMapView && onOpenShop && (
             <button
               type="button"
               className="spotlight-util-btn"
@@ -979,7 +1038,7 @@ export function MainMenu({
               Shop
             </button>
           )}
-          {onOpenArena && (
+          {!isMapView && onOpenArena && (
             <button
               type="button"
               className="spotlight-util-btn notif-host-btn"
@@ -1082,6 +1141,9 @@ export function MainMenu({
               selectedChapter={selectedChapter}
               assets={assets}
               audio={audio}
+              activeHero={save.char}
+              journey={mapJourney}
+              onJourneyConsumed={onMapJourneyConsumed}
               onOpenMissions={onOpenMissions}
               unclaimedMissionsCount={unclaimedMissionsCount}
               missions={save.missions}
@@ -1123,6 +1185,20 @@ export function MainMenu({
         ) : (
         <div className="spotlight-dossier" key={`dossier-${selectedChar.id}`}>
           <div className="spotlight-kicker">{HUNTER_KICKERS[selectedChar.id]}</div>
+          {(() => {
+            const eqTitle = resolveEquippedTitle(save);
+            const eqMedal = resolveEquippedMedal(save);
+            if (!eqTitle && !eqMedal) return null;
+            return (
+              <div style={{ marginTop: 4, marginBottom: 2 }}>
+                <PlayerTitleBadge
+                  medalPath={eqMedal?.path}
+                  titleLabel={eqTitle?.label}
+                  accent={eqTitle?.accent}
+                />
+              </div>
+            );
+          })()}
           <div className="spotlight-title-group">
             <h1 className="spotlight-name">{selectedChar.name}</h1>
             <span className="spotlight-class">{selectedChar.className} · Age {selectedChar.age}</span>
@@ -1241,7 +1317,7 @@ export function MainMenu({
                     )}
                   </span>
                   <span style={{ display: 'block', width: '100%', minWidth: 54, height: 3, background: 'rgba(255,255,255,0.16)', borderRadius: 99, overflow: 'hidden' }}>
-                    <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: lvl >= HERO_LEVEL_CAP ? '#f6d58a' : '#7dd3fc', borderRadius: 99 }} />
+                    <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: lvl >= HERO_LEVEL_CAP ? '#f6d58a' : 'linear-gradient(90deg, #38bdf8, #34d399)', borderRadius: 99 }} />
                   </span>
                 </span>
               );

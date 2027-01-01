@@ -21,7 +21,7 @@ body.battle-touch-active{overflow:hidden}
 .mobile-bar{height:7px;margin-top:5px;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:99px;background:rgba(255,255,255,.1)}
 .mobile-bar>i{display:block;width:var(--hp-pct,0%);height:100%;border-radius:inherit;background:linear-gradient(90deg,#fb7185,#f9a8a8);transition:none}
 .mobile-bar.energy-bar>i{width:var(--energy-pct,0%);background:linear-gradient(90deg,var(--gold),#fff0b0)}
-.mobile-bar.xp-bar>i{width:var(--xp-pct,0%);background:linear-gradient(90deg,#8de7ff,#c4b5fd)}
+.mobile-bar.xp-bar>i{width:var(--xp-pct,0%);background:linear-gradient(90deg,#38bdf8,#34d399)}
 .mobile-bar-labels{display:flex;justify-content:space-between;gap:8px;margin-top:4px;color:#c4d1e1;font-size:10px;font-weight:700}
 .mobile-stage-hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;width:min(320px,42vw);padding:8px 14px;transform:translateX(-50%);border:1px solid rgba(246,213,138,.25);border-radius:14px;background:rgba(5,12,22,.72);text-align:center}
 .mobile-stage-kicker{color:var(--gold);font-size:10px;font-weight:900;letter-spacing:2px}

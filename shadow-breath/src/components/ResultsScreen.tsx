@@ -33,6 +33,8 @@ interface ResultsScreenProps {
   onReturnCamp: () => void;
   onReplay: () => void;
   onNextStage?: () => void;
+  /** Story clear CTA: exit dungeon straight to the World Map to animate hero progress & claim mission rewards. */
+  onExitDungeon?: () => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
   /** The wave / lord this run started at. Above 1 means it cannot set records. */
@@ -621,7 +623,7 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
 
 export function ResultsScreen({
   char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
-  assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
+  assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, onExitDungeon, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
   levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [], coinsCollected,
   coinsEarnedOverride, essenceEarnedOverride,
 }: ResultsScreenProps) {
@@ -681,12 +683,13 @@ export function ResultsScreen({
         return;
       }
       if (event.key !== 'Enter') return;
-      if (onNextStage) onNextStage();
+      if (mode === 'story' && victory && onExitDungeon) onExitDungeon();
+      else if (onNextStage) onNextStage();
       else if (!victory) onReplay();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onNextStage, onReplay, suppressEnterShortcut, victory]);
+  }, [mode, onExitDungeon, onNextStage, onReplay, suppressEnterShortcut, victory]);
 
   const bossDefeated = stats.bossesSlain > 0;
   const bossTitle = mode === 'abyss' ? 'Abyss Lord' : (stageContent.bossTitle ?? 'the Boss');
@@ -1048,13 +1051,17 @@ export function ResultsScreen({
             <button type="button" className="vres-link" data-sfx="toggle" onClick={onReturnCamp}>
               Return to camp
             </button>
-            {onNextStage && (
+            {(onNextStage || (mode === 'story' && victory && onExitDungeon)) && (
               <button type="button" className="vres-link" data-sfx="toggle" onClick={onReplay}>
                 Replay stage
               </button>
             )}
           </div>
-          {onNextStage ? (
+          {mode === 'story' && victory && onExitDungeon ? (
+            <button type="button" className="vres-cta" onClick={onExitDungeon}>
+              Exit Dungeon
+            </button>
+          ) : onNextStage ? (
             <button type="button" className="vres-cta" onClick={onNextStage}>
               Next stage
             </button>

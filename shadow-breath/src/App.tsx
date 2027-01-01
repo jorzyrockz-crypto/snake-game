@@ -25,6 +25,8 @@ import {
   maxRosterHeroLevel,
 } from './game/heroLevel';
 import { episodeStageId, type EpisodePart } from './game/episodes';
+import { STORY_CHAPTERS } from './game/config';
+import type { MapJourneyEvent } from './game/mapJourney';
 import {
   claimAllReadyMissions,
   claimMissionById,
@@ -161,6 +163,7 @@ export default function App() {
   // the arena/stage selector already open. MainMenu consumes + clears it
   // on mount, so later entries (e.g. returning from battle) are unaffected.
   const [menuStageSelectIntent, setMenuStageSelectIntent] = useState(false);
+  const [pendingMapJourney, setPendingMapJourney] = useState<MapJourneyEvent | null>(null);
 
   // Pinch-zoom is locked only during battle (touch-action already guards the
   // canvas); menu/results screens allow browser zoom for accessibility.
@@ -1213,6 +1216,8 @@ export default function App() {
             onResetSave={reset}
             startSelectingStage={menuStageSelectIntent}
             onStartSelectingStageConsumed={() => setMenuStageSelectIntent(false)}
+            mapJourney={pendingMapJourney}
+            onMapJourneyConsumed={() => setPendingMapJourney(null)}
           />
           </Suspense>
         ) : screen === 'credits' ? (
@@ -1281,6 +1286,21 @@ export default function App() {
             survivalBestWave={save.survivalBestWave}
             onToggleMute={toggleMute}
             onExit={exit}
+            onExitDungeon={(fromChapter, epPart) => {
+              const isBossPart = epPart === 3 || epPart === undefined;
+              const unlockedNext = isBossPart && fromChapter < STORY_CHAPTERS;
+              const toChapter = unlockedNext ? fromChapter + 1 : fromChapter;
+              setSelectedChapter(fromChapter);
+              setPendingMapJourney({
+                char: save.char,
+                fromChapter,
+                toChapter,
+                episodePart: epPart,
+                unlockedNewChapter: unlockedNext,
+              });
+              setMenuStageSelectIntent(true);
+              exit();
+            }}
             onRunEnd={runEnded}
             onStoryChapterClear={handleStoryChapterClear}
             onRecordHeroLevel={handleRecordHeroLevel}
@@ -1375,6 +1395,20 @@ export default function App() {
         <MissionsOverlay
           save={save}
           audio={audio}
+          onEquipTitle={(titleId) => {
+            setSave((current) => {
+              const next: SaveData = { ...current, equippedTitle: titleId };
+              persistSave(next);
+              return next;
+            });
+          }}
+          onEquipMedal={(medalPath) => {
+            setSave((current) => {
+              const next: SaveData = { ...current, equippedMedal: medalPath };
+              persistSave(next);
+              return next;
+            });
+          }}
           onClaim={(missionId) => {
             setSave((current) => {
               const prevClaimed = current.missions?.claimedIds ?? [];

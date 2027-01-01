@@ -1215,4 +1215,8 @@ export interface SaveData {
   coins?: number;
   /** Daily rotating Market, weekly Arena Exchange caps, Keystone Seals & Shop titles. */
   shop?: import('./shop').ShopSaveState;
+  /** Account-wide equipped cosmetic title id or label. */
+  equippedTitle?: string | null;
+  /** Account-wide equipped showcase Shrine Medal asset path. */
+  equippedMedal?: string | null;
 }

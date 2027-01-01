@@ -2,6 +2,14 @@ import { useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl } from '../game/assets';
 import { CurrencyIcon } from './CurrencyIcon';
+import { PlayerTitleBadge } from './PlayerTitleBadge';
+import {
+  SHRINE_MEDAL_CATALOG,
+  TITLE_CATALOG,
+  isTitleUnlocked,
+  resolveEquippedMedal,
+  resolveEquippedTitle,
+} from '../game/titles';
 import {
   getMissionSnapshots,
   sanitizeMissionsState,
@@ -17,14 +25,19 @@ export interface MissionsOverlayProps {
   onClaim: (missionId: string) => void;
   onClaimAll: () => void;
   onRerollDaily: () => void;
+  onEquipTitle?: (titleId: string | null) => void;
+  onEquipMedal?: (medalPath: string | null) => void;
   onClose: () => void;
 }
 
-const TABS: readonly { id: MissionTab; label: string }[] = [
+type OverlayTab = MissionTab | 'titles';
+
+const TABS: readonly { id: OverlayTab; label: string }[] = [
   { id: 'daily', label: 'Daily' },
   { id: 'story', label: 'Story & Modes' },
   { id: 'heroes', label: 'Heroes' },
   { id: 'feats', label: 'Feats' },
+  { id: 'titles', label: 'Titles' },
 ];
 
 const SHRINE_MEDALS = Array.from({ length: 8 }, (_, i) => `ui/medal-shrine-${i + 1}.webp`);
@@ -46,14 +59,18 @@ export function MissionsOverlay({
   onClaim,
   onClaimAll,
   onRerollDaily,
+  onEquipTitle,
+  onEquipMedal,
   onClose,
 }: MissionsOverlayProps) {
-  const [activeTab, setActiveTab] = useState<MissionTab>('daily');
+  const [activeTab, setActiveTab] = useState<OverlayTab>('daily');
   const [diffFilter, setDiffFilter] = useState<'all' | 'easy' | 'normal' | 'hell'>(save.difficulty);
   const [chapterFilter, setChapterFilter] = useState<'all' | 'modes' | number>('all');
   const m = sanitizeMissionsState(save.missions);
+  const equippedTitle = resolveEquippedTitle(save);
+  const equippedMedal = resolveEquippedMedal(save);
   const readyCount = unclaimedMissionsCount(save);
-  const rawSnapshots = getMissionSnapshots(save, activeTab);
+  const rawSnapshots = activeTab === 'titles' ? [] : getMissionSnapshots(save, activeTab);
   const tierSnapshots = activeTab === 'story' && diffFilter !== 'all'
     ? rawSnapshots.filter((s) => !s.def.difficulty || s.def.difficulty === diffFilter)
     : rawSnapshots;
@@ -119,7 +136,7 @@ export function MissionsOverlay({
         {/* Tabs */}
         <div className="miss-tabs" role="tablist" aria-label="Mission categories">
           {TABS.map((tab) => {
-            const tabReady = getMissionSnapshots(save, tab.id).filter((s) => s.complete && !s.claimed).length;
+            const tabReady = tab.id === 'titles' ? 0 : getMissionSnapshots(save, tab.id).filter((s) => s.complete && !s.claimed).length;
             return (
               <button
                 key={tab.id}
@@ -193,20 +210,81 @@ export function MissionsOverlay({
               <div className="miss-medals-shelf" aria-label="Shrine Medals collection">
                 {SHRINE_MEDALS.map((path, idx) => {
                   const earned = m.unlockedMedals.includes(path);
+                  const isEquipped = equippedMedal?.path === path;
+                  const meta = SHRINE_MEDAL_CATALOG[idx];
                   return (
-                    <div
+                    <button
                       key={path}
-                      className={`miss-medal-slot${earned ? ' is-earned' : ''}`}
-                      title={earned ? `Medal #${idx + 1} Collected` : `Medal #${idx + 1} Locked`}
+                      type="button"
+                      disabled={!earned || !onEquipMedal}
+                      className={`miss-medal-slot${earned ? ' is-earned' : ''}${isEquipped ? ' is-equipped' : ''}`}
+                      title={
+                        earned
+                          ? `${meta?.name ?? `Medal #${idx + 1}`}${isEquipped ? ' (Equipped — click to unequip)' : ' — click to showcase'}`
+                          : `${meta?.name ?? `Medal #${idx + 1}`} Locked — ${meta?.hint ?? ''}`
+                      }
+                      aria-pressed={isEquipped}
+                      data-sfx="toggle"
+                      onClick={() => {
+                        if (!earned || !onEquipMedal) return;
+                        audio.click('soft');
+                        onEquipMedal(isEquipped ? null : path);
+                      }}
                     >
-                      <img src={assetUrl(path)} alt={`Shrine Medal ${idx + 1}`} />
-                    </div>
+                      <img src={assetUrl(path)} alt={meta?.name ?? `Shrine Medal ${idx + 1}`} />
+                      {isEquipped && <span className="miss-medal-equipped-dot" aria-hidden="true">✓</span>}
+                    </button>
                   );
                 })}
               </div>
             </>
           )}
 
+          {activeTab === 'titles' ? (
+            <div className="miss-titles-view">
+              <div className="miss-title-preview">
+                <span className="miss-title-preview-label">Active Showcase</span>
+                <PlayerTitleBadge
+                  medalPath={equippedMedal?.path}
+                  titleLabel={equippedTitle?.label ?? 'No Title Equipped'}
+                  accent={equippedTitle?.accent}
+                  size="md"
+                />
+              </div>
+              <div className="miss-titles-grid">
+                {TITLE_CATALOG.map((entry) => {
+                  const unlocked = isTitleUnlocked(save, entry);
+                  const isEquipped = equippedTitle?.id === entry.id;
+                  return (
+                    <article
+                      key={entry.id}
+                      className={`miss-title-card${unlocked ? ' is-unlocked' : ' is-locked'}${isEquipped ? ' is-equipped' : ''}`}
+                    >
+                      <div className="miss-title-card-meta">
+                        <strong style={unlocked ? { color: entry.accent } : undefined}>{entry.label}</strong>
+                        <span className="miss-title-card-hint">{entry.hint}</span>
+                      </div>
+                      {unlocked && onEquipTitle ? (
+                        <button
+                          type="button"
+                          className={`miss-title-equip-btn${isEquipped ? ' is-active' : ''}`}
+                          data-sfx="toggle"
+                          onClick={() => {
+                            audio.click('soft');
+                            onEquipTitle(isEquipped ? null : entry.id);
+                          }}
+                        >
+                          {isEquipped ? 'Equipped' : 'Equip'}
+                        </button>
+                      ) : (
+                        <span className="miss-title-lock">Locked</span>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
           <div className="miss-list">
             {snapshots.map(({ def, progress, complete, claimed }) => {
               const pct = Math.min(100, Math.round((progress / Math.max(1, def.target)) * 100));
@@ -267,6 +345,7 @@ export function MissionsOverlay({
               );
             })}
           </div>
+          )}
         </div>
       </div>
     </div>

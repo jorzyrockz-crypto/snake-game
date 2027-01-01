@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, type AssetLibrary } from '../game/assets';
+import type { MapJourneyEvent } from '../game/mapJourney';
+import type { CharacterId } from '../game/types';
+import { WorldMapHeroRunner } from './WorldMapHeroRunner';
 import { CurrencyIcon } from './CurrencyIcon';
 import { ABYSS_WAVE_COUNT, BACKGROUNDS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
 import {
   DIFFICULTY_CONFIG,
-  DIFFICULTY_ORDER,
   isAbyssPlayable,
-  isDifficultyUnlocked,
   totalPreBossKills,
-  totalStarsFor,
   wavePlanFor,
   type ChapterStarsMap,
   type DifficultyId,
@@ -57,6 +57,11 @@ export interface WorldMapPanelProps {
   unclaimedMissionsCount?: number;
   missions?: MissionsState;
   onClaimMission?: (missionId: string) => void;
+  /** Active hero ID to display standing/running on the map. */
+  activeHero?: CharacterId;
+  /** One-shot post-dungeon victory journey (hero runs along the path, then drawer opens). */
+  journey?: MapJourneyEvent | null;
+  onJourneyConsumed?: () => void;
 }
 
 function formatBestTime(seconds: number): string {
@@ -100,21 +105,53 @@ export function WorldMapPanel({
   selectedChapter,
   assets,
   audio,
-  onSelectDifficulty,
+  onSelectDifficulty: _onSelectDifficulty,
   onSelectChapter,
   onStartChapter,
   onEnterAbyss,
   abyssBestTime = 0,
-  onBackToHunter,
-  onSwitchToGrid,
-  onOpenMissions,
-  unclaimedMissionsCount = 0,
+  onBackToHunter: _onBackToHunter,
+  onSwitchToGrid: _onSwitchToGrid,
+  onOpenMissions: _onOpenMissions,
+  unclaimedMissionsCount: _unclaimedMissionsCount = 0,
   missions,
   onClaimMission,
+  activeHero = 'yuki',
+  journey,
+  onJourneyConsumed,
 }: WorldMapPanelProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
   const [activeNodeId, setActiveNodeId] = useState<string>(() => nodeForChapter(selectedChapter)?.id ?? 'ch-1');
   const [selectedPart, setSelectedPart] = useState<EpisodePart>(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeJourney, setActiveJourney] = useState<MapJourneyEvent | null>(journey ?? null);
+  const [journeyDone, setJourneyDone] = useState(false);
+  const [highlightClaim, setHighlightClaim] = useState(false);
+
+  // Start the post-dungeon victory journey once when mounted with a pending journey event.
+  useEffect(() => {
+    if (!journey) return;
+    setActiveJourney(journey);
+    setJourneyDone(false);
+    setHighlightClaim(false);
+    setDrawerOpen(false);
+    const fromNode = nodeForChapter(journey.fromChapter);
+    if (fromNode) setActiveNodeId(fromNode.id);
+    if (journey.episodePart) setSelectedPart(journey.episodePart);
+    onJourneyConsumed?.();
+  }, [journey, onJourneyConsumed]);
+
+  // For same-chapter episode clears (e.g. 1-1, 1-2), celebrate briefly then auto-open the mission drawer.
+  useEffect(() => {
+    if (!activeJourney || journeyDone) return;
+    if (activeJourney.fromChapter !== activeJourney.toChapter) return;
+    const t = window.setTimeout(() => {
+      setJourneyDone(true);
+      setHighlightClaim(true);
+      setDrawerOpen(true);
+    }, 950);
+  return () => window.clearTimeout(t);
+  }, [activeJourney, journeyDone]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -125,13 +162,11 @@ export function WorldMapPanel({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+  return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
   const activeNode = nodeById(activeNodeId) ?? WORLD_MAP_NODES[0];
   const drawerSide: 'left' | 'right' = activeNode.x < 50 ? 'right' : 'left';
   const activeStatus = nodeStatusFor(activeNode, chapterStars, difficulty);
-  const earnedTotal = totalStarsFor(chapterStars, difficulty);
-  const maxStars = STORY_CHAPTERS * 3;
   const abyssUnlocked = isAbyssPlayable(chapterStars, difficulty);
   const twoStars = abyssProgressFor(chapterStars, difficulty);
 
@@ -209,70 +244,21 @@ export function WorldMapPanel({
     ? isEpisodeStageUnlocked(activeNode.chapter, selectedPart, difficulty, chapterStars, episodeStars)
     : activeStatus === 'unlocked' || activeStatus === 'cleared';
 
+  // Auto-center the active chapter pin horizontally on narrow mobile screens when opening the map.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || vp.scrollWidth <= vp.clientWidth + 4) return;
+    const targetX = (activeNode.x / 100) * vp.scrollWidth;
+    vp.scrollLeft = Math.max(0, Math.min(vp.scrollWidth - vp.clientWidth, targetX - vp.clientWidth / 2));
+    // Intentionally run once on mount to frame the player's current chapter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <section className={`wmap-shell${drawerOpen ? ' has-drawer' : ''}`} aria-label="Story World Map">
-      {/* Top control strip */}
-      <div className="wmap-topbar">
-        <div className="wmap-topbar-left">
-          <button
-            type="button"
-            className="wmap-btn"
-            data-sfx="toggle"
-            onClick={onBackToHunter}
-          >
-            ← Hunter
-          </button>
-          <div className="wmap-diff-pills" role="group" aria-label="Difficulty">
-            {DIFFICULTY_ORDER.map((diff) => {
-              const unlocked = isDifficultyUnlocked(chapterStars, diff);
-              return (
-                <button
-                  key={diff}
-                  type="button"
-                  disabled={!unlocked}
-                  data-sfx="toggle"
-                  className={`wmap-diff-btn${difficulty === diff ? ' is-active' : ''}`}
-                  onClick={() => onSelectDifficulty(diff)}
-                  title={unlocked ? DIFFICULTY_CONFIG[diff].label : `Locked ${DIFFICULTY_CONFIG[diff].label}`}
-                >
-                  {DIFFICULTY_CONFIG[diff].label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="wmap-topbar-right">
-          {onOpenMissions && (
-            <button
-              type="button"
-              className="wmap-btn"
-              data-sfx="toggle"
-              onClick={onOpenMissions}
-              title="Missions & Medals"
-            >
-              Missions{unclaimedMissionsCount > 0 ? ` (${unclaimedMissionsCount})` : ''}
-            </button>
-          )}
-          <span className="wmap-progress-pill" aria-label={`Total stars: ${earnedTotal} of ${maxStars}`}>
-            ★ {earnedTotal}/{maxStars}
-          </span>
-          {onSwitchToGrid && (
-            <div className="wmap-view-switch" role="group" aria-label="View mode">
-              <button type="button" className="wmap-view-btn is-active" aria-pressed="true" data-sfx="none">
-                Map
-              </button>
-              <button type="button" className="wmap-view-btn" aria-pressed="false" data-sfx="toggle" onClick={onSwitchToGrid}>
-                Grid
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Main layout: pannable realm canvas + side preview card */}
       <div className="wmap-body">
-        <div className="wmap-viewport">
+        <div className="wmap-viewport" ref={viewportRef}>
           <div
             className="wmap-canvas"
             role="group"
@@ -326,7 +312,7 @@ export function WorldMapPanel({
               const status = nodeStatusFor(node, chapterStars, difficulty);
               const isLockedOrFuture = status === 'locked' || status === 'comingSoon';
               const flip = idx % 2 === 1 ? -1 : 1;
-              return (
+  return (
                 <img
                   key={`cloud-${node.id}`}
                   src={assetUrl('world-map-cloud.webp')}
@@ -352,7 +338,7 @@ export function WorldMapPanel({
               const stars = node.kind === 'chapter' && node.chapter
                 ? chapterStars[difficulty]?.[node.chapter] ?? 0
                 : 0;
-              return (
+  return (
                 <button
                   key={node.id}
                   type="button"
@@ -389,6 +375,32 @@ export function WorldMapPanel({
                 </button>
               );
             })}
+
+            {/* Animated hero figure: sprints between chapters after a dungeon clear, or stands at the active node */}
+            {(() => {
+              const fromNode = activeJourney ? (nodeForChapter(activeJourney.fromChapter) ?? activeNode) : activeNode;
+              const toNode = activeJourney ? (nodeForChapter(activeJourney.toChapter) ?? fromNode) : activeNode;
+              const pathD = activeJourney && fromNode.id !== toNode.id ? TERRAIN_PATHS[`${fromNode.id}->${toNode.id}`] ?? null : null;
+              const isTraveling = Boolean(activeJourney && !journeyDone && fromNode.id !== toNode.id);
+              const isCelebrating = Boolean(activeJourney && (!isTraveling || journeyDone));
+  return (
+                <WorldMapHeroRunner
+                  char={activeJourney?.char ?? activeHero}
+                  assets={assets}
+                  from={{ x: fromNode.x, y: fromNode.y }}
+                  to={{ x: toNode.x, y: toNode.y }}
+                  pathD={pathD}
+                  traveling={isTraveling}
+                  celebrating={isCelebrating}
+                  durationMs={isTraveling ? 1600 : 800}
+                  onArrival={() => {
+                    setJourneyDone(true);
+                    setHighlightClaim(true);
+                    setDrawerOpen(true);
+                  }}
+                />
+              );
+            })()}
           </div>
         </div>
 
@@ -444,7 +456,7 @@ export function WorldMapPanel({
                       const stStars = getEpisodeStars(episodeStars, difficulty, st.episode, st.part, chapterStars);
                       const partMission = storyMissionSnaps.find((s) => s.def.id === `story-${difficulty}-ep-${st.episode}-${st.part}`);
                       const partReady = Boolean(partMission && partMission.complete && !partMission.claimed);
-                      return (
+  return (
                         <button
                           key={st.id}
                           type="button"
@@ -496,13 +508,13 @@ export function WorldMapPanel({
             {activeNode.kind === 'chapter' && activeNode.chapter && (() => {
               const drops = stageDropsForChapter(activeNode.chapter);
               if (drops.length === 0) return null;
-              return (
+  return (
                 <div className="wmap-drops-row" aria-label="Possible stage drops">
                   <span className="wmap-drops-label">Stage Drops</span>
                   <div className="wmap-drops-icons">
                     {drops.map((d) => {
                       const meta = EQUIP_RARITY_META[d.rarity];
-                      return (
+  return (
                         <div
                           key={d.id}
                           className="wmap-drop-chip"
@@ -546,9 +558,10 @@ export function WorldMapPanel({
                   ) : chapterMission.complete && onClaimMission ? (
                     <button
                       type="button"
-                      className="wmap-mission-claim"
+                      className={`wmap-mission-claim${highlightClaim ? ' is-attention' : ''}`}
                       data-sfx="custom"
                       onClick={() => {
+                        setHighlightClaim(false);
                         audio?.playLevelUp();
                         onClaimMission(chapterMission.def.id);
                       }}

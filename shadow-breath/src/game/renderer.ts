@@ -7636,8 +7636,8 @@ function drawLevelUpBack(ctx: CanvasRenderingContext2D, state: GameState, richEf
   ctx.restore();
 }
 
-/** Front layer (in front of hero): spiraling sakura petals, twinkling stars, bouncy LV pill. */
-function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState): void {
+/** Front layer (in front of hero): spiraling sakura petals, twinkling stars, animated winged LEVEL UP! atlas. */
+function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const fx = state.levelUpFx;
   if (!fx) return;
   const p = Math.max(0, Math.min(1, fx.timer / Math.max(0.1, fx.duration)));
@@ -7698,40 +7698,123 @@ function drawLevelUpFront(ctx: CanvasRenderingContext2D, state: GameState): void
     ctx.restore();
   }
 
-  // Bouncy floating ribbon badge "✦ LV N! ✦"
-  const badgeIn = Math.min(1, p / 0.18);
-  const badgeOut = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
-  const badgeScale = p < 0.18
-    ? 0.45 + easeOutBackLevelUp(badgeIn) * 0.55
-    : 1 + Math.sin((p - 0.18) * Math.PI * 5) * 0.04 * badgeOut;
-  const badgeBob = Math.sin(fx.timer * 6.5) * 3;
-  const badgeY = gy - 128 - p * 22 + badgeBob;
-  const label = fx.isMax ? `✦ LV ${fx.level} MAX! ✦` : `✦ LV ${fx.level}! ✦`;
+  // 16-frame animated winged LEVEL UP! crest atlas (1,420 ms total, starts at +240 ms)
+  const rawAtlas = assets.get('levelUp');
+  const atlas = usableImage(rawAtlas, 1024, 1024);
+  if (!atlas) requestAtlasArt(assets, 'levelUp');
 
-  ctx.save();
-  ctx.globalAlpha = badgeOut;
-  ctx.translate(px, badgeY);
-  ctx.scale(badgeScale, badgeScale);
-  ctx.font = '800 13px system-ui, -apple-system, sans-serif';
-  const tw = ctx.measureText(label).width;
-  const bw = tw + 22;
-  const bh = 24;
-  const br = 12;
-  // Pill background
-  ctx.fillStyle = 'rgba(20, 16, 28, 0.86)';
-  ctx.beginPath();
-  ctx.roundRect(-bw / 2, -bh / 2, bw, bh, br);
-  ctx.fill();
-  // Crisp sakura-gold border
-  ctx.strokeStyle = fx.isMax ? '#f6d58a' : '#f9a8d4';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // Label
-  ctx.fillStyle = '#fff7d6';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 0, 1);
-  ctx.restore();
+  const elapsedMs = fx.timer * 1000;
+  const BADGE_START_MS = 240;
+  const FRAME_MS = [55, 55, 70, 85, 110, 130, 130, 140, 140, 95, 85, 80, 70, 65, 55, 55]; // sum = 1,420 ms
+  const badgeElapsed = elapsedMs - BADGE_START_MS;
+
+  if (atlas) {
+    if (badgeElapsed >= 0 && badgeElapsed <= 1420) {
+      let frameIdx = 15;
+      let acc = 0;
+      for (let i = 0; i < FRAME_MS.length; i += 1) {
+        acc += FRAME_MS[i];
+        if (badgeElapsed < acc) {
+          frameIdx = i;
+          break;
+        }
+      }
+
+      // Scale pop during Row 1 (0..265ms): 0.92 -> 1.04 -> 1.0
+      let scale = 1.0;
+      if (badgeElapsed < 265) {
+        const t = badgeElapsed / 265;
+        scale = t < 0.6
+          ? 0.92 + (t / 0.6) * 0.12
+          : 1.04 - ((t - 0.6) / 0.4) * 0.04;
+      }
+
+      // Upward float: -10px across Readable Hold (265..775ms), -6px more during Wing Dissolve (1175..1420ms)
+      let driftY = 0;
+      if (badgeElapsed >= 265 && badgeElapsed < 775) {
+        driftY = -10 * ((badgeElapsed - 265) / 510);
+      } else if (badgeElapsed >= 775 && badgeElapsed < 1175) {
+        driftY = -10;
+      } else if (badgeElapsed >= 1175) {
+        driftY = -10 - 6 * Math.min(1, (badgeElapsed - 1175) / 245);
+      }
+
+      // Ease cleanly into transparency during Glow Taper (frames 9..15)
+      let badgeAlpha = 1;
+      if (badgeElapsed > 915) {
+        badgeAlpha = Math.max(0, 1 - (badgeElapsed - 915) / 505);
+      }
+
+      const crestSize = 172;
+      const halfCrest = crestSize * 0.5 + 8;
+      const camX = Math.max(0, Math.min(Math.max(0, state.player.x - activeViewWidth * 0.4), 99999));
+      const clampedX = Math.max(camX - viewExtraHalf() + halfCrest, Math.min(px, camX - viewExtraHalf() + activeViewWidth - halfCrest));
+      const crestY = gy - 122 + driftY;
+
+      ctx.save();
+      ctx.globalAlpha = badgeAlpha;
+      ctx.translate(clampedX, crestY);
+      ctx.scale(scale, scale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = richEffectsEnabled ? 'medium' : 'low';
+      drawAtlasFrame4x4(ctx, atlas, frameIdx, crestSize, crestSize);
+      ctx.restore();
+
+      // Compact LV N sub-pill nestled under the crest during Readable Hold (frames 4..8)
+      if (frameIdx >= 4 && frameIdx <= 9) {
+        const subAlpha = frameIdx === 4 ? 0.85 : frameIdx === 9 ? 0.55 : 1;
+        const subLabel = fx.isMax ? `LV ${fx.level} MAX` : `LV ${fx.level}`;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, subAlpha * badgeAlpha));
+        ctx.translate(clampedX, crestY + 48);
+        ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+        const sw = ctx.measureText(subLabel).width + 16;
+        ctx.fillStyle = 'rgba(20, 16, 28, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(-sw / 2, -9, sw, 18, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#f6d58a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#fff7d6';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(subLabel, 0, 0.5);
+        ctx.restore();
+      }
+    }
+  } else {
+    // Fallback bouncy pill while atlas finishes loading
+    const badgeBob = Math.sin(fx.timer * 5.2) * 2.5;
+    const badgeIn = Math.min(1, p / 0.18);
+    const badgeOut = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+    const badgeScale = p < 0.18
+      ? 0.45 + easeOutBackLevelUp(badgeIn) * 0.55
+      : 1 + Math.sin((p - 0.18) * Math.PI * 5) * 0.04 * badgeOut;
+    const badgeY = gy - 128 - p * 22 + badgeBob;
+    const label = fx.isMax ? `✦ LV ${fx.level} MAX! ✦` : `✦ LV ${fx.level}! ✦`;
+
+    ctx.save();
+    ctx.globalAlpha = badgeOut;
+    ctx.translate(px, badgeY);
+    ctx.scale(badgeScale, badgeScale);
+    ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const bw = tw + 22;
+    const bh = 24;
+    ctx.fillStyle = 'rgba(20, 16, 28, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 12);
+    ctx.fill();
+    ctx.strokeStyle = fx.isMax ? '#f6d58a' : '#f9a8d4';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff7d6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -7807,7 +7890,7 @@ export function drawGame(
     drawDecoys(ctx, state, assets);
     drawLevelUpBack(ctx, state, richEffectsEnabled);
     drawPlayer(ctx, state, assets, overT);
-    drawLevelUpFront(ctx, state);
+    drawLevelUpFront(ctx, state, assets);
     drawPlayerWebSnare(ctx, state);
     drawJoruxKiAura(ctx, state);
     drawPlayerCloneMarks(ctx, state);

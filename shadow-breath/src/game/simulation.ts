@@ -1064,11 +1064,11 @@ function addEnergy(state: GameState, amount: number): number {
   return scaled;
 }
 
-function gainXp(state: GameState, amount: number): void {
+function gainXp(state: GameState, amount: number): number {
   const player = state.player;
   if (player.level >= HERO_LEVEL_CAP) {
     player.xp = 0;
-    return;
+    return 0;
   }
   const scaledAmount = applyAltCatchUpXp(amount, player.level, state.maxRosterLevel ?? 1);
   player.xp += scaledAmount;
@@ -1085,17 +1085,17 @@ function gainXp(state: GameState, amount: number): void {
     state.bannerSub = state.char === 'yuki' ? 'Vitality restored · Shadow Art +25' : 'Vitality restored · ultimate +25 energy';
     state.bannerTime = 1.5;
     burst(state, player.x, groundY(player.lane) - 55, '#f6d58a', 20, 165);
-    floatText(state, player.x, groundY(player.lane) - 108, 'LEVEL UP!', '#f6d58a');
     state.levelUpFx = {
       level: player.level,
       timer: 0,
-      duration: 1.55,
+      duration: 1.66,
       isMax: player.level >= HERO_LEVEL_CAP,
     };
   }
   if (player.level >= HERO_LEVEL_CAP) {
     player.xp = 0;
   }
+  return scaledAmount;
 }
 
 const MAX_MINION_VFX_BURSTS = 24;
@@ -1247,12 +1247,15 @@ export function killEnemy(state: GameState, enemy: EnemyStateData): void {
   // Abyss grants 0 XP (future rewards reserved for talent points, items, or hero unlocks).
   const xpGain = state.mode === 'abyss' ? 0 : Math.round(enemy.xp * rewardScale);
   state.score += scoreGain;
-  if (xpGain > 0) {
-    state.stats.expGained += xpGain;
-    gainXp(state, xpGain);
-  }
   burst(state, enemy.x, groundY(enemy.lane) - 45, enemy.kind === 'boss' ? '#f6d58a' : '#c4b5fd', enemy.kind === 'boss' ? 28 : 13, enemy.kind === 'boss' ? 180 : 110);
   floatText(state, enemy.x, groundY(enemy.lane) - 75, `+${scoreGain}`, '#f6d58a');
+  if (xpGain > 0) {
+    const actualXp = gainXp(state, xpGain);
+    if (actualXp > 0) {
+      state.stats.expGained += actualXp;
+      floatText(state, enemy.x + 10, groundY(enemy.lane) - 96, `+${actualXp} EXP`, '#7dd3fc');
+    }
+  }
   spawnEnemyCoins(state, enemy);
   rollMonsterGearDrop(state, enemy);
 }

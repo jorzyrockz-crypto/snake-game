@@ -111,6 +111,7 @@ interface BattleScreenProps {
   skillTreeBonuses?: SkillTreeBonuses;
   heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number };
   onHeroProgress?: (level: number, xp: number) => void;
+  onExitDungeon?: (fromChapter: number, episodePart?: EpisodePart) => void;
 }
 
 /**
@@ -195,6 +196,7 @@ export function BattleScreen({
   skillTreeBonuses,
   heroProgress,
   onHeroProgress,
+  onExitDungeon,
 }: BattleScreenProps) {
   const arenaReportedRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -1325,6 +1327,12 @@ export function BattleScreen({
             coinsCollected={result.runCoins}
             coinsEarnedOverride={lastRunRewards?.coins}
             essenceEarnedOverride={lastRunRewards?.essence}
+            onExitDungeon={mode === 'story' && result.victory && onExitDungeon && (runtimeRef.current?.state.episodePart === 3 || (runtimeRef.current?.state.episodePart ?? episodePart) === undefined) ? () => {
+              if (isFullscreen) void toggleFullscreen();
+              const rt = runtimeRef.current;
+              if (rt) onHeroProgress?.(rt.state.player.level, rt.state.player.xp);
+              onExitDungeon(rt?.state.chapter ?? result.stage, rt?.state.episodePart ?? episodePart);
+            } : undefined}
           />
         )}
         {!result && snapshot.stageCleared && runtimeRef.current && (
@@ -1358,6 +1366,18 @@ export function BattleScreen({
             }}
             onReplay={replayStage}
             onNextStage={nextStage}
+            onExitDungeon={mode === 'story' && onExitDungeon && ((runtimeRef.current?.state.episodePart ?? episodePart) === 3 || (runtimeRef.current?.state.episodePart ?? episodePart) === undefined) ? () => {
+              const rt = runtimeRef.current;
+              if (rt && !stageClearBankedRef.current) {
+                stageClearBankedRef.current = true;
+                onRunEnd({ ...resultForState(rt.state), victory: true });
+                rt.state.runCoins = 0;
+              } else if (rt) {
+                onHeroProgress?.(rt.state.player.level, rt.state.player.xp);
+              }
+              if (isFullscreen) void toggleFullscreen();
+              onExitDungeon(rt?.state.chapter ?? snapshot.stage, rt?.state.episodePart ?? episodePart);
+            } : undefined}
             unlockedDifficulty={unlockedDifficulty}
             suppressEnterShortcut={Boolean(unlockOverlayVisible && unlockedDifficulty && !unlockOverlayDismissed)}
             levelMission={levelMission}

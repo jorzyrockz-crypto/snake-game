@@ -1,7 +1,7 @@
 {
-  "version": "4238a18e385d",
-  "totalFiles": 687,
-  "totalBytes": 242403640,
+  "version": "5c7a5caddc6e",
+  "totalFiles": 689,
+  "totalBytes": 242935442,
   "assets": {
     "./resources/boss-1-cataclysmic-shatter-atlas-mobile.webp": "fc2ff6597f05",
     "./resources/boss-1-cataclysmic-shatter-atlas.webp": "9404d1a260cb",
@@ -161,6 +161,8 @@
     "./resources/jorux_vfx.webp": "91b991d22706",
     "./resources/lantern-shrine-bg-mobile.webp": "643e95289918",
     "./resources/lantern-shrine-bg.webp": "f49156fc0034",
+    "./resources/level-up-atlas-mobile.webp": "bff1e99e0372",
+    "./resources/level-up-atlas.webp": "2bd621c37ba2",
     "./resources/lord-1-throne-six-seals-backdrop-mobile.webp": "09c7d3203759",
     "./resources/lord-1-throne-six-seals-backdrop.webp": "16c7f65e1f88",
     "./resources/lord1-base-atlas-mobile.webp": "07e86108031a",

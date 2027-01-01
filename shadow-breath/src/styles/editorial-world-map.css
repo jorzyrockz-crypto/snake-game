@@ -17,7 +17,7 @@
   top: 74px;
   left: 0;
   right: 0;
-  z-index: 6;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,12 +39,12 @@
   border-radius: 999px;
   background: rgba(8, 13, 24, 0.72);
   color: #e2e8f0;
-  padding: 6px 13px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .wmap-btn:hover {
@@ -52,8 +52,7 @@
   color: #f6d58a;
 }
 
-.wmap-diff-pills,
-.wmap-view-switch {
+.wmap-diff-pills {
   display: inline-flex;
   gap: 3px;
   padding: 3px;
@@ -62,23 +61,20 @@
   background: rgba(6, 11, 20, 0.7);
 }
 
-.wmap-diff-btn,
-.wmap-view-btn {
+.wmap-diff-btn {
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: #94a3b8;
   padding: 5px 12px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.9px;
-  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
   cursor: pointer;
-  transition: background 0.18s, color 0.18s;
+  transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.wmap-diff-btn.is-active,
-.wmap-view-btn.is-active {
+.wmap-diff-btn.is-active {
   background: rgba(246, 213, 138, 0.18);
   color: #f6d58a;
 }
@@ -94,8 +90,8 @@
   border: 1px solid rgba(246, 213, 138, 0.35);
   background: rgba(246, 213, 138, 0.08);
   color: #f6d58a;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -496,11 +492,10 @@
 }
 
 .wmap-preview-kicker {
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 1.6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
   color: #f6d58a;
-  text-transform: uppercase;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
 
@@ -843,4 +838,78 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.wmap-hero-runner {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  /* Running directly on the curved golden road */
+  transform: translate(-50%, -78%);
+  pointer-events: none;
+  z-index: 6;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.62));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), left 240ms cubic-bezier(0.22, 1, 0.36, 1), top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* When resting/idle at a chapter pin, dock cleanly beside the medallion so artwork stays 100% unobstructed */
+.wmap-hero-runner.is-docked {
+  transform: translate(calc(-50% + 56px), calc(-50% - 10px));
+}
+
+.wmap-hero-runner.is-docked.is-dock-left {
+  transform: translate(calc(-50% - 56px), calc(-50% - 10px));
+}
+
+.wmap-hero-pedestal {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 40px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1.5px solid rgba(246, 213, 138, 0.72);
+  background: radial-gradient(ellipse at center, rgba(246, 213, 138, 0.28) 0%, rgba(12, 16, 28, 0.65) 75%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wmap-hero-runner.is-running .wmap-hero-pedestal {
+  opacity: 0;
+  transform: translateX(-50%) scale(0.6);
+}
+
+.wmap-hero-runner.is-celebrating.is-docked {
+  animation: wmap-hero-hop 0.62s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+}
+
+.wmap-hero-runner-canvas {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  display: block;
+}
+
+@keyframes wmap-hero-hop {
+  from { transform: translate(calc(-50% + 56px), calc(-50% - 10px)); }
+  to { transform: translate(calc(-50% + 56px), calc(-50% - 18px)); }
+}
+
+.wmap-mission-claim.is-attention {
+  box-shadow: 0 0 0 0 rgba(246, 213, 138, 0.75);
+  animation: wmap-claim-pulse 1.25s ease-out infinite;
+}
+
+@keyframes wmap-claim-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(246, 213, 138, 0.72); }
+  70% { box-shadow: 0 0 0 10px rgba(246, 213, 138, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(246, 213, 138, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wmap-hero-runner.is-celebrating.is-docked,
+  .wmap-mission-claim.is-attention {
+    animation: none;
+  }
 }

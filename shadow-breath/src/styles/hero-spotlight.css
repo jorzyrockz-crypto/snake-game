@@ -2799,3 +2799,30 @@
   flex-shrink: 0;
   vertical-align: middle;
 }
+
+.spotlight-screen.is-map-view .spotlight-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px clamp(14px, 2.4vw, 28px);
+  background: linear-gradient(180deg, rgba(6, 9, 18, 0.88) 0%, rgba(6, 9, 18, 0) 100%);
+}
+
+.spotlight-screen.is-map-view .spotlight-top-left,
+.spotlight-screen.is-map-view .spotlight-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 720px) {
+  .spotlight-screen.is-map-view .spotlight-top {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  .spotlight-screen.is-map-view .spotlight-top-meta {
+    flex-wrap: wrap;
+  }
+}

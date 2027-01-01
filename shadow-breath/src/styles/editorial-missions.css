@@ -454,3 +454,125 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+button.miss-medal-slot {
+  position: relative;
+  cursor: pointer;
+  padding: 4px;
+  font: inherit;
+}
+
+button.miss-medal-slot:disabled {
+  cursor: default;
+}
+
+.miss-medal-slot.is-equipped {
+  border-color: rgba(246, 213, 138, 0.9);
+  box-shadow: 0 0 0 2px rgba(246, 213, 138, 0.32), 0 0 14px rgba(246, 213, 138, 0.25);
+}
+
+.miss-medal-equipped-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f6d58a;
+  color: #16100a;
+  font-size: 9px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+.miss-titles-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.miss-title-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(246, 213, 138, 0.24);
+  background: rgba(246, 213, 138, 0.06);
+}
+
+.miss-title-preview-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.miss-titles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.miss-title-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 12, 22, 0.72);
+}
+
+.miss-title-card.is-locked {
+  opacity: 0.56;
+}
+
+.miss-title-card.is-equipped {
+  border-color: rgba(246, 213, 138, 0.7);
+  background: rgba(246, 213, 138, 0.08);
+}
+
+.miss-title-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.miss-title-card-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.miss-title-card-hint {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.miss-title-equip-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 213, 138, 0.45);
+  background: rgba(246, 213, 138, 0.1);
+  color: #f6d58a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.miss-title-equip-btn.is-active {
+  background: #f6d58a;
+  color: #16100a;
+}
+
+.miss-title-lock {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+}

@@ -347,7 +347,7 @@
 
 .vres-xp-num {
   font-variant-numeric: tabular-nums;
-  color: #cbd5e1;
+  color: #7dd3fc;
 }
 
 .vres-xp-track {
@@ -363,7 +363,7 @@
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, #d97706 0%, #f6d58a 100%);
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%);
   transform-origin: left center;
   transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }

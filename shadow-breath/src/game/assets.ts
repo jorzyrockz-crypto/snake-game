@@ -483,6 +483,8 @@ export class AssetLibrary {
     }
     // Register Sakura Mon 4x4 coin-drop atlas (automatically picks 512x512 mobile variant on phones).
     this.bootKeys.push(registerAtlas('coinDrop', 'coin-drop-atlas.webp', 1024, 1024));
+    // Register 4x4 animated winged LEVEL UP! crest atlas (512x512 mobile variant on phones).
+    this.bootKeys.push(registerAtlas('levelUp', 'level-up-atlas.webp', 1024, 1024));
     if (!this.lowMemory) {
       const stage1BgDef = BACKGROUNDS[stageContentFor(1).backdrop];
       if (stage1BgDef) {
