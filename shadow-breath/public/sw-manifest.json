@@ -1,7 +1,7 @@
 {
-  "version": "02ffc1c0f350",
-  "totalFiles": 777,
-  "totalBytes": 276922752,
+  "version": "5205c6c71203",
+  "totalFiles": 778,
+  "totalBytes": 277147244,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -179,6 +179,7 @@
     "./resources/jorux-bust.webp": "81e1bf9c09fd",
     "./resources/jorux-ruby-owl-pet-atlas-mobile.webp": "dc222539a0df",
     "./resources/jorux-ruby-owl-pet-atlas.webp": "699f37dd5d57",
+    "./resources/jorux-sky-dragon-backdrop.webp": "27c5f9771cf8",
     "./resources/jorux-states-mobile.webp": "202bf35c4cb4",
     "./resources/jorux-states.webp": "525292a5c993",
     "./resources/jorux_skills-mobile.webp": "6f4561d0e505",

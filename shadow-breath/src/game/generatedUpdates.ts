@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5596593",
+    "version": "#80f04a2",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Fix Asta & Gwyn skill previews in the hero…",
+    "title": "Redraw Gwyn's S1, S3 and Ult skill icons to…",
     "highlights": [
+      "Redraw Gwyn's S1, S3 and Ult skill icons to match the painterly basic + S2 set",
       "Fix Asta & Gwyn skill previews in the hero menu",
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
-      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again"
+      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps"
     ]
   },
   {
