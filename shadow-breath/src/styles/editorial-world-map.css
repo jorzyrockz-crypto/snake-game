@@ -1018,3 +1018,21 @@
   .wmap-preview-kicker { margin-left: 46px; }
   .wmap-preview-portrait { width: 46px; height: 46px; }
 }
+
+/* Touch audit: the map viewport and drawer body relied on the inherited
+   global `manipulation`, which still allows pinch-zoom to hijack a pan
+   gesture mid-drag. Pinch is meaningless on the fixed-size map canvas,
+   so allow panning axes only. Also floor the Play button at 44px. */
+.wmap-viewport,
+.wmap-preview-body {
+  touch-action: pan-x pan-y;
+}
+
+@media (pointer: coarse) {
+  /* Specificity beats the short-landscape `.wmap-preview-body button`
+     40px floor above, which was also capping this button under its
+     own 46px base min-height. */
+  .wmap-preview-body .wmap-enter-btn {
+    min-height: 44px;
+  }
+}
