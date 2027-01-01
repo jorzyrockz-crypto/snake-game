@@ -913,3 +913,64 @@
     animation: none;
   }
 }
+
+/* ── Mobile drawer sheet ──────────────────────────────────────────────────
+   On short landscape screens the desktop geometry (top:122px + a fixed
+   132px banner) left a ~122px scrollport at 390px tall — and 52px at 320px —
+   with the Play button buried at the end of 458px of content. The drawer
+   becomes a near-full-height sheet with a compressed banner, and Play is
+   sticky-pinned to the body bottom at every size so the primary action is
+   always on screen. Desktop visuals are unchanged (banner/top rules are
+   short-screen only; sticky is a no-op when content fits). */
+.wmap-enter-btn {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: 0 -10px 22px rgba(0, 0, 0, 0.5);
+}
+.wmap-preview-body {
+  overscroll-behavior: contain;
+  /* let the last card scroll fully clear of the pinned Play button */
+  scroll-padding-bottom: 72px;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .wmap-left-drawer {
+    top: calc(74px + env(safe-area-inset-top, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: min(400px, calc(100vw - 20px));
+  }
+  .wmap-left-drawer:not(.is-right) {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  .wmap-left-drawer.is-right {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+  .wmap-preview-banner {
+    flex-basis: 72px;
+    height: 72px;
+    min-height: 60px;
+    padding: 10px 12px;
+  }
+  .wmap-drawer-medal { width: 44px; height: 44px; left: 10px; bottom: 8px; }
+  /* keep the chapter kicker clear of the bottom-left medallion */
+  .wmap-preview-kicker { margin-left: 52px; }
+  .wmap-preview-portrait { width: 52px; height: 52px; right: 10px; bottom: 8px; }
+  /* solid fill: the translucent base gradient would let scrolling content
+     show through the pinned footer */
+  .wmap-enter-btn { background: linear-gradient(135deg, #9a7327, #77571a); }
+  .wmap-enter-btn:disabled { background: #232f42; }
+}
+
+/* ≤680px landscape the topbar wraps to two rows (bottom ~114px); drop the
+   drawer sheet below it so the banner is never covered. */
+@media (max-height: 520px) and (max-width: 680px) and (orientation: landscape) {
+  .wmap-left-drawer {
+    top: calc(120px + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (pointer: coarse) {
+  .wmap-left-drawer .wmap-ep-pill { flex: 1 1 0; min-height: 44px; }
+  .wmap-preview-body button { min-height: 40px; }
+}
