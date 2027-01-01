@@ -107,6 +107,17 @@ atlases), the registry/loader in `src/game/assets.ts`, and drawing code in
   `renderer.ts` (Yuki's `frostbiteMarkCell` delegates to it). The cell is
   derived from the image, so a 1024² phone sibling slices at 256px cells
   exactly like the 2048² original at 512px through one draw path.
+- **Dossier preview wiring (`drawPreviewSkillVfx` in `renderer.ts`):** the
+  hero-select spotlight replays each skill's real VFX. Heroes whose sheets
+  live in `SKILL_ATLASES` go through `PREVIEW_SKILL_ATLAS[hero][slot]`;
+  **Jorux, Asta and Gwyn keep their skill/ult art on hero-specific sheets**
+  (`joruxVfx`/`joruxUlt`, `astaProjectiles`/`astaSanctuaryVfx`,
+  `gwynProjectiles`/`gwynUltVfx`/`gwynPassive`) and so get dedicated preview
+  branches instead — their `PREVIEW_SKILL_ATLAS` entries are deliberately
+  empty. Asta and Gwyn also swap the *figure* to their cast sheets
+  (`astaSkills`/`astaUltCast`, `gwynSkills`/`gwynUltCast`) for skills and ult,
+  because their action atlas only carries idle/run/jump/basic.
+  Regression: `src/game/previewSkillWiring.test.ts`.
 - **Bosses:** each lord has a body atlas (idle/run/attack/special contract),
   a death atlas, and per-attack VFX sheets (`*_BOSS_SKILLS` +
   `*_BOSS_ATLASES`). Kurokage's ten effect sheets follow the exact contract

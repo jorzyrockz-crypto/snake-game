@@ -558,7 +558,11 @@ export const HUNTER_BACKDROPS: Record<CharacterId, string> = {
   theo: 'survival-1-ash-colosseum.webp',
   vexa: 'boss-4-blood-citadel-backdrop.webp',
   hana: 'lantern-shrine-bg.webp',
-  jorux: 'boss-4-blood-citadel-backdrop.webp',
+  // Jorux gets his own backdrop: he used to share Vexa's blood citadel, so the
+  // two dossiers looked like the same place. A mountain sky-terrace above a
+  // sea of clouds, an azure spirit-dragon and crimson banners — his own
+  // palette, and a composition no other hunter's backdrop uses.
+  jorux: 'jorux-sky-dragon-backdrop.webp',
   asta: 'forest-stage.webp',
   gwyn: 'survival-3-bone-graveyard.webp',
 };

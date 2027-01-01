@@ -83,6 +83,7 @@ import {
   KUROKAGE_PROJECTILE_ATLASES,
   LANE_HOP_DURATION,
   LANE_HOP_HEIGHT,
+  LEGION_OF_ASH,
   LUMI_ARROW_VFX_ATLAS,
   lumiArrowVfxFor,
   MINION_ATLASES,
@@ -103,6 +104,7 @@ import {
   SPIRIT_THREAD,
   legionFrameAt,
   sanctuaryFrameAt,
+  SANCTUARY_OF_FIRST_BLOOM,
   SAMURAI_BOSS_ATLASES,
   SAMURAI_BOSS_SKILLS,
   SIDE_SCROLL_PAD,
@@ -9262,15 +9264,39 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
     skill3: 'dreamstepBloom',
     ult: 'thousandPetalEclipse',
   },
+  // Jorux, Asta and Gwyn ship their skill VFX on hero-specific sheets instead
+  // of SKILL_ATLASES, so they stay empty here and get their own branch in
+  // drawPreviewSkillVfx below. (Gwyn used to point at Vexa's effect kinds,
+  // which painted Vexa's art over Gwyn in the dossier preview.)
   jorux: {},
   asta: {},
-  gwyn: {
-    skill1: 'shadowBlink',
-    skill2: 'crescentSweep',
-    skill3: 'hallOfMirrors',
-    ult: 'phantomEclipse',
-  },
+  gwyn: {},
 };
+
+/** Blits one cell of a 4x4 hero VFX sheet into the dossier preview canvas. */
+function drawPreviewSheetCell(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  col: number,
+  row: number,
+  px: number,
+  py: number,
+  w: number,
+  h: number,
+  alpha: number,
+  angle = 0,
+): void {
+  const cell = image.naturalWidth / 4;
+  ctx.save();
+  ctx.globalCompositeOperation = additiveOp();
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(px, py);
+  if (angle) ctx.rotate(angle);
+  ctx.drawImage(image, col * cell, row * cell, cell, cell, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
 
 function drawPreviewSkillVfx(
   ctx: CanvasRenderingContext2D,
@@ -9428,6 +9454,89 @@ function drawPreviewSkillVfx(
       }
       return;
     }
+  }
+
+  // Asta: astaProjectiles carries one authored row per skill (F0-F3 Herb
+  // Tonic, F4-F7 Vine Ward, F8-F11 Clover Breeze, F12 Vital Bolt) and her ult
+  // rides the dedicated 16-frame Sanctuary sheet — the same cells battle draws.
+  if (characterId === 'asta') {
+    const projImg = usableImage(assets.get('astaProjectiles'), 2048, 2048);
+    const ultImg = usableImage(assets.get('astaSanctuaryVfx'), 2048, 2048);
+    if (!projImg) requestAtlasArt(assets, 'astaProjectiles');
+    if (!ultImg) requestAtlasArt(assets, 'astaSanctuaryVfx');
+    const groundPy = height - 96 * scale;
+    const fade = progress < 0.78 ? 1 : (1 - progress) / 0.22;
+    if (action.slot === 'basic') {
+      if (!projImg) return;
+      const size = (104 + Math.sin(progress * Math.PI) * 14) * scale;
+      drawPreviewSheetCell(ctx, projImg, 0, 3, centerX + (16 + progress * 104) * scale, groundPy, size, size, fade);
+      return;
+    }
+    if (action.slot === 'ult') {
+      if (!ultImg) return;
+      // Compress the authored 1.97s choreography into the preview window so all
+      // 16 frames play, with her levitation lift on F04-F07.
+      const f16 = sanctuaryFrameAt(progress * SANCTUARY_OF_FIRST_BLOOM.duration);
+      const liftY = f16 === 4 ? -28 : f16 === 5 ? -46 : f16 === 6 ? -36 : f16 === 7 ? -16 : 0;
+      const size = 300 * scale;
+      drawPreviewSheetCell(ctx, ultImg, f16 % 4, Math.floor(f16 / 4), centerX, height - 60 * scale + liftY, size, size, progress < 0.85 ? 1 : (1 - progress) / 0.15);
+      return;
+    }
+    if (!projImg) return;
+    const row = action.slot === 'skill1' ? 0 : action.slot === 'skill2' ? 1 : 2;
+    const col = Math.min(3, Math.floor(progress * 4));
+    const size = (action.slot === 'skill1' ? 150 : action.slot === 'skill2' ? 190 : 200) * scale;
+    const drift = action.slot === 'skill1'
+      ? (14 + Math.min(1, progress / 0.28) * 60) * scale
+      : action.slot === 'skill3' ? progress * 80 * scale : 0;
+    drawPreviewSheetCell(ctx, projImg, col, row, centerX + drift, groundPy, size, size, fade);
+    return;
+  }
+
+  // Gwyn: gwynProjectiles holds Sovereign's Authority (F0-F3), Shadow
+  // Exchange (F4-F7), Pale Domain (F8-F11) and the Phantom Reap wave (F6);
+  // the ult rides gwynUltVfx with the Shadow Vanguard from gwynPassive on
+  // F11-F12, mirroring the battle draw.
+  if (characterId === 'gwyn') {
+    const projImg = usableImage(assets.get('gwynProjectiles'), 2048, 2048);
+    const ultImg = usableImage(assets.get('gwynUltVfx'), 2048, 2048);
+    const passiveImg = usableImage(assets.get('gwynPassive'), 2048, 2048);
+    if (!projImg) requestAtlasArt(assets, 'gwynProjectiles');
+    if (!ultImg) requestAtlasArt(assets, 'gwynUltVfx');
+    if (!passiveImg) requestAtlasArt(assets, 'gwynPassive');
+    const groundPy = height - 96 * scale;
+    if (action.slot === 'basic') {
+      if (!projImg) return;
+      drawPreviewSheetCell(ctx, projImg, 2, 1, centerX + (10 + progress * 110) * scale, groundPy, 150 * scale, 150 * scale, 1 - progress * 0.55);
+      return;
+    }
+    if (action.slot === 'ult') {
+      if (!ultImg) return;
+      const f16 = legionFrameAt(progress * LEGION_OF_ASH.duration);
+      const liftY = f16 === 2 ? -64 : f16 === 3 ? -86 : f16 === 4 ? -32 : 0;
+      const groundSea = f16 >= 6 && f16 <= 11;
+      const w = (groundSea ? 340 : 300) * scale;
+      const h = (groundSea ? 250 : 280) * scale;
+      drawPreviewSheetCell(ctx, ultImg, f16 % 4, Math.floor(f16 / 4), centerX, height - 70 * scale + liftY, w, h, f16 >= 14 ? Math.max(0, 1 - (f16 - 13.5) / 3) : 1);
+      // Shadow Vanguard manifests behind him on F11-F12 (same beat as battle).
+      if (passiveImg && f16 >= 11 && f16 <= 12) {
+        drawPreviewSheetCell(ctx, passiveImg, Math.floor(progress * 10) % 4, 2, centerX - 96 * scale, height - 110 * scale, 130 * scale, 130 * scale, 0.9);
+      }
+      return;
+    }
+    if (!projImg) return;
+    if (action.slot === 'skill3') {
+      // Pale Domain: the same four authored beats as battle (cast, flood, hold, fade).
+      const col = progress < 0.08 ? 0 : progress < 0.22 ? 1 : progress < 0.85 ? 2 : 3;
+      drawPreviewSheetCell(ctx, projImg, col, 2, centerX, groundPy, 300 * scale, 240 * scale, progress > 0.88 ? (1 - progress) / 0.12 : 0.92);
+      return;
+    }
+    const row = action.slot === 'skill1' ? 0 : 1;
+    const col = Math.min(3, Math.floor(progress * 4));
+    const size = (action.slot === 'skill1' ? 220 : 190) * scale;
+    const drift = action.slot === 'skill2' ? Math.sin(progress * Math.PI) * 46 * scale : 0;
+    drawPreviewSheetCell(ctx, projImg, col, row, centerX + drift, groundPy, size, size, progress < 0.8 ? 1 : (1 - progress) / 0.2);
+    return;
   }
 
   // Melee basic attacks render a crisp dual-arc elemental slash
@@ -9674,6 +9783,37 @@ export function drawCharacterPreview(
     ? usableImage(assets.get(airAtlas.asset), airAtlas.width, airAtlas.height)
     : undefined;
 
+  // Asta & Gwyn keep their skill and ult poses on dedicated cast sheets —
+  // their action atlas only has idle / run / jump / basic, so without this the
+  // dossier preview replayed the basic-attack row for every skill.
+  let castImg: HTMLImageElement | undefined;
+  let castFrame = 0;
+  let castLift = 0;
+  if (activeAction && (characterId === 'asta' || characterId === 'gwyn') && activeAction.slot !== 'basic') {
+    const skillRow = activeAction.slot === 'skill1' ? 0 : activeAction.slot === 'skill2' ? 1 : 2;
+    if (characterId === 'asta') {
+      if (activeAction.slot === 'ult') {
+        castImg = usableImage(assets.get('astaUltCast'), 2048, 2048);
+        if (!castImg) requestAtlasArt(assets, 'astaUltCast');
+        castFrame = sanctuaryFrameAt(actionProgress * SANCTUARY_OF_FIRST_BLOOM.duration);
+        castLift = castFrame === 4 ? -28 : castFrame === 5 ? -46 : castFrame === 6 ? -36 : castFrame === 7 ? -16 : 0;
+      } else {
+        castImg = usableImage(assets.get('astaSkills'), 2048, 2048);
+        if (!castImg) requestAtlasArt(assets, 'astaSkills');
+        castFrame = skillRow * 4 + Math.min(3, Math.floor(actionProgress * 4));
+      }
+    } else if (activeAction.slot === 'ult') {
+      castImg = usableImage(assets.get('gwynUltCast'), 2048, 2048);
+      if (!castImg) requestAtlasArt(assets, 'gwynUltCast');
+      castFrame = legionFrameAt(actionProgress * LEGION_OF_ASH.duration);
+      castLift = castFrame === 2 ? -64 : castFrame === 3 ? -86 : castFrame === 4 ? -32 : 0;
+    } else {
+      castImg = usableImage(assets.get('gwynSkills'), 2048, 2048);
+      if (!castImg) requestAtlasArt(assets, 'gwynSkills');
+      castFrame = skillRow * 4 + Math.min(3, Math.floor(actionProgress * 4));
+    }
+  }
+
   if (airAtlas && airImage) {
     const size = 225 * scale;
     const airFrame = Math.floor(timestamp / AIR_FRAME_MS) % airAtlas.columns;
@@ -9695,6 +9835,22 @@ export function drawCharacterPreview(
       airCell,
       width / 2 - size / 2 + lungeX,
       height - size - 5 * scale - airLift,
+      size,
+      size,
+    );
+  } else if (castImg) {
+    const size = 225 * scale;
+    const c = cellOf(castImg, 4);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      castImg,
+      (castFrame % 4) * c,
+      Math.floor(castFrame / 4) * c,
+      c,
+      c,
+      width / 2 - size / 2 + lungeX,
+      height - size - 5 * scale - castLift,
       size,
       size,
     );

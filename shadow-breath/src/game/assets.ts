@@ -69,6 +69,12 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'skills/hana-skill2.webp': 'icon1',
   'skills/hana-skill3.webp': 'icon1',
   'skills/hana-ult.webp': 'icon1',
+  // Gwyn's S1 / S3 / Ult icons were redrawn in place to match the painterly
+  // basic + S2 set (they shipped as flat vector glyphs): without a token the
+  // URL never changes and browsers keep serving the old glyphs.
+  'skills/gwyn-skill1.webp': 'gwynicon1',
+  'skills/gwyn-skill3.webp': 'gwynicon1',
+  'skills/gwyn-ult.webp': 'gwynicon1',
   'skills/jorux-basic.webp': 'joruxicon3',
   'skills/jorux-skill1.webp': 'joruxicon3',
   'skills/jorux-skill2.webp': 'joruxicon3',

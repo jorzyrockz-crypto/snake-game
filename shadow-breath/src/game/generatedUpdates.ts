@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#d36a077",
+    "version": "#4f966f6",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Gwyn SFX v2: full spec pass — basics,…",
+    "title": "Mobile audit: Spirit Points sheet — pinned…",
     "highlights": [
+      "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
       "Gwyn SFX v2: full spec pass — basics, projectile, remnant/extract, clone slash/shatter/dissolve",
       "Gwyn SFX: synth recipes for skills, ult, and Soul Extraction cues",
       "Gwyn: full voice set (29 lines) + Soul Extraction voice hooks",
@@ -23,8 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
       "Raise mobile overlay touch targets to 36-44px floors",
       "Fix mobile landscape hub: topbar crush and small touch targets",
-      "Fix home/hub layout at preview and short-landscape sizes",
-      "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons"
+      "Fix home/hub layout at preview and short-landscape sizes"
     ]
   },
   {
