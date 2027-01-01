@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#233b250",
+    "version": "#f42f5e2",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Expand Shrine Market: crates, converters,…",
+    "title": "Add painted WebP icons for every Arena…",
     "highlights": [
+      "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
       "Undo hero rename: Asta is Vexa again",
