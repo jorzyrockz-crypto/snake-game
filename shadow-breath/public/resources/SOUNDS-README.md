@@ -90,6 +90,13 @@ ship single takes (`select-1`, `hurt-1`, `lowhp-1`, `victory-1`, `death-1`);
 recorded `-2` variants go live by listing them in `HERO_VOICE_FILES.jorux`
 in `src/audio.ts`.
 
+`asta` ships the common lines above (takes shared with `vexa`). Her
+Skill 1/2/3 + Ultimate lines are not recorded yet — record them as
+`voice/asta/herb-tonic-toss-1.mp3`, `vine-ward-1.mp3`,
+`clover-breeze-1.mp3`, `sanctuary-bloom-1.mp3` and list the takes under
+`HERO_VOICE_FILES.asta` in `src/audio.ts`; cast routing is already wired
+via `HERO_CAST_VOICE.asta` and `playUltimate`.
+
 Tips: trim dead air at both ends (lines should start instantly), keep loudness
 consistent across a hero's set, mono is fine.
 

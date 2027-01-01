@@ -736,6 +736,7 @@ export type VoiceLineId =
   | 'shadowBlink' | 'crescentSweep' | 'hallOfMirrors' | 'phantomEclipse'
   | 'blossomSnare' | 'starfallRibbon' | 'dreamstepBloom' | 'thousandPetalEclipse'
   | 'sigilSpread' | 'rubyLance' | 'crimsonSwap' | 'scarletStarfall'
+  | 'herbTonicToss' | 'vineWard' | 'cloverBreeze' | 'sanctuaryBloom'
   | 'atk1' | 'atk2' | 'atk3' | 'kb'
   | 'hurt' | 'death' | 'lowHp' | 'victory';
 
@@ -852,7 +853,18 @@ export const HERO_VOICE_FILES: Record<VoiceHeroId, Partial<Record<VoiceLineId, s
     death: ['death-1.mp3'],
     idle: ['idle-1.mp3', 'idle-2.mp3'],
   },
-  asta: {},
+  asta: {
+    // Asta ships the established common-line takes (shared with Vexa's set).
+    // Her skill/ult buckets above are registered but not recorded yet —
+    // list the takes here when the recordings land in voice/asta/.
+    select: ['select-1.mp3', 'select-2.mp3'],
+    battleStart: ['battle-start-1.mp3'],
+    hurt: ['hurt-1.mp3', 'hurt-2.mp3', 'hurt-3.mp3'],
+    lowHp: ['lowhp-1.mp3', 'lowhp-2.mp3'],
+    victory: ['victory-1.mp3', 'victory-2.mp3'],
+    death: ['death-1.mp3', 'death-2.mp3'],
+    idle: ['idle-1.mp3', 'idle-2.mp3'],
+  },
   gwyn: {},
 };
 
@@ -908,6 +920,11 @@ export const HERO_CAST_VOICE: Partial<Record<VoiceHeroId, Partial<Record<SkillId
     sigilSpread: 'sigilSpread',
     rubyLance: 'rubyLance',
     crimsonSwap: 'crimsonSwap',
+  },
+  asta: {
+    herbTonicToss: 'herbTonicToss',
+    vineWard: 'vineWard',
+    cloverBreeze: 'cloverBreeze',
   },
 };
 
@@ -2572,6 +2589,12 @@ export class AudioManager {
         this.noiseBurst(surge.sweepDur, surge.sweepFrom * j, surge.sweepQ, surge.sweepVol, surge.atSec + surge.sweepDelaySec, surge.sweepTo * j, false, 'bandpass', surge.sweepAttackSec);
         this.noiseBurst(surge.washDur, surge.washFrom * j, surge.washQ, surge.washVol, surge.atSec + surge.washDelaySec, surge.washTo * j, false, 'lowpass', surge.washAttackSec);
         if (includeVoice) this.playVoice('scarletStarfall', 0.06, 'jorux');
+        break;
+      }
+      case 'asta': {
+        // Sanctuary of the First Bloom — synth-only until her recorded ult
+        // line lands (bucket registered in HERO_VOICE_FILES above).
+        if (includeVoice) this.playVoice('sanctuaryBloom', 0.25, 'asta');
         break;
       }
     }
