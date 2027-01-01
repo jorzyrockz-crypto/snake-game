@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#a91b0ac",
+    "version": "#38ca09d",
     "date": "Jan 1, 2027",
     "tag": "COMBAT",
-    "title": "Passive mark VFX atlases, tone-down pass,…",
+    "title": "Give Asta the established voice set (shared…",
     "highlights": [
+      "Give Asta the established voice set (shared common-line takes)",
+      "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
@@ -22,9 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
       "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers",
-      "Add missing lord death sprite -mobile twins",
-      "Rename hero Vexa → Asta (id, assets, saves migrated)"
+      "Finish Asta rename in docs, scripts, and manifest leftovers"
     ]
   },
   {
