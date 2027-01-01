@@ -5,9 +5,21 @@ import { CurrencyIcon } from './CurrencyIcon';
 import { EQUIP_RARITY_META, getEquipTemplate } from '../game/equipment';
 import {
   ARENA_EXCHANGE_OFFERS,
+  COIN_TITLE_OFFERS,
   ESSENCE_POUCH_AMOUNT,
   ESSENCE_POUCH_COIN_PRICE,
+  ESSENCE_SELL_AMOUNT,
+  ESSENCE_SELL_COIN_GAIN,
+  GEAR_CRATE_COIN_PRICE,
+  GEAR_CRATE_WEEKLY_CAP,
+  GRAND_ESSENCE_POUCH_AMOUNT,
+  GRAND_ESSENCE_POUCH_COIN_PRICE,
+  HERO_TONIC_COIN_PRICE,
+  HERO_TONIC_WEEKLY_CAP,
+  HERO_TONIC_XP,
   KEYSTONE_SEAL_COIN_PRICE,
+  KEYSTONE_SEAL_ESSENCE_PRICE,
+  KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP,
   KEYSTONE_SEAL_WEEKLY_CAP,
   PET_FRAGMENT_BUNDLE_AMOUNT,
   PET_FRAGMENT_BUNDLE_COIN_PRICE,
@@ -15,6 +27,7 @@ import {
   generateDailyMarketOffers,
   marketRerollCost,
   type ArenaExchangeOffer,
+  type CoinTitleOffer,
   type MarketGearOffer,
   type ShopSaveState,
   type ShopTabId,
@@ -33,6 +46,15 @@ interface ShopOverlayProps {
   onBuyKeystoneSealCoins: () => void;
   onBuyPetFragments?: () => void;
   hasLockedPet?: boolean;
+  onBuyGrandEssencePouch: () => void;
+  onSellEssence: () => void;
+  onBuyGearCrate: () => void;
+  onBuyHeroTonic: () => void;
+  /** Current hero is at the level cap — the tonic would be wasted. */
+  heroAtCap?: boolean;
+  heroName?: string;
+  onBuyKeystoneSealEssence: () => void;
+  onBuyCoinTitle: (offer: CoinTitleOffer) => void;
   onBuyArenaOffer: (offer: ArenaExchangeOffer) => void;
   onClose: () => void;
 }
@@ -49,6 +71,14 @@ export function ShopOverlay({
   onBuyKeystoneSealCoins,
   onBuyPetFragments,
   hasLockedPet = false,
+  onBuyGrandEssencePouch,
+  onSellEssence,
+  onBuyGearCrate,
+  onBuyHeroTonic,
+  heroAtCap = false,
+  heroName = 'Your hero',
+  onBuyKeystoneSealEssence,
+  onBuyCoinTitle,
   onBuyArenaOffer,
   onClose,
 }: ShopOverlayProps) {
@@ -63,6 +93,9 @@ export function ShopOverlay({
   const sealCoinLeft = Math.max(0, KEYSTONE_SEAL_WEEKLY_CAP - sealCoinBought);
   const fragBundleBought = shop.weeklyPurchases['market-pet-frag'] ?? 0;
   const fragBundleLeft = Math.max(0, PET_FRAGMENT_BUNDLE_WEEKLY_CAP - fragBundleBought);
+  const crateLeft = Math.max(0, GEAR_CRATE_WEEKLY_CAP - (shop.weeklyPurchases['market-crate'] ?? 0));
+  const tonicLeft = Math.max(0, HERO_TONIC_WEEKLY_CAP - (shop.weeklyPurchases['market-tonic'] ?? 0));
+  const sealEssenceLeft = Math.max(0, KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP - (shop.weeklyPurchases['market-seal-essence'] ?? 0));
 
   return (
     <div className="shop-backdrop" role="dialog" aria-modal="true" aria-label="In-Game Shop">
@@ -178,7 +211,8 @@ export function ShopOverlay({
                 const isTitleOwned = offer.titleId ? shop.unlockedShopTitles.includes(offer.titleId) : false;
                 const boughtThisWeek = offer.weeklyCap ? (shop.weeklyPurchases[offer.id] ?? 0) : 0;
                 const capped = offer.weeklyCap !== undefined && boughtThisWeek >= offer.weeklyCap;
-                const affordable = !isTitleOwned && !capped && marks >= offer.marksCost;
+                const fragLocked = offer.kind === 'fragments' && !hasLockedPet;
+                const affordable = !isTitleOwned && !capped && !fragLocked && marks >= offer.marksCost;
                 return (
                   <article key={offer.id} className="shop-card">
                     <span className="shop-rarity is-mark">
@@ -195,7 +229,7 @@ export function ShopOverlay({
                         onBuyArenaOffer(offer);
                       }}
                     >
-                      {isTitleOwned ? 'Owned' : capped ? 'Weekly cap reached' : (
+                      {isTitleOwned ? 'Owned' : fragLocked ? 'All pets unlocked' : capped ? 'Weekly cap reached' : (
                         <span className="ui-currency-inline"><CurrencyIcon kind="marks" size={14} /> {offer.marksCost} Marks</span>
                       )}
                     </button>
@@ -253,6 +287,137 @@ export function ShopOverlay({
                   <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {ESSENCE_POUCH_COIN_PRICE.toLocaleString()} Coins</span>
                 </button>
               </article>
+
+              <article className="shop-card">
+                <span className="shop-rarity">Always in stock</span>
+                <h3 className="shop-card-title ui-currency-inline">
+                  <CurrencyIcon kind="essence" size={16} /> Grand Essence Pouch (+{GRAND_ESSENCE_POUCH_AMOUNT})
+                </h3>
+                <p className="shop-card-desc">
+                  Bulk Demon Essence at a better rate than repeated small pouches — for gear forging, pet ranks, and Skill Tree nodes.
+                </p>
+                <button
+                  type="button"
+                  className="shop-buy-btn"
+                  disabled={coins < GRAND_ESSENCE_POUCH_COIN_PRICE}
+                  onClick={() => {
+                    audio?.click();
+                    onBuyGrandEssencePouch();
+                  }}
+                >
+                  <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {GRAND_ESSENCE_POUCH_COIN_PRICE.toLocaleString()} Coins</span>
+                </button>
+              </article>
+
+              <article className="shop-card">
+                <span className="shop-rarity">Always in stock</span>
+                <h3 className="shop-card-title ui-currency-inline">
+                  <CurrencyIcon kind="coin" size={16} /> Sell Essence (−{ESSENCE_SELL_AMOUNT})
+                </h3>
+                <p className="shop-card-desc">
+                  Trade Demon Essence back into Coins for the Gear Stall. The shrine takes its cut — bulk pouches buy cheaper than this pays.
+                </p>
+                <button
+                  type="button"
+                  className="shop-buy-btn"
+                  disabled={essence < ESSENCE_SELL_AMOUNT}
+                  onClick={() => {
+                    audio?.click();
+                    onSellEssence();
+                  }}
+                >
+                  <span className="ui-currency-inline">+ <CurrencyIcon kind="coin" size={14} /> {ESSENCE_SELL_COIN_GAIN.toLocaleString()} Coins</span>
+                </button>
+              </article>
+
+              <article className="shop-card">
+                <span className="shop-rarity is-coin">{crateLeft}/{GEAR_CRATE_WEEKLY_CAP} left this week</span>
+                <h3 className="shop-card-title">Shrine Gear Crate</h3>
+                <p className="shop-card-desc">
+                  A sealed crate of shrine-forged gear — random Common to Sovereign, delivered straight to your Armory.
+                </p>
+                <button
+                  type="button"
+                  className="shop-buy-btn"
+                  disabled={crateLeft <= 0 || coins < GEAR_CRATE_COIN_PRICE}
+                  onClick={() => {
+                    audio?.click();
+                    onBuyGearCrate();
+                  }}
+                >
+                  {crateLeft <= 0 ? 'Weekly cap reached' : (
+                    <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {GEAR_CRATE_COIN_PRICE.toLocaleString()} Coins</span>
+                  )}
+                </button>
+              </article>
+
+              <article className="shop-card">
+                <span className="shop-rarity is-coin">{tonicLeft}/{HERO_TONIC_WEEKLY_CAP} left this week</span>
+                <h3 className="shop-card-title">Hero Heart Tonic (+{HERO_TONIC_XP} XP)</h3>
+                <p className="shop-card-desc">
+                  Grants {HERO_TONIC_XP} XP to {heroName}, your currently selected hero. Hero levels raise HP and attack permanently.
+                </p>
+                <button
+                  type="button"
+                  className="shop-buy-btn"
+                  disabled={heroAtCap || tonicLeft <= 0 || coins < HERO_TONIC_COIN_PRICE}
+                  onClick={() => {
+                    audio?.click();
+                    onBuyHeroTonic();
+                  }}
+                >
+                  {heroAtCap ? 'Hero at level cap' : tonicLeft <= 0 ? 'Weekly cap reached' : (
+                    <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {HERO_TONIC_COIN_PRICE.toLocaleString()} Coins</span>
+                  )}
+                </button>
+              </article>
+
+              <article className="shop-card">
+                <span className="shop-rarity">{sealEssenceLeft}/{KEYSTONE_SEAL_ESSENCE_WEEKLY_CAP} left this week</span>
+                <h3 className="shop-card-title ui-currency-inline">
+                  <CurrencyIcon kind="essence" size={16} /> Keystone Seal
+                </h3>
+                <p className="shop-card-desc">
+                  The same shrine seal, paid in Demon Essence instead of Coins. Counts as a Shrine Medal for Tier-3 Keystones.
+                </p>
+                <button
+                  type="button"
+                  className="shop-buy-btn"
+                  disabled={sealEssenceLeft <= 0 || essence < KEYSTONE_SEAL_ESSENCE_PRICE}
+                  onClick={() => {
+                    audio?.click();
+                    onBuyKeystoneSealEssence();
+                  }}
+                >
+                  {sealEssenceLeft <= 0 ? 'Weekly cap reached' : (
+                    <span className="ui-currency-inline"><CurrencyIcon kind="essence" size={14} /> {KEYSTONE_SEAL_ESSENCE_PRICE.toLocaleString()} Essence</span>
+                  )}
+                </button>
+              </article>
+
+              {COIN_TITLE_OFFERS.map((offer) => {
+                const owned = shop.unlockedShopTitles.includes(offer.titleId);
+                return (
+                  <article key={offer.titleId} className="shop-card">
+                    <span className="shop-rarity is-coin">{owned ? 'Prestige owned' : 'One-time prestige'}</span>
+                    <h3 className="shop-card-title">{offer.label}</h3>
+                    <p className="shop-card-desc">A coin-bought honor title for your profile showcase.</p>
+                    <button
+                      type="button"
+                      className="shop-buy-btn"
+                      disabled={owned || coins < offer.coinPrice}
+                      onClick={() => {
+                        audio?.click();
+                        onBuyCoinTitle(offer);
+                      }}
+                    >
+                      {owned ? 'Owned' : (
+                        <span className="ui-currency-inline"><CurrencyIcon kind="coin" size={14} /> {offer.coinPrice.toLocaleString()} Coins</span>
+                      )}
+                    </button>
+                  </article>
+                );
+              })}
 
               {onBuyPetFragments && (
                 <article className="shop-card">
