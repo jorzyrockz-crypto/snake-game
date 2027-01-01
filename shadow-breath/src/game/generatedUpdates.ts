@@ -4,6 +4,21 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#30e838d",
+    "date": "Jan 1, 2027",
+    "tag": "COMBAT",
+    "title": "Level-up crest: park above hero head, 10%…",
+    "highlights": [
+      "Level-up crest: park above hero head, 10% smaller",
+      "Document mandatory build & deploy rules for all agents",
+      "World Map hero journey, winged Level-Up VFX, single-row header, Badge/Title equip & unified EXP",
+      "Sakura Mon coin drops, currency icons UI, persistent hero levels & level-up VFX",
+      "Add 100-fragment Pet Unlock system, Sakura Mon coin icon & 4x4 drop atlas",
+      "Add Coins + 3-tab Shrine Market, 6 pet atlases, projectile sheet, and Abyss minimap fix",
+      "Wire remaining 6 Armory passives, apply emil-design-eng UI & Canvas easing polish"
+    ]
+  },
+  {
     "version": "#dac7ed8",
     "date": "Dec 31, 2026",
     "tag": "COMBAT",
@@ -54,20 +69,10 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
     "version": "#f0ef5eb",
     "date": "Dec 29, 2026",
-    "tag": "COMBAT",
+    "tag": "NEW",
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
-      "Optimize Shadow Breath for mobile/tablet Android",
-      "self-heal missing boss skill/body atlas art at draw sites",
-      "Show the Abyss record on Chapter VII",
-      "One gate for the Abyss: Story VII, no mode tile",
-      "simplify Stage 2 Asura hazard rendering on mobile (richEffectsEnabled off)",
-      "simplify Stage 3 DragonOni hazard rendering on mobile (richEffectsEnabled off)",
-      "cache Stage 6 Arachnid hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "cache Stage 5 Kitsune hazard gradients and gate shadowBlur on richEffectsEnabled",
-      "Close Boss Rush on the sovereign: seven fights, VII on the throne",
-      "cache Stage 4 Demon God hazard gradients and gate shadowBlur/strokes on richEffectsEnabled",
-      "boss death sprite dissolve strips use image dimensions on mobile"
+      "Optimize Shadow Breath for mobile/tablet Android"
     ]
   }
 ];
