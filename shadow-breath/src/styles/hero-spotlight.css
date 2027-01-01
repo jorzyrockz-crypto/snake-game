@@ -3094,3 +3094,25 @@
   .spotlight-sys-btn { min-width: 40px; }
   .spotlight-stat-upgrade { min-height: 32px; padding: 5px 12px; }
 }
+
+/* ── Overlay touch targets (deep mobile audit) ────────────────────────────
+   Measured on real phone sizes: tabs/segmented controls sat at 24–30px and
+   several close buttons at 28–34px — fine for a mouse, fiddly for a thumb.
+   Coarse pointers get 36–44px floors. Battle medallions/D-pad keep their
+   cluster sizing (they form one large touch surface and are user-adjustable
+   in the touch-layout editor). */
+@media (pointer: coarse) {
+  .arena-seg-btn { min-height: 36px; }
+  .miss-tab { min-height: 36px; }
+  .miss-close-btn { min-width: 40px; min-height: 40px; }
+  .settings-tab { min-height: 38px; }
+  .settings-done-link { min-height: 36px; padding-top: 8px; padding-bottom: 8px; }
+  .pets-close { min-width: 40px; min-height: 40px; }
+  .shop-reroll-btn { min-height: 44px; }
+  .wmap-btn { min-height: 38px; }
+  .wmap-diff-btn { min-height: 36px; }
+  .wmap-drawer-close { min-width: 38px; min-height: 38px; }
+  .wmap-ep-pill { min-height: 36px; }
+  .spotlight-roster-chevron { min-width: 40px; min-height: 40px; }
+  .pause-gfd-hint { min-height: 32px; padding-top: 7px; padding-bottom: 7px; }
+}
