@@ -1528,11 +1528,10 @@
   }
 }
 
-/* Title screen prints a topline (AN ORIGINAL ACTION RPG / WISTERIA FRONTIER)
-   across the very top; drop the gear below it. */
-#app.app-screen-title .settings-gear {
-  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 34px);
-}
+/* (Removed: the title screen used to drop the fixed gear below its
+   topline via #app.app-screen-title .settings-gear { top: ... }. The
+   title header now renders its own gear in-flow — App hides the global
+   fixed gear on title — so no offset rule is needed here.) */
 
 /* One dialog on top of everything: results (z 80) and the battle HUD included. */
 .settings-overlay-backdrop.settings-overlay-backdrop {
