@@ -14,6 +14,7 @@ export interface DifficultyConfig {
   badge: string;
   color: string;
   enemyHpMul: number;
+  enemyFlatHpBonus: number;
   enemyDmgMul: number;
   bossHpMul: number;
   enemySpeedMul: number;
@@ -40,6 +41,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     badge: 'EASY',
     color: '#7dd3fc',
     enemyHpMul: 0.85,
+    enemyFlatHpBonus: 50,
     enemyDmgMul: 0.75,
     bossHpMul: 0.85,
     enemySpeedMul: 0.95,
@@ -51,7 +53,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     bossUltFrac: 0.2,
     eliteChance: 0,
     storyWaves: {
-      1: [6, 8],          // 2 waves -> 14 kills
+      1: [10, 12, 12],      // 3 waves -> 34 kills
       2: [8, 8],          // 2 waves -> 16 kills
       3: [7, 8, 9],       // 3 waves -> 24 kills
       4: [8, 9, 10],      // 3 waves -> 27 kills
@@ -67,6 +69,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     badge: 'NORMAL',
     color: '#fbbf24',
     enemyHpMul: 1.0,
+    enemyFlatHpBonus: 200,
     enemyDmgMul: 1.0,
     bossHpMul: 1.0,
     enemySpeedMul: 1.0,
@@ -78,7 +81,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     bossUltFrac: 0.25,
     eliteChance: 0.05,
     storyWaves: {
-      1: [8, 8, 8],           // 3 waves -> 24 kills (matches STAGE_1_TUNING.bossAtKills)
+      1: [12, 14, 14],        // 3 waves -> 40 kills
       2: [8, 10, 10],         // 3 waves -> 28 kills
       3: [8, 9, 10, 10],      // 4 waves -> 37 kills
       4: [10, 10, 12, 12],    // 4 waves -> 44 kills
@@ -94,7 +97,8 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     label: 'Hell',
     badge: 'HELL',
     color: '#fb7185',
-    enemyHpMul: 1.4,
+    enemyHpMul: 1.85,
+    enemyFlatHpBonus: 500,
     enemyDmgMul: 1.3,
     bossHpMul: 1.3,
     enemySpeedMul: 1.12,
@@ -106,7 +110,7 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     bossUltFrac: 0.33,
     eliteChance: 0.22,
     storyWaves: {
-      1: [8, 9, 9, 10],             // 4 waves -> 36 kills
+      1: [14, 15, 16, 17],          // 4 waves -> 62 kills
       2: [9, 10, 11, 12],           // 4 waves -> 42 kills
       3: [9, 10, 11, 12, 12],       // 5 waves -> 54 kills
       4: [10, 11, 12, 13, 14],      // 5 waves -> 60 kills

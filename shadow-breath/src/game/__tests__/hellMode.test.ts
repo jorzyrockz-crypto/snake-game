@@ -15,7 +15,10 @@ const NO_INPUT = {
 describe('Enhanced Hell Mode — stats, elite minions, bosses & rewards', () => {
   it('exposes real mechanical AI scaling multipliers on Hell (less sponge HP, faster cadence)', () => {
     const hell = DIFFICULTY_CONFIG.hell;
-    expect(hell.enemyHpMul).toBe(1.4);
+    expect(hell.enemyHpMul).toBe(1.85);
+    expect(DIFFICULTY_CONFIG.easy.enemyFlatHpBonus).toBe(50);
+    expect(DIFFICULTY_CONFIG.normal.enemyFlatHpBonus).toBe(200);
+    expect(hell.enemyFlatHpBonus).toBe(500);
     expect(hell.windupMul).toBeLessThan(1);
     expect(hell.recoverMul).toBeLessThan(1);
     expect(hell.attackCdMul).toBeLessThan(1);

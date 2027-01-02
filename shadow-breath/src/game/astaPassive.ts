@@ -5,8 +5,8 @@ export const CLOVER_MOTE_TUNING = {
   magnetRadius: 170,
   magnetSpeed: 480,
   pickupRadius: 36,
-  healPct: 0.08,
-  speedBuffSec: 2.8,
+  healPct: 0.04,
+  speedBuffSec: 2.0,
 } as const;
 
 export const CLOVER_MOTE_FRAMES: Readonly<Record<CloverMotePhase, { start: number; durationsMs: readonly number[] }>> = {

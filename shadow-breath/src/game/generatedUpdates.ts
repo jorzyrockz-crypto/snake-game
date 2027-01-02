@@ -66,6 +66,9 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
+      "Raise mobile overlay touch targets to 36-44px floors",
+      "Fix mobile landscape hub: topbar crush and small touch targets",
+      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
@@ -73,10 +76,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers",
-      "Add missing lord death sprite -mobile twins",
-      "Rename hero Vexa → Asta (id, assets, saves migrated)"
+      "Undo hero rename: Asta is Vexa again"
     ]
   },
   {

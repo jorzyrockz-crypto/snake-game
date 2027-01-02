@@ -7,11 +7,11 @@ export const ENDGAME_MODE_XP_LOSS = 40;
 
 /**
  * Smooth polynomial XP curve for persistent Hero Levels (1 -> 25).
- * Lv 1->2 = 120, Lv 5->6 = 1,708, Lv 10->11 = 5,361.
+ * Lv 1->2 = 280, Lv 2->3 = 879, Lv 5->6 = 3,984, Lv 10->11 = 12,508.
  */
 export function heroXpForNextLevel(level: number): number {
   const clamped = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(level)));
-  return Math.round(120 * Math.pow(clamped, 1.65));
+  return Math.round(280 * Math.pow(clamped, 1.65));
 }
 
 export interface HeroLevelBonuses {

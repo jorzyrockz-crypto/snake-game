@@ -72,7 +72,7 @@ export function getEpisodeStages(episode: number): EpisodeStageDef[] {
       title: entry.title,
       lore: entry.lore,
       hasBoss: part === 3,
-      waveScale: part === 1 ? 0.55 : part === 2 ? 0.75 : 1.0,
+      waveScale: part === 1 ? 0.75 : part === 2 ? 0.9 : 1.0,
     };
   });
 }
@@ -81,11 +81,11 @@ export function getEpisodeStageDef(episode: number, part: EpisodePart): EpisodeS
   return getEpisodeStages(episode)[part - 1];
 }
 
-/** Scales a chapter's base wave plan for Episode parts 1 (0.55×) and 2 (0.75×); part 3 stays 1.00×. */
+/** Scales a chapter's base wave plan for Episode parts 1 (0.75×) and 2 (0.90×); part 3 stays 1.00×. */
 export function scaledEpisodeWavePlan(plan: readonly number[], part?: EpisodePart): number[] {
   if (!part || part === 3) return [...plan];
-  const scale = part === 1 ? 0.55 : 0.75;
-  const floor = part === 1 ? 5 : 6;
+  const scale = part === 1 ? 0.75 : 0.9;
+  const floor = part === 1 ? 8 : 9;
   return plan.map((count) => Math.max(floor, Math.round(count * scale)));
 }
 

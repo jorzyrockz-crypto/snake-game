@@ -290,3 +290,29 @@ Exact base values from `src/game/config.ts`:
 - **Jorux (`JORUX_TUNING`):**
   - S1 `sigilSpread` totals `30` (`11` contact + `19` starburst detonation)
   - S3 `crimsonSwap` totals `51` (`17` per dragon head × 3 lanes)
+
+## 2027-01-02 Slow-Grind Balance & Pacing Pass (Per-Hero Log)
+
+Logged so future agents know exact current numbers and intent (make armor, stats, skill tree & shop upgrades meaningful):
+
+### Global Monster, Stage & XP Tuning
+- **Base `ENEMIES` HP** (`config.ts`): `demon 44→85`, `fast 30→58`, `armored 88→170`, `winged 36→70`, `reaper 48→95`, `inferno 76→150`.
+- **Flat non-boss HP bonus** (`difficulty.ts` `enemyFlatHpBonus`): Easy **`+50`**, Normal **`+200`**, Hell **`+500`** (applied in `spawnEnemy` after `enemyHpMul`).
+- **Hell `enemyHpMul`:** `1.65 → 1.40 → 1.85` (paired with mechanical AI escalation: `enemySpeedMul 1.12`, `windupMul 0.84`, `recoverMul 0.78`, `attackCdMul 0.80`, `projectileSpeedMul 1.18`, `eliteChance 0.22`).
+- **Stage 1 pacing:** `episodes.ts` `waveScale` Part 1 `0.55→0.75` (floor `5→8`), Part 2 `0.75→0.90` (floor `6→9`); Ch.1 `storyWaves`: Easy `[10,12,12]` (`34`), Normal `[12,14,14]` (`40`), Hell `[14,15,16,17]` (`62`); `STAGE_1_TUNING.bossHp`: `600→1200`.
+- **Persistent Hero XP curve** (`heroLevel.ts`): `heroXpForNextLevel` base **`120 → 280`** (`Lv.1→2 = 280`, `Lv.2→3 = 879`).
+- **Generic melee combo scaling** (`simulation.ts` `basicHit`): flat `damage + combo*4` / heavy `1.8×` → proportional **`1.0× / 1.1× / 1.25×`** / heavy **`1.5×`**.
+
+### Per-Hero Stock-Passive Dampeners (~40–50% Trim)
+| Hero | Change |
+| --- | --- |
+| **Yuki** | `critChance 0.18→0.10`, `shatterCritBonus 0.35→0.18`, `shatterBurstDamage 11→6`, `barrierHpPct 0.15→0.08`, `barrierDamageReductionPct 0.20→0.10`, Hit-3 free mini-crescent `100%→25%` of S1 (`5` dmg) |
+| **Ren** | Ignite energy refund on burning hits `+6 → +3` (`simulation.ts`) |
+| **Zeko** | `TEMPEST_FANG_OVERDRIVE.staticBonus 10 → 5` |
+| **Lumi** | `FAERIE_WARD` shield `35→18`, heal `8%→4%`, speed `15%→10%` |
+| **Theo** | `EARTH_AEGIS.shield 45 → 22` |
+| **Vexa** | `VEXA_HEX.damageTakenMultiplier 1.15→1.08`, `stackDetonationBonusPct 0.30→0.15` |
+| **Hana** | `THOUSAND_PETAL_ECLIPSE.healHp 12 → 6` |
+| **Jorux** | `JORUX_TUNING` `kiAttackSpeedPerStack 0.05→0.025`, `kiDamagePerStack 0.04→0.02`, `barrierHp 45→22` |
+| **Asta** | `CLOVER_MOTE_TUNING` `healPct 0.08→0.04`, `speedBuffSec 2.8→2.0` (`astaPassive.ts`) |
+| **Gwyn** | `PASSIVE_CONFIG.pve` `soldierHpRatio 0.60→0.35`, `soldierAtkRatio 0.40→0.24`, `domainAtkBonus 0.35→0.22`, `domainLifestealToGwyn 0.15→0.07` (`gwynPassive.ts`) |

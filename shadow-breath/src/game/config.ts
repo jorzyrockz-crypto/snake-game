@@ -663,18 +663,18 @@ export const YUKI_FROSTBITE = {
   chillDuration: 6,
   slowPerStack: 0.08,
   freezeDuration: 1.5,
-  critChance: 0.18,
+  critChance: 0.1,
   critMultiplier: 1.5,
-  shatterCritBonus: 0.35,
-  shatterBurstDamage: 11,
+  shatterCritBonus: 0.18,
+  shatterBurstDamage: 6,
   shatterBurstRadius: 95,
   spireLaunchDuration: 0.45,
   spireLaunchHeight: 44,
   spireStun: 0.55,
   spireBossStun: 0.25,
   barrierDuration: 4,
-  barrierHpPct: 0.15,
-  barrierDamageReductionPct: 0.2,
+  barrierHpPct: 0.08,
+  barrierDamageReductionPct: 0.1,
   novaTouchdownAt: 0.88,
   novaDuration: 1.76,
 } as const;
@@ -844,13 +844,13 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
  */
 export const VEXA_HEX = {
   duration: 4,
-  damageTakenMultiplier: 1.15,
+  damageTakenMultiplier: 1.08,
   maxStacks: 3,
   /** S1 decoy burst: blinded demons miss this often, for this long. */
   blindDuration: 2.5,
   blindMissChance: 0.4,
   /** Phantom Eclipse: bonus damage per Hex stack consumed (fraction of its hit). */
-  stackDetonationBonusPct: 0.3,
+  stackDetonationBonusPct: 0.15,
   /** Grimm's Guile crit applied to Vexa's landed damage (see pets.ts). */
   critChance: 0.08,
   critMultiplier: 1.5,
@@ -925,7 +925,7 @@ export const ECLIPSE_HOWL = {
  * `pulse` is the effect-local time that phase started.
  */
 export const EARTH_AEGIS = {
-  shield: 45,
+  shield: 22,
   duration: 6,
   activationFps: 15,
   activationDelay: 0.2,
@@ -1019,7 +1019,7 @@ export const THOUSAND_PETAL_ECLIPSE = {
   key: 'E / K',
   damage: 75,
   radius: 1600,
-  healHp: 12, // rebalance: 18 → 12 (the wide blast's subsidy, not the blast)
+  healHp: 6, // stock passive dampener pass (was 12)
   lanternHeal: 10,
   duration: 1.05,
 } as const;
@@ -1044,9 +1044,9 @@ export const JORUX_TUNING = {
   // Azure Dragon Fist kit (Dragon Spirit Resonance passive)
   kiMaxStacks: 5,
   kiDurationSec: 6.0,
-  kiAttackSpeedPerStack: 0.05, // +5% attack speed per Dragon Ki stack
-  kiDamagePerStack: 0.04, // +4% dragonfire damage per Dragon Ki stack
-  barrierHp: 45, // Dragon Barrier pool granted at Azure Overdrive (5 stacks)
+  kiAttackSpeedPerStack: 0.025, // +2.5% attack speed per Dragon Ki stack (was 5%)
+  kiDamagePerStack: 0.02, // +2% dragonfire damage per Dragon Ki stack (was 4%)
+  barrierHp: 22, // Dragon Barrier pool granted at Azure Overdrive (was 45)
   empoweredDamageMult: 1.3,
   empoweredRadiusMult: 1.25,
   orbDamage: 11, // Azure Dragon Sphere contact (pierce) damage
@@ -1624,10 +1624,10 @@ export const FAERIE_WARD = {
   duration: 4.15,
   /** Frame 2 of the 12fps sheet: shield, heal and speed blessing land here. */
   shieldFrame: 2,
-  shield: 35,
+  shield: 18,
   shieldDuration: 3.5,
-  healPct: 0.08,
-  speedPct: 0.15,
+  healPct: 0.04,
+  speedPct: 0.1,
   radius: 140,
   burstFrame: 9,
   burstDamage: 16,
@@ -1660,7 +1660,7 @@ export const TEMPEST_FANG_OVERDRIVE = {
   range: 350,
   stun: 1.5,
   bossStun: 0.6,
-  staticBonus: 10,
+  staticBonus: 5,
 } as const;
 
 /**
@@ -3556,12 +3556,12 @@ export const ENEMIES: Record<EnemyKind, {
   atlas: DemonAsset;
   size: number;
 }> = {
-  demon: { hp: 44, speed: 62, damage: 10, xp: 18, score: 100, color: '#a78bfa', atlas: 'forestDemon', size: 153 },
-  fast: { hp: 30, speed: 102, damage: 6, xp: 16, score: 120, color: '#f0abfc', atlas: 'forestDemon', size: 130 },
-  armored: { hp: 88, speed: 42, damage: 16, xp: 28, score: 180, color: '#94a3b8', atlas: 'crimsonElite', size: 171 },
-  winged: { hp: 36, speed: 88, damage: 10, xp: 24, score: 150, color: '#c084fc', atlas: 'purpleWinged', size: 162 },
-  reaper: { hp: 48, speed: 52, damage: 14, xp: 32, score: 210, color: '#5eead4', atlas: 'tealReaper', size: 171 },
-  inferno: { hp: 76, speed: 38, damage: 18, xp: 42, score: 280, color: '#fb923c', atlas: 'fireArmored', size: 185 },
+  demon: { hp: 85, speed: 62, damage: 10, xp: 18, score: 100, color: '#a78bfa', atlas: 'forestDemon', size: 153 },
+  fast: { hp: 58, speed: 102, damage: 6, xp: 16, score: 120, color: '#f0abfc', atlas: 'forestDemon', size: 130 },
+  armored: { hp: 170, speed: 42, damage: 16, xp: 28, score: 180, color: '#94a3b8', atlas: 'crimsonElite', size: 171 },
+  winged: { hp: 70, speed: 88, damage: 10, xp: 24, score: 150, color: '#c084fc', atlas: 'purpleWinged', size: 162 },
+  reaper: { hp: 95, speed: 52, damage: 14, xp: 32, score: 210, color: '#5eead4', atlas: 'tealReaper', size: 171 },
+  inferno: { hp: 150, speed: 38, damage: 18, xp: 42, score: 280, color: '#fb923c', atlas: 'fireArmored', size: 185 },
   boss: { hp: 180, speed: 35, damage: 16, xp: 70, score: 600, color: '#fb7185', atlas: 'overlord', size: 230 },
 };
 
@@ -3869,7 +3869,7 @@ export const STAGE_1_TUNING = {
   bossAtKills: 24,
   spawnCap: 3,
   spawnInterval: 1.0,
-  bossHp: 600, // SB_B05 recalibration: verified multi-tick skill damage (was 450)
+  bossHp: 1200, // SB_B05 recalibration: verified multi-tick skill damage (was 450)
   bossAliveSpawnCap: 2,
   bossAliveSpawnInterval: 2.0,
 } as const;

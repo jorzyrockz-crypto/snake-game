@@ -1991,7 +1991,9 @@ function zekoBasicHit(state: GameState, combo: number, kind: 'light' | 'heavy'):
   const player = state.player;
   const character = CHARACTERS.zeko;
   const range = kind === 'heavy' ? character.range + 42 : character.range + combo * 9;
-  const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
+  const damage = kind === 'heavy'
+    ? Math.round(character.damage * 1.5)
+    : Math.round(character.damage * (combo === 3 ? 1.25 : combo === 2 ? 1.1 : 1.0));
   let hitAny = false;
   const hitIds: number[] = [];
   state.enemies.forEach((enemy) => {
@@ -2553,7 +2555,9 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
   const player = state.player;
   const character = CHARACTERS[state.char];
   const range = kind === 'heavy' ? character.range + 42 : character.range + combo * 9;
-  const damage = kind === 'heavy' ? character.damage * 1.8 : character.damage + combo * 4;
+  const damage = kind === 'heavy'
+    ? Math.round(character.damage * 1.5)
+    : Math.round(character.damage * (combo === 3 ? 1.25 : combo === 2 ? 1.1 : 1.0));
   state.enemies.forEach((enemy) => {
     if (enemy.dead) return;
     const dx = (enemy.x - player.x) * player.facing;
@@ -2567,15 +2571,26 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
         state.hitStop = Math.max(state.hitStop, kind === 'light' ? 0.045 : 0.035);
         if (!enemy.dead) applyIgnite(enemy, kind === 'heavy' ? 4.5 : 3.2);
         if (wasBurning) {
-          const igniteGain = addEnergy(state, 6);
+          const igniteGain = addEnergy(state, 3);
           floatText(state, enemy.x, groundY(enemy.lane) - 88, `Ignite +${Math.round(igniteGain)} energy`, '#ffd18a');
         }
       }
     }
   });
-  // Yuki's combo finisher (Hit 3) looses a real ice projectile down the lane.
+  // Yuki's combo finisher (Hit 3) looses a light chip mini-crescent (25% of S1 skill damage).
   if (state.char === 'yuki' && kind === 'light' && combo === 3) {
-    addSkillEffect(state, 'frostCrescent', player.x + player.facing * 30, player.lane, player.facing, 0.72);
+    addSkillEffect(
+      state,
+      'frostCrescent',
+      player.x + player.facing * 30,
+      player.lane,
+      player.facing,
+      0.72,
+      0,
+      false,
+      [],
+      Math.max(1, Math.round(YUKI_SKILLS.frostCrescent.damage * 0.25)),
+    );
   }
 }
 
@@ -3980,7 +3995,7 @@ function updateSkills(state: GameState, dt: number): void {
         if (dx > -52 - body && dx < 72 + body && Math.abs(enemy.lane - effect.lane) < 0.62) {
           effect.hits.push(enemy.id);
           // Piercing wave: lesser demons are shoved back, bosses barely budge.
-          damageEnemy(state, enemy, YUKI_SKILLS.frostCrescent.damage, effect.facing, true, enemy.kind === 'boss' ? 9 : 22);
+          damageEnemy(state, enemy, effect.damage ?? YUKI_SKILLS.frostCrescent.damage, effect.facing, true, enemy.kind === 'boss' ? 9 : 22);
           if (!enemy.dead) applyChill(state, enemy, 1);
           burst(state, enemy.x, groundY(enemy.lane) - 55, '#b9f4ff', 8, 110);
         }
@@ -8679,10 +8694,16 @@ export function spawnEnemy(
       enemy.hp = scaled;
       enemy.maxHp = scaled;
     }
-  } else if (diffCfg.enemyHpMul !== 1) {
-    const scaled = Math.max(1, Math.round(enemy.maxHp * diffCfg.enemyHpMul));
-    enemy.hp = scaled;
-    enemy.maxHp = scaled;
+  } else {
+    if (diffCfg.enemyHpMul !== 1) {
+      const scaled = Math.max(1, Math.round(enemy.maxHp * diffCfg.enemyHpMul));
+      enemy.hp = scaled;
+      enemy.maxHp = scaled;
+    }
+    if (!enemy.heroId && diffCfg.enemyFlatHpBonus > 0) {
+      enemy.hp += diffCfg.enemyFlatHpBonus;
+      enemy.maxHp += diffCfg.enemyFlatHpBonus;
+    }
   }
   if (diffCfg.enemyDmgMul !== 1) {
     enemy.damage = Math.max(1, Math.round(enemy.damage * diffCfg.enemyDmgMul));
