@@ -216,7 +216,14 @@ export function PetSanctuaryOverlay({
             <div className="pets-name-row">
               <h3 className="pets-name">{cfg.name}</h3>
               <span className="pets-rank-text">
-                {unlocked ? `Rank ${rank} / ${PET_MAX_RANK}` : `${Math.min(frags, PET_UNLOCK_FRAGMENTS)} / ${PET_UNLOCK_FRAGMENTS} Fragments`}
+                {unlocked ? (
+                  `Rank ${rank} / ${PET_MAX_RANK}`
+                ) : (
+                  <span className="ui-currency-inline">
+                    <CurrencyIcon kind="fragment" size={14} />
+                    {`${Math.min(frags, PET_UNLOCK_FRAGMENTS)} / ${PET_UNLOCK_FRAGMENTS} Fragments`}
+                  </span>
+                )}
               </span>
             </div>
             <p className="pets-role">{cfg.title} · Automatic companion</p>
@@ -308,7 +315,11 @@ export function PetSanctuaryOverlay({
                       onSummon(selectedId);
                     }}
                   >
-                    {readyToSummon ? `Summon ${cfg.name}!` : `${frags} / ${PET_UNLOCK_FRAGMENTS} Fragments`}
+                    {readyToSummon ? (
+                      <span className="ui-currency-inline"><CurrencyIcon kind="fragment" size={15} />{`Summon ${cfg.name}!`}</span>
+                    ) : (
+                      <span className="ui-currency-inline"><CurrencyIcon kind="fragment" size={14} />{`${frags} / ${PET_UNLOCK_FRAGMENTS} Fragments`}</span>
+                    )}
                   </button>
                 </div>
               )}

@@ -2977,13 +2977,20 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
   }
   ctx.restore();
 
-  const image = usableImage(assets.get(cfg.atlas.asset), 2048, 2048);
+  const isSinglePortrait = cfg.atlas.grid.cols === 1 && cfg.atlas.grid.rows === 1;
+  const expectedDim = isSinglePortrait ? 1024 : 2048;
+  const image = usableImage(assets.get(cfg.atlas.asset), expectedDim, expectedDim);
+  if (!image) requestAtlasArt(assets, cfg.atlas.asset);
   ctx.save();
   ctx.translate(snappedCoord(pet.x), snappedCoord(bottomY));
   ctx.scale(state.player.facing, 1);
   if (image) {
-    const petCell = loadedImageWidth(image) / 4;
-    ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
+    if (isSinglePortrait) {
+      ctx.drawImage(image, -size / 2, -size, size, size);
+    } else {
+      const petCell = loadedImageWidth(image) / cfg.atlas.grid.cols;
+      ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
+    }
   } else if (pet.id === 'grimm') {
     drawGrimmFallback(ctx, size, pet.state);
   } else {

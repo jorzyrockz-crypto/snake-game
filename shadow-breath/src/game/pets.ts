@@ -958,16 +958,13 @@ export function sanitizePetSave(raw: unknown): PetSaveState {
   if (Array.isArray(src.unlockedIds)) {
     for (const id of src.unlockedIds) {
       if (typeof id === 'string' && validIds.has(id as PetId)) {
-        // On legacy saves where all 8 were auto-listed, only keep explicitly invested or equipped ones.
         const isStarter = STARTER_PET_IDS.includes(id as PetId);
-        const isExplicitlyEquipped =
-          src.equippedByHero && Object.values(src.equippedByHero).includes(id as PetId);
         // The pre-fragment auto-list wrote exactly HERO_PET_IDS (the eight pets of
-        // that era). Keying off PET_IDS.length broke the moment stage pets joined
-        // the roster, and legacy saves silently kept pets they never invested in.
+        // that era). Only starters and explicitly upgraded pets survive migration;
+        // heroes that originally had no starter pet must earn 100 fragments first.
         const isLegacyAllEight = HERO_PET_IDS.every((heroPet) => src.unlockedIds!.includes(heroPet))
           && !src.fragments;
-        if (isStarter || isExplicitlyEquipped || !isLegacyAllEight) {
+        if (isStarter || !isLegacyAllEight) {
           unlocked.add(id as PetId);
         }
       }
@@ -980,6 +977,9 @@ export function sanitizePetSave(raw: unknown): PetSaveState {
         equippedByHero[hero] = null;
       } else if (typeof pet === 'string' && validIds.has(pet as PetId) && unlocked.has(pet as PetId)) {
         equippedByHero[hero] = pet as PetId;
+      } else {
+        // Locked pet (<100 fragments, not a starter): unmount cleanly.
+        equippedByHero[hero] = null;
       }
     }
   }
@@ -1129,6 +1129,9 @@ export function equipPetExclusive(
   petId: PetId | null,
 ): PetSaveState {
   const base = petSave ?? emptyPetSave();
+  if (petId !== null && !isPetUnlocked(base, petId)) {
+    return base;
+  }
   if (petId !== null && findPetOwner(base, petId, heroId) !== null) {
     return base;
   }
@@ -1144,11 +1147,10 @@ export function resolveActivePetId(
   defaultPetId?: PetId,
 ): PetId | null {
   const hasExplicit = petSave?.equippedByHero && Object.prototype.hasOwnProperty.call(petSave.equippedByHero, heroId);
-  if (hasExplicit) {
-    const picked = petSave!.equippedByHero[heroId];
-    return picked ?? null;
-  }
-  return defaultPetId ?? null;
+  const candidate = hasExplicit ? (petSave!.equippedByHero[heroId] ?? null) : (defaultPetId ?? null);
+  if (!candidate) return null;
+  // Never spawn a non-starter pet unless it has been unlocked (100 fragments).
+  return isPetUnlocked(petSave, candidate) ? candidate : null;
 }
 
 export function isSignatureBondActive(petId: PetId | null | undefined, heroId: string): boolean {

@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f1a6cb0",
+    "version": "#8c0f791",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Fix dual loading runners sizing and…",
+    "title": "PixiJS Phase 1-2: shared…",
     "highlights": [
+      "PixiJS Phase 1-2: shared PixiBattleRenderer, Settings toggle, Crisp Low override & low-VFX gate",
       "Fix dual loading runners sizing and baseline alignment",
       "Fix phone Low preset lag and flicker (0.75x / DPR 1.0 / balanced)",
       "Balance: slow-grind monster HP (+50/+200/+500), Stage 1 pacing, XP curve & passive dampeners",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
       "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
-      "Stop Kurokage's projectile sheets doubling with their procedural cores",
-      "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist"
+      "Stop Kurokage's projectile sheets doubling with their procedural cores"
     ]
   },
   {

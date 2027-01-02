@@ -1,7 +1,7 @@
 {
-  "version": "516794ba7476",
-  "totalFiles": 826,
-  "totalBytes": 267691090,
+  "version": "18815c5729bb",
+  "totalFiles": 827,
+  "totalBytes": 267696228,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "2ad1a44c8bb3",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -540,6 +540,7 @@
     "./resources/ui/mode-lantern.webp": "a9f164a7db2c",
     "./resources/ui/mode-story.webp": "69dae12348de",
     "./resources/ui/mode-survival.webp": "1e586805b72c",
+    "./resources/ui/pet-fragment.webp": "25e2a2309c98",
     "./resources/ui/shop/coin-purse.webp": "474f3ef47a27",
     "./resources/ui/shop/essence-pouch.webp": "a279870bbaff",
     "./resources/ui/shop/gear-crate.webp": "b33182fa2b0e",
