@@ -122,10 +122,30 @@ atlases), the registry/loader in `src/game/assets.ts`, and drawing code in
   a death atlas, and per-attack VFX sheets (`*_BOSS_SKILLS` +
   `*_BOSS_ATLASES`). Kurokage's ten effect sheets follow the exact contract
   in `LORD1_VFX_SPEC.md`; the others follow the same 4×4 pattern.
-- **Ground/backgrounds:** per-stage backdrops via `BACKGROUNDS` keys
-  (`shrine`, `infernoFortress`, `bloodCitadel`, `kitsuneShrine`,
-  `webbedCavern`, `throneOfTheSixSeals`, …) plus procedural backdrop
-  particles (`BossBackdropParticles`).
+- **Ground/backgrounds:** per-stage backdrops via `BACKGROUNDS` keys plus
+  procedural backdrop particles (`BossBackdropParticles`). Every stage has its
+  own file — audited 2027-01-01, when Stage 3 was still borrowing Stage 1's
+  shrine art through `artFallback`:
+
+  | Stage | Boss | `BACKGROUNDS` key | file |
+  | --- | --- | --- | --- |
+  | 1 Cherry Blossom Shrine | Samurai | `shrine` | `boss-1-shrine-backdrop.webp` |
+  | 2 Inferno Fortress | Asura | `infernoFortress` | `boss-2-inferno-backdrop.webp` |
+  | 3 Moonlit Dragon-Peak Temple | Dragon-Oni | `dragonPeak` | `boss-3-dragon-peak-backdrop.webp` |
+  | 4 Blood Eclipse Citadel | Demon God | `bloodCitadel` | `boss-4-blood-citadel-backdrop.webp` |
+  | 5 Moonlit Kitsune Shrine | Kitsune | `kitsuneShrine` | `boss-5-kitsune-shrine-backdrop.webp` |
+  | 6 Subterranean Webbed Cavern | Arachnid | `webbedCavern` | `boss-6-webbed-cavern-backdrop.webp` |
+  | 7 The Throne of the Six Seals | Kurokage | `throneOfSixSeals` | `lord-1-throne-six-seals-backdrop.webp` |
+
+  Each ships a `-mobile.webp` phone/tablet twin at 2/3 (`registerBackdrop`);
+  Stage 3's is 1920×1080 + 1280×720, lossy VP8 (q90 / q82), shaded in game by
+  the renderer's `cover-shade` gradient. Survival's six arenas and the
+  Abyss/Lantern modes have their own sets (`SURVIVAL_BACKGROUNDS`,
+  `LANTERN_SHRINE_BACKGROUND`); hunter dossiers deliberately reuse arena art
+  (`HUNTER_BACKDROPS`), except Jorux's own `jorux-sky-dragon-backdrop.webp`.
+  Regression: `src/game/dragononiBackdrop.test.ts` (no two stages share a file)
+  and `src/game/bossRushTheme.test.ts` (seven distinct rail backdrops).
+  QC: `docs/dragon-peak-backdrop-qc.png`.
 
 ## UI art
 

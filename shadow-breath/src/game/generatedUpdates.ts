@@ -4,11 +4,14 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c8a66e6",
+    "version": "#87e4204",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Give Jorux his own dossier backdrop instead…",
+    "title": "Mobile title: two-column mode deck so cards…",
     "highlights": [
+      "Mobile title: two-column mode deck so cards never clip",
+      "Mobile map minimized: one-row topbar, smaller pins, narrower drawer",
+      "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
       "Give Jorux his own dossier backdrop instead of Vexa's",
       "Redraw Gwyn's S1, S3 and Ult skill icons to match the painterly basic + S2 set",
       "Gwyn SFX v2: full spec pass — basics, projectile, remnant/extract, clone slash/shatter/dissolve",
@@ -21,10 +24,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
       "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
-      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
-      "Deep mobile audit round 2: short-screen panels, brand, targets",
-      "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
-      "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons"
+      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip"
     ]
   },
   {
