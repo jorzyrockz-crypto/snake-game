@@ -136,3 +136,53 @@ sprites fed from `BossBackdropParticles.poolForRender`, passed via
 stage tint overlays are not reproduced). Also re-applied the Wave C paused-frame Pixi
 paint in `runtime.ts` (lost to a parallel-edit race in the first Phase 3 commit;
 the over-frame paint had survived).
+
+### Postscript 3 — Canvas/Pixi parity audit (2027-01-02)
+
+Full `drawGame` audit pass against `pixiRenderer.ts` (1931 -> ~3434 lines). Implemented:
+
+- **Enemy poses ported 1:1** from Canvas `drawEnemy`: base run/idle cycle (freeze frame 0), windup
+  progress frames, minion hit-stagger row, recover rows, and the bespoke per-lord attack-row
+  choreography (Asura, Dragon-Oni, Demon God, Kitsune, Arachnid, Kurokage incl. transition flicker,
+  exhaust kneel, closing-run vs idle-in-reach). Plus `bossAttack.facing`, regal hovers (Demon God /
+  Kurokage / Kitsune glide), Yuki spire-launch arc, Kitsune 0.955 seat, cyclone/ash-tempest spin,
+  slow/freeze/flash alpha rules, chill tint wash, Calamity Echo aura, windup ring + `!`, Arachnid
+  submerged hide, and boss-body hide until the intro fight cue.
+- **Plates**: always-on crimson HP bars (halo, backing, sheen, border) with boss tag
+  `NAME · clock · Px/y` from the live fight log, Samurai `PHASE 2` tag; hero-clone plates with
+  cropped bust portrait (sub-texture of the idle cell), name, HP numbers, ULT charge bar.
+- **Overhead marks**: earth diamonds, hex brands (vexaPassive sheet), spirit-thread flowers,
+  Zeko static bolt pips (gold at 5/5, fade-out tail), Zeko STUN ring + label.
+- **Drops & ghosts**: Sakura Mon coins (spawn/spin/magnet/collect rows + lane shadow), Kurokage
+  blink ghosts (gold tint approximates the sepia filter).
+- **Bursts**: Frostbite shatter + Ignite finisher lock/pop rows (MARK_TONE caps/tail alpha).
+- **Actors/extras**: Vexa decoys (aura pool, taunt ring), Spirit Lattice target indicators
+  (trap ring, strands, diamonds, gold primary), Lantern Defense lantern (sprite loads lazily,
+  aura, chamber glow, HP bar + label), level-up back/front (pillar, rings, petals, stars,
+  16-frame crest + LV pill).
+- **Player status**: web-snare strands + WEBBED, Jorux ki pips + barrier bubble, clone-mark pip
+  rows (earth/ignite/thread/static offsets) + HEXED brand + OVERLOADED! stun label.
+- **Screen overlays** (new unshaken screen layer): offscreen enemy pills, ult cinema (radial
+  vignette sprite tinted per hero, additive flash, letterbox bars), dojo count-in, wave banner,
+  boss attack name + counter hints.
+- **Enemy projectiles**: minion caster sheets + Kurokage crescent/magatama/counter-lance additive
+  atlas cores, ground shadows, trail tails, layered halos, ranged cast rings; procedural
+  talisman/bolt fallbacks.
+- **Skill effects**: Hana bespoke placements (petalBolt travel rows, snare/ribbon/bloom/eclipse);
+  Jorux fixed-cell VFX map with meteor fall arcs and the piecewise Sky Dragon ult sheet.
+
+Still approximated / not ported (accepted gaps):
+
+- Boss intro & death cinematics (`drawBossIntroScene` / `drawBossDeathScene`): Pixi hides the lord
+  until the fight cue, then normal combat — no title-card acts.
+- Boss ground telegraph shapes remain generic ellipses (Canvas per-kind shapes + dashed SAFE zones).
+- Phase-2 boss procedural auras (demonic flames, storm arcs, venom aura) not ported; Kitsune
+  per-attack FX simplified to generic flourishes (Phase 3 placement note stands).
+- Freeze crystal block simplified to chill wash + frozen mark frames.
+- Projectile cold-cache fallbacks simplified (crescent/magatama glyphs omitted); Jorux meteor
+  streak is a solid rect, not a gradient. Spirit-thread procedural fallback omitted (sheet only).
+- Backdrop stage tint overlays still absent (Postscript 2 note stands).
+
+Checks: `npx tsc --noEmit` clean, eslint clean on `pixiRenderer.ts`, targeted tests 33/33
+(graphicsSettings 22 + petSystem 6 + BossBackdropParticles 5), `npm run build` success
+(pixi chunk 75.18 kB / 26.15 kB gz). Auto still defaults to Canvas; Phase 4 device QA pending.

@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#af4a904",
+    "version": "#a418da6",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Fix Pixi backing resolution to match Canvas…",
+    "title": "Pixi polish: kill skill-sheet seam lines,…",
     "highlights": [
+      "Pixi polish: kill skill-sheet seam lines, play windowed frame maps, living parallax background",
       "Fix Pixi backing resolution to match Canvas sizing (was fixed 960-wide, upscaled chunky)",
       "PixiJS Phase 3 parity: cast/state sheets, passives, marks, boss flourishes, pooled VFX/particles, paused+over paint, shake/parallax",
       "Add PixiJS battle migration handoff guide",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
       "Make PixiJS prototype a playable one-hero/one-stage slice",
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
-      "Add isolated PixiJS one-hero/one-stage prototype",
-      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset"
+      "Add isolated PixiJS one-hero/one-stage prototype"
     ]
   },
   {

@@ -2,47 +2,64 @@ import { Application, Assets, CanvasSource, Container, Graphics, Rectangle, Spri
 import type { AssetLibrary } from './assets';
 import {
   ARACHNID_BOSS_ATLASES,
+  ARACHNID_BOSS_SKILLS,
   ASURA_BOSS_ATLASES,
+  ASURA_BOSS_SKILLS,
   ATLASES,
   BOSS_ATLASES,
+  BOSS_INTRO_FIGHT_AT,
+  BOSS_RENDER_SIZES,
   CELESTIAL_SOUL_WEAVER,
+  CLONE_ULT_CD,
   CHARACTERS,
   DEMON_ATLASES,
   DEMON_GOD_BOSS_ATLASES,
+  DEMON_GOD_BOSS_SKILLS,
   DRAGON_ONI_BOSS_ATLASES,
+  DRAGON_ONI_BOSS_SKILLS,
   EARTH_AEGIS,
   ENEMIES,
+  DOJO_FIGHT_FLASH_TIME,
   FAERIE_WARD,
   GAME_HEIGHT,
   GAME_WIDTH,
   GOLEM_AWAKENING,
   GRIMM_VFX_ATLAS,
   GRIMM_VFX_FRAMES,
+  HANA_BOLT_VFX_ATLAS,
   HERO_RENDER_SIZE,
   JORUX_SKILLS_ATLAS,
   KITSUNE_BOSS_ATLASES,
+  KITSUNE_BOSS_SKILLS,
   KUROKAGE_BOSS_ATLASES,
+  KUROKAGE_BOSS_SKILLS,
+  KUROKAGE_PROJECTILE_ATLASES,
   LANE_HOP_DURATION,
   LANE_HOP_HEIGHT,
   LUMI_ARROW_VFX_ATLAS,
   MARK_TONE,
   MINION_ATLASES,
   MINION_CONFIGS,
+  MINION_PROJECTILE_ATLASES,
   MINION_VFX_ATLASES,
   PEBBLE_VFX_ATLAS,
   PET_PROJECTILES_ATLAS,
   PET_PROJECTILE_ROW,
   PLAYER_KNOCKBACK,
+  REN_IGNITE_MARK,
   REN_IGNITE_MARK_ATLAS,
   SAMURAI_BOSS_ATLASES,
+  SAMURAI_BOSS_SKILLS,
   SIDE_SCROLL_PAD,
   SPIRIT_BLOOM_BARRAGE,
   SPIRIT_FIST_BARRAGE,
   SPIRIT_LATTICE,
+  SPIRIT_THREAD,
   SKILL_ATLASES,
   STATE_ATLASES,
   VEXA_BOLT_ATLAS,
   YUKI_FROSTBITE,
+  YUKI_FROSTBITE_MARK,
   YUKI_FROSTBITE_MARK_ATLAS,
   backdropForStage,
   enemyRenderSize,
@@ -52,24 +69,34 @@ import {
   lumiArrowVfxFor,
   pebbleVfxFor,
   stageFor,
+  RANGED_MINION_SPECS,
+  bossPhaseCount,
+  dojoCountdownPhase,
   vexaBoltVfxFor,
   type VfxWindow,
 } from './config';
 import { ambientParticleDensity, type GraphicsSettings } from './graphicsSettings';
 import { cloverMoteCellIndex } from './astaPassive';
-import { spiritFlowerBurstCell } from './lumiPassive';
+import { spiritFlowerBurstCell, spiritFlowerMarkCell } from './lumiPassive';
+import { bossFightRecordFor, bossFightSeconds, bossPhaseReached, spiritLatticePack } from './simulation';
 import { PEBBLE_ASSIST_ANIM, PET_CONFIGS, type PetId } from './pets';
 import {
   YUKI_ULT_SPRITE_SCALE,
+  ZEKO_BOLT_PATH,
+  cloneMarkPulse,
   frostbiteMarkFrame,
+  frostbiteShatterFrame,
   heroBodyScale,
+  heroHeadLift,
   heroPoseOverride,
+  igniteFinisherFrame,
   igniteMarkFrame,
   joruxBasicPose,
   joruxUltPose,
   pickHeroState,
+  zekoStaticPipView,
 } from './renderer';
-import { hexBurstCell } from './vexaPassive';
+import { hexBurstCell, hexMarkCell } from './vexaPassive';
 import type { BackdropParticle, BossBackdropParticles } from './vfx/BossBackdropParticles';
 import type {
   AtlasDefinition,
@@ -86,6 +113,12 @@ const hexToNumber = (color: string): number => {
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** Four-point diamond outline points (top/right/bottom/left) for pip markers. */
+function diamondPoints(cx: number, cy: number, rx: number, ry: number): number[] {
+  return [cx, cy - ry, cx + rx, cy, cx, cy + ry, cx - rx, cy];
+}
 const EFFECT_COLORS = [0xffb36b, 0x7dd3fc, 0xfda4af, 0xa7f3d0, 0xfde68a, 0xc4b5fd];
 const BURST_DEF_LIKE = { columns: 4, rows: 4 } as AtlasDefinition;
 const ELITE_COLORS: Record<NonNullable<EnemyStateData['eliteAffix']>, number> = {
@@ -126,6 +159,91 @@ const GWYN_PROJECTILES = sheetDef('gwynProjectiles');
 const GWYN_ULT_VFX = sheetDef('gwynUltVfx');
 const ASTA_PROJECTILES = sheetDef('astaProjectiles');
 const ASTA_SANCTUARY_VFX = sheetDef('astaSanctuaryVfx');
+/** Sakura Mon coin sheet (1024² 4×4: spawn / spin / magnet / collect rows). */
+const COIN_DROP_DEF: AtlasDefinition = {
+  asset: 'coinDrop', file: '', width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+};
+/** Winged LEVEL UP! crest sheet (1024² 4×4, 16 frames). */
+const LEVEL_UP_DEF: AtlasDefinition = {
+  asset: 'levelUp', file: '', width: 1024, height: 1024, columns: 4, rows: 4, cellSize: 256,
+  rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
+};
+const JORUX_VFX_DEF = sheetDef('joruxVfx');
+const JORUX_ULT_DEF = sheetDef('joruxUlt');
+/** Per-frame holds (ms) of the LEVEL UP crest sheet; sums to 1,420 ms (mirrors renderer.ts). */
+const LEVEL_UP_FRAME_MS = [55, 55, 70, 85, 110, 130, 130, 140, 140, 95, 85, 80, 70, 65, 55, 55];
+/** Hero-clone plate bust crops in 512px-cell units (mirrors renderer.ts PORTRAIT_BUST_CROPS). */
+const PORTRAIT_BUST_CROPS: Record<string, { x: number; y: number; size: number }> = {
+  yuki: { x: 145, y: 28, size: 205 },
+  ren: { x: 183, y: 30, size: 205 },
+  zeko: { x: 155, y: 25, size: 225 },
+  lumi: { x: 150, y: 98, size: 220 },
+  theo: { x: 132, y: 18, size: 225 },
+  vexa: { x: 162, y: 58, size: 205 },
+  hana: { x: 145, y: 12, size: 220 },
+  jorux: { x: 150, y: 0, size: 215 },
+  asta: { x: 150, y: 20, size: 210 },
+  gwyn: { x: 150, y: 20, size: 210 },
+};
+/** Fixed-cell Jorux VFX placements (mirrors renderer.ts JORUX_VFX_CELL). */
+const JORUX_VFX_CELL: Partial<Record<string, { row: number; col: number; w: number; h: number; yOff: number }>> = {
+  joruxBasicHit: { row: 0, col: 0, w: 120, h: 68, yOff: -58 },
+  joruxSigilProjectile: { row: 0, col: 0, w: 132, h: 74, yOff: -56 },
+  joruxSigilVolley: { row: 1, col: 0, w: 150, h: 150, yOff: -60 },
+  joruxSigilErupt: { row: 0, col: 3, w: 200, h: 185, yOff: -80 },
+  joruxLanceCharge: { row: 1, col: 0, w: 150, h: 86, yOff: -60 },
+  joruxLanceBolt: { row: 1, col: 1, w: 210, h: 118, yOff: -60 },
+  joruxLanceBeam: { row: 1, col: 2, w: 460, h: 96, yOff: -60 },
+  joruxLanceShatter: { row: 1, col: 3, w: 145, h: 145, yOff: -60 },
+  joruxSwapPortal: { row: 2, col: 0, w: 145, h: 145, yOff: -62 },
+  joruxSwapStreak: { row: 2, col: 1, w: 260, h: 110, yOff: -62 },
+  joruxSwapShockwave: { row: 2, col: 2, w: 230, h: 165, yOff: -56 },
+  joruxSwapDouble: { row: 2, col: 3, w: 255, h: 190, yOff: -68 },
+  joruxStarfallPortal: { row: 3, col: 0, w: 210, h: 118, yOff: -210 },
+  joruxStarfallMeteor: { row: 3, col: 1, w: 180, h: 140, yOff: -120 },
+  joruxStarfallBigMeteor: { row: 3, col: 2, w: 280, h: 220, yOff: -140 },
+  joruxStarfallCrater: { row: 3, col: 3, w: 320, h: 180, yOff: -42 },
+  scarletStarfall: { row: 3, col: 0, w: 260, h: 146, yOff: -200 },
+  joruxDragonOrb: { row: 2, col: 0, w: 205, h: 205, yOff: -60 },
+  joruxDragonHead: { row: 0, col: 0, w: 220, h: 120, yOff: -60 },
+  joruxFlamePillar: { row: 1, col: 3, w: 150, h: 200, yOff: -70 },
+};
+/** Boss-attack counter hints under the attack name (mirrors renderer.ts drawBossAttackLabel). */
+const BOSS_LABEL_HINTS: Record<string, string> = {
+  corruptedCharge: 'HEAVY: PARRY · JUMP: LEAP',
+  demonicCyclone: 'RETREAT OR DASH THROUGH THE SPIN',
+  twinFlurry: 'HEAVY: PARRY THE SLASHES · DASH BEHIND THE SMASH',
+  chainSnare: 'JUMP THE WAIST-HIGH CHAINS',
+  brazierVolley: 'WEAVE BETWEEN THE SPEARS',
+  ashTempest: 'JUMP OR DASH OVER THE WHEEL',
+  titansShatter: 'KEEP MOVING · GUARDED FROM THE FRONT',
+  thousandArmCataclysm: 'JUMP THE WAVES · FLEE THE CENTER CLAP',
+  shadowGlaiveCrescent: 'HEAVY: PARRY THE LUNGE · JUMP THE WAVE',
+  draconicMaw: 'JUMP THE DRAGON SURGE · CHANGE LANES',
+  stormGlaiveDive: 'SPRINT UNDER THE DIVE · PUNISH THE LANDING',
+  twinVortex: 'DASH FROM THE PULL · WEAVE THE ORBS',
+  obsidianFangs: 'JUMP THE RING · AIRBORNE OVER THE FANGS',
+  crescentEclipse: 'DODGE BETWEEN THE BOLTS · JUMP THE FINAL SHOCKWAVE',
+  abyssalGlide: 'PARRY THE SWEEP · JUMP THE AFTERIMAGE',
+  bloodMoonCrescent: 'DASH THROUGH THE ARC · LEAP THE WAVE',
+  judgmentPlunge: 'OUTSIDE THE CRYSTAL BLOOM · PUNISH THE LANDING',
+  crimsonBarrage: 'WEAVE BETWEEN THE BOLTS · WATCH THE BLINK',
+  abyssRiftSnare: 'DASH OUT OF THE RIFT · MIND THE CLEAVE',
+  bloodEclipseCataclysm: 'SPRINT TO THE EDGES · JUMP THE SHOCKWAVE',
+  spiritMistDash: 'DASH OPPOSITE HER GLIDE · HEAVY: PARRY THE PASS',
+  phantomThrust: 'JUMP THE FAN · DASH BEHIND HER',
+  foxFireSpire: 'LEAP THE FLAME PILLARS · PUNISH THE PLUNGE',
+  mirageAmbush: 'THE REAL ONE STRIKES LAST · CRIMSON TIPS',
+  wispBarrage: 'SPRINT IN A WIDE ARC · WEAVE THE PAIRS',
+  kitsuneRequiem: 'WEAVE THE SPIRITS · FLEE THE CENTER BLAST',
+  skitteringRush: 'JUMP THE RUSH · HEAVY: PARRY THE UPPERCUT',
+  crossCleave: 'JUMP THE WAVES · DASH BEHIND HER FLANK',
+  venomCrystalStomp: 'JUMP THE VENOM CRYSTAL ERUPTION',
+  shadowSilkSnare: 'ATTACK TO CUT WEBS · OR JUMP CLEAN OVER',
+  subterraneanAmbush: 'SPRINT · DASH AS THE PURPLE RING TIGHTENS',
+  abyssalBroodCataclysm: 'MOVE TO SAFE CENTER · DASH THE X-CLEAVE',
+};
 
 /** Mirrors renderer.ts `JORUX_SKILL_CAST_ROWS` (skill-pose sheet rows by cast kind). */
 const JORUX_SKILL_CAST_ROWS: Partial<Record<string, number>> = {
@@ -264,6 +382,23 @@ function makeShadeTexture(): Texture {
   return new Texture({ source: new CanvasSource(canvas) });
 }
 
+/** White radial alpha falloff for the ult-cinema vignette (tinted per hero). */
+function makeVignetteTexture(): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(128, 128, 40, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  return new Texture({ source: new CanvasSource(canvas) });
+}
+
 /** Approximate per-kind tints for ambient backdrop particles (soft-circle pool). */
 const BACKDROP_KIND_COLORS: Record<string, number[]> = {
   ember: [0xef4444, 0xf97316, 0xfb923c, 0xfde047],
@@ -351,6 +486,26 @@ export class PixiBattleRenderer {
   private readonly particlePool: Sprite[] = [];
   private readonly textPool: Text[] = [];
   private readonly tagPool: Text[] = [];
+  private readonly coinPool: Sprite[] = [];
+  private readonly ghostPool: Sprite[] = [];
+  private readonly portraitPool: Sprite[] = [];
+  private readonly bangPool: Text[] = [];
+  private readonly labelPool: Text[] = [];
+  private readonly screenTextPool: Text[] = [];
+  private readonly screenLayer = new Container();
+  private readonly screenG = new Graphics();
+  private readonly flashG = new Graphics();
+  private vignetteSprite: Sprite | null = null;
+  private vignetteTex: Texture | null = null;
+  private lanternSprite: Sprite | null = null;
+  private lanternLoading = false;
+  private coinCursor = 0;
+  private ghostCursor = 0;
+  private portraitCursor = 0;
+  private bangCursor = 0;
+  private labelCursor = 0;
+  private screenTextCursor = 0;
+  private readonly portraitTexCache = new Map<string, Texture>();
 
   private effectCursor = 0;
   private bossCursor = 0;
@@ -376,6 +531,7 @@ export class PixiBattleRenderer {
     this.app.stage.addChild(this.backdropLayer);
     this.app.stage.addChild(this.world);
     this.app.stage.addChild(this.frontLayer);
+    this.app.stage.addChild(this.screenLayer);
     this.world.addChild(this.groundG);
     this.world.addChild(this.bossLayer);
     this.world.addChild(this.shadowG);
@@ -396,6 +552,24 @@ export class PixiBattleRenderer {
 
     // Minion VFX bursts (real atlas sheets, additive).
     for (let i = 0; i < 16; i += 1) this.burstPool.push(makeSprite(this.vfxLayer, 'add'));
+    // Coin drops (normal blend, Sakura Mon sheet rows by state).
+    for (let i = 0; i < 32; i += 1) this.coinPool.push(makeSprite(this.vfxLayer, 'normal'));
+    // Kurokage blink ghosts (feet-anchored like actors; under the live pack).
+    for (let i = 0; i < 8; i += 1) {
+      const sprite = new Sprite(Texture.EMPTY);
+      sprite.anchor.set(0.5, 1);
+      sprite.visible = false;
+      this.bossLayer.addChild(sprite);
+      this.ghostPool.push(sprite);
+    }
+    // Hero-clone plate portraits (cropped idle-cell busts, text layer).
+    for (let i = 0; i < 4; i += 1) {
+      const sprite = new Sprite(Texture.EMPTY);
+      sprite.anchor.set(0.5);
+      sprite.visible = false;
+      this.textLayer.addChild(sprite);
+      this.portraitPool.push(sprite);
+    }
     // Skill VFX sheets + boss flourishes (blend set per use).
     for (let i = 0; i < 28; i += 1) this.effectPool.push(makeSprite(this.vfxLayer, 'normal'));
     for (let i = 0; i < 10; i += 1) this.bossPool.push(makeSprite(this.bossLayer, 'normal'));
@@ -436,6 +610,18 @@ export class PixiBattleRenderer {
       }
     }
 
+    // Screen-space overlay layer (no camera/shake): ult vignette + flash below
+    // the letterbox/pill/dojo/banner graphics, texts on top (added later).
+    this.vignetteTex = makeVignetteTexture();
+    this.vignetteSprite = new Sprite(this.vignetteTex);
+    this.vignetteSprite.anchor.set(0.5);
+    this.vignetteSprite.scale.set(5.4);
+    this.vignetteSprite.visible = false;
+    this.screenLayer.addChild(this.vignetteSprite);
+    this.flashG.blendMode = 'add';
+    this.screenLayer.addChild(this.flashG);
+    this.screenLayer.addChild(this.screenG);
+
     for (let i = 0; i < 64; i += 1) {
       const text = new Text({
         text: '',
@@ -468,6 +654,60 @@ export class PixiBattleRenderer {
       text.visible = false;
       this.textLayer.addChild(text);
       this.tagPool.push(text);
+    }
+
+    // Motif texts: windup '!', STUN/WEBBED/HEXED/OVERLOADED labels (world space).
+    for (let i = 0; i < 12; i += 1) {
+      const text = new Text({
+        text: '',
+        style: {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: 22,
+          fontWeight: '800',
+          fill: '#fb7185',
+          stroke: { color: 0x000000, width: 3 },
+        },
+      });
+      text.anchor.set(0.5);
+      text.visible = false;
+      this.textLayer.addChild(text);
+      this.bangPool.push(text);
+    }
+
+    // Nameplate texts: boss attack label, hero-clone plates, lantern HP.
+    for (let i = 0; i < 16; i += 1) {
+      const text = new Text({
+        text: '',
+        style: {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: 13,
+          fontWeight: '700',
+          fill: '#ffffff',
+          stroke: { color: 0x000000, width: 3 },
+        },
+      });
+      text.anchor.set(0.5);
+      text.visible = false;
+      this.textLayer.addChild(text);
+      this.labelPool.push(text);
+    }
+
+    // Screen-space texts: offscreen pills, dojo count-in, wave banner.
+    for (let i = 0; i < 10; i += 1) {
+      const text = new Text({
+        text: '',
+        style: {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: 16,
+          fontWeight: '700',
+          fill: '#ffffff',
+          stroke: { color: 0x000000, width: 3 },
+        },
+      });
+      text.anchor.set(0.5);
+      text.visible = false;
+      this.screenLayer.addChild(text);
+      this.screenTextPool.push(text);
     }
 
     this.canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
@@ -604,7 +844,14 @@ export class PixiBattleRenderer {
     const stageKey = `${state.mode}:${stage}`;
     if (this.currentStageKey === stageKey) return;
     this.currentStageKey = stageKey;
+    // Portrait crops share hero-atlas sources that this eviction unloads.
+    for (const tex of this.portraitTexCache.values()) tex.destroy(false);
+    this.portraitTexCache.clear();
     const keep = new Set<string>([ATLASES[state.char].asset]);
+    keep.add('coinDrop');
+    keep.add('levelUp');
+    keep.add(JORUX_VFX_DEF.asset);
+    keep.add(JORUX_ULT_DEF.asset);
     if (state.ally) keep.add(ATLASES[state.ally.char].asset);
     const petCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
     if (petCfg?.atlas) keep.add(petCfg.atlas.asset);
@@ -683,6 +930,7 @@ export class PixiBattleRenderer {
     const ch = tex.frame.height || tex.height;
     sprite.anchor.set(0.5, 0.5);
     sprite.texture = tex;
+    sprite.rotation = 0;
     sprite.scale.set((w / cw) * facing, h / ch);
     sprite.position.set(x, y);
     sprite.alpha = alpha;
@@ -725,11 +973,19 @@ export class PixiBattleRenderer {
     this.groundG.clear();
     this.shadowG.clear();
     this.fxG.clear();
+    this.screenG.clear();
+    this.flashG.clear();
     this.effectCursor = 0;
     this.bossCursor = 0;
     this.markCursor = 0;
     this.passiveCursor = 0;
     this.tagCursor = 0;
+    this.coinCursor = 0;
+    this.ghostCursor = 0;
+    this.portraitCursor = 0;
+    this.bangCursor = 0;
+    this.labelCursor = 0;
+    this.screenTextCursor = 0;
 
 
     // Boss ground hazards & telegraphs.
@@ -759,11 +1015,21 @@ export class PixiBattleRenderer {
     }
 
     this.drawBossFlourishes(state, graphics);
+    this.drawBlinkGhosts(state);
+    this.drawCoinDrops(state);
 
     // Enemies (Y-sorted via zIndex).
     const seen = new Set<number>();
     for (const enemy of state.enemies) {
       if (enemy.dead) continue;
+      // Arachnid underground ambush: the body is hidden while submerged.
+      const atkCheck = enemy.bossAttack;
+      if (enemy.kind === 'boss' && enemy.bossId === 'arachnid' && atkCheck?.kind === 'subterraneanAmbush') {
+        const activeCheck = atkCheck.time - atkCheck.windup;
+        if (activeCheck >= 0.08 && activeCheck < 1.32) continue;
+      }
+      // Boss intro staging: the lord appears only at the fight cue.
+      if (enemy.kind === 'boss' && state.bossIntro && state.bossIntro.timer < BOSS_INTRO_FIGHT_AT) continue;
       seen.add(enemy.id);
       const def = atlasDefForEnemy(enemy);
       const frames = this.requestFrames(def);
@@ -782,18 +1048,39 @@ export class PixiBattleRenderer {
         this.enemySprites.set(enemy.id, entry);
       }
 
-      const row = enemy.state === 'windup' || enemy.flash > 0 ? def.rowMap.attack : def.rowMap.run;
-      const col = Math.floor(state.elapsed * (row === def.rowMap.run ? 9 : 6) + enemy.id) % (def.columns || 4);
+      const y = groundY(enemy.lane) - this.enemyAirHeight(state, enemy);
+      const facing: 1 | -1 = (enemy.bossAttack?.facing ?? (state.player.x < enemy.x ? -1 : 1)) < 0 ? -1 : 1;
+      const { row, col } = this.enemyPose(state, enemy, def);
       const size = enemyRenderSize(enemy) * (enemy.renderScale ?? 1);
-      let air = 0;
-      const minionCfg = enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
-      if (minionCfg?.aerial && enemy.freeze <= 0) air = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
-      air += enemy.bossAttack?.airHeight ?? 0;
-      const y = groundY(enemy.lane) - air;
-      const facing: 1 | -1 = state.player.x >= enemy.x ? 1 : -1;
       const tint = enemy.flash > 0 ? 0xff8a7a : enemy.freeze > 0 ? 0xa5d8ff : 0xffffff;
-      this.drawActorSprite(entry.sprite, frames, def, row, col, enemy.x, y, facing, size, Math.round(groundY(enemy.lane)), tint);
+      const enemyAlpha = enemy.freeze > 0 ? 0.9 : enemy.slow > 0 ? 0.72 : enemy.flash > 0 ? 0.85 : 1;
+      // Kitsune's sheet pads ~6% empty under her feet (Canvas seat -0.955).
+      const seatY = enemy.kind === 'boss' && enemy.bossId === 'kitsune' ? y + size * 0.045 : y;
+      this.drawActorSprite(entry.sprite, frames, def, row, col, enemy.x, seatY, facing, size, Math.round(groundY(enemy.lane)), tint, enemyAlpha);
+      entry.sprite.rotation = (enemy.bossAttack?.kind === 'demonicCyclone' || enemy.bossAttack?.kind === 'ashTempest')
+        && enemy.bossAttack.time >= enemy.bossAttack.windup ? state.elapsed * 20 : 0;
       this.shadowFor(enemy.x, enemy.lane, size);
+      // Chill tint wash + Calamity Echo aura (Canvas drawEnemy).
+      const chillNow = chillStacksOf(enemy);
+      if (chillNow > 0 || enemy.freeze > 0) {
+        const tintStacks = enemy.freeze > 0 ? YUKI_FROSTBITE.maxStacks : chillNow;
+        this.fxG.ellipse(enemy.x, y - size * 0.45, size * 0.34, size * 0.42)
+          .fill({ color: 0x67e8f9, alpha: 0.1 + tintStacks * 0.045 });
+      }
+      if (enemy.calamityEcho && enemy.echoColor) {
+        const echoPulse = 0.5 + Math.sin(state.elapsed * 4 + enemy.id) * 0.2;
+        const echoColor = hexToNumber(enemy.echoColor);
+        this.fxG.ellipse(enemy.x, y - size * 0.6, size * 0.42, size * 0.18)
+          .stroke({ color: echoColor, width: 3, alpha: 0.35 * echoPulse });
+        this.fxG.ellipse(enemy.x, y - size * 0.6, size * 0.42, size * 0.18)
+          .fill({ color: echoColor, alpha: 0.18 * echoPulse });
+      }
+      // Windup telegraph ring + '!' (Canvas drawEnemy).
+      if (enemy.state === 'windup' && enemy.freeze <= 0) {
+        this.fxG.circle(enemy.x, y - size * 0.45, size * 0.52)
+          .stroke({ color: 0xfb7185, width: 3, alpha: 0.65 + Math.sin(state.elapsed * 18) * 0.25 });
+        this.takeBang('!', '#fb7185', 22, enemy.x, y - (enemy.heroId ? size + 62 : size * 0.82));
+      }
 
       if (enemy.eliteAffix && enemy.kind !== 'boss') {
         const pulse = 0.72 + Math.sin(state.elapsed * 5.2 + enemy.id) * 0.22;
@@ -805,6 +1092,7 @@ export class PixiBattleRenderer {
           const tag = this.tagPool[this.tagCursor];
           this.tagCursor += 1;
           tag.text = ELITE_LABELS[enemy.eliteAffix];
+          tag.style.fontSize = 9;
           tag.style.fill = `#${ELITE_COLORS[enemy.eliteAffix].toString(16).padStart(6, '0')}`;
           tag.position.set(enemy.x, y - 104);
           tag.alpha = 0.92;
@@ -812,15 +1100,7 @@ export class PixiBattleRenderer {
         }
       }
 
-      if (enemy.hp < enemy.maxHp && enemy.maxHp > 0) {
-        const ratio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
-        const barW = size * 0.62;
-        const barH = enemy.kind === 'boss' ? 7 : 4;
-        const barY = y - size - barH - 8;
-        const barColor = ratio > 0.5 ? 0x7ee787 : ratio > 0.25 ? 0xfbbf24 : 0xf87171;
-        this.fxG.rect(enemy.x - barW / 2, barY, barW, barH).fill({ color: 0x000000, alpha: 0.45 });
-        this.fxG.rect(enemy.x - barW / 2, barY, barW * ratio, barH).fill({ color: barColor, alpha: 0.95 });
-      }
+      this.drawEnemyPlate(state, enemy, y, size);
 
       this.drawEnemyMarks(state, enemy, y, size, graphics);
     }
@@ -832,11 +1112,18 @@ export class PixiBattleRenderer {
       }
     }
 
+    this.drawLevelUpBack(state, graphics);
     this.drawAlly(state);
     this.drawPassives(state, graphics);
     this.drawHero(state, graphics, overT);
+    this.drawLevelUpFront(state);
+    this.drawPlayerStatusFx(state);
     this.drawPet(state);
+    this.drawEnemyOverheadMarks(state);
     this.drawSkillEffects(state, graphics);
+    this.drawLatticeIndicators(state);
+    this.drawDecoys(state);
+    this.drawSpiritLantern(state);
     this.drawEnemyProjectiles(state);
 
     // Minion VFX bursts (real atlas sheets, additive).
@@ -867,6 +1154,8 @@ export class PixiBattleRenderer {
       sprite.alpha = progress < 0.72 ? 0.92 : Math.max(0, ((1 - progress) / 0.28) * 0.92);
       sprite.visible = true;
     }
+
+    this.drawBurstFx(state);
 
     // Particles from the pre-allocated soft-circle pool (Graphics circles only
     // for overflow beyond the pool).
@@ -911,11 +1200,20 @@ export class PixiBattleRenderer {
       text.alpha = 0.35 + ratio * 0.65;
     }
 
+    this.drawBossAttackLabel(state);
+    this.drawScreenOverlays(state, graphics);
+
     this.hideTail(this.effectPool, this.effectCursor);
     this.hideTail(this.bossPool, this.bossCursor);
     this.hideTail(this.markPool, this.markCursor);
     this.hideTail(this.passivePool, this.passiveCursor);
     this.hideTail(this.tagPool, this.tagCursor);
+    this.hideTail(this.coinPool, this.coinCursor);
+    this.hideTail(this.ghostPool, this.ghostCursor);
+    this.hideTail(this.portraitPool, this.portraitCursor);
+    this.hideTail(this.bangPool, this.bangCursor);
+    this.hideTail(this.labelPool, this.labelCursor);
+    this.hideTail(this.screenTextPool, this.screenTextCursor);
   }
 
   /**
@@ -1189,6 +1487,7 @@ export class PixiBattleRenderer {
         const tag = this.tagPool[this.tagCursor];
         this.tagCursor += 1;
         tag.text = isDowned ? `${cfg.name.toUpperCase()} · FALLEN` : `${cfg.name.toUpperCase()} · LV${ally.level}`;
+        tag.style.fontSize = 10;
         tag.style.fill = isDowned ? '#f87171' : cfg.color;
         tag.position.set(ally.x, topY - 4);
         tag.alpha = 1;
@@ -1771,6 +2070,153 @@ export class PixiBattleRenderer {
         if (effect.kind !== 'petShot') return;
       }
 
+      // Hana's bespoke skill effects (Canvas drawHanaSkillEffect): travel paths
+      // and row windows differ from the generic sheet path.
+      if (effect.kind === 'petalBolt' || effect.kind === 'blossomSnare' || effect.kind === 'starfallRibbon'
+        || effect.kind === 'dreamstepBloom' || effect.kind === 'thousandPetalEclipse') {
+        const hanaDef = this.hanaDefFor(effect.kind);
+        const hanaFrames = hanaDef ? this.requestFrames(hanaDef) : undefined;
+        if (hanaFrames) {
+          const hanaAlpha = p < 0.7 ? 1 : (1 - p) / 0.3;
+          if (effect.kind === 'petalBolt') {
+            const reach = CHARACTERS.hana.range + 80;
+            const frame = p < 0.18 ? Math.floor((p / 0.18) * 4)
+              : p < 0.78 ? 4 + (Math.floor(((p - 0.18) / 0.6) * 8) % 4)
+              : 8 + Math.min(3, Math.floor(((p - 0.78) / 0.22) * 4));
+            placeEffect(HANA_BOLT_VFX_ATLAS, frame, effect.x + effect.facing * reach * p, gy - 62, 128, 128, -effect.facing, hanaAlpha, 'add');
+          } else if (effect.kind === 'blossomSnare') {
+            placeEffect(hanaDef as EffectAtlasDefinition, Math.min(15, Math.floor(p * 16)), effect.x, gy - 48, 290, 290, 1, hanaAlpha, 'add');
+          } else if (effect.kind === 'starfallRibbon') {
+            placeEffect(hanaDef as EffectAtlasDefinition, Math.min(15, Math.floor(p * 16)),
+              effect.x + effect.facing * (480 * p + 75), gy - 66, 300, 300, effect.facing, hanaAlpha, 'add');
+          } else if (effect.kind === 'dreamstepBloom') {
+            placeEffect(hanaDef as EffectAtlasDefinition, Math.min(15, Math.floor(p * 16)), effect.x, gy - 60, 250, 250, 1, hanaAlpha, 'add');
+          } else {
+            this.fxG.rect(effect.x - 1000, -100, 2000, 900).fill({ color: 0x581460, alpha: 0.4 * hanaAlpha });
+            placeEffect(hanaDef as EffectAtlasDefinition, Math.min(15, Math.floor(p * 16)), effect.x, gy - 135, 470, 470, 1, hanaAlpha, 'add');
+          }
+          return;
+        }
+      }
+
+      // Jorux's bespoke VFX cells (Canvas drawJoruxSkillEffect + JORUX_VFX_CELL):
+      // fixed sheet cells, meteor fall arcs, the 16-frame Sky Dragon ult sheet.
+      const joruxCell = JORUX_VFX_CELL[effect.kind];
+      if (joruxCell) {
+        if (effect.kind === 'scarletStarfall') {
+          const seq = state.joruxUltSeq;
+          const ultFrames = seq ? this.requestFrames(JORUX_ULT_DEF) : undefined;
+          if (seq && ultFrames) {
+            const dir = seq.dir ?? effect.facing ?? 1;
+            const tSec = local;
+            let frame: number;
+            let anchorX: number;
+            let anchorY: number;
+            let phaseScale: number;
+            let ultAlpha = 1;
+            if (tSec < 0.4) {
+              frame = Math.min(3, Math.floor(tSec / 0.1));
+              anchorX = seq.startX - dir * 20;
+              anchorY = gy;
+              phaseScale = 1 + 0.35 * (tSec / 0.4);
+            } else if (tSec < 0.76) {
+              const pt = joruxUltPose(seq, tSec);
+              frame = 4 + Math.min(3, Math.floor(((tSec - 0.4) / 0.36) * 4));
+              anchorX = pt?.x ?? effect.x;
+              anchorY = pt?.y ?? gy;
+              phaseScale = 1.35 - 0.15 * ((tSec - 0.4) / 0.36);
+            } else if (tSec < 1.15) {
+              frame = 8 + Math.min(3, Math.floor(((tSec - 0.76) / 0.39) * 4));
+              anchorX = seq.targetX;
+              anchorY = gy;
+              phaseScale = 1.2 + 0.3 * ((tSec - 0.76) / 0.39);
+            } else {
+              const pp = clamp01((tSec - 1.15) / 0.7);
+              frame = 12 + Math.min(3, Math.floor(pp * 4));
+              anchorX = seq.targetX;
+              anchorY = gy;
+              phaseScale = 1.5 - 0.65 * pp;
+              ultAlpha = 1 - pp * 0.3;
+              if (frame >= 15) {
+                const fp = ((tSec - 1.15) / 0.7) * 4 - 3;
+                ultAlpha *= 1 - clamp01(fp) * 0.7;
+              }
+            }
+            const ultSize = 300 * phaseScale * (effect.pulse || 1);
+            if (placeEffect(JORUX_ULT_DEF, frame, anchorX, anchorY - ultSize / 2, ultSize, ultSize, dir, clamp01(ultAlpha))) return;
+          }
+        }
+        const joruxFrames = this.requestFrames(JORUX_VFX_DEF);
+        if (joruxFrames) {
+          const t = p;
+          const scalePulse = effect.pulse || 1;
+          let fallLift = 0;
+          let motionX = 0;
+          let rot = 0;
+          let extraScale = 1;
+          let stretchY = 1;
+          let stretchX = 1;
+          if (effect.kind === 'joruxStarfallMeteor') {
+            const fall = Math.min(1, t / 0.42);
+            fallLift = (1 - fall * fall) * 520;
+            motionX = (effect.facing || 1) * (1 - fall) * 190;
+            rot = -0.5 * (1 - fall);
+            stretchY = 1 + 0.55 * (1 - fall);
+            stretchX = 1 - 0.18 * (1 - fall);
+          } else if (effect.kind === 'joruxStarfallBigMeteor') {
+            const fall = Math.min(1, t / 0.42);
+            fallLift = (1 - fall * fall) * 430;
+            motionX = (effect.facing || 1) * (1 - fall) * 130;
+            rot = -0.38 * (1 - fall);
+            extraScale = 0.85 + 0.15 * fall;
+            stretchY = 1 + 0.3 * (1 - fall);
+          } else if (effect.kind === 'scarletStarfall') {
+            const dir = effect.facing || 1;
+            if (t < 0.22) {
+              const pp = t / 0.22;
+              const ease = 1 - (1 - pp) * (1 - pp);
+              motionX = dir * (520 - ease * 400);
+              fallLift = 300 - ease * 160;
+              extraScale = 0.55 + 0.5 * ease;
+            } else if (t < 0.62) {
+              const pp = (t - 0.22) / 0.4;
+              motionX = dir * (120 - pp * 90);
+              fallLift = 140 - pp * 30 + Math.sin(pp * Math.PI * 2) * 10;
+              extraScale = 1.05;
+            } else if (t < 0.76) {
+              const pp = (t - 0.62) / 0.14;
+              motionX = dir * 30 * (1 - pp);
+              fallLift = 110 * (1 - pp * pp);
+              extraScale = 1.05 - pp * 0.1;
+              stretchY = 1 + 0.18 * pp;
+              rot = -0.32 * pp;
+            }
+          } else if (effect.kind === 'joruxStarfallPortal') {
+            extraScale = 0.55 + 0.5 * Math.min(1, t / 0.28);
+          } else if (effect.kind === 'joruxStarfallCrater') {
+            extraScale = 0.65 + 0.55 * Math.min(1, t / 0.16);
+          }
+          const dw = joruxCell.w * scalePulse * extraScale * stretchX * (0.94 + t * 0.14);
+          const dh = joruxCell.h * scalePulse * extraScale * stretchY * (0.94 + t * 0.14);
+          const cx = effect.x + motionX;
+          const cy = gy + joruxCell.yOff - fallLift;
+          if ((effect.kind === 'joruxStarfallMeteor' || effect.kind === 'joruxStarfallBigMeteor') && fallLift > 12) {
+            this.fxG.rect(cx - dw * 0.16, cy - dh * 1.7, dw * 0.32, dh * 1.6)
+              .fill({ color: 0x7dd3fc, alpha: 0.16 });
+          }
+          const sprite = this.take(this.effectPool, this.effectCursor);
+          if (sprite) {
+            this.effectCursor += 1;
+            const tex = joruxFrames[joruxCell.row * 4 + joruxCell.col];
+            if (tex) {
+              this.drawCentered(sprite, tex, cx, cy, dw, dh, effect.facing || 1, Math.max(0, 1 - Math.pow(t, 1.8)), 'normal');
+              sprite.rotation = rot;
+            }
+          }
+          return;
+        }
+      }
+
       // Generic sheet path: windowed families + SKILL_ATLASES, with the
       // Canvas frame-window/phase mapping (see genericEffectFrame).
       const def = this.effectDefFor(effect);
@@ -1808,6 +2254,967 @@ export class PixiBattleRenderer {
       this.fxG.circle(x, y, r * 0.55).fill({ color, alpha: 0.5 * fade + 0.05 });
     });
     void graphics;
+  }
+
+
+  /** Air height above the lane line (Canvas drawEnemy): boss attack arc, regal
+   *  hovers, aerial-minion bob, Yuki spire launch pop. */
+  private enemyAirHeight(state: GameState, enemy: EnemyStateData): number {
+    let air = enemy.bossAttack?.airHeight ?? 0;
+    const boss = enemy.kind === 'boss';
+    if (boss && (enemy.bossId === 'demongod' || enemy.bossId === 'kurokage') && !enemy.bossAttack && enemy.freeze <= 0) {
+      air = 16 + Math.sin(state.elapsed * 2.2) * 7;
+    }
+    if (boss && enemy.bossId === 'kitsune' && !enemy.bossAttack && enemy.freeze <= 0) {
+      air = 20 + Math.sin(state.elapsed * 2.6) * 6;
+    }
+    const minionCfg = enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+    if (minionCfg?.aerial && enemy.freeze <= 0) air = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
+    const launchT = enemy.launchT ?? 0;
+    const launchDur = enemy.launchDur ?? 0;
+    if (launchT > 0 && launchDur > 0) {
+      air += Math.sin(clamp01(1 - launchT / launchDur) * Math.PI) * YUKI_FROSTBITE.spireLaunchHeight;
+    }
+    return air;
+  }
+
+  /** Enemy body pose (Canvas drawEnemy pose selection): base cycle, windup /
+   *  stagger / recover rows, then the per-lord bespoke attack-row choreography. */
+  private enemyPose(state: GameState, enemy: EnemyStateData, def: AtlasDefinition): { row: number; col: number } {
+    const boss = enemy.kind === 'boss';
+    const cols = def.columns || 4;
+    const minionCfg = enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
+    let row = enemy.freeze > 0 ? def.rowMap.idle : def.rowMap.run;
+    let frame = enemy.freeze > 0 ? 0 : Math.floor(state.elapsed * (enemy.kind === 'fast' ? 12 : 7)) % cols;
+    if (enemy.state === 'windup' && enemy.freeze <= 0) {
+      row = def.rowMap.attack;
+      const windupDuration = enemy.bossAttack?.windup ?? (boss ? 0.75 : 0.55);
+      frame = Math.floor(clamp(1 - enemy.timer / windupDuration, 0, 0.99) * cols);
+    } else if (minionCfg && enemy.freeze <= 0 && (enemy.flash > 0 || (enemy.stun ?? 0) > 0)) {
+      row = def.rowMap.special;
+      frame = Math.floor(state.elapsed * 8) % 2;
+    } else if (enemy.state === 'recover' && enemy.freeze <= 0) {
+      row = minionCfg ? def.rowMap.idle : def.rowMap.special;
+      frame = Math.floor(state.elapsed * 6) % cols;
+    }
+    if (boss && enemy.bossId === 'inferno' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      if (atk) {
+        const atkActive = atk.time - atk.windup;
+        if (atk.kind === 'twinFlurry') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.15 ? 1 : atkActive < 0.45 ? 2 : 3; }
+        else if (atk.kind === 'chainSnare') { row = 2; frame = atkActive < 0 ? 0 : 2; }
+        else if (atk.kind === 'brazierVolley') { row = 2; frame = atkActive < 0.35 ? 1 : 3; }
+        else if (atk.kind === 'ashTempest') { row = 3; frame = 1; }
+        else { row = 3; frame = atkActive < 0 ? 0 : 2; }
+      } else if (enemy.state === 'recover') { row = 3; frame = 3; }
+      else if (enemy.state === 'windup') { row = 1; frame = 0; }
+      else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2.5) % 4]; }
+    }
+    if (boss && enemy.bossId === 'dragononi' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      if (atk) {
+        const atkActive = atk.time - atk.windup;
+        if (atk.kind === 'shadowGlaiveCrescent') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
+        else if (atk.kind === 'draconicMaw') { row = 2; frame = atkActive < 0 ? 1 : 2; }
+        else if (atk.kind === 'stormGlaiveDive') { if (atkActive < 0) { row = 3; frame = 1; } else { row = 2; frame = 3; } }
+        else if (atk.kind === 'twinVortex') { row = 3; frame = 0; }
+        else if (atk.kind === 'obsidianFangs') { if (atkActive < 0) { row = 0; frame = 1; } else { row = 3; frame = 2; } }
+        else if (atk.kind === 'crescentEclipse') { row = 3; frame = atkActive < 4.1 ? 2 : 0; }
+      } else if (enemy.state === 'recover') { row = 3; frame = 3; }
+      else if (enemy.state === 'windup') { row = 0; frame = 1; }
+      else { row = 0; frame = [0, 2, 1, 3][Math.floor(state.elapsed * 2.2) % 4]; }
+    }
+    if (boss && enemy.bossId === 'demongod' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      if (atk) {
+        const atkActive = atk.time - atk.windup;
+        if (atk.kind === 'abyssalGlide') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.28 ? 1 : atkActive < 0.5 ? 2 : 3; }
+        else if (atk.kind === 'bloodMoonCrescent') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
+        else if (atk.kind === 'judgmentPlunge') { if (atkActive < 0) { row = 3; frame = 0; } else { row = 3; frame = 1; } }
+        else if (atk.kind === 'crimsonBarrage') { row = 3; frame = 2; }
+        else if (atk.kind === 'abyssRiftSnare') { if (atkActive < 1.3) { row = 3; frame = 2; } else { row = 1; frame = 3; } }
+        else if (atk.kind === 'bloodEclipseCataclysm') { row = 3; frame = 2; }
+      } else if (enemy.state === 'recover') { row = 3; frame = 3; }
+      else if (enemy.state === 'windup') { row = 0; frame = 1; }
+      else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2) % 4]; }
+    }
+    if (boss && enemy.bossId === 'kitsune' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      if (atk) {
+        const atkActive = atk.time - atk.windup;
+        if (atk.kind === 'spiritMistDash') { row = 1; frame = atkActive < 0 ? 0 : atkActive < 0.2 ? 1 : atkActive < 0.5 ? 2 : 3; }
+        else if (atk.kind === 'mirageAmbush') { row = 1; frame = atkActive < 0 ? 0 : 2; }
+        else if (atk.kind === 'phantomThrust') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : atkActive < 1 ? 2 : 3; }
+        else if (atk.kind === 'foxFireSpire') { row = 3; frame = atkActive < 0 ? Math.floor(clamp(atk.time / atk.windup, 0, 1) * 3) : 2; }
+        else if (atk.kind === 'wispBarrage') { row = 3; frame = atkActive < 0 ? 1 : 3; }
+        else if (atk.kind === 'kitsuneRequiem') { row = 3; frame = atkActive < 0 ? 0 : Math.floor(state.elapsed * 5) % 4; }
+      } else if (enemy.state === 'recover') { row = 3; frame = 2; }
+      else if (enemy.state === 'windup') { row = 0; frame = 1; }
+      else { row = 0; frame = [0, 1, 2, 3][Math.floor(state.elapsed * 2.2) % 4]; }
+    }
+    if (boss && enemy.bossId === 'arachnid' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      if (atk) {
+        const atkActive = atk.time - atk.windup;
+        if (atk.kind === 'skitteringRush') { row = 1; frame = atkActive < 0 ? 0 : Math.min(3, Math.floor((atkActive / 0.75) * 4)); }
+        else if (atk.kind === 'crossCleave') { row = 2; frame = atkActive < 0 ? 0 : Math.min(3, 1 + Math.floor((atkActive / 0.65) * 3)); }
+        else if (atk.kind === 'venomCrystalStomp') { row = 3; frame = atkActive < 0 ? 0 : Math.min(3, Math.floor((atkActive / 0.85) * 4)); }
+        else if (atk.kind === 'shadowSilkSnare') { row = atkActive < 0 ? 3 : 2; frame = atkActive < 0 ? 0 : Math.min(3, Math.floor(state.elapsed * 6) % 4); }
+        else if (atk.kind === 'subterraneanAmbush') { row = atkActive < 0 ? 3 : 2; frame = atkActive < 0 ? 1 : 2; }
+        else if (atk.kind === 'abyssalBroodCataclysm') {
+          if (atkActive < 0.55) { row = 3; frame = Math.floor(state.elapsed * 4) % 3; }
+          else { row = 2; frame = 3; }
+        }
+      } else if (enemy.state === 'recover') { row = 3; frame = 3; }
+      else if (enemy.state === 'windup') { row = 0; frame = 2; }
+      else { row = 0; frame = Math.floor(state.elapsed * 4.5) % 4; }
+    }
+    if (boss && enemy.bossId === 'kurokage' && enemy.freeze <= 0) {
+      const atk = enemy.bossAttack;
+      const awakened = (enemy.kurokagePhase ?? 1) === 3;
+      if ((enemy.bossTransition ?? 0) > 0) {
+        row = 3;
+        frame = Math.floor(state.elapsed * 9) % 2;
+      } else if (atk) {
+        const atkActive = atk.time - atk.windup;
+        const windupFrame = Math.floor(clamp(atk.time / Math.max(0.01, atk.windup), 0, 0.99) * 2);
+        if (atk.kind === 'severingIaido') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.16 ? 1 : atkActive < 0.42 ? 2 : 3; }
+        else if (atk.kind === 'twinFlameEdict') { row = 2; frame = atkActive < 0 ? windupFrame : atkActive < 0.3 ? 1 : 3; }
+        else if (atk.kind === 'tempestEclipse') { row = 2; frame = atkActive < 0 ? 0 : atkActive < 0.5 ? 2 : 3; }
+        else if (atk.kind === 'mirageSilkSnare') { row = 3; frame = atkActive < 0 ? 0 : atkActive < 0.35 ? 1 : 2; }
+        else if (atk.kind === 'sovereignsDecree') { row = 3; frame = Math.floor(state.elapsed * 5) % 2; }
+        else if (atk.kind === 'judgmentSixSeals') { row = 3; frame = atkActive < 0 ? windupFrame : atkActive < 0.5 ? 2 : 3; }
+        else if (atk.kind === 'calamityConvergence') { row = 3; frame = atkActive < 0 ? 1 : atkActive < 3 ? 2 : 3; }
+      } else if ((enemy.exhaustTimer ?? 0) > 0) {
+        row = 3;
+        frame = 2;
+      } else if (enemy.state === 'recover') {
+        row = 2; frame = 3;
+      } else if (Math.abs(state.player.x - enemy.x) > 170) {
+        row = 1;
+        frame = Math.floor(state.elapsed * 7) % 4;
+      } else {
+        row = 0;
+        frame = [0, 1, 2, 3][Math.floor(state.elapsed * (awakened ? 2.8 : 2.2)) % 4];
+      }
+    }
+    return { row, col: frame };
+  }
+
+  /** HP bar / hero-clone plate geometry (Canvas drawEnemy bar math), shared by
+   *  the plate draw and the overhead status marks so they seat identically. */
+  private enemyBarGeometry(state: GameState, enemy: EnemyStateData, y: number, size: number):
+    | { hero: true; plateW: number; plateH: number; plateX: number; plateTop: number; centerX: number; topY: number }
+    | { hero: false; barW: number; barH: number; barX: number; barY: number; centerX: number; topY: number } {
+    const camX = state.cameraX ?? 0;
+    if (enemy.heroId) {
+      const plateW = 168;
+      const plateH = 44;
+      const plateX = clamp(enemy.x - plateW / 2, camX + 8, camX + GAME_WIDTH - plateW - 8);
+      const plateTop = clamp(y - size - 54, 8, GAME_HEIGHT - plateH - 8);
+      return { hero: true, plateW, plateH, plateX, plateTop, centerX: plateX + plateW / 2, topY: plateTop };
+    }
+    const boss = enemy.kind === 'boss';
+    const barW = boss ? 144 : enemy.kind === 'armored' ? 100 : 72;
+    const barH = boss ? 8 : 7;
+    const barX = clamp(enemy.x - barW / 2, camX + 8, camX + GAME_WIDTH - barW - 8);
+    const barY = clamp(y - size * 0.82 - 14, 16, GAME_HEIGHT - barH - 8);
+    return { hero: false, barW, barH, barX, barY, centerX: barX + barW / 2, topY: barY };
+  }
+
+  /** Crimson HP bar with boss name/clock/phase tag, or the full hero-clone
+   *  plate (portrait bust, name, HP numbers, ULT charge) — Canvas drawEnemy. */
+  private drawEnemyPlate(state: GameState, enemy: EnemyStateData, y: number, size: number): void {
+    const geo = this.enemyBarGeometry(state, enemy, y, size);
+    const hpRatio = clamp01(enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 0);
+    const heroId = enemy.heroId;
+    if (geo.hero && heroId) {
+      const heroCfg = CHARACTERS[heroId];
+      const { plateX, plateTop, plateW, plateH } = geo;
+      this.fxG.rect(plateX, plateTop, plateW, plateH).fill({ color: 0x070a12, alpha: 0.88 });
+      this.fxG.rect(plateX, plateTop, plateW, plateH)
+        .stroke({ color: hexToNumber(heroCfg.color), width: 1.5, alpha: 1 });
+      this.fxG.rect(plateX + 8, plateTop + 1.5, plateW - 16, 2).fill({ color: 0xdc2626, alpha: 1 });
+      const portX = plateX + 16;
+      const portY = plateTop + 14;
+      const portR = 10;
+      const portraitTex = this.portraitTextureFor(enemy);
+      const pSprite = this.portraitCursor < this.portraitPool.length ? this.portraitPool[this.portraitCursor] : undefined;
+      if (portraitTex && pSprite) {
+        this.portraitCursor += 1;
+        pSprite.texture = portraitTex;
+        pSprite.scale.set((portR * 2) / Math.max(1, portraitTex.frame.width || portraitTex.width));
+        pSprite.position.set(portX, portY);
+        pSprite.alpha = 1;
+        pSprite.visible = true;
+      } else {
+        this.fxG.circle(portX, portY, portR).fill({ color: hexToNumber(heroCfg.color), alpha: 1 });
+      }
+      this.fxG.circle(portX, portY, portR).stroke({ color: hexToNumber(heroCfg.color), width: 1.5, alpha: 1 });
+      this.takeLabel(heroCfg.name, '#f8fafc', 10, plateX + 29 + 34, portY);
+      this.takeLabel(`${Math.max(0, Math.ceil(enemy.hp))} / ${enemy.maxHp}`, '#fecdd3', 9, plateX + plateW - 34, portY);
+      const hpBarX = plateX + 8;
+      const hpBarY = plateTop + 21;
+      const hpBarW = plateW - 16;
+      this.fxG.rect(hpBarX, hpBarY, hpBarW, 6).fill({ color: 0xffffff, alpha: 0.12 });
+      if (hpRatio > 0) {
+        this.fxG.rect(hpBarX, hpBarY, Math.max(3, hpBarW * hpRatio), 6).fill({ color: hexToNumber(heroCfg.color), alpha: 1 });
+        this.fxG.rect(hpBarX + 1, hpBarY + 1, Math.max(0, hpBarW * hpRatio - 2), 1.5).fill({ color: 0xffffff, alpha: 0.24 });
+      }
+      const ultLeft = enemy.cloneUltCd ?? CLONE_ULT_CD;
+      const ultCharge = clamp01(1 - ultLeft / CLONE_ULT_CD);
+      const ultReady = ultLeft <= 0;
+      this.takeLabel('ULT', ultReady ? '#fde68a' : 'rgba(253,230,138,0.55)', 7, plateX + 15, plateTop + 36);
+      const ultBarX = plateX + 26;
+      const ultBarW = plateW - 26 - 8 - 24;
+      this.fxG.rect(ultBarX, plateTop + 34, ultBarW, 4).fill({ color: 0xffffff, alpha: 0.12 });
+      if (ultCharge > 0) {
+        const ultAlpha = ultReady ? 0.75 + Math.sin(state.elapsed * 10) * 0.25 : 1;
+        this.fxG.rect(ultBarX, plateTop + 34, Math.max(3, ultBarW * ultCharge), 4)
+          .fill({ color: 0xfbbf24, alpha: ultAlpha });
+      }
+      this.takeLabel(ultReady ? 'READY' : `${Math.floor(ultCharge * 100)}%`, ultReady ? '#fde68a' : 'rgba(254,205,211,0.75)', 8, plateX + plateW - 20, plateTop + 36);
+      return;
+    }
+    if (geo.hero) return;
+    const { barX, barY, barW, barH } = geo;
+    const fillW = barW * hpRatio;
+    const enragedSamurai = enemy.kind === 'boss' && enemy.bossId === 'samurai' && (enemy.bossPhase ?? 1) === 2;
+    this.fxG.rect(barX - 1, barY - 1, barW + 2, barH + 2).fill({ color: 0x000000, alpha: 0.72 });
+    this.fxG.rect(barX, barY, barW, barH).fill({ color: 0x070a12, alpha: 0.94 });
+    if (fillW > 0) {
+      this.fxG.rect(barX + 1, barY + 1, Math.max(0, fillW - 2), barH - 2)
+        .fill({ color: enragedSamurai ? 0xd946ef : 0xdc2626, alpha: 1 });
+      this.fxG.rect(barX + 1, barY + 1, Math.max(0, fillW - 2), 1.5).fill({ color: 0xffffff, alpha: 0.24 });
+    }
+    const isBoss = enemy.kind === 'boss';
+    this.fxG.rect(barX + 0.5, barY + 0.5, barW - 1, barH - 1)
+      .stroke({ color: isBoss ? 0xf6d58a : 0xe2e8f0, width: 1, alpha: isBoss ? 0.58 : 0.32 });
+    if (enragedSamurai) {
+      this.takeTag('PHASE 2', '#e9d5ff', geo.centerX, Math.max(12, barY - 6));
+    } else if (isBoss || enemy.kind === 'armored') {
+      const name = enemy.bossId ? enemy.bossId.toUpperCase() : 'BOSS';
+      const fight = bossFightRecordFor(state, enemy);
+      const phases = enemy.bossId ? bossPhaseCount(enemy.bossId) : 2;
+      const secs = Math.max(0, Math.floor(bossFightSeconds(state, enemy)));
+      const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      const tag = isBoss
+        ? (fight ? `${name} · ${clock} · P${bossPhaseReached(enemy)}/${phases}` : `${name} · Lv. ${state.player.level}`)
+        : `ARMORED · Lv. ${state.player.level}`;
+      this.takeTag(tag, isBoss ? '#f6d58a' : '#dbeafe', geo.centerX, Math.max(11, barY - 5));
+    }
+  }
+
+  /** Hero-clone plate bust portrait: a cropped sub-texture of the idle cell. */
+  private portraitTextureFor(enemy: EnemyStateData): Texture | undefined {
+    if (!enemy.heroId) return undefined;
+    const crop = PORTRAIT_BUST_CROPS[enemy.heroId];
+    if (!crop) return undefined;
+    const def = ATLASES[enemy.heroId];
+    const cacheKey = `${def.asset}:${enemy.heroId}`;
+    const cached = this.portraitTexCache.get(cacheKey);
+    if (cached) return cached;
+    const frames = this.requestFrames(def);
+    if (!frames) return undefined;
+    const idleFrame = frames[def.rowMap.idle * (def.columns || 4)];
+    if (!idleFrame) return undefined;
+    const f = idleFrame.frame;
+    const scale = (f.width || idleFrame.width) / 512;
+    const tex = new Texture({
+      source: idleFrame.source,
+      frame: new Rectangle(f.x + crop.x * scale, f.y + crop.y * scale, crop.size * scale, crop.size * scale),
+    });
+    this.portraitTexCache.set(cacheKey, tex);
+    return tex;
+  }
+
+  /** Overhead status marks after the pet pass (Canvas drawEarthMarks /
+   *  drawHexMarks / drawSpiritThreadStatus / drawZekoStaticPips / drawZekoStatus). */
+  private drawEnemyOverheadMarks(state: GameState): void {
+    for (const enemy of state.enemies) {
+      if (enemy.dead) continue;
+      const boss = enemy.kind === 'boss';
+      // Earth Mark: small rotating green diamond parked above the bar.
+      if ((enemy.earthMark ?? 0) > 0) {
+        const markY = groundY(enemy.lane) - (boss ? 272 : 176)
+          + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob;
+        const rot = state.elapsed * MARK_TONE.brandSpin;
+        const cos = Math.cos(rot);
+        const sin = Math.sin(rot);
+        const pts: number[] = [];
+        for (const [lx, ly] of [[0, -7], [5, 0], [0, 7], [-5, 0]] as const) {
+          pts.push(enemy.x + lx * cos - ly * sin, markY + lx * sin + ly * cos);
+        }
+        this.fxG.poly(pts).fill({ color: 0x34d399, alpha: MARK_TONE.stackAlpha });
+      }
+      // Hex brand on the Vexa passive sheet.
+      if ((enemy.hexTimer ?? 0) > 0) {
+        const stacks = enemy.hexStacks ?? 1;
+        const frames = this.requestFrames(VEXA_PASSIVE);
+        const sprite = frames ? this.take(this.markPool, this.markCursor) : undefined;
+        if (frames && sprite) {
+          this.markCursor += 1;
+          const cell = hexMarkCell(stacks, state.elapsed);
+          const tex = frameAt(frames, VEXA_PASSIVE, Math.floor(cell / 4), cell % 4);
+          const markSize = stacks >= 5 ? 84 : 68;
+          this.drawCentered(sprite, tex, enemy.x, groundY(enemy.lane) - (boss ? 145 : 78), markSize, markSize, 1, 1);
+        }
+      }
+      // Spirit-thread flower + Zeko static pips seat on the bar/plate top.
+      const needsThread = (enemy.threadTimer ?? 0) > 0 && (enemy.threadStacks ?? 0) > 0;
+      const staticView = zekoStaticPipView(enemy);
+      if (needsThread || staticView) {
+        const size = enemyRenderSize(enemy) * (enemy.renderScale ?? 1);
+        const y = groundY(enemy.lane) - this.enemyAirHeight(state, enemy);
+        const geo = this.enemyBarGeometry(state, enemy, y, size);
+        if (needsThread) {
+          const stacks = enemy.threadStacks ?? 0;
+          const maxed = stacks >= SPIRIT_THREAD.maxStacks;
+          const frames = this.requestFrames(LUMI_PASSIVE);
+          const sprite = frames ? this.take(this.markPool, this.markCursor) : undefined;
+          if (frames && sprite) {
+            this.markCursor += 1;
+            const cell = spiritFlowerMarkCell(stacks, state.elapsed);
+            const tex = frameAt(frames, LUMI_PASSIVE, Math.floor(cell / 4), cell % 4);
+            const drawSize = maxed ? 48 : 38;
+            this.drawCentered(sprite, tex, geo.centerX, Math.max(20, geo.topY - 26), drawSize, drawSize, 1, 1);
+          }
+        }
+        if (staticView) {
+          const boltY = Math.max(14, geo.topY - 25);
+          const spacing = 12;
+          const half = (staticView.slots - 1) / 2;
+          const pulse = staticView.maxed ? 1 + Math.sin(state.elapsed * 9) * 0.06 : 1;
+          for (let i = 0; i < staticView.slots; i += 1) {
+            const px = geo.centerX + (i - half) * spacing;
+            const lit = i < staticView.lit;
+            if (lit) {
+              const rimPts: number[] = [];
+              for (const [bx, by] of ZEKO_BOLT_PATH) rimPts.push(px + bx * 1.45 * pulse, boltY + by * 1.45 * pulse);
+              this.fxG.poly(rimPts).fill({ color: 0x02060e, alpha: 0.95 * staticView.alpha });
+            }
+            const bodyPts: number[] = [];
+            for (const [bx, by] of ZEKO_BOLT_PATH) bodyPts.push(px + bx * pulse, boltY + by * pulse);
+            this.fxG.poly(bodyPts).fill({
+              color: lit ? (staticView.maxed ? 0xffd400 : 0xecfeff) : 0x78b4c8,
+              alpha: lit ? staticView.alpha : 0.25 * staticView.alpha,
+            });
+          }
+        }
+      }
+      // Zeko overload stun ring + label.
+      if ((enemy.stun ?? 0) > 0) {
+        const size = enemyRenderSize(enemy) * (enemy.renderScale ?? 1);
+        const cy = groundY(enemy.lane) - (enemy.bossAttack?.airHeight ?? 0) - size * 0.45;
+        this.fxG.circle(enemy.x, cy, size * 0.46)
+          .stroke({ color: 0x67e8f9, width: 3, alpha: 0.55 + Math.sin(state.elapsed * 18) * 0.2 });
+        this.takeBang('STUN', '#a5f3fc', 10, enemy.x, cy);
+      }
+    }
+  }
+
+  /** Sakura Mon coin drops (Canvas drawCoinDrops): sheet rows by state + shadow. */
+  private drawCoinDrops(state: GameState): void {
+    const drops = state.coinDrops;
+    if (!drops || drops.length === 0) return;
+    const frames = this.requestFrames(COIN_DROP_DEF);
+    for (const d of drops) {
+      if (d.spawnDelay > 0) continue;
+      const gy = groundY(d.lane);
+      const py = gy - d.z;
+      if (d.state !== 'collect') {
+        const heightRatio = clamp01(d.z / 90);
+        this.fxG.ellipse(d.x, gy + 3, d.sizePx * (0.34 - heightRatio * 0.14), Math.max(2.5, d.sizePx * 0.11 * (1 - heightRatio * 0.45)))
+          .fill({ color: 0x000000, alpha: 0.32 * (1 - heightRatio * 0.55) });
+      }
+      let frame: number;
+      let drawSize = d.sizePx;
+      let alpha = 1;
+      if (d.state === 'spawn') {
+        frame = Math.min(3, Math.floor((d.age * 10 + d.bounces) % 4));
+      } else if (d.state === 'idle') {
+        frame = 4 + (Math.floor(d.age * 9 + d.spinOffset) % 4);
+      } else if (d.state === 'magnet') {
+        frame = 8 + (Math.floor(d.age * 12) % 4);
+        drawSize = d.sizePx * 1.06;
+      } else {
+        frame = 12 + Math.min(3, Math.floor(d.collectT * 4));
+        drawSize = d.sizePx * (1.15 + d.collectT * 0.55);
+        alpha = Math.max(0, 1 - d.collectT * 0.85);
+      }
+      const sprite = frames && this.coinCursor < this.coinPool.length ? this.coinPool[this.coinCursor] : undefined;
+      if (frames && sprite) {
+        this.coinCursor += 1;
+        const tex = frameAt(frames, COIN_DROP_DEF, Math.floor(frame / 4), frame % 4);
+        this.drawCentered(sprite, tex, d.x, py - d.sizePx * 0.42, drawSize, drawSize, 1, alpha);
+      } else {
+        this.fxG.circle(d.x, py - d.sizePx * 0.42, Math.max(2, drawSize * 0.34)).fill({ color: 0xf5c542, alpha });
+      }
+    }
+  }
+
+  /** Kurokage blink afterimages (Canvas drawBlinkGhosts): gold-cast stride frame
+   *  over a crimson penumbra that outlives the fade. */
+  private drawBlinkGhosts(state: GameState): void {
+    const ghosts = state.blinkGhosts;
+    if (!ghosts || ghosts.length === 0) return;
+    const kuro = BOSS_ATLASES.kurokage;
+    const def: AtlasDefinition = kuro.phase3 ? { ...kuro, asset: kuro.phase3.asset, file: kuro.phase3.file } : kuro;
+    const frames = this.requestFrames(def);
+    if (!frames) return;
+    const size = BOSS_RENDER_SIZES.kurokage;
+    for (const ghost of ghosts) {
+      const t = clamp01(ghost.life / Math.max(0.01, ghost.maxLife));
+      const gy = groundY(ghost.lane);
+      this.shadowG.ellipse(ghost.x, gy - size * 0.44, size * 0.24, size * 0.42)
+        .fill({ color: 0xf43f5e, alpha: 0.3 * t });
+      const sprite = this.ghostCursor < this.ghostPool.length ? this.ghostPool[this.ghostCursor] : undefined;
+      if (!sprite) continue;
+      this.ghostCursor += 1;
+      // Pixi tint stands in for Canvas' sepia+saturate gold-cast filter.
+      this.drawActorSprite(sprite, frames, def, 1, 2, ghost.x, gy, ghost.facing < 0 ? -1 : 1, size, 0, 0xffc46b, 0.5 * t);
+    }
+  }
+
+  /** One-shot Frostbite shatter + Ignite finisher bursts (Canvas
+   *  drawFrostShatterBursts / drawIgniteFinisherBursts), newest-first capped. */
+  private drawBurstFx(state: GameState): void {
+    const placeBurst = (frames: Texture[] | undefined, def: EffectAtlasDefinition, frame: number, x: number, ground: number, size: number, alpha: number) => {
+      if (!frames) return;
+      const sprite = this.take(this.effectPool, this.effectCursor);
+      if (!sprite) return;
+      this.effectCursor += 1;
+      const tex = frameAt(frames, def, Math.floor(frame / 4), frame % 4);
+      this.drawCentered(sprite, tex, x, ground - size / 2, size, size, 1, alpha, 'add');
+    };
+    const shatters = state.frostShatterBursts ?? [];
+    if (shatters.length > 0) {
+      const frames = this.requestFrames(YUKI_FROSTBITE_MARK_ATLAS);
+      const size = YUKI_FROSTBITE.shatterBurstRadius * 2 * YUKI_FROSTBITE_MARK.burstDiameterScale;
+      const lastFrame = YUKI_FROSTBITE_MARK.shatterBurst[YUKI_FROSTBITE_MARK.shatterBurst.length - 1];
+      for (let i = Math.max(0, shatters.length - MARK_TONE.maxBursts); i < shatters.length; i += 1) {
+        const burst = shatters[i];
+        const frame = frostbiteShatterFrame((state.elapsed - burst.at) * 1000);
+        if (frame === null) continue;
+        placeBurst(frames, YUKI_FROSTBITE_MARK_ATLAS, frame, burst.x, groundY(burst.lane), size,
+          frame === lastFrame ? MARK_TONE.burstTailAlpha : 1);
+      }
+    }
+    const pops = state.ignitePopBursts ?? [];
+    if (pops.length > 0) {
+      const frames = this.requestFrames(REN_IGNITE_MARK_ATLAS);
+      const lockTail = REN_IGNITE_MARK.finisherLock.frames[REN_IGNITE_MARK.finisherLock.frames.length - 1];
+      const popTail = REN_IGNITE_MARK.infernoPop.frames[REN_IGNITE_MARK.infernoPop.frames.length - 1];
+      for (let i = Math.max(0, pops.length - MARK_TONE.maxBursts); i < pops.length; i += 1) {
+        const burst = pops[i];
+        const hit = igniteFinisherFrame((state.elapsed - burst.at) * 1000, burst.lock);
+        if (!hit) continue;
+        const size = burst.size * (hit.phase === 'lock' ? REN_IGNITE_MARK.markScale : REN_IGNITE_MARK.popScale);
+        placeBurst(frames, REN_IGNITE_MARK_ATLAS, hit.frame, burst.x, groundY(burst.lane), size,
+          hit.frame === lockTail || hit.frame === popTail ? MARK_TONE.burstTailAlpha : 1);
+      }
+    }
+  }
+
+  /** Vexa mirage decoys (Canvas drawDecoys): aura pool, taunt ring, idle ghost. */
+  private drawDecoys(state: GameState): void {
+    const frames = this.requestFrames(VEXA_PASSIVE);
+    const size = HERO_RENDER_SIZE;
+    for (const decoy of state.decoys) {
+      const gy = groundY(decoy.lane);
+      const urgency = decoy.timer < 0.45 ? 0.35 + (decoy.timer / 0.45) * 0.35 : 0.72;
+      const alpha = decoy.empowered ? Math.min(1, urgency + 0.25) : urgency;
+      const bob = Math.sin(state.elapsed * 2.6 + decoy.id) * 2.5;
+      this.shadowG.ellipse(decoy.x, gy + 4, 44, 10)
+        .fill({ color: decoy.empowered ? 0xc084fc : 0x581c87, alpha: decoy.empowered ? 0.4 : 0.35 });
+      this.groundG.ellipse(decoy.x, gy + 4, decoy.radius * 0.6, decoy.radius * 0.16)
+        .stroke({ color: 0xc084fc, width: 2, alpha });
+      this.fxG.ellipse(decoy.x, gy - size * 0.42 + bob, size * 0.4, size * 0.52)
+        .fill({ color: decoy.empowered ? 0xe9d5ff : 0xa855f7, alpha: decoy.empowered ? 0.42 : 0.32 });
+      const sprite = frames ? this.take(this.effectPool, this.effectCursor) : undefined;
+      if (frames && sprite) {
+        this.effectCursor += 1;
+        const frame = Math.floor(state.elapsed * 3 + decoy.id * 0.7) % 4;
+        const tex = frameAt(frames, VEXA_PASSIVE, VEXA_PASSIVE.rowMap.idle, frame);
+        this.drawCentered(sprite, tex, decoy.x, gy + bob - size / 2, size, size, decoy.facing < 0 ? -1 : 1, Math.min(0.92, alpha + 0.08), 'normal');
+      }
+    }
+  }
+
+  /** Spirit Lattice ready/cast target preview (Canvas drawLatticeTargetIndicators):
+   *  trap ring on Lumi's lane, ground rings + strands + diamonds on the pack. */
+  private drawLatticeIndicators(state: GameState): void {
+    if (state.char !== 'lumi' || state.over) return;
+    const active = state.effects.find((effect) => effect.kind === 'spiritLattice');
+    const casting = Boolean(active && (active.damage ?? 0) === 0);
+    const frozen = Boolean(active && (active.damage ?? 0) >= 1);
+    if (!active && state.player.spiritLatticeCd > 0) return;
+    const pack = spiritLatticePack(state);
+    if (pack.length === 0) return;
+    const strength = casting ? 1 : frozen ? 0.35 : 0.55;
+    const trapPulse = (casting ? 0.4 : 0.14) * (0.8 + 0.2 * Math.sin(state.elapsed * 5));
+    this.fxG.ellipse(state.player.x, groundY(state.player.lane) + 3, SPIRIT_LATTICE.lockRange, SPIRIT_LATTICE.lockRange * 0.24)
+      .stroke({ color: 0x8be9e2, width: casting ? 2 : 1.5, alpha: trapPulse });
+    pack.forEach((enemy, index) => {
+      const isPrimary = index === 0;
+      const color = isPrimary ? 0xfde68a : 0x8be9e2;
+      const pulse = 0.8 + 0.2 * Math.sin(state.elapsed * (casting ? 10 : 5) + index * 1.3);
+      const a = strength * pulse;
+      const gy = groundY(enemy.lane);
+      this.fxG.ellipse(enemy.x, gy + 3, isPrimary ? 36 : 29, isPrimary ? 10 : 8)
+        .stroke({ color, width: isPrimary ? 2.5 : 1.8, alpha: a });
+      const topY = gy - 122 - Math.sin(state.elapsed * 3 + index) * 2;
+      this.fxG.moveTo(enemy.x - 6, topY + 6).lineTo(enemy.x - 15, gy - 66)
+        .moveTo(enemy.x + 6, topY + 6).lineTo(enemy.x + 15, gy - 66)
+        .stroke({ color, width: 1.4, alpha: a });
+      const r = isPrimary ? 10 : 8;
+      const ang = Math.PI / 4 + Math.sin(state.elapsed * 2.4 + index) * 0.35;
+      const pts: number[] = [];
+      for (let k = 0; k < 4; k += 1) {
+        const th = ang + (k * Math.PI) / 2;
+        pts.push(enemy.x + Math.cos(th) * r, topY + Math.sin(th) * r);
+      }
+      this.fxG.poly(pts).stroke({ color, width: 2, alpha: a });
+      this.fxG.circle(enemy.x, topY, 2.2).fill({ color, alpha: a });
+    });
+  }
+
+  /** Level-up back layer (Canvas drawLevelUpBack): light pillar + double rings. */
+  private drawLevelUpBack(state: GameState, graphics: GraphicsSettings): void {
+    const fx = state.levelUpFx;
+    if (!fx) return;
+    const p = clamp01(fx.timer / Math.max(0.1, fx.duration));
+    const fade = p < 0.16 ? p / 0.16 : Math.max(0, 1 - (p - 0.16) / 0.84);
+    const px = state.player.x;
+    const gy = groundY(state.player.lane) + 4;
+    const pillarW = 54 * (1 - p * 0.25);
+    const pillarH = 175 * Math.min(1, p * 4.5);
+    const pillarAlpha = fade * (graphics.glowEnabled ? 0.34 : 0.22);
+    this.groundG.poly([
+      px - pillarW * 0.55, gy, px + pillarW * 0.55, gy,
+      px + pillarW * 0.9, gy - pillarH, px - pillarW * 0.9, gy - pillarH,
+    ]).fill({ color: 0xf6d58a, alpha: pillarAlpha * 0.8 });
+    const outerT = Math.min(1, p * 1.15);
+    this.groundG.ellipse(px, gy, 26 + outerT * 66, 8 + outerT * 18)
+      .stroke({ color: 0xf9a8d4, width: 3 * (1 - outerT * 0.45), alpha: fade * 0.85 });
+    const innerT = Math.min(1, p * 1.4);
+    this.groundG.ellipse(px, gy, 18 + innerT * 44, 6 + innerT * 12)
+      .stroke({ color: 0xf6d58a, width: 2.5, alpha: fade * 0.95 });
+  }
+
+  /** Level-up front layer (Canvas drawLevelUpFront): spiraling petals, sparkle
+   *  stars, and the 16-frame winged LEVEL UP crest with its LV sub-pill. */
+  private drawLevelUpFront(state: GameState): void {
+    const fx = state.levelUpFx;
+    if (!fx) return;
+    const p = clamp01(fx.timer / Math.max(0.1, fx.duration));
+    const px = state.player.x;
+    const gy = groundY(state.player.lane) - state.player.jump;
+    for (let i = 0; i < 10; i += 1) {
+      const start = i * 0.035;
+      const localP = (p - start) / Math.max(0.1, 0.92 - start);
+      if (localP <= 0 || localP >= 1) continue;
+      const angle = localP * Math.PI * 2.6 + (i / 10) * Math.PI * 2;
+      const radius = 26 + Math.sin(localP * Math.PI) * 26;
+      const sx = px + Math.cos(angle) * radius;
+      const sy = gy - 8 - localP * 135 + Math.sin(angle * 2) * 5;
+      const alpha = localP < 0.15 ? localP / 0.15 : Math.max(0, 1 - (localP - 0.15) / 0.85);
+      this.fxG.circle(sx, sy, 4).fill({ color: i % 2 === 0 ? 0xffd6e7 : 0xf9a8d4, alpha: alpha * 0.95 });
+    }
+    const starDefs = [
+      { ox: -38, oy: -46, r: 9.5, d: 0.0 }, { ox: 42, oy: -64, r: 10.5, d: 0.08 },
+      { ox: -24, oy: -98, r: 8.0, d: 0.14 }, { ox: 28, oy: -112, r: 8.5, d: 0.2 },
+      { ox: -48, oy: -82, r: 7.5, d: 0.26 }, { ox: 46, oy: -38, r: 7.0, d: 0.32 },
+    ];
+    const easeOutBack = (t: number) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+    starDefs.forEach((s, i) => {
+      const localP = (p - s.d) / 0.62;
+      if (localP <= 0 || localP >= 1) return;
+      const scale = localP < 0.35 ? easeOutBack(localP / 0.35) : Math.max(0, 1 - (localP - 0.35) / 0.65);
+      const alpha = localP < 0.2 ? localP / 0.2 : Math.max(0, 1 - (localP - 0.2) / 0.8);
+      const cx = px + s.ox;
+      const cy = gy + s.oy - localP * 18;
+      const rot = fx.timer * 1.8 + i;
+      const pts: number[] = [];
+      for (let k = 0; k < 8; k += 1) {
+        const th = rot + (k * Math.PI) / 4;
+        const rad = (k % 2 === 0 ? s.r : s.r * 0.28) * scale;
+        pts.push(cx + Math.cos(th) * rad, cy + Math.sin(th) * rad);
+      }
+      this.fxG.poly(pts).fill({ color: i % 2 === 0 ? 0xfff7d6 : 0xf6d58a, alpha });
+    });
+    const frames = this.requestFrames(LEVEL_UP_DEF);
+    if (!frames) return;
+    const badgeElapsed = fx.timer * 1000 - 240;
+    if (badgeElapsed < 0 || badgeElapsed > 1420) return;
+    let frameIdx = 15;
+    let acc = 0;
+    for (let i = 0; i < LEVEL_UP_FRAME_MS.length; i += 1) {
+      acc += LEVEL_UP_FRAME_MS[i];
+      if (badgeElapsed < acc) { frameIdx = i; break; }
+    }
+    let scale = 1;
+    if (badgeElapsed < 265) {
+      const t = badgeElapsed / 265;
+      scale = t < 0.6 ? 0.92 + (t / 0.6) * 0.12 : 1.04 - ((t - 0.6) / 0.4) * 0.04;
+    }
+    let driftY = 0;
+    if (badgeElapsed >= 265 && badgeElapsed < 775) driftY = -10 * ((badgeElapsed - 265) / 510);
+    else if (badgeElapsed >= 775 && badgeElapsed < 1175) driftY = -10;
+    else if (badgeElapsed >= 1175) driftY = -10 - 6 * Math.min(1, (badgeElapsed - 1175) / 245);
+    const badgeAlpha = badgeElapsed > 915 ? Math.max(0, 1 - (badgeElapsed - 915) / 505) : 1;
+    if (badgeAlpha <= 0.01) return;
+    const crestSize = Math.round(172 * 0.9);
+    const halfCrest = crestSize * 0.5 + 8;
+    const camX = state.cameraX ?? 0;
+    const clampedX = clamp(px, camX + halfCrest, camX + GAME_WIDTH - halfCrest);
+    const crestBaseY = Math.max(crestSize * 0.5 + 8, gy - 228);
+    const crestY = crestBaseY + driftY;
+    const sprite = this.take(this.effectPool, this.effectCursor);
+    if (sprite) {
+      this.effectCursor += 1;
+      const tex = frameAt(frames, LEVEL_UP_DEF, Math.floor(frameIdx / 4), frameIdx % 4);
+      this.drawCentered(sprite, tex, clampedX, crestY, crestSize * scale, crestSize * scale, 1, badgeAlpha);
+    }
+    if (frameIdx >= 4 && frameIdx <= 9) {
+      const subAlpha = (frameIdx === 4 ? 0.85 : frameIdx === 9 ? 0.55 : 1) * badgeAlpha;
+      const subLabel = fx.isMax ? `LV ${fx.level} MAX` : `LV ${fx.level}`;
+      const sw = subLabel.length * 6 + 16;
+      this.fxG.rect(clampedX - sw / 2, crestY + 43 - 9, sw, 18).fill({ color: 0x14101c, alpha: 0.88 * subAlpha });
+      this.takeBang(subLabel, '#ffffff', 10, clampedX, crestY + 43, subAlpha);
+    }
+  }
+
+  /** Web snare strands, Jorux ki pips/barrier, clone-mark pips above the hero
+   *  (Canvas drawPlayerWebSnare / drawJoruxKiAura / drawPlayerCloneMarks). */
+  private drawPlayerStatusFx(state: GameState): void {
+    const player = state.player;
+    const headLift = heroHeadLift(CHARACTERS[state.char]);
+    if ((player.webSnareTimer ?? 0) > 0) {
+      const x = player.x;
+      const y = groundY(player.lane) - player.jump;
+      for (let i = -2; i <= 2; i += 1) {
+        this.fxG.moveTo(x - 24, y - 4 + i * 5)
+          .quadraticCurveTo(x, y - 12 - i * 4, x + 24, y - 4 - i * 4)
+          .stroke({ color: 0xf3e8ff, width: 2, alpha: 0.88 });
+      }
+      this.takeBang('WEBBED', '#f5d0fe', 11, x, y - 118);
+    }
+    if (state.char === 'jorux') {
+      const ki = player.joruxKi ?? 0;
+      const barrier = player.joruxBarrier ?? 0;
+      if (ki > 0 || barrier > 0) {
+        const x = player.x;
+        const y = groundY(player.lane) - player.jump - 62;
+        for (let i = 0; i < 5; i += 1) {
+          const lit = i < ki;
+          this.fxG.circle(x + (i - 2) * 16, y - 82, 4.5)
+            .fill({ color: lit ? (ki >= 5 ? 0x7dd3fc : 0x38bdf8) : 0x7dd3fc, alpha: lit ? 1 : 0.25 });
+        }
+        if (barrier > 0) {
+          this.fxG.circle(x, y, 68).stroke({ color: 0x7dd3fc, width: 2, alpha: 0.75 });
+        }
+      }
+    }
+    const feetY = groundY(player.lane) - player.jump;
+    const cloneRow = (dy: number, stacks: number, max: number, color: number, pulseFast: boolean) => {
+      if (stacks <= 0) return;
+      const y = feetY + dy + headLift;
+      const pulse = cloneMarkPulse(stacks, state.elapsed, pulseFast);
+      for (let i = 0; i < max; i += 1) {
+        const px = player.x + (i - (max - 1) / 2) * 13;
+        const lit = i < stacks;
+        const pts = diamondPoints(px, y, 4.5 * pulse, 5 * pulse);
+        this.fxG.poly(pts).fill({ color, alpha: lit ? 1 : 0.16 });
+        this.fxG.poly(pts).stroke({ color, width: 1.5, alpha: 1 });
+      }
+    };
+    if ((player.cloneEarthMarkTimer ?? 0) > 0) cloneRow(-204, 1, 1, 0x6ee7b7, false);
+    const ignite = (player.cloneIgniteTimer ?? 0) > 0 ? (player.cloneIgniteStacks ?? 0) : 0;
+    if (ignite > 0) cloneRow(-186, ignite, 3, 0xfb923c, ignite >= 3);
+    const threads = (player.cloneThreadTimer ?? 0) > 0 ? (player.cloneThreadStacks ?? 0) : 0;
+    if (threads > 0) cloneRow(-168, threads, 4, 0xf9a8c9, threads >= 4);
+    const statics = (player.cloneStaticTimer ?? 0) > 0 ? (player.cloneStaticStacks ?? 0) : 0;
+    if (statics > 0) cloneRow(-150, statics, 5, 0x67e8f9, statics >= 5);
+    const hexStacks = player.cloneHexStacks ?? 0;
+    if (hexStacks > 0) {
+      const maxed = hexStacks >= 3;
+      const calm = hexStacks <= MARK_TONE.pvpCalmStacks;
+      const y = feetY - 132 + headLift;
+      const pulse = 1 + Math.sin(state.elapsed * (calm ? 3 : maxed ? 10 : 6)) * (calm ? 0.08 : maxed ? 0.22 : 0.12);
+      for (let i = 0; i < 3; i += 1) {
+        const px = player.x + (i - 1) * 15;
+        const lit = i < hexStacks;
+        const pts = diamondPoints(px, y, 5 * pulse, 6 * pulse);
+        this.fxG.poly(pts).fill({ color: 0xc084fc, alpha: lit ? 1 : 0.16 });
+        this.fxG.poly(pts).stroke({ color: 0xc084fc, width: 1.6, alpha: 1 });
+      }
+      if (maxed) {
+        this.fxG.circle(player.x, y, 17)
+          .stroke({ color: 0xc084fc, width: 1.6, alpha: 0.4 + 0.25 * Math.sin(state.elapsed * 10) });
+      }
+      this.takeBang('HEXED', '#e9d5ff', 10, player.x, y + 20);
+    }
+    if ((player.cloneStunTimer ?? 0) > 0) {
+      this.takeBang('OVERLOADED!', '#cffafe', 11, player.x, feetY - 96 + headLift);
+    }
+  }
+
+  /** Lantern Defense sacred lantern (Canvas drawSpiritLantern): aura pool,
+   *  sprite, chamber glow, floating HP bar. Procedural fallback until loaded. */
+  private drawSpiritLantern(state: GameState): void {
+    if (state.mode !== 'lanternDefense' || state.lanternHp === undefined || !state.lanternMaxHp) {
+      if (this.lanternSprite) this.lanternSprite.visible = false;
+      return;
+    }
+    const x = GAME_WIDTH / 2;
+    const y = groundY(1);
+    const ratio = clamp01(state.lanternHp / state.lanternMaxHp);
+    const pulse = 0.92 + Math.sin(state.elapsed * 4.2) * 0.08;
+    const hitFlash = (state.lanternFlash ?? 0) > 0;
+    const flameY = y - 101;
+    this.fxG.circle(x, flameY, 132 * pulse).fill({ color: hitFlash ? 0xf87171 : 0xfbbf24, alpha: 0.16 });
+    this.fxG.circle(x, flameY, 70 * pulse).fill({ color: hitFlash ? 0xf87171 : 0xf59e0b, alpha: 0.2 });
+    this.shadowG.ellipse(x, y + 3, 36, 9).fill({ color: 0x000000, alpha: 0.48 });
+    if (!this.lanternSprite && !this.lanternLoading) {
+      this.lanternLoading = true;
+      const url = `${import.meta.env.BASE_URL}resources/ui/spirit-lantern.webp`;
+      this.loadedUrls.add(url);
+      void Assets.load<Texture>(url).then((tex) => {
+        if (this.destroyed) return;
+        if (!this.lanternSprite) {
+          this.lanternSprite = new Sprite(tex);
+          this.lanternSprite.anchor.set(0.5);
+          this.actorLayer.addChild(this.lanternSprite);
+        } else {
+          this.lanternSprite.texture = tex;
+        }
+      }).catch(() => undefined);
+    }
+    if (this.lanternSprite) {
+      const tex = this.lanternSprite.texture;
+      this.lanternSprite.scale.set(72 / Math.max(1, tex.width), 148 / Math.max(1, tex.height));
+      this.lanternSprite.position.set(x, y - 148 + 10 + 74);
+      this.lanternSprite.zIndex = Math.round(y);
+      this.lanternSprite.visible = true;
+      this.fxG.circle(x, flameY, 30 * pulse)
+        .fill({ color: hitFlash ? 0xfecaca : ratio < 0.35 ? 0xfca5a5 : 0xfde047, alpha: 0.35 });
+      if (hitFlash) {
+        this.fxG.circle(x, flameY, 54).fill({ color: 0xf87171, alpha: 0.3 });
+      }
+    } else {
+      this.fxG.rect(x - 16, y - 12, 32, 12).fill({ color: 0x3b3346, alpha: 1 });
+      this.fxG.rect(x - 5, y - 58, 10, 46).fill({ color: 0x5c3c2e, alpha: 1 });
+      this.fxG.rect(x - 18, y - 92, 36, 38).fill({ color: hitFlash ? 0xfecaca : ratio < 0.35 ? 0xfca5a5 : 0xfef3c7, alpha: 1 });
+      this.fxG.rect(x - 18, y - 92, 36, 38).stroke({ color: 0x78350f, width: 2.5, alpha: 1 });
+      this.fxG.circle(x, y - 73, 8 * pulse).fill({ color: hitFlash ? 0xef4444 : 0xf59e0b, alpha: 1 });
+    }
+    const barW = 84;
+    const barH = 8;
+    const barX = x - barW / 2;
+    const barY = y - 148 - 4;
+    this.fxG.rect(barX - 1, barY - 1, barW + 2, barH + 2).fill({ color: 0x0f0c18, alpha: 0.88 });
+    this.fxG.rect(barX - 1, barY - 1, barW + 2, barH + 2).stroke({ color: 0xfbbf24, width: 1.2, alpha: 0.75 });
+    this.fxG.rect(barX, barY, Math.max(0, barW * ratio), barH)
+      .fill({ color: ratio > 0.5 ? 0xfbbf24 : ratio > 0.25 ? 0xf97316 : 0xef4444, alpha: 1 });
+    this.takeLabel(`LANTERN ${Math.ceil(state.lanternHp)}/${state.lanternMaxHp}`, '#fef3c7', 10, x, barY - 9);
+  }
+
+  /** Center-screen boss attack name + counter hint (Canvas drawBossAttackLabel). */
+  private drawBossAttackLabel(state: GameState): void {
+    const boss = state.enemies.find((enemy) => enemy.kind === 'boss' && enemy.bossAttack
+      && (enemy.bossId === 'samurai' || enemy.bossId === 'inferno' || enemy.bossId === 'dragononi'
+        || enemy.bossId === 'demongod' || enemy.bossId === 'kitsune' || enemy.bossId === 'arachnid' || enemy.bossId === 'kurokage'));
+    if (!boss?.bossAttack) return;
+    const kind = boss.bossAttack.kind;
+    const isAsura = boss.bossId === 'inferno';
+    const isDragonOni = boss.bossId === 'dragononi';
+    const isDemonGod = boss.bossId === 'demongod';
+    const isKitsune = boss.bossId === 'kitsune';
+    const isArachnid = boss.bossId === 'arachnid';
+    const isKurokage = boss.bossId === 'kurokage';
+    const table = (isKurokage ? KUROKAGE_BOSS_SKILLS : isArachnid ? ARACHNID_BOSS_SKILLS
+      : isKitsune ? KITSUNE_BOSS_SKILLS : isDemonGod ? DEMON_GOD_BOSS_SKILLS
+      : isDragonOni ? DRAGON_ONI_BOSS_SKILLS : isAsura ? ASURA_BOSS_SKILLS : SAMURAI_BOSS_SKILLS) as Record<string, { name: string }>;
+    const name = table[kind]?.name;
+    if (!name) return;
+    let color = boss.bossPhase === 2 ? (isAsura ? '#ffd9a8' : '#d8b4fe') : '#fecdd3';
+    if (isDragonOni) color = boss.bossPhase === 2 ? '#e9d5ff' : '#f5d0fe';
+    if (isDemonGod) color = boss.bossPhase === 2 ? '#fecdd3' : '#ffe4e6';
+    if (isKitsune) color = boss.bossPhase === 2 ? '#bae6fd' : '#e0f2fe';
+    if (isArachnid) color = boss.bossPhase === 2 ? '#f5d0fe' : '#e879f9';
+    if (isKurokage) color = (boss.kurokagePhase ?? 1) === 3 ? '#fde68a' : boss.bossPhase === 2 ? '#fcd34d' : '#fbbf24';
+    this.takeLabel(name.toUpperCase(), color, 13, GAME_WIDTH / 2, 126);
+    const hint = BOSS_LABEL_HINTS[kind];
+    if (hint) {
+      const hintColor = isArachnid ? '#fae8ff' : isKitsune ? '#e0f2fe' : isDemonGod ? '#ffe4e6'
+        : isDragonOni ? '#f3e8ff' : isAsura ? '#ffedd5' : '#e9d5ff';
+      this.takeLabel(hint, hintColor, 11, GAME_WIDTH / 2, 145);
+    }
+  }
+
+  /** Screen-space overlays (Canvas drawOffscreenEnemyIndicators /
+   *  drawUltCinemaOverlay / drawDojoCountdown / wave banner): no camera offset. */
+  private drawScreenOverlays(state: GameState, graphics: GraphicsSettings): void {
+    const camX = state.cameraX ?? 0;
+    // Offscreen enemy count pills.
+    let offLeft = 0;
+    let offRight = 0;
+    for (const enemy of state.enemies) {
+      if (enemy.dead) continue;
+      if (enemy.x < camX - 24) offLeft += 1;
+      else if (enemy.x > camX + GAME_WIDTH + 24) offRight += 1;
+    }
+    if (offLeft > 0 || offRight > 0) {
+      const pulse = 0.72 + Math.sin(state.elapsed * 6.5) * 0.28;
+      const pill = (x: number, label: string) => {
+        this.screenG.rect(x - 18, 316 - 16, 36, 32).fill({ color: 0x0a0e18, alpha: 0.68 * pulse });
+        this.screenG.rect(x - 18, 316 - 16, 36, 32).stroke({ color: 0xfde68a, width: 1.5, alpha: 0.66 * pulse });
+        this.takeScreenText(label, '#fde68a', 13, x, 316, 0.88 * pulse);
+      };
+      if (offLeft > 0) pill(30, `‹${offLeft}`);
+      if (offRight > 0) pill(GAME_WIDTH - 30, `${offRight}›`);
+    }
+
+    // Ult cinema: vignette + hero-tinted flash + letterbox bars.
+    const remaining = state.ultCinemaTimer ?? 0;
+    if (remaining > 0) {
+      const total = state.ultCinemaDuration ?? 0.95;
+      const elapsed = Math.max(0, total - remaining);
+      const alpha = Math.min(1, elapsed / 0.08) * Math.min(1, remaining / 0.38);
+      const flashAlpha = Math.max(0, 1 - elapsed / 0.28);
+      const joruxUlt = state.char === 'jorux';
+      if (this.vignetteSprite) {
+        if (graphics.combatVfx !== 'low' && !(joruxUlt && !graphics.glowEnabled)) {
+          const vigAlpha = joruxUlt
+            ? Math.min(1, elapsed / 0.4) * Math.min(1, remaining / 0.38)
+            : alpha;
+          const px = clamp(state.player.x - camX, GAME_WIDTH * 0.1, GAME_WIDTH * 0.9);
+          const py = clamp(groundY(state.player.lane) - 64 - state.player.jump, GAME_HEIGHT * 0.15, GAME_HEIGHT * 0.85);
+          this.vignetteSprite.tint = joruxUlt ? 0x081840 : 0x06040e;
+          this.vignetteSprite.position.set(px, py);
+          this.vignetteSprite.alpha = vigAlpha * (joruxUlt ? 0.35 : 0.56);
+          this.vignetteSprite.visible = true;
+        } else {
+          this.vignetteSprite.visible = false;
+        }
+      }
+      if (flashAlpha > 0.01) {
+        const accent = hexToNumber(state.ultCinemaColor ?? '#f6d58a');
+        this.flashG.rect(0, 0, GAME_WIDTH, GAME_HEIGHT).fill({ color: accent, alpha: 0.22 * flashAlpha });
+      }
+      const barH = Math.round(GAME_HEIGHT * 0.07 * alpha);
+      if (barH > 0) {
+        this.screenG.rect(0, 0, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.88 });
+        this.screenG.rect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.88 });
+      }
+    } else if (this.vignetteSprite) {
+      this.vignetteSprite.visible = false;
+    }
+
+    // Dojo count-in staging.
+    const dojoRemaining = state.dojoCountdown ?? 0;
+    const dojoFlash = state.dojoFightFlash ?? 0;
+    if (dojoRemaining > 0 || dojoFlash > 0) {
+      const isFight = dojoRemaining <= 0;
+      const phase = dojoRemaining > 0 ? dojoCountdownPhase(dojoRemaining) : null;
+      const label = phase ? phase.label : 'FIGHT!';
+      const progress = phase ? phase.progress : 1 - dojoFlash / DOJO_FIGHT_FLASH_TIME;
+      const punch = 1 + (isFight ? 0.4 : 0.28) * Math.pow(1 - clamp01(progress), 2);
+      const cx = GAME_WIDTH / 2;
+      const cy = GAME_HEIGHT / 2 - 30;
+      const dojoAlpha = isFight ? Math.min(1, dojoFlash * 3) : 1;
+      this.screenG.rect(cx - 340, cy - 60, 680, 120).fill({ color: 0x060c18, alpha: 0.45 * dojoAlpha });
+      this.screenG.rect(cx - 270, cy - 54, 540, 1.5).fill({ color: 0xf6d58a, alpha: 0.78 * dojoAlpha });
+      this.screenG.rect(cx - 210, cy + 52, 420, 1).fill({ color: 0xf6d58a, alpha: 0.6 * dojoAlpha });
+      const fontPx = isFight ? 92 : label === 'ROUND 1' ? 56 : 88;
+      this.takeScreenText(label, isFight ? '#ffb03a' : '#f6d58a', fontPx, cx, cy, dojoAlpha, 'Georgia, serif', punch);
+      if (state.bannerSub) {
+        this.takeScreenText(state.bannerSub, '#9ceeff', 15, cx, cy + 68, dojoAlpha);
+      }
+    }
+
+    // Wave banner (title + subtitle).
+    if (state.banner && state.bannerTime > 0) {
+      const alpha = Math.min(1, state.bannerTime * 2.2);
+      const centerY = 98 + (1 - alpha) * 8;
+      const cx = GAME_WIDTH / 2;
+      this.screenG.rect(cx - 220, centerY - 26, 440, 52).fill({ color: 0x060c18, alpha: 0.4 * alpha });
+      this.screenG.rect(cx - 170, centerY - 24, 340, 1.5).fill({ color: 0xf6d58a, alpha: 0.78 * alpha });
+      this.screenG.rect(cx - 140, centerY + 23, 280, 1).fill({ color: 0xf6d58a, alpha: 0.6 * alpha });
+      this.takeScreenText(state.banner, '#f6d58a', 23, cx, centerY - 1, alpha, 'Georgia, serif');
+      if (state.bannerSub) {
+        this.takeScreenText(state.bannerSub, '#9ceeff', 11, cx, centerY + 16, alpha);
+      }
+    }
+  }
+
+  private hanaDefFor(kind: string): EffectAtlasDefinition | undefined {
+    if (kind === 'petalBolt') return HANA_BOLT_VFX_ATLAS;
+    return (SKILL_ATLASES as Partial<Record<string, EffectAtlasDefinition>>)[kind];
+  }
+
+  private takeBang(text: string, fill: string, fontSize: number, x: number, y: number, alpha = 1): void {
+    if (this.bangCursor >= this.bangPool.length) return;
+    const t = this.bangPool[this.bangCursor];
+    this.bangCursor += 1;
+    t.text = text;
+    t.style.fontSize = fontSize;
+    t.style.fill = fill;
+    t.position.set(x, y);
+    t.alpha = alpha;
+    t.visible = true;
+  }
+
+  private takeLabel(text: string, fill: string, fontSize: number, x: number, y: number): void {
+    if (this.labelCursor >= this.labelPool.length) return;
+    const t = this.labelPool[this.labelCursor];
+    this.labelCursor += 1;
+    t.text = text;
+    t.style.fontSize = fontSize;
+    t.style.fill = fill;
+    t.position.set(x, y);
+    t.alpha = 1;
+    t.visible = true;
+  }
+
+  private takeTag(text: string, fill: string, x: number, y: number): void {
+    if (this.tagCursor >= this.tagPool.length) return;
+    const t = this.tagPool[this.tagCursor];
+    this.tagCursor += 1;
+    t.text = text;
+    t.style.fontSize = 9;
+    t.style.fill = fill;
+    t.position.set(x, y);
+    t.alpha = 1;
+    t.visible = true;
+  }
+
+  private takeScreenText(
+    text: string,
+    fill: string,
+    fontSize: number,
+    x: number,
+    y: number,
+    alpha: number,
+    fontFamily = 'Inter, system-ui, sans-serif',
+    scale = 1,
+  ): void {
+    if (this.screenTextCursor >= this.screenTextPool.length) return;
+    const t = this.screenTextPool[this.screenTextCursor];
+    this.screenTextCursor += 1;
+    t.text = text;
+    t.style.fontFamily = fontFamily;
+    t.style.fontSize = fontSize;
+    t.style.fill = fill;
+    t.scale.set(scale);
+    t.position.set(x, y);
+    t.alpha = alpha;
+    t.visible = true;
   }
 
   private effectDefFor(effect: SkillEffect): EffectAtlasDefinition | undefined {
@@ -1906,11 +3313,103 @@ export class PixiBattleRenderer {
   }
 
   private drawEnemyProjectiles(state: GameState): void {
+    // Ranged-minion cast telegraph rings (Canvas drawEnemyProjectiles head).
+    for (const enemy of state.enemies) {
+      if (enemy.dead || enemy.state !== 'windup' || !enemy.minionId) continue;
+      const spec = RANGED_MINION_SPECS[enemy.minionId];
+      if (!spec) continue;
+      const dir = state.player.x >= enemy.x ? 1 : -1;
+      const x = enemy.x + dir * 24;
+      const y = groundY(enemy.lane) - 44;
+      const charge = 1 - clamp01(enemy.timer / spec.windup);
+      const r = 7 + charge * 9;
+      this.fxG.circle(x, y, r * 1.9).fill({ color: hexToNumber(spec.color), alpha: (0.45 + charge * 0.45) * 0.55 });
+      this.fxG.circle(x, y, r * 0.9).stroke({ color: hexToNumber(spec.coreColor), width: 1.6, alpha: 0.9 });
+    }
+
     for (const proj of state.enemyProjectiles ?? []) {
-      const y = groundY(proj.lane) - 52;
-      const lifeRatio = proj.maxLife > 0 ? Math.max(0, Math.min(1, proj.life / proj.maxLife)) : 1;
-      this.fxG.circle(proj.x, y, proj.radius * 1.7).fill({ color: hexToNumber(proj.color), alpha: 0.35 * lifeRatio + 0.1 });
-      this.fxG.circle(proj.x, y, Math.max(2, proj.radius)).fill({ color: hexToNumber(proj.coreColor), alpha: 0.95 });
+      const dir = proj.vx >= 0 ? 1 : -1;
+      const y = groundY(proj.lane) - 44 + Math.sin(state.elapsed * 14 + proj.id) * 3.5;
+      const color = hexToNumber(proj.color);
+      const core = hexToNumber(proj.coreColor);
+      // Ground contact shadow.
+      this.shadowG.ellipse(proj.x, groundY(proj.lane) + 6, proj.radius * 1.1, 4.5)
+        .fill({ color: 0x000000, alpha: 0.42 });
+      // Trail tail + halo (Canvas gradients approximated with layered discs).
+      const tailLen = proj.style === 'bolt' ? 42 : 30;
+      this.fxG.ellipse(proj.x - dir * tailLen * 0.42, y, tailLen * 0.6, proj.radius * 0.72)
+        .fill({ color, alpha: 0.5 });
+      this.fxG.circle(proj.x, y, proj.radius * 1.85).fill({ color, alpha: 0.38 });
+      this.fxG.circle(proj.x, y, proj.radius * 1.2).fill({ color, alpha: 0.55 });
+
+      // Atlas cores: minion caster sheets + Kurokage P1-P3 sheets (additive —
+      // opaque black-matte art, so 'add' is correctness, not glow).
+      let drawn = false;
+      const placeProj = (frames: Texture[] | undefined, frameIdx: number, w: number, h: number, facing: number, alpha: number) => {
+        if (!frames) return false;
+        const sprite = this.take(this.effectPool, this.effectCursor);
+        if (!sprite) return false;
+        this.effectCursor += 1;
+        const tex = frames[Math.max(0, Math.min(15, frameIdx)) % frames.length];
+        this.drawCentered(sprite, tex, proj.x, y, w, h, facing, alpha, 'add');
+        return true;
+      };
+      const minionDef = MINION_PROJECTILE_ATLASES[proj.minionId];
+      if (minionDef) {
+        const t = clamp01(1 - proj.life / Math.max(0.001, proj.maxLife));
+        const frameIdx = t < 0.12 ? Math.floor((t / 0.12) * 4)
+          : t < 0.75 ? 4 + Math.floor((state.elapsed * 10 + proj.id) % 4)
+          : t < 0.92 ? 8 + Math.floor(((t - 0.75) / 0.17) * 4)
+          : 12 + Math.floor(((t - 0.92) / 0.08) * 4);
+        drawn = placeProj(this.requestFrames(minionDef), frameIdx, proj.radius * 9, proj.radius * 9, dir, 0.95);
+      }
+      if (!drawn && proj.style === 'crescent') {
+        const frameIdx = proj.life / proj.maxLife < 0.25
+          ? 8 + Math.floor((1 - proj.life / proj.maxLife) * 8)
+          : Math.floor((state.elapsed * 10 + proj.id) % 8);
+        drawn = placeProj(
+          this.requestFrames(KUROKAGE_PROJECTILE_ATLASES.crescent as unknown as EffectAtlasDefinition),
+          frameIdx, 144, 144, dir, 0.9);
+      }
+      if (!drawn && proj.style === 'magatama') {
+        const frameIdx = Math.floor((state.elapsed * 8 + proj.id) % 8);
+        drawn = placeProj(
+          this.requestFrames(KUROKAGE_PROJECTILE_ATLASES.magatama as unknown as EffectAtlasDefinition),
+          frameIdx, 112, 112, 1, 0.9);
+      }
+      if (!drawn && proj.style === 'counterLance') {
+        const frameIdx = Math.floor((state.elapsed * 12 + proj.id) % 8);
+        drawn = placeProj(
+          this.requestFrames(KUROKAGE_PROJECTILE_ATLASES.counterLance as unknown as EffectAtlasDefinition),
+          frameIdx, 180, 60, dir, 0.9);
+      }
+      if (drawn) continue;
+
+      // Procedural cores (Canvas cold-cache fallbacks, shapes simplified).
+      if (proj.style === 'talisman') {
+        const a = dir * 0.2;
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        const hw = proj.radius * 0.9;
+        const hh = proj.radius * 0.42;
+        const pts: number[] = [];
+        for (const [lx, ly] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]] as const) {
+          pts.push(proj.x + lx * cos - ly * sin, y + lx * sin + ly * cos);
+        }
+        this.fxG.poly(pts).fill({ color: core, alpha: 0.95 });
+        this.fxG.poly(pts).stroke({ color, width: 2, alpha: 0.95 });
+      } else if (proj.style === 'bolt') {
+        const r = proj.radius;
+        this.fxG.poly([
+          proj.x + dir * r * 1.35, y,
+          proj.x - dir * r * 0.85, y - r * 0.58,
+          proj.x - dir * r * 0.4, y,
+          proj.x - dir * r * 0.85, y + r * 0.58,
+        ]).fill({ color: core, alpha: 0.95 });
+      } else {
+        this.fxG.circle(proj.x, y, Math.max(2, proj.radius * 0.62)).fill({ color: core, alpha: 0.95 });
+        this.fxG.circle(proj.x, y, proj.radius * 0.9).stroke({ color, width: 2, alpha: 0.95 });
+      }
     }
   }
 
@@ -1923,6 +3422,10 @@ export class PixiBattleRenderer {
     this.framesCache.clear();
     this.softCircleTex?.destroy();
     this.softCircleTex = null;
+    this.vignetteTex?.destroy();
+    this.vignetteTex = null;
+    for (const tex of this.portraitTexCache.values()) tex.destroy(false);
+    this.portraitTexCache.clear();
     this.app.destroy({ removeView: true });
     if (urls.length > 0) {
       void Assets.unload(urls).catch(() => undefined);
