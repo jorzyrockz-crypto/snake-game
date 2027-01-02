@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#dec210c",
+    "version": "#6458188",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Low-end crispness: bounded-crisp backing +…",
+    "title": "Close the last three audit findings: silent…",
     "highlights": [
+      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",

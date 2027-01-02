@@ -160,7 +160,10 @@ are present anyway).
   This is deliberate and load-bearing: `kurokageVfxFallback.test.ts` pins that a
   telegraph must never depend on art, because a dodge cue that vanishes on a cold
   cache is an unfair hit. The atlas VFX layers *on top* of these.
-  `bossHazardRender.test.ts` now pins the same invariant for the whole surface:
+  Where the painted skill sheet has decoded, the wind-up cue is drawn at 0.42
+  rather than skipped — it carries the hitbox truth and the painted layers are
+  decorative overlays. `bossHazardRender.test.ts` now pins the same invariant for
+  the whole surface:
   every one of the 32 hazard kinds paints a telegraph before it turns lethal and
   paints through its active window, every attack of every one of the 7 bosses
   paints a wind-up cue, and none of it calls `drawImage`.

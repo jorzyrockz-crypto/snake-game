@@ -65,6 +65,11 @@ function countingCtx(): { ctx: CanvasRenderingContext2D; counts: Counts } {
     },
     set(target, prop: string, value) {
       target[prop] = value;
+      // Record the strongest alpha the code asked for, so "quietened" is a
+      // number we can compare rather than a vibe.
+      if (prop === 'globalAlpha' && typeof value === 'number') {
+        counts.__peakAlpha = Math.max(counts.__peakAlpha ?? 0, value);
+      }
       return true;
     },
   };
@@ -327,10 +332,17 @@ describe('boss wind-up cue yields to the painted telegraph', () => {
     }],
   } as unknown as GameState);
 
-  it('paints no procedural cue once the attack sheet has decoded', () => {
-    const { ctx, counts } = countingCtx();
-    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'), allSheets);
-    expect(paintTotal(counts)).toBe(0);
+  it('quiets the cue once the attack sheet has decoded, but keeps it', () => {
+    // Not a skip: the geometry carries the hitbox truth and the painted overlay
+    // is decorative, so the cue has to survive — just below the art.
+    const painted = countingCtx();
+    drawBossGroundTelegraphs(painted.ctx, stateFor('kitsune', 'phantomThrust'), allSheets);
+    const bare = countingCtx();
+    drawBossGroundTelegraphs(bare.ctx, stateFor('kitsune', 'phantomThrust'), noSheets);
+    expect(paintTotal(painted.counts)).toBeGreaterThan(0);
+    // Same primitives, lower alpha.
+    expect(painted.counts.fill ?? 0).toBe(bare.counts.fill ?? 0);
+    expect(painted.counts.__peakAlpha ?? 0).toBeLessThan(bare.counts.__peakAlpha ?? 0);
   });
 
   it('paints the cue when the sheet has not decoded', () => {
@@ -347,12 +359,19 @@ describe('boss wind-up cue yields to the painted telegraph', () => {
     expect(paintTotal(counts)).toBeGreaterThan(0);
   });
 
-  it('still yields for every boss, not just Kitsune', () => {
+  it('quiets the cue for every boss, not just Kitsune', () => {
     BOSSES.forEach((bossId) => {
       const kind = ATTACK_KINDS[bossId][0];
-      const { ctx, counts } = countingCtx();
-      drawBossGroundTelegraphs(ctx, stateFor(bossId, kind), allSheets);
-      expect({ bossId, kind, draws: paintTotal(counts) }).toEqual({ bossId, kind, draws: 0 });
+      const painted = countingCtx();
+      drawBossGroundTelegraphs(painted.ctx, stateFor(bossId, kind), allSheets);
+      const bare = countingCtx();
+      drawBossGroundTelegraphs(bare.ctx, stateFor(bossId, kind), noSheets);
+      expect({ bossId, kind, painted: paintTotal(painted.counts) > 0 }).toEqual({ bossId, kind, painted: true });
+      // The painted pass must be quieter than the bare one, not identical.
+      const peak = (c: Counts): number => c.__peakAlpha ?? 0;
+      expect({ bossId, kind, quieter: peak(painted.counts) < peak(bare.counts) }).toEqual({
+        bossId, kind, quieter: true,
+      });
     });
   });
 });

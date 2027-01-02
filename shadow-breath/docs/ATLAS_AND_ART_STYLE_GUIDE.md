@@ -156,14 +156,16 @@ optional atlas overlay in `drawBossAttackAtlasEffects`. `bossHazardRender.test.t
 or an attack has no cue, or if the cue starts calling `drawImage`.
 
 One deliberate exception, and it only runs one way: once the attack's painted skill
-sheet has **decoded**, the procedural wind-up cue steps aside
+sheet has **decoded**, the procedural wind-up cue is drawn at
+`PAINTED_TELEGRAPH_CUE_SCALE` (0.42) instead of full strength
 (`drawBossGroundTelegraphs(ctx, state, assets)`), because the overlay is already
-telegraphing the wind-up and the geometry only competes with it. The painted
-telegraph is the primary art; the procedural cue is the cold-cache safety net. If
-the sheet is missing — or the caller passes no asset library, as the preview
-canvases and the tests do — the geometry always draws. Ground *hazards*
-(`drawBossHazard`) never step aside: they carry the hitboxes, and the painted
-layers are decorative overlays on top of them.
+telegraphing the wind-up and the geometry only competes with it. It is quietened,
+not skipped — the geometry carries the hitbox truth and the painted layers are
+decorative overlays, so the cue has to survive; it just stops shouting over the
+art. If the sheet is missing — or the caller passes no asset library, as the
+preview canvases and the tests do — the geometry draws at full strength. Ground
+*hazards* (`drawBossHazard`) are never scaled: they are the hitboxes, and the
+painted layers draw on top of them.
 
 ### Placement & Mirroring
 - Draw **facing right (`+X`)**; directional streaks dive **down-and-right** so `ctx.scale(-1, 1)` mirrors cleanly when facing left.
