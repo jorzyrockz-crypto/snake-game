@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#85b0bf0",
+    "version": "#af4a904",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "PixiJS Phase 3 parity: cast/state sheets,…",
+    "title": "Fix Pixi backing resolution to match Canvas…",
     "highlights": [
+      "Fix Pixi backing resolution to match Canvas sizing (was fixed 960-wide, upscaled chunky)",
       "PixiJS Phase 3 parity: cast/state sheets, passives, marks, boss flourishes, pooled VFX/particles, paused+over paint, shake/parallax",
       "Add PixiJS battle migration handoff guide",
       "Show dropped Pet Fragments with fragment icon on ResultsScreen",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Make PixiJS prototype a playable one-hero/one-stage slice",
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
       "Add isolated PixiJS one-hero/one-stage prototype",
-      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
-      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover"
+      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset"
     ]
   },
   {

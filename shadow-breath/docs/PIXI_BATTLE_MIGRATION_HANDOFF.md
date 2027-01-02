@@ -121,3 +121,18 @@ pixelated vs Canvas. `runtime.ts:pixiTargetResolution()` now derives Pixi
 resolution from the same backing math as `syncCanvasResolution` (CSS width ×
 DPR cap × renderScale, clamped by maxW/maxH, min backing, and the profile pixel
 budget / crisp-hero budget) at create time and in the active/paused/over paints.
+
+**Postscript 2 — skill seam lines + living background (2027-01-02):** (1) Sliced
+sub-textures are now inset by ~1–2 texels in `requestFrames` — GPU linear filtering
+sampled neighbouring cells across frame edges, drawing 1px seam lines around some
+skill sprites. (2) Generic skill path now plays the Canvas window/phase mapping
+(`genericEffectFrame`: Grimm/Pebble/Lumi-arrow/Vexa-bolt windows, Earth Aegis phases,
+Seismic Counter, Faerie Ward phases, 16f fps sheets) instead of full-sheet progress.
+(3) Background: cover math now mirrors Canvas (parallax-width minimum + shake bleed —
+the flat 1.08× cover could tear at camera extremes), crop anchored at 0.86, bg shade
+gradient added, and ambient backdrop particles render in Pixi (pooled soft-circle
+sprites fed from `BossBackdropParticles.poolForRender`, passed via
+`render(..., backdropParticles)`; per-kind shapes are approximated by tinted circles,
+stage tint overlays are not reproduced). Also re-applied the Wave C paused-frame Pixi
+paint in `runtime.ts` (lost to a parallel-edit race in the first Phase 3 commit;
+the over-frame paint had survived).

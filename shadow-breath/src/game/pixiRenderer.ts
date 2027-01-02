@@ -5,14 +5,19 @@ import {
   ASURA_BOSS_ATLASES,
   ATLASES,
   BOSS_ATLASES,
+  CELESTIAL_SOUL_WEAVER,
   CHARACTERS,
   DEMON_ATLASES,
   DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
+  EARTH_AEGIS,
   ENEMIES,
+  FAERIE_WARD,
   GAME_HEIGHT,
   GAME_WIDTH,
+  GOLEM_AWAKENING,
   GRIMM_VFX_ATLAS,
+  GRIMM_VFX_FRAMES,
   HERO_RENDER_SIZE,
   JORUX_SKILLS_ATLAS,
   KITSUNE_BOSS_ATLASES,
@@ -31,8 +36,12 @@ import {
   REN_IGNITE_MARK_ATLAS,
   SAMURAI_BOSS_ATLASES,
   SIDE_SCROLL_PAD,
+  SPIRIT_BLOOM_BARRAGE,
+  SPIRIT_FIST_BARRAGE,
+  SPIRIT_LATTICE,
   SKILL_ATLASES,
   STATE_ATLASES,
+  VEXA_BOLT_ATLAS,
   YUKI_FROSTBITE,
   YUKI_FROSTBITE_MARK_ATLAS,
   backdropForStage,
@@ -40,9 +49,13 @@ import {
   groundY,
   legionFrameAt,
   sanctuaryFrameAt,
+  lumiArrowVfxFor,
+  pebbleVfxFor,
   stageFor,
+  vexaBoltVfxFor,
+  type VfxWindow,
 } from './config';
-import type { GraphicsSettings } from './graphicsSettings';
+import { ambientParticleDensity, type GraphicsSettings } from './graphicsSettings';
 import { cloverMoteCellIndex } from './astaPassive';
 import { spiritFlowerBurstCell } from './lumiPassive';
 import { PEBBLE_ASSIST_ANIM, PET_CONFIGS, type PetId } from './pets';
@@ -57,6 +70,7 @@ import {
   pickHeroState,
 } from './renderer';
 import { hexBurstCell } from './vexaPassive';
+import type { BackdropParticle, BossBackdropParticles } from './vfx/BossBackdropParticles';
 import type {
   AtlasDefinition,
   EffectAtlasDefinition,
@@ -234,6 +248,48 @@ function makeSoftCircleTexture(): Texture {
   return new Texture({ source: new CanvasSource(canvas) });
 }
 
+function makeShadeTexture(): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, 'rgba(4,9,18,0.18)');
+    grad.addColorStop(0.55, 'rgba(4,9,18,0.28)');
+    grad.addColorStop(1, 'rgba(4,9,18,0.62)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 4, 256);
+  }
+  return new Texture({ source: new CanvasSource(canvas) });
+}
+
+/** Approximate per-kind tints for ambient backdrop particles (soft-circle pool). */
+const BACKDROP_KIND_COLORS: Record<string, number[]> = {
+  ember: [0xef4444, 0xf97316, 0xfb923c, 0xfde047],
+  moltenSpark: [0xff2a00, 0xff6d00, 0xfff3b0],
+  crimsonSpark: [0xef4444, 0xf87171],
+  floorCinder: [0xff6d00, 0xfbbf24],
+  ash: [0x9aa3ad],
+  soot: [0x6b7684],
+  ofuda: [0xf5e9d0],
+  rainBack: [0x9fc4e8],
+  rainFront: [0xbcd8ff],
+  mistBand: [0x8fb7d9],
+  voidMist: [0x7d8aa0],
+  obsidianShard: [0x707b94],
+  bloodMote: [0xfb7185, 0xe11d48],
+  staticSpark: [0xa5f3fc],
+  soulWisp: [0xbae6fd, 0x7dd3fc, 0xc084fc, 0xa78bfa],
+  sakuraPetal: [0xfda4af, 0xfb7185, 0xf43f5e, 0xfbcfe8],
+  cavernSpore: [0xe879f9, 0xc084fc, 0xa855f7, 0xf0abfc],
+  venomDrop: [0xc084fc, 0xa855f7],
+};
+const BACKDROP_ADDITIVE_KINDS = new Set([
+  'ember', 'moltenSpark', 'bloodMote', 'soulWisp', 'cavernSpore',
+  'crimsonSpark', 'floorCinder', 'staticSpark',
+]);
+
 export interface PixiBattleRendererOptions {
   /** Called if the WebGL context is lost so the host can fall back to Canvas 2D. */
   onContextLost?: () => void;
@@ -272,6 +328,12 @@ export class PixiBattleRenderer {
   private readonly vfxLayer = new Container();
   private readonly fxG = new Graphics();
   private readonly textLayer = new Container();
+  private readonly frontLayer = new Container();
+  private shadeSprite: Sprite | null = null;
+  private backdropCover = 1;
+  private backdropTexHeight = GAME_HEIGHT;
+  private readonly backParticlePool: Sprite[] = [];
+  private readonly frontParticlePool: Sprite[] = [];
 
   private backdropSprite: Sprite | null = null;
   private currentBackdropKey = '';
@@ -313,6 +375,7 @@ export class PixiBattleRenderer {
     this.actorLayer.sortableChildren = true;
     this.app.stage.addChild(this.backdropLayer);
     this.app.stage.addChild(this.world);
+    this.app.stage.addChild(this.frontLayer);
     this.world.addChild(this.groundG);
     this.world.addChild(this.bossLayer);
     this.world.addChild(this.shadowG);
@@ -348,6 +411,29 @@ export class PixiBattleRenderer {
       sprite.visible = false;
       this.vfxLayer.addChild(sprite);
       this.particlePool.push(sprite);
+    }
+
+    // Background shade gradient (mirrors the Canvas bg-shade overlay; sits
+    // above the backdrop blit, below the back ambient particles).
+    this.shadeSprite = new Sprite(makeShadeTexture());
+    this.shadeSprite.anchor.set(0, 0);
+    this.shadeSprite.scale.set(GAME_WIDTH / 4, GAME_HEIGHT / 256);
+    this.backdropLayer.addChild(this.shadeSprite);
+    if (this.softCircleTex) {
+      for (let i = 0; i < 96; i += 1) {
+        const sprite = new Sprite(this.softCircleTex);
+        sprite.anchor.set(0.5);
+        sprite.visible = false;
+        this.backdropLayer.addChild(sprite);
+        this.backParticlePool.push(sprite);
+      }
+      for (let i = 0; i < 32; i += 1) {
+        const sprite = new Sprite(this.softCircleTex);
+        sprite.anchor.set(0.5);
+        sprite.visible = false;
+        this.frontLayer.addChild(sprite);
+        this.frontParticlePool.push(sprite);
+      }
     }
 
     for (let i = 0; i < 64; i += 1) {
@@ -442,10 +528,18 @@ export class PixiBattleRenderer {
         const rows = def.rows || 4;
         const cw = tex.width / cols;
         const ch = tex.height / rows;
+        // Inset each cell by ~1-2 texels: without it, linear filtering at the
+        // frame edge samples the neighbouring cell and draws a 1px seam line
+        // around skill frames (Canvas drawImage clamps per-draw; GPU sampling
+        // of a sliced sub-texture does not).
+        const inset = Math.max(0.5, Math.min(2, tex.width / 1024));
         const frames: Texture[] = [];
         for (let r = 0; r < rows; r += 1) {
           for (let c = 0; c < cols; c += 1) {
-            frames.push(new Texture({ source: tex.source, frame: new Rectangle(c * cw, r * ch, cw, ch) }));
+            frames.push(new Texture({
+              source: tex.source,
+              frame: new Rectangle(c * cw + inset, r * ch + inset, cw - inset * 2, ch - inset * 2),
+            }));
           }
         }
         this.framesCache.set(def.asset, frames);
@@ -473,9 +567,20 @@ export class PixiBattleRenderer {
           } else {
             this.backdropSprite.texture = tex;
           }
-          // Overscaled cover so parallax/shake offsets never tear an edge
-          // (mirrors the Canvas 0.35× parallax with gentle overscale).
-          const cover = Math.max(GAME_WIDTH / Math.max(1, tex.width), GAME_HEIGHT / Math.max(1, tex.height)) * 1.08;
+          // Keep the blit below the shade gradient + particle pools.
+          if (this.backdropLayer.getChildIndex(this.backdropSprite) !== 0) {
+            this.backdropLayer.setChildIndex(this.backdropSprite, 0);
+          }
+          // Canvas cover math: enough bleed for the ±112px parallax shift and
+          // ~17px bottom shake bleed so edges never tear (a flat 1.08x cover
+          // is too small at camera extremes).
+          const texW = Math.max(1, tex.width);
+          const texH = Math.max(1, tex.height);
+          const baseScale = Math.max(GAME_WIDTH / texW, GAME_HEIGHT / texH);
+          const minWidthForParallax = GAME_WIDTH + SIDE_SCROLL_PAD * 0.35 * 2 + 24;
+          const cover = Math.max(baseScale, minWidthForParallax / texW, (GAME_HEIGHT + 36) / texH);
+          this.backdropCover = cover;
+          this.backdropTexHeight = texH;
           this.backdropSprite.scale.set(cover);
         })
         .catch(() => undefined);
@@ -483,7 +588,13 @@ export class PixiBattleRenderer {
     if (this.backdropSprite) {
       const maxShift = SIDE_SCROLL_PAD * 0.35;
       const shiftX = Math.max(-maxShift, Math.min(maxShift, camX * 0.35));
-      this.backdropSprite.position.set(GAME_WIDTH / 2 - shiftX, GAME_HEIGHT / 2);
+      // Crop anchored toward the floor (0.86), like Canvas drawBackground.
+      const dispH = this.backdropTexHeight * this.backdropCover;
+      const anchorY = state.mode === 'lanternDefense' ? 0.94 : 0.86;
+      this.backdropSprite.position.set(
+        GAME_WIDTH / 2 - shiftX,
+        (GAME_HEIGHT - dispH) * anchorY + dispH / 2,
+      );
     }
   }
 
@@ -592,7 +703,12 @@ export class PixiBattleRenderer {
     for (let i = used; i < pool.length; i += 1) pool[i].visible = false;
   }
 
-  public render(state: GameState, graphics: GraphicsSettings, overT = 0): void {
+  public render(
+    state: GameState,
+    graphics: GraphicsSettings,
+    overT = 0,
+    backdropParticles?: BossBackdropParticles | null,
+  ): void {
     if (this.destroyed) return;
     this.checkStageTransition(state);
     const camX = state.cameraX ?? 0;
@@ -604,6 +720,7 @@ export class PixiBattleRenderer {
     const shakeY = shakeAmp > 0.05 ? (Math.random() - 0.5) * shakeAmp : 0;
     this.world.position.set(-camX + shakeX, shakeY);
     this.backdropLayer.position.set(shakeX * 0.6, shakeY * 0.6);
+    this.drawBackdropParticles(graphics, backdropParticles, shakeX, shakeY);
 
     this.groundG.clear();
     this.shadowG.clear();
@@ -799,6 +916,69 @@ export class PixiBattleRenderer {
     this.hideTail(this.markPool, this.markCursor);
     this.hideTail(this.passivePool, this.passiveCursor);
     this.hideTail(this.tagPool, this.tagCursor);
+  }
+
+  /**
+   * Ambient backdrop particles (Canvas `BossBackdropParticles.renderBack/Front`):
+   * pooled soft-circle sprites tinted per kind — an approximation of the
+   * per-kind Canvas shapes, but the same drift/population/density gating.
+   * Stage tint overlays (haze/eclipse/flash) are not reproduced.
+   */
+  private drawBackdropParticles(
+    graphics: GraphicsSettings,
+    bp: BossBackdropParticles | null | undefined,
+    shakeX: number,
+    shakeY: number,
+  ): void {
+    this.frontLayer.position.set(shakeX, shakeY);
+    const hideAll = () => {
+      for (const sp of this.backParticlePool) sp.visible = false;
+      for (const sp of this.frontParticlePool) sp.visible = false;
+    };
+    if (!bp) {
+      hideAll();
+      return;
+    }
+    const density = ambientParticleDensity(graphics.ambientParticles);
+    if (density <= 0) {
+      hideAll();
+      return;
+    }
+    const step = density < 0.75 ? 2 : 1;
+    const pool = bp.poolForRender;
+    const place = (sprite: Sprite, particle: BackdropParticle) => {
+      const colors = BACKDROP_KIND_COLORS[particle.kind];
+      sprite.tint = colors ? colors[particle.colorIndex % colors.length] : 0xffffff;
+      let diameter = particle.size * 2;
+      if (particle.kind === 'mistBand' || particle.kind === 'voidMist') diameter *= 3;
+      diameter = Math.min(240, Math.max(2, diameter));
+      sprite.scale.set(diameter / 64);
+      sprite.position.set(particle.x, particle.y);
+      sprite.rotation = particle.rotation;
+      sprite.alpha = particle.alpha;
+      sprite.blendMode = BACKDROP_ADDITIVE_KINDS.has(particle.kind) ? 'add' : 'normal';
+      sprite.visible = true;
+    };
+
+    let cursor = 0;
+    const backCount = bp.activeBackCount;
+    for (let i = 0; i < backCount && cursor < this.backParticlePool.length; i += step) {
+      const particle = pool[i];
+      if (!particle?.active || particle.alpha <= 0.01) continue;
+      place(this.backParticlePool[cursor], particle);
+      cursor += 1;
+    }
+    this.hideTail(this.backParticlePool, cursor);
+
+    cursor = 0;
+    const end = backCount + bp.activeFrontCount;
+    for (let i = backCount; i < end && cursor < this.frontParticlePool.length; i += step) {
+      const particle = pool[i];
+      if (!particle?.active || particle.alpha <= 0.01) continue;
+      place(this.frontParticlePool[cursor], particle);
+      cursor += 1;
+    }
+    this.hideTail(this.frontParticlePool, cursor);
   }
 
   /** Frostbite + Ignite overhead marks (Canvas `drawEnemy` mark sheets). */
@@ -1591,17 +1771,12 @@ export class PixiBattleRenderer {
         if (effect.kind !== 'petShot') return;
       }
 
-      // Generic sheet path: SKILL_ATLASES (+ windowed families by prefix).
+      // Generic sheet path: windowed families + SKILL_ATLASES, with the
+      // Canvas frame-window/phase mapping (see genericEffectFrame).
       const def = this.effectDefFor(effect);
       if (def) {
         const frameCount = (def.columns || 4) * (def.rows || 4);
-        let frame: number;
-        const yukiRow = YUKI_PROJECTILE_ROW[effect.kind];
-        if (yukiRow !== undefined) {
-          frame = yukiRow * 4 + Math.min(3, Math.floor(p * 4));
-        } else {
-          frame = Math.min(frameCount - 1, Math.floor(p * frameCount));
-        }
+        const frame = this.genericEffectFrame(effect, local, frameCount);
         const size = SKILL_SIZE[effect.kind] ?? 320;
         const grounded = SKILL_GROUNDED.has(effect.kind);
         const anchorFrac = SKILL_ANCHOR[effect.kind] ?? (grounded ? -0.12 : -0.5);
@@ -1636,12 +1811,98 @@ export class PixiBattleRenderer {
   }
 
   private effectDefFor(effect: SkillEffect): EffectAtlasDefinition | undefined {
-    const byKind = (SKILL_ATLASES as Partial<Record<string, EffectAtlasDefinition>>)[effect.kind];
-    if (byKind) return byKind;
-    if (effect.kind.startsWith('grimm')) return GRIMM_VFX_ATLAS;
-    if (effect.kind.startsWith('pebble')) return PEBBLE_VFX_ATLAS;
-    if (effect.kind.startsWith('lumiArrow') || effect.kind === 'spiritArrow') return LUMI_ARROW_VFX_ATLAS;
-    return undefined;
+    // Same resolution order as Canvas drawSkillEffects.
+    if ((GRIMM_VFX_FRAMES as Partial<Record<string, VfxWindow>>)[effect.kind]) return GRIMM_VFX_ATLAS;
+    if (vexaBoltVfxFor(effect.kind)) return VEXA_BOLT_ATLAS;
+    if (pebbleVfxFor(effect.kind)) return PEBBLE_VFX_ATLAS;
+    if (lumiArrowVfxFor(effect.kind)) return LUMI_ARROW_VFX_ATLAS;
+    return (SKILL_ATLASES as Partial<Record<string, EffectAtlasDefinition>>)[effect.kind];
+  }
+
+  /** Frame selection mirroring the Canvas generic-path chain in drawSkillEffects. */
+  private genericEffectFrame(effect: SkillEffect, local: number, frameCount: number): number {
+    const p = clamp01(local / Math.max(0.05, effect.duration));
+    const grimm = (GRIMM_VFX_FRAMES as Partial<Record<string, VfxWindow>>)[effect.kind];
+    if (grimm) {
+      return Math.min(grimm.last, grimm.first + Math.floor(local * grimm.fps));
+    }
+    const pebble = pebbleVfxFor(effect.kind);
+    if (pebble) {
+      const span = pebble.last - pebble.first + 1;
+      return pebble.loop
+        ? pebble.first + (Math.floor(local * pebble.fps) % span)
+        : Math.min(pebble.last, pebble.first + Math.floor(local * pebble.fps));
+    }
+    const lumi = lumiArrowVfxFor(effect.kind);
+    if (lumi) {
+      const span = lumi.last - lumi.first + 1;
+      return lumi.loop
+        ? lumi.first + (Math.floor(local * lumi.fps) % span)
+        : Math.min(lumi.last, lumi.first + Math.floor(local * lumi.fps));
+    }
+    const bolt = vexaBoltVfxFor(effect.kind);
+    if (bolt) {
+      const win = bolt.last - bolt.first + 1;
+      return bolt.progress
+        ? bolt.first + Math.min(win - 1, Math.floor(p * win))
+        : Math.min(bolt.last, bolt.first + Math.floor(local * bolt.fps));
+    }
+    if (effect.kind === 'golemAwakening') {
+      return Math.min(15, Math.floor(local * GOLEM_AWAKENING.fps));
+    }
+    if (effect.kind === 'spiritFistBarrage') {
+      return Math.min(15, Math.floor(local * SPIRIT_FIST_BARRAGE.fps));
+    }
+    if (effect.kind === 'earthAegis') {
+      const phase = effect.damage ?? 0;
+      if (phase === 2) {
+        return 12 + Math.min(3, Math.floor(Math.max(0, local - effect.pulse) * EARTH_AEGIS.activationFps));
+      }
+      if (phase === 1 && local >= effect.pulse && local < effect.pulse + EARTH_AEGIS.deflectDuration) {
+        return 9 + Math.min(2, Math.floor((local - effect.pulse) * EARTH_AEGIS.activationFps));
+      }
+      if (local < EARTH_AEGIS.activationDuration) {
+        return Math.min(3, Math.floor(local * EARTH_AEGIS.activationFps));
+      }
+      if (phase === 3 && local >= effect.pulse && local < effect.pulse + EARTH_AEGIS.resonanceDuration) {
+        return 8 + Math.min(3, Math.floor((local - effect.pulse) * EARTH_AEGIS.activationFps));
+      }
+      return 4 + (Math.floor(local * EARTH_AEGIS.loopFps) % 4);
+    }
+    if (effect.kind === 'seismicCounter') {
+      return (effect.damage ?? 0) === 0
+        ? Math.floor(local * 8) % 4
+        : 4 + Math.min(11, Math.floor(p * 12));
+    }
+    if (effect.kind === 'faerieWard') {
+      const formEnd = FAERIE_WARD.startupDuration + FAERIE_WARD.formDuration;
+      const burstEnd = formEnd + FAERIE_WARD.burstDuration;
+      const fadeStart = effect.duration - FAERIE_WARD.fadeDuration;
+      if (local < FAERIE_WARD.startupDuration) {
+        return Math.min(1, Math.floor(local * FAERIE_WARD.fps));
+      }
+      if (local < formEnd) {
+        return 2 + Math.min(1, Math.floor((local - FAERIE_WARD.startupDuration) * FAERIE_WARD.fps));
+      }
+      if (local < burstEnd) {
+        return 8 + Math.min(2, Math.floor((local - formEnd) * FAERIE_WARD.fps));
+      }
+      if (local < fadeStart) {
+        return 4 + (Math.floor((local - burstEnd) * FAERIE_WARD.loopFps) % 4);
+      }
+      const fadeLocal = local - fadeStart;
+      return 11 + Math.min(4, Math.floor(fadeLocal * (5 / FAERIE_WARD.fadeDuration)));
+    }
+    if (effect.kind === 'spiritBloomBarrage' || effect.kind === 'spiritLattice' || effect.kind === 'celestialSoulWeaver') {
+      const fps = effect.kind === 'spiritBloomBarrage' ? SPIRIT_BLOOM_BARRAGE.fps
+        : effect.kind === 'spiritLattice' ? SPIRIT_LATTICE.fps : CELESTIAL_SOUL_WEAVER.fps;
+      return Math.min(15, Math.floor(local * fps));
+    }
+    const yukiRow = YUKI_PROJECTILE_ROW[effect.kind];
+    if (yukiRow !== undefined) {
+      return yukiRow * 4 + Math.min(3, Math.floor(p * 4));
+    }
+    return Math.min(frameCount - 1, Math.floor(p * frameCount));
   }
 
   private drawEnemyProjectiles(state: GameState): void {

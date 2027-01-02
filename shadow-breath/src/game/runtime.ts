@@ -1308,7 +1308,20 @@ export class GameRuntime {
       this.syncCanvasResolution();
       const vt = this.viewportTransform;
       const drawKey = `${vt.width}x${vt.height}:${this.state.elapsed.toFixed(3)}`;
-      if (this.pausedDrawnKey !== drawKey) {
+      // Pixi paints the paused frame too (Phase 3): once per key change, like
+      // the Canvas path — the Pixi ticker keeps presenting the frozen scene.
+      this.syncPixiRendererState();
+      if (this.pixiRenderer) {
+        if (this.pausedDrawnKey !== drawKey) {
+          this.pausedDrawnKey = drawKey;
+          const targetRes = this.pixiTargetResolution();
+          this.pixiRenderer.setResolution(targetRes);
+          const savedShake = this.state.shake;
+          this.state.shake = 0;
+          this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
+          this.state.shake = savedShake;
+        }
+      } else if (this.pausedDrawnKey !== drawKey) {
         this.pausedDrawnKey = drawKey;
         this.context.setTransform(1, 0, 0, 1, 0, 0);
         if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
@@ -1364,7 +1377,7 @@ export class GameRuntime {
         if (this.pixiRenderer) {
           const targetRes = this.pixiTargetResolution();
           this.pixiRenderer.setResolution(targetRes);
-          this.pixiRenderer.render(this.state, this.effectiveGraphics, overT);
+          this.pixiRenderer.render(this.state, this.effectiveGraphics, overT, this.backdropParticles);
         } else {
           this.context.setTransform(1, 0, 0, 1, 0, 0);
           if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
@@ -1482,7 +1495,7 @@ export class GameRuntime {
     if (this.pixiRenderer) {
       const targetRes = this.pixiTargetResolution();
       this.pixiRenderer.setResolution(targetRes);
-      this.pixiRenderer.render(this.state, this.effectiveGraphics);
+      this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
     } else {
       this.context.setTransform(1, 0, 0, 1, 0, 0);
       if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
