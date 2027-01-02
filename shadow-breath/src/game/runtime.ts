@@ -125,6 +125,11 @@ export class GameRuntime {
    *  floor; this streak (reset by any healthy frame, so tab-refocus stalls
    *  cannot trip it) jumps straight to level 4/5. */
   private severeFrameStreak = 0;
+  /** Drawn frames left in the post-adjustment grace window: after a degrade
+   *  step resizes the backing store, the realloc hitches (30-45ms draws) must
+   *  not feed the EMA/severe-streak that caused the step — that feedback loop
+   *  cascaded L1->L4->L5 in 0.4s on device (perf log 2027-01-02). */
+  private governorGraceFrames = 0;
   /** Deadline for the next repaint. The loop used to run on every rAF tick, so
    *  a 90/120Hz phone painted 90–120 full-canvas frames a second — the single
    *  biggest heat/battery cost on mobile, and invisible next to 60. */
@@ -585,9 +590,13 @@ export class GameRuntime {
   }
 
   private resetDegrade(): void {
-    this.degradeLevel = 0;
+    // A device that just collapsed to the emergency floor re-collapses from a
+    // full-quality slam (and pays another resize cascade). Land at L2 instead
+    // (same 0.8x backing as L3); normal recovery walks it back to 0.
+    this.degradeLevel = this.isMobile && this.degradeLevel >= 4 ? 2 : 0;
     this.framesSinceAdjust = 0;
     this.severeFrameStreak = 0;
+    this.governorGraceFrames = 60;
     this.refreshEffectiveGraphics();
   }
 
@@ -1405,23 +1414,35 @@ export class GameRuntime {
     // refocus / GC hitches can't trigger a false degrade), step down only on
     // sustained slowness. Runs before the sim so syncCanvasResolution and the
     // draw below already see the reduced settings this very frame.
-    this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
-    // Severe-collapse streak (mobile): three consecutive >=100ms drawn frames
-    // is a genuine <=10fps collapse, not a hitch — jump straight to the
-    // emergency floor instead of waiting for the clamped EMA to saturate.
-    // A single healthy frame (<=50ms) resets the streak, and the paused /
-    // tab-hidden paths reset lastTime, so refocus stalls cannot trip it.
-    if (this.isMobile && rawFrameMs >= 100) this.severeFrameStreak += 1;
-    else if (rawFrameMs <= 50) this.severeFrameStreak = 0;
-    let nextLevel = nextDegradeLevel(
-      this.degradeLevel,
-      this.frameEmaMs,
-      this.framesSinceAdjust,
-      1000 / (this.effectiveGraphics.frameCap === 30 ? 30 : 60),
-      this.isMobile,
-    );
-    if (this.isMobile && this.severeFrameStreak >= 3) nextLevel = Math.max(nextLevel, 4);
-    if (this.isMobile && this.severeFrameStreak >= 6) nextLevel = MAX_DEGRADE_LEVEL;
+    const governorTargetMs = 1000 / (this.effectiveGraphics.frameCap === 30 ? 30 : 60);
+    let nextLevel = this.degradeLevel;
+    if (this.governorGraceFrames > 0) {
+      // Post-adjustment grace: backing-resize hitches are self-inflicted, not
+      // device collapse. Hold the level, decay the EMA toward neutral, and
+      // keep the severe streak at zero so the step cannot cascade into the
+      // next one (the Jorux-ult grace below uses the same idea).
+      this.governorGraceFrames -= 1;
+      this.frameEmaMs += (governorTargetMs - this.frameEmaMs) * 0.1;
+      this.severeFrameStreak = 0;
+    } else {
+      this.frameEmaMs += (Math.min(rawFrameMs, 50) - this.frameEmaMs) * 0.1;
+      // Severe-collapse streak (mobile): three consecutive >=100ms drawn frames
+      // is a genuine <=10fps collapse, not a hitch — jump straight to the
+      // emergency floor instead of waiting for the clamped EMA to saturate.
+      // A single healthy frame (<=50ms) resets the streak, and the paused /
+      // tab-hidden paths reset lastTime, so refocus stalls cannot trip it.
+      if (this.isMobile && rawFrameMs >= 100) this.severeFrameStreak += 1;
+      else if (rawFrameMs <= 50) this.severeFrameStreak = 0;
+      nextLevel = nextDegradeLevel(
+        this.degradeLevel,
+        this.frameEmaMs,
+        this.framesSinceAdjust,
+        governorTargetMs,
+        this.isMobile,
+      );
+      if (this.isMobile && this.severeFrameStreak >= 3) nextLevel = Math.max(nextLevel, 4);
+      if (this.isMobile && this.severeFrameStreak >= 6) nextLevel = MAX_DEGRADE_LEVEL;
+    }
     // Jorux ult grace: the 1.85s Descent (2048px sequence draw + shake) is a
     // transient spike, not sustained slowness — hold the degrade level and
     // reset the step timer so the governor can't pop resolution/glow off
@@ -1436,6 +1457,8 @@ export class GameRuntime {
     if (nextLevel !== this.degradeLevel) {
       this.degradeLevel = nextLevel;
       this.framesSinceAdjust = 0;
+      this.severeFrameStreak = 0;
+      this.governorGraceFrames = 60;
       this.refreshEffectiveGraphics();
     } else {
       this.framesSinceAdjust += 1;

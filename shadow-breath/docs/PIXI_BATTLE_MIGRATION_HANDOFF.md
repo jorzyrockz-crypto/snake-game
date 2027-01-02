@@ -197,3 +197,28 @@ shape's last point (typically the last enemy's HP-bar rect) to the arc start —
 cyan lines across the screen during attacks. Fix: `moveTo(arcStart)` before every `.arc()`
 call. Web-snare quadratics and lattice strands already moveTo first. Shape ops
 (rect/circle/ellipse/poly) always start a fresh subpath and are unaffected.
+
+### Postscript 5 — Governor cascade fix (2027-01-02, device perf log)
+
+A real perf log (720 samples, Android 10, Low/30fps, light fight `foes<=3`)
+showed the degrade governor cascading itself into frame death:
+`L0 -> t99.1 L1 -> t99.3 L4 -> t99.5 L5 -> t110.4 L0 -> L4 -> L5 -> L4` with
+worst frames 101->201->386ms clustered exactly at the backing resizes
+(`draw` 38.3ms on the step, 43.0/31.2/25.7ms decaying after). Normal samples
+were sim ~0.2-0.6ms / draw ~0.5-1.7ms, so the fight itself was never the cost:
+Android backing reallocations hinge the frame, the hitch crosses the >=100ms
+severe-streak / EMA thresholds, and the governor steps again — a feedback
+loop (also: a `resetDegrade` from L5 slammed straight back to L0/full
+backing, then collapsed again).
+
+Fix in `runtime.ts`:
+- 60-frame post-adjustment grace window: after any degrade change the level
+  is held, the EMA decays toward the cap target, and the severe streak is
+  zeroed — resize hitches no longer count as collapse (same idea as the
+  existing Jorux-ult grace).
+- `resetDegrade()` lands at L2 (same 0.8x backing as L3) when the device had
+  collapsed to L4/L5, instead of slamming to L0; normal recovery walks to 0.
+
+Note: p95 still worsened over the session (median 42 -> 84 -> 92ms) even at
+the L4/L5 floor with cheap frames — residual suspicion is thermal/governor
+drift or profiler overhead on that device, not render cost; watch next log.
