@@ -121,7 +121,10 @@ describe('hero pose overrides', () => {
 
 describe('state sheet wiring', () => {
   it('registers a sheet for the drawn heroes and none for the rest', () => {
-    expect(Object.keys(STATE_ATLASES)).toEqual(['lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren', 'yuki']);
+    // Every playable hero's reaction sheet, in the order they were authored.
+    expect(Object.keys(STATE_ATLASES)).toEqual([
+      'lumi', 'hana', 'vexa', 'theo', 'zeko', 'ren', 'yuki', 'jorux', 'asta', 'gwyn',
+    ]);
     // The roster is complete: every playable hero has reaction art, so a new
     // hero id without a sheet is the only way this can regress.
     expect(Object.keys(STATE_ATLASES).sort()).toEqual(Object.keys(CHARACTERS).sort());
@@ -131,15 +134,26 @@ describe('state sheet wiring', () => {
     for (const [hero, meta] of Object.entries(STATE_ATLASES)) {
       expect(meta).toBeDefined();
       const sheet = meta!;
-      expect(sheet.rowMap).toEqual({ air: 0, knock: 1, lowHp: 2, death: 3 });
+      // Rows 2 and 3 are always low-HP and death; row 1 is always the knock row.
+      // The air row is either its own (0) or the knock row reused — Asta's sheet
+      // spends row 0 on a Celebrate pose instead, so his air pose falls back to 1.
+      expect(sheet.rowMap.knock).toBe(1);
+      expect(sheet.rowMap.lowHp).toBe(2);
+      expect(sheet.rowMap.death).toBe(3);
+      expect([0, 1]).toContain(sheet.rowMap.air);
       expect(sheet.width).toBe(2048);
       expect(sheet.height).toBe(2048);
       expect(sheet.cellSize * sheet.columns).toBe(sheet.width);
       expect(sheet.cellSize * sheet.rows).toBe(sheet.height);
       expect(existsSync(`public/resources/${sheet.file}`)).toBe(true);
-      // The base atlas each state sheet augments is still idle/run/attack/special.
+      // The base atlas each state sheet augments is idle/run/attack/special.
+      // Asta and Gwyn authored theirs as Idle/Run/Jump/Basic Attack, so their
+      // special falls back to the attack row (see their config comments).
       const base = ATLASES[hero as keyof typeof ATLASES];
-      expect(base.rowMap).toEqual({ idle: 0, run: 1, attack: 2, special: 3 });
+      expect(base.rowMap.idle).toBe(0);
+      expect(base.rowMap.run).toBe(1);
+      expect([2, 3]).toContain(base.rowMap.attack);
+      expect([2, 3]).toContain(base.rowMap.special);
       expect(base.file).not.toBe(sheet.file);
     }
     expect(ATLASES.lumi.file).toBe('lumi-spirit-weaver-spritesheet-v2.webp');

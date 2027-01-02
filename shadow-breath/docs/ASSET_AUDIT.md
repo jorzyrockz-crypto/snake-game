@@ -160,7 +160,10 @@ are present anyway).
   This is deliberate and load-bearing: `kurokageVfxFallback.test.ts` pins that a
   telegraph must never depend on art, because a dodge cue that vanishes on a cold
   cache is an unfair hit. The atlas VFX layers *on top* of these.
-  `bossHazardRender.test.ts` now pins the same invariant for the whole surface:
+  Where the painted skill sheet has decoded, the wind-up cue is drawn at 0.42
+  rather than skipped — it carries the hitbox truth and the painted layers are
+  decorative overlays. `bossHazardRender.test.ts` now pins the same invariant for
+  the whole surface:
   every one of the 32 hazard kinds paints a telegraph before it turns lethal and
   paints through its active window, every attack of every one of the 7 bosses
   paints a wind-up cue, and none of it calls `drawImage`.
@@ -175,5 +178,13 @@ are present anyway).
   bosses), and it is now closed: all 6 casters have a projectile sheet in
   `MINION_PROJECTILE_ATLASES`, so no caster draws a procedural projectile any
   more. See `ART_ASSETS.md`.
+- **Procedural spec colours vs. art.** A ranged minion's `RANGED_MINION_SPECS`
+  colour drives the procedural fallback (halo, trail, core) that shows on a cold
+  cache, so it has to sit in the same hue family as the minion's own sheets or the
+  shot visibly changes colour the moment the atlas decodes. Five of six casters
+  already agreed; the Storm Wyrmling's spec said lightning-sky `#7dd3fc` while its
+  body, cast-burst and projectile art were all Dragon-Oni violet. Spec moved to the
+  clan accent `#a78bfa`; `minions.test.ts` now fails if any caster's spec drifts
+  more than 40° from its minion accent.
 - **Near-empty atlas cells** in 14 attack sheets are the fade-out tail frames
   (row 3), which fade to black by design — not missing art.

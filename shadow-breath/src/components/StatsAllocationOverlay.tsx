@@ -107,7 +107,11 @@ export function StatsAllocationOverlay({
       className="title-modal-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        // Backdrop dismiss: same cue the Armory / Pet Sanctuary / title backdrops
+        // play, so closing any modal sounds the same.
+        onUiCue?.('dismiss');
+        onClose();
       }}
     >
       <div

@@ -65,6 +65,11 @@ function countingCtx(): { ctx: CanvasRenderingContext2D; counts: Counts } {
     },
     set(target, prop: string, value) {
       target[prop] = value;
+      // Record the strongest alpha the code asked for, so "quietened" is a
+      // number we can compare rather than a vibe.
+      if (prop === 'globalAlpha' && typeof value === 'number') {
+        counts.__peakAlpha = Math.max(counts.__peakAlpha ?? 0, value);
+      }
       return true;
     },
   };
@@ -296,5 +301,77 @@ describe('boss ground telegraphs: the windup cue is geometry', () => {
     } as unknown as GameState;
     drawBossGroundTelegraphs(ctx, state);
     expect(paintTotal(counts)).toBe(0);
+  });
+});
+describe('boss wind-up cue yields to the painted telegraph', () => {
+  // The procedural cue is the cold-cache safety net, not the primary art. Once
+  // the attack's skill sheet has decoded, `drawBossAttackAtlasEffects` is
+  // already telegraphing the wind-up in painted art and the geometry only
+  // competes with it — so it steps aside. Fairness is unchanged: with the sheet
+  // missing, or with no asset library at all, the geometry is all there is and
+  // it always draws.
+  const decoded = { complete: true, naturalWidth: 2048, naturalHeight: 2048 };
+  const allSheets = { get: () => decoded } as never;
+  const noSheets = { get: () => undefined } as never;
+
+  const stateFor = (bossId: string, kind: string): GameState => ({
+    elapsed: 2,
+    enemies: [{
+      id: 1,
+      kind: 'boss',
+      bossId,
+      bossAttack: {
+        kind, time: 0.4, duration: 3, windup: 1,
+        facing: 1, targetX: 520, targetLane: 1, startX: 500, startLane: 1,
+        hit: false, pulse: 0, step: 0, airHeight: 0,
+      },
+      kurokagePhase: 1,
+      dead: false,
+      x: 500,
+      lane: 1,
+    }],
+  } as unknown as GameState);
+
+  it('quiets the cue once the attack sheet has decoded, but keeps it', () => {
+    // Not a skip: the geometry carries the hitbox truth and the painted overlay
+    // is decorative, so the cue has to survive — just below the art.
+    const painted = countingCtx();
+    drawBossGroundTelegraphs(painted.ctx, stateFor('kitsune', 'phantomThrust'), allSheets);
+    const bare = countingCtx();
+    drawBossGroundTelegraphs(bare.ctx, stateFor('kitsune', 'phantomThrust'), noSheets);
+    expect(paintTotal(painted.counts)).toBeGreaterThan(0);
+    // Same primitives, lower alpha.
+    expect(painted.counts.fill ?? 0).toBe(bare.counts.fill ?? 0);
+    expect(painted.counts.__peakAlpha ?? 0).toBeLessThan(bare.counts.__peakAlpha ?? 0);
+  });
+
+  it('paints the cue when the sheet has not decoded', () => {
+    const { ctx, counts } = countingCtx();
+    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'), noSheets);
+    expect(paintTotal(counts)).toBeGreaterThan(0);
+  });
+
+  it('paints the cue when no asset library is supplied at all', () => {
+    // The preview/portrait canvases and the tests take this path; the cue must
+    // never depend on the caller remembering to pass assets.
+    const { ctx, counts } = countingCtx();
+    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'));
+    expect(paintTotal(counts)).toBeGreaterThan(0);
+  });
+
+  it('quiets the cue for every boss, not just Kitsune', () => {
+    BOSSES.forEach((bossId) => {
+      const kind = ATTACK_KINDS[bossId][0];
+      const painted = countingCtx();
+      drawBossGroundTelegraphs(painted.ctx, stateFor(bossId, kind), allSheets);
+      const bare = countingCtx();
+      drawBossGroundTelegraphs(bare.ctx, stateFor(bossId, kind), noSheets);
+      expect({ bossId, kind, painted: paintTotal(painted.counts) > 0 }).toEqual({ bossId, kind, painted: true });
+      // The painted pass must be quieter than the bare one, not identical.
+      const peak = (c: Counts): number => c.__peakAlpha ?? 0;
+      expect({ bossId, kind, quieter: peak(painted.counts) < peak(bare.counts) }).toEqual({
+        bossId, kind, quieter: true,
+      });
+    });
   });
 });

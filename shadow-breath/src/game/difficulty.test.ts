@@ -110,7 +110,7 @@ describe('difficulty & pre-boss wave plan', () => {
     expect(eMob.maxHp).toBeLessThan(nMob.maxHp);
     expect(hMob.maxHp).toBeGreaterThan(nMob.maxHp);
     expect(DIFFICULTY_CONFIG.easy.enemyHpMul).toBe(0.85);
-    expect(DIFFICULTY_CONFIG.hell.enemyHpMul).toBe(1.65);
+    expect(DIFFICULTY_CONFIG.hell.enemyHpMul).toBe(1.4);
   });
 
   it('enforces hard-clear pre-boss waves and triggers Boss Intro after the final wave', () => {

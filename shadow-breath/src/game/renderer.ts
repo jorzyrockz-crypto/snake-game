@@ -1499,14 +1499,19 @@ function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): 
   return first + Math.floor(progress * (last - first + 1));
 }
 
+/** The supplied skill sheet a boss attack draws its VFX from, if it has one. */
+function bossAtlasForKind(kind: BossAttackKind): EffectAtlasDefinition | undefined {
+  return (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind];
+}
+
 function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary, placement: BossAtlasPlacement): void {
-  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+  const atlas = bossAtlasForKind(placement.kind);
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) {
@@ -4164,14 +4169,14 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
   if (attack.kind === 'twinFlurry' && attack.time < attack.windup) {
     const cx = enemy.x + attack.facing * 72;
     const cy = ground - 88;
-    ctx.globalAlpha = 0.45 + progress * 0.5;
+    ctx.globalAlpha = cueAlpha(0.45 + progress * 0.5);
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(cx - 34, cy - 34); ctx.lineTo(cx + 34, cy + 34);
     ctx.moveTo(cx + 34, cy - 34); ctx.lineTo(cx - 34, cy + 34);
     ctx.stroke();
-    ctx.globalAlpha = 0.25 + progress * 0.3;
+    ctx.globalAlpha = cueAlpha(0.25 + progress * 0.3);
     ctx.fillStyle = 'rgba(244,63,94,.16)';
     ctx.beginPath();
     ctx.ellipse(enemy.x + attack.facing * 80, ground, 105, 24, 0, 0, Math.PI * 2);
@@ -4180,7 +4185,7 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     const startX = clamp(enemy.x + attack.facing * 36, 40, GAME_WIDTH - 40);
     const endX = clamp(enemy.x + attack.facing * 748, 40, GAME_WIDTH - 40);
     const yChain = ground - 54;
-    ctx.globalAlpha = 0.5 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.5 + progress * 0.45);
     ctx.strokeStyle = '#fb923c';
     ctx.lineWidth = 4;
     ctx.setLineDash([16, 10]);
@@ -4206,20 +4211,20 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
       const t = i / (arcCount - 1);
       const x = enemy.x + (attack.targetX - enemy.x) * t;
       const y = (ground - 120) + (groundY(attack.targetLane) - 8 - (ground - 120)) * t - Math.sin(t * Math.PI) * 64;
-      ctx.globalAlpha = (0.25 + progress * 0.65) * (1 - t * 0.4);
+      ctx.globalAlpha = cueAlpha((0.25 + progress * 0.65) * (1 - t * 0.4));
       ctx.beginPath();
       ctx.arc(x, y, 2.5 + progress * 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (attack.kind === 'ashTempest' && attack.time < attack.windup) {
-    ctx.globalAlpha = 0.4 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.4 + progress * 0.45);
     ctx.strokeStyle = '#fb923c';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(enemy.x, ground - 8, 85 + progress * 45, 22 + progress * 10, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else if (attack.kind === 'titansShatter' && attack.time < attack.windup) {
-    ctx.globalAlpha = 0.4 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.4 + progress * 0.4);
     ctx.strokeStyle = '#fb923c';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -4227,7 +4232,7 @@ function drawAsuraTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData
     ctx.stroke();
   } else if (attack.kind === 'thousandArmCataclysm' && attack.time < attack.windup) {
     const p = clamp(attack.time / attack.windup, 0, 1);
-    ctx.globalAlpha = 0.4 + p * 0.45;
+    ctx.globalAlpha = cueAlpha(0.4 + p * 0.45);
     ctx.strokeStyle = '#fb923c';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -4250,12 +4255,12 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
     const y = groundY(lane);
     const cx = (x1 + x2) / 2;
     const rx = Math.max(24, Math.abs(x2 - x1) / 2);
-    ctx.globalAlpha = 0.22 + progress * 0.35;
+    ctx.globalAlpha = cueAlpha(0.22 + progress * 0.35);
     ctx.fillStyle = 'rgba(192,132,252,.16)';
     ctx.beginPath();
     ctx.ellipse(cx, y, rx, 20, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 0.5 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.5 + progress * 0.45);
     ctx.strokeStyle = '#c084fc';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -4264,13 +4269,13 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
   };
   const groundMarker = (x: number, lane: number, radius: number): void => {
     const y = groundY(lane);
-    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.45);
     ctx.strokeStyle = '#e879f9';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.globalAlpha = cueAlpha(0.14 + progress * 0.2);
     ctx.fillStyle = 'rgba(232,121,249,.14)';
     ctx.fill();
   };
@@ -4281,7 +4286,7 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
     laneStrip(enemy.x + attack.facing * 40, clamp(enemy.x + attack.facing * 750, 40, GAME_WIDTH - 40), enemy.lane);
   } else if (attack.kind === 'stormGlaiveDive') {
     const pulse = 0.55 + Math.sin(elapsed * 14) * 0.3;
-    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.35 + progress * 0.4);
     ctx.strokeStyle = '#c084fc';
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 9]);
@@ -4290,7 +4295,7 @@ function drawDragonOniTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState
     ctx.lineTo(attack.targetX, groundY(attack.targetLane) - 6);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.globalAlpha = pulse;
+    ctx.globalAlpha = cueAlpha(pulse);
     groundMarker(attack.targetX, attack.targetLane, 72);
   } else if (attack.kind === 'twinVortex') {
     groundMarker(GAME_WIDTH / 3, attack.targetLane, 165);
@@ -4323,13 +4328,13 @@ function drawDemonGodTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
   ctx.save();
   const groundMarker = (x: number, lane: number, radius: number): void => {
     const y = groundY(lane);
-    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.45);
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.globalAlpha = cueAlpha(0.14 + progress * 0.2);
     ctx.fillStyle = 'rgba(244,63,94,.14)';
     ctx.fill();
   };
@@ -4343,7 +4348,7 @@ function drawDemonGodTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     groundMarker(enemy.x + attack.facing * 110, enemy.lane, 215);
     laneStrip(enemy.x + attack.facing * 60, clamp(enemy.x + attack.facing * 720, 40, GAME_WIDTH - 40), enemy.lane);
   } else if (attack.kind === 'judgmentPlunge') {
-    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.35 + progress * 0.4);
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 9]);
@@ -4375,20 +4380,20 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
   ctx.save();
   const groundMarker = (x: number, lane: number, radius: number, color = '#d946ef'): void => {
     const y = groundY(lane);
-    ctx.globalAlpha = 0.3 + progress * 0.48;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.48);
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 0.14 + progress * 0.22;
+    ctx.globalAlpha = cueAlpha(0.14 + progress * 0.22);
     ctx.fillStyle = color === '#f43f5e' ? 'rgba(244,63,94,.16)' : 'rgba(217,70,239,.18)';
     ctx.fill();
   };
 
   if (attack.kind === 'skitteringRush') {
     const endX = clamp(enemy.x + attack.facing * 420, 40, GAME_WIDTH - 40);
-    ctx.globalAlpha = 0.42 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.42 + progress * 0.45);
     ctx.strokeStyle = '#d946ef';
     ctx.lineWidth = 3;
     ctx.setLineDash([14, 10]);
@@ -4405,7 +4410,7 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     groundMarker(clamp(enemy.x - 180, 44, GAME_WIDTH - 44), enemy.lane, 56, '#c084fc');
     groundMarker(clamp(enemy.x + 180, 44, GAME_WIDTH - 44), enemy.lane, 56, '#c084fc');
   } else if (attack.kind === 'shadowSilkSnare') {
-    ctx.globalAlpha = 0.45 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.45 + progress * 0.4);
     ctx.strokeStyle = '#f3e8ff';
     ctx.lineWidth = 2;
     for (const offset of [-140, 0, 140]) {
@@ -4418,7 +4423,7 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     groundMarker(enemy.x, enemy.lane, 95, '#9333ea');
   } else if (attack.kind === 'abyssalBroodCataclysm') {
     // Glowing outer crystal seams converging inward + explicit center-safe cue arrows.
-    ctx.globalAlpha = 0.25 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.25 + progress * 0.45);
     ctx.strokeStyle = '#e9d5ff';
     ctx.lineWidth = 1.6;
     for (let i = 0; i < 6; i += 1) {
@@ -4431,7 +4436,7 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
     for (const side of [-1, 1]) {
       groundMarker(GAME_WIDTH / 2 + side * (415 - progress * 200), 1, 80, '#d946ef');
       // Inward arrows pointing players toward the glowing SAFE center zone.
-      ctx.globalAlpha = 0.55 + progress * 0.35;
+      ctx.globalAlpha = cueAlpha(0.55 + progress * 0.35);
       ctx.strokeStyle = '#5eead4';
       ctx.lineWidth = 3;
       const ax = GAME_WIDTH / 2 + side * 210;
@@ -4453,6 +4458,20 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
  * `#rrggbb` + alpha -> `rgba(...)`. Telegraph pools fade to zero at the rim, so
  * they need a colour whose alpha can be animated without a parse per frame.
  */
+/**
+ * Wind-up cue opacity multiplier. The procedural cue is the cold-cache safety net;
+ * once the attack's painted skill sheet has decoded the overlay is already
+ * telegraphing the wind-up, so the geometry is drawn at this scale rather than
+ * competing with it. 1 = full strength (no art, or no asset library at all).
+ */
+const PAINTED_TELEGRAPH_CUE_SCALE = 0.42;
+let telegraphCueScale = 1;
+
+/** Apply the wind-up cue scale to a literal alpha. */
+function cueAlpha(alpha: number): number {
+  return alpha * telegraphCueScale;
+}
+
 function inkAlpha(hex: string, alpha: number): string {
   const v = parseInt(hex.slice(1), 16);
   const a = Math.max(0, Math.min(1, alpha));
@@ -4497,7 +4516,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     shade.addColorStop(0, 'rgba(4,6,14,.86)');
     shade.addColorStop(0.72, 'rgba(4,6,14,.62)');
     shade.addColorStop(1, 'rgba(4,6,14,0)');
-    ctx.globalAlpha = Math.min(1, 0.85 * strength);
+    ctx.globalAlpha = cueAlpha(Math.min(1, 0.85 * strength));
     ctx.fillStyle = shade;
     ctx.beginPath();
     ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
@@ -4505,7 +4524,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     ctx.restore();
     ctx.save();
     // 2. Charge fill, swelling toward the hit.
-    ctx.globalAlpha = Math.min(1, (0.16 + progress * 0.3) * strength);
+    ctx.globalAlpha = cueAlpha(Math.min(1, (0.16 + progress * 0.3) * strength));
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.ellipse(x, y, radius * (0.22 + progress * 0.78), ry * (0.22 + progress * 0.78), 0, 0, Math.PI * 2);
@@ -4530,7 +4549,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     // 4. Saturated rim, three rings so it holds up when the fight is busy.
     ctx.save();
     for (const [scale, width, gain] of [[1, 4.5, 1], [0.78, 2, 0.5], [0.46, 1.4, 0.32]] as const) {
-      ctx.globalAlpha = Math.min(1, charge * strength * gain);
+      ctx.globalAlpha = cueAlpha(Math.min(1, charge * strength * gain));
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -4541,7 +4560,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
   };
   const laneMarks = (x: number, facing: number, reach: number): void => {
     // Five-fold thrust: lanes -1..+1 fan out from her, the centre lane lands first.
-    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.45);
     ctx.strokeStyle = '#7dd3fc';
     ctx.lineWidth = 3;
     ctx.setLineDash([14, 10]);
@@ -4565,12 +4584,12 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     const reach = 190 + 640 * 0.34;
     const x0 = enemy.x;
     const x1 = clamp(enemy.x + attack.facing * reach, 40, GAME_WIDTH - 40);
-    ctx.globalAlpha = 0.16 + progress * 0.3;
+    ctx.globalAlpha = cueAlpha(0.16 + progress * 0.3);
     ctx.fillStyle = 'rgba(186,230,253,.22)';
     ctx.beginPath();
     ctx.ellipse((x0 + x1) / 2, ground, Math.abs(x1 - x0) / 2 + 46, 30, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 0.4 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.4 + progress * 0.45);
     ctx.strokeStyle = '#7dd3fc';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -4578,7 +4597,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     ctx.stroke();
     // Arrow toward the lane she drifts to (max 2.4 lanes/s during the glide).
     const ty = groundY(clamp(attack.targetLane, 0, 2));
-    ctx.globalAlpha = 0.5 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.5 + progress * 0.4);
     ctx.beginPath();
     ctx.moveTo(x1 - attack.facing * 30, ty - 15);
     ctx.lineTo(x1, ty);
@@ -4601,7 +4620,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     // Six homing wisps leave her at 0.44s intervals; each wisp telegraphs
     // itself, so the cue here is her launch point.
     ring(enemy.x, enemy.lane, 88 + pulse * 12, '#7dd3fc', 0.9);
-    ctx.globalAlpha = 0.45 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.45 + progress * 0.4);
     ctx.fillStyle = '#bae6fd';
     for (const side of [-1, 1]) {
       const sx = clamp(enemy.x + side * 44, 40, GAME_WIDTH - 40);
@@ -4613,7 +4632,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     // Center detonation: foxFirePillar r=150 at 1.15s, then obsidianRing r=240.
     const cx = GAME_WIDTH / 2;
     const cy = groundY(1);
-    ctx.globalAlpha = 0.16 + progress * 0.3;
+    ctx.globalAlpha = cueAlpha(0.16 + progress * 0.3);
     ctx.fillStyle = 'rgba(12,18,34,.5)';
     ctx.beginPath();
     ctx.ellipse(cx, cy, 250, 74, 0, 0, Math.PI * 2);
@@ -4621,7 +4640,7 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
     ring(cx, 1, 150, '#fb7185', 1);
     ring(cx, 1, 240, '#7dd3fc', 0.55 + pulse * 0.25);
     // Spirit surges come in from both edges of all three lanes.
-    ctx.globalAlpha = 0.3 + progress * 0.35;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.35);
     ctx.strokeStyle = '#bae6fd';
     ctx.lineWidth = 3;
     ctx.setLineDash([16, 12]);
@@ -4646,13 +4665,13 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
   ctx.save();
   const groundMarker = (x: number, lane: number, radius: number): void => {
     const y = groundY(lane);
-    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.globalAlpha = cueAlpha(0.3 + progress * 0.45);
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(x, y, radius, Math.max(12, radius * 0.24), 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 0.14 + progress * 0.2;
+    ctx.globalAlpha = cueAlpha(0.14 + progress * 0.2);
     ctx.fillStyle = 'rgba(251,191,36,.14)';
     ctx.fill();
   };
@@ -4673,7 +4692,7 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
     groundMarker(attack.targetX + 160, attack.targetLane, 60);
   } else if (attack.kind === 'severingIaido') {
     // Blink target: a dashed line to where Kurokage will appear.
-    ctx.globalAlpha = 0.35 + progress * 0.4;
+    ctx.globalAlpha = cueAlpha(0.35 + progress * 0.4);
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
@@ -4690,7 +4709,7 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
     // Arena-wide beam: mark all lanes, with the safe lane fainter.
     const safeLane = Math.floor(elapsed) % 3;
     for (let lane = 0; lane < 3; lane += 1) {
-      ctx.globalAlpha = (0.2 + progress * 0.3) * (lane === safeLane ? 0.4 : 1);
+      ctx.globalAlpha = cueAlpha((0.2 + progress * 0.3) * (lane === safeLane ? 0.4 : 1));
       ctx.strokeStyle = lane === safeLane ? '#86efac' : '#fbbf24';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -4706,10 +4725,35 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
   ctx.restore();
 }
 
-export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
+/**
+ * Boss wind-up cues. Procedural by design — a dodge cue must never depend on an
+ * image that may not have decoded (see `kurokageVfxFallback.test.ts` and
+ * `bossHazardRender.test.ts`).
+ *
+ * When the attack's painted skill sheet *has* decoded, the overlay in
+ * `drawBossAttackAtlasEffects` is already telegraphing the wind-up and the
+ * procedural geometry only competes with it — so it is skipped. Without the
+ * sheet, or without an asset library at all, the geometry is all there is and it
+ * always draws.
+ */
+export function drawBossGroundTelegraphs(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets?: AssetLibrary,
+): void {
+  // True when the painted telegraph for this attack is actually on screen.
+  const paintedTelegraph = (attack: BossAttackState): boolean => {
+    if (!assets) return false;
+    const atlas = bossAtlasForKind(attack.kind);
+    if (!atlas) return false;
+    return usableImage(assets.get(atlas.asset), atlas.width, atlas.height) !== undefined;
+  };
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
     if (enemy.kind !== 'boss' || !attack) return;
+    // Painted overlay present: keep the hitbox-accurate geometry, but quieten it
+    // so the art reads. No art (or no asset library): full strength.
+    telegraphCueScale = paintedTelegraph(attack) ? PAINTED_TELEGRAPH_CUE_SCALE : 1;
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
     if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
@@ -4721,7 +4765,7 @@ export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: G
     ctx.save();
     if (attack.kind === 'kanaboCleave' && attack.time < attack.windup) {
       const x = enemy.x + attack.facing * 72;
-      ctx.globalAlpha = 0.35 + progress * 0.45;
+      ctx.globalAlpha = cueAlpha(0.35 + progress * 0.45);
       ctx.fillStyle = 'rgba(251,113,133,.22)';
       ctx.strokeStyle = '#fb7185';
       ctx.lineWidth = 3;
@@ -4730,7 +4774,7 @@ export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: G
       ctx.fill();
       ctx.stroke();
     } else if (attack.kind === 'corruptedCharge' && attack.time < attack.windup) {
-      ctx.globalAlpha = 0.45 + progress * 0.4;
+      ctx.globalAlpha = cueAlpha(0.45 + progress * 0.4);
       ctx.strokeStyle = '#fb7185';
       ctx.lineWidth = 3;
       ctx.setLineDash([14, 10]);
@@ -4746,7 +4790,7 @@ export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: G
         ctx.fill();
       }
     } else if (attack.kind === 'shrineSlammer' && !attack.hit) {
-      ctx.globalAlpha = 0.35 + progress * 0.4;
+      ctx.globalAlpha = cueAlpha(0.35 + progress * 0.4);
       ctx.fillStyle = 'rgba(20,5,35,.42)';
       ctx.strokeStyle = '#c084fc';
       ctx.lineWidth = 4;
@@ -4759,21 +4803,21 @@ export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: G
       ctx.lineTo(attack.targetX + 170, groundY(attack.targetLane));
       ctx.stroke();
     } else if (attack.kind === 'hellFlameGroundPound' && attack.time < attack.windup) {
-      ctx.globalAlpha = 0.4 + progress * 0.4;
+      ctx.globalAlpha = cueAlpha(0.4 + progress * 0.4);
       ctx.strokeStyle = '#fb923c';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(enemy.x, groundY(enemy.lane), 75 + progress * 35, 24, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (attack.kind === 'demonicCyclone' && attack.time < attack.windup) {
-      ctx.globalAlpha = 0.55 + progress * 0.35;
+      ctx.globalAlpha = cueAlpha(0.55 + progress * 0.35);
       ctx.strokeStyle = '#c084fc';
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(enemy.x, groundY(enemy.lane) -60, 82 + progress * 30, state.elapsed * 12, state.elapsed * 12 + Math.PI * 1.5);
       ctx.stroke();
     } else if (attack.kind === 'cataclysmicShatter' && !attack.hit) {
-      ctx.globalAlpha = 0.45 + progress * 0.4;
+      ctx.globalAlpha = cueAlpha(0.45 + progress * 0.4);
       ctx.strokeStyle = '#a855f7';
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -4788,6 +4832,7 @@ export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: G
     }
     ctx.restore();
   });
+  telegraphCueScale = 1;
 }
 
 function drawDemonicFlames(ctx: CanvasRenderingContext2D, size: number, elapsed: number, cyclone: boolean): void {
@@ -9118,7 +9163,7 @@ export function drawGame(
     ctx.save();
     ctx.translate(-camX + viewExtraHalf(), 0);
     drawBossHazards(ctx, state);
-    drawBossGroundTelegraphs(ctx, state);
+    drawBossGroundTelegraphs(ctx, state, assets);
     drawBossAttackAtlasEffects(ctx, state, assets);
     drawAsuraAttackAtlasEffects(ctx, state, assets);
     drawDragonOniAttackAtlasEffects(ctx, state, assets);

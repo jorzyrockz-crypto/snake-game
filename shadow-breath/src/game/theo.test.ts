@@ -17,7 +17,7 @@ import {
   THEO_SKILLS,
   isTheoSkill,
 } from './config';
-import { PET_CONFIGS } from './pets';
+import { PET_CONFIGS, petStatMultiplierForRank } from './pets';
 import {
   basicHit,
   createGameState,
@@ -99,7 +99,8 @@ describe('Theo roster and Pebble companion', () => {
     expect(isTheoSkill('spiritFistBarrage')).toBe(true);
     expect(isTheoSkill('frostCrescent')).toBe(false);
     expect(SKILL_DEFINITIONS.spiritFistBarrage.name).toBe('Spirit Fist Barrage');
-    expect(THEO_SKILLS.seismicCounter.damage).toBe(30);
+    // The -20% base-stat pass (d41dbe5) moved this from 30.
+    expect(THEO_SKILLS.seismicCounter.damage).toBe(24);
   });
 
   it('registers generated VFX atlases for all four Theo skills', () => {
@@ -123,13 +124,22 @@ describe('Theo roster and Pebble companion', () => {
     const state = createGameState('theo', 'story');
     expect(state.pet?.id).toBe('pebble');
     expect(PET_CONFIGS.pebble.passive.bonusMaxHpPct).toBe(0.08);
-    expect(state.player.hp).toBe(135); // Mossy Bulwark: 125 base × 1.08
+    // Mossy Bulwark + Mountain's Vow signature bond, on the -20% base HP.
+    expect(state.player.hp).toBe(
+      Math.round(
+        CHARACTERS.theo.hp
+          * (1 + PET_CONFIGS.pebble.passive.bonusMaxHpPct + (PET_CONFIGS.pebble.signatureBond?.bonusMaxHpPct ?? 0)),
+      ),
+    );
     expect(state.player.spiritFistBarrageCd).toBe(0);
     expect(state.player.guardTimer).toBe(0);
     expect(state.player.aegisShield).toBe(0);
 
+    // Pets are universal now: every hero brings their own companion, so the
+    // invariant is that Theo gets Pebble and nobody else does.
     const yuki = createGameState('yuki', 'story');
-    expect(yuki.pet).toBeNull();
+    expect(yuki.pet?.id).toBe(CHARACTERS.yuki.petId);
+    expect(yuki.pet?.id).not.toBe('pebble');
 
     const hud = hudForState(state);
     expect(hud.skillCooldowns.spiritFistBarrage).toBe(0);
@@ -147,7 +157,10 @@ describe('Theo roster and Pebble companion', () => {
     basicHit(state, 0, 'light');
     expect(state.texts.some((text) => text.text.includes('Spirit Echo'))).toBe(true);
     expect(enemy.stun).toBeGreaterThan(0); // light stagger
-    expect(enemy.hp).toBeLessThanOrEqual(1000 - 19 - 19 - 28.5);
+    // Two lights plus the 1.5x Spirit Echo third strike.
+    expect(enemy.hp).toBeLessThanOrEqual(
+      1000 - CHARACTERS.theo.damage * 2 - CHARACTERS.theo.damage * 1.5,
+    );
     expect(state.player.basicAttackCount).toBe(3);
   });
 
@@ -269,7 +282,8 @@ describe('Theo roster and Pebble companion', () => {
     const state = setup(true);
     const enemy = addEnemy(state, 1000, 430);
     step(state, 2.2); // Pebble's first assist toss lands (frame-2 spawn + travel)
-    expect(enemy.hp).toBe(1000 - 7); // round(19 × 0.35) stone damage
+    // round(hero basic damage × 0.35) stone damage
+    expect(enemy.hp).toBe(1000 - Math.round(CHARACTERS.theo.damage * PET_CONFIGS.pebble.assist.damageMultiplier));
     expect(enemy.earthMark).toBeGreaterThan(0);
 
     const hpBefore = enemy.hp;
@@ -294,9 +308,13 @@ describe('Theo roster and Pebble companion', () => {
     const state = setup(true);
     expect(startSkill(state, 'earthAegis')).toBe(true);
     step(state, 0.35); // frame-3 lock-in: shield grants, then Pebble syncs (frame-8 flash)
-    // 45 skill shield + 10% of 135 max HP (13.5 → 14) micro-shield from the resonance.
+    // 45 skill shield + a 10%-of-max-HP resonance micro-shield, strengthened by
+    // rank and by Mountain's Vow (+25% Earth-Spirit Resonance shield).
+    const bondShieldMult = petStatMultiplierForRank(state.pet!.rank ?? 1)
+      * (1 + (PET_CONFIGS.pebble.signatureBond!.syncShieldBonusPct ?? 0));
     expect(state.player.aegisShield).toBe(
-      EARTH_AEGIS.shield + Math.round(state.player.maxHp * PET_CONFIGS.pebble.sync.shieldPctMaxHp),
+      EARTH_AEGIS.shield
+        + Math.round(state.player.maxHp * PET_CONFIGS.pebble.sync.shieldPctMaxHp * bondShieldMult),
     );
     expect(state.player.energy).toBe(8);
     expect(state.pet!.syncCd).toBeGreaterThan(9);

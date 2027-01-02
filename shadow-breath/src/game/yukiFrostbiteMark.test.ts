@@ -411,7 +411,8 @@ describe('Frostbite mark sheet — mechanics untouched', () => {
     expect(YUKI_FROSTBITE.maxStacks).toBe(5);
     expect(YUKI_FROSTBITE.slowPerStack).toBe(0.08);
     expect(YUKI_FROSTBITE.freezeDuration).toBe(1.5);
-    expect(YUKI_FROSTBITE.shatterBurstDamage).toBe(14);
+    // The -20% base-stat pass (d41dbe5) moved this from 14.
+    expect(YUKI_FROSTBITE.shatterBurstDamage).toBe(11);
     expect(YUKI_FROSTBITE.shatterBurstRadius).toBe(95);
   });
 

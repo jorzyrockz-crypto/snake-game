@@ -458,3 +458,60 @@ describe('ranged-minion projectile sheets', () => {
     }
   });
 });
+
+describe('ranged-minion projectile spec colours', () => {
+  // The spec colour drives the procedural fallback (halo, trail, core shapes)
+  // that shows on a cold cache, so it has to sit in the same hue family as the
+  // minion's own sheets — otherwise the shot visibly changes colour the moment
+  // the atlas decodes. This drifted once: the Storm Wyrmling's body, cast burst
+  // and projectile art were all Dragon-Oni violet while its spec said sky blue.
+  const hueOf = (hex: string): number => {
+    const v = parseInt(hex.slice(1), 16);
+    const r = ((v >> 16) & 255) / 255;
+    const g = ((v >> 8) & 255) / 255;
+    const b = (v & 255) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (max === min) return 0;
+    const d = max - min;
+    let h: number;
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    return h < 0 ? h + 360 : h;
+  };
+  const hueGap = (a: number, b: number): number => {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+
+  it('keeps every spec colour within 40° of the minion accent', () => {
+    const casters = Object.keys(RANGED_MINION_SPECS) as MinionId[];
+    expect(casters.length).toBe(6);
+    casters.forEach((id) => {
+      const spec = RANGED_MINION_SPECS[id]!;
+      const body = MINION_CONFIGS[id].color;
+      const gap = hueGap(hueOf(spec.color), hueOf(body));
+      expect({ id, spec: spec.color, body, gap: Math.round(gap) }).toEqual({
+        id,
+        spec: spec.color,
+        body,
+        gap: Math.round(gap),
+      });
+      expect({ id, gap: Math.round(gap) }).toEqual({ id, gap: expect.any(Number) });
+      expect(gap, `${id}: ${spec.color} vs ${body}`).toBeLessThan(40);
+    });
+  });
+
+  it('gives every caster a brighter core colour than its body colour', () => {
+    const lum = (hex: string): number => {
+      const v = parseInt(hex.slice(1), 16);
+      return 0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255);
+    };
+    (Object.keys(RANGED_MINION_SPECS) as MinionId[]).forEach((id) => {
+      const spec = RANGED_MINION_SPECS[id]!;
+      expect({ id, brighter: lum(spec.coreColor) > lum(spec.color) }).toEqual({ id, brighter: true });
+    });
+  });
+});

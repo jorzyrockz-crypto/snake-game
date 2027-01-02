@@ -152,9 +152,20 @@ wind-up cue are drawn procedurally and deliberately carry no atlas reference.
 A dodge cue must never depend on an image that may not have decoded — a missing
 sheet would otherwise turn a telegraphed hit into an invisible one. When adding
 a boss attack, give it a procedural wind-up in `drawBossGroundTelegraphs` and an
-optional atlas overlay in `drawBossAttackAtlasEffects`; the overlay draws *on top*
-of the cue, never instead of it. `bossHazardRender.test.ts` fails if a hazard kind
+optional atlas overlay in `drawBossAttackAtlasEffects`. `bossHazardRender.test.ts` fails if a hazard kind
 or an attack has no cue, or if the cue starts calling `drawImage`.
+
+One deliberate exception, and it only runs one way: once the attack's painted skill
+sheet has **decoded**, the procedural wind-up cue is drawn at
+`PAINTED_TELEGRAPH_CUE_SCALE` (0.42) instead of full strength
+(`drawBossGroundTelegraphs(ctx, state, assets)`), because the overlay is already
+telegraphing the wind-up and the geometry only competes with it. It is quietened,
+not skipped — the geometry carries the hitbox truth and the painted layers are
+decorative overlays, so the cue has to survive; it just stops shouting over the
+art. If the sheet is missing — or the caller passes no asset library, as the
+preview canvases and the tests do — the geometry draws at full strength. Ground
+*hazards* (`drawBossHazard`) are never scaled: they are the hitboxes, and the
+painted layers draw on top of them.
 
 ### Placement & Mirroring
 - Draw **facing right (`+X`)**; directional streaks dive **down-and-right** so `ctx.scale(-1, 1)` mirrors cleanly when facing left.

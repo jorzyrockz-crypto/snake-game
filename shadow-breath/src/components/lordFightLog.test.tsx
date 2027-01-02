@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
-import { ResultsScreen } from './ResultsScreen';
-import type { BossFightRecord, RunStats } from '../game/types';
+import { LordFightLog } from './ResultsScreen';
+import type { BossFightRecord } from '../game/types';
 
 function record(over: Partial<BossFightRecord> = {}): BossFightRecord {
   return {
@@ -25,44 +25,16 @@ function record(over: Partial<BossFightRecord> = {}): BossFightRecord {
   };
 }
 
-const stats = (bossLog: BossFightRecord[]): RunStats => ({
-  clearTime: 156,
-  damageDealt: 6574,
-  damageTaken: 210,
-  maxCombo: 88,
-  barrageParries: 2,
-  demonsSlain: 9,
-  bossesSlain: bossLog.filter((entry) => entry.slain).length,
-  skillsCast: 21,
-  ultimatesCast: 3,
-  shadowArtCharge: 640,
-  expGained: 400,
-  levelAtStart: 5,
-  comboChain: 0,
-  comboTimer: 0,
-  bossLog,
-});
 
-function render(victory: boolean, bossLog: BossFightRecord[]) {
-  // React SSR splits interpolated text with comment markers; strip them so the
-  // assertions read like the copy on screen.
-  return renderToString(createElement(ResultsScreen, {
-    char: 'zeko',
-    mode: 'abyss',
-    difficulty: 'easy',
-    stage: 7,
-    victory,
-    finalVictory: false,
-    stats: stats(bossLog),
-    level: 6,
-    maxHp: 120,
-    xp: 40,
-    nextXp: 120,
-    stageGoal: 16,
-    assets: {} as never,
-    onReturnCamp: () => {},
-    onReplay: () => {},
-  })).replace(/<!--\s*-->/g, '');
+/**
+ * The log lives in the results page's Details tab, which is closed on first
+ * render — so render the panel the page renders, not the whole screen.
+ * (React SSR splits interpolated text with comment markers; strip them so the
+ * assertions read like the copy on screen.)
+ */
+function render(_victory: boolean, bossLog: BossFightRecord[]) {
+  return renderToString(createElement(LordFightLog, { records: bossLog }))
+    .replace(/<!--\s*-->/g, '');
 }
 
 describe('lord fight log on the results page', () => {

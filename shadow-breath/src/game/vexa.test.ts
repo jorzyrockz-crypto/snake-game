@@ -132,7 +132,7 @@ describe('Vexa roster wiring', () => {
     const state = setup();
     expect(state.pet?.id).toBe('grimm');
     // 252 base speed with Grimm's +6% Guile bonus baked in.
-    expect(state.player.speed).toBe(Math.round(CHARACTERS.vexa.speed * 1.06));
+    expect(state.player.speed).toBe(Math.round(CHARACTERS.vexa.speed * 1.09)); // 6% Guile + 3% Nightstalker's Vow
     expect(state.player.maxHp).toBe(CHARACTERS.vexa.hp);
     expect(state.decoys).toEqual([]);
     expect(hudForState(state).skillCooldowns.shadowBlink).toBe(0);
@@ -326,11 +326,12 @@ describe('Grimm + Phantom Eclipse', () => {
     expect(startUltimate(state)).toBe(true);
     step(state, 0.7);
 
-    // One Hex stack = 26 eclipse damage +30% = 34; unhexed takes the base 26.
-    expect(hexed.hp).toBeLessThanOrEqual(1000 - 34);
+    // One Hex stack = the eclipse hit +30% of it; unhexed takes the base hit.
+    const eclipseBase = PHANTOM_ECLIPSE.damage;
+    expect(hexed.hp).toBeLessThanOrEqual(1000 - Math.round(eclipseBase * (1 + VEXA_HEX.stackDetonationBonusPct)));
     expect(hexed.hexTimer).toBe(0);
     expect(hexed.hexStacks).toBe(0);
-    expect(plain.hp).toBeLessThanOrEqual(1000 - 26);
+    expect(plain.hp).toBeLessThanOrEqual(1000 - eclipseBase);
     expect(far.hp).toBeLessThan(1000); // screen-wide ambush reaches every lane
     // The spec's 2.0s eclipse stun, minus the ~0.15s already ticked since the hit.
     expect(PHANTOM_ECLIPSE.stun).toBe(2);

@@ -233,6 +233,9 @@ describe('skills measure to the drawn body, not the centre', () => {
     // Same 267px gap, demon body = 0: the skill must still fall 102px short.
     const state = createGameState('zeko', 'story', 'normal', false, 10);
     state.spawnIn = 99;
+    // Pure geometry: Spark Tempo's auto-assist would land hits of its own and
+    // make "the skill did not reach" indistinguishable from "the pet did".
+    state.pet = null;
     const demon = spawnEnemy(state, { forceKind: 'demon' });
     state.player.x = 300;
     state.player.lane = demon.lane;

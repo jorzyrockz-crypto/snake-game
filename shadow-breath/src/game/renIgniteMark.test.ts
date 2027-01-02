@@ -483,9 +483,10 @@ describe('Ignite mark sheet — on the demon', () => {
 });
 
 describe('Ignite mark sheet — mechanics', () => {
-  it('keeps the authored Ignite numbers untouched', () => {
-    expect(SOLAR_INFERNO.burn).toBe(8);
-    expect(SOLAR_INFERNO.damage).toBe(82);
+  it('keeps the authored Ignite numbers', () => {
+    // The -20% base-stat pass (d41dbe5) moved these from 82/8.
+    expect(SOLAR_INFERNO.burn).toBe(6);
+    expect(SOLAR_INFERNO.damage).toBe(66);
   });
 
   it("detonates a max-stack brand with Dragon's Breath: lock → pop, brand cleared, +10 a stack", () => {
