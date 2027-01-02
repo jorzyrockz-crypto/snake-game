@@ -242,7 +242,11 @@ export default function App() {
   const [activeArenaRival, setActiveArenaRival] = useState<ArenaRivalProfile | null>(null);
   const [activeArenaRanked, setActiveArenaRanked] = useState(true);
   const [lastDrops, setLastDrops] = useState<EquipTemplate[]>([]);
-  const [lastRunRewards, setLastRunRewards] = useState<{ coins: number; essence: number } | null>(null);
+  const [lastRunRewards, setLastRunRewards] = useState<{
+    coins: number;
+    essence: number;
+    petFragments?: Array<{ petId: string; name: string; amount: number }>;
+  } | null>(null);
   const [lastCompanionLoot, setLastCompanionLoot] = useState<{
     char: CharacterId;
     xp: number;
@@ -1087,6 +1091,7 @@ export default function App() {
       let nextPetsState = current.pets ?? emptyPetSave();
       let overflowCoinsFromFrags = 0;
       let overflowEssenceFromFrags = 0;
+      const petFragmentDrops: Array<{ petId: string; name: string; amount: number }> = [];
       if (result.mode !== 'training' && result.mode !== 'arena') {
         const isBoss = (result.stats?.bossesSlain ?? 0) > 0 || result.mode === 'bossRush' || result.mode === 'abyss';
         const fragTarget = targetFragmentPetForHero(current.char, nextPetsState);
@@ -1098,6 +1103,7 @@ export default function App() {
           overflowEssenceFromFrags = granted.overflowEssence;
           const petName = PET_CONFIGS[fragTarget].name;
           if (granted.added > 0) {
+            petFragmentDrops.push({ petId: fragTarget, name: petName, amount: granted.added });
             pushToast(`+${granted.added} ${petName} fragments`);
           }
         }
@@ -1114,14 +1120,16 @@ export default function App() {
           overflowCoinsFromFrags += sGrant.overflowCoins;
           overflowEssenceFromFrags += sGrant.overflowEssence;
           if (sGrant.added > 0) {
-            pushToast(`+${sGrant.added} ${PET_CONFIGS[stageDrop.petId].name} fragments`, 'gold');
+            const stagePetName = PET_CONFIGS[stageDrop.petId].name;
+            petFragmentDrops.push({ petId: stageDrop.petId, name: stagePetName, amount: sGrant.added });
+            pushToast(`+${sGrant.added} ${stagePetName} fragments`, 'gold');
           }
         }
       }
       const totalExtraEssence = bonusEssence + overflowEssenceFromFrags;
       const totalCoinsEarned = coinsEarned + overflowCoinsFromFrags;
       const totalEssenceEarned = evaluated.essenceEarned + totalExtraEssence;
-      setLastRunRewards({ coins: totalCoinsEarned, essence: totalEssenceEarned });
+      setLastRunRewards({ coins: totalCoinsEarned, essence: totalEssenceEarned, petFragments: petFragmentDrops });
       const curHeroLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(current.heroLevels?.[current.char] ?? 1)));
       const curHeroXp = Math.max(0, Math.floor(current.heroXp?.[current.char] ?? 0));
       const maxRosterLvl = maxRosterHeroLevel(current.heroLevels);

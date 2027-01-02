@@ -65,6 +65,8 @@ interface ResultsScreenProps {
   coinsEarnedOverride?: number;
   /** Exact total essence banked at run end (incl. Armory bonus & overflow). */
   essenceEarnedOverride?: number;
+  /** Pet fragments dropped this run, shown with the fragment crystal icon. */
+  petFragmentsDropped?: Array<{ petId: string; name: string; amount: number }>;
 }
 
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
@@ -651,7 +653,7 @@ export function ResultsScreen({
   char, companionChar = null, companionLoot = null, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
   assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, onExitDungeon, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
   levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [], coinsCollected,
-  coinsEarnedOverride, essenceEarnedOverride,
+  coinsEarnedOverride, essenceEarnedOverride, petFragmentsDropped,
 }: ResultsScreenProps) {
   const isEntryRun = (entryStage ?? 1) > 1;
   const character = CHARACTERS[char];
@@ -986,6 +988,15 @@ export function ResultsScreen({
                       <RewardAmount amount={`+${realCoins.toLocaleString()}`} countTo={realCoins} prefix="+" delay={0.38} />
                     </div>
                   )}
+                  {(petFragmentsDropped ?? []).map((drop, idx) => (
+                    <div className="vres-ledger-row vres-drop-row" key={`frag-${drop.petId}-${idx}`}>
+                      <span className="ui-currency-inline">
+                        <CurrencyIcon kind="fragment" size={16} />
+                        <span>{drop.name} Fragments</span>
+                      </span>
+                      <RewardAmount amount={`+${drop.amount}`} countTo={drop.amount} prefix="+" delay={0.42 + idx * 0.05} />
+                    </div>
+                  ))}
                   {droppedItems.map((item, idx) => (
                     <div className="vres-ledger-row vres-drop-row" key={`${item.id}-${idx}`}>
                       <span className="vres-drop-label">

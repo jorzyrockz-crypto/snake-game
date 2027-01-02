@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#8c0f791",
+    "version": "#1bf0e9b",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "PixiJS Phase 1-2: shared…",
+    "title": "Fix pet fallbacks, Frost Wisp/thumbnail…",
     "highlights": [
+      "Fix pet fallbacks, Frost Wisp/thumbnail cache-bust, locked-pet unmount & add pet fragment icon",
       "PixiJS Phase 1-2: shared PixiBattleRenderer, Settings toggle, Crisp Low override & low-VFX gate",
       "Fix dual loading runners sizing and baseline alignment",
       "Fix phone Low preset lag and flicker (0.75x / DPR 1.0 / balanced)",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
-      "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
-      "Stop Kurokage's projectile sheets doubling with their procedural cores"
+      "Mobile UI fine-tuning: full-flow audit fixes (844x390)"
     ]
   },
   {

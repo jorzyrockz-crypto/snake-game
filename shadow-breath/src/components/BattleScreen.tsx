@@ -110,7 +110,11 @@ interface BattleScreenProps {
   equipSpecials?: string[];
   droppedItems?: EquipTemplate[];
   /** Exact total rewards banked at run end (incl. equipment bonuses & overflow). */
-  lastRunRewards?: { coins: number; essence: number } | null;
+  lastRunRewards?: {
+    coins: number;
+    essence: number;
+    petFragments?: Array<{ petId: string; name: string; amount: number }>;
+  } | null;
   companionLoot?: {
     char: CharacterId;
     xp: number;
@@ -1634,6 +1638,7 @@ export function BattleScreen({
             coinsCollected={result.runCoins}
             coinsEarnedOverride={lastRunRewards?.coins}
             essenceEarnedOverride={lastRunRewards?.essence}
+            petFragmentsDropped={lastRunRewards?.petFragments}
             onExitDungeon={mode === 'story' && result.victory && onExitDungeon && (runtimeRef.current?.state.episodePart === 3 || (runtimeRef.current?.state.episodePart ?? episodePart) === undefined) ? () => {
               if (isFullscreen) void toggleFullscreen();
               const rt = runtimeRef.current;
