@@ -671,10 +671,13 @@ export default function PixiBattlePrototype() {
           text.alpha = 0.35 + ratio * 0.65;
         });
 
+        // renderer.width is the LOGICAL size in Pixi (texture frame), not
+        // device pixels — log the canvas backing store so Pixi and Canvas
+        // logs are comparable. RendererType: 1 = WebGL, 2 = WebGPU.
         recordFrame(
           performance.now(),
-          String((pixi.renderer as { type?: unknown }).type ?? preference),
-          `${pixi.renderer.width}×${pixi.renderer.height}`,
+          Number((pixi.renderer as { type?: unknown }).type) === 2 ? 'pixi-webgpu' : 'pixi-webgl',
+          `${canvasEl.width}×${canvasEl.height}`,
         );
         void now;
       };
