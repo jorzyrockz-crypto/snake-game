@@ -443,7 +443,13 @@ export class GameRuntime {
         ? {
             ...this.graphics,
             glowEnabled: false,
-            ambientParticles: this.graphics.ambientParticles === 'full' ? 'low' : this.graphics.ambientParticles,
+            ambientParticles: 'off',
+            combatVfx: 'low',
+            // Low-GPU tablets share the low-tier phone workload ceiling.
+            // Their larger display must not imply a 60fps/full-VFX render path.
+            dprCap: Math.min(this.graphics.dprCap, 1.25),
+            renderScale: Math.min(this.graphics.renderScale, 0.85),
+            frameCap: 30,
           }
         : this.graphics;
     // Sim-side decorative particle spawn scale under emergency degrade.
