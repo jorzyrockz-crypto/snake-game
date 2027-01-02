@@ -499,6 +499,17 @@ export function BattleScreen({
     assets.unloadBattleAssets();
   }, [assets, char]);
 
+  // Hold the AssetLibrary foreground gate for the whole fight so background
+  // preload (later stages' waves) parks during combat instead of decoding
+  // into the frame budget. Its own [assets]-only effect for the same reason
+  // as the state-sheet hold above: the runtime creation effect can re-run
+  // when its callbacks change identity, and the gate must stay held (and
+  // balanced) across the fight regardless.
+  useEffect(() => {
+    assets.acquireForeground();
+    return () => assets.releaseForeground();
+  }, [assets]);
+
   // Edge swipe-right / Android Back toggles Pause safely instead of closing the run
   useEffect(() => {
     const onInAppBack = (event: Event) => {
