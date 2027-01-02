@@ -1,7 +1,7 @@
 {
-  "version": "d44a7213cae4",
-  "totalFiles": 798,
-  "totalBytes": 270924148,
+  "version": "9f5263b5e234",
+  "totalFiles": 800,
+  "totalBytes": 271493800,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -69,6 +69,8 @@
     "./resources/boss-3-dragon-oni-maw-atlas.webp": "1fe56ec21d5f",
     "./resources/boss-3-dragon-oni-vortex-atlas-mobile.webp": "117cd0b21efd",
     "./resources/boss-3-dragon-oni-vortex-atlas.webp": "460576b087e0",
+    "./resources/boss-3-dragon-peak-backdrop-mobile.webp": "b310f78aa49c",
+    "./resources/boss-3-dragon-peak-backdrop.webp": "d084fc89ab94",
     "./resources/boss-4-blood-citadel-backdrop-mobile.webp": "b74237dbd200",
     "./resources/boss-4-blood-citadel-backdrop.webp": "4d18cb39cfbb",
     "./resources/boss-4-demon-god-atlas-mobile.webp": "6b2877cf4efd",

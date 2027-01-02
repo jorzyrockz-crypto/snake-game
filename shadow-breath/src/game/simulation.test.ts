@@ -178,7 +178,7 @@ describe('verified sprite metadata', () => {
     // 6 story stages + 1 Kurokage finale (Stage 7 / Abyss Mode)
     expect(STAGE_DEFINITIONS).toHaveLength(7);
     expect(STAGE_DEFINITIONS[6].boss).toBe('kurokage');
-    expect(Object.keys(BACKGROUNDS)).toHaveLength(7);
+    expect(Object.keys(BACKGROUNDS)).toHaveLength(8);
     expect(BOSS_ATLASES.samurai).toMatchObject({
       file: 'boss-1-samurai-atlas.webp', width: 2048, height: 2048, cellSize: 512,
     });
@@ -187,6 +187,7 @@ describe('verified sprite metadata', () => {
     });
     expect(backdropForStage(1).file).toBe('boss-1-shrine-backdrop.webp');
     expect(backdropForStage(2).file).toBe('boss-2-inferno-backdrop.webp');
+    expect(backdropForStage(3).file).toBe('boss-3-dragon-peak-backdrop.webp');
     expect(backdropForStage(4).file).toBe('boss-4-blood-citadel-backdrop.webp');
     expect(backdropForStage(5).file).toBe('boss-5-kitsune-shrine-backdrop.webp');
     expect(backdropForStage(6).file).toBe('boss-6-webbed-cavern-backdrop.webp');

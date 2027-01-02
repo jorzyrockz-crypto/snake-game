@@ -41,10 +41,11 @@ describe('boss rush entry theme', () => {
     expect(entries[6].fightsLeft).toBe(1);
   });
 
-  it('admits the two bosses that share one arena file', () => {
-    // Stage 3 still uses the shrine art as a fallback, so I and III differ by
-    // accent only. Pinned so nobody "fixes" a backdrop that is not wrong.
-    expect(entries[0].backdropFile).toBe(entries[2].backdropFile);
+  it('gives all seven fighters distinct arena art, so no two cards share a place', () => {
+    // Stage 3 used to fall back to the Stage 1 shrine, which left I and III
+    // differing by accent only. It has its own backdrop now, so every entry on
+    // the rail is a different place — pinned so the fallback cannot creep back.
+    expect(new Set(entries.map((entry) => entry.backdropFile)).size).toBe(7);
     expect(entries[0].accent).not.toBe(entries[2].accent);
   });
 

@@ -529,6 +529,11 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   // Keep the original key for the forest so existing asset diagnostics remain useful.
   forest: { asset: 'background', file: 'forest-stage.webp', width: 2688, height: 1512 },
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
+  // Stage 3 used to fall back to the Stage 1 shrine art, so the Dragon-Oni's
+  // arena looked like the Samurai's. His own backdrop now: a storm-lit peak
+  // temple coiled by a stone dragon, crescent moon and violet lightning —
+  // the palette of his accent (#a78bfa) and of his rain/mist backdrop particles.
+  dragonPeak: { asset: 'dragonPeakBackground', file: 'boss-3-dragon-peak-backdrop.webp', width: 1920, height: 1080 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
   bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
   // NOTE: the supplied backdrop jpeg failed to load into the workspace (attachment
@@ -3390,7 +3395,7 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'shrine', boss: 'dragononi', artFallback: true,
+    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'dragonPeak', boss: 'dragononi',
     subtitle: 'Beneath a crescent moon, the storm wakes.',
     bossTitle: 'Dragon-Oni, Warlord of the Cursed Storm',
     bossThreat: 'Jump the maw surge. Dodge the dive.',

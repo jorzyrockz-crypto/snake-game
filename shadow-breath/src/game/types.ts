@@ -77,7 +77,7 @@ export interface IgnitePopBurst {
   /** Drawn body size of the demon that detonated, so the rows scale with it. */
   size: number;
 }
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
+export type BackdropId = 'forest' | 'shrine' | 'dragonPeak' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
