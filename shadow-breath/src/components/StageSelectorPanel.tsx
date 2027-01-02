@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { assetUrl, type AssetLibrary } from '../game/assets';
+import {
+  assetUrl,
+  isDecodedLoadedImage,
+  loadedImageHeight,
+  loadedImageWidth,
+  type AssetLibrary,
+  type LoadedImage,
+} from '../game/assets';
 import { ABYSS_WAVE_COUNT, BACKGROUNDS, BOSS_ATLASES, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
 import {
   DIFFICULTY_CONFIG,
@@ -85,17 +92,17 @@ export function BossPortrait({ bossId, assets }: { bossId: BossId; assets: Asset
     const atlas = BOSS_ATLASES[bossId];
     let disposed = false;
 
-    const drawFrom = (img: HTMLImageElement) => {
-      if (disposed || !img.complete || img.naturalWidth === 0) return;
+    const drawFrom = (img: LoadedImage) => {
+      if (disposed || !isDecodedLoadedImage(img)) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const cellW = img.naturalWidth / atlas.columns;
-      const cellH = img.naturalHeight / atlas.rows;
+      const cellW = loadedImageWidth(img) / atlas.columns;
+      const cellH = loadedImageHeight(img) / atlas.rows;
       const row = atlas.rowMap.idle ?? 0;
       ctx.drawImage(img, 0, row * cellH, cellW, cellH, -18, -8, canvas.width + 36, canvas.height + 36);
     };
 
     const cached = assets.get(atlas.asset);
-    if (cached && cached.complete && cached.naturalWidth > 0) {
+    if (isDecodedLoadedImage(cached)) {
       drawFrom(cached);
       return;
     }

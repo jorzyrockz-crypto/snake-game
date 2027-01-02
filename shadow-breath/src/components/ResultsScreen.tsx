@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AudioManager } from '../audio';
-import { assetUrl, type AssetLibrary } from '../game/assets';
+import { assetUrl, loadedImageHeight, loadedImageWidth, type AssetLibrary } from '../game/assets';
 import { CurrencyIcon } from './CurrencyIcon';
 import { computeRunCoinsEarned } from '../game/shop';
 import { CHARACTERS, STATE_ATLASES, backdropForStage, stageContentFor } from '../game/config';
@@ -220,8 +220,8 @@ function MvpPortrait({
         drawCharacterPreview(context, char, assets, 0);
         return false;
       }
-      const imgW = 'naturalWidth' in img && img.naturalWidth > 0 ? img.naturalWidth : img.width;
-      const imgH = 'naturalHeight' in img && img.naturalHeight > 0 ? img.naturalHeight : img.height;
+      const imgW = loadedImageWidth(img);
+      const imgH = loadedImageHeight(img);
       const cellW = imgW / meta.columns;
       const cellH = imgH / meta.rows;
       const row = meta.rowMap.death;
