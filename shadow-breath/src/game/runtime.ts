@@ -432,12 +432,11 @@ export class GameRuntime {
           glowEnabled: false,
           ambientParticles: 'off',
           combatVfx: 'low',
-          // Bounded-crisp floor (was DPR 1.0 / renderScale <= 0.8): fixed
-          // at the Mobile preset's backing combo regardless of the picked
-          // preset, so a saved Low (0.75x) no longer renders blurry here.
-          // Degrade levels can still scale this down under sustained load.
-          dprCap: 1.5,
-          renderScale: 1.0,
+          // Stable flicker-free floor for weak GPUs: avoid 1.5× DPR fill-rate spikes
+          // that trigger adaptive-governor canvas resizes (visible flicker).
+          dprCap: Math.min(this.graphics.dprCap, 1.0),
+          renderScale: Math.min(this.graphics.renderScale, 0.75),
+          heroSpriteQuality: this.graphics.heroSpriteQuality === 'performance' ? 'performance' : 'balanced',
           frameCap: 30,
         }
       : lowTierCap

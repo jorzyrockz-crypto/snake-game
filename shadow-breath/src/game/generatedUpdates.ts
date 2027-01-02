@@ -4,12 +4,17 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#fa0b8e0",
+    "version": "#f626536",
     "date": "Jan 2, 2027",
-    "tag": "AUDIO",
-    "title": "Put PR #104's ult-band values back; stop…",
+    "tag": "COMBAT",
+    "title": "Balance: slow-grind monster HP…",
     "highlights": [
+      "Balance: slow-grind monster HP (+50/+200/+500), Stage 1 pacing, XP curve & passive dampeners",
+      "Battle benchmark Pixi view: fight parity draws (HP bars, projectiles, bursts, hazards)",
       "Put PR #104's ult-band values back; stop reverting other people's work",
+      "Battle benchmark: Ultra/High backing presets for flicker tests",
+      "Battle benchmark: log true backing pixels + backend name",
+      "Battle benchmark: device line in copied results",
       "Turn the whole suite green: 1011 passed, 0 failed",
       "Perf panel: Copy/Download log buttons with rolling sample log",
       "Battle benchmark: busy-fight option (16 concurrent foes)",
@@ -33,12 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Stop Kurokage's projectile sheets doubling with their procedural cores",
       "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
       "Make Kitsune's wind-up cue legible against the painted backdrop",
-      "Mobile-only HD sprite + memory optimizations for Shadow Breath",
-      "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
-      "Give all six ranged minions a projectile sheet",
-      "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
-      "Polish batch: menu ambience split, reveal timing, loading fallback, Ren flash fix, card hover SFX, Yuki poses, Lumi scale, Low-tier flicker fix",
-      "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)"
+      "Mobile-only HD sprite + memory optimizations for Shadow Breath"
     ]
   },
   {

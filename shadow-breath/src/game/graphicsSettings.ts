@@ -58,27 +58,17 @@ export interface GraphicsSettings {
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSettings, 'preset'>>> = {
-  // Low is the weak-device tier — but crisp-first: the old 0.75x / DPR-1.0
-  // backing store was upscaled ~2.5x by the browser to a phone's physical
-  // screen, which read as permanently blurry no matter how good the art was
-  // (the exact low-end device report this answers). The floor is now the
-  // bounded-crisp combo (renderScale 1.0, DPR cap 1.5 — the same backing
-  // the Mobile preset targets); the per-frame savings come from everything
-  // else staying at the floor: glow off, no ambient particles, low combat
-  // VFX, 30fps cap, cinematic grade off. At 30fps with effects off that
-  // backing costs far less fill than Mobile at 60fps, and the adaptive
-  // governor still scales resolution down under real load. Hero quality
-  // seeds 'crisp' like every other preset; on low-tier devices the runtime
-  // bounds the Crisp lift to this same 1.5-DPR floor instead of native
-  // DPR (see withCrispHeroResolution 'bounded').
+  // Low is the weak-device tier: truly low backing store (0.75x, DPR cap 1.0,
+  // balanced hero sprites) so weak phones stop hitting fill-rate cliffs and
+  // triggering adaptive-governor canvas-resize flicker.
   low: {
-    renderScale: 1.0,
-    dprCap: 1.5,
+    renderScale: 0.75,
+    dprCap: 1.0,
     ambientParticles: 'off',
     glowEnabled: false,
     shakeIntensity: 0.5,
     combatVfx: 'low',
-    heroSpriteQuality: 'crisp',
+    heroSpriteQuality: 'balanced',
     damageNumbers: true,
     showFps: false,
     cinematicGrade: false,
