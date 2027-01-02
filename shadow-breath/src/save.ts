@@ -360,6 +360,8 @@ export function loadSave(): SaveData {
         raw.storySupportChar && HERO_IDS.includes(raw.storySupportChar) && raw.storySupportChar !== char
           ? raw.storySupportChar
           : null,
+      storySupportAutoAssist: typeof raw.storySupportAutoAssist === 'boolean' ? raw.storySupportAutoAssist : true,
+      storySupportStance: raw.storySupportStance === 'protect' ? 'protect' : 'balanced',
       char,
       mode,
       muted: audio.muted,

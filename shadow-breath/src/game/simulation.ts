@@ -1,7 +1,7 @@
 import { statBonusPct, type HeroStatAllocation } from './statUpgrades';
 import { flushAllCoins, spawnEnemyCoins, updateCoinDrops } from './coinDrops';
 import { HERO_LEVEL_CAP, applyAltCatchUpXp, heroLevelBonuses, heroXpForNextLevel } from './heroLevel';
-import { createAllyState, resetAllyForStage, triggerAllyAssist, updateAlly } from './allyAi';
+import { createAllyState, damageAlly, resetAllyForStage, triggerAllyAssist, updateAlly } from './allyAi';
 import { PASSIVE_CONFIG } from './gwynPassive';
 import { spawnCloverMote, updateCloverMotes } from './astaPassive';
 import { spawnSpiritFlowerBurst, updateSpiritFlowerBursts } from './lumiPassive';
@@ -220,7 +220,7 @@ export function createGameState(
   equipSpecials?: string[],
   skillTreeBonuses?: SkillTreeBonuses,
   heroProgress?: { level?: number; xp?: number; maxRosterLevel?: number },
-  storySupport?: { char: CharacterId; rosterLevel?: number } | null,
+  storySupport?: { char: CharacterId; rosterLevel?: number; stance?: 'balanced' | 'protect'; autoAssist?: boolean } | null,
 ): GameState {
   const character = CHARACTERS[char];
   // `initialChapter` is the run's entry point, and each mode reads it as its own
@@ -451,6 +451,7 @@ export function createGameState(
           1,
           startHeroLevel,
           storySupport.rosterLevel ?? 1,
+          { stance: storySupport.stance, autoAssist: storySupport.autoAssist },
         )
         : null,
   };
@@ -566,6 +567,8 @@ export function hudForState(state: GameState): HudSnapshot {
         assistMaxCd: state.ally.assistMaxCd,
         reviveTimer: state.ally.reviveTimer,
         downed: state.ally.aiState === 'downed',
+        stance: state.ally.stance,
+        autoAssist: state.ally.autoAssist,
       }
       : null,
   };
@@ -2509,8 +2512,8 @@ export function basicHit(state: GameState, combo: number, kind: 'light' | 'heavy
     return;
   }
   if (state.char === 'hana') {
-    const nextCount = (state.player.astaCastCount ?? 0) + 1;
-    state.player.astaCastCount = nextCount;
+    const nextCount = (state.player.hanaCastCount ?? 0) + 1;
+    state.player.hanaCastCount = nextCount;
     if (nextCount % 4 === 0) spawnHanaPetal(state);
     hanaBasicHit(state, combo, kind);
     return;
@@ -3130,8 +3133,9 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     return;
   }
   if (skill === 'shadowExchange') {
+    const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
     const bounds = worldBoundsX(state);
-    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1.35 : 1;
+    const domainMult = (player.gwynDomainTimer ?? 0) > 0 ? 1 + gcfg.s3DomainSoldierAtkBonus : 1;
     const target = state.enemies
       .filter((e) => !e.dead && Math.abs(e.x - player.x) <= 460)
       .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0];
@@ -7926,6 +7930,14 @@ function updateEnemyProjectiles(state: GameState, dt: number): void {
     // Player collision: cleanly dodgeable by Jumping (>45px) or Dash i-frames (player.inv > 0)
     const sameLane = Math.abs(player.lane - p.lane) < 0.45;
     const hitX = Math.abs(player.x - p.x) < p.radius + 18;
+    // Check companion hero hit (real damage with 45% AI DR; stays fallen until next stage).
+    const ally = state.ally;
+    if (ally && ally.aiState !== 'downed' && Math.abs(p.lane - ally.lane) < 0.62 && Math.abs(p.x - ally.x) <= p.radius + 26) {
+      damageAlly(state, p.damage, { burst, floatText });
+      burst(state, p.x, groundY(p.lane) - 46, p.color, 8, 110);
+      continue;
+    }
+
     if (sameLane && hitX && player.jump <= 45) {
       if (player.inv <= 0) {
         // Zeko's orbiting sparks swat ranged shots out of the air. It is paid
@@ -8037,6 +8049,11 @@ function updateBossHazards(state: GameState, dt: number): void {
         if (!trySparkGuardHazard(state, hazard)) {
           damagePlayerFromBoss(state, hazard.damage, false, hazard.kind === 'cursedShockwave');
         }
+      }
+      // Companion hero also takes boss hazard damage when inside the blast radius!
+      const ally = state.ally;
+      if (ally && ally.aiState !== 'downed' && Math.abs(ally.x - hazard.x) <= (hazard.radius ?? 90) + 18 && Math.abs(ally.lane - hazard.lane) <= 0.85) {
+        damageAlly(state, hazard.damage, { burst, floatText });
       }
       const color = hazard.kind === 'firePillar' || hazard.kind === 'roofDebris' || hazard.kind === 'cursedShockwave'
         || hazard.kind === 'dragonMaw' || hazard.kind === 'stormOrb' || hazard.kind === 'eclipseBolt' || hazard.kind === 'obsidianSpike'
@@ -8174,7 +8191,7 @@ function dojoHeroDifficultyOf(state: GameState) {
 }
 
 function dojoCloneSpeed(heroId: CharacterId, level: DojoHeroDifficulty): number {
-  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana' || heroId === 'asta';
   return Math.round(CHARACTERS[heroId].speed * DOJO_HERO_DIFFICULTY[level].speedMult * (isRanged ? 0.92 : 1));
 }
 
@@ -8281,7 +8298,7 @@ export function dojoSummonHero(state: GameState, heroId: CharacterId): void {
   const hero = CHARACTERS[heroId];
   if (!hero) return;
   const diff = dojoHeroDifficultyOf(state);
-  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana';
+  const isRanged = heroId === 'lumi' || heroId === 'vexa' || heroId === 'hana' || heroId === 'asta';
   // Clean stage for the one-on-one: every other character (dummies,
   // casters, bosses, stray minions, a previous clone) leaves the arena
   // before the intro pan starts, along with any leftover hazards.
@@ -9742,6 +9759,11 @@ function updateEnemies(state: GameState, dt: number): void {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
           } else hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
         }
+        // Enemies can also cleave the Story companion when standing nearby!
+        const ally = state.ally;
+        if (ally && ally.aiState !== 'downed' && Math.abs(ally.x - enemy.x) < reach + 18 && Math.abs(ally.lane - enemy.lane) < 0.72) {
+          damageAlly(state, enemy.damage, { burst, floatText });
+        }
         enemy.state = 'recover';
         enemy.timer = 0.42;
       }
@@ -10472,9 +10494,14 @@ function updateHanaPetals(state: GameState, dt: number): void {
       p.aegisShield = Math.max(p.aegisShield ?? 0, shield);
       p.aegisTimer = Math.max(p.aegisTimer ?? 0, 3.0);
       const refund = isPvp ? 0.95 : 0.9;
-      p.blossomSnareCd *= refund;
-      p.starfallRibbonCd *= refund;
-      p.dreamstepBloomCd *= refund;
+      if (state.char === 'hana') {
+        p.blossomSnareCd *= refund;
+        p.starfallRibbonCd *= refund;
+        p.dreamstepBloomCd *= refund;
+      } else {
+        // Non-Hana players picking up a companion petal receive a small energy pulse.
+        addEnergy(state, isPvp ? 2 : 4);
+      }
       burst(state, pt.x, groundY(pt.lane) - 52, '#f9a8d4', 12, 140);
       floatText(state, pt.x, groundY(pt.lane) - 108, `Petal Ward · +${shield}`, '#fbcfe8');
       continue;

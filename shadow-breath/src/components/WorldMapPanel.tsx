@@ -5,6 +5,7 @@ import type { MapJourneyEvent } from '../game/mapJourney';
 import type { CharacterId } from '../game/types';
 import { WorldMapHeroRunner } from './WorldMapHeroRunner';
 import { CurrencyIcon } from './CurrencyIcon';
+import { drawCharacterPreview } from '../game/renderer';
 import { ABYSS_WAVE_COUNT, BACKGROUNDS, CHARACTERS, STORY_CHAPTERS, backdropForStage, stageContentFor } from '../game/config';
 import { ALLY_ASSIST_DEFS } from '../game/allyAi';
 import {
@@ -63,9 +64,42 @@ export interface WorldMapPanelProps {
   /** Selected offline AI companion hero for Story mode (null = solo). */
   storySupportChar?: CharacterId | null;
   onSelectStorySupport?: (char: CharacterId | null) => void;
+  heroLevels?: Partial<Record<CharacterId, number>>;
   /** One-shot post-dungeon victory journey (hero runs along the path, then drawer opens). */
   journey?: MapJourneyEvent | null;
   onJourneyConsumed?: () => void;
+}
+
+function PickerBust({ char, assets, color }: { char: CharacterId; assets: AssetLibrary; color: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawCharacterPreview(ctx, char, assets, 0, 'bust');
+    const t = window.setTimeout(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawCharacterPreview(ctx, char, assets, 0, 'bust');
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [char, assets]);
+  return (
+    <canvas
+      ref={ref}
+      width={64}
+      height={64}
+      aria-hidden="true"
+      style={{
+        width: '28px',
+        height: '28px',
+        borderRadius: '50%',
+        flex: '0 0 auto',
+        border: `1px solid ${color}`,
+        background: '#0b1424',
+      }}
+    />
+  );
 }
 
 function formatBestTime(seconds: number): string {
@@ -123,6 +157,7 @@ export function WorldMapPanel({
   activeHero = 'yuki',
   storySupportChar = null,
   onSelectStorySupport,
+  heroLevels,
   journey,
   onJourneyConsumed,
 }: WorldMapPanelProps) {
@@ -651,9 +686,9 @@ export function WorldMapPanel({
                           }}
                           style={{
                             display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'flex-start',
-                            padding: '6px 8px',
+                            alignItems: 'center',
+                            gap: '7px',
+                            padding: '5px 7px',
                             borderRadius: '8px',
                             border: `1px solid ${active ? c.color : 'rgba(255,255,255,0.12)'}`,
                             background: active ? `${c.color}22` : 'rgba(8,15,28,0.6)',
@@ -663,8 +698,11 @@ export function WorldMapPanel({
                             textAlign: 'left',
                           }}
                         >
-                          <strong style={{ color: c.color }}>{c.name}</strong>
-                          <small style={{ fontSize: '9.5px', color: '#94a3b8' }}>{a.roleLabel} · {a.name}</small>
+                          <PickerBust char={cid} assets={assets} color={c.color} />
+                          <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                            <strong style={{ color: c.color, fontSize: '11px' }}>{c.name} <span style={{ color: '#cbd5e1', fontSize: '9px' }}>Lv.{heroLevels?.[cid] ?? 1}</span></strong>
+                            <small style={{ fontSize: '9px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.roleLabel} · {a.synergy}</small>
+                          </span>
                         </button>
                       );
                     })}

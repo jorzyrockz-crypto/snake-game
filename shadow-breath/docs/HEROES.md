@@ -31,6 +31,8 @@ Base stats from `CHARACTERS` (before allocation/pet bonuses):
 | Vexa | Mirage Trickster | 98 | 252 | 21 | 205 | Shadow — ranged crit/hex |
 | Hana | Sakura Arcanist | 102 | 236 | 16 | 200 | Sakura — ranged control/heal |
 | Jorux | The Azure Dragon Fist | 96 | 228 | 18 | 240 | Azure dragon — ranged rush |
+| Asta | The Verdant Mender | 94 | 224 | 14 | 340 | Nature — ranged healer / support |
+| Gwyn | The Pale Monarch | 94 | 238 | 16 | 195 | Shadow — summoner / executioner |
 
 ## Kits
 
@@ -47,7 +49,9 @@ add a small per-level term in `skillHit`). Ultimates are energy-gated
 | Theo | Spirit Fist Barrage — 6/hit, 5s | Seismic Counter — 30 dmg, 7s | Earth-Spirit Aegis — shield, 10s | Colossal Golem Awakening — 48 + quakes, radius 430 |
 | Vexa | Shadow Blink — 8 dmg, 6s | Crescent Sweep — 16 dmg, 4.5s | Hall of Mirrors — decoys, 11s | Phantom Eclipse — 26, radius 1600, hex detonation |
 | Hana | Blossom Snare — 24 dmg, 5.5s | Starfall Ribbon — 28 dmg, 6s | Dreamstep Bloom — 20 dmg, 7.5s | Thousand-Petal Eclipse — 94, radius 1600, heals |
-| Jorux | Azure Dragon Sphere — 22 dmg, 6.5s | Coiling Dragon Rush — 26 dmg, 7s | Tri-Dragon Barrage — 20/hit, 8.5s | Sky Dragon Descent — 88 total, 1.85s sequence |
+| Jorux | Azure Dragon Sphere — 38 total (14+24), 6.5s | Coiling Dragon Rush — 26 dmg, 7s | Tri-Dragon Barrage — 63 total (21×3), 8.5s | Sky Dragon Descent — 88 total, 1.85s sequence |
+| Asta | Herb Tonic Toss — 16 dmg, 6s | Vine Ward — 14 dmg, 10s | Clover Breeze — 18 dmg, 12s | Sanctuary of the First Bloom — 54, radius 340, heals 25% HP |
+| Gwyn | Sovereign's Authority — 18/13 dmg, 6s | Shadow Exchange — 22/16 dmg, 8s | Pale Domain — 12/0 dmg, 13s | Command: Arise — Legion of Ash — 76/52 total, radius 360 |
 
 ## Signature resources & passives
 
@@ -89,6 +93,14 @@ skills spend or detonate. Constants live beside the kit in `config.ts` /
 - **Jorux — Dragon Ki.** Ki stacks to 5; at full stacks Azure Overdrive
   grants a barrier and empowers the next skill. Sky Dragon Descent is a
   4-phase summon/dive/slam sequence (see `joruxUltPose` in renderer.ts).
+- **Asta — Four-Leaf Grace.** Every 4th cast spawns a magnetizing Clover Mote
+  (`asta-passive-atlas.webp`) that heals the lowest-HP ally/player (+8% max HP)
+  and grants a haste ward (`astaWardTimer`). Her kit blends healing, knockback,
+  web-snare cleanse, and a 4s Sanctuary Ult field.
+- **Gwyn — Soul Extraction ("Awaken").** Defeated enemies awaken into loyal
+  Shadow Soldiers (cap 3 PvE / 4 in Domain; 2 / 3 PvP) via `gwyn-passive-atlas.webp`.
+  Gwyn uses an explicit PvE/PvP damage split (`GWYN_DAMAGE` and `PASSIVE_CONFIG`
+  in `gwynPassive.ts`), with a 4-hit Ult sequence (`Command: Arise — Legion of Ash`).
 
 ## Bonded pets
 

@@ -159,6 +159,9 @@ export class GameRuntime {
   private lastCoinPickupSeq = 0;
   private lastFrostFreezeSeq = 0;
   private lastFrostShatterSeq = 0;
+  private previousAllyAssists = 0;
+  private previousAllyCombo = 0;
+  private previousAllyDowned = false;
   private currentBackdropBoss: BossId;
   private resultSent = false;
   private stageClearedHudSent = false;
@@ -256,6 +259,18 @@ export class GameRuntime {
     if (castAllyAssist(this.state)) {
       this.callbacks.onHud(hudForState(this.state));
     }
+  }
+
+  setAllyAutoAssist(enabled: boolean): void {
+    if (!this.state.ally) return;
+    this.state.ally.autoAssist = enabled;
+    this.callbacks.onHud(hudForState(this.state));
+  }
+
+  setAllyStance(stance: 'balanced' | 'protect'): void {
+    if (!this.state.ally) return;
+    this.state.ally.stance = stance;
+    this.callbacks.onHud(hudForState(this.state));
   }
 
   destroy(): void {
@@ -737,6 +752,24 @@ export class GameRuntime {
     if (seq !== this.lastWaveBannerSeq) {
       this.lastWaveBannerSeq = seq;
       this.audio.playWaveAdvance();
+    }
+    // Companion AI voice & combat SFX (Assist callout, swing chime, fallen line).
+    const ally = this.state.ally;
+    if (ally) {
+      if (ally.assistsCast > this.previousAllyAssists) {
+        this.previousAllyAssists = ally.assistsCast;
+        this.audio.playBasic(ally.char, 3, true);
+        this.audio.playVoice('battleStart', 0, ally.char);
+      }
+      const isDowned = ally.aiState === 'downed';
+      if (isDowned && !this.previousAllyDowned) {
+        this.audio.playVoice('death', 0, ally.char);
+      }
+      this.previousAllyDowned = isDowned;
+      if (ally.attack && ally.combo !== this.previousAllyCombo && ally.attack.time < 0.08) {
+        this.previousAllyCombo = ally.combo;
+        this.audio.playBasic(ally.char, ally.combo, false);
+      }
     }
     // Pentatonic Sakura Mon coin pickup chime (rate-limited inside AudioManager)
     const coinSeq = this.state.coinPickupSeq ?? 0;
