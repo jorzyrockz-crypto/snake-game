@@ -1,16 +1,22 @@
+import { useState } from 'react';
 import {
   defaultTouchLayoutForDevice,
   TOUCH_BUTTON_SLOT_LABELS,
+  TOUCH_DEADZONE_DEFAULT,
+  TOUCH_DEADZONE_MAX,
+  TOUCH_DEADZONE_MIN,
   TOUCH_LAYOUT_PRESETS,
   TOUCH_MAX_OPACITY,
   TOUCH_MAX_SCALE,
   TOUCH_MIN_OPACITY,
   TOUCH_MIN_SCALE,
+  TOUCH_PROFILE_MAX,
   cloneTouchLayout,
   flipTouchLayoutHorizontal,
   type TouchButtonSlotId,
   type TouchClusterId,
   type TouchLayoutConfig,
+  type TouchLayoutProfile,
 } from '../game/controls';
 
 interface TouchLayoutEditorBarProps {
@@ -21,6 +27,18 @@ interface TouchLayoutEditorBarProps {
   onSelectButton: (slot: TouchButtonSlotId | null) => void;
   onChangeLayout: (next: TouchLayoutConfig) => void;
   onDone: () => void;
+  /** Named layout profiles (optional; hidden when not provided). */
+  profiles?: TouchLayoutProfile[];
+  /** The profile currently being edited (hero-resolved in the app shell). */
+  activeProfileId?: string;
+  onSwitchProfile?: (id: string) => void;
+  onCreateProfile?: () => void;
+  onDeleteProfile?: (id: string) => void;
+  onRenameProfile?: (name: string) => void;
+  /** Current hero name for the per-hero assignment toggle. */
+  heroLabel?: string | null;
+  heroAssigned?: boolean;
+  onToggleHeroAssign?: () => void;
   /** Collapsed (slim pill) state — set manually or auto while dragging. */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -42,12 +60,20 @@ export function TouchLayoutEditorBar({
   onDone,
   collapsed = false,
   onToggleCollapsed,
+  profiles,
+  activeProfileId,
+  onSwitchProfile,
+  onCreateProfile,
+  onDeleteProfile,
+  onRenameProfile,
+  heroLabel = null,
+  heroAssigned = false,
+  onToggleHeroAssign,
 }: TouchLayoutEditorBarProps) {
   const cluster = layout[selectedCluster];
   const btnOffset = selectedButton ? layout.buttonOffsets?.[selectedButton] : undefined;
   const activeScale = selectedButton ? (btnOffset?.scale ?? 1) : cluster.scale;
   const scalePct = Math.round(activeScale * 100);
-  const opacityPct = Math.round(layout.opacity * 100);
 
   const setScale = (scale: number) => {
     if (selectedButton) {
@@ -75,8 +101,34 @@ export function TouchLayoutEditorBar({
     onChangeLayout({ ...layout, buttonOffsets: nextOffsets });
   };
 
+  const [confirmDeleteProfile, setConfirmDeleteProfile] = useState(false);
+  const activeProfile = profiles?.find((entry) => entry.id === activeProfileId) ?? profiles?.[0];
+  const buttonOpacity = selectedButton ? (btnOffset?.opacity ?? 1) : layout.opacity;
+
   const setOpacity = (opacity: number) => {
+    if (selectedButton) {
+      const prevOffsets = layout.buttonOffsets ?? {};
+      const current = prevOffsets[selectedButton] ?? { x: 0, y: 0, scale: 1 };
+      onChangeLayout({
+        ...layout,
+        buttonOffsets: {
+          ...prevOffsets,
+          [selectedButton]: { ...current, opacity },
+        },
+      });
+      return;
+    }
     onChangeLayout({ ...layout, opacity });
+  };
+
+  const handleDeleteProfile = () => {
+    if (!activeProfile || !onDeleteProfile) return;
+    if (!confirmDeleteProfile) {
+      setConfirmDeleteProfile(true);
+      return;
+    }
+    setConfirmDeleteProfile(false);
+    onDeleteProfile(activeProfile.id);
   };
 
   return (
@@ -145,17 +197,108 @@ export function TouchLayoutEditorBar({
         </label>
 
         <label className="touch-editor-slider">
-          <span>Opacity <b>{opacityPct}%</b></span>
+          <span>
+            {selectedButton ? `${TOUCH_BUTTON_SLOT_LABELS[selectedButton]} Opacity` : 'Opacity'}{' '}
+            <b>{Math.round(buttonOpacity * 100)}%</b>
+          </span>
           <input
             type="range"
             min={TOUCH_MIN_OPACITY}
             max={TOUCH_MAX_OPACITY}
             step={0.02}
-            value={layout.opacity}
+            value={buttonOpacity}
             onChange={(e) => setOpacity(Number(e.target.value))}
           />
         </label>
+
+        {selectedCluster === 'move' && !selectedButton && (
+          <>
+            <label className="touch-editor-slider">
+              <span>
+                Stick Deadzone <b>{Math.round(layout.joystickDeadzone ?? TOUCH_DEADZONE_DEFAULT)}px</b>
+              </span>
+              <input
+                type="range"
+                min={TOUCH_DEADZONE_MIN}
+                max={TOUCH_DEADZONE_MAX}
+                step={2}
+                value={layout.joystickDeadzone ?? TOUCH_DEADZONE_DEFAULT}
+                onChange={(e) => onChangeLayout({ ...layout, joystickDeadzone: Number(e.target.value) })}
+              />
+            </label>
+            <button
+              type="button"
+              className="touch-editor-mini"
+              data-sfx="toggle"
+              aria-pressed={(layout.joystickMode ?? 'fixed') === 'floating'}
+              onClick={() =>
+                onChangeLayout({
+                  ...layout,
+                  joystickMode: (layout.joystickMode ?? 'fixed') === 'floating' ? 'fixed' : 'floating',
+                })
+              }
+            >
+              Stick: {(layout.joystickMode ?? 'fixed') === 'floating' ? 'Floating' : 'Fixed'}
+            </button>
+          </>
+        )}
       </div>
+
+      {profiles && profiles.length > 0 && (
+        <div className="touch-editor-profiles" role="group" aria-label="Layout profiles">
+          <select
+            className="touch-editor-profile-select"
+            aria-label="Active layout profile"
+            value={activeProfile?.id ?? profiles[0].id}
+            onChange={(e) => {
+              setConfirmDeleteProfile(false);
+              onSwitchProfile?.(e.target.value);
+            }}
+          >
+            {profiles.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.name}
+              </option>
+            ))}
+          </select>
+          <input
+            className="touch-editor-profile-name"
+            aria-label="Profile name"
+            value={activeProfile?.name ?? ''}
+            maxLength={24}
+            onChange={(e) => onRenameProfile?.(e.target.value)}
+          />
+          <button
+            type="button"
+            className="touch-editor-mini"
+            data-sfx="toggle"
+            disabled={profiles.length >= TOUCH_PROFILE_MAX}
+            onClick={() => onCreateProfile?.()}
+          >
+            + New
+          </button>
+          <button
+            type="button"
+            className={`touch-editor-mini${confirmDeleteProfile ? ' is-reset' : ''}`}
+            data-sfx="toggle"
+            disabled={profiles.length <= 1}
+            onClick={handleDeleteProfile}
+          >
+            {confirmDeleteProfile ? 'Delete?' : 'Delete'}
+          </button>
+          {heroLabel && onToggleHeroAssign && (
+            <button
+              type="button"
+              className="touch-editor-mini"
+              data-sfx="toggle"
+              aria-pressed={heroAssigned}
+              onClick={() => onToggleHeroAssign?.()}
+            >
+              Use for {heroLabel}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="touch-editor-actions">
         {selectedButton && (

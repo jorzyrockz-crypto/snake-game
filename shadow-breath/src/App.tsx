@@ -14,6 +14,13 @@ import { AssetLibrary, type DownloadProgress } from './game/assets';
 import { AudioBootChecker, audioBootKey } from './game/audioBootCheck';
 import { bootGateOpen, bootProgressPct } from './game/bootGate';
 import type { TouchButtonSlotId, TouchClusterId, TouchLayoutConfig, TouchOverlayMode } from './game/controls';
+import {
+  TOUCH_PROFILE_MAX,
+  cloneTouchLayout,
+  createTouchLayoutProfileId,
+  nextTouchLayoutProfileName,
+  resolveTouchLayoutProfile,
+} from './game/controls';
 import { chapterClearOpensAbyss, isDifficultyUnlocked, recordChapterStars, type DifficultyId } from './game/difficulty';
 import { earnedStatPointsFor, heroAllocationFor, type HeroStatAllocation } from './game/statUpgrades';
 import {
@@ -194,6 +201,7 @@ export default function App() {
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [selectedEpisodePart, setSelectedEpisodePart] = useState<EpisodePart>(3);
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
+  const [battleEditingTouchLayout, setBattleEditingTouchLayout] = useState(false);
   // One settings dialog for the whole app: every screen opens this same overlay
   // from the shared gear, so options are never buried behind a screen you left.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -729,21 +737,173 @@ export default function App() {
     updateSave({ showTouchKeyHints });
   }, [updateSave]);
 
+  // The layout in effect right now: the current hero's assigned profile when
+  // one is pinned, otherwise the active profile. Edits always land in the
+  // profile being viewed here, so the editor, battle overlay, and preview
+  // modal all modify the same target.
+  const effectiveTouchProfile = resolveTouchLayoutProfile(
+    {
+      profiles: save.touchLayoutProfiles,
+      activeId: save.activeTouchLayoutId,
+      byHero: save.touchLayoutByHero,
+    },
+    save.char,
+  );
+  const effectiveTouchLayout = effectiveTouchProfile.layout;
+
   const updateTouchLayout = useCallback((touchLayout: TouchLayoutConfig) => {
     // Dragging emits pointermove at display rate. Update the live layout, but
     // coalesce storage writes below instead of serializing the whole save on
     // every move (which can starve touch input on a low-end phone).
-    setSave((current) => ({ ...current, touchLayout, version: SAVE_VERSION }));
+    setSave((current) => {
+      const target = resolveTouchLayoutProfile(
+        {
+          profiles: current.touchLayoutProfiles,
+          activeId: current.activeTouchLayoutId,
+          byHero: current.touchLayoutByHero,
+        },
+        current.char,
+      );
+      const profiles = current.touchLayoutProfiles.map((entry) =>
+        entry.id === target.id ? { ...entry, layout: touchLayout } : entry,
+      );
+      const active = profiles.find((entry) => entry.id === current.activeTouchLayoutId) ?? profiles[0];
+      return {
+        ...current,
+        touchLayoutProfiles: profiles,
+        touchLayout: active.layout,
+        version: SAVE_VERSION,
+      };
+    });
+  }, []);
+
+  const switchTouchProfile = useCallback((id: string) => {
+    setSave((current) => {
+      const target = current.touchLayoutProfiles.find((entry) => entry.id === id);
+      if (!target) return current;
+      const byHero = { ...current.touchLayoutByHero };
+      // Switching while a hero is pinned to a profile retargets that hero too:
+      // the editor is editing "for this hero", so the pinned profile follows.
+      if (byHero[current.char]) byHero[current.char] = id;
+      return {
+        ...current,
+        activeTouchLayoutId: id,
+        touchLayoutByHero: byHero,
+        touchLayout: target.layout,
+        version: SAVE_VERSION,
+      };
+    });
+  }, []);
+
+  const createTouchProfile = useCallback(() => {
+    setSave((current) => {
+      if (current.touchLayoutProfiles.length >= TOUCH_PROFILE_MAX) return current;
+      const source = resolveTouchLayoutProfile(
+        {
+          profiles: current.touchLayoutProfiles,
+          activeId: current.activeTouchLayoutId,
+          byHero: current.touchLayoutByHero,
+        },
+        current.char,
+      );
+      const profile = {
+        id: createTouchLayoutProfileId(),
+        name: nextTouchLayoutProfileName(current.touchLayoutProfiles),
+        layout: cloneTouchLayout(source.layout),
+      };
+      const byHero = { ...current.touchLayoutByHero };
+      if (byHero[current.char]) byHero[current.char] = profile.id;
+      return {
+        ...current,
+        touchLayoutProfiles: [...current.touchLayoutProfiles, profile],
+        activeTouchLayoutId: profile.id,
+        touchLayoutByHero: byHero,
+        touchLayout: profile.layout,
+        version: SAVE_VERSION,
+      };
+    });
+  }, []);
+
+  const deleteTouchProfile = useCallback((id: string) => {
+    setSave((current) => {
+      if (current.touchLayoutProfiles.length <= 1) return current;
+      const profiles = current.touchLayoutProfiles.filter((entry) => entry.id !== id);
+      if (profiles.length === current.touchLayoutProfiles.length) return current;
+      const activeId = current.activeTouchLayoutId === id ? profiles[0].id : current.activeTouchLayoutId;
+      const byHero: Record<string, string> = {};
+      for (const [hero, profileId] of Object.entries(current.touchLayoutByHero)) {
+        if (profileId !== id) byHero[hero] = profileId;
+      }
+      const active = profiles.find((entry) => entry.id === activeId) ?? profiles[0];
+      return {
+        ...current,
+        touchLayoutProfiles: profiles,
+        activeTouchLayoutId: activeId,
+        touchLayoutByHero: byHero,
+        touchLayout: active.layout,
+        version: SAVE_VERSION,
+      };
+    });
+  }, []);
+
+  const renameTouchProfile = useCallback((name: string) => {
+    setSave((current) => {
+      const target = resolveTouchLayoutProfile(
+        {
+          profiles: current.touchLayoutProfiles,
+          activeId: current.activeTouchLayoutId,
+          byHero: current.touchLayoutByHero,
+        },
+        current.char,
+      );
+      return {
+        ...current,
+        touchLayoutProfiles: current.touchLayoutProfiles.map((entry) =>
+          entry.id === target.id ? { ...entry, name } : entry,
+        ),
+        version: SAVE_VERSION,
+      };
+    });
+  }, []);
+
+  const toggleHeroTouchProfile = useCallback(() => {
+    setSave((current) => {
+      const target = resolveTouchLayoutProfile(
+        {
+          profiles: current.touchLayoutProfiles,
+          activeId: current.activeTouchLayoutId,
+          byHero: current.touchLayoutByHero,
+        },
+        current.char,
+      );
+      const byHero = { ...current.touchLayoutByHero };
+      if (byHero[current.char] === target.id) delete byHero[current.char];
+      else byHero[current.char] = target.id;
+      return { ...current, touchLayoutByHero: byHero, version: SAVE_VERSION };
+    });
   }, []);
 
   const touchLayoutPersistTimerRef = useRef<number | null>(null);
-  const previousTouchLayoutRef = useRef(save.touchLayout);
+  const previousTouchLayoutRef = useRef({
+    profiles: save.touchLayoutProfiles,
+    activeId: save.activeTouchLayoutId,
+    byHero: save.touchLayoutByHero,
+  });
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
   useEffect(() => {
-    if (previousTouchLayoutRef.current === save.touchLayout) return undefined;
-    previousTouchLayoutRef.current = save.touchLayout;
+    const previous = previousTouchLayoutRef.current;
+    if (
+      previous.profiles === save.touchLayoutProfiles
+      && previous.activeId === save.activeTouchLayoutId
+      && previous.byHero === save.touchLayoutByHero
+    ) return undefined;
+    previousTouchLayoutRef.current = {
+      profiles: save.touchLayoutProfiles,
+      activeId: save.activeTouchLayoutId,
+      byHero: save.touchLayoutByHero,
+    };
     if (touchLayoutPersistTimerRef.current !== null) {
       window.clearTimeout(touchLayoutPersistTimerRef.current);
     }
@@ -757,7 +917,7 @@ export default function App() {
         touchLayoutPersistTimerRef.current = null;
       }
     };
-  }, [save.touchLayout]);
+  }, [save.touchLayoutProfiles, save.activeTouchLayoutId, save.touchLayoutByHero]);
 
   // Flush a pending layout edit if the app is hidden or unmounted before the
   // debounce expires. Other save settings continue to persist immediately.
@@ -801,6 +961,22 @@ export default function App() {
       return next;
     });
     setEditingTouchLayout(true);
+    setTouchEditorCollapsed(false);
+  }, []);
+
+  // Live in-battle editing: the editor bar floats over the frozen battlefield
+  // (the pause menu's Move / Resize already paused the runtime) and the
+  // battle's own TouchControls switch to their editing chrome — no separate
+  // preview stage, so positions are judged against the real frame.
+  const openBattleTouchEditor = useCallback(() => {
+    setSelectedTouchButton(null);
+    setBattleEditingTouchLayout(true);
+    setTouchEditorCollapsed(false);
+  }, []);
+
+  const closeBattleTouchEditor = useCallback(() => {
+    setBattleEditingTouchLayout(false);
+    setSelectedTouchButton(null);
     setTouchEditorCollapsed(false);
   }, []);
 
@@ -1137,6 +1313,17 @@ export default function App() {
     return () => window.removeEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
   }, [editingTouchLayout]);
 
+  useEffect(() => {
+    if (!battleEditingTouchLayout) return;
+    const onBack = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeBattleTouchEditor();
+    };
+    window.addEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+    return () => window.removeEventListener(IN_APP_BACK_EVENT, onBack, { capture: true });
+  }, [battleEditingTouchLayout, closeBattleTouchEditor]);
+
   // Hardware/edge-swipe back closes the settings dialog first (the overlay also
   // listens, but this keeps the fallback path from navigating away underneath).
   useEffect(() => {
@@ -1151,6 +1338,10 @@ export default function App() {
   }, [settingsOpen, closeSettings]);
 
   const handleFallbackInAppBack = useCallback(() => {
+    if (battleEditingTouchLayout) {
+      closeBattleTouchEditor();
+      return;
+    }
     if (editingTouchLayout) {
       setEditingTouchLayout(false);
       return;
@@ -1158,7 +1349,7 @@ export default function App() {
     if (screen === 'credits' || screen === 'menu') {
       goHome();
     }
-  }, [editingTouchLayout, goHome, screen]);
+  }, [battleEditingTouchLayout, closeBattleTouchEditor, editingTouchLayout, goHome, screen]);
 
   return (
     <div id="app" className={appClassName} data-gfx-preset={save.graphics.preset}>
@@ -1300,9 +1491,16 @@ export default function App() {
             keybindings={save.keybindings}
             touchOverlay={save.touchOverlay}
             showTouchKeyHints={save.showTouchKeyHints}
-            touchLayout={save.touchLayout}
+            touchLayout={effectiveTouchLayout}
             onChangeTouchLayout={updateTouchLayout}
-            onEditTouchLayout={openTouchLayoutEditor}
+            onEditTouchLayout={openBattleTouchEditor}
+            touchEditing={battleEditingTouchLayout}
+            selectedTouchCluster={selectedTouchCluster}
+            onSelectTouchCluster={setSelectedTouchCluster}
+            selectedTouchButton={selectedTouchButton}
+            onSelectTouchButton={setSelectedTouchButton}
+            onTouchEditDragStart={handleTouchEditDragStart}
+            onTouchEditDragEnd={handleTouchEditDragEnd}
             survivalBestScore={save.survivalBestScore}
             survivalBestWave={save.survivalBestWave}
             onToggleMute={toggleMute}
@@ -2133,6 +2331,32 @@ export default function App() {
         />
         </Suspense>
       )}
+      {battleEditingTouchLayout && screen === 'battle' && (
+        <div className="touch-editor-live-overlay">
+          <Suspense fallback={null}>
+            <TouchLayoutEditorBar
+              layout={effectiveTouchLayout}
+              selectedCluster={selectedTouchCluster}
+              onSelectCluster={setSelectedTouchCluster}
+              selectedButton={selectedTouchButton}
+              onSelectButton={setSelectedTouchButton}
+              collapsed={touchEditorCollapsed}
+              onToggleCollapsed={() => setTouchEditorCollapsed((prev) => !prev)}
+              onChangeLayout={updateTouchLayout}
+              onDone={closeBattleTouchEditor}
+              profiles={save.touchLayoutProfiles}
+              activeProfileId={effectiveTouchProfile.id}
+              onSwitchProfile={switchTouchProfile}
+              onCreateProfile={createTouchProfile}
+              onDeleteProfile={deleteTouchProfile}
+              onRenameProfile={renameTouchProfile}
+              heroLabel={CHARACTERS[save.char]?.name ?? null}
+              heroAssigned={save.touchLayoutByHero[save.char] === effectiveTouchProfile.id}
+              onToggleHeroAssign={toggleHeroTouchProfile}
+            />
+          </Suspense>
+        </div>
+      )}
       {editingTouchLayout && (
         <div
           className="battle-screen show-touch-overlay touch-layout-preview-modal"
@@ -2144,7 +2368,7 @@ export default function App() {
           <div className="touch-preview-stage">
             <Suspense fallback={null}>
             <TouchLayoutEditorBar
-              layout={save.touchLayout}
+              layout={effectiveTouchLayout}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
@@ -2157,6 +2381,15 @@ export default function App() {
                 setEditingTouchLayout(false);
                 setTouchEditorCollapsed(false);
               }}
+              profiles={save.touchLayoutProfiles}
+              activeProfileId={effectiveTouchProfile.id}
+              onSwitchProfile={switchTouchProfile}
+              onCreateProfile={createTouchProfile}
+              onDeleteProfile={deleteTouchProfile}
+              onRenameProfile={renameTouchProfile}
+              heroLabel={CHARACTERS[save.char]?.name ?? null}
+              heroAssigned={save.touchLayoutByHero[save.char] === effectiveTouchProfile.id}
+              onToggleHeroAssign={toggleHeroTouchProfile}
             />
             <TouchControls
               char={save.char}
@@ -2164,7 +2397,7 @@ export default function App() {
               editing
               keybindings={save.keybindings}
               showKeyHints={save.showTouchKeyHints}
-              layout={save.touchLayout}
+              layout={effectiveTouchLayout}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}

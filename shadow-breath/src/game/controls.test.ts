@@ -12,7 +12,10 @@ import {
   buildHeroControls,
   defaultTouchLayoutForDevice,
   flipTouchLayoutHorizontal,
+  nextTouchLayoutProfileName,
+  resolveTouchLayoutProfile,
   resolveTouchOverlay,
+  sanitizeTouchLayoutProfilesState,
   touchCapableDevice,
   touchFrameScale,
   sanitizeButtonOffsets,
@@ -222,5 +225,92 @@ describe('unified desktop & touch controls', () => {
         .filter(Boolean);
       expect(slots).toEqual(['basic', 'skill1', 'skill2', 'skill3', 'ult']);
     }
+  });
+});
+
+
+describe('touch customization: deadzone, stick mode, per-button opacity, profiles', () => {
+  it('sanitizes deadzone and joystick mode with safe fallbacks', () => {
+    const custom = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, joystickDeadzone: 24, joystickMode: 'floating' });
+    expect(custom.joystickDeadzone).toBe(24);
+    expect(custom.joystickMode).toBe('floating');
+    const clamped = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, joystickDeadzone: 999, joystickMode: 'bogus' });
+    expect(clamped.joystickDeadzone).toBe(36);
+    expect(clamped.joystickMode).toBe('fixed');
+    const missing = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT });
+    expect(missing.joystickDeadzone).toBe(12);
+    expect(missing.joystickMode).toBe('fixed');
+  });
+
+  it('sanitizes per-button opacity and keeps entries that only change opacity', () => {
+    const offsets = sanitizeButtonOffsets({
+      skill1: { x: 0, y: 0, scale: 1, opacity: 0.5 },
+      skill2: { x: 10, y: 0, scale: 1, opacity: 0.1 },
+      skill3: { x: 0, y: 0, scale: 1, opacity: 1 },
+    });
+    expect(offsets.skill1).toEqual({ x: 0, y: 0, scale: 1, opacity: 0.5 });
+    expect(offsets.skill2?.opacity).toBe(TOUCH_MIN_OPACITY);
+    expect(offsets.skill3).toBeUndefined();
+  });
+
+  it('flip preserves per-button opacity and joystick fields', () => {
+    const flipped = flipTouchLayoutHorizontal({
+      ...DEFAULT_TOUCH_LAYOUT,
+      joystickDeadzone: 20,
+      joystickMode: 'floating',
+      buttonOffsets: { ultimate: { x: 12, y: 4, scale: 1.2, opacity: 0.6 } },
+    });
+    expect(flipped.buttonOffsets?.ultimate).toEqual({ x: -12, y: 4, scale: 1.2, opacity: 0.6 });
+    expect(flipped.joystickDeadzone).toBe(20);
+    expect(flipped.joystickMode).toBe('floating');
+  });
+
+  it('migrates a legacy single layout into a Default profile', () => {
+    const legacy = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, opacity: 0.5 });
+    const state = sanitizeTouchLayoutProfilesState(undefined, undefined, undefined, legacy);
+    expect(state.profiles).toHaveLength(1);
+    expect(state.profiles[0].id).toBe('default');
+    expect(state.profiles[0].layout.opacity).toBe(0.5);
+    expect(state.activeId).toBe('default');
+    expect(state.byHero).toEqual({});
+  });
+
+  it('validates profiles: caps at four, dedupes ids, repairs active and byHero', () => {
+    const legacy = sanitizeTouchLayout(DEFAULT_TOUCH_LAYOUT);
+    const mk = (id: string) => ({ id, name: id, layout: { ...DEFAULT_TOUCH_LAYOUT } });
+    const state = sanitizeTouchLayoutProfilesState(
+      [mk('a'), mk('a'), mk('b'), mk('c'), mk('d'), mk('e')],
+      'missing',
+      { yuki: 'b', ren: 'gone', zeko: 42 },
+      legacy,
+    );
+    expect(state.profiles.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(state.activeId).toBe('a');
+    expect(state.byHero).toEqual({ yuki: 'b' });
+  });
+
+  it('resolves the hero-assigned profile over the active one', () => {
+    const legacy = sanitizeTouchLayout(DEFAULT_TOUCH_LAYOUT);
+    const state = sanitizeTouchLayoutProfilesState(
+      [
+        { id: 'a', name: 'A', layout: { ...DEFAULT_TOUCH_LAYOUT, opacity: 0.4 } },
+        { id: 'b', name: 'B', layout: { ...DEFAULT_TOUCH_LAYOUT, opacity: 0.9 } },
+      ],
+      'a',
+      { gwyn: 'b' },
+      legacy,
+    );
+    expect(resolveTouchLayoutProfile(state, 'gwyn').id).toBe('b');
+    expect(resolveTouchLayoutProfile(state, 'yuki').id).toBe('a');
+    expect(resolveTouchLayoutProfile(state, '').id).toBe('a');
+  });
+
+  it('names new profiles without collisions', () => {
+    expect(nextTouchLayoutProfileName([])).toBe('Layout 1');
+    const profiles = [
+      { id: 'a', name: 'Layout 2', layout: DEFAULT_TOUCH_LAYOUT },
+      { id: 'b', name: 'Layout 3', layout: DEFAULT_TOUCH_LAYOUT },
+    ];
+    expect(nextTouchLayoutProfileName(profiles)).toBe('Layout 4');
   });
 });

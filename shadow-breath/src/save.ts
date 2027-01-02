@@ -10,6 +10,7 @@ import {
 import {
   defaultTouchLayoutForDevice,
   sanitizeTouchLayout,
+  sanitizeTouchLayoutProfilesState,
   sanitizeTouchOverlay,
 } from './game/controls';
 import { emptyChapterStars, isDifficultyUnlocked, sanitizeChapterStars, sanitizeDifficulty } from './game/difficulty';
@@ -191,6 +192,9 @@ export const DEFAULT_SAVE: SaveData = {
   touchOverlay: 'auto',
   showTouchKeyHints: defaultShowTouchKeyHints(),
   touchLayout: defaultTouchLayoutForDevice(),
+  touchLayoutProfiles: [{ id: 'default', name: 'Default', layout: defaultTouchLayoutForDevice() }],
+  activeTouchLayoutId: 'default',
+  touchLayoutByHero: {},
   difficulty: 'easy',
   chapterStars: emptyChapterStars(),
   seenHeroUpdates: [],
@@ -327,6 +331,20 @@ export function loadSave(): SaveData {
     if (invalidated) localStorage.setItem(RECORD_RESET_KEY, '1');
     const rushInvalidated = !localStorage.getItem(BOSS_RUSH_RESET_KEY);
     if (rushInvalidated) localStorage.setItem(BOSS_RUSH_RESET_KEY, '1');
+    const legacyTouchLayout = sanitizeTouchLayout(
+      raw.touchLayout ?? defaultTouchLayoutForDevice(),
+      typeof window !== 'undefined' && window.innerWidth > window.innerHeight
+        ? { width: window.innerWidth, height: window.innerHeight }
+        : undefined,
+    );
+    const touchProfiles = sanitizeTouchLayoutProfilesState(
+      raw.touchLayoutProfiles,
+      raw.activeTouchLayoutId,
+      raw.touchLayoutByHero,
+      legacyTouchLayout,
+    );
+    const activeTouchLayout = touchProfiles.profiles.find((entry) => entry.id === touchProfiles.activeId)
+      ?? touchProfiles.profiles[0];
     return {
       version: SAVE_VERSION,
       best: nonNegativeNumber(raw.best),
@@ -350,12 +368,10 @@ export function loadSave(): SaveData {
       keybindings: sanitizeKeybindings(raw.keybindings),
       touchOverlay: sanitizeTouchOverlay(raw.touchOverlay),
       showTouchKeyHints: typeof raw.showTouchKeyHints === 'boolean' ? raw.showTouchKeyHints : defaultShowTouchKeyHints(),
-      touchLayout: sanitizeTouchLayout(
-        raw.touchLayout ?? defaultTouchLayoutForDevice(),
-        typeof window !== 'undefined' && window.innerWidth > window.innerHeight
-          ? { width: window.innerWidth, height: window.innerHeight }
-          : undefined,
-      ),
+      touchLayout: activeTouchLayout.layout,
+      touchLayoutProfiles: touchProfiles.profiles,
+      activeTouchLayoutId: touchProfiles.activeId,
+      touchLayoutByHero: touchProfiles.byHero,
       difficulty,
       chapterStars,
       episodeStars: sanitizeEpisodeStars(raw.episodeStars),

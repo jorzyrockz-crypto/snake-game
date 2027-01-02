@@ -4,6 +4,7 @@ import { assetUrl } from '../game/assets';
 import {
   DEFAULT_TOUCH_LAYOUT,
   TOUCH_BUTTON_MAX_OFFSET,
+  TOUCH_DEADZONE_DEFAULT,
   TOUCH_MAX_SCALE,
   TOUCH_MIN_SCALE,
   buildHeroControls,
@@ -83,17 +84,21 @@ function isDirection(action: ControlAction): action is DirectionAction {
  * axes (sim reads inputDirection as two booleans), so a held diagonal key
  * pair moves AND lane-hops at once — the stick must match that instead of
  * collapsing to a single dominant axis. An axis counts when its component
- * clears the 12px deadzone AND is at least half the dominant component:
+ * clears the deadzone AND is at least half the dominant component:
  * near-axis drags stay purely axial, a true diagonal engages both.
  */
-export function directionsFromDelta(dx: number, dy: number): DirectionAction[] {
-  if (Math.hypot(dx, dy) < 12) return [];
+export function directionsFromDelta(
+  dx: number,
+  dy: number,
+  deadzone: number = TOUCH_DEADZONE_DEFAULT,
+): DirectionAction[] {
+  if (Math.hypot(dx, dy) < deadzone) return [];
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
   const max = Math.max(adx, ady);
   const out: DirectionAction[] = [];
-  if (adx >= 12 && adx >= max * 0.5) out.push(dx < 0 ? 'left' : 'right');
-  if (ady >= 12 && ady >= max * 0.5) out.push(dy < 0 ? 'up' : 'down');
+  if (adx >= deadzone && adx >= max * 0.5) out.push(dx < 0 ? 'left' : 'right');
+  if (ady >= deadzone && ady >= max * 0.5) out.push(dy < 0 ? 'up' : 'down');
   return out;
 }
 
@@ -152,6 +157,8 @@ export function TouchControls({
   const rootRef = useRef<HTMLDivElement>(null);
   const movePadRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLSpanElement>(null);
+  const joystickCoreRef = useRef<HTMLSpanElement>(null);
+  const joystickOriginRef = useRef<{ x: number; y: number } | null>(null);
   const directionPointers = useRef(new Map<number, DirectionAction[]>());
   const actionRefs = useRef(new Map<GameAction, HTMLButtonElement>());
   const cooldownTextRefs = useRef(new Map<GameAction, HTMLSpanElement>());
@@ -238,7 +245,13 @@ export function TouchControls({
     if (knobRef.current) knobRef.current.style.transform = `translate(${x}px, ${y}px)`;
   };
 
+  const resetJoystickCore = () => {
+    if (joystickCoreRef.current) joystickCoreRef.current.style.transform = '';
+    joystickOriginRef.current = null;
+  };
+
   const releaseAllDirections = () => {
+    resetJoystickCore();
     if (directionPointers.current.size === 0) return;
     for (const [pointerId, current] of directionPointers.current.entries()) {
       for (const dir of current) onTouchRef.current?.(dir, pointerId, false);
@@ -254,7 +267,10 @@ export function TouchControls({
     for (const dir of current) onTouch?.(dir, pointerId, false);
     directionPointers.current.delete(pointerId);
     onRelease?.(pointerId);
-    if (directionPointers.current.size === 0) setKnob();
+    if (directionPointers.current.size === 0) {
+      setKnob();
+      resetJoystickCore();
+    }
   };
 
   // Release any held touch/joystick inputs when disabled or entering layout edit mode
@@ -270,10 +286,12 @@ export function TouchControls({
     const pad = movePadRef.current;
     if (!pad) return;
     const rect = pad.getBoundingClientRect();
-    const dx = event.clientX - (rect.left + rect.width / 2);
-    const dy = event.clientY - (rect.top + rect.height / 2);
+    const origin = joystickOriginRef.current;
+    const dx = event.clientX - (origin ? origin.x : rect.left + rect.width / 2);
+    const dy = event.clientY - (origin ? origin.y : rect.top + rect.height / 2);
     const distance = Math.hypot(dx, dy);
-    const next = directionsFromDelta(dx, dy);
+    const deadzone = layoutRef.current.joystickDeadzone ?? TOUCH_DEADZONE_DEFAULT;
+    const next = directionsFromDelta(dx, dy, deadzone);
     const previous = directionPointers.current.get(pointerId) ?? [];
     // Diff the axis sets so a diagonal roll adds/drops one axis at a time
     // without re-firing (or double-tap-dash registering) the held axis.
@@ -287,7 +305,7 @@ export function TouchControls({
     const maxOffset = Math.max(24, rect.width * 0.28);
     const clamped = Math.min(distance, maxOffset);
     const angle = Math.atan2(dy, dx);
-    if (distance < 12) setKnob();
+    if (distance < deadzone) setKnob();
     else setKnob(Math.cos(angle) * clamped, Math.sin(angle) * clamped);
   };
 
@@ -298,9 +316,30 @@ export function TouchControls({
     const pad = movePadRef.current;
     if (!pad) return;
     const rect = pad.getBoundingClientRect();
-    const dx = event.clientX - (rect.left + rect.width / 2);
-    const dy = event.clientY - (rect.top + rect.height / 2);
-    const next = directionsFromDelta(dx, dy);
+    // Floating stick: the pad core jumps so its centre sits under the thumb
+    // (clamped inside the frame), and deltas are relative to that origin.
+    // The core translate is in local (pre-cluster-scale) px, so the
+    // client-px offset is divided by the cluster's effective scale.
+    if ((layoutRef.current.joystickMode ?? 'fixed') === 'floating' && !joystickOriginRef.current) {
+      const root = rootRef.current?.getBoundingClientRect();
+      let ox = event.clientX;
+      let oy = event.clientY;
+      if (root && root.width > 0 && root.height > 0) {
+        ox = Math.max(root.left + rect.width / 2, Math.min(root.right - rect.width / 2, ox));
+        oy = Math.max(root.top + rect.height / 2, Math.min(root.bottom - rect.height / 2, oy));
+      }
+      joystickOriginRef.current = { x: ox, y: oy };
+      const effectiveScale = Math.max(0.1, layoutRef.current.move.scale * frameScaleRef.current);
+      const coreDx = (ox - (rect.left + rect.width / 2)) / effectiveScale;
+      const coreDy = (oy - (rect.top + rect.height / 2)) / effectiveScale;
+      if (joystickCoreRef.current) {
+        joystickCoreRef.current.style.transform = `translate(${coreDx}px, ${coreDy}px)`;
+      }
+    }
+    const origin = joystickOriginRef.current;
+    const dx = event.clientX - (origin ? origin.x : rect.left + rect.width / 2);
+    const dy = event.clientY - (origin ? origin.y : rect.top + rect.height / 2);
+    const next = directionsFromDelta(dx, dy, layoutRef.current.joystickDeadzone ?? TOUCH_DEADZONE_DEFAULT);
     directionPointers.current.set(event.pointerId, next);
     for (const dir of next) onTouch?.(dir, event.pointerId, true);
     updateJoystick(event);
@@ -550,6 +589,7 @@ export function TouchControls({
       '--bx': `${offset?.x ?? 0}px`,
       '--by': `${offset?.y ?? 0}px`,
       '--bs': String(offset?.scale ?? 1),
+      ...(offset?.opacity !== undefined ? { opacity: offset.opacity } : {}),
     } as CSSProperties;
   };
 
@@ -670,6 +710,7 @@ export function TouchControls({
           onLostPointerCapture={finishJoystick}
           onContextMenu={(event) => event.preventDefault()}
         >
+          <span className="joystick-core" ref={joystickCoreRef}>
           <span className="joystick-ring" aria-hidden="true" />
           {directions.map(({ action, label, arrow, keyLabel }) => (
             <button
@@ -687,6 +728,7 @@ export function TouchControls({
             </button>
           ))}
           <span className="joystick-knob" ref={knobRef} aria-hidden="true" />
+          </span>
         </div>
         {renderEditorChrome('move')}
       </div>

@@ -22,6 +22,18 @@ describe('directionsFromDelta', () => {
     expect(directionsFromDelta(20, -50)).toEqual(['up']);
   });
 
+  it('honours a custom deadzone', () => {
+    // Larger deadzone: small drags that engage at the default 12px stay silent.
+    expect(directionsFromDelta(20, 0, 30)).toEqual([]);
+    expect(directionsFromDelta(31, 0, 30)).toEqual(['right']);
+    // Both components must clear it for a diagonal.
+    expect(directionsFromDelta(31, 29, 30)).toEqual(['right']);
+    expect(directionsFromDelta(31, 31, 30)).toEqual(['right', 'down']);
+    // Smaller deadzone: tiny drags engage sooner.
+    expect(directionsFromDelta(5, 0, 4)).toEqual(['right']);
+    expect(directionsFromDelta(3, 0, 4)).toEqual([]);
+  });
+
   it('engages both axes on a true diagonal', () => {
     expect(directionsFromDelta(50, 50)).toEqual(['right', 'down']);
     expect(directionsFromDelta(-40, -40)).toEqual(['left', 'up']);
