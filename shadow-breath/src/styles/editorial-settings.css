@@ -1594,8 +1594,15 @@
   }
   .title-modal.title-modal-editorial {
     max-height: calc(100dvh - 16px);
-    gap: 10px;
-    padding: 12px 18px;
+    overflow: hidden;
+    gap: 8px;
+    padding: 10px 16px;
+  }
+  .settings-header,
+  .settings-tabs,
+  .settings-util-bar,
+  .settings-foot-note {
+    flex: 0 0 auto;
   }
   .title-modal.title-modal-editorial .settings-header h2,
   .stats-alloc-modal .settings-header h2 {
@@ -1603,7 +1610,12 @@
     line-height: 1.1;
   }
   .settings-body {
+    flex: 1 1 auto;
     min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 4px;
   }
   .stats-alloc-row {
     gap: 8px;
@@ -1754,6 +1766,23 @@
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
+  .title-modal.title-modal-editorial {
+    overflow: hidden;
+  }
+  .settings-header,
+  .settings-tabs,
+  .settings-util-bar,
+  .settings-foot-note {
+    flex: 0 0 auto;
+  }
+  .settings-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 4px;
+  }
   /* Use wide horizontal canvas on landscape phones so Audio & Graphics fit with minimal scroll */
   .audio-panel {
     display: grid;

@@ -11,10 +11,15 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "highlights": [
       "Mobile Settings redesign: 2-col landscape grids, clean footer & no kicker",
       "Stage pets: repaint Mochi/Kurobo/Silkie/Chibi-Kage atlases painterly",
+      "Pixi swoosh fix: moveTo arc start so Pixi doesn't lineTo-connect from stale path point",
       "Wisteria Frontier: renumber Ch. VIII-X, sync canon & wire zero-bloat lore hooks",
+      "Pixi parity audit: poses, plates, marks, coins, ghosts, bursts, projectiles, banners, overlays",
       "Stage pets: shared 4x7 projectile & assist VFX sheet (handoff s.7)",
       "Phone UI audit fixes: landscape breakpoints, safe-area insets, 44px targets & top-center toasts",
+      "Pixi polish: kill skill-sheet seam lines, play windowed frame maps, living parallax background",
       "Stage pets: 4x4 animated combat atlases for all 7 stage companions",
+      "Fix Pixi backing resolution to match Canvas sizing (was fixed 960-wide, upscaled chunky)",
+      "PixiJS Phase 3 parity: cast/state sheets, passives, marks, boss flourishes, pooled VFX/particles, paused+over paint, shake/parallax",
       "Add Section 7 projectile & assist VFX sprite spec to stage pets handoff",
       "Add PixiJS battle migration handoff guide",
       "Show dropped Pet Fragments with fragment icon on ResultsScreen",
@@ -33,12 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Battle benchmark: busy-fight option (16 concurrent foes)",
       "Profiler panel: direct DOM updates instead of React state",
       "Park background preload during battles (foreground gate)",
-      "Add deep-perf profiler panel to the real game (Show FPS)",
-      "Quiet the wind-up cue instead of skipping it when the painted sheet lands",
-      "Make benchmark panels phone-friendly: collapsed pill by default",
-      "Add real-game PixiJS A/B battle slice (?pixi-battle=1)",
-      "Add benchmark link to the title/mode screen",
-      "Turn Pixi prototype into Canvas-vs-Pixi benchmark"
+      "Add deep-perf profiler panel to the real game (Show FPS)"
     ]
   },
   {
