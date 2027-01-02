@@ -47,6 +47,20 @@ const PREVIEW_STATES: readonly { id: PetAnimState; label: string }[] = [
   { id: 'sync', label: 'Sync' },
 ];
 
+/**
+ * Lightweight thumbnail URL for a 48–54px roster circle:
+ * - Stage pets use their dedicated 512px portrait-mobile.webp (~30 KB, 16× less RAM).
+ * - Hero pets use assets.fileForKey(...) so phones decode the 1024px -mobile.webp (4× less RAM).
+ */
+function petThumbnailUrl(petId: PetId, assets: AssetLibrary): { url: string; isPortrait: boolean } {
+  const cfg = PET_CONFIGS[petId];
+  if (cfg.sourceStage && cfg.atlas.path.endsWith('-pet-atlas.webp')) {
+    const portrait = cfg.atlas.path.replace('-pet-atlas.webp', '-pet-portrait-mobile.webp');
+    return { url: assetUrl(portrait), isPortrait: true };
+  }
+  return { url: assetUrl(assets.fileForKey(cfg.atlas.asset)), isPortrait: cfg.atlas.grid.cols === 1 };
+}
+
 function PetCanvasPreview({
   petId,
   animState,
@@ -70,6 +84,7 @@ function PetCanvasPreview({
     const capMs = previewCapMs();
     const startAt = performance.now();
 
+    let frameTimer = 0;
     const draw = (now: number) => {
       if (cancelled) return;
       const gate = frameGate(dueAt, now, capMs);
@@ -80,8 +95,6 @@ function PetCanvasPreview({
         const frame = Math.floor(((now - startAt) / 1000) * fps) % cfg.atlas.grid.cols;
         const row = cfg.atlas.rows[animState];
         const frameKey = img ? `${row}:${frame}` : 'none';
-        // The sheet only advances 4–8 times per second; repainting the same
-        // cell at 90–120Hz was pure fill-rate churn behind the overlay.
         if (frameKey !== lastDrawnFrame) {
           lastDrawnFrame = frameKey;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -102,10 +115,17 @@ function PetCanvasPreview({
       raf = requestAnimationFrame(draw);
     };
 
-    void assets.ensureLoaded(cfg.atlas.asset);
-    raf = requestAnimationFrame(draw);
+    void assets.ensureLoaded(cfg.atlas.asset).then(() => {
+      if (cancelled) return;
+      draw(performance.now());
+    });
+    // Start rAF only after a short beat so the modal opens smoothly first.
+    frameTimer = window.setTimeout(() => {
+      if (!cancelled) raf = requestAnimationFrame(draw);
+    }, 60);
     return () => {
       cancelled = true;
+      window.clearTimeout(frameTimer);
       cancelAnimationFrame(raf);
     };
   }, [animState, assets, cfg]);
@@ -374,6 +394,7 @@ export function PetSanctuaryOverlay({
             const pStatus = !pUnlocked
               ? (pReady ? 'ready to summon' : `${pFrags}/${PET_UNLOCK_FRAGMENTS} fragments`)
               : `rank ${pRank}${pEquipped ? ', equipped' : pTakenName ? `, equipped by ${pTakenName}` : ''}`;
+            const thumb = petThumbnailUrl(id, assets);
             return (
               <button
                 key={id}
@@ -389,8 +410,8 @@ export function PetSanctuaryOverlay({
                   className="pets-roster-portrait"
                   aria-hidden="true"
                   style={{
-                    backgroundImage: `url(${assetUrl(p.atlas.path)})`,
-                    backgroundSize: p.atlas.grid.cols === 1 ? 'cover' : undefined,
+                    backgroundImage: `url(${thumb.url})`,
+                    backgroundSize: thumb.isPortrait ? 'cover' : undefined,
                   }}
                 >
                   <span className={`pets-roster-badge${pReady && !pUnlocked ? ' is-ready' : ''}`}>{pBadge}</span>

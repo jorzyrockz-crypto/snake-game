@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#10586ae",
+    "version": "#8183529",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Mobile Settings redesign: 2-col landscape…",
+    "title": "Fix mobile Settings body overflow colliding…",
     "highlights": [
+      "Fix mobile Settings body overflow colliding with footer bar",
       "Mobile Settings redesign: 2-col landscape grids, clean footer & no kicker",
       "Stage pets: repaint Mochi/Kurobo/Silkie/Chibi-Kage atlases painterly",
       "Pixi swoosh fix: moveTo arc start so Pixi doesn't lineTo-connect from stale path point",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Perf panel: Copy/Download log buttons with rolling sample log",
       "Battle benchmark: busy-fight option (16 concurrent foes)",
       "Profiler panel: direct DOM updates instead of React state",
-      "Park background preload during battles (foreground gate)",
-      "Add deep-perf profiler panel to the real game (Show FPS)"
+      "Park background preload during battles (foreground gate)"
     ]
   },
   {
