@@ -212,6 +212,9 @@ export default function PixiBattlePrototype() {
   const rendererMode: RendererMode =
     rendererParam === 'canvas' ? 'canvas' : rendererParam === 'webgpu' ? 'webgpu' : 'pixi';
   const preset: GraphicsPresetId = searchParams.get('preset') === 'mobile' ? 'mobile' : 'low';
+  // Concurrent-enemy target: default 6 (real Story caps are <=8 alive);
+  // &foes=16 stresses draw/sim at busy-fight counts a cap raise would need.
+  const foesTarget = Math.max(1, Math.min(24, Math.floor(Number(searchParams.get('foes')) || 6)));
   const [autoplay, setAutoplay] = useState(searchParams.get('auto') !== '0');
   const autoplayRef = useRef(autoplay);
   useEffect(() => {
@@ -292,10 +295,10 @@ export default function PixiBattlePrototype() {
     const maintainEnemies = (dt: number) => {
       spawnTimer -= dt;
       const alive = state.enemies.filter((e) => !e.dead).length;
-      if (alive < 6 && spawnTimer <= 0) {
-        spawnTimer = 0.8;
+      if (alive < foesTarget && spawnTimer <= 0) {
+        spawnTimer = foesTarget > 8 ? 0.35 : 0.8;
         spawnEnemy(state);
-        if (state.enemies.filter((e) => !e.dead).length < 6) spawnEnemy(state);
+        if (state.enemies.filter((e) => !e.dead).length < foesTarget) spawnEnemy(state);
       }
     };
 
@@ -723,7 +726,7 @@ export default function PixiBattlePrototype() {
         await preloadRealAssets();
         if (cancelled) return;
         // Opening wave so frame 1 is already a real fight.
-        for (let i = 0; i < 4; i += 1) spawnEnemy(state);
+        for (let i = 0; i < foesTarget; i += 1) spawnEnemy(state);
         if (rendererMode === 'canvas') await initCanvas();
         else await initPixi();
       } catch (err) {
@@ -761,7 +764,7 @@ export default function PixiBattlePrototype() {
     if (!stats) return;
     const text = [
       'Shadow Breath real-game renderer benchmark (Ren, Stage 1)',
-      `renderer=${stats.renderer} preset=${preset} auto=${autoplay ? 'on' : 'off'}`,
+      `renderer=${stats.renderer} preset=${preset} foes=${foesTarget} auto=${autoplay ? 'on' : 'off'}`,
       `fps=${stats.fps} avgMs=${stats.avgMs.toFixed(2)} p95Ms=${stats.p95Ms.toFixed(2)} p99Ms=${stats.p99Ms.toFixed(2)} long25=${stats.long25} long50=${stats.long50}`,
       `backing=${stats.backing} kills=${stats.kills} time=${stats.time.toFixed(1)}s entities=${stats.entities}`,
     ].join('\n');
@@ -836,6 +839,12 @@ export default function PixiBattlePrototype() {
             </a>
             <a href={withParams({ preset: 'mobile' })} style={preset === 'mobile' ? activeButtonStyle : smallButtonStyle}>
               Mobile backing
+            </a>
+            <a href={withParams({ foes: '6' })} style={foesTarget <= 8 ? activeButtonStyle : smallButtonStyle}>
+              6 foes
+            </a>
+            <a href={withParams({ foes: '16' })} style={foesTarget > 8 ? activeButtonStyle : smallButtonStyle}>
+              16 foes
             </a>
           </div>
           <div style={buttonRowStyle}>
