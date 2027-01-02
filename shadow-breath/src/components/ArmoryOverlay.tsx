@@ -437,7 +437,7 @@ export function ArmoryOverlay({
                   className="arm-salvage-all"
                   data-sfx="custom"
                   onClick={() => {
-                    audio.click('danger');
+                    audio.uiCue('salvage');
                     showFloater(`+${spareCommonsTotal}`, 'gain');
                     onSalvageCommons(heroId);
                   }}
@@ -585,8 +585,8 @@ export function ArmoryOverlay({
                     className="arm-btn-primary"
                     data-sfx="custom"
                     onClick={() => {
-                      // Equip lands the latch snap; unequip releases softer.
-                      audio.click(selectedEquipped ? 'soft' : 'toggle');
+                      // Equip seats with a clink; unequip uses the same cue.
+                      audio.uiCue('equip');
                       if (selectedScaled) {
                         if (selectedEquipped) {
                           pushStatFloaters(selectedScaled, ZERO_STATS);
@@ -632,7 +632,7 @@ export function ArmoryOverlay({
                       className="arm-btn-salvage"
                       data-sfx="custom"
                       onClick={() => {
-                        audio.click('danger');
+                        audio.uiCue('salvage');
                         showFloater(`+${salvageVal}`, 'gain');
                         onSalvage(selected.uid);
                       }}

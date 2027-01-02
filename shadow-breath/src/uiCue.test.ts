@@ -75,6 +75,29 @@ describe('AudioManager.uiCue', () => {
     expect(tone.mock.calls.length).toBe(5);
   });
 
+  it('plays the batch-3 cues (purchase / equip / salvage / pip / sweep-back / stamp)', () => {
+    const audio = new AudioManager(DEFAULT_AUDIO_SETTINGS);
+    const { tone, noise } = spySynth(audio);
+    for (const cue of ['purchase', 'equip', 'salvage', 'pip', 'sweep-back', 'stamp'] as const) {
+      clearLimits(audio);
+      audio.uiCue(cue, 1);
+    }
+    // purchase 1N+2T, equip 2N+1T, salvage 1N+2T, pip 1N+1T, sweep-back 1N, stamp 2T
+    expect(noise).toHaveBeenCalledTimes(6);
+    expect(tone).toHaveBeenCalledTimes(8);
+  });
+
+  it('pitches the pip up on the up-step and down on the down-step', () => {
+    const audio = new AudioManager(DEFAULT_AUDIO_SETTINGS);
+    const { tone } = spySynth(audio);
+    audio.uiCue('pip', 0);
+    const down = tone.mock.calls[0][0] as number;
+    clearLimits(audio);
+    audio.uiCue('pip', 1);
+    const up = tone.mock.calls[1][0] as number;
+    expect(up).toBeGreaterThan(down);
+  });
+
   it('rate-limits a repeated dismiss and retry', () => {
     const audio = new AudioManager(DEFAULT_AUDIO_SETTINGS);
     const { tone, noise } = spySynth(audio);
@@ -95,7 +118,11 @@ describe('AudioManager.uiCue', () => {
     for (const settings of variants) {
       const audio = new AudioManager(settings);
       const { tone, noise } = spySynth(audio);
-      for (const cue of ['detent', 'press', 'dismiss', 'lift', 'drop', 'retry', 'card'] as const) {
+      const cues = [
+        'detent', 'press', 'dismiss', 'lift', 'drop', 'retry', 'card',
+        'purchase', 'equip', 'salvage', 'pip', 'sweep-back', 'stamp',
+      ] as const;
+      for (const cue of cues) {
         clearLimits(audio);
         audio.uiCue(cue, 0.5);
       }

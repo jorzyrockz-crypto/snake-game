@@ -2350,7 +2350,7 @@ export default function App() {
             });
           }}
           onClose={() => setStatsOpen(false)}
-          onClickSfx={(variant) => audio.click(variant ?? 'soft')}
+          onUiCue={handleUiCue}
         />
         </Suspense>
       )}

@@ -208,8 +208,9 @@ export function ArenaOverlay({
                 <button
                   type="button"
                   className="arena-claim-btn"
+                  data-sfx="custom"
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onClaimTier(tier.id);
                   }}
                 >
