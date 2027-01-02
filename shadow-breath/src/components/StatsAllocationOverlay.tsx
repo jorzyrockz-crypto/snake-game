@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { UiCue } from '../audio';
 import { CHARACTERS } from '../game/config';
 import { heroLevelBonuses } from '../game/heroLevel';
 import {
@@ -24,7 +25,8 @@ interface StatsAllocationOverlayProps {
   heroLevel?: number;
   onConfirm: (next: HeroStatAllocation) => void;
   onClose: () => void;
-  onClickSfx?: (variant?: 'soft' | 'toggle' | 'danger') => void;
+  /** Tactile cues for the stepper / reset / commit buttons (they opt out of the delegated click). */
+  onUiCue?: (cue: UiCue, value?: number) => void;
 }
 
 export function StatsAllocationOverlay({
@@ -34,7 +36,7 @@ export function StatsAllocationOverlay({
   heroLevel = 1,
   onConfirm,
   onClose,
-  onClickSfx,
+  onUiCue,
 }: StatsAllocationOverlayProps) {
   const hero = CHARACTERS[char];
   const levelBonuses = heroLevelBonuses(heroLevel);
@@ -71,19 +73,19 @@ export function StatsAllocationOverlay({
       const next = current + delta;
       if (next < 0 || next > STAT_MAX_RANK) return prev;
       if (delta === 1 && totalAllocatedPoints(prev) >= totalPoints) return prev;
-      onClickSfx?.('toggle');
+      onUiCue?.('pip', delta === 1 ? 1 : 0);
       return { ...prev, [id]: next };
     });
   };
 
   const resetDraft = () => {
     if (spent === 0) return;
-    onClickSfx?.('danger');
+    onUiCue?.('sweep-back');
     setDraft(emptyAllocation());
   };
 
   const commit = () => {
-    onClickSfx?.('soft');
+    onUiCue?.('stamp');
     onConfirm(draft);
     onClose();
   };

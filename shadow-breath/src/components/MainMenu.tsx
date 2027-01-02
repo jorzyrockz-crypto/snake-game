@@ -1475,6 +1475,7 @@ export function MainMenu({
                       className="spotlight-update-change-card"
                       data-sfx="custom"
                       onClick={() => {
+                        audio.uiCue('dismiss');
                         setShowHeroUpdates(false);
                         setUpdateCalloutId(selectedChar.id);
                       }}

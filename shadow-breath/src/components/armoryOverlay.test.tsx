@@ -12,7 +12,7 @@ import type { EquipmentSaveState } from '../game/equipment';
 
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
-const audio = { click: () => {}, playLevelUp: () => {} } as unknown as AudioManager;
+const audio = { click: () => {}, playLevelUp: () => {}, uiCue: () => {} } as unknown as AudioManager;
 // The bust canvas paints in an effect, which SSR never runs; a stub suffices.
 const assets = {} as unknown as AssetLibrary;
 

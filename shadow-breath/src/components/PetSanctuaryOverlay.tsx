@@ -156,7 +156,16 @@ export function PetSanctuaryOverlay({
   if (cfg.passive.critChance) passiveParts.push(`+${Math.round(cfg.passive.critChance * mult * 100)}% Crit`);
 
   return (
-    <div className="pets-backdrop" role="dialog" aria-modal="true" aria-label="Pet Sanctuary" onClick={onClose}>
+    <div
+      className="pets-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pet Sanctuary"
+      onClick={() => {
+        audio.uiCue('dismiss');
+        onClose();
+      }}
+    >
       <div className="pets-panel" onClick={(e) => e.stopPropagation()}>
         <header className="pets-header">
           <div>

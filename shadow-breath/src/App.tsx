@@ -1434,6 +1434,7 @@ export default function App() {
             onOpenArena={() => setArenaOpen(true)}
             onToggleMute={toggleMute}
             onCredits={() => setScreen('credits')}
+            onUiCue={handleUiCue}
           />
         ) : screen === 'menu' ? (
           <Suspense fallback={<ScreenLoadingFallback />}>
@@ -1669,7 +1670,7 @@ export default function App() {
           </Suspense>
         )}
       </main>
-      <DownloadIndicator assets={assets} inBattle={screen === 'battle'} />
+      <DownloadIndicator assets={assets} inBattle={screen === 'battle'} onUiCue={handleUiCue} />
       {missionsOpen && (
         <MissionsOverlay
           save={save}
@@ -2353,7 +2354,7 @@ export default function App() {
             });
           }}
           onClose={() => setStatsOpen(false)}
-          onClickSfx={(variant) => audio.click(variant ?? 'soft')}
+          onUiCue={handleUiCue}
         />
         </Suspense>
       )}

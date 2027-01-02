@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#5744621",
+    "version": "#c7c2a71",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Title screen goes official: heroes…",
+    "title": "Polish batch: menu ambience split, reveal…",
     "highlights": [
+      "Polish batch: menu ambience split, reveal timing, loading fallback, Ren flash fix, card hover SFX, Yuki poses, Lumi scale, Low-tier flicker fix",
       "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
       "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",

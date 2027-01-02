@@ -23,16 +23,16 @@ Base stats from `CHARACTERS` (before allocation/pet bonuses):
 
 | Hero | Class | HP | Speed | Damage | Range | Element / role |
 |---|---|---|---|---|---|---|
-| Yuki | Frostblade | 100 | 220 | 18 | 108 | Frost — mid-range crowd control |
-| Ren | Flame Striker | 115 | 240 | 22 | 114 | Fire — melee burst |
-| Zeko | Thunder-Spark Assassin | 105 | 270 | 17 | 102 | Lightning — fastest, tempo |
-| Lumi | Spirit Weaver | 82 | 235 | 20 | 215 | Spirit — ranged support |
-| Theo | Spirit-Fist Prodigy | 125 | 232 | 19 | 148 | Earth — tanky counter |
-| Vexa | Mirage Trickster | 98 | 252 | 21 | 205 | Shadow — ranged crit/hex |
-| Hana | Sakura Arcanist | 102 | 236 | 16 | 200 | Sakura — ranged control/heal |
-| Jorux | The Azure Dragon Fist | 96 | 228 | 18 | 240 | Azure dragon — ranged rush |
-| Asta | The Verdant Mender | 94 | 224 | 14 | 340 | Nature — ranged healer / support |
-| Gwyn | The Pale Monarch | 94 | 238 | 16 | 195 | Shadow — summoner / executioner |
+| Yuki | Frostblade | 80 | 220 | 14 | 108 | Frost — mid-range crowd control |
+| Ren | Flame Striker | 92 | 240 | 18 | 114 | Fire — melee burst |
+| Zeko | Thunder-Spark Assassin | 84 | 270 | 14 | 102 | Lightning — fastest, tempo |
+| Lumi | Spirit Weaver | 66 | 235 | 16 | 215 | Spirit — ranged support |
+| Theo | Spirit-Fist Prodigy | 100 | 232 | 15 | 148 | Earth — tanky counter |
+| Vexa | Mirage Trickster | 78 | 252 | 17 | 205 | Shadow — ranged crit/hex |
+| Hana | Sakura Arcanist | 82 | 236 | 13 | 200 | Sakura — ranged control/heal |
+| Jorux | The Azure Dragon Fist | 77 | 228 | 14 | 240 | Azure dragon — ranged rush |
+| Asta | The Verdant Mender | 75 | 224 | 11 | 340 | Nature — ranged healer / support |
+| Gwyn | The Pale Monarch | 75 | 238 | 13 | 195 | Shadow — summoner / executioner |
 
 ## Kits
 
@@ -42,16 +42,16 @@ add a small per-level term in `skillHit`). Ultimates are energy-gated
 
 | Hero | Skill 1 | Skill 2 | Skill 3 | Ultimate (Shadow Burst) |
 |---|---|---|---|---|
-| Yuki | Frost Crescent — 26 dmg, 6.5s | Glacial Spire — 20 dmg, 9s | Blizzard Tempest — 20/tick, 12s | Glacial Nova — 68, radius 1200, freeze 2.5s |
-| Ren | Blazing Lunge — 30 dmg, 3s | Flame Wheel — 24 dmg, 6s | Dragon's Breath — 12 dmg, 8.5s | Solar Inferno — 82, radius 1400, burn |
-| Zeko | Volt Dash — 24 dmg, 2s | Stormbell Spin — 10/tick, 5.5s | Crackling Barrage — 18 dmg, 7s | Tempest Fang Overdrive — 64, stun 1.5s |
-| Lumi | Spirit Bloom Barrage — 9/hit, 5.5s | Spirit Lattice — 12 dmg, 8.5s | Faerie Ward — 16 dmg, 11s | Celestial Soul Weaver — rain 12 + burst 42, radius 1400 |
-| Theo | Spirit Fist Barrage — 6/hit, 5s | Seismic Counter — 30 dmg, 7s | Earth-Spirit Aegis — shield, 10s | Colossal Golem Awakening — 48 + quakes, radius 430 |
-| Vexa | Shadow Blink — 8 dmg, 6s | Crescent Sweep — 16 dmg, 4.5s | Hall of Mirrors — decoys, 11s | Phantom Eclipse — 26, radius 1600, hex detonation |
-| Hana | Blossom Snare — 24 dmg, 5.5s | Starfall Ribbon — 28 dmg, 6s | Dreamstep Bloom — 20 dmg, 7.5s | Thousand-Petal Eclipse — 94, radius 1600, heals |
-| Jorux | Azure Dragon Sphere — 38 total (14+24), 6.5s | Coiling Dragon Rush — 26 dmg, 7s | Tri-Dragon Barrage — 63 total (21×3), 8.5s | Sky Dragon Descent — 88 total, 1.85s sequence |
-| Asta | Herb Tonic Toss — 16 dmg, 6s | Vine Ward — 14 dmg, 10s | Clover Breeze — 18 dmg, 12s | Sanctuary of the First Bloom — 54, radius 340, heals 25% HP |
-| Gwyn | Sovereign's Authority — 18/13 dmg, 6s | Shadow Exchange — 22/16 dmg, 8s | Pale Domain — 12/0 dmg, 13s | Command: Arise — Legion of Ash — 76/52 total, radius 360 |
+| Yuki | Frost Crescent — 21 dmg, 6.5s | Glacial Spire — 16 dmg, 9s | Blizzard Tempest — 16/tick, 12s | Glacial Nova — 54, radius 1200, freeze 2.5s |
+| Ren | Blazing Lunge — 24 dmg, 3s | Flame Wheel — 19 dmg, 6s | Dragon's Breath — 10 dmg, 8.5s | Solar Inferno — 66, radius 1400, burn |
+| Zeko | Volt Dash — 19 dmg, 2s | Stormbell Spin — 8/tick, 5.5s | Crackling Barrage — 14 dmg, 7s | Tempest Fang Overdrive — 51, stun 1.5s |
+| Lumi | Spirit Bloom Barrage — 7/hit, 5.5s | Spirit Lattice — 10 dmg, 8.5s | Faerie Ward — 13 dmg, 11s | Celestial Soul Weaver — rain 10 + burst 34, radius 1400 |
+| Theo | Spirit Fist Barrage — 5/hit, 5s | Seismic Counter — 24 dmg, 7s | Earth-Spirit Aegis — shield, 10s | Colossal Golem Awakening — 38 + quakes, radius 430 |
+| Vexa | Shadow Blink — 6 dmg, 6s | Crescent Sweep — 13 dmg, 4.5s | Hall of Mirrors — decoys, 11s | Phantom Eclipse — 21, radius 1600, hex detonation |
+| Hana | Blossom Snare — 19 dmg, 5.5s | Starfall Ribbon — 22 dmg, 6s | Dreamstep Bloom — 16 dmg, 7.5s | Thousand-Petal Eclipse — 75, radius 1600, heals |
+| Jorux | Azure Dragon Sphere — 30 total (11+19), 6.5s | Coiling Dragon Rush — 21 dmg, 7s | Tri-Dragon Barrage — 51 total (17×3), 8.5s | Sky Dragon Descent — 70 total, 1.85s sequence |
+| Asta | Herb Tonic Toss — 13 dmg, 6s | Vine Ward — 11 dmg, 10s | Clover Breeze — 14 dmg, 12s | Sanctuary of the First Bloom — 43, radius 340, heals 25% HP |
+| Gwyn | Sovereign's Authority — 14/10 dmg, 6s | Shadow Exchange — 18/13 dmg, 8s | Pale Domain — 10/0 dmg, 13s | Command: Arise — Legion of Ash — 61/41 total, radius 360 |
 
 ## Signature resources & passives
 

@@ -150,10 +150,11 @@ export function ShopOverlay({
               <span>Daily Rotating Gear ({shop.dateKey})</span>
               <button
                 type="button"
+                data-sfx="custom"
                 className="shop-reroll-btn"
                 disabled={rerollCost === null || coins < rerollCost}
                 onClick={() => {
-                  audio?.click();
+                  audio?.uiCue('purchase');
                   onRerollMarket();
                 }}
               >
@@ -183,10 +184,11 @@ export function ShopOverlay({
                     )}
                     <button
                       type="button"
+                      data-sfx="custom"
                       className="shop-buy-btn"
                       disabled={!affordable}
                       onClick={() => {
-                        audio?.click();
+                        audio?.uiCue('purchase');
                         onBuyMarketGear(offer);
                       }}
                     >
@@ -223,10 +225,11 @@ export function ShopOverlay({
                     <p className="shop-card-desc">{offer.description}</p>
                     <button
                       type="button"
+                      data-sfx="custom"
                       className="shop-buy-btn is-mark"
                       disabled={!affordable}
                       onClick={() => {
-                        audio?.click();
+                        audio?.uiCue('purchase');
                         onBuyArenaOffer(offer);
                       }}
                     >
@@ -256,10 +259,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={sealCoinLeft <= 0 || coins < KEYSTONE_SEAL_COIN_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyKeystoneSealCoins();
                   }}
                 >
@@ -280,10 +284,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={coins < ESSENCE_POUCH_COIN_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyEssencePouch();
                   }}
                 >
@@ -302,10 +307,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={coins < GRAND_ESSENCE_POUCH_COIN_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyGrandEssencePouch();
                   }}
                 >
@@ -324,10 +330,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={essence < ESSENCE_SELL_AMOUNT}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onSellEssence();
                   }}
                 >
@@ -344,10 +351,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={crateLeft <= 0 || coins < GEAR_CRATE_COIN_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyGearCrate();
                   }}
                 >
@@ -366,10 +374,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={heroAtCap || tonicLeft <= 0 || coins < HERO_TONIC_COIN_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyHeroTonic();
                   }}
                 >
@@ -390,10 +399,11 @@ export function ShopOverlay({
                 </p>
                 <button
                   type="button"
+                  data-sfx="custom"
                   className="shop-buy-btn"
                   disabled={sealEssenceLeft <= 0 || essence < KEYSTONE_SEAL_ESSENCE_PRICE}
                   onClick={() => {
-                    audio?.click();
+                    audio?.uiCue('purchase');
                     onBuyKeystoneSealEssence();
                   }}
                 >
@@ -413,10 +423,11 @@ export function ShopOverlay({
                     <p className="shop-card-desc">A coin-bought honor title for your profile showcase.</p>
                     <button
                       type="button"
+                      data-sfx="custom"
                       className="shop-buy-btn"
                       disabled={owned || coins < offer.coinPrice}
                       onClick={() => {
-                        audio?.click();
+                        audio?.uiCue('purchase');
                         onBuyCoinTitle(offer);
                       }}
                     >
@@ -438,10 +449,11 @@ export function ShopOverlay({
                   </p>
                   <button
                     type="button"
+                    data-sfx="custom"
                     className="shop-buy-btn"
                     disabled={!hasLockedPet || fragBundleLeft <= 0 || coins < PET_FRAGMENT_BUNDLE_COIN_PRICE}
                     onClick={() => {
-                      audio?.click();
+                      audio?.uiCue('purchase');
                       onBuyPetFragments();
                     }}
                   >
