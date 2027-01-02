@@ -8024,7 +8024,7 @@ function drawMinionProjectileAtlas(
   return true;
 }
 
-function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+export function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   // Subtle cast telegraph ring on winding-up ranged minions
   for (const enemy of state.enemies) {
     if (enemy.dead || enemy.state !== 'windup' || !enemy.minionId) continue;
@@ -8134,7 +8134,8 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
       ctx.fill();
     } else if (p.style === 'crescent') {
       // P1 Crimson-Gold Crescent Wave: atlas flight-loop frames while flying,
-      // impact-burst frames near end-of-life. Falls back to procedural crescent.
+      // impact-burst frames near end-of-life. The procedural crescent below is
+      // the cold-cache fallback only — it must not paint on top of the sheet.
       const crescentAtlas = KUROKAGE_PROJECTILE_ATLASES.crescent;
       const crescentImg = usableImage(assets.get(crescentAtlas.asset), crescentAtlas.width, crescentAtlas.height);
       if (crescentImg) {
@@ -8143,33 +8144,29 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
           : Math.floor((state.elapsed * 10 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
         const crescentCell = crescentImg.naturalWidth / 4;
-        const sourceX = (fr % 4) * crescentCell;
-        const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(crescentImg, sourceX, sourceY, crescentCell, crescentCell, -72, -72, 144, 144);
+        ctx.drawImage(crescentImg, (fr % 4) * crescentCell, Math.floor(fr / 4) * crescentCell, crescentCell, crescentCell, -72, -72, 144, 144);
         ctx.restore();
-        ctx.save();
-        ctx.translate(p.x, y);
       } else {
         ctx.translate(p.x, y);
+        ctx.rotate(dir * 0.1);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 1.25, -Math.PI * 0.42, Math.PI * 0.42, false);
+        ctx.arc(0, 0, p.radius * 0.55, Math.PI * 0.42, -Math.PI * 0.42, true);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = p.coreColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 0.75, -Math.PI * 0.35, Math.PI * 0.35, false);
+        ctx.arc(0, 0, p.radius * 0.3, Math.PI * 0.35, -Math.PI * 0.35, true);
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.rotate(dir * 0.1);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius * 1.25, -Math.PI * 0.42, Math.PI * 0.42, false);
-      ctx.arc(0, 0, p.radius * 0.55, Math.PI * 0.42, -Math.PI * 0.42, true);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = p.coreColor;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius * 0.75, -Math.PI * 0.35, Math.PI * 0.35, false);
-      ctx.arc(0, 0, p.radius * 0.3, Math.PI * 0.35, -Math.PI * 0.35, true);
-      ctx.closePath();
-      ctx.fill();
     } else if (p.style === 'magatama') {
       // P2 Six-Seal Magatama Orb: atlas flight-loop frames while flying.
       const magatamaAtlas = KUROKAGE_PROJECTILE_ATLASES.magatama;
@@ -8178,35 +8175,32 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
         const magatamaCell = magatamaImg.naturalWidth / 4;
-        const sourceX = (fr % 4) * magatamaCell;
-        const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
-        ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
+        ctx.drawImage(magatamaImg, (fr % 4) * magatamaCell, Math.floor(fr / 4) * magatamaCell, magatamaCell, magatamaCell, -56, -56, 112, 112);
         ctx.restore();
-        ctx.save();
-        ctx.translate(p.x, y);
       } else {
+        // Cold-cache fallback: the seal orb and its glyph line, no sheet.
         ctx.translate(p.x, y);
+        ctx.rotate(state.elapsed * 3 + p.id);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.coreColor;
+        ctx.beginPath();
+        ctx.arc(dir * p.radius * 0.3, 0, p.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        // Seal glyph line.
+        ctx.strokeStyle = p.coreColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-p.radius * 0.5, -p.radius * 0.3);
+        ctx.lineTo(p.radius * 0.5, p.radius * 0.3);
+        ctx.stroke();
       }
-      ctx.rotate(state.elapsed * 3 + p.id);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = p.coreColor;
-      ctx.beginPath();
-      ctx.arc(dir * p.radius * 0.3, 0, p.radius * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      // Seal glyph line.
-      ctx.strokeStyle = p.coreColor;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-p.radius * 0.5, -p.radius * 0.3);
-      ctx.lineTo(p.radius * 0.5, p.radius * 0.3);
-      ctx.stroke();
     } else if (p.style === 'counterLance') {
       // P3 Sovereign's Counter Lance: atlas flight-loop frames while flying.
       const lanceAtlas = KUROKAGE_PROJECTILE_ATLASES.counterLance;
@@ -8215,36 +8209,33 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
         const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
         const lanceCell = lanceImg.naturalWidth / 4;
-        const sourceX = (fr % 4) * lanceCell;
-        const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(lanceImg, sourceX, sourceY, lanceCell, lanceCell, -90, -30, 180, 60);
+        ctx.drawImage(lanceImg, (fr % 4) * lanceCell, Math.floor(fr / 4) * lanceCell, lanceCell, lanceCell, -90, -30, 180, 60);
         ctx.restore();
-        ctx.save();
-        ctx.translate(p.x, y);
       } else {
+        // Cold-cache fallback: the lance wedge, no sheet.
         ctx.translate(p.x, y);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(dir * p.radius * 2.0, 0);
+        ctx.lineTo(-dir * p.radius * 0.6, -p.radius * 0.45);
+        ctx.lineTo(-dir * p.radius * 0.3, 0);
+        ctx.lineTo(-dir * p.radius * 0.6, p.radius * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = p.coreColor;
+        ctx.beginPath();
+        ctx.moveTo(dir * p.radius * 1.4, 0);
+        ctx.lineTo(-dir * p.radius * 0.3, -p.radius * 0.2);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(-dir * p.radius * 0.3, p.radius * 0.2);
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(dir * p.radius * 2.0, 0);
-      ctx.lineTo(-dir * p.radius * 0.6, -p.radius * 0.45);
-      ctx.lineTo(-dir * p.radius * 0.3, 0);
-      ctx.lineTo(-dir * p.radius * 0.6, p.radius * 0.45);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = p.coreColor;
-      ctx.beginPath();
-      ctx.moveTo(dir * p.radius * 1.4, 0);
-      ctx.lineTo(-dir * p.radius * 0.3, -p.radius * 0.2);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(-dir * p.radius * 0.3, p.radius * 0.2);
-      ctx.closePath();
-      ctx.fill();
     } else {
       ctx.fillStyle = p.coreColor;
       ctx.beginPath();

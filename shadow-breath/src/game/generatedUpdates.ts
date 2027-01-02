@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#3383234",
+    "version": "#409b8b0",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Give Kitsune a procedural wind-up cue, pin…",
+    "title": "Make Kitsune's wind-up cue legible against…",
     "highlights": [
+      "Make Kitsune's wind-up cue legible against the painted backdrop",
       "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
       "Give all six ranged minions a projectile sheet",
       "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
