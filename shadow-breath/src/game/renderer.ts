@@ -101,6 +101,8 @@ import {
   pebbleVfxFor,
   PET_PROJECTILE_ROW,
   PET_PROJECTILES_ATLAS,
+  STAGE_PET_PROJECTILE_ROW,
+  STAGE_PET_PROJECTILES_ATLAS,
   PLAYER_KNOCKBACK,
   RANGED_MINION_SPECS,
   REN_IGNITE_MARK,
@@ -1181,13 +1183,15 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       return;
     }
     if (effect.kind === 'petShot' || effect.kind === 'petShotCast' || effect.kind === 'petShotHit') {
-      const petRow = state.pet ? PET_PROJECTILE_ROW[state.pet.id] : undefined;
+      const stagePetRow = state.pet ? STAGE_PET_PROJECTILE_ROW[state.pet.id] : undefined;
+      const petRow = stagePetRow ?? (state.pet ? PET_PROJECTILE_ROW[state.pet.id] : undefined);
+      const projAtlas = stagePetRow !== undefined ? STAGE_PET_PROJECTILES_ATLAS : PET_PROJECTILES_ATLAS;
       const projImg = petRow !== undefined
-        ? usableImage(assets.get(PET_PROJECTILES_ATLAS.asset), PET_PROJECTILES_ATLAS.width, PET_PROJECTILES_ATLAS.height)
+        ? usableImage(assets.get(projAtlas.asset), projAtlas.width, projAtlas.height)
         : undefined;
       if (projImg && petRow !== undefined) {
-        const cols = PET_PROJECTILES_ATLAS.columns;
-        const rows = PET_PROJECTILES_ATLAS.rows;
+        const cols = projAtlas.columns;
+        const rows = projAtlas.rows;
         const cellW = loadedImageWidth(projImg) / cols;
         const cellH = loadedImageHeight(projImg) / rows;
         const col = effect.kind === 'petShotCast'

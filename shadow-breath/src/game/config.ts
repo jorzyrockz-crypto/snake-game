@@ -2139,6 +2139,28 @@ export const PET_PROJECTILE_ROW: Readonly<Record<string, number>> = {
   'ruby-owl': 5,
 };
 
+/**
+ * Shared 7-row × 4-column traveling projectile sheet for the 7 stage-exclusive
+ * companion pets (2048², cell 512×292.6). Rows 0..6 match STAGE_PET_IDS:
+ * mochi, kurobo, raijin-ko, vesper, kori-bi, silkie, chibi-kage. Columns per
+ * row: launch spark, mid-flight A, mid-flight B, impact burst.
+ */
+export const STAGE_PET_PROJECTILES_ATLAS: EffectAtlasDefinition = {
+  asset: 'stagePetProjectiles',
+  file: 'stage-pet-projectiles-atlas.webp',
+  width: 2048, height: 2048, columns: 4, rows: 7, cellSize: 512,
+};
+
+export const STAGE_PET_PROJECTILE_ROW: Readonly<Record<string, number>> = {
+  mochi: 0,
+  kurobo: 1,
+  'raijin-ko': 2,
+  vesper: 3,
+  'kori-bi': 4,
+  silkie: 5,
+  'chibi-kage': 6,
+};
+
 export const PEBBLE_VFX_FRAMES: Record<PebbleVfxKind | 'pebbleStone', VfxWindow> = {
   // 0-1 cast: gathering swirl -> launch ring, at Pebble's shoulder.
   pebbleStoneCast: { first: 0, last: 1, fps: 15, duration: 0.2 },

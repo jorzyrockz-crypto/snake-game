@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#ee51cbd",
+    "version": "#11453c9",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Phone UI audit fixes: landscape…",
+    "title": "Wisteria Frontier: renumber Ch. VIII-X,…",
     "highlights": [
+      "Wisteria Frontier: renumber Ch. VIII-X, sync canon & wire zero-bloat lore hooks",
       "Phone UI audit fixes: landscape breakpoints, safe-area insets, 44px targets & top-center toasts",
       "Stage pets: 4x4 animated combat atlases for all 7 stage companions",
       "Add Section 7 projectile & assist VFX sprite spec to stage pets handoff",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
       "Make PixiJS prototype a playable one-hero/one-stage slice",
-      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
-      "Add isolated PixiJS one-hero/one-stage prototype"
+      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)"
     ]
   },
   {

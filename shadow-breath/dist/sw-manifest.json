@@ -1,7 +1,7 @@
 {
-  "version": "22aa6aa85cd4",
-  "totalFiles": 841,
-  "totalBytes": 274668514,
+  "version": "dfe2f15fc3eb",
+  "totalFiles": 843,
+  "totalBytes": 276018114,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "2ad1a44c8bb3",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -473,6 +473,8 @@
     "./resources/stage-7-chibi-kage-pet-atlas.webp": "9ad667178823",
     "./resources/stage-7-chibi-kage-pet-portrait-mobile.webp": "e95fafb957b2",
     "./resources/stage-7-chibi-kage-pet-portrait.webp": "2d4401bd4334",
+    "./resources/stage-pet-projectiles-atlas-mobile.webp": "2a0a24a6e1a8",
+    "./resources/stage-pet-projectiles-atlas.webp": "d7fe85a8b6cc",
     "./resources/survival-1-ash-colosseum-mobile.webp": "93e95b406909",
     "./resources/survival-1-ash-colosseum.webp": "99c73358e80c",
     "./resources/survival-2-tempest-bridge-mobile.webp": "ef6f8f0094f4",
