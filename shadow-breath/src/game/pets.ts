@@ -962,7 +962,11 @@ export function sanitizePetSave(raw: unknown): PetSaveState {
         const isStarter = STARTER_PET_IDS.includes(id as PetId);
         const isExplicitlyEquipped =
           src.equippedByHero && Object.values(src.equippedByHero).includes(id as PetId);
-        const isLegacyAllEight = src.unlockedIds.length === PET_IDS.length && !src.fragments;
+        // The pre-fragment auto-list wrote exactly HERO_PET_IDS (the eight pets of
+        // that era). Keying off PET_IDS.length broke the moment stage pets joined
+        // the roster, and legacy saves silently kept pets they never invested in.
+        const isLegacyAllEight = HERO_PET_IDS.every((heroPet) => src.unlockedIds!.includes(heroPet))
+          && !src.fragments;
         if (isStarter || isExplicitlyEquipped || !isLegacyAllEight) {
           unlocked.add(id as PetId);
         }

@@ -532,7 +532,7 @@ function StatRow({
  * height-bound; the summary line still carries "felled" and the longest fight so
  * nothing important sits behind the toggle.
  */
-function LordFightLog({ records }: { records: BossFightRecord[] }) {
+export function LordFightLog({ records }: { records: BossFightRecord[] }) {
   const [open, setOpen] = useState(() => (
     typeof window === 'undefined' || typeof window.matchMedia !== 'function'
       ? true

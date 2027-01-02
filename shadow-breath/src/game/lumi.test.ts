@@ -51,6 +51,7 @@ function setup(char: CharacterId = 'lumi'): GameState {
   state.player.queued = false;
   state.player.jump = 0;
   state.player.jumpVy = 0;
+  state.pet = null; // these are skill tests; the bonded pet's auto-assist must not land
   return state;
 }
 
@@ -84,7 +85,7 @@ function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateDat
 
 describe('Lumi roster, sheets and figures', () => {
   it('registers the new kit, the four skill atlases and the Spirit Arrow sheet', () => {
-    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana']);
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn']); // roster order — also the Dojo summon cycle
     expect(CHARACTERS.lumi.hp).toBeLessThan(CHARACTERS.zeko.hp);
     expect(CHARACTERS.lumi.damage).toBe(16); // -20% base stats pass (was 20)
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
@@ -116,7 +117,8 @@ describe('Lumi roster, sheets and figures', () => {
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowHit).toMatchObject({ first: 8, last: 11, fps: 14 });
     expect(LUMI_ARROW_VFX_FRAMES.lumiArrowFade).toMatchObject({ first: 12, last: 15, fps: 14 });
     // Damage framing from the spec sheet.
-    expect(SPIRIT_ARROW.damage).toBe(11); // traded 14 -> 11 to pay for the ~902px archer reach
+    // traded 14 -> 11, then the -20% base-stat pass, to pay for the ~902px archer reach
+    expect(SPIRIT_ARROW.damage).toBe(9);
     expect(SPIRIT_ARROW.cooldown).toBe(0.42);
     // 30 + 760 x 1.04 + 82 puts the arrow's reach at ~902px — archer spec 850-950,
     // far beyond the old ~509px band and every melee/ranged rival in the roster.

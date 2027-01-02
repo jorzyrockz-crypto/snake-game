@@ -25,6 +25,7 @@ function setup(): GameState {
   state.player.dash = 0;
   state.player.knockTimer = 0;
   state.player.knockVx = 0;
+  state.pet = null; // Lumi ships with a bonded pet; "plain" means no stagger resist
   return state;
 }
 
@@ -106,7 +107,7 @@ describe('boss-hit knockback', () => {
     ) as keyof typeof PET_CONFIGS | undefined;
     expect(petId).toBeDefined();
     if (petId) {
-      resisted.pet = { id: petId } as GameState['pet'];
+      resisted.pet = { id: petId, rank: 1 } as GameState['pet'];
       damagePlayerFromBoss(resisted, 6);
       const resist = PET_CONFIGS[petId].passive.staggerResistPct;
       expect(Math.abs(resisted.player.knockVx ?? 0)).toBeCloseTo(

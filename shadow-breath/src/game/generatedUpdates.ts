@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f59836a",
+    "version": "#447a85a",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Park background preload during battles…",
+    "title": "Profiler panel: direct DOM updates instead…",
     "highlights": [
+      "Profiler panel: direct DOM updates instead of React state",
       "Park background preload during battles (foreground gate)",
       "Add deep-perf profiler panel to the real game (Show FPS)",
       "Quiet the wind-up cue instead of skipping it when the painted sheet lands",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Balance: reduce hero base HP, basic DMG, and skill/Ult DMG by 20%",
       "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
       "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
-      "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
-      "UI SFX batch 1: slider detents, touch press tick, mute-toggle click"
+      "UI SFX batch 2: dismiss / lift / drop / retry / card cues"
     ]
   },
   {
