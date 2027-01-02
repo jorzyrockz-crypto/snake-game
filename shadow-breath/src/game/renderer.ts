@@ -1841,14 +1841,17 @@ export function heroBodyBox(
 }
 
 /**
- * How much shorter the drawn body is than the 148px reference, in px. Overlays
+ * How much lower the drawn head sits than the 148px reference, in px. Overlays
  * that sit a fixed distance above the hero's head (the Dojo clone-mark pip
  * rows) shift down by this much so they keep the same gap above a scaled
  * hero's head instead of drifting up into empty air. Zero for every hero
- * without a `renderScale`.
+ * without a `renderScale`. Feet-anchored heroes (Theo) lose the full height;
+ * Lumi scales about her hovering centre, so only half the shrink comes off
+ * the top and her head drops by half as much.
  */
-export function heroHeadLift(character: Pick<CharacterConfig, 'renderScale'>): number {
-  return HERO_RENDER_SIZE * (1 - heroBodyScale(character));
+export function heroHeadLift(character: Pick<CharacterConfig, 'renderScale' | 'id'>): number {
+  const lift = HERO_RENDER_SIZE * (1 - heroBodyScale(character));
+  return character.id === 'lumi' ? lift / 2 : lift;
 }
 
 /* ------------------------------------------------------------------ *
@@ -2151,11 +2154,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   const y = groundY(laneY) - player.jump - hopArc - hover;
   // Keep the hero close to regular demon height despite different atlas padding.
   const size = HERO_RENDER_SIZE;
-  // Visual-only body scale (Theo 0.85). Applied to the hero BODY blits only,
-  // about the feet anchor at (player.x, y), so his silhouette reads younger
-  // while his feet stay on the lane line. Shield/brace VFX, Earth Marks and
-  // Pebble are drawn elsewhere and keep 1.0.
+  // Visual-only body scale (Theo & Lumi 0.85). Applied to the hero BODY blits
+  // only, about the feet anchor at (player.x, y), so Theo's silhouette reads
+  // younger while his feet stay on the lane line. Lumi flies, so her scale is
+  // applied about her hovering centre instead (`hoverCenterLift` shifts the
+  // anchor up by half the shrink — centre fixed, feet rising into the hover).
+  // Shield/brace VFX, Earth Marks and Pebble are drawn elsewhere and keep 1.0.
   const bodyScale = heroBodyScale(character);
+  const hoverCenterLift = state.char === 'lumi' ? (size * (bodyScale - 1)) / 2 : 0;
   // Yuki's Hexagonal Ice Barrier: a faceted ward drawn behind the sprite
   // while the Tempest barrier pool stands.
   if ((player.frostBarrier ?? 0) > 0) {
@@ -2559,6 +2565,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // the base atlas (both are 512px cells normalized to one ground baseline).
     ctx.save();
     ctx.translate(player.x, y);
+    if (hoverCenterLift) ctx.translate(0, hoverCenterLift);
     ctx.scale(player.facing * bodyScale, bodyScale);
     // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
     // middle, so mid-cast he is upside down and the storm underneath him is
@@ -2639,6 +2646,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
 
     ctx.save();
     ctx.translate(player.x, y);
+    if (hoverCenterLift) ctx.translate(0, hoverCenterLift);
     // Keep Yuki's new skill-pose sheet at crisp 1:1 base game scale (no shrinking).
     const ultSpriteScale = !yukiPoseImg && state.char === 'yuki' && player.attack?.kind === 'ultimate'
       ? YUKI_ULT_SPRITE_SCALE
@@ -10035,15 +10043,25 @@ export function drawCharacterPreview(
     ? usableImage(assets.get(airAtlas.asset), airAtlas.width, airAtlas.height)
     : undefined;
 
-  // Asta & Gwyn keep their skill and ult poses on dedicated cast sheets —
-  // their action atlas only has idle / run / jump / basic, so without this the
-  // dossier preview replayed the basic-attack row for every skill.
+  // Asta, Gwyn & Yuki keep their skill and ult poses on dedicated cast sheets —
+  // Asta/Gwyn's action atlas only has idle / run / jump / basic, and Yuki's
+  // action-atlas cast rows are the retired v3 poses battle no longer paints,
+  // so without this the dossier preview replayed basic / legacy rows.
   let castImg: HTMLImageElement | undefined;
   let castFrame = 0;
   let castLift = 0;
-  if (activeAction && (characterId === 'asta' || characterId === 'gwyn') && activeAction.slot !== 'basic') {
+  if (activeAction && (characterId === 'asta' || characterId === 'gwyn' || characterId === 'yuki') && activeAction.slot !== 'basic') {
     const skillRow = activeAction.slot === 'skill1' ? 0 : activeAction.slot === 'skill2' ? 1 : 2;
-    if (characterId === 'asta') {
+    if (characterId === 'yuki') {
+      // Yuki's dedicated 4x4 skill-pose sheet — the same rows battle casts
+      // from (YUKI_NEW_SKILL_POSE_ROWS): R1 Crescent, R2 Spire, R3 Tempest,
+      // R4 Nova orb summon. While it is still decoding, castImg stays empty
+      // and the generic draw below paints her legacy v3 cast rows instead.
+      castImg = usableImage(assets.get('yukiSkillPoses'), 2048, 2048);
+      if (!castImg) requestAtlasArt(assets, 'yukiSkillPoses');
+      const yukiRow = activeAction.slot === 'ult' ? 3 : skillRow;
+      castFrame = yukiRow * 4 + Math.min(3, Math.floor(actionProgress * 4));
+    } else if (characterId === 'asta') {
       if (activeAction.slot === 'ult') {
         castImg = usableImage(assets.get('astaUltCast'), 2048, 2048);
         if (!castImg) requestAtlasArt(assets, 'astaUltCast');

@@ -76,9 +76,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'yuki',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 100,
+    hp: 80,
     speed: 220,
-    damage: 18,
+    damage: 14,
     range: 108,
     color: '#8de7ff',
     secondary: '#e0f8ff',
@@ -95,9 +95,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'ren',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 115,
+    hp: 92,
     speed: 240,
-    damage: 22,
+    damage: 18,
     range: 114,
     color: '#ffad66',
     secondary: '#ffe0a3',
@@ -116,9 +116,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     atlasSize: 2048,
     // Balanced prototype values: fragile, fast, and built around tempo.
     // SB_Stage1 §5: 105 HP (was 90) so Zeko clears alongside the roster.
-    hp: 105,
+    hp: 84,
     speed: 270,
-    damage: 17,
+    damage: 14,
     range: 102,
     color: '#67e8f9',
     secondary: '#f6d58a',
@@ -136,11 +136,16 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     cellSize: 512,
     atlasSize: 2048,
     // Fragile long-range marksman: trades HP and close-up power for reach and utility.
-    hp: 82,
+    hp: 66,
     speed: 235,
+    // Visual-only, like Theo: she draws at 0.85 so the tiny guardian-spirit
+    // read survives her Ethereal Flight hover. Hers scales about her hovering
+    // centre instead of pinning to the lane (see drawPlayer) — she flies, so
+    // there is no ground line to keep. Hurtbox/reach/VFX/pet stay 1.0.
+    renderScale: 0.85,
     // SB_B10: 16 -> 20. Extra HP changed nothing for Lumi (she loses the
     // damage race, not attrition); +25% basic damage is the lever.
-    damage: 20,
+    damage: 16,
     range: 215,
     color: '#8be9e2',
     secondary: '#f9c5d5',
@@ -163,9 +168,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     renderScale: 0.85,
     // Frontline companion brawler: the roster's tankiest hunter, mid-reach
     // spirit-fists, lower burst speed than Zeko. Ships with Pebble the pet.
-    hp: 125,
+    hp: 100,
     speed: 232,
-    damage: 19,
+    damage: 15,
     range: 148,
     color: '#34d399',
     secondary: '#a7f3d0',
@@ -184,11 +189,11 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     atlasSize: 2048,
     // High-mobility skirmisher: fragile-ish, fast (plus Grimm's +6% bonded
     // speed), mid-range hex bolts. Ships with Grimm the shadow-cat pet.
-    hp: 98,
+    hp: 78,
     speed: 252,
     // SB_B10: 15 -> 21 (+6). Cleanest single change: 58% -> 85% in the
     // narrow arena; Vexa behaves like a normal hero (damage works).
-    damage: 21,
+    damage: 17,
     range: 205,
     color: '#a855f7',
     secondary: '#e9d5ff',
@@ -206,9 +211,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'hana',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 102,
+    hp: 82,
     speed: 236,
-    damage: 16,
+    damage: 13,
     // SB_B10: 340 -> 200. At 340 she was 100% at either arena width; the
     // cut forces her to fight at mid-range like the rest of the roster.
     range: 200,
@@ -227,9 +232,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'jorux',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 96,
+    hp: 77,
     speed: 228,
-    damage: 18,
+    damage: 14,
     range: 240,
     color: '#dc2626',
     secondary: '#38bdf8',
@@ -245,9 +250,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'astaAction',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 94,
+    hp: 75,
     speed: 224,
-    damage: 14,
+    damage: 11,
     range: 340,
     color: '#4ade80',
     secondary: '#f6d58a',
@@ -263,9 +268,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     asset: 'gwynAction',
     cellSize: 512,
     atlasSize: 2048,
-    hp: 94,
+    hp: 75,
     speed: 238,
-    damage: 16,
+    damage: 13,
     range: 195,
     color: '#22d3ee',
     secondary: '#fbbf24',
@@ -623,7 +628,7 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
     cooldown: 6.5,
     castDuration: 0.42,
     hitAt: 0.07,
-    damage: 26,
+    damage: 21,
   },
   glacialSpire: {
     name: 'Glacial Spire',
@@ -632,7 +637,7 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
     cooldown: 9,
     castDuration: 0.72,
     hitAt: 0.1,
-    damage: 20,
+    damage: 16,
   },
   blizzardTempest: {
     name: 'Blizzard Tempest',
@@ -641,8 +646,8 @@ export const YUKI_SKILLS: Record<YukiSkill, SkillDefinition> = {
     cooldown: 12,
     castDuration: 0.32,
     hitAt: 0.06,
-    // SB_Stage1 §5: 20 (was 12) — a long-cooldown skill must out-hit a basic.
-    damage: 20,
+    // -20% skill damage pass (was 20).
+    damage: 16,
   },
 };
 
@@ -661,7 +666,7 @@ export const YUKI_FROSTBITE = {
   critChance: 0.18,
   critMultiplier: 1.5,
   shatterCritBonus: 0.35,
-  shatterBurstDamage: 14,
+  shatterBurstDamage: 11,
   shatterBurstRadius: 95,
   spireLaunchDuration: 0.45,
   spireLaunchHeight: 44,
@@ -682,7 +687,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
     cooldown: 3,
     castDuration: 0.5,
     hitAt: 0.06,
-    damage: 30,
+    damage: 24,
   },
   flameWheel: {
     name: 'Flame Wheel',
@@ -691,7 +696,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
     cooldown: 6,
     castDuration: 0.72,
     hitAt: 0.1,
-    damage: 24,
+    damage: 19,
   },
   dragonsBreath: {
     name: 'Dragon’s Breath',
@@ -700,7 +705,7 @@ export const REN_SKILLS: Record<RenSkill, SkillDefinition> = {
     cooldown: 8.5,
     castDuration: 0.65,
     hitAt: 0.08,
-    damage: 12,
+    damage: 10,
   },
 };
 
@@ -717,25 +722,25 @@ export const ZEKO_SKILLS: Record<ZekoSkill, SkillDefinition> = {
     cooldown: 2.0,
     castDuration: 0.48,
     hitAt: 0.06,
-    damage: 24,
+    damage: 19,
   },
   stormbellSpin: {
     name: 'Stormbell Spin',
-    description: 'He leaves the floor and flips, dropping the storm into his own lane: 10 a pulse for 0.9s and +1 Static a hit, invulnerable throughout. Nothing under him is safe — nothing in the next lane is touched.',
+    description: 'He leaves the floor and flips, dropping the storm into his own lane: 8 a pulse for 0.9s and +1 Static a hit, invulnerable throughout. Nothing under him is safe — nothing in the next lane is touched.',
     key: 'I / 2',
     cooldown: 5.5,
     castDuration: 0.9,
     hitAt: 0.1,
-    damage: 10,
+    damage: 8,
   },
   cracklingBarrage: {
     name: 'Crackling Barrage',
-    description: 'Four arcs lance out both ways and chain up to 4 demons each for 18. They burn enemy shots out of the air, shove demons back 12px, and slow them for 2.5s.',
+    description: 'Four arcs lance out both ways and chain up to 4 demons each for 14. They burn enemy shots out of the air, shove demons back 12px, and slow them for 2.5s.',
     key: 'O / 3',
     cooldown: 7,
     castDuration: 0.62,
     hitAt: 0.08,
-    damage: 18,
+    damage: 14,
   },
 };
 
@@ -748,7 +753,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
     castDuration: 0.32,
     hitAt: 0.08,
     // Per-arrow tick; the frame-8 lotus detonation adds SPIRIT_BLOOM_BARRAGE.detonateDamage.
-    damage: 9,
+    damage: 7,
   },
   spiritLattice: {
     name: 'Spirit Lattice',
@@ -758,7 +763,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
     castDuration: 0.28,
     hitAt: 0.06,
     // Frame-3 bind; the frame-9 shatter adds SPIRIT_THREAD.latticeShatterPerStack per stack.
-    damage: 12,
+    damage: 10,
   },
   faerieWard: {
     name: 'Faerie Ward',
@@ -767,7 +772,7 @@ export const LUMI_SKILLS: Record<LumiSkill, SkillDefinition> = {
     cooldown: 11,
     castDuration: 0.16,
     hitAt: 0.05,
-    damage: 16,
+    damage: 13,
   },
 };
 
@@ -780,7 +785,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
     castDuration: 0.45,
     hitAt: 0.08,
     // Per-tick flurry damage; the frame-10 finisher uses SPIRIT_FIST_BARRAGE.finisherDamage.
-    damage: 6,
+    damage: 5,
   },
   seismicCounter: {
     name: 'Seismic Counter',
@@ -789,7 +794,7 @@ export const THEO_SKILLS: Record<TheoSkill, SkillDefinition> = {
     cooldown: 7,
     castDuration: 0.3,
     hitAt: 0.05,
-    damage: 30,
+    damage: 24,
   },
   earthAegis: {
     name: 'Earth-Spirit Aegis',
@@ -810,7 +815,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
     cooldown: 6,
     castDuration: 0.35,
     hitAt: 0.05,
-    damage: 8, // pass-through damage; the decoy detonation carries the rest
+    damage: 6, // pass-through damage; the decoy detonation carries the rest
   },
   crescentSweep: {
     name: 'Crescent Sweep',
@@ -819,7 +824,7 @@ export const VEXA_SKILLS: Record<VexaSkill, SkillDefinition> = {
     cooldown: 4.5,
     castDuration: 0.4,
     hitAt: 0.1,
-    damage: 16,
+    damage: 13,
   },
   hallOfMirrors: {
     name: 'Hall of Mirrors',
@@ -871,14 +876,14 @@ export const HEX_BOLT = {
 export const VEXA_DECOYS = {
   tauntRange: 320,
   /** Mirage Step decoy left by a plain dash (no blind). */
-  dash: { duration: 1.0, damage: 10, radius: 105, slowDuration: 1.0 },
+  dash: { duration: 1.0, damage: 8, radius: 105, slowDuration: 1.0 },
   /** Shadow Blink decoy: taunts for 1.5s, then bursts into blinding hex mist. */
-  blink: { duration: 1.5, damage: 16, radius: 118, slowDuration: 1.5 },
+  blink: { duration: 1.5, damage: 13, radius: 118, slowDuration: 1.5 },
   /**
    * Hall of Mirrors: the three clones taunt for 2.5s, then shatter in a rapid
    * left -> centre -> right cascade (`step` between detonations).
    */
-  mirrors: { duration: 2.5, step: 0.22, damage: 20, radius: 132, slowDuration: 2.5 },
+  mirrors: { duration: 2.5, step: 0.22, damage: 16, radius: 132, slowDuration: 2.5 },
   /** Grimm's Eclipse Howl empowers live decoys (detonation damage ×1.3). */
   empoweredMultiplier: 1.3,
 } as const;
@@ -896,7 +901,7 @@ export const CRESCENT_SWEEP = {
 /** Phantom Eclipse (ultimate): screen-wide ambush that detonates every active Hex. */
 export const PHANTOM_ECLIPSE = {
   name: 'Phantom Eclipse (Shadow Burst)', key: 'E / K',
-  radius: 1600, damage: 26, bossStun: 0.8, stun: 2, slowDuration: 2,
+  radius: 1600, damage: 21, bossStun: 0.8, stun: 2, slowDuration: 2,
   /** Grimm's Eclipse energy surge: +15% movement for 5s after the ultimate. */
   speedBuffPct: 0.15, speedBuffDuration: 5,
 } as const;
@@ -952,9 +957,9 @@ export const SEISMIC_COUNTER = {
  */
 export const GOLEM_AWAKENING = {
   name: 'Colossal Golem Awakening (Shadow Burst)', key: 'E / K',
-  radius: 430, damage: 48, bossStun: 0.6, stun: 1.4,
+  radius: 430, damage: 38, bossStun: 0.6, stun: 1.4,
   fps: 15, duration: 1.067, invulnDuration: 0.267, anchorOffset: 60,
-  firstHitFrame: 7, quakeFrame: 8, quakeTickFrame: 11, quakeTickDamage: 8,
+  firstHitFrame: 7, quakeFrame: 8, quakeTickFrame: 11, quakeTickDamage: 6,
 } as const;
 
 /** Pebble the pet: dedicated 4x4 sheet (idle · follow · assist · sync rows). */
@@ -987,7 +992,7 @@ export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
     cooldown: 5.5,
     castDuration: 0.42,
     hitAt: 0.14,
-    damage: 24,
+    damage: 19,
   },
   starfallRibbon: {
     name: 'Starfall Ribbon',
@@ -996,7 +1001,7 @@ export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
     cooldown: 6,
     castDuration: 0.45,
     hitAt: 0.12,
-    damage: 28,
+    damage: 22,
   },
   dreamstepBloom: {
     name: 'Dreamstep Bloom',
@@ -1005,14 +1010,14 @@ export const HANA_SKILLS: Record<HanaSkill, SkillDefinition> = {
     cooldown: 7.5,
     castDuration: 0.36,
     hitAt: 0.08,
-    damage: 20,
+    damage: 16,
   },
 };
 
 export const THOUSAND_PETAL_ECLIPSE = {
   name: 'Thousand-Petal Eclipse (Shadow Burst)',
   key: 'E / K',
-  damage: 94,
+  damage: 75,
   radius: 1600,
   healHp: 12, // rebalance: 18 → 12 (the wide blast's subsidy, not the blast)
   lanternHeal: 10,
@@ -1020,18 +1025,18 @@ export const THOUSAND_PETAL_ECLIPSE = {
 } as const;
 
 export const JORUX_TUNING = {
-  sigilDamage: 38, // S1 listed total (14 contact + 24 starburst detonation below)
+  sigilDamage: 30, // S1 listed total (11 contact + 19 starburst detonation below)
   sigilLifetimeSec: 7.0,
   sigilRadius: 72,
   maxActiveSigils: 4,
-  swapDamage: 63, // S3 listed total (21/head × 3 lanes below)
+  swapDamage: 51, // S3 listed total (17/head × 3 lanes below)
   swapKnockback: 26,
   swapFallbackBlink: 160,
   swapSynergyHitStop: 0.045,
   swapSynergyDelaySec: 0.03,
-  lanceDamage: 26,
-  starfallFinisherDamage: 56, // slam damage (Phase 3, all enemies)
-  starfallDiveDamage: 32, // dragon dive touchdown damage (Phase 2 landing, near target)
+  lanceDamage: 21,
+  starfallFinisherDamage: 45, // slam damage (Phase 3, all enemies)
+  starfallDiveDamage: 26, // dragon dive touchdown damage (Phase 2 landing, near target)
   starfallDiveWindowPx: 260, // dive strike window around the target (x distance, any lane)
   starfallAnchorAheadPx: 220, // ult anchor/dive target sits this far in front of Jorux
   starfallDiveAtSec: 0.41, // dive touchdown delay after the barrage starts (cast ~0.76s)
@@ -1044,19 +1049,19 @@ export const JORUX_TUNING = {
   barrierHp: 45, // Dragon Barrier pool granted at Azure Overdrive (5 stacks)
   empoweredDamageMult: 1.3,
   empoweredRadiusMult: 1.25,
-  orbDamage: 14, // Azure Dragon Sphere contact (pierce) damage
-  orbExplodeDamage: 24, // Azure Dragon Sphere starburst detonation damage
+  orbDamage: 11, // Azure Dragon Sphere contact (pierce) damage
+  orbExplodeDamage: 19, // Azure Dragon Sphere starburst detonation damage
   orbSpeed: 720,
   orbDurationSec: 1.15,
   orbExplodeRadius: 120,
   orbDragSlowSec: 0.8, // light demons dragged in the orb tail are slowed
-  rushPillarDamage: 8, // Coiling Dragon Rush wake flame pillars
+  rushPillarDamage: 6, // Coiling Dragon Rush wake flame pillars
   rushPillarRadius: 85,
-  dragonHeadDamage: 21, // Tri-Dragon Barrage per-head damage
+  dragonHeadDamage: 17, // Tri-Dragon Barrage per-head damage
   dragonHeadSpeed: 800,
   dragonHeadDurationSec: 0.9,
   dragonHeadKnockback: 42,
-  pillarDamage: 14, // Azure Overdrive empowered flame pillars
+  pillarDamage: 11, // Azure Overdrive empowered flame pillars
   pillarDelaySec: 0.25,
 } as const;
 
@@ -1093,7 +1098,7 @@ export const JORUX_SKILLS: Record<JoruxSkill, SkillDefinition> = {
 export const SANCTUARY_OF_FIRST_BLOOM = {
   name: 'Sanctuary of the First Bloom',
   key: 'E / K',
-  damage: 54,
+  damage: 43,
   radius: 340,
   // Exact 16-frame choreography durations (ms) matching Asta's hero Ult sheet & VFX sheet 1:1.
   frameDurationsMs: [
@@ -1125,7 +1130,7 @@ export const ASTA_SKILLS: Record<'herbTonicToss' | 'vineWard' | 'cloverBreeze', 
     cooldown: 6,
     castDuration: 0.45,
     hitAt: 0.14,
-    damage: 16,
+    damage: 13,
   },
   vineWard: {
     name: 'Vine Ward',
@@ -1134,7 +1139,7 @@ export const ASTA_SKILLS: Record<'herbTonicToss' | 'vineWard' | 'cloverBreeze', 
     cooldown: 10,
     castDuration: 0.5,
     hitAt: 0.12,
-    damage: 14,
+    damage: 11,
   },
   cloverBreeze: {
     name: 'Clover Breeze',
@@ -1143,14 +1148,14 @@ export const ASTA_SKILLS: Record<'herbTonicToss' | 'vineWard' | 'cloverBreeze', 
     cooldown: 12,
     castDuration: 0.62,
     hitAt: 0.16,
-    damage: 18,
+    damage: 14,
   },
 };
 
 export const SCARLET_STARFALL = {
   name: 'Sky Dragon Descent (Shadow Burst)',
   key: 'E / K',
-  damage: 88,
+  damage: 70,
   radius: 1600,
   duration: 1.85,
 } as const;
@@ -1163,7 +1168,7 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
     cooldown: 6,
     castDuration: 0.48,
     hitAt: 0.16,
-    damage: 18, // synced to GWYN_DAMAGE.pve.s1Authority (13 PvP)
+    damage: 14, // synced to GWYN_DAMAGE.pve.s1Authority (10 PvP)
   },
   shadowExchange: {
     name: 'Shadow Exchange',
@@ -1172,7 +1177,7 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
     cooldown: 8,
     castDuration: 0.44,
     hitAt: 0.14,
-    damage: 22, // synced to GWYN_DAMAGE.pve.s2Exchange (16 PvP)
+    damage: 18, // synced to GWYN_DAMAGE.pve.s2Exchange (13 PvP)
   },
   paleDomain: {
     name: 'Domain of the Pale Monarch',
@@ -1181,7 +1186,7 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
     cooldown: 13,
     castDuration: 0.58,
     hitAt: 0.2,
-    damage: 12, // synced to GWYN_DAMAGE.pve.s3DomainFlat (0 PvP)
+    damage: 10, // synced to GWYN_DAMAGE.pve.s3DomainFlat (0 PvP)
   },
 };
 
@@ -1200,27 +1205,27 @@ export interface GwynDamageConfig {
 
 export const GWYN_DAMAGE: Record<'pve' | 'pvp', GwynDamageConfig> = {
   pve: {
-    baseHp: 94,
-    baseDmg: 16,
-    basicCombo: [10, 12, 18],
-    s1Authority: 18,
-    s2Exchange: 22,
+    baseHp: 75,
+    baseDmg: 13,
+    basicCombo: [8, 10, 14],
+    s1Authority: 14,
+    s2Exchange: 18,
     s2ExecuteBonus: 0.20,
-    s3DomainFlat: 12,
+    s3DomainFlat: 10,
     s3DomainSoldierAtkBonus: 0.25,
-    s4Hits: [15, 19, 27, 15],
+    s4Hits: [12, 15, 22, 12],
     soldierAtkRatio: 0.40,
   },
   pvp: {
-    baseHp: 94,
-    baseDmg: 16,
-    basicCombo: [9, 10, 15],
-    s1Authority: 13,
-    s2Exchange: 16,
+    baseHp: 75,
+    baseDmg: 13,
+    basicCombo: [7, 8, 12],
+    s1Authority: 10,
+    s2Exchange: 13,
     s2ExecuteBonus: 0.15,
     s3DomainFlat: 0,
     s3DomainSoldierAtkBonus: 0.15,
-    s4Hits: [10, 13, 18, 11],
+    s4Hits: [8, 10, 14, 9],
     soldierAtkRatio: 0.25,
   },
 };
@@ -1228,7 +1233,7 @@ export const GWYN_DAMAGE: Record<'pve' | 'pvp', GwynDamageConfig> = {
 export const LEGION_OF_ASH = {
   name: 'Command: Arise — Legion of Ash',
   key: 'E / K',
-  damage: 76, // synced to GWYN_DAMAGE.pve.s4Hits sum (15+19+27+15; 52 PvP)
+  damage: 61, // synced to GWYN_DAMAGE.pve.s4Hits sum (12+15+22+12; 41 PvP)
   radius: 360,
   frameDurationsMs: [
     110, 110, 110, 150, // Row 1 (F01–F04): Awakening, Beacon, Ascent, Apex Hold
@@ -1370,9 +1375,9 @@ export const HERO_UPDATES: Partial<Record<CharacterId, HeroUpdateEntry>> = {
 export const SOLAR_INFERNO = {
   name: 'Solar Inferno (Shadow Burst)',
   key: 'E / K',
-  damage: 82,
+  damage: 66,
   radius: 1400,
-  burn: 8,
+  burn: 6,
   knockback: 42,
 } as const;
 
@@ -1534,8 +1539,8 @@ export const SPIRIT_ARROW = {
   spawnOffset: 30,
   contactAhead: 82,
   contactBehind: 60,
-  /** Traded down 14 -> 11 to pay for the ~902px archer reach (heavy arrows: 21 -> 17). */
-  damage: 11,
+  /** -20% damage pass (was 11). */
+  damage: 9,
   /** Energy restored on every demon the arrow touches. */
   energyPerHit: 4,
   /** Demons struck beyond the first before the shaft dissolves. */
@@ -1642,7 +1647,7 @@ export const FAERIE_WARD = {
 export const GLACIAL_NOVA = {
   name: 'Glacial Nova (Shadow Burst)',
   key: 'E / K',
-  damage: 68,
+  damage: 54,
   // Screen-wide: the freeze wave catches every demon on screen (any lane).
   radius: 1200,
   freeze: 2.5,
@@ -1651,11 +1656,11 @@ export const GLACIAL_NOVA = {
 export const TEMPEST_FANG_OVERDRIVE = {
   name: 'Tempest Fang Overdrive (Shadow Burst)',
   key: 'E / K',
-  damage: 64,
+  damage: 51,
   range: 350,
   stun: 1.5,
   bossStun: 0.6,
-  staticBonus: 12,
+  staticBonus: 10,
 } as const;
 
 /**
@@ -1673,9 +1678,9 @@ export const CELESTIAL_SOUL_WEAVER = {
   duration: 16 / 12,
   radius: 1400,
   rainFrames: [4, 5, 6, 7] as const,
-  rainDamage: 12,
+  rainDamage: 10,
   burstFrame: 8,
-  burstDamage: 42,
+  burstDamage: 34,
   stun: 2,
   bossStun: 0.8,
   invulnFrames: 9,
@@ -1978,9 +1983,9 @@ export const SPIRIT_FIST_BARRAGE = {
   fps: 17,
   anchorOffset: 40,
   tickFrames: [3, 5, 7] as const,
-  tickDamage: 6,
+  tickDamage: 5,
   finisherFrame: 10,
-  finisherDamage: 18,
+  finisherDamage: 14,
   range: 255,
   finisherRange: 275,
   backReach: 20,

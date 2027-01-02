@@ -37,9 +37,9 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(j.name).toBe('Jorux');
     expect(j.className).toBe('The Azure Dragon Fist');
     expect(j.age).toBe(25);
-    expect(j.hp).toBe(96);
+    expect(j.hp).toBe(77); // -20% base stats pass (was 96)
     expect(j.speed).toBe(228);
-    expect(j.damage).toBe(18);
+    expect(j.damage).toBe(14); // -20% base stats pass (was 18)
     expect(j.range).toBe(240);
     expect(j.color).toBe('#dc2626');
     expect(j.secondary).toBe('#38bdf8');
@@ -47,7 +47,7 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     expect(JORUX_SKILLS.sigilSpread.cooldown).toBe(6.5);
     expect(JORUX_SKILLS.rubyLance.cooldown).toBe(7.0);
     expect(JORUX_SKILLS.crimsonSwap.cooldown).toBe(8.5);
-    expect(SCARLET_STARFALL.damage).toBe(88);
+    expect(SCARLET_STARFALL.damage).toBe(70); // -20% skill/ult pass (was 88)
   });
 
   it('Azure Dragon Sphere fires a piercing orb that detonates in a starburst', () => {
@@ -236,7 +236,7 @@ describe('Jorux (The Azure Dragon Fist)', () => {
     // Dive touchdown (~0.76s) + finisher slam (~0.8s): the far dummy has
     // already eaten the 56-damage surge before the old 1.6s mark.
     step(state, 0.3);
-    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 56);
+    expect(state.enemies[0].hp).toBeLessThanOrEqual(500 - 45); // -20% finisher (was 56)
     step(state, 1.5);
     expect(state.joruxStarfall).toBeNull();
   });

@@ -92,8 +92,8 @@ describe('Vexa roster wiring', () => {
       name: 'Vexa',
       className: 'Mirage Trickster',
       petId: 'grimm',
-      hp: 98,
-      damage: 21, // SB_B10 balance pass (15 -> 21)
+      hp: 78, // -20% base stats pass (was 98)
+      damage: 17, // -20% base stats pass (was 21)
       ultimate: 'Phantom Eclipse (Shadow Burst)',
     });
     expect(ATLASES.vexa).toMatchObject({ asset: 'vexa', columns: 4, rows: 4, cellSize: 512 });

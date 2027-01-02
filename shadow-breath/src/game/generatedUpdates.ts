@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1c1e4c2",
+    "version": "#3383234",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Give all six ranged minions a projectile sheet",
+    "title": "Give Kitsune a procedural wind-up cue, pin…",
     "highlights": [
+      "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
       "Give all six ranged minions a projectile sheet",
       "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
       "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",

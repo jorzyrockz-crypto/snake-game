@@ -3209,3 +3209,42 @@
   object-fit: cover;
   pointer-events: none;
 }
+
+/* ── Dossier entry reveal ────────────────────────────────────────────────
+   Mirrors the title-screen mode-deck entrance (mode-card-reveal in
+   styles.css): the dossier blocks fade/rise in a gentle stagger instead of
+   the whole column fading as one block. Replays on entry and on every hero
+   switch because .spotlight-dossier is keyed by hero id. The figure keeps
+   its bespoke spotlightHeroEnter — its final keyframe owns the parallax
+   transform, which the mode reveal's `transform: none` would override. */
+.spotlight-dossier {
+  animation: none;
+}
+
+.spotlight-dossier > * {
+  animation: mode-card-reveal .7s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+
+.spotlight-dossier > *:nth-child(1) { animation-delay: .05s; }
+.spotlight-dossier > *:nth-child(2) { animation-delay: .13s; }
+.spotlight-dossier > *:nth-child(3) { animation-delay: .21s; }
+.spotlight-dossier > *:nth-child(4) { animation-delay: .29s; }
+.spotlight-dossier > *:nth-child(5) { animation-delay: .37s; }
+.spotlight-dossier > *:nth-child(6) { animation-delay: .45s; }
+.spotlight-dossier > *:nth-child(7) { animation-delay: .53s; }
+
+.spotlight-dock {
+  animation: mode-card-reveal .7s cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: .37s;
+}
+
+.spotlight-cta-wrap {
+  animation: mode-card-reveal .7s cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: .53s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-dossier > *,
+  .spotlight-dock,
+  .spotlight-cta-wrap { animation: none; }
+}

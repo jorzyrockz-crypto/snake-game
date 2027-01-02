@@ -7,6 +7,7 @@ import {
   applyGraphicsPreset,
   detectMatchingPreset,
   isUntouchedDefaultGraphics,
+  menuAmbientParticlesMode,
   migrateGraphicsForDevice,
   nextDegradeLevel,
   patchGraphicsSettings,
@@ -88,9 +89,19 @@ describe('graphicsSettings', () => {
   });
 
   it('keeps Hero Sprite Quality as a separate dial: crisp by default, preset-independent, sanitized', () => {
-    // Every preset defaults to crisp (the always-crisp hero behaviour).
-    for (const id of ['low', 'medium', 'mobile', 'high', 'ultra'] as const) {
+    // Every preset defaults to crisp (the always-crisp hero behaviour) —
+    // except Low, which seeds 'balanced': Crisp's resolution lift blew the
+    // Low backing store up ~9x on landscape phones, and the governor's
+    // rescue steps then read as constant flicker on weak GPUs.
+    expect(GRAPHICS_PRESETS.low.heroSpriteQuality).toBe('balanced');
+    for (const id of ['medium', 'mobile', 'high', 'ultra'] as const) {
       expect(GRAPHICS_PRESETS[id].heroSpriteQuality).toBe('crisp');
+    }
+    // The cinematic grade likewise seeds OFF on Low (a full-screen CSS
+    // filter pass per repaint); every other preset keeps the default-ON grade.
+    expect(GRAPHICS_PRESETS.low.cinematicGrade).toBe(false);
+    for (const id of ['medium', 'mobile', 'high', 'ultra'] as const) {
+      expect(GRAPHICS_PRESETS[id].cinematicGrade).toBe(true);
     }
     // Changing only the hero dial does not flip the preset to Custom...
     const lowPerformance = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'performance' });
@@ -109,7 +120,9 @@ describe('graphicsSettings', () => {
   });
 
   it('Crisp hero lifts the DPR/renderScale caps through degrade 4; only the level-5 hard floor overrides it', () => {
-    const low = applyGraphicsPreset('low'); // dprCap 1.0, renderScale 0.75, hero crisp
+    // Low now SEEDS balanced; set the hero dial crisp explicitly (what a
+    // player who picked Crisp on the Low preset would carry).
+    const low = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'crisp' }); // dprCap 1.0, renderScale 0.75
     const lifted = withCrispHeroResolution(low, 0);
     expect(lifted.dprCap).toBeGreaterThanOrEqual(3);
     expect(lifted.renderScale).toBe(1);
@@ -126,6 +139,12 @@ describe('graphicsSettings', () => {
     // so a busy wave can never strip the hero's sharpness at the hard floor.
     expect(withCrispHeroResolution(low, 5, true).dprCap).toBeGreaterThanOrEqual(3);
     expect(withCrispHeroResolution(low, 5, true).renderScale).toBe(1);
+    // Low-tier devices refuse the lift outright (the runtime passes
+    // allowLift=false for them): settings pass through untouched at every
+    // degrade level, so the capped backing store never blows up ~9x and
+    // sends the governor into resize pops.
+    expect(withCrispHeroResolution(low, 0, false, false)).toEqual(low);
+    expect(withCrispHeroResolution(low, 4, false, false)).toEqual(low);
     // Ultra no longer stacks a 2.0 DPR cap under its 1.25 render scale.
     expect(GRAPHICS_PRESETS.ultra.dprCap).toBe(1.5);
     expect(GRAPHICS_PRESETS.ultra.renderScale).toBe(1.25);
@@ -272,5 +291,35 @@ describe('device default migration & adaptive governor', () => {
     expect(nextDegradeLevel(0, 43, 181, cap30Frame)).toBe(1);
     expect(nextDegradeLevel(0, 43, 100, cap30Frame)).toBe(0);
     expect(nextDegradeLevel(0, 42, 1000, cap30Frame)).toBe(0);
+  });
+});
+
+describe('menuAmbientParticlesMode', () => {
+  it('keeps menus alive on devices that start on the stock Low preset', () => {
+    const low = applyGraphicsPreset('low');
+    // Weak device: the Medium-density layer instead of the battle 'off'.
+    expect(menuAmbientParticlesMode(low, 'low')).toBe('low');
+    // Supported device that merely runs the Low battle preset: full menus.
+    expect(menuAmbientParticlesMode(low, 'mobile')).toBe('full');
+  });
+
+  it('lifts stock medium/mobile menus to full only where supported', () => {
+    expect(menuAmbientParticlesMode(applyGraphicsPreset('medium'), 'mobile')).toBe('full');
+    expect(menuAmbientParticlesMode(applyGraphicsPreset('mobile'), 'mobile')).toBe('full');
+    expect(menuAmbientParticlesMode(applyGraphicsPreset('medium'), 'low')).toBe('low');
+  });
+
+  it('never downgrades a stock full dial', () => {
+    expect(menuAmbientParticlesMode(applyGraphicsPreset('high'), 'low')).toBe('full');
+    expect(menuAmbientParticlesMode(applyGraphicsPreset('ultra'), 'low')).toBe('full');
+  });
+
+  it('respects hand-tuned custom dials verbatim', () => {
+    const dialOff = patchGraphicsSettings(applyGraphicsPreset('high'), { ambientParticles: 'off' });
+    expect(detectMatchingPreset(dialOff)).toBe('custom');
+    expect(menuAmbientParticlesMode(dialOff, 'high')).toBe('off');
+
+    const dialLow = patchGraphicsSettings(applyGraphicsPreset('high'), { ambientParticles: 'low' });
+    expect(menuAmbientParticlesMode(dialLow, 'high')).toBe('low');
   });
 });

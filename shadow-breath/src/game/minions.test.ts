@@ -256,9 +256,11 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     expect(sheetDraws.every((d) => d.op === 'screen')).toBe(true);
   });
 
-  it('keeps the hero sprite on high-quality smoothing even on the Low preset', () => {
+  it('keeps the hero on HQ smoothing + default art on the Low preset (balanced seed)', () => {
     const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
-    const state = createGameState('yuki', 'story');
+    // Ren (square 2048 atlas) so the square fake sheets below are usable
+    // images; Yuki's 2048x3072 sheet would reject the fake's 1024 height.
+    const state = createGameState('ren', 'story');
     state.enemies = [];
     state.bossHazards = [];
     drawGame(recordingCtx(draws), state, fakeAssets, undefined, applyGraphicsPreset('low'));
@@ -267,14 +269,18 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     const heroDraws = draws.filter((d) => d.w === 148);
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'high')).toBe(true);
-    // Crisp (the Low preset default) also prefers the full-res hero sheet:
-    // a 2048 atlas cell is 512px wide, not the 256px mobile-variant cell.
-    expect(heroDraws.every((d) => d.sw === 512)).toBe(true);
+    // Low seeds 'balanced': HQ smoothing with the device-default art variant
+    // (256px mobile-variant cell), NOT Crisp's full-res sheet — the Crisp
+    // resolution lift is what blew up weak-GPU backing stores and popped
+    // resolution flicker (see the Low preset note in graphicsSettings.ts).
+    expect(heroDraws.every((d) => d.sw === 256)).toBe(true);
   });
 
   it('Hero Performance dial drops the hero to cheap smoothing + default art', () => {
     const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
-    const state = createGameState('yuki', 'story');
+    // Ren (square 2048 atlas): see the balanced-seed test above — Yuki's
+    // 2048x3072 sheet rejects this harness's square fake images.
+    const state = createGameState('ren', 'story');
     state.enemies = [];
     state.bossHazards = [];
     const graphics = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'performance' });

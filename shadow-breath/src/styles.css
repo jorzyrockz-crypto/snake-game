@@ -1857,13 +1857,13 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   to { opacity: 1; transform: none; }
 }
 .title-mode-deck .title-mode-hero,
-.title-mode-deck .title-mode-card { animation: mode-card-reveal .5s ease backwards; }
+.title-mode-deck .title-mode-card { animation: mode-card-reveal .7s cubic-bezier(.22, 1, .36, 1) backwards; }
 .title-mode-deck .title-mode-hero { animation-delay: .05s; }
-.title-mode-grid .title-mode-card:nth-child(1) { animation-delay: .12s; }
-.title-mode-grid .title-mode-card:nth-child(2) { animation-delay: .18s; }
-.title-mode-grid .title-mode-card:nth-child(3) { animation-delay: .24s; }
-.title-mode-grid .title-mode-card:nth-child(4) { animation-delay: .30s; }
-.title-mode-grid .title-mode-card:nth-child(5) { animation-delay: .36s; }
+.title-mode-grid .title-mode-card:nth-child(1) { animation-delay: .13s; }
+.title-mode-grid .title-mode-card:nth-child(2) { animation-delay: .21s; }
+.title-mode-grid .title-mode-card:nth-child(3) { animation-delay: .29s; }
+.title-mode-grid .title-mode-card:nth-child(4) { animation-delay: .37s; }
+.title-mode-grid .title-mode-card:nth-child(5) { animation-delay: .45s; }
 @media (prefers-reduced-motion: reduce) {
   .title-mode-deck .title-mode-hero,
   .title-mode-deck .title-mode-card { animation: none; }

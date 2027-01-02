@@ -6,6 +6,7 @@ import { DEFAULT_SAVE } from '../save';
 import { applyDevUnlockFromQuery } from '../game/devUnlocks';
 import { emptyChapterStars, type ChapterStarsMap, type DifficultyId } from '../game/difficulty';
 import { TitleScreen } from './TitleScreen';
+import type { AudioManager } from '../audio';
 
 const plain = (html: string) => html.replace(/<!-- -->/g, '');
 
@@ -56,6 +57,7 @@ function home(save: Partial<typeof DEFAULT_SAVE> = {}) {
       onOpenArena={() => {}}
       onToggleMute={() => {}}
       onCredits={() => {}}
+      audio={{ hover: () => {} } as unknown as AudioManager}
     />,
   ));
 }

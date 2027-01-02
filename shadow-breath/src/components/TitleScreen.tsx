@@ -7,8 +7,9 @@ import { STORY_CHAPTERS } from '../game/config';
 import { totalStarsFor } from '../game/difficulty';
 import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { menuAmbientParticlesMode } from '../game/graphicsSettings';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
-import type { UiCue } from '../audio';
+import type { AudioManager, UiCue } from '../audio';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -29,6 +30,7 @@ interface TitleScreenProps {
   onOpenArena?: () => void;
   onToggleMute: () => void;
   onCredits: () => void;
+  audio: AudioManager;
   /** Tactile cue callback — the modal backdrop has no delegated click of its own. */
   onUiCue?: (cue: UiCue, value?: number) => void;
 }
@@ -97,11 +99,18 @@ export function TitleScreen({
   onOpenArena,
   onToggleMute,
   onCredits,
+  audio,
   onUiCue,
 }: TitleScreenProps) {
   const storyStars = totalStarsFor(save.chapterStars, save.difficulty);
   const maxStoryStars = STORY_CHAPTERS * 3;
   const hasStoryProgress = storyStars > 0 || save.best > 0;
+  // Mode-card hover tick: a soft pitch ladder across the deck (pan hint
+  // 0..1), mirroring the dossier roster hover. audio.hover debounces
+  // internally and respects the mute, so mouseenter + focus can share it.
+  const playCardHover = (index: number) => {
+    audio.hover(Math.min(0.9, 0.14 * (index + 1)));
+  };
   const handleModeCard = (id: HomeModeCard['id']) => {
     if (id === 'arena') {
       // The arena card opens an overlay instead of routing through openMenu's
@@ -230,7 +239,7 @@ export function TitleScreen({
 
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
-      <TitleBackdropParticles mode={save.graphics.ambientParticles} sakura />
+      <TitleBackdropParticles mode={menuAmbientParticlesMode(save.graphics)} sakura />
       <div className="title-topline">
         <span>AN ORIGINAL ACTION RPG</span>
         <span className="title-topline-right"><img className="title-topline-mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" aria-hidden="true" draggable={false} />WISTERIA FRONTIER</span>
@@ -317,6 +326,8 @@ export function TitleScreen({
                 '--mode-accent': '#ffad66',
                 backgroundImage: `linear-gradient(92deg, rgba(6,12,22,0.94) 0%, rgba(6,12,22,0.76) 44%, rgba(6,12,22,0.32) 74%, rgba(6,12,22,0.20) 100%), url("${assetUrl('world-map-mobile.webp')}")`,
               } as React.CSSProperties}
+              onMouseEnter={() => playCardHover(0)}
+              onFocus={() => playCardHover(0)}
               onClick={() => (onSelectMode ? onSelectMode('story') : onEnter())}
             >
               <CampaignEmblem className="title-mode-hero-art" />
@@ -333,7 +344,7 @@ export function TitleScreen({
             </button>
 
             <div className="title-mode-grid">
-              {HOME_MODE_CARDS.map((card) => {
+              {HOME_MODE_CARDS.map((card, cardIndex) => {
                 const isActive = card.id !== 'arena' && save.mode === card.id;
                 const detail = (() => {
                   switch (card.id) {
@@ -364,6 +375,8 @@ export function TitleScreen({
                     style={{ '--mode-accent': card.accent } as React.CSSProperties}
                     data-mode={card.id}
                     data-sfx="custom"
+                    onMouseEnter={() => playCardHover(cardIndex + 1)}
+                    onFocus={() => playCardHover(cardIndex + 1)}
                     onClick={() => handleModeCard(card.id)}
                   >
                     <ModeEmblem mode={card.id} className="title-mode-card-art" />

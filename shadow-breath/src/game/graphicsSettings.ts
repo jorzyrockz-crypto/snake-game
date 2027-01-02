@@ -58,6 +58,15 @@ export interface GraphicsSettings {
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSettings, 'preset'>>> = {
+  // Low is the weak-device tier: every default here must keep per-frame cost
+  // near the floor. Hero quality seeds 'balanced' (HQ smoothing, device-default
+  // art, NO Crisp resolution lift — seeding Crisp forced up to ~9x the intended
+  // backing pixels on landscape phones, and the governor's rescue steps then
+  // popped resolution back and forth = visible flicker) and the cinematic
+  // grade (a full-screen CSS filter pass per repaint) defaults OFF. Both stay
+  // one tap away in settings; preset switches still preserve a player's own
+  // picks, and the runtime additionally refuses the Crisp lift on low-tier
+  // devices outright (see refreshEffectiveGraphics).
   low: {
     renderScale: 0.75,
     dprCap: 1.0,
@@ -65,10 +74,10 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     glowEnabled: false,
     shakeIntensity: 0.5,
     combatVfx: 'low',
-    heroSpriteQuality: 'crisp',
+    heroSpriteQuality: 'balanced',
     damageNumbers: true,
     showFps: false,
-    cinematicGrade: true,
+    cinematicGrade: false,
     frameCap: 30,
   },
   medium: {
@@ -451,8 +460,13 @@ export function withCrispHeroResolution(
   settings: GraphicsSettings,
   degradeLevel: number,
   preserveCrispAtHardFloor = false,
+  /** Low-tier devices pass false: Crisp still sharpens the hero art/smoothing,
+   *  but the backing store stays at the tier cap instead of blowing up to
+   *  ~9x the pixels and sending the governor into degrade/recover resize
+   *  pops — the flicker weak phones actually feel. */
+  allowLift = true,
 ): GraphicsSettings {
-  if (settings.heroSpriteQuality !== 'crisp' || (degradeLevel >= 5 && !preserveCrispAtHardFloor)) return settings;
+  if (!allowLift || settings.heroSpriteQuality !== 'crisp' || (degradeLevel >= 5 && !preserveCrispAtHardFloor)) return settings;
   if (settings.dprCap >= CRISP_HERO_DPR_CAP && settings.renderScale >= 1) return settings;
   return {
     ...settings,
@@ -465,4 +479,26 @@ export function ambientParticleDensity(mode: AmbientParticlesMode): number {
   if (mode === 'off') return 0;
   if (mode === 'low') return 0.45;
   return 1;
+}
+
+/** Ambient-particle mode for MENU screens (title, credits, unlock overlays).
+ *  Battle keeps `settings.ambientParticles` verbatim — it is perf-critical
+ *  canvas work — but menus are DOM plus one small 2D canvas, so the stock
+ *  Low preset's battle-driven 'off' should not strip them bare on devices
+ *  that merely START on Low. Stock presets therefore run menus one tier up:
+ *  weak devices (recommended 'low') get the Medium-density layer instead of
+ *  nothing, supported devices get 'full'. Hand-tuned ('custom') settings
+ *  keep their dial exactly — including a deliberate Off — and a stock 'full'
+ *  dial is never downgraded. `recommended` is injectable for tests; the live
+ *  value is probed once and cached (the probe spins up a WebGL context, and
+ *  device capability cannot change mid-session). */
+let cachedRecommendedPreset: GraphicsPresetId | null = null;
+
+export function menuAmbientParticlesMode(
+  settings: GraphicsSettings,
+  recommended: GraphicsPresetId = (cachedRecommendedPreset ??= detectRecommendedGraphicsPreset()),
+): AmbientParticlesMode {
+  if (detectMatchingPreset(settings) === 'custom') return settings.ambientParticles;
+  if (settings.ambientParticles === 'full') return 'full';
+  return recommended === 'low' ? 'low' : 'full';
 }
