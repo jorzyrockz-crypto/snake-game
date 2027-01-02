@@ -12,6 +12,7 @@ import {
   HERO_RENDER_SIZE,
   MINION_ATLASES,
   MINION_CONFIGS,
+  MINION_VFX_ATLASES,
   enemyRenderSize,
   groundY,
 } from '../game/config';
@@ -28,7 +29,7 @@ import {
   startUltimate,
   updateGame,
 } from '../game/simulation';
-import type { AtlasDefinition, EnemyStateData, GameState, InputState, SkillId } from '../game/types';
+import type { AtlasDefinition, EffectAtlasDefinition, EnemyStateData, GameState, InputState, SkillId } from '../game/types';
 
 /**
  * Real-game PixiJS A/B slice (`?pixi-battle=1`).
@@ -39,9 +40,12 @@ import type { AtlasDefinition, EnemyStateData, GameState, InputState, SkillId } 
  * - `renderer=canvas`: the shipping `drawGame` Canvas renderer (pixel-for-pixel
  *   the real game frame, all VFX included).
  * - `renderer=pixi|webgpu` (default): a PixiJS view of the same state —
- *   backdrop, hero/enemies/pet sprites at real sizes, particles, damage texts,
- *   and simplified skill-effect shapes. Boss/telegraph VFX are approximated in
- *   the Pixi view, so treat its numbers as a renderer-core comparison and its
+ *   backdrop, hero/enemies/pet sprites at real sizes, HP bars, particles,
+ *   damage texts, enemy projectile orbs, boss hazard telegraphs, real
+ *   minion-VFX burst sheets, and simplified skill-effect shapes. Remaining
+ *   approximations vs `drawGame`: layered/parallax backgrounds (single
+ *   cover), boss cinematic/intro sequences, per-boss attack-atlas flourishes,
+ *   and grade/vignette passes. Treat numbers as a near-parity comparison and
  *   visuals as the thing to eyeball for shimmer/misalignment at real sizes.
  *
  * Scripted autoplay (default on) drives an identical fight in both modes, so
@@ -211,7 +215,11 @@ export default function PixiBattlePrototype() {
   const rendererParam = searchParams.get('renderer');
   const rendererMode: RendererMode =
     rendererParam === 'canvas' ? 'canvas' : rendererParam === 'webgpu' ? 'webgpu' : 'pixi';
-  const preset: GraphicsPresetId = searchParams.get('preset') === 'mobile' ? 'mobile' : 'low';
+  const presetParam = searchParams.get('preset');
+  const preset: GraphicsPresetId =
+    presetParam === 'mobile' || presetParam === 'high' || presetParam === 'ultra' || presetParam === 'medium'
+      ? presetParam
+      : 'low';
   // Concurrent-enemy target: default 6 (real Story caps are <=8 alive);
   // &foes=16 stresses draw/sim at busy-fight counts a cap raise would need.
   const foesTarget = Math.max(1, Math.min(24, Math.floor(Number(searchParams.get('foes')) || 6)));
@@ -427,6 +435,7 @@ export default function PixiBattlePrototype() {
         BOSS_ATLASES.samurai.asset,
         ...Object.values(DEMON_ATLASES).map((a) => a.asset),
         ...STAGE1_MINIONS.map((id) => MINION_ATLASES[id].asset),
+        ...STAGE1_MINIONS.map((id) => MINION_VFX_ATLASES[id].asset),
       ]);
       await Promise.all([...keys].map((key) => assets.ensureLoaded(key)));
     }
@@ -457,7 +466,7 @@ export default function PixiBattlePrototype() {
       const pixi = app;
 
       const framesCache = new Map<string, Texture[]>();
-      const framesFor = async (def: AtlasDefinition): Promise<Texture[]> => {
+      const framesFor = async (def: EffectAtlasDefinition): Promise<Texture[]> => {
         const cached = framesCache.get(def.asset);
         if (cached) return cached;
         const url = `${import.meta.env.BASE_URL}resources/${assets.fileForKey(def.asset)}`;
@@ -504,6 +513,7 @@ export default function PixiBattlePrototype() {
       await Promise.all([
         ...Object.values(DEMON_ATLASES).map((d) => framesFor(d)),
         ...STAGE1_MINIONS.map((id) => framesFor(MINION_ATLASES[id])),
+        ...STAGE1_MINIONS.map((id) => framesFor(MINION_VFX_ATLASES[id])),
         framesFor(BOSS_ATLASES.samurai),
       ]);
       if (cancelled) return;
@@ -517,7 +527,6 @@ export default function PixiBattlePrototype() {
         columns: petDef.grid.cols,
         rows: petDef.grid.rows,
         cellSize: 512,
-        rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
       });
       if (cancelled) return;
 
@@ -530,7 +539,7 @@ export default function PixiBattlePrototype() {
 
       const enemySprites = new Map<number, { sprite: Sprite; asset: string }>();
       const textPool: Text[] = [];
-      for (let i = 0; i < 28; i += 1) {
+      for (let i = 0; i < 64; i += 1) {
         const text = new Text({
           text: '',
           style: { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 16, fontWeight: '800', fill: '#ffffff', stroke: { color: 0x000000, width: 3 } },
@@ -539,6 +548,19 @@ export default function PixiBattlePrototype() {
         text.visible = false;
         world.addChild(text);
         textPool.push(text);
+      }
+
+      // Minion VFX burst pool (real atlas sheets, additive — parity with
+      // drawMinionVfxBursts: last 12 bursts, 0.72 scale on glow-off presets).
+      const BURST_DEF_LIKE = { columns: 4, rows: 4 } as AtlasDefinition;
+      const burstPool: Sprite[] = [];
+      for (let i = 0; i < 12; i += 1) {
+        const sprite = new Sprite(heroFrames[0]);
+        sprite.anchor.set(0.5);
+        sprite.blendMode = 'add';
+        sprite.visible = false;
+        world.addChild(sprite);
+        burstPool.push(sprite);
       }
 
       const effectColors = [0xffb36b, 0x7dd3fc, 0xfda4af, 0xa7f3d0, 0xfde68a, 0xc4b5fd];
@@ -591,8 +613,18 @@ export default function PixiBattlePrototype() {
           const minionCfg = enemy.minionId ? MINION_CONFIGS[enemy.minionId] : undefined;
           if (minionCfg?.aerial && enemy.freeze <= 0) air = 18 + Math.sin(state.elapsed * 2.8 + enemy.id) * 6;
           entry.sprite.position.set(enemy.x, groundY(enemy.lane) - air);
-          entry.sprite.tint = enemy.flash > 0 ? 0xff8a7a : 0xffffff;
+          entry.sprite.tint = enemy.flash > 0 ? 0xff8a7a : enemy.freeze > 0 ? 0xa5d8ff : 0xffffff;
           shadowFor(enemy.x, enemy.lane, size);
+          // HP bar (parity with drawEnemy's over-head bar).
+          if (enemy.hp < enemy.maxHp && enemy.maxHp > 0) {
+            const ratio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+            const barW = size * 0.62;
+            const barH = enemy.kind === 'boss' ? 7 : 4;
+            const barY = entry.sprite.position.y - size - barH - 8;
+            const barColor = ratio > 0.5 ? 0x7ee787 : ratio > 0.25 ? 0xfbbf24 : 0xf87171;
+            fxG.rect(enemy.x - barW / 2, barY, barW, barH).fill({ color: 0x000000, alpha: 0.45 });
+            fxG.rect(enemy.x - barW / 2, barY, barW * ratio, barH).fill({ color: barColor, alpha: 0.95 });
+          }
         }
         for (const [id, entry] of [...enemySprites.entries()]) {
           if (!seen.has(id)) {
@@ -637,16 +669,61 @@ export default function PixiBattlePrototype() {
         heroSprite.tint = (player.hurtT ?? 0) > 0 ? 0xff9a8a : 0xffffff;
         shadowFor(player.x, player.laneY ?? player.lane, heroW);
 
-        // Skill effects (simplified shapes) + particles + boss hazards skip.
+        // Skill effects (simplified shapes; hostile = enemy-cast), enemy
+        // projectile orbs, boss hazard telegraphs, minion VFX bursts (real
+        // sheets). Approximations vs drawGame are documented in the header.
         state.effects.forEach((effect, i) => {
           if (effect.time < effect.delay) return;
           const y = groundY(effect.lane) - 46;
-          const color = effectColors[Math.abs(effect.kind.length + i) % effectColors.length];
+          const color = effect.hostile ? 0xf87171 : effectColors[Math.abs(effect.kind.length + i) % effectColors.length];
           const travel = /arrow|projectile|bolt|orb|lance|wave/i.test(effect.kind) ? effect.facing * effect.time * 520 : 0;
           const x = effect.x + travel;
-          const r = 16 + effect.pulse * 44;
+          const effectRadius = effect.radius ?? 0;
+          const r = Math.max(10, effectRadius > 0 ? effectRadius * 0.55 : 16 + effect.pulse * 44);
           fxG.circle(x, y, r).fill({ color, alpha: 0.28 });
           fxG.circle(x, y, r * 0.55).fill({ color, alpha: 0.5 });
+        });
+        for (const proj of state.enemyProjectiles ?? []) {
+          const y = groundY(proj.lane) - 52;
+          const lifeRatio = proj.maxLife > 0 ? Math.max(0, Math.min(1, proj.life / proj.maxLife)) : 1;
+          fxG.circle(proj.x, y, proj.radius * 1.7).fill({ color: hexToNumber(proj.color), alpha: 0.35 * lifeRatio + 0.1 });
+          fxG.circle(proj.x, y, Math.max(2, proj.radius)).fill({ color: hexToNumber(proj.coreColor), alpha: 0.95 });
+        }
+        for (const hazard of state.bossHazards) {
+          const active = hazard.time >= hazard.delay;
+          const y = groundY(hazard.lane);
+          const pulse = 0.5 + Math.sin(state.elapsed * 10) * 0.5;
+          fxG.ellipse(hazard.x, y + 4, hazard.radius, hazard.radius * 0.32).fill({
+            color: active ? 0xfb923c : 0xfbbf24,
+            alpha: active ? 0.5 : 0.16 + pulse * 0.2,
+          });
+          fxG.ellipse(hazard.x, y + 4, hazard.radius * 0.55, hazard.radius * 0.18).fill({
+            color: active ? 0xef4444 : 0xf59e0b,
+            alpha: active ? 0.65 : 0.25 + pulse * 0.25,
+          });
+        }
+        const bursts = state.minionVfxBursts ?? [];
+        const burstStart = Math.max(0, bursts.length - burstPool.length);
+        burstPool.forEach((sprite, i) => {
+          const burst = bursts[burstStart + i];
+          if (!burst) {
+            sprite.visible = false;
+            return;
+          }
+          const def = MINION_VFX_ATLASES[burst.minionId];
+          const frames = def ? framesCache.get(def.asset) : undefined;
+          if (!frames) {
+            sprite.visible = false;
+            return;
+          }
+          const progress = Math.max(0, Math.min(0.999, burst.duration > 0 ? burst.time / burst.duration : 0));
+          sprite.texture = frameAt(frames, BURST_DEF_LIKE, burst.row, Math.floor(progress * 4));
+          const cfg = MINION_CONFIGS[burst.minionId];
+          const burstSize = burst.size * 0.72;
+          sprite.scale.set((burstSize / 512) * burst.facing, burstSize / 512);
+          sprite.position.set(burst.x, groundY(burst.lane) - (cfg?.aerial ? 20 : 0) - burst.size * 0.42);
+          sprite.alpha = progress < 0.72 ? 0.92 : Math.max(0, ((1 - progress) / 0.28) * 0.92);
+          sprite.visible = true;
         });
         for (const p of state.particles) {
           const lifeRatio = p.max > 0 ? Math.max(0, Math.min(1, p.life / p.max)) : 0;
@@ -671,10 +748,13 @@ export default function PixiBattlePrototype() {
           text.alpha = 0.35 + ratio * 0.65;
         });
 
+        // renderer.width is the LOGICAL size in Pixi (texture frame), not
+        // device pixels — log the canvas backing store so Pixi and Canvas
+        // logs are comparable. RendererType: 1 = WebGL, 2 = WebGPU.
         recordFrame(
           performance.now(),
-          String((pixi.renderer as { type?: unknown }).type ?? preference),
-          `${pixi.renderer.width}×${pixi.renderer.height}`,
+          Number((pixi.renderer as { type?: unknown }).type) === 2 ? 'pixi-webgpu' : 'pixi-webgl',
+          `${canvasEl.width}×${canvasEl.height}`,
         );
         void now;
       };
@@ -764,6 +844,8 @@ export default function PixiBattlePrototype() {
     if (!stats) return;
     const text = [
       'Shadow Breath real-game renderer benchmark (Ren, Stage 1)',
+      `device: ${navigator.userAgent}`,
+      `screen: ${window.screen.width}x${window.screen.height} dpr=${window.devicePixelRatio} touch=${navigator.maxTouchPoints}`,
       `renderer=${stats.renderer} preset=${preset} foes=${foesTarget} auto=${autoplay ? 'on' : 'off'}`,
       `fps=${stats.fps} avgMs=${stats.avgMs.toFixed(2)} p95Ms=${stats.p95Ms.toFixed(2)} p99Ms=${stats.p99Ms.toFixed(2)} long25=${stats.long25} long50=${stats.long50}`,
       `backing=${stats.backing} kills=${stats.kills} time=${stats.time.toFixed(1)}s entities=${stats.entities}`,
@@ -839,6 +921,9 @@ export default function PixiBattlePrototype() {
             </a>
             <a href={withParams({ preset: 'mobile' })} style={preset === 'mobile' ? activeButtonStyle : smallButtonStyle}>
               Mobile backing
+            </a>
+            <a href={withParams({ preset: 'ultra' })} style={preset === 'ultra' ? activeButtonStyle : smallButtonStyle}>
+              Ultra backing
             </a>
             <a href={withParams({ foes: '6' })} style={foesTarget <= 8 ? activeButtonStyle : smallButtonStyle}>
               6 foes
