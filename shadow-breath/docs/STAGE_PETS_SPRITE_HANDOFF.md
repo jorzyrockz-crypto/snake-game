@@ -125,3 +125,37 @@ def key_black_to_rgba(src, out_desktop, out_mobile, desktop_size=1024):
 3. Pull/merge latest `origin/main` before building & pushing, then commit `public/resources/`, `src/`, `public/sw-manifest.json`, `src/game/generatedUpdates.ts`, and `dist/` together.
 4. Manually verify in **Sanctuary** (`Stage` tab): each pet animates cleanly across **Idle / Follow / Assist / Sync** with zero drifting, clipping, or black-matte fringes.
 5. Verify in **Battle**: S3/Ultimate triggers the pet's **Row 3 Sync** pose (`syncTimer` fix is already live!).
+
+---
+
+## 7. Projectile & Assist VFX Sprites
+
+The existing 6 hero-pet projectiles live in one shared sheet:
+- **`src/game/config.ts`:** `PET_PROJECTILES_ATLAS` (`public/resources/pet-projectiles-atlas.webp`, `2048×2048`, **4 columns × 6 rows**, `cellSize: 512`, plus `pet-projectiles-atlas-mobile.webp` half-res sibling).
+- **Row mapping (`PET_PROJECTILE_ROW`):** `frost-wisp` (0), `ember-pup` (1), `spark-kit` (2), `lotus-moth` (3), `petal-crane` (4), `ruby-owl` (5).
+
+### Recommended Option for the 7 Stage Pets
+Create a **separate** shared sheet so we don't bloat or invalidate the existing hero-pet atlas:
+- **Target file:** `public/resources/stage-pet-projectiles-atlas.webp` (`2048×2048`, **4 columns × 7 rows**, true transparent RGBA WebP, zero RGB under transparent pixels) + half-res `stage-pet-projectiles-atlas-mobile.webp`.
+- **4 Columns per Row (facing `+X`, left → right):**
+  - **Col 0:** Launch / muzzle spark
+  - **Col 1:** Mid-flight frame A (stretched trail)
+  - **Col 2:** Mid-flight frame B (secondary wobble / pulse)
+  - **Col 3:** Impact burst / shatter / fade
+- **7 Rows (`STAGE_PET_PROJECTILE_ROW`):**
+
+| Row | Pet ID | Element | Projectile / Assist VFX Motif |
+| :---: | --- | :---: | --- |
+| **0** | `mochi` | `earth` | Spinning sakura-leaf & golden shrine talisman pebble |
+| **1** | `kurobo` | `fire` | Glowing charcoal ember orb with cracked-lava spark trail |
+| **2** | `raijin-ko` | `lightning` | Crackling azure-gold taiko storm-bolt dart |
+| **3** | `vesper` | `shadow` | Crescent plum-violet eclipse sonic wave / wing shard |
+| **4** | `kori-bi` | `spirit` | Floating crimson-cyan fox-flame orb trailing steam wisps |
+| **5** | `silkie` | `shadow` | Silk-ribbon web-star bolt with pale pink dewdrop shimmer |
+| **6** | `chibi-kage` | `shadow` | Miniature dark-ink katana crescent slash wave |
+
+### Projectile Wiring Steps
+1. Register `STAGE_PET_PROJECTILES_ATLAS` (`asset: 'stagePetProjectiles'`, `file: 'stage-pet-projectiles-atlas.webp'`, `columns: 4, rows: 7`) and `STAGE_PET_PROJECTILE_ROW` in `src/game/config.ts`.
+2. Add `'stagePetProjectiles'` to the asset preload registry in `src/game/assets.ts` (and add a cache-bust token to `ASSET_CACHE_BUST` whenever overwriting an existing sheet in place).
+3. Update the pet projectile draw path in `src/game/renderer.ts` (and `src/game/pixiRenderer.ts` during PixiJS Wave B) to select `STAGE_PET_PROJECTILES_ATLAS` when the pet ID is in `STAGE_PET_PROJECTILE_ROW`.
+4. **Prompt tip:** Use the same **SOLID `#000000` BLACK BACKGROUND**, no text/borders/grid lines, generous cell padding, and key out the background using the exact script in Section 4 above.
