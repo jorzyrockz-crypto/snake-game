@@ -6,18 +6,21 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
     "version": "#f915646",
     "date": "Jan 2, 2027",
-    "tag": "NEW",
+    "tag": "UI",
     "title": "Stage 3 gets its own Dragon-Oni backdrop —…",
     "highlights": [
-      "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art"
+      "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
+      "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
+      "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
     ]
   },
   {
-    "version": "#87e4204",
+    "version": "#7fc3805",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
-    "title": "Mobile title: two-column mode deck so cards…",
+    "title": "Touch audit fixes: bigger battle targets,…",
     "highlights": [
+      "Touch audit fixes: bigger battle targets, slider thumbs, pinch guards",
       "Mobile title: two-column mode deck so cards never clip",
       "Mobile map minimized: one-row topbar, smaller pins, narrower drawer",
       "Mobile audit: Spirit Points sheet — pinned header/footer, rows scroll, 44px Close",
@@ -32,8 +35,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
-      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
-      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip"
+      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape"
     ]
   },
   {

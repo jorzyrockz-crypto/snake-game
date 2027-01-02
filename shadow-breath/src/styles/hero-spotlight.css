@@ -3188,3 +3188,24 @@
 .spotlight-update-list {
   touch-action: pan-x pan-y;
 }
+
+
+/* Brand mark now carries the app icon (icon.svg) instead of the ◇ text
+   glyph. The tile frame stays; the icon's own rounded corners sit inside
+   it (overflow hidden clips to the frame radius) with no double live
+   gradient behind it. Sizes still come from the breakpoint rules above. */
+.spotlight-brand .brand-mark {
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border-color: rgba(246, 213, 138, 0.35);
+  box-shadow: 0 0 18px rgba(112, 211, 239, 0.14);
+}
+
+.spotlight-brand .brand-mark-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
