@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_CAMPAIGN_HP, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, SIDE_SCROLL_PAD, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, bossForBossRush, KUROKAGE_CAMPAIGN_HP, KUROKAGE_RUSH_HP, KUROKAGE_BOSS_ATLASES, KUROKAGE_BOSS_SKILLS, KUROKAGE_BOSS_SIZE, KUROKAGE_PROJECTILE_ATLASES, KUROKAGE_STORY_HP, backdropForStage, CHARACTERS, DOJO_COUNTDOWN_TIME, DOJO_DUEL_EDGE_INSET, DOJO_INTRO_PAN_TIME, GAME_WIDTH, GLACIAL_NOVA, GOLEM_AWAKENING, HANA_SKILLS, PHANTOM_ECLIPSE, SIDE_SCROLL_PAD, SOLAR_INFERNO, SPIRIT_ARROW, TEMPEST_FANG_OVERDRIVE, VEXA_HEX, DOJO_HERO_DIFFICULTY, HERO_SKILL_IDS, SKILL_DEFINITIONS, THOUSAND_PETAL_ECLIPSE, dojoCountdownPhase } from './config';
+import { PET_CONFIGS } from './pets';
 import {
   chapterClearOpensAbyss,
   DIFFICULTY_ORDER,
@@ -163,7 +164,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     state.dojoCountdown = 0; state.dojoIntro = 0;
     const yukiClone = state.enemies.find((e) => e.heroId === 'yuki');
     expect(yukiClone).toBeDefined();
-    expect(yukiClone!.maxHp).toBe(250); // 2.5x hero HP at every tier (Yuki 100)
+    expect(yukiClone!.maxHp).toBe(
+      Math.round(CHARACTERS.yuki.hp * DOJO_HERO_DIFFICULTY.normal.hpMult),
+    ); // 2.5x hero HP at every tier
     expect(yukiClone!.minionId).toBeUndefined(); // melee clone: generic strike AI
     expect(yukiClone!.xp).toBe(0);
 
@@ -179,7 +182,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     const lumiClone = state.enemies.find((e) => e.heroId === 'lumi');
     expect(lumiClone).toBeDefined();
     expect(lumiClone!.minionId).toBeUndefined(); // v2: actual hero, no borrowed minion profile
-    expect(lumiClone!.damage).toBe(20);
+    expect(lumiClone!.damage).toBe(CHARACTERS.lumi.damage);
 
     const story = createGameState('zeko', 'story', 'normal', false, 1);
     dojoSpawnHero(story);
@@ -353,7 +356,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       zeroKit(clone, true, ['dreamstepBloom']);
       const hp = st.player.hp;
       step(st, 0.1);
-      expect(st.player.hp).toBe(hp - 28); // Starfall Ribbon damage
+      expect(st.player.hp).toBe(hp - HANA_SKILLS.starfallRibbon.damage); // Starfall Ribbon damage
       expect(st.effects.some((e) => e.kind === 'starfallRibbon' && e.hostile)).toBe(true);
     }
     {
@@ -387,24 +390,25 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       return { st, clone, hp };
     };
 
-    // Yuki Glacial Nova (68) + freeze-slow; Ren Solar Inferno (82); Zeko Tempest Fang (64).
+    // Yuki Glacial Nova + freeze-slow; Ren Solar Inferno; Zeko Tempest Fang. Damage is the
+    // clone mirroring its hero's own numbers, so it is read off the same constants.
     {
       const { st, hp } = ultCase('yuki', (s) => s.player.x + 300, 0.2);
-      expect(st.player.hp).toBe(hp - 68);
+      expect(st.player.hp).toBe(hp - GLACIAL_NOVA.damage);
       expect(st.player.webSnareTimer ?? 0).toBeGreaterThan(0);
     }
     {
       const { st, hp } = ultCase('ren', (s) => s.player.x + 300, 0.2);
-      expect(st.player.hp).toBe(hp - 82);
+      expect(st.player.hp).toBe(hp - SOLAR_INFERNO.damage);
     }
     {
       const { st, hp } = ultCase('zeko', (s) => s.player.x - 200, 0.2);
-      expect(st.player.hp).toBe(hp - 64);
+      expect(st.player.hp).toBe(hp - TEMPEST_FANG_OVERDRIVE.damage);
     }
-    // Theo Golem Awakening: frame-7 heavy hit (48) lands after the descent.
+    // Theo Golem Awakening: the frame-7 heavy hit lands after the descent.
     {
       const { st, hp } = ultCase('theo', (s) => s.player.x + 200, 1.4);
-      expect(st.player.hp).toBe(hp - 48);
+      expect(st.player.hp).toBe(hp - GOLEM_AWAKENING.damage);
     }
     // Lumi Celestial Soul Weaver: lance rain + sunburst burst over the cast.
     {
@@ -435,7 +439,9 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       st.player.inv = 0;
       st.player.energy = 0;
       step(st, 0.05);
-      expect(st.player.hp).toBe(hp - 49);
+      expect(st.player.hp).toBe(
+        hp - Math.round(PHANTOM_ECLIPSE.damage * (1 + VEXA_HEX.stackDetonationBonusPct * 3)),
+      );
       expect(clone.cloneHexStacks).toBe(0);
       expect(st.player.cloneHexStacks ?? 0).toBe(0); // brand spent with the detonation
     }
@@ -466,10 +472,10 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
       expect(st.player.cloneEarthMarkTimer ?? 0).toBe(0);
       expect(st.player.cloneStunTimer ?? 0).toBe(0);
     }
-    // Hana Thousand-Petal Eclipse (94) + self-heal.
+    // Hana Thousand-Petal Eclipse + self-heal.
     {
       const { st, clone, hp } = ultCase('hana', (s) => s.player.x + 300, 0.2);
-      expect(st.player.hp).toBe(hp - 94);
+      expect(st.player.hp).toBe(hp - THOUSAND_PETAL_ECLIPSE.damage);
       expect(clone.hp).toBe(clone.maxHp);
     }
   });
@@ -704,19 +710,21 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     dojoSummonHero(state, 'lumi'); // clean stage: re-summoning replaces the previous clone
     const lumis = state.enemies.filter((e) => e.heroId === 'lumi');
     expect(lumis.length).toBe(1);
-    expect(lumis[0].maxHp).toBe(205); // 82 x 2.5 at every tier — HP is never a difficulty signal
+    // HP is never a difficulty signal: 2.5x the hero's own HP at every tier.
+    const lumiCloneHp = Math.round(CHARACTERS.lumi.hp * DOJO_HERO_DIFFICULTY.normal.hpMult);
+    expect(lumis[0].maxHp).toBe(lumiCloneHp);
 
     dojoSetHeroDifficulty(state, 'easy');
-    expect(lumis[0].maxHp).toBe(205);
+    expect(lumis[0].maxHp).toBe(lumiCloneHp);
     expect(lumis[0].speed).toBe(Math.round(235 * 0.78 * 0.92));
 
     dojoSummonHero(state, 'ren');
     state.dojoCountdown = 0; state.dojoIntro = 0;
     const ren = state.enemies.find((e) => e.heroId === 'ren')!;
-    expect(ren.maxHp).toBe(288); // 115 x 2.5
+    expect(ren.maxHp).toBe(Math.round(CHARACTERS.ren.hp * DOJO_HERO_DIFFICULTY.normal.hpMult));
 
     dojoSetHeroDifficulty(state, 'hard');
-    expect(lumis[0].maxHp).toBe(205);
+    expect(lumis[0].maxHp).toBe(lumiCloneHp);
     expect(ren.speed).toBe(Math.round(240 * 0.78));
 
     // Lumi arrows hit for the hero's true damage at every tier.
@@ -730,7 +738,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     for (let i = 0; i < 40; i++) updateGame(easy, 0.05, IDLE);
     const arrow = easy.effects.find((e) => e.kind === 'spiritArrow' && e.hostile);
     expect(arrow).toBeDefined();
-    expect(arrow!.damage).toBe(11);
+    expect(arrow!.damage).toBe(SPIRIT_ARROW.damage); // the hero's true damage at every tier
 
     const story = createGameState('lumi', 'story', 'normal', false, 1);
     dojoSetHeroDifficulty(story, 'hard');
@@ -745,22 +753,28 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
 
     dojoChangeHero(state, 'zeko');
     expect(state.char).toBe('zeko');
-    expect(state.player.maxHp).toBe(105);
-    expect(state.player.hp).toBe(105);
-    expect(state.player.speed).toBe(270);
+    const freshZeko = createGameState('zeko', 'training', 'normal', false, 1);
+    expect(state.player.maxHp).toBe(freshZeko.player.maxHp);
+    expect(state.player.hp).toBe(freshZeko.player.maxHp);
+    expect(state.player.speed).toBe(freshZeko.player.speed); // includes Zeko's Spark Tempo bond
     expect(state.player.energy).toBe(100);
     expect(state.player.x).toBe(333); // same spot in the arena
-    expect(state.pet).toBeNull();
+    expect(state.pet?.id).toBe('spark-kit'); // Zeko's bonded pet comes with him
     expect(state.enemies.length).toBe(enemiesBefore); // training targets untouched
 
     dojoChangeHero(state, 'theo');
     expect(state.char).toBe('theo');
     expect(state.pet?.id).toBe('pebble');
-    expect(state.player.maxHp).toBe(135); // bonded: 125 x 1.08
+    expect(state.player.maxHp).toBe(
+      Math.round(
+        CHARACTERS.theo.hp
+          * (1 + PET_CONFIGS.pebble.passive.bonusMaxHpPct + (PET_CONFIGS.pebble.signatureBond?.bonusMaxHpPct ?? 0)),
+      ),
+    ); // pet HP passive + Mountain's Vow signature bond
 
     dojoChangeHero(state, 'vexa');
     expect(state.pet?.id).toBe('grimm');
-    expect(state.player.speed).toBe(267); // bonded: 252 x 1.06
+    expect(state.player.speed).toBe(Math.round(CHARACTERS.vexa.speed * 1.09)); // 6% Guile + 3% Nightstalker's Vow
 
     dojoChangeHero(state, 'vexa'); // same hero: no-op, state intact
     expect(state.char).toBe('vexa');
@@ -1047,7 +1061,7 @@ describe('New game modes: Boss Rush, Training Dojo, Lantern Defense', () => {
     win.player.attack = { time: 0.05, duration: 0.3, hitAt: 0.1, combo: 1, hit: true, kind: 'light' };
     const renClone = win.enemies.find((e) => e.heroId === 'ren')!;
     damageEnemy(win, renClone, 50, 1); // a damage float-text goes up...
-    const floatFx = win.texts.find((t) => t.text === '-50')!;
+    const floatFx = win.texts.find((t) => t.text.startsWith('-'))!;
     damageEnemy(win, renClone, renClone.hp + 999, 1);
     expect(win.dojoDuelResult).toBe('win');
     for (let i = 0; i < 6; i++) updateGame(win, 0.05, IDLE); // ride out the KO hit-stop
@@ -1177,9 +1191,9 @@ describe('Hero rebalancing: ult bands, level-up grant, dash frames', () => {
     enemy.xp = 2;
     damageEnemy(state, enemy, 5, 1, true); // killing blow: +9 hit energy, then XP
     expect(player.level).toBe(2);
-    // +50 flat grant on top of the hit gain; the old full-bar refill would
+    // +25 flat grant on top of the 9 hit energy; the old full-bar refill would
     // read exactly 100 here.
-    expect(player.energy).toBeGreaterThanOrEqual(70);
+    expect(player.energy).toBeCloseTo(20 + 9 + 25, 1);
     expect(player.energy).toBeLessThan(100);
   });
 

@@ -24,6 +24,7 @@ import {
   SAMURAI_BOSS_SKILLS,
   SAMURAI_BOSS_SIZE,
   SKILL_ATLASES,
+  SKILL_DEFINITIONS,
   SOLAR_INFERNO,
   STAGE_DEFINITIONS,
   STORY_CHAPTERS,
@@ -35,6 +36,7 @@ import {
   bossForStage,
   demonPoolForStage,
   goalFor,
+  stageRewardScale,
 } from './config';
 import { validateAtlas } from './assets';
 import {
@@ -77,6 +79,9 @@ function setup(char: 'yuki' | 'ren' = 'yuki', mode: 'story' | 'survival' = 'stor
   const state = createGameState(char, mode);
   state.spawnIn = 999;
   state.enemies = [];
+  // Bonded pets resonate on the ultimate and grant energy on their own; these
+  // tests measure the ultimate, so the pet stays out of the arena.
+  state.pet = null;
   return state;
 }
 
@@ -569,15 +574,22 @@ describe('Yuki frost skill kit', () => {
     expect(skillCooldown(state, 'frostCrescent')).toBeLessThan(6.5);
   });
 
-  it('erupts one spire ahead that chills twice and launches the demon', () => {
+  it('erupts five staggered spires ahead that chill twice and launch the demon', () => {
     const state = setup('yuki');
-    const enemy = addEnemy(state, 500, 380, 1);
+    // 340 puts him inside the first spire's 62px reach and outside the second
+    // (68px further on), so the "2 Chilled stacks" spec is measured on one hit.
+    const enemy = addEnemy(state, 500, 340, 1);
     expect(startSkill(state, 'glacialSpire')).toBe(true);
     expect(skillCooldown(state, 'glacialSpire')).toBe(9);
     step(state, 0.3);
     const spires = state.effects.filter((effect) => effect.kind === 'glacialSpire');
-    expect(spires).toHaveLength(1);
+    // Five spires in a rolling line, 68px apart, each 0.08s behind the last.
+    expect(spires).toHaveLength(5);
     expect(spires[0].x).toBe(state.player.x + 60);
+    expect(spires[4].x).toBe(state.player.x + 60 + 4 * 68);
+    expect(spires.map((spire) => spire.x)).toEqual(
+      [0, 1, 2, 3, 4].map((i) => state.player.x + 60 + i * 68),
+    );
     expect(enemy.hp).toBeLessThan(500);
     // Spec S2: instantly applies 2 Chilled stacks and knock-up launch — no instant freeze.
     expect(chillStacksOf(enemy)).toBe(2);
@@ -1356,7 +1368,7 @@ describe('skill tick counts (SB_B02 §5.1 verification)', () => {
     expect(startSkill(state, 'flameWheel')).toBe(true);
     step(state, 0.15);
     const afterUpfront = enemy.hp;
-    expect(afterUpfront).toBeLessThan(2000 - 20);
+    expect(afterUpfront).toBe(2000 - SKILL_DEFINITIONS.flameWheel.damage);
     step(state, 0.9);
     expect(enemy.hp).toBeLessThan(afterUpfront - 8);
   });
@@ -1473,7 +1485,10 @@ describe('run statistics (results screen)', () => {
     damageEnemy(state, demon, 9999);
     expect(state.stats.demonsSlain).toBe(1);
     expect(state.stats.bossesSlain).toBe(0);
-    expect(state.stats.expGained).toBe(Math.round(demonXp * 0.8));
+    // Story pays the difficulty-calibrated share, not a flat 80%.
+    expect(state.stats.expGained).toBe(
+      Math.round(demonXp * stageRewardScale('story', 1, 'normal')),
+    );
 
     const bossState = setup('yuki');
     const boss = addSamurai(bossState);
@@ -1943,9 +1958,18 @@ describe('Demon God sovereign boss (Stage 4)', () => {
     const sideBolts = state.bossHazards.filter((hazard) => hazard.kind === 'bloodBolt' && hazard.radius < 100);
     expect(sideBolts.length).toBeGreaterThanOrEqual(2);
 
-    step(state, 1.3); // active ~3.1: outward crystal shatter
-    const shatter = state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal');
-    expect(shatter.length).toBeGreaterThanOrEqual(8);
+    // Outward crystal shatter: eight crystals in four staggered inner/outer
+    // pairs. Each lives 0.5s, so the outer pairs have already burst by the end
+    // of the beat — sample the whole window instead of one instant.
+    let peakCrystals = 0;
+    for (let i = 0; i < 26; i += 1) {
+      step(state, 0.05);
+      peakCrystals = Math.max(
+        peakCrystals,
+        state.bossHazards.filter((hazard) => hazard.kind === 'bloodCrystal').length,
+      );
+    }
+    expect(peakCrystals).toBeGreaterThanOrEqual(8);
 
     step(state, 0.8); // active ~4.1: shockwave ring (alive 3.9-4.4, attack ends 4.3)
     const ring = state.bossHazards.find((hazard) => hazard.kind === 'obsidianRing');

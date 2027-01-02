@@ -19,7 +19,9 @@ wrong and are fixed here:
    clicks `danger` and Commit clicks `soft`.
 3. **ResultsScreen has no backdrop tap-to-dismiss.** Its outer div's
    `onClick` (`ResultsScreen.tsx:812`) skips the reveal animation; there is no
-   close-on-backdrop anywhere on that screen.
+   close-on-backdrop anywhere on that screen. Fixed in batch 4 — the skip now
+   plays the tactile `press` tick (it is a skip, not a close, so `dismiss` would
+   be the wrong sound).
 
 ## How UI sound works today
 
@@ -234,8 +236,15 @@ never matches, or a `data-sfx="custom"` opt-out.
    batch-3 note and the palette table.
 3. ~~**Consistency:** `dismiss` for backdrop taps, `lift` / `drop` for touch
    edit-mode drags, `retry` for the download button.~~ **Done in batch 2.**
-4. **Remaining, optional:** Arena entry, keybind capture, canvas-HUD pause and
-   the touch-editor verbs are still generic clicks. These are taste, not gaps.
+4. ~~**Remaining, optional:** the four backdrops that closed on click but played
+   nothing — Settings, the stat-allocation sheet, the world-map canvas and the
+   title feedback modal.~~ **Done in batch 4.** They are `role="presentation"`
+   divs, which the delegated `pointerdown` handler never matches, so each now
+   plays `dismiss` itself. `src/components/backdropCue.test.ts` scans every
+   close-on-click handler in `src/components` and fails on any non-button one
+   that does not play a cue, so a fifth cannot appear quietly.
+   Arena entry, keybind capture, canvas-HUD pause and the touch-editor verbs are
+   still generic clicks. These are taste, not gaps.
 5. **Recorded overrides (optional):** add `sfx/ui/<name>.mp3` overrides for
    `purchase` and `press` if the synth versions feel thin on phone speakers.
    The `danger` entry is gone rather than waiting for a file.

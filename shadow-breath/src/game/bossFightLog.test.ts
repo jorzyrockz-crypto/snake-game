@@ -1,15 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ABYSS_WAVES, BOSS_NAMES } from './config';
 import { createGameState, damageEnemy, finishRun, spawnAbyssWave, spawnEnemy } from './simulation';
 import type { GameState } from './types';
 
 function storyBoss(chapter = 1, difficulty: 'easy' | 'normal' = 'normal'): { state: GameState; boss: ReturnType<typeof spawnEnemy> } {
+  // Yuki rolls an 18% crit for 1.5x. Left alone, a crit makes the damage
+  // assertions read 1.5x the requested amount, so pin the roll off.
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
   const state = createGameState('yuki', 'story', difficulty, false, 1);
   state.chapter = chapter;
   state.spawnIn = 99;
   const boss = spawnEnemy(state, { forceBoss: true });
   return { state, boss };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('boss fight log', () => {
   it('opens one record per lord, named and pooled as he actually spawned', () => {

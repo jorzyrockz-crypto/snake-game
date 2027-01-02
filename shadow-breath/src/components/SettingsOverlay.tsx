@@ -122,7 +122,7 @@ export function SettingsOverlay({
     <div
       className="title-modal-backdrop settings-overlay-backdrop"
       role="presentation"
-      onClick={() => { onPreviewScene?.(null); onClose(); }}
+      onClick={() => { onUiCue?.('dismiss'); onPreviewScene?.(null); onClose(); }}
     >
       <section
         className="title-modal title-modal-editorial"

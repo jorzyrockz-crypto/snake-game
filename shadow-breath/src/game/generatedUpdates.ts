@@ -4,12 +4,24 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#8643a22",
+    "version": "#cdcc77a",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Title header: render the settings gear…",
+    "title": "Turn the whole suite green: 1011 passed, 0…",
     "highlights": [
+      "Turn the whole suite green: 1011 passed, 0 failed",
+      "Profiler panel: direct DOM updates instead of React state",
+      "Park background preload during battles (foreground gate)",
+      "Add deep-perf profiler panel to the real game (Show FPS)",
+      "Quiet the wind-up cue instead of skipping it when the painted sheet lands",
+      "Make benchmark panels phone-friendly: collapsed pill by default",
+      "Add real-game PixiJS A/B battle slice (?pixi-battle=1)",
+      "Add benchmark link to the title/mode screen",
+      "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
+      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
+      "Make PixiJS prototype a playable one-hero/one-stage slice",
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
+      "Add isolated PixiJS one-hero/one-stage prototype",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
@@ -26,14 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
       "Balance: reduce hero base HP, basic DMG, and skill/Ult DMG by 20%",
       "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
-      "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
-      "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
-      "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
-      "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
-      "Hub header: brand mark now uses the app icon",
-      "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
-      "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
-      "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
+      "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row"
     ]
   },
   {
@@ -61,9 +66,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
-      "Raise mobile overlay touch targets to 36-44px floors",
-      "Fix mobile landscape hub: topbar crush and small touch targets",
-      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
@@ -71,7 +73,10 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again"
+      "Undo hero rename: Asta is Vexa again",
+      "Finish Asta rename in docs, scripts, and manifest leftovers",
+      "Add missing lord death sprite -mobile twins",
+      "Rename hero Vexa → Asta (id, assets, saves migrated)"
     ]
   },
   {
@@ -157,6 +162,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
+      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -184,8 +190,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path",
-      "Log every lord fight: clock, damage, DPS, phase and level"
+      "Open Normal/Hell through the dev-unlock path"
     ]
   },
   {

@@ -308,7 +308,9 @@ export function WorldMapPanel({
             aria-label="Realm map nodes"
             style={{ backgroundImage: `url("${assetUrl('world-map.webp')}")` }}
             onClick={(e) => {
-              if (e.target === e.currentTarget) setDrawerOpen(false);
+              if (e.target !== e.currentTarget) return;
+              audio?.uiCue('dismiss');
+              setDrawerOpen(false);
             }}
           >
             {/* Atmospheric realm glows & ink grid lines */}

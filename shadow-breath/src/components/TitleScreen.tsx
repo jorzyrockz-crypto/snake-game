@@ -496,7 +496,11 @@ export function TitleScreen({
         </div>
       )}
       {feedbackOpen && !loading && (
-        <div className="title-modal-backdrop" role="presentation" onClick={() => setFeedbackOpen(false)}>
+        <div
+          className="title-modal-backdrop"
+          role="presentation"
+          onClick={() => { onUiCue?.('dismiss'); setFeedbackOpen(false); }}
+        >
           <section
             className="title-modal title-modal-editorial title-modal-feedback"
             role="dialog"

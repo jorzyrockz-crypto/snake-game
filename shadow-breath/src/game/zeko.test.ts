@@ -41,6 +41,7 @@ function setup(char: CharacterId = 'zeko'): GameState {
   state.player.queued = false;
   state.player.jump = 0;
   state.player.jumpVy = 0;
+  state.pet = null; // skill tests: Spark Tempo's resonance would refund ult energy
   return state;
 }
 
@@ -72,7 +73,7 @@ function addEnemy(state: GameState, hp = 1000, x = 400, lane = 1): EnemyStateDat
 
 describe('Zeko roster and Spark Tempo', () => {
   it('adds a third character with isolated skill definitions and supplied atlas metadata', () => {
-    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana']);
+    expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana', 'jorux', 'asta', 'gwyn']); // roster order — also the Dojo summon cycle
     expect(CHARACTERS.zeko.name).toBe('Zeko');
     expect(CHARACTERS.zeko.hp).toBeLessThan(CHARACTERS.ren.hp);
     expect(CHARACTERS.zeko.speed).toBeGreaterThan(CHARACTERS.ren.speed);

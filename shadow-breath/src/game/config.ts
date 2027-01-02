@@ -1480,10 +1480,10 @@ export const DOJO_DUEL_EDGE_INSET = 80;
  *  derive from measured flat-rate charge times (Zeko 22.1s, Hana 26.5s).
  *  Dojo clones keep their own flat CLONE_ULT_CD below. */
 export const ULT_ENERGY_GAIN_MULT: Partial<Record<CharacterId, number>> = {
-  yuki: 0.85,
-  zeko: 0.82,
-  ren: 0.61,
-  hana: 0.68,
+  yuki: 1.2, // ~21.5s → ~18s
+  zeko: 1.23, // 22.1s → ~18s
+  ren: 0.61, // ~22s → ~36s
+  hana: 0.74, // 26.5s → ~36s
   jorux: 0.72,
   asta: 0.78,
   gwyn: 0.76,
@@ -3599,8 +3599,12 @@ export function stageFor(mode: GameMode, chapter: number, wave: number): number 
  * end for strictly more work. Survival now pays along the same curve it makes
  * you fight: a wave-12 demon is worth 2.87x a wave-1 demon, exactly as tanky.
  *
- * Story, Boss Rush and Abyss keep flat rewards — they are authored ladders, not
+ * Boss Rush and Abyss keep flat rewards — they are authored ladders, not
  * endless ones, and changing their payouts would move the level curve.
+ *
+ * Story is an authored ladder too, but Normal/Hell field more waves per stage
+ * than Easy, so its EXP is scaled by difficulty (STORY_XP_DIFF_SCALE) to keep
+ * single-stage levels balanced across those larger wave counts.
  */
 export const STAGE_REWARD_STEP = 0.17;
 
@@ -3812,7 +3816,11 @@ export const RANGED_MINION_SPECS: Partial<Record<MinionId, RangedMinionSpec>> = 
   },
   stormWyrmling: {
     range: 375, preferredMin: 125, speed: 315, cooldown: 2.2, windup: 0.5,
-    radius: 11, damageMul: 0.9, color: '#7dd3fc', coreColor: '#ffffff', style: 'bolt',
+    // Violet, not lightning-sky: the Dragon-Oni clan accent is #a78bfa, and
+    // this minion's body, cast-burst and projectile sheets are all violet. The
+    // old #7dd3fc made the procedural fallback pop blue against violet art the
+    // moment the sheet decoded.
+    radius: 11, damageMul: 0.9, color: '#a78bfa', coreColor: '#ffffff', style: 'bolt',
   },
   eclipseHerald: {
     range: 390, preferredMin: 130, speed: 310, cooldown: 2.15, windup: 0.52,

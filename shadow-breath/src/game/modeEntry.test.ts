@@ -4,6 +4,7 @@ import {
   bossForBossRush,
   stageFor,
   stageRewardScale,
+  STORY_XP_DIFF_SCALE,
   survivalArenaNameFor,
   survivalStartWaveForArena,
 } from './config';
@@ -83,10 +84,14 @@ describe('rewards follow the difficulty curve', () => {
     expect(stageRewardScale('survival', 12)).toBeCloseTo(demonHpScale, 5);
   });
 
-  it('leaves authored ladders at a flat 1x', () => {
-    expect(stageRewardScale('story', 6)).toBe(1);
+  it('leaves authored ladders at a flat 1x, and scales Story EXP by difficulty', () => {
     expect(stageRewardScale('bossRush', 6)).toBe(1);
     expect(stageRewardScale('training', 3)).toBe(1);
+    // Story's ladder is authored like the rest, but Normal/Hell field more
+    // waves per stage than Easy, so its EXP is calibrated per difficulty.
+    expect(stageRewardScale('story', 6, 'easy')).toBe(STORY_XP_DIFF_SCALE.easy);
+    expect(stageRewardScale('story', 6, 'normal')).toBe(STORY_XP_DIFF_SCALE.normal);
+    expect(stageRewardScale('story', 6, 'hell')).toBe(STORY_XP_DIFF_SCALE.hell);
   });
 });
 
