@@ -319,8 +319,9 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 .title-bottomline{flex:0 0 auto;margin-top:clamp(10px,2vh,28px)}
 .title-bottomline>span{color:#91a4b9;font-size:clamp(7.5px,0.72vw,13px)}
 .title-bottomline>div{display:flex;gap:clamp(14px,1.8vw,32px)}
-.title-bottomline button{padding:5px 0;border:0;background:none;color:#b0c0d1;font-size:clamp(7.5px,0.74vw,13px);font-weight:800;letter-spacing:clamp(1.3px,0.14vw,2.4px);cursor:pointer}
-.title-bottomline button:hover{color:#a7eaff}
+.title-bottomline button,.title-bottomline a{padding:5px 0;border:0;background:none;color:#b0c0d1;font-size:clamp(7.5px,0.74vw,13px);font-weight:800;letter-spacing:clamp(1.3px,0.14vw,2.4px);cursor:pointer}
+.title-bottomline a{display:inline-flex;align-items:center;text-decoration:none}
+.title-bottomline button:hover,.title-bottomline a:hover{color:#a7eaff}
 .title-loading-panel{margin-top:clamp(12px,2vh,28px);gap:0}
 .title-loading-message{display:flex;align-items:center;gap:clamp(9px,0.9vw,16px);min-height:22px;color:#d5e8f3;font-family:Georgia,serif;font-size:clamp(12.5px,min(1.15vw,2.1vh),22px)}.title-loading-file{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8em;letter-spacing:.01em;color:#fde68a}/* Shared inviting pulse for mode-entry CTAs: title NEW GAME, menu mode CTA
    (Select Chapter / Start Chapter / Enter the hunt / Boss Rush / Lantern /
@@ -410,7 +411,7 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   .title-screen.is-loading .title-description{display:none}
   .title-screen.is-loading .load-files-list{max-height:clamp(36px,7vh,52px)}
 }
-@media (pointer:coarse){.title-bottomline button{min-height:44px;padding:10px 6px}}
+@media (pointer:coarse){.title-bottomline button,.title-bottomline a{min-height:44px;padding:10px 6px}}
 @media(prefers-reduced-motion:reduce){.title-loading-orb,.title-screen.is-loading .title-content,.title-screen.is-ready .title-actions,.title-screen.is-ready .title-bottomline>div{animation:none}.title-primary,.title-secondary{transition:none}}
 
 /* ── Customizable Keyboard Controls Panel (Settings, Hero Select & Pause) ── */

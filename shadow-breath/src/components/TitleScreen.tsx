@@ -246,6 +246,15 @@ export function TitleScreen({
     .filter((chapter) => (save.chapterStars[save.difficulty][chapter] ?? 0) > 0);
   const currentChapter = clearedChapters.length ? Math.min(7, Math.max(...clearedChapters) + 1) : 1;
 
+  // One-tap access to the isolated PixiJS-vs-Canvas benchmark (stress load) from
+  // the mode screen — same page, just the prototype query flag on reload.
+  const benchmarkHref = (() => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('pixi-prototype', '1');
+    params.set('load', 'stress');
+    return `${window.location.pathname}?${params.toString()}`;
+  })();
+
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
       <TitleBackdropParticles mode={menuAmbientParticlesMode(save.graphics)} sakura />
@@ -421,6 +430,7 @@ export function TitleScreen({
             >
               UPDATES
             </button>
+            <a className="title-benchmark-link" href={benchmarkHref} data-sfx="toggle" title="PixiJS vs Canvas 2D renderer benchmark">BENCHMARK</a>
             <button onClick={onCredits}>CREDITS</button>
             <button data-sfx="custom" onClick={onToggleMute}>{save.muted ? 'SOUND OFF' : 'SOUND ON'}</button>
           </div>
