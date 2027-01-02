@@ -47,6 +47,15 @@ PROJECTILE_SHEETS = [
     ("lord1_proj_lance.webp", "P3 Counter Lance"),
 ]
 
+MINION_PROJECTILE_SHEETS = [
+    ("minion-1-acolyte-talisman-projectile-atlas.webp", "Cursed Shrine Acolyte — Cursed Talisman"),
+    ("minion2-2-cinder-bell-projectile-atlas.webp", "Cinder Bell Caster — Molten Cinder Orb"),
+    ("minion-3-wyrmling-bolt-projectile-atlas.webp", "Storm Wyrmling — Storm Bolt"),
+    ("minion-4-herald-bolt-projectile-atlas.webp", "Eclipse Herald — Blood Eclipse Lance"),
+    ("minion2-5-lantern-wisp-projectile-atlas.webp", "Shrine Lantern Kitsune — Fox-Fire Wisp"),
+    ("minion2-6-weaver-venom-projectile-atlas.webp", "Web-Spinner Weaver — Venom Orb"),
+]
+
 MEAN_SCALE = 48
 CORNER_PATCH = 12
 CORNER_MAX = 10  # mean 0-255 of a 12x12 corner patch on a black matte
@@ -137,8 +146,12 @@ def check(file: str, label: str, quiet: bool) -> tuple[list[str], list[str]]:
 def main() -> int:
     quiet = "--quiet" in sys.argv
     failures = 0
-    for group, sheets in (("skills", SKILL_SHEETS), ("projectiles", PROJECTILE_SHEETS)):
-        print(f"Lord 1 {group}:")
+    for group, sheets in (
+        ("Lord 1 skills", SKILL_SHEETS),
+        ("Lord 1 projectiles", PROJECTILE_SHEETS),
+        ("Minion projectiles", MINION_PROJECTILE_SHEETS),
+    ):
+        print(f"{group}:")
         for file, label in sheets:
             problems, warnings = check(file, label, quiet)
             status = "OK  " if not problems else "FAIL"
@@ -152,7 +165,8 @@ def main() -> int:
     if failures:
         print(f"{failures} sheet(s) do not match the renderer contract.")
         return 1
-    print("All 10 sheets match the renderer contract.")
+    total = len(SKILL_SHEETS) + len(PROJECTILE_SHEETS) + len(MINION_PROJECTILE_SHEETS)
+    print(f"All {total} sheets match the renderer contract.")
     return 0
 
 

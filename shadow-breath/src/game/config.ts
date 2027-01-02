@@ -3719,6 +3719,29 @@ export const MINION_VFX_ATLASES: Record<MinionId, EffectAtlasDefinition> = {
   widowMatron: minionVfxAtlas('minionVfx3WidowMatron', 'minion3-6-widow-matron-vfx-atlas.webp'),
 };
 
+/**
+ * Ranged-minion projectile sheets: the same solid `#000000` matte 4×4
+ * additive contract as MINION_VFX_ATLASES, but one sheet per caster instead
+ * of one per minion — these are the travelling projectiles, not the cast burst.
+ *
+ * Single-skill row layout (ATLAS_AND_ART_STYLE_GUIDE §5):
+ *   Row 0 (F0–F3)  telegraph / condensation / spawn
+ *   Row 1 (F4–F7)  flight loop
+ *   Row 2 (F8–F11) impact / detonation
+ *   Row 3 (F12–F15) embers / fade to black
+ *
+ * Missing entries (and missing files) fall back to the procedural projectile
+ * in drawEnemyProjectiles — art never gates the projectile's existence.
+ */
+export const MINION_PROJECTILE_ATLASES: Partial<Record<MinionId, EffectAtlasDefinition>> = {
+  shrineAcolyte: minionVfxAtlas('minionProj1ShrineAcolyte', 'minion-1-acolyte-talisman-projectile-atlas.webp'),
+  cinderBellCaster: minionVfxAtlas('minionProj2CinderBell', 'minion2-2-cinder-bell-projectile-atlas.webp'),
+  stormWyrmling: minionVfxAtlas('minionProj1StormWyrmling', 'minion-3-wyrmling-bolt-projectile-atlas.webp'),
+  eclipseHerald: minionVfxAtlas('minionProj1EclipseHerald', 'minion-4-herald-bolt-projectile-atlas.webp'),
+  lanternKitsune: minionVfxAtlas('minionProj2LanternKitsune', 'minion2-5-lantern-wisp-projectile-atlas.webp'),
+  webSpinnerWeaver: minionVfxAtlas('minionProj2WebSpinner', 'minion2-6-weaver-venom-projectile-atlas.webp'),
+};
+
 /** Minion gameplay metadata (scale locked to 45%–55% of each boss's render height). */
 export const MINION_CONFIGS: Record<MinionId, MinionConfig> = {
   // Boss 1 — Samurai (320px): 148 (46%), 156 (49%), 174 (54%)
@@ -3780,7 +3803,7 @@ export interface RangedMinionSpec {
 export const RANGED_MINION_SPECS: Partial<Record<MinionId, RangedMinionSpec>> = {
   shrineAcolyte: {
     range: 340, preferredMin: 120, speed: 280, cooldown: 2.3, windup: 0.52,
-    radius: 11, damageMul: 0.85, color: '#38bdf8', coreColor: '#fef3c7', style: 'talisman',
+    radius: 11, damageMul: 0.85, color: '#f97316', coreColor: '#fef08a', style: 'talisman',
   },
   cinderBellCaster: {
     range: 360, preferredMin: 125, speed: 265, cooldown: 2.4, windup: 0.55,

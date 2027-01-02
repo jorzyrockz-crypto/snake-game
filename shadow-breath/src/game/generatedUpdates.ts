@@ -4,13 +4,18 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#c7c2a71",
+    "version": "#3383234",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Polish batch: menu ambience split, reveal…",
+    "title": "Give Kitsune a procedural wind-up cue, pin…",
     "highlights": [
-      "Polish batch: menu ambience split, reveal timing, loading fallback, Ren flash fix, card hover SFX, Yuki poses, Lumi scale, Low-tier flicker fix",
+      "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
+      "Give all six ranged minions a projectile sheet",
+      "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
+      "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
+      "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
       "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
+      "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
       "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
       "Hub header: brand mark now uses the app icon",
@@ -44,9 +49,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
-      "Raise mobile overlay touch targets to 36-44px floors",
-      "Fix mobile landscape hub: topbar crush and small touch targets",
-      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
@@ -54,7 +56,10 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again"
+      "Undo hero rename: Asta is Vexa again",
+      "Finish Asta rename in docs, scripts, and manifest leftovers",
+      "Add missing lord death sprite -mobile twins",
+      "Rename hero Vexa → Asta (id, assets, saves migrated)"
     ]
   },
   {
@@ -140,6 +145,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
+      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -167,8 +173,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path",
-      "Log every lord fight: clock, damage, DPS, phase and level"
+      "Open Normal/Hell through the dev-unlock path"
     ]
   },
   {
