@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f626536",
+    "version": "#4594cee",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Balance: slow-grind monster HP…",
+    "title": "Fix phone Low preset lag and flicker (0.75x…",
     "highlights": [
+      "Fix phone Low preset lag and flicker (0.75x / DPR 1.0 / balanced)",
       "Balance: slow-grind monster HP (+50/+200/+500), Stage 1 pacing, XP curve & passive dampeners",
       "Battle benchmark Pixi view: fight parity draws (HP bars, projectiles, bursts, hazards)",
       "Put PR #104's ult-band values back; stop reverting other people's work",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
       "Stop Kurokage's projectile sheets doubling with their procedural cores",
       "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
-      "Make Kitsune's wind-up cue legible against the painted backdrop",
-      "Mobile-only HD sprite + memory optimizations for Shadow Breath"
+      "Make Kitsune's wind-up cue legible against the painted backdrop"
     ]
   },
   {

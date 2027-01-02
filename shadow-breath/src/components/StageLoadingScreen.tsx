@@ -481,16 +481,9 @@ export function StageLoadingScreen({
             aria-label="Stage loading progress"
           >
             <span
-              className="sload-runner-wrap"
+              className={`sload-runner-wrap${companionChar && companionChar !== char ? ' has-companion' : ''}`}
               style={{
-                transform: companionChar && companionChar !== char
-                  ? `translateX(calc(${clamped}cqw - 50%))`
-                  : `translateX(${clamped}cqw)`,
-                display: 'inline-flex',
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                gap: '0px',
-                whiteSpace: 'nowrap',
+                transform: `translateX(${clamped}cqw)`,
               }}
               aria-hidden="true"
             >
