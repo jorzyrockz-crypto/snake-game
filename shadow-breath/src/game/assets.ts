@@ -269,6 +269,16 @@ const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
   'voice/hana/thousand-petal-eclipse-1.mp3': 'hana2',
   'voice/hana/victory-1.mp3': 'hana2',
   'voice/hana/victory-2.mp3': 'hana2',
+  // Stage-pet atlases repainted in the portraits' painterly style (softer
+  // outlines, detailed fur) replacing the first-pass sticker-style sheets.
+  'stage-1-mochi-pet-atlas.webp': 'painterly2',
+  'stage-1-mochi-pet-atlas-mobile.webp': 'painterly2',
+  'stage-2-kurobo-pet-atlas.webp': 'painterly2',
+  'stage-2-kurobo-pet-atlas-mobile.webp': 'painterly2',
+  'stage-6-silkie-pet-atlas.webp': 'painterly2',
+  'stage-6-silkie-pet-atlas-mobile.webp': 'painterly2',
+  'stage-7-chibi-kage-pet-atlas.webp': 'painterly2',
+  'stage-7-chibi-kage-pet-atlas-mobile.webp': 'painterly2',
 };
 
 export function assetUrl(file: string): string {
