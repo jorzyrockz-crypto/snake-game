@@ -4443,6 +4443,16 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
 
 
 /**
+ * `#rrggbb` + alpha -> `rgba(...)`. Telegraph pools fade to zero at the rim, so
+ * they need a colour whose alpha can be animated without a parse per frame.
+ */
+function inkAlpha(hex: string, alpha: number): string {
+  const v = parseInt(hex.slice(1), 16);
+  const a = Math.max(0, Math.min(1, alpha));
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a.toFixed(3)})`;
+}
+
+/**
  * Kitsune telegraphs: the ground geometry her damage beats actually land on.
  *
  * Every other boss gets a procedural wind-up cue from
@@ -4461,14 +4471,66 @@ function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateDa
   const pulse = 0.5 + Math.sin(attack.time * 18) * 0.5;
   const ground = groundY(enemy.lane);
   ctx.save();
-  // Sky-blue ring matching her own burst palette (`#7dd3fc` / `#bae6fd`).
+  // Ground danger marker. A pale additive ring on its own is invisible against
+  // Kitsune's bright moonlit backdrop, so the cue is built the way every
+  // readable AoE marker is: a dark plate that kills the backdrop underneath, a
+  // charge fill that grows as the wind-up runs out, a saturated rim, and a soft
+  // additive glow outside it. shadowBlur is neutered on the battle canvas, so
+  // the glow comes from the gradient.
   const ring = (x: number, lane: number, radius: number, color: string, strength: number): void => {
-    ctx.globalAlpha = (0.3 + progress * 0.4 + pulse * 0.12) * strength;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3 + progress * 2;
+    const y = groundY(lane);
+    const ry = Math.max(14, radius * 0.26);
+    const charge = 0.35 + progress * 0.5;
+    ctx.save();
+    // 1. Soft dark pool: without this the cue washes out on a bright backdrop.
+    // Feathered rather than a hard plate so it reads as shadow, not as a decal.
+    ctx.translate(x, y);
+    ctx.scale(1, ry / radius);
+    const shade = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius * 1.18);
+    shade.addColorStop(0, 'rgba(4,6,14,.86)');
+    shade.addColorStop(0.72, 'rgba(4,6,14,.62)');
+    shade.addColorStop(1, 'rgba(4,6,14,0)');
+    ctx.globalAlpha = Math.min(1, 0.85 * strength);
+    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.ellipse(x, groundY(lane), radius, Math.max(14, radius * 0.26), 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    // 2. Charge fill, swelling toward the hit.
+    ctx.globalAlpha = Math.min(1, (0.16 + progress * 0.3) * strength);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * (0.22 + progress * 0.78), ry * (0.22 + progress * 0.78), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Additive glow pool, squashed onto the ground plane.
+    ctx.save();
+    ctx.globalCompositeOperation = additiveOp();
+    ctx.translate(x, y);
+    ctx.scale(1, ry / radius);
+    const pool = ctx.createRadialGradient(0, 0, radius * 0.08, 0, 0, radius);
+    pool.addColorStop(0, inkAlpha(color, 0.34 * strength * (0.72 + pulse * 0.28)));
+    pool.addColorStop(0.7, inkAlpha(color, 0.13 * strength));
+    pool.addColorStop(1, inkAlpha(color, 0));
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Saturated rim, three rings so it holds up when the fight is busy.
+    ctx.save();
+    for (const [scale, width, gain] of [[1, 4.5, 1], [0.78, 2, 0.5], [0.46, 1.4, 0.32]] as const) {
+      ctx.globalAlpha = Math.min(1, charge * strength * gain);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * scale, ry * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   };
   const laneMarks = (x: number, facing: number, reach: number): void => {
     // Five-fold thrust: lanes -1..+1 fan out from her, the centre lane lands first.
