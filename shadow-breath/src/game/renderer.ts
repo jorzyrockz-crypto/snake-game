@@ -1,4 +1,11 @@
-import { AssetLibrary, assetUrl } from './assets';
+import {
+  AssetLibrary,
+  assetUrl,
+  isDecodedLoadedImage,
+  loadedImageHeight,
+  loadedImageWidth,
+  type LoadedImage,
+} from './assets';
 import { cloverMoteCellIndex } from './astaPassive';
 import { spiritFlowerBurstCell, spiritFlowerMarkCell } from './lumiPassive';
 import { hexBurstCell, hexMarkCell } from './vexaPassive';
@@ -15,7 +22,7 @@ function getSpiritLanternImage(): HTMLImageElement | null {
 
 function drawAtlasFrame4x4(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: LoadedImage,
   frame: number,
   drawW: number,
   drawH: number,
@@ -23,8 +30,8 @@ function drawAtlasFrame4x4(
   const clamped = Math.max(0, Math.min(15, Math.floor(frame)));
   const col = clamped % 4;
   const row = Math.floor(clamped / 4);
-  const cellW = img.naturalWidth / 4;
-  const cellH = img.naturalHeight / 4;
+  const cellW = loadedImageWidth(img) / 4;
+  const cellH = loadedImageHeight(img) / 4;
   ctx.drawImage(img, col * cellW, row * cellH, cellW, cellH, -drawW / 2, -drawH / 2, drawW, drawH);
 }
 import {
@@ -145,14 +152,14 @@ import type {
 import { clamp } from './random';
 import { STATIC_CAP, spiritLatticePack, bossFightRecordFor, bossFightSeconds, bossPhaseReached, chillStacksOf, enemyHurtboxHalfWidth, igniteStacksOf } from './simulation';
 
-function usableImage(image: HTMLImageElement | undefined, width: number, height: number): HTMLImageElement | undefined {
-  if (!image?.complete) return undefined;
+function usableImage(image: LoadedImage | undefined, width: number, height: number): LoadedImage | undefined {
+  if (!isDecodedLoadedImage(image)) return undefined;
   // Accept desktop full-size, phone backdrop variant (2/3), and mobile atlas
   // variant (1/2) alongside the original. The 1/2 path lets 1024x1024 mobile
   // atlas variants render through the same draw code as 2048x2048 originals.
   const matches = (actual: number, expected: number) =>
     actual === expected || actual === Math.round((expected * 2) / 3) || actual === Math.round(expected / 2);
-  return matches(image.naturalWidth, width) && matches(image.naturalHeight, height) ? image : undefined;
+  return matches(loadedImageWidth(image), width) && matches(loadedImageHeight(image), height) ? image : undefined;
 }
 
 /**
@@ -192,8 +199,8 @@ function requestAtlasArt(assets: AssetLibrary, key: string): void {
  * atlas variants render identically to 2048x2048 originals — the source rect
  * always matches the loaded image's real cell size instead of a hardcoded 512.
  */
-function cellOf(image: HTMLImageElement, columns: number): number {
-  return image.naturalWidth / columns;
+function cellOf(image: LoadedImage, columns: number): number {
+  return loadedImageWidth(image) / columns;
 }
 
 /**
@@ -214,7 +221,7 @@ interface BackdropScratch {
 }
 const backdropScratch: BackdropScratch[] = [];
 
-function scaledBackdrop(image: HTMLImageElement, width: number, height: number): HTMLCanvasElement | null {
+function scaledBackdrop(image: LoadedImage, width: number, height: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
@@ -266,9 +273,9 @@ export function drawBackdropCover(
   const background = backdropForStage(stage, mode);
   const image = usableImage(assets.get(background.asset), background.width, background.height);
   if (image) {
-    const scale = Math.max(viewW / image.naturalWidth, viewH / image.naturalHeight);
-    const width = Math.round(image.naturalWidth * scale);
-    const height = Math.round(image.naturalHeight * scale);
+    const scale = Math.max(viewW / loadedImageWidth(image), viewH / loadedImageHeight(image));
+    const width = Math.round(loadedImageWidth(image) * scale);
+    const height = Math.round(loadedImageHeight(image) * scale);
     const scaled = scaledBackdrop(image, width, height);
     ctx.drawImage(scaled ?? image, (viewW - width) / 2, (viewH - height) / 2, width, height);
   } else {
@@ -299,11 +306,11 @@ function drawBackground(ctx: CanvasRenderingContext2D, assets: AssetLibrary, sta
   const parallaxFactor = 0.35;
   const maxParallaxShift = SIDE_SCROLL_PAD * parallaxFactor;
   if (image) {
-    const baseScale = Math.max(activeViewWidth / image.naturalWidth, GAME_HEIGHT / image.naturalHeight);
+    const baseScale = Math.max(activeViewWidth / loadedImageWidth(image), GAME_HEIGHT / loadedImageHeight(image));
     const minWidthForParallax = activeViewWidth + maxParallaxShift * 2 + 24;
-    const widthScale = Math.max(baseScale, minWidthForParallax / image.naturalWidth);
-    const width = Math.round(image.naturalWidth * widthScale);
-    const height = Math.round(image.naturalHeight * widthScale);
+    const widthScale = Math.max(baseScale, minWidthForParallax / loadedImageWidth(image));
+    const width = Math.round(loadedImageWidth(image) * widthScale);
+    const height = Math.round(loadedImageHeight(image) * widthScale);
     const shiftX = Math.max(-maxParallaxShift, Math.min(maxParallaxShift, cameraX * parallaxFactor));
     // Anchor vertical crop toward the courtyard floor (not dead center) so parallax overscale
     // never pushes the stone ground line below lanes 0–1 (keeps characters solidly grounded).
@@ -1181,8 +1188,8 @@ function drawSkillEffects(ctx: CanvasRenderingContext2D, state: GameState, asset
       if (projImg && petRow !== undefined) {
         const cols = PET_PROJECTILES_ATLAS.columns;
         const rows = PET_PROJECTILES_ATLAS.rows;
-        const cellW = projImg.naturalWidth / cols;
-        const cellH = projImg.naturalHeight / rows;
+        const cellW = loadedImageWidth(projImg) / cols;
+        const cellH = loadedImageHeight(projImg) / rows;
         const col = effect.kind === 'petShotCast'
           ? 0
           : effect.kind === 'petShot'
@@ -1517,7 +1524,7 @@ function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary,
   // biggest fill item in the Arachnid/Kurokage fights on Mali GPUs.
   const size = placement.size * (placement.additive ? mobileFxScale : 1);
   ctx.save();
-  ctx.translate(placement.x, placement.y);
+  ctx.translate(snappedCoord(placement.x), snappedCoord(placement.y));
   ctx.scale(placement.facing ?? 1, 1);
   // Opaque black-matte sheets: 'screen' always (see BossAtlasPlacement.additive).
   // Deliberately NOT screenOp() — its glow-off source-over fallback would
@@ -1684,7 +1691,7 @@ function drawFreeze(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enem
   const thaw = clamp(enemy.freeze * 1.6, 0, 1);
   const alpha = thaw * 0.96;
   ctx.save();
-  ctx.translate(enemy.x, y);
+  ctx.translate(snappedCoord(enemy.x), y);
   ctx.globalAlpha = alpha;
 
   // Snow-and-rime pile where the ice meets the ground.
@@ -1909,7 +1916,7 @@ function markBodyWidth(enemy: EnemyStateData): number {
  * 1024² phone sibling (256px cells) slice identically through one draw path.
  */
 export function atlasCellRect(
-  image: HTMLImageElement,
+  image: LoadedImage,
   frame: number,
   columns = 4,
 ): { sx: number; sy: number; cell: number } {
@@ -1923,7 +1930,7 @@ export function atlasCellRect(
 
 /** Frostbite mark sheet slicing (see `atlasCellRect`). */
 export function frostbiteMarkCell(
-  image: HTMLImageElement,
+  image: LoadedImage,
   frame: number,
 ): { sx: number; sy: number; cell: number } {
   return atlasCellRect(image, frame, YUKI_FROSTBITE_MARK_ATLAS.columns);
@@ -2167,7 +2174,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
   if ((player.frostBarrier ?? 0) > 0) {
     const wardPulse = 0.75 + Math.sin(state.elapsed * 5) * 0.12;
     ctx.save();
-    ctx.translate(player.x, y - size * 0.42);
+    ctx.translate(snappedCoord(player.x), y - size * 0.42);
     ctx.globalAlpha = 0.5 * wardPulse;
     ctx.strokeStyle = '#7dd3fc';
     ctx.lineWidth = 3;
@@ -2209,7 +2216,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const bounceRgb = state.char === 'ren' ? '255,154,61' : '89,215,232';
     const bounceAlpha = (state.char === 'ren' ? 0.16 : 0.1) * shadowScale;
     ctx.save();
-    ctx.translate(player.x, ground + 2);
+    ctx.translate(snappedCoord(player.x), ground + 2);
     ctx.scale(1, radiusY / radiusX);
     const shadow = ctx.createRadialGradient(0, 0, 4, 0, 0, radiusX);
     shadow.addColorStop(0, `rgba(0,0,0,${0.64 * shadowScale})`);
@@ -2233,7 +2240,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const radiusX = Math.max(22, 54 * shadowScale);
     const radiusY = 11 * shadowScale;
     ctx.save();
-    ctx.translate(player.x, ground + 3);
+    ctx.translate(snappedCoord(player.x), ground + 3);
     ctx.scale(1, radiusY / radiusX);
     const shadow = ctx.createRadialGradient(0, 0, 3, 0, 0, radiusX);
     shadow.addColorStop(0, `rgba(0,0,0,${0.58 * shadowScale})`);
@@ -2542,7 +2549,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // palm thrust; triple punch on heavy), falling back to the main attack
     // row until the sheet lands.
     ctx.save();
-    ctx.translate(player.x, y);
+    ctx.translate(snappedCoord(player.x), snappedCoord(y));
     ctx.scale(player.facing * bodyScale, bodyScale);
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
@@ -2564,7 +2571,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Reaction pose from the second sheet: same transform, scale and anchor as
     // the base atlas (both are 512px cells normalized to one ground baseline).
     ctx.save();
-    ctx.translate(player.x, y);
+    ctx.translate(snappedCoord(player.x), snappedCoord(y));
     if (hoverCenterLift) ctx.translate(0, hoverCenterLift);
     ctx.scale(player.facing * bodyScale, bodyScale);
     // Stormbell Spin tumbles him: the sprite rolls a full turn about his own
@@ -2600,7 +2607,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     // Skill cast pose from Jorux's pose sheet: identical transform, scale
     // and ground anchor as the base atlas branch below.
     ctx.save();
-    ctx.translate(player.x, y);
+    ctx.translate(snappedCoord(player.x), snappedCoord(y));
     ctx.scale(player.facing * bodyScale, bodyScale);
     if (player.inv > 0 && Math.floor(state.elapsed * 20) % 2) ctx.globalAlpha = 0.42;
     ctx.imageSmoothingEnabled = true;
@@ -2645,7 +2652,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     if (astaSkillRow !== undefined && !astaAltImg) requestAtlasArt(assets, 'astaSkills');
 
     ctx.save();
-    ctx.translate(player.x, y);
+    ctx.translate(snappedCoord(player.x), snappedCoord(y));
     if (hoverCenterLift) ctx.translate(0, hoverCenterLift);
     // Keep Yuki's new skill-pose sheet at crisp 1:1 base game scale (no shrinking).
     const ultSpriteScale = !yukiPoseImg && state.char === 'yuki' && player.attack?.kind === 'ultimate'
@@ -2732,7 +2739,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const attack = player.attack;
     const progress = attack.time / attack.duration;
     ctx.save();
-    ctx.translate(player.x, y - 72);
+    ctx.translate(snappedCoord(player.x), y - 72);
     ctx.scale(player.facing, 1);
     ctx.globalAlpha = Math.max(0, 1 - progress) * 0.85;
     ctx.strokeStyle = character.color;
@@ -2751,7 +2758,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const domainOn = (player.gwynDomainTimer ?? 0) > 0;
     if (domainOn) {
       ctx.save();
-      ctx.translate(player.x, y - 4);
+      ctx.translate(snappedCoord(player.x), y - 4);
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.72)';
       ctx.fillStyle = 'rgba(4, 12, 24, 0.45)';
       ctx.lineWidth = 2.5;
@@ -2816,7 +2823,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     const py = groundY(laneY) - player.jump - hopArc;
     if (player.guardTimer > 0) {
       ctx.save();
-      ctx.translate(player.x, py - 62);
+      ctx.translate(snappedCoord(player.x), py - 62);
       ctx.scale(player.facing, 1);
       ctx.strokeStyle = '#6ee7b7';
       ctx.shadowColor = '#34d399';
@@ -2967,10 +2974,10 @@ function drawPet(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetL
 
   const image = usableImage(assets.get(cfg.atlas.asset), 2048, 2048);
   ctx.save();
-  ctx.translate(pet.x, bottomY);
+  ctx.translate(snappedCoord(pet.x), snappedCoord(bottomY));
   ctx.scale(state.player.facing, 1);
   if (image) {
-    const petCell = image.naturalWidth / 4;
+    const petCell = loadedImageWidth(image) / 4;
     ctx.drawImage(image, frame * petCell, row * petCell, petCell, petCell, -size / 2, -size, size, size);
   } else if (pet.id === 'grimm') {
     drawGrimmFallback(ctx, size, pet.state);
@@ -3023,7 +3030,7 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       const frame = Math.floor(state.elapsed * 3 + decoy.id * 0.7) % atlas.columns;
       const bob = Math.sin(state.elapsed * 2.6 + decoy.id) * 2.5;
       ctx.save();
-      ctx.translate(decoy.x, y - size * 0.42 + bob);
+      ctx.translate(snappedCoord(decoy.x), y - size * 0.42 + bob);
       const aura = ctx.createRadialGradient(0, 0, size * 0.06, 0, 0, size * 0.46);
       aura.addColorStop(0, decoy.empowered ? 'rgba(233,213,255,.42)' : 'rgba(168,85,247,.32)');
       aura.addColorStop(1, 'rgba(88,28,135,0)');
@@ -3034,7 +3041,7 @@ function drawDecoys(ctx: CanvasRenderingContext2D, state: GameState, assets?: As
       ctx.restore();
       ctx.save();
       ctx.globalAlpha = Math.min(0.92, alpha + 0.08);
-      ctx.translate(decoy.x, y + bob);
+      ctx.translate(snappedCoord(decoy.x), y + bob);
       ctx.scale(decoy.facing, 1);
       ctx.shadowColor = decoy.empowered ? '#e9d5ff' : '#a855f7';
       ctx.shadowBlur = decoy.empowered ? 26 : 18;
@@ -3073,11 +3080,11 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState, assets?: 
       const col = cell % 4;
       const row = Math.floor(cell / 4);
       const size = stacks >= 5 ? 84 : 68;
-      const cw = img.naturalWidth / 4;
-      const ch = img.naturalHeight / 4;
+      const cw = loadedImageWidth(img) / 4;
+      const ch = loadedImageHeight(img) / 4;
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(img, col * cw, row * ch, cw, ch, enemy.x - size / 2, y - size / 2, size, size);
+      ctx.drawImage(img, col * cw, row * ch, cw, ch, snappedCoord(enemy.x) - size / 2, snappedCoord(y) - size / 2, size, size);
       ctx.restore();
       return;
     }
@@ -3085,7 +3092,7 @@ function drawHexMarks(ctx: CanvasRenderingContext2D, state: GameState, assets?: 
     // slow brand parked just above the bar, not a sigil over the demon.
     const fallbackY = groundY(enemy.lane) - (enemy.kind === 'boss' ? 300 : 192);
     ctx.save();
-    ctx.translate(enemy.x, fallbackY + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
+    ctx.translate(snappedCoord(enemy.x), fallbackY + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
     ctx.globalAlpha = MARK_TONE.stackAlpha;
     ctx.strokeStyle = '#c084fc';
     ctx.fillStyle = 'rgba(168,85,247,.28)';
@@ -3163,7 +3170,7 @@ function drawLatticeTargetIndicators(ctx: CanvasRenderingContext2D, state: GameS
     ctx.stroke();
     // Rotating diamond marker above the head.
     ctx.save();
-    ctx.translate(enemy.x, topY);
+    ctx.translate(snappedCoord(enemy.x), topY);
     ctx.rotate(Math.PI / 4 + Math.sin(state.elapsed * 2.4 + index) * 0.35);
     const r = isPrimary ? 10 : 8;
     ctx.lineWidth = 2;
@@ -3183,7 +3190,7 @@ function drawEarthMarks(ctx: CanvasRenderingContext2D, state: GameState): void {
     // Tone-down (MARK_TONE): smaller, slower and dimmer, parked above the bar.
     const y = groundY(enemy.lane) - (enemy.kind === 'boss' ? 272 : 176);
     ctx.save();
-    ctx.translate(enemy.x, y + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
+    ctx.translate(snappedCoord(enemy.x), y + Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz + enemy.id) * MARK_TONE.brandBob);
     ctx.rotate(state.elapsed * MARK_TONE.brandSpin);
     ctx.globalAlpha = MARK_TONE.stackAlpha;
     ctx.fillStyle = '#34d399';
@@ -5733,11 +5740,11 @@ function drawSpiritThreadStatus(ctx: CanvasRenderingContext2D, state: GameState,
     const col = cell % 4;
     const row = Math.floor(cell / 4);
     const drawSize = maxed ? 48 : 38;
-    const cw = flowerImg.naturalWidth / 4;
-    const ch = flowerImg.naturalHeight / 4;
+    const cw = loadedImageWidth(flowerImg) / 4;
+    const ch = loadedImageHeight(flowerImg) / 4;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(flowerImg, col * cw, row * ch, cw, ch, x - drawSize / 2, y - drawSize / 2, drawSize, drawSize);
+    ctx.drawImage(flowerImg, col * cw, row * ch, cw, ch, snappedCoord(x) - drawSize / 2, snappedCoord(y) - drawSize / 2, drawSize, drawSize);
     ctx.restore();
     return;
   }
@@ -6059,7 +6066,7 @@ function drawPlayerCloneHex(ctx: CanvasRenderingContext2D, state: GameState, dy:
   const y = groundY(player.lane) - player.jump + dy + heroHeadLift(CHARACTERS[state.char]);
   const pulse = cloneMarkPulse(stacks, state.elapsed, pulseFast);
   ctx.save();
-  ctx.translate(player.x, y);
+  ctx.translate(snappedCoord(player.x), snappedCoord(y));
   ctx.scale(pulse, pulse);
   ctx.strokeStyle = lit;
   ctx.shadowColor = lit;
@@ -6105,7 +6112,7 @@ function drawPlayerCloneMarks(ctx: CanvasRenderingContext2D, state: GameState): 
     const y = groundY(player.lane) - player.jump - 132 + heroHeadLift(CHARACTERS[state.char]);
     const pulse = 1 + Math.sin(state.elapsed * (calm ? 3 : maxed ? 10 : 6)) * (calm ? 0.08 : maxed ? 0.22 : 0.12);
     ctx.save();
-    ctx.translate(player.x, y);
+    ctx.translate(snappedCoord(player.x), snappedCoord(y));
     ctx.scale(pulse, pulse);
     ctx.strokeStyle = '#c084fc';
     ctx.shadowColor = '#a855f7';
@@ -6221,7 +6228,7 @@ function drawBlinkGhosts(ctx: CanvasRenderingContext2D, state: GameState, assets
     const t = clamp(ghost.life / Math.max(0.01, ghost.maxLife), 0, 1);
     const y = groundY(ghost.lane);
     ctx.save();
-    ctx.translate(ghost.x, y);
+    ctx.translate(snappedCoord(ghost.x), snappedCoord(y));
     // Crimson penumbra that survives the silhouette fading out.
     ctx.globalAlpha = 0.3 * t;
     ctx.fillStyle = '#f43f5e';
@@ -6438,7 +6445,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
 
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(snappedCoord(x), snappedCoord(y));
   {
     const shadowScale = clamp(1 - airHeight / 180, 0.48, 1);
     const radiusX = Math.max(16, size * 0.34 - airHeight * 0.05);
@@ -7725,8 +7732,8 @@ function drawBossDeathScene(ctx: CanvasRenderingContext2D, state: GameState, ass
         // 512: on mobile the death sprite is 256×256, so spec.width/height (512)
         // would make each source strip 2× too wide and out of bounds.
         const strips = 28;
-        const sh = image.naturalHeight / strips;
-        const sw = image.naturalWidth;
+        const sh = loadedImageHeight(image) / strips;
+        const sw = loadedImageWidth(image);
         const dh = drawSize / strips;
         for (let i = 0; i < strips; i += 1) {
           const bandNorm = i / strips; // 0=top, 1=bottom
@@ -8009,7 +8016,7 @@ function drawMinionProjectileAtlas(
         ? 8 + Math.floor(((t - 0.75) / 0.17) * 4)
         : 12 + Math.floor(((t - 0.92) / 0.08) * 4);
   const fr = Math.max(0, Math.min(15, frameIdx));
-  const cell = image.naturalWidth / 4;
+  const cell = loadedImageWidth(image) / 4;
   const drawSize = p.radius * 9;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
@@ -8143,13 +8150,15 @@ export function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameS
           ? 8 + Math.floor(((1 - p.life / p.maxLife) * 8))
           : Math.floor((state.elapsed * 10 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const crescentCell = crescentImg.naturalWidth / 4;
+        const crescentCell = loadedImageWidth(crescentImg) / 4;
+        const sourceX = (fr % 4) * crescentCell;
+        const sourceY = Math.floor(fr / 4) * crescentCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(crescentImg, (fr % 4) * crescentCell, Math.floor(fr / 4) * crescentCell, crescentCell, crescentCell, -72, -72, 144, 144);
+        ctx.drawImage(crescentImg, sourceX, sourceY, crescentCell, crescentCell, -72, -72, 144, 144);
         ctx.restore();
       } else {
         ctx.translate(p.x, y);
@@ -8174,12 +8183,14 @@ export function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameS
       if (magatamaImg) {
         const frameIdx = Math.floor((state.elapsed * 8 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const magatamaCell = magatamaImg.naturalWidth / 4;
+        const magatamaCell = loadedImageWidth(magatamaImg) / 4;
+        const sourceX = (fr % 4) * magatamaCell;
+        const sourceY = Math.floor(fr / 4) * magatamaCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
-        ctx.drawImage(magatamaImg, (fr % 4) * magatamaCell, Math.floor(fr / 4) * magatamaCell, magatamaCell, magatamaCell, -56, -56, 112, 112);
+        ctx.drawImage(magatamaImg, sourceX, sourceY, magatamaCell, magatamaCell, -56, -56, 112, 112);
         ctx.restore();
       } else {
         // Cold-cache fallback: the seal orb and its glyph line, no sheet.
@@ -8208,13 +8219,15 @@ export function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameS
       if (lanceImg) {
         const frameIdx = Math.floor((state.elapsed * 12 + p.id) % 8);
         const fr = Math.max(0, Math.min(15, frameIdx));
-        const lanceCell = lanceImg.naturalWidth / 4;
+        const lanceCell = loadedImageWidth(lanceImg) / 4;
+        const sourceX = (fr % 4) * lanceCell;
+        const sourceY = Math.floor(fr / 4) * lanceCell;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
         ctx.globalAlpha = 0.9;
         ctx.translate(p.x, y);
         ctx.scale(dir, 1);
-        ctx.drawImage(lanceImg, (fr % 4) * lanceCell, Math.floor(fr / 4) * lanceCell, lanceCell, lanceCell, -90, -30, 180, 60);
+        ctx.drawImage(lanceImg, sourceX, sourceY, lanceCell, lanceCell, -90, -30, 180, 60);
         ctx.restore();
       } else {
         // Cold-cache fallback: the lance wedge, no sheet.
@@ -8312,6 +8325,16 @@ let mobileFxScale = 1;
  *  picks it once and neither the scene preset nor the adaptive governor
  *  overrides it. Defaults to 'crisp' for draw calls outside drawGame. */
 let heroSpriteQuality: HeroSpriteQuality = 'crisp';
+/** Mobile/low-tier sprite snapping, mirrored by drawGame from the effective
+ *  graphics settings (the 'low'/'mobile' presets — glow off — plus any
+ *  governor-degraded frame). On those budgets, battle sprite anchors snap
+ *  to logical pixels so HD atlas linework does not swim through bilinear
+ *  sub-pixel resampling every frame; the snap is identity on desktop
+ *  presets, so High/Ultra rendering is untouched. */
+let snapSpriteCoordinates = false;
+function snappedCoord(value: number): number {
+  return snapSpriteCoordinates ? Math.round(value) : value;
+}
 
 /**
  * Additive blending ('lighter'/'screen') forces an extra blend pass per draw
@@ -8819,7 +8842,7 @@ function drawAlly(ctx: CanvasRenderingContext2D, state: GameState, assets: Asset
   const assistReady = !isDowned && ally.assistCd <= 0;
 
   ctx.save();
-  ctx.translate(ally.x, y);
+  ctx.translate(snappedCoord(ally.x), snappedCoord(y));
   ctx.fillStyle = isDowned ? 'rgba(71,85,105,0.28)' : 'rgba(6,12,24,0.34)';
   ctx.strokeStyle = isDowned ? 'rgba(148,163,184,0.45)' : cfg.color;
   ctx.lineWidth = assistReady ? 2.5 + Math.sin(state.elapsed * 6) * 0.8 : 2;
@@ -8835,7 +8858,7 @@ function drawAlly(ctx: CanvasRenderingContext2D, state: GameState, assets: Asset
   const img = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!img) requestAtlasArt(assets, atlas.asset);
   ctx.save();
-  ctx.translate(ally.x, y);
+  ctx.translate(snappedCoord(ally.x), snappedCoord(y));
   if (isDowned) ctx.globalAlpha = 0.72;
   else if (ally.inv > 0 && Math.floor(state.elapsed * 18) % 2) ctx.globalAlpha = 0.6;
   ctx.scale(ally.facing, 1);
@@ -8913,8 +8936,8 @@ function drawCloverMotesLayer(
     if (mote.phase === 'magnet' && mote.facing < 0) ctx.scale(-1, 1);
     if (img) {
       ctx.imageSmoothingEnabled = true;
-      const cw = img.naturalWidth / 4;
-      const ch = img.naturalHeight / 4;
+      const cw = loadedImageWidth(img) / 4;
+      const ch = loadedImageHeight(img) / 4;
       ctx.drawImage(img, col * cw, row * ch, cw, ch, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     } else {
       ctx.fillStyle = '#4ade80';
@@ -8932,8 +8955,8 @@ function drawSpiritFlowerBursts(ctx: CanvasRenderingContext2D, state: GameState,
   const img = usableImage(assets.get('lumiPassive'), 2048, 2048);
   if (!img) requestAtlasArt(assets, 'lumiPassive');
   if (!img) return;
-  const cw = img.naturalWidth / 4;
-  const ch = img.naturalHeight / 4;
+  const cw = loadedImageWidth(img) / 4;
+  const ch = loadedImageHeight(img) / 4;
   for (const b of list) {
     const cell = spiritFlowerBurstCell(b.time);
     const col = cell % 4;
@@ -8953,8 +8976,8 @@ function drawHexBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: 
   const img = usableImage(assets.get('vexaPassive'), 2048, 2048);
   if (!img) requestAtlasArt(assets, 'vexaPassive');
   if (!img) return;
-  const cw = img.naturalWidth / 4;
-  const ch = img.naturalHeight / 4;
+  const cw = loadedImageWidth(img) / 4;
+  const ch = loadedImageHeight(img) / 4;
   for (const b of list) {
     const cell = hexBurstCell(b.time);
     const col = cell % 4;
@@ -8971,8 +8994,8 @@ function drawHexBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: 
 function drawFrostAndIgniteMarks(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
   const enemies = state.enemies;
   if (!enemies || enemies.length === 0) return;
-  let frostImg: HTMLImageElement | null = null;
-  let flameImg: HTMLImageElement | null = null;
+  let frostImg: LoadedImage | null = null;
+  let flameImg: LoadedImage | null = null;
   for (const enemy of enemies) {
     if (enemy.dead) continue;
     const isFrozen = (enemy.freeze ?? 0) > 0;
@@ -8992,7 +9015,7 @@ function drawFrostAndIgniteMarks(ctx: CanvasRenderingContext2D, state: GameState
         const frame = isFrozen ? 4 : Math.max(0, Math.min(3, chillStacks - 1));
         const sz = enemy.kind === 'boss' ? 124 : isFrozen ? 84 : 58;
         ctx.save();
-        ctx.translate(enemy.x, bodyY);
+        ctx.translate(snappedCoord(enemy.x), bodyY);
         ctx.globalAlpha = isFrozen ? 0.78 : 0.62;
         drawAtlasFrame4x4(ctx, frostImg, frame, sz, sz);
         ctx.restore();
@@ -9011,7 +9034,7 @@ function drawFrostAndIgniteMarks(ctx: CanvasRenderingContext2D, state: GameState
           : Math.floor(state.elapsed * 8 + enemy.id) % 4;
         const sz = enemy.kind === 'boss' ? 128 : 76;
         ctx.save();
-        ctx.translate(enemy.x, bodyY);
+        ctx.translate(snappedCoord(enemy.x), bodyY);
         ctx.globalAlpha = stacks >= 3 ? 0.72 : 0.56;
         drawAtlasFrame4x4(ctx, flameImg, frame, sz, sz);
         ctx.restore();
@@ -9035,6 +9058,9 @@ export function drawGame(
   richEffectsEnabled = graphics.glowEnabled;
   heroSpriteQuality = graphics.heroSpriteQuality ?? 'crisp';
   mobileFxScale = richEffectsEnabled ? 1 : ((state.fxParticleScale ?? 1) < 1 ? 0.55 : 0.72);
+  // 'low'/'mobile' presets (and any glow-off effective budget, e.g. a
+  // low-tier phone capped by the runtime governor) snap battle sprites.
+  snapSpriteCoordinates = graphics.preset === 'low' || graphics.preset === 'mobile' || !graphics.glowEnabled;
   // Shadow-blur budget: applied on every preset/device (see applyShadowPatch).
   applyShadowPatch(ctx);
 
@@ -9589,7 +9615,7 @@ const PREVIEW_SKILL_ATLAS: Record<CharacterId, Partial<Record<PreviewSkillSlot, 
 /** Blits one cell of a 4x4 hero VFX sheet into the dossier preview canvas. */
 function drawPreviewSheetCell(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: LoadedImage,
   col: number,
   row: number,
   px: number,
@@ -9599,7 +9625,7 @@ function drawPreviewSheetCell(
   alpha: number,
   angle = 0,
 ): void {
-  const cell = image.naturalWidth / 4;
+  const cell = loadedImageWidth(image) / 4;
   ctx.save();
   ctx.globalCompositeOperation = additiveOp();
   ctx.globalAlpha = clamp(alpha, 0, 1);
@@ -9988,6 +10014,7 @@ export function drawCharacterPreview(
   equippedPetId?: PetId | null,
 ): void {
   activeViewWidth = GAME_WIDTH;
+  snapSpriteCoordinates = false;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;
@@ -10100,7 +10127,7 @@ export function drawCharacterPreview(
   // Asta/Gwyn's action atlas only has idle / run / jump / basic, and Yuki's
   // action-atlas cast rows are the retired v3 poses battle no longer paints,
   // so without this the dossier preview replayed basic / legacy rows.
-  let castImg: HTMLImageElement | undefined;
+  let castImg: LoadedImage | undefined;
   let castFrame = 0;
   let castLift = 0;
   if (activeAction && (characterId === 'asta' || characterId === 'gwyn' || characterId === 'yuki') && activeAction.slot !== 'basic') {
@@ -10230,7 +10257,7 @@ export function drawCharacterPreview(
     ctx.ellipse(petX + petSize * 0.5, height - 10 * scale, petSize * 0.24, 4.5 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
     if (petImg) {
-      const petCell = petImg.naturalWidth / petCfg.atlas.grid.cols;
+      const petCell = loadedImageWidth(petImg) / petCfg.atlas.grid.cols;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
@@ -10276,6 +10303,7 @@ export function drawBossPreview(
   timestamp: number,
 ): void {
   activeViewWidth = GAME_WIDTH;
+  snapSpriteCoordinates = false;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;
@@ -10328,6 +10356,7 @@ export function drawEnemyPreview(
   timestamp: number,
 ): void {
   activeViewWidth = GAME_WIDTH;
+  snapSpriteCoordinates = false;
   const canvas = ctx.canvas;
   const width = canvas.width;
   const height = canvas.height;

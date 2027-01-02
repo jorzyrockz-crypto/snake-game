@@ -200,7 +200,7 @@ export class GameRuntime {
     // context object is never patched afterwards, so its shape stays stable.
     const context =
       canvas.getContext('2d', { alpha: false, desynchronized: true })
-      ?? canvas.getContext('2d');
+      ?? canvas.getContext('2d', { alpha: false });
     if (!context) throw new Error('Canvas 2D is not available in this browser.');
     this.canvas = canvas;
     this.context = context;

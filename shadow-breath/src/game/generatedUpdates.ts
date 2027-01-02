@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#409b8b0",
+    "version": "#f5a732f",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Make Kitsune's wind-up cue legible against…",
+    "title": "Stop Kurokage's projectile sheets doubling…",
     "highlights": [
+      "Stop Kurokage's projectile sheets doubling with their procedural cores",
       "Make Kitsune's wind-up cue legible against the painted backdrop",
       "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
       "Give all six ranged minions a projectile sheet",
