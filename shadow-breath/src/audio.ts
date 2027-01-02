@@ -17,7 +17,13 @@ export type UiCue =
   | 'lift'
   | 'drop'
   | 'retry'
-  | 'card';
+  | 'card'
+  | 'purchase'
+  | 'equip'
+  | 'salvage'
+  | 'pip'
+  | 'sweep-back'
+  | 'stamp';
 export type SkillSfxSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
 
 interface ElementVoice {
@@ -811,6 +817,12 @@ export const UI_CUE_GAP_MS: Record<UiCue, number> = {
   drop: 60,
   retry: 200,
   card: 90,
+  purchase: 90,
+  equip: 60,
+  salvage: 90,
+  pip: 40,
+  'sweep-back': 90,
+  stamp: 120,
 };
 
 export type VoiceLineId =
@@ -1595,6 +1607,40 @@ export class AudioManager {
         // paper + low body — a mode card opening, not a button press
         this.noiseBurst(0.05, 1400 * j, 1.2, 0.012, 0, 700 * j, true, 'bandpass', 0.01);
         this.tone(180 * j, 0.06, 'sine', 0.02, 120 * j, 0, true);
+        return;
+      case 'purchase':
+        // coin shimmer + confirm — money leaving the purse should sound like money
+        this.noiseBurst(0.09, 5200 * j, 3, 0.012, 0, 7000 * j, true, 'highpass', 0.004);
+        this.tone(1568 * j, 0.05, 'sine', 0.016, 1568 * j, 0, true);
+        this.tone(2093 * j, 0.07, 'sine', 0.014, 2093 * j, 0.04, true);
+        return;
+      case 'equip':
+        // metal clink + latch — the piece seats into its slot
+        this.noiseBurst(0.02, 4200 * j, 8, 0.02, 0, undefined, true, 'bandpass', 0.001);
+        this.tone(1240 * j, 0.04, 'triangle', 0.014, 980 * j, 0, true);
+        this.noiseBurst(0.025, 3100 * j, 2.5, 0.012, 0.03, undefined, true, 'bandpass', 0.001);
+        return;
+      case 'salvage':
+        // crunch + coin — breaking a piece down
+        this.noiseBurst(0.07, 900 * j, 1.5, 0.02, 0, 300 * j, true, 'bandpass', 0.004);
+        this.tone(1568 * j, 0.05, 'sine', 0.014, 1568 * j, 0.03, true);
+        this.tone(2093 * j, 0.07, 'sine', 0.012, 2093 * j, 0.07, true);
+        return;
+      case 'pip': {
+        // dry pitched stepper blip — value 1 is the up step, 0 the down step
+        const v = 0.75 + 0.25 * t;
+        this.tone(880 * v * j, 0.03, 'square', 0.012, 1320 * v * j, 0, true);
+        this.noiseBurst(0.004, 2600 * v * j, 3, 0.006, 0, undefined, true, 'bandpass', 0.001);
+        return;
+      }
+      case 'sweep-back':
+        // descending air — undo, reset, back
+        this.noiseBurst(0.12, 2600 * j, 1.4, 0.012, 0, 500 * j, true, 'bandpass', 0.02);
+        return;
+      case 'stamp':
+        // thud + shimmer — a build is committed
+        this.tone(120 * j, 0.12, 'sine', 0.05, 55 * j, 0, true, 0, 0.25, 1.5);
+        this.tone(1568 * j, 0.16, 'sine', 0.008, 1568 * j, 0.03, true);
         return;
     }
   }

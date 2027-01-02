@@ -1,7 +1,7 @@
 # UI SFX audit — what is still silent, and what it should sound like
 
-_2027-01-02. Audit + suggestions; **batch 1 and batch 2 are implemented** (see
-"Implemented in batch 1" / "Implemented in batch 2" below)._
+_2027-01-02. Audit + suggestions; **batches 1, 2 and 3 are implemented** (see
+"Implemented in batch 1/2/3" below)._
 
 **Corrections to the first pass.** Three claims from the original audit were
 wrong and are fixed here:
@@ -132,9 +132,38 @@ Four more synth cues, plus the dead click-file entry.
 - **`UI_CLICK_FILES.danger` removed** and `tryPlayClickFile` returns `false`
   for `danger` — see above. No behaviour change in what you hear; one fewer
   failed request per session.
-- Regression: `src/uiCue.test.ts` (8 tests) — pitch follows the value, each cue
-  rate-limits on its own window, the batch-2 set fires its expected synth
-  calls, and mute / SFX-off / UI-clicks-off silence all seven cues.
+- Regression: `src/uiCue.test.ts` — pitch follows the value, each cue
+  rate-limits on its own window, every batch fires its expected synth calls,
+  and mute / SFX-off / UI-clicks-off silence all thirteen cues (10 tests).
+
+## Implemented in batch 3
+
+Upgrades of sounds that already existed, not gaps — every site either already
+played a generic click or a `data-sfx` variant that did not fit the moment.
+
+- **`purchase`** — coin shimmer + confirm (highpass noise 5200→7000 Hz, then
+  1568 Hz and 2093 Hz sines 40 ms apart). The 12 money buttons in `ShopOverlay`
+  (11 buy/sell + market reroll) now opt out with `data-sfx="custom"` and play
+  this instead of the delegated `soft` click, plus the Arena milestone claim.
+- **`equip`** — metal clink + latch (4200 Hz noise + 1240→980 Hz triangle +
+  latch tick) on the Armory equip/unequip button, replacing `soft` / `toggle`.
+- **`salvage`** — crunch + coin (900→300 Hz noise, then the coin pair) on both
+  Armory salvage buttons, replacing `danger` — a double sub boom was far too
+  heavy for breaking down spare gear.
+- **`pip` / `sweep-back` / `stamp`** — the stat sheet. Its `onClickSfx` prop is
+  replaced by `onUiCue`: ± is a pitched stepper blip (`pip`, 880·v square, v =
+  1.0 up / 0.75 down), Reset is `sweep-back` (descending air — `danger` was a
+  harsh double thud for a draft reset), Commit is `stamp` (thud + shimmer).
+
+**`deny` was not built, on purpose.** The palette proposed it for "insufficient
+funds, locked", but there is no control that can actually be refused: every
+Shop buy button, skill-tree unlock, arena claim and map enter button is
+`disabled` when unavailable, and disabled buttons dispatch no pointer events at
+all (the delegated handler skips them too). The enabled buttons — arena
+challenge, skill-node select, map pins — all perform valid actions. Adding the
+cue would mean shipping dead code, or reworking `disabled` into `aria-disabled`
+across four components purely to make a sound reachable. If a future screen
+grows a non-disabled rejection path, the cue is one `case` away.
 
 ## Covered by the generic click, but worth their own cue
 
@@ -142,17 +171,25 @@ These already sound (delegated and/or their own calls), so they are not broken
 — they just all sound the same, and several are moments where a distinct sound
 carries meaning. **This is where the next batch should go.**
 
-| Moment | Where | Today |
+**Done in batch 3:** Shop buy/sell + reroll and the Arena claim → `purchase`;
+Armory equip → `equip`; Armory salvage (single + bulk) → `salvage`; stat sheet
+± / Reset / Commit → `pip` / `sweep-back` / `stamp`.
+
+**Still generic:**
+
+| Moment | Where | Note |
 | --- | --- | --- |
-| Buy / sell in the shop | `ShopOverlay.tsx` (13 `audio?.click()` calls) | generic click on every purchase, success or not |
-| Unlock / respec a skill node | `SkillTreeOverlay.tsx:372,385` | `playLevelUp()` — already a reward sound; the `soft` clicks are tabs/close |
-| Equip / unequip | `ArmoryOverlay.tsx:580` | `soft` / `toggle` — a metal clink would suit it |
-| Salvage (single / bulk) | `ArmoryOverlay.tsx:431,624` | `danger` — a crunch + coin would suit it |
-| Arena entry buttons | `ArenaOverlay.tsx` (9 `audio?.click()` calls) | generic click; entering PvP is a mode change |
-| Graphics presets & quality tabs | `GraphicsSettingsPanel.tsx` | generic click |
+| Arena entry / challenge buttons | `ArenaOverlay.tsx` | generic click; entering PvP is a mode change, but `cta` would fire the full unsheathe |
+| Graphics presets & quality tabs | `GraphicsSettingsPanel.tsx` | already `data-sfx="toggle"` |
 | Keybind capture (armed → key pressed) | `KeybindingsPanel.tsx` | generic click |
 | Pause / resume from the canvas HUD | `DesktopCanvasHUD.tsx` | generic click |
 | Touch-layout editor actions (13 buttons) | `TouchLayoutEditorBar.tsx` | generic click — save / reset / add-button are distinct verbs |
+| Skill-node unlock / respec | `SkillTreeOverlay.tsx:372,385` | already `playLevelUp()` — a recorded reward sound, better than a synth cue |
+
+**Tab strips are not a gap.** Six of the seven `role="tab"` strips already
+carry `data-sfx="toggle"` (a distinct latch); only the Shop tab plays a generic
+`soft` click, and its explicit `audio?.click('soft')` is debounced against the
+delegated one. `tab` stays on the palette as an option, not a fix.
 
 ## Proposed palette (all distinct from the existing variants)
 
@@ -164,21 +201,21 @@ later. ✅ = shipped.
 
 | Cue | Character | Sketch | Use for |
 | --- | --- | --- | --- |
-| `pip` | dry, tiny, pitched | `tone(880·v, .03, 'square', .012, 1320·v)` + 4 ms noise tick; `v` = 1.0 up / 0.75 down | stat ±, steppers |
+| ✅ `pip` | dry, tiny, pitched | `tone(880·v, .03, 'square', .012, 1320·v)` + 4 ms noise tick; `v` = 1.0 up / 0.75 down | stat ±, steppers |
 | ✅ `detent` | woody tick, pitch follows value | `noiseBurst(.012, 1800+900·t, 6, .01)` + `tone(420+260·t, .02, 'triangle', .008)` | sliders |
 | `tab` | two-note marimba, soft | `tone(523, .05, 'sine', .02)` then `tone(784, .06, 'sine', .016, 784, .035)` | tabs, segmented switches |
 | `toggle-on` / `toggle-off` | rising / falling pair | on: `tone(392→587, .07)` + latch; off: `tone(587→392, .07)` | switches, mute |
 | ✅ `card` | paper + low body | `noiseBurst(.05, 1400, 1.2, .012, 0, 700, ui, 'bandpass', .01)` + `tone(180, .06, 'sine', .02, 120)` | roster / mode / item cards |
-| `purchase` | coin shimmer + confirm | two bright sines 1568/2093 Hz, 40 ms apart, + `noiseBurst(.09, 5200, 3, .012, 0, 7000, ui, 'highpass')` | buy, upgrade, claim |
-| `deny` | muted double buzz | `tone(140, .07, 'square', .018, 110)` ×2 at 90 ms, lowpassed | insufficient funds, locked |
-| `equip` | metal clink + latch | `noiseBurst(.02, 4200, 8, .02)` + `tone(1240, .04, 'triangle', .014, 980)` + latch tick | equip / unequip |
-| `salvage` | crunch + coin | `noiseBurst(.07, 900, 1.5, .02, 0, 300)` + coin pair | break down |
-| `stamp` | thud + shimmer | `tone(120, .12, 'sine', .05, 55)` + `tone(1568, .16, 'sine', .008, 1568, .03)` | commit build, confirm dialogs |
-| `sweep-back` | descending air | `noiseBurst(.12, 2600, 1.4, .012, 0, 500, ui, 'bandpass', .02)` | reset, undo, back |
+| ✅ `purchase` | coin shimmer + confirm | two bright sines 1568/2093 Hz, 40 ms apart, + `noiseBurst(.09, 5200, 3, .012, 0, 7000, ui, 'highpass')` | buy, upgrade, claim |
+| `deny` ⚠️ | muted double buzz | `tone(140, .07, 'square', .018, 110)` ×2 at 90 ms, lowpassed | **not built — no reachable moment**, see batch 3 |
+| ✅ `equip` | metal clink + latch | `noiseBurst(.02, 4200, 8, .02)` + `tone(1240, .04, 'triangle', .014, 980)` + latch tick | equip / unequip |
+| ✅ `salvage` | crunch + coin | `noiseBurst(.07, 900, 1.5, .02, 0, 300)` + coin pair | break down |
+| ✅ `stamp` | thud + shimmer | `tone(120, .12, 'sine', .05, 55)` + `tone(1568, .16, 'sine', .008, 1568, .03)` | commit build, confirm dialogs |
+| ✅ `sweep-back` | descending air | `noiseBurst(.12, 2600, 1.4, .012, 0, 500, ui, 'bandpass', .02)` | reset, undo, back |
 | ✅ `dismiss` | soft downward whoosh | `noiseBurst(.14, 1800, 1.1, .01, 0, 400, ui, 'bandpass', .03)` | backdrop tap, close |
 | ✅ `press` | 12 ms tactile tick | `noiseBurst(.012, 3000, 3, .008)` + `tone(300, .012, 'sine', .006, 220)` | touch medallions |
 | ✅ `lift` / `drop` | grab / settle | lift: `tone(300→420, .04)`; drop: `tone(420→260, .05)` + tick | touch edit drag |
-| `unlock` | rising arpeggio | 523/659/784/1046 Hz, 45 ms apart, sine, soft | skill node, reward |
+| `unlock` ⚠️ | rising arpeggio | 523/659/784/1046 Hz, 45 ms apart, sine, soft | **not built — skill nodes already play the recorded `level-up.mp3`** |
 | ✅ `retry` | soft double blip | `tone(660, .04)` ×2 at 110 ms | download retry |
 
 Design rules that keep them from fighting the game: keep every UI cue under
@@ -191,14 +228,17 @@ never matches, or a `data-sfx="custom"` opt-out.
 
 1. ~~**Cheap, high value:** `detent` on the sliders, `press` on the touch
    medallions and joystick.~~ **Done in batch 1.**
-2. **Meaningful:** `purchase` / `deny` in Shop, `equip` / `salvage` in Armory,
-   `unlock` in Skill Tree, `tab` on tab strips, `stamp` / `sweep-back` in the
-   stat sheet. All are upgrades of sounds that already exist, not gaps.
+2. ~~**Meaningful:** `purchase` in Shop, `equip` / `salvage` in Armory,
+   `stamp` / `sweep-back` / `pip` in the stat sheet.~~ **Done in batch 3.**
+   `deny`, `unlock` and `tab` were examined and deliberately not built — see the
+   batch-3 note and the palette table.
 3. ~~**Consistency:** `dismiss` for backdrop taps, `lift` / `drop` for touch
    edit-mode drags, `retry` for the download button.~~ **Done in batch 2.**
-4. **Recorded overrides (optional):** add `sfx/ui/<name>.mp3` overrides for
-   `purchase`, `unlock` and `press` if the synth versions feel thin on phone
-   speakers. The `danger` entry is gone rather than waiting for a file.
+4. **Remaining, optional:** Arena entry, keybind capture, canvas-HUD pause and
+   the touch-editor verbs are still generic clicks. These are taste, not gaps.
+5. **Recorded overrides (optional):** add `sfx/ui/<name>.mp3` overrides for
+   `purchase` and `press` if the synth versions feel thin on phone speakers.
+   The `danger` entry is gone rather than waiting for a file.
 
 ## Still to verify on a device
 
