@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ARACHNID_BOSS_SIZE,
@@ -9,6 +11,7 @@ import {
   KITSUNE_BOSS_SIZE,
   MINION_ATLASES,
   MINION_CONFIGS,
+  MINION_PROJECTILE_ATLASES,
   MINION_VFX_ATLASES,
   RANGED_MINION_SPECS,
   SAMURAI_BOSS_SIZE,
@@ -18,7 +21,7 @@ import {
 import { advanceStage, bossTriggerForState, createGameState, killEnemy, restartStage, spawnEnemy, startArachnidBossAttack, updateGame } from './simulation';
 import { drawGame } from './renderer';
 import { applyGraphicsPreset, patchGraphicsSettings } from './graphicsSettings';
-import type { BossId, MinionId } from './types';
+import type { BossId, EnemyProjectileStyle, MinionId } from './types';
 
 const BOSS_SIZE_MAP: Record<Exclude<BossId, 'overlord'>, number> = {
   samurai: SAMURAI_BOSS_SIZE,
@@ -286,5 +289,171 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'low')).toBe(true);
     expect(heroDraws.every((d) => d.sw === 256)).toBe(true);
+  });
+});
+
+describe('ranged-minion projectile sheets', () => {
+  // The acolyte's Cursed Talisman is a dedicated black-matte 4×4 sheet; the
+  // procedural rect is only the fallback when that art is absent.
+  function recordingCtx(draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }>): CanvasRenderingContext2D {
+    const gradient = { addColorStop: () => undefined };
+    const target: Record<string, unknown> = {
+      canvas: { width: 960, height: 540 },
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      drawImage: (...args: unknown[]) => {
+        if (args.length >= 9 && typeof args[7] === 'number') {
+          draws.push({
+            op: target.globalCompositeOperation,
+            w: args[7] as number,
+            q: target.imageSmoothingQuality,
+            sw: typeof args[3] === 'number' ? args[3] : undefined,
+          });
+        }
+      },
+    };
+    return new Proxy(target, {
+      get(t, prop) {
+        if (prop in t) return t[prop as string];
+        return () => undefined;
+      },
+      set(t, prop, value) {
+        t[prop as string] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+  }
+
+  function projectileState() {
+    const state = createGameState('yuki', 'story');
+    state.enemies = [];
+    state.bossHazards = [];
+    state.enemyProjectiles = [{
+      id: 7, x: 480, lane: 1, vx: -280, damage: 10, radius: 11,
+      color: '#f97316', coreColor: '#fef08a', style: 'talisman',
+      life: 2.0, maxLife: 2.2, minionId: 'shrineAcolyte',
+    }];
+    return state;
+  }
+
+  function assetsWith(keys: Record<string, { w: number; complete?: boolean }>) {
+    return {
+      get: (key: string) => {
+        const entry = keys[key];
+        if (!entry) return undefined;
+        return {
+          complete: entry.complete ?? true,
+          naturalWidth: entry.w,
+          naturalHeight: entry.w,
+          src: `fake:${key}`,
+        };
+      },
+      ensureLoaded: () => Promise.resolve(),
+    } as unknown as Parameters<typeof drawGame>[2];
+  }
+
+  it('declares a projectile sheet for the acolyte and ships the file', async () => {
+    const atlas = MINION_PROJECTILE_ATLASES.shrineAcolyte;
+    expect(atlas).toBeDefined();
+    expect(atlas!.width).toBe(2048);
+    expect(atlas!.height).toBe(2048);
+    expect(atlas!.columns).toBe(4);
+    expect(atlas!.rows).toBe(4);
+    expect(atlas!.file).toBe('minion-1-acolyte-talisman-projectile-atlas.webp');
+
+    const bytes = readFileSync(join('public', 'resources', atlas!.file));
+    // 2048×2048 4×4 grid, opaque #000000 matte (no alpha) — a VP8 lossy WebP.
+    expect(String.fromCharCode(...bytes.subarray(12, 16))).toBe('VP8 ');
+    expect(bytes.length).toBeLessThan(3_000_000);
+    const mobile = readFileSync(join('public', 'resources', atlas!.file.replace('.webp', '-mobile.webp')));
+    expect(String.fromCharCode(...mobile.subarray(12, 16))).toBe('VP8 ');
+  });
+
+  it('draws the talisman sheet additively at the projectile, not the procedural rect', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+    const state = projectileState();
+    const assets = assetsWith({ minionProj1ShrineAcolyte: { w: 1024 } });
+    drawGame(recordingCtx(draws), state, assets, undefined, applyGraphicsPreset('low'));
+    // 11px radius × 9 = the 99px sheet cell.
+    const sheetDraws = draws.filter((d) => d.w === 99);
+    expect(sheetDraws.length).toBeGreaterThan(0);
+    // Opaque black-matte art must stay additive even on the Low preset.
+    expect(sheetDraws.every((d) => d.op === 'lighter')).toBe(true);
+  });
+
+  it('falls back to the procedural talisman when the sheet is missing', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const ctx = recordingCtx(draws);
+    // The procedural talisman is a filled rect (`p.radius * 1.8` wide); the
+    // sheet path never calls fillRect. Track it directly.
+    (ctx as unknown as { fillRect: (x: number, y: number, w: number, h: number) => void }).fillRect =
+      (x, y, w, h) => { rects.push({ x, y, w, h }); };
+    const state = projectileState();
+    const assets = assetsWith({});
+    expect(() => drawGame(ctx, state, assets, undefined, applyGraphicsPreset('low'))).not.toThrow();
+    // No 99px sheet blit ...
+    expect(draws.filter((d) => d.w === 99)).toHaveLength(0);
+    // ... and the projectile still renders procedurally: a talisman rect
+    // 1.8 × the 11px radius wide.
+    expect(rects.some((r) => Math.abs(r.w - 11 * 1.8) < 0.01)).toBe(true);
+  });
+
+  it('gives every ranged caster exactly one projectile sheet', () => {
+    // One sheet per caster, keyed by minion id, and every caster in
+    // RANGED_MINION_SPECS is covered — no caster silently keeps the
+    // procedural projectile.
+    expect(Object.keys(MINION_PROJECTILE_ATLASES).sort()).toEqual(
+      Object.keys(RANGED_MINION_SPECS).sort(),
+    );
+    for (const id of Object.keys(RANGED_MINION_SPECS)) {
+      const atlas = MINION_PROJECTILE_ATLASES[id as keyof typeof MINION_PROJECTILE_ATLASES];
+      expect(atlas, `${id} is missing a projectile sheet`).toBeDefined();
+      expect(atlas!.columns).toBe(4);
+      expect(atlas!.rows).toBe(4);
+      expect(atlas!.width).toBe(2048);
+    }
+  });
+
+  it('draws each caster sheet for its own style, additively', () => {
+    const cases: Array<[MinionId, EnemyProjectileStyle, number]> = [
+      ['shrineAcolyte', 'talisman', 99],
+      ['cinderBellCaster', 'orb', 108],
+      ['stormWyrmling', 'bolt', 99],
+      ['eclipseHerald', 'bolt', 108],
+      ['lanternKitsune', 'wisp', 108],
+      ['webSpinnerWeaver', 'venom', 99],
+    ];
+    for (const [minionId, style, expectW] of cases) {
+      const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+      const atlas = MINION_PROJECTILE_ATLASES[minionId]!;
+      const spec = RANGED_MINION_SPECS[minionId]!;
+      const state = createGameState('yuki', 'story');
+      state.enemies = [];
+      state.bossHazards = [];
+      state.enemyProjectiles = [{
+        id: 7, x: 480, lane: 1, vx: -spec.speed, damage: 10, radius: spec.radius,
+        color: spec.color, coreColor: spec.coreColor, style,
+        life: 2.0, maxLife: 2.2, minionId,
+      }];
+      const assets = assetsWith({ [atlas.asset]: { w: 1024 } });
+      drawGame(recordingCtx(draws), state, assets, undefined, applyGraphicsPreset('low'));
+      const sheetDraws = draws.filter((d) => d.w === expectW);
+      expect(sheetDraws.length, `${minionId} sheet`).toBeGreaterThan(0);
+      // Opaque black-matte art stays additive even with glow off.
+      expect(sheetDraws.every((d) => d.op === 'lighter'), `${minionId} blend`).toBe(true);
+    }
+  });
+
+  it('ships every projectile sheet and its -mobile twin', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const [id, atlas] of Object.entries(MINION_PROJECTILE_ATLASES)) {
+      const bytes = readFileSync(join('public', 'resources', atlas!.file));
+      expect(String.fromCharCode(...bytes.subarray(12, 16)), id).toBe('VP8 ');
+      expect(bytes.length, id).toBeLessThan(3_000_000);
+      const mobile = readFileSync(join('public', 'resources', atlas!.file.replace('.webp', '-mobile.webp')));
+      expect(String.fromCharCode(...mobile.subarray(12, 16)), `${id} mobile`).toBe('VP8 ');
+    }
   });
 });
