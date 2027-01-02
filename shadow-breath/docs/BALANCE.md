@@ -270,23 +270,23 @@ Exact base values from `src/game/config.ts`:
 
 | Hero | HP | PvP HP (`×2.6`) | Speed | Base DMG | Range | Ult Energy Mult |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Jorux | 96 | 250 | 228 | 18 | 240 | 0.72 |
-| Asta | 94 | 244 | 224 | 14 | 340 | 0.78 |
-| Gwyn | 94 | 244 | 238 | 16 | 195 | 0.76 |
+| Jorux | 77 | 200 | 228 | 14 | 240 | 0.72 |
+| Asta | 75 | 195 | 224 | 11 | 340 | 0.78 |
+| Gwyn | 75 | 195 | 238 | 13 | 195 | 0.76 |
 
 ### Explicit PvE vs PvP Splits
 
 - **Gwyn (`GWYN_DAMAGE` in `config.ts`, `PASSIVE_CONFIG` in `gwynPassive.ts`):**
-  - Basic combo: `[10, 12, 18]` PvE → `[9, 10, 15]` PvP
-  - S1 `sovereignsAuthority`: `18` → `13`
-  - S2 `shadowExchange`: `22` (+20% execute) → `16` (+15% execute)
-  - S3 `paleDomain`: `12` flat (+25% ATK) → `0` flat (+15% ATK)
-  - S4 `LEGION_OF_ASH` (`s4Hits`): `[15, 19, 27, 15]` (`76`) → `[10, 13, 18, 11]` (`52`)
+  - Basic combo: `[8, 10, 14]` PvE → `[7, 8, 12]` PvP
+  - S1 `sovereignsAuthority`: `14` → `10`
+  - S2 `shadowExchange`: `18` (+20% execute) → `13` (+15% execute)
+  - S3 `paleDomain`: `10` flat (+25% ATK) → `0` flat (+15% ATK)
+  - S4 `LEGION_OF_ASH` (`s4Hits`): `[12, 15, 22, 12]` (`61`) → `[8, 10, 14, 9]` (`41`)
   - Shadow Soldiers: max `3/4` (60% HP, 40% ATK, 15% Domain lifesteal) PvE → `2/3` (32% HP, 25% ATK, 0% lifesteal) PvP
 - **Hana's Petals (`updateHanaPetals` in `simulation.ts`):**
   - Petal Ward shield: `13%` max HP PvE → `8%` PvP
   - Skill CD refund (Hana only): `10%` PvE → `5%` PvP (non-Hana players receive `+4` / `+2` energy)
   - Blossom Sting damage: `50%` base DMG PvE → `35%` PvP
 - **Jorux (`JORUX_TUNING`):**
-  - S1 `sigilSpread` totals `38` (`14` contact + `24` starburst detonation)
-  - S3 `crimsonSwap` totals `63` (`21` per dragon head × 3 lanes)
+  - S1 `sigilSpread` totals `30` (`11` contact + `19` starburst detonation)
+  - S3 `crimsonSwap` totals `51` (`17` per dragon head × 3 lanes)

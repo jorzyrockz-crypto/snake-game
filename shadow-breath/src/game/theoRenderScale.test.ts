@@ -198,7 +198,7 @@ describe('hero renderScale — config & helpers', () => {
     expect(CHARACTERS.theo.cellSize).toBe(512);
     // Reach/hp/speed are the shipped gameplay numbers.
     expect(CHARACTERS.theo.range).toBe(148);
-    expect(CHARACTERS.theo.hp).toBe(125);
+    expect(CHARACTERS.theo.hp).toBe(100); // -20% base stats pass (was 125)
     expect(CHARACTERS.theo.speed).toBe(232);
     // And the scale is a pure visual field, not a gameplay one.
     expect('renderScale' in CHARACTERS.theo).toBe(true);

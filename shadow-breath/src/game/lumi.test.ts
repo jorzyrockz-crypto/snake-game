@@ -86,7 +86,7 @@ describe('Lumi roster, sheets and figures', () => {
   it('registers the new kit, the four skill atlases and the Spirit Arrow sheet', () => {
     expect(Object.keys(CHARACTERS)).toEqual(['yuki', 'ren', 'zeko', 'lumi', 'theo', 'vexa', 'hana']);
     expect(CHARACTERS.lumi.hp).toBeLessThan(CHARACTERS.zeko.hp);
-    expect(CHARACTERS.lumi.damage).toBe(20); // SB_B10 balance pass
+    expect(CHARACTERS.lumi.damage).toBe(16); // -20% base stats pass (was 20)
     expect(CHARACTERS.lumi.range).toBeGreaterThan(CHARACTERS.ren.range);
     expect(HERO_SKILL_IDS.lumi).toEqual(['spiritBloomBarrage', 'spiritLattice', 'faerieWard']);
     expect(ATLASES.lumi).toMatchObject({
