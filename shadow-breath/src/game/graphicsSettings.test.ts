@@ -90,10 +90,13 @@ describe('graphicsSettings', () => {
 
   it('keeps Hero Sprite Quality as a separate dial: crisp by default, preset-independent, sanitized', () => {
     // Every preset defaults to crisp (the always-crisp hero behaviour) —
-    // except Low, which seeds 'balanced': Crisp's resolution lift blew the
-    // Low backing store up ~9x on landscape phones, and the governor's
-    // rescue steps then read as constant flicker on weak GPUs.
-    expect(GRAPHICS_PRESETS.low.heroSpriteQuality).toBe('balanced');
+    // now including Low: seeding 'balanced' there left low-end phones on
+    // half-res mobile hero art over a 0.75x/DPR-1.0 backing that the
+    // browser upscaled ~2.5x (permanent blur). Low instead keeps its
+    // savings in effects/frame-cap and takes the bounded-crisp backing.
+    expect(GRAPHICS_PRESETS.low.heroSpriteQuality).toBe('crisp');
+    expect(GRAPHICS_PRESETS.low.renderScale).toBe(1.0);
+    expect(GRAPHICS_PRESETS.low.dprCap).toBe(1.5);
     for (const id of ['medium', 'mobile', 'high', 'ultra'] as const) {
       expect(GRAPHICS_PRESETS[id].heroSpriteQuality).toBe('crisp');
     }
@@ -122,7 +125,7 @@ describe('graphicsSettings', () => {
   it('Crisp hero lifts the DPR/renderScale caps through degrade 4; only the level-5 hard floor overrides it', () => {
     // Low now SEEDS balanced; set the hero dial crisp explicitly (what a
     // player who picked Crisp on the Low preset would carry).
-    const low = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'crisp' }); // dprCap 1.0, renderScale 0.75
+    const low = patchGraphicsSettings(applyGraphicsPreset('low'), { heroSpriteQuality: 'crisp' }); // dprCap 1.5, renderScale 1.0 (new Low floor)
     const lifted = withCrispHeroResolution(low, 0);
     expect(lifted.dprCap).toBeGreaterThanOrEqual(3);
     expect(lifted.renderScale).toBe(1);
@@ -139,10 +142,26 @@ describe('graphicsSettings', () => {
     // so a busy wave can never strip the hero's sharpness at the hard floor.
     expect(withCrispHeroResolution(low, 5, true).dprCap).toBeGreaterThanOrEqual(3);
     expect(withCrispHeroResolution(low, 5, true).renderScale).toBe(1);
-    // Low-tier devices refuse the lift outright (the runtime passes
-    // allowLift=false for them): settings pass through untouched at every
-    // degrade level, so the capped backing store never blows up ~9x and
-    // sends the governor into resize pops.
+    // Low-tier devices take the BOUNDED lift (the runtime passes 'bounded'
+    // for them): DPR floors at 1.5 / renderScale at 1.0 — enough backing
+    // to stop the ~2.5x browser upscale blur — without the native-DPR
+    // blow-up (~9x pixels) that sent the governor into resize pops.
+    // An old saved Low (0.75x / DPR 1.0) lifts exactly to that floor.
+    const oldSavedLow = patchGraphicsSettings(applyGraphicsPreset('low'), {
+      heroSpriteQuality: 'crisp',
+      dprCap: 1.0,
+      renderScale: 0.75,
+    });
+    const bounded = withCrispHeroResolution(oldSavedLow, 0, false, 'bounded');
+    expect(bounded.dprCap).toBe(1.5);
+    expect(bounded.renderScale).toBe(1);
+    // Bounded still yields at the emergency hard floor, like the full lift.
+    expect(withCrispHeroResolution(oldSavedLow, 5, false, 'bounded')).toEqual(oldSavedLow);
+    // ...and a higher user DPR is preserved, never lowered to the floor cap.
+    const boundedHigh = withCrispHeroResolution(patchGraphicsSettings(oldSavedLow, { dprCap: 2.0 }), 0, false, 'bounded');
+    expect(boundedHigh.dprCap).toBe(2.0);
+    // Refusing the lift outright (allowLift=false) still passes settings
+    // through untouched at every degrade level.
     expect(withCrispHeroResolution(low, 0, false, false)).toEqual(low);
     expect(withCrispHeroResolution(low, 4, false, false)).toEqual(low);
     // Ultra no longer stacks a 2.0 DPR cap under its 1.25 render scale.

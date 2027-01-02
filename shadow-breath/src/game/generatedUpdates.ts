@@ -4,11 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f5a732f",
+    "version": "#452bc7b",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Stop Kurokage's projectile sheets doubling…",
+    "title": "Header declutter: title feedback/gear…",
     "highlights": [
+      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
+      "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
+      "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
+      "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
       "Stop Kurokage's projectile sheets doubling with their procedural cores",
       "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
       "Make Kitsune's wind-up cue legible against the painted backdrop",
