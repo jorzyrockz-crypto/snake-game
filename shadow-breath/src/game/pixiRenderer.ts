@@ -45,6 +45,8 @@ import {
   PEBBLE_VFX_ATLAS,
   PET_PROJECTILES_ATLAS,
   PET_PROJECTILE_ROW,
+  STAGE_PET_PROJECTILES_ATLAS,
+  STAGE_PET_PROJECTILE_ROW,
   PLAYER_KNOCKBACK,
   REN_IGNITE_MARK,
   REN_IGNITE_MARK_ATLAS,
@@ -516,7 +518,10 @@ export class PixiBattleRenderer {
   private readonly framesCache = new Map<string, Texture[]>();
   private readonly loadingKeys = new Set<string>();
   private readonly loadedUrls = new Set<string>();
+  private readonly seenEnemyIds = new Set<number>();
+  private currentBackdropUrl = '';
   private currentStageKey = '';
+  private lastViewportKey = '';
   private destroyed = false;
   private resolution = 1;
 
@@ -749,6 +754,19 @@ export class PixiBattleRenderer {
     this.app.renderer.resize(GAME_WIDTH, GAME_HEIGHT);
   }
 
+  /** Match Canvas 2D's non-16:9 viewportTransform (fixes 20:9 phone & tablet stretch). */
+  public setViewport(vt: { width: number; height: number; scale: number; offsetX: number; offsetY: number }): void {
+    const w = Math.max(1, Math.round(vt.width));
+    const h = Math.max(1, Math.round(vt.height));
+    const key = `${w}x${h}:${vt.scale.toFixed(4)}:${vt.offsetX.toFixed(1)}:${vt.offsetY.toFixed(1)}`;
+    if (this.lastViewportKey === key) return;
+    this.lastViewportKey = key;
+    this.app.renderer.resolution = 1;
+    this.app.renderer.resize(w, h);
+    this.app.stage.scale.set(vt.scale, vt.scale);
+    this.app.stage.position.set(vt.offsetX, vt.offsetY);
+  }
+
   private urlFor(assetKey: string): string {
     return `${import.meta.env.BASE_URL}resources/${this.assets.fileForKey(assetKey)}`;
   }
@@ -794,8 +812,10 @@ export class PixiBattleRenderer {
     const stage = stageFor(state.mode, state.chapter, state.wave);
     const def = backdropForStage(stage, state.mode);
     if (this.currentBackdropKey !== def.asset) {
+      const prevUrl = this.currentBackdropUrl;
       this.currentBackdropKey = def.asset;
       const url = this.urlFor(def.asset);
+      this.currentBackdropUrl = url;
       this.loadedUrls.add(url);
       void Assets.load<Texture>(url)
         .then((tex) => {
@@ -806,6 +826,10 @@ export class PixiBattleRenderer {
             this.backdropLayer.addChild(this.backdropSprite);
           } else {
             this.backdropSprite.texture = tex;
+          }
+          // Evict previous stage backdrop so multi-stage runs stay VRAM-bounded.
+          if (prevUrl && prevUrl !== url && this.loadedUrls.delete(prevUrl)) {
+            void Assets.unload(prevUrl).catch(() => undefined);
           }
           // Keep the blit below the shade gradient + particle pools.
           if (this.backdropLayer.getChildIndex(this.backdropSprite) !== 0) {
@@ -852,7 +876,22 @@ export class PixiBattleRenderer {
     keep.add('levelUp');
     keep.add(JORUX_VFX_DEF.asset);
     keep.add(JORUX_ULT_DEF.asset);
-    if (state.ally) keep.add(ATLASES[state.ally.char].asset);
+    if (state.ally) {
+      keep.add(ATLASES[state.ally.char].asset);
+      const allyState = STATE_ATLASES[state.ally.char];
+      if (allyState) keep.add(allyState.asset);
+    }
+    keep.add(PET_PROJECTILES_ATLAS.asset);
+    keep.add(STAGE_PET_PROJECTILES_ATLAS.asset);
+    keep.add(YUKI_FROSTBITE_MARK_ATLAS.asset);
+    keep.add(REN_IGNITE_MARK_ATLAS.asset);
+    keep.add(LUMI_PASSIVE.asset);
+    keep.add(VEXA_PASSIVE.asset);
+    keep.add(HANA_PASSIVE.asset);
+    keep.add(LUMI_ARROW_VFX_ATLAS.asset);
+    keep.add(VEXA_BOLT_ATLAS.asset);
+    keep.add(PEBBLE_VFX_ATLAS.asset);
+    keep.add(GRIMM_VFX_ATLAS.asset);
     const petCfg = state.pet ? PET_CONFIGS[state.pet.id as PetId] : undefined;
     if (petCfg?.atlas) keep.add(petCfg.atlas.asset);
     const stateMeta = STATE_ATLASES[state.char];
@@ -988,28 +1027,54 @@ export class PixiBattleRenderer {
     this.screenTextCursor = 0;
 
 
-    // Boss ground hazards & telegraphs.
+    // Boss ground hazards & telegraphs (draw safeZone last with dashed ring + SAFE label).
     for (const hazard of state.bossHazards) {
+      if (hazard.kind === 'safeZone') continue;
       const active = hazard.time >= hazard.delay;
       const y = groundY(hazard.lane);
       const pulse = 0.5 + Math.sin(state.elapsed * 10) * 0.5;
+      const outerColor = hazard.kind === 'eclipseBolt' ? 0xc084fc : hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb' ? 0x38bdf8 : active ? 0xfb923c : 0xfbbf24;
+      const innerColor = hazard.kind === 'eclipseBolt' ? 0xe879f9 : hazard.kind === 'stormTrail' || hazard.kind === 'stormOrb' ? 0x7dd3fc : active ? 0xef4444 : 0xf59e0b;
       this.groundG.ellipse(hazard.x, y + 4, hazard.radius, hazard.radius * 0.32).fill({
-        color: active ? 0xfb923c : 0xfbbf24,
+        color: outerColor,
         alpha: active ? 0.5 : 0.16 + pulse * 0.2,
       });
       this.groundG.ellipse(hazard.x, y + 4, hazard.radius * 0.55, hazard.radius * 0.18).fill({
-        color: active ? 0xef4444 : 0xf59e0b,
+        color: innerColor,
         alpha: active ? 0.65 : 0.25 + pulse * 0.25,
       });
     }
-    // Generic boss wind-up telegraph (Canvas telegraphs are per-boss shaped;
-    // this marks the strike zone during windup for every boss attack kind).
+    for (const hazard of state.bossHazards) {
+      if (hazard.kind !== 'safeZone') continue;
+      const y = groundY(hazard.lane);
+      const pulse = 0.55 + Math.sin(state.elapsed * 8) * 0.25;
+      const r = hazard.radius;
+      this.groundG.ellipse(hazard.x, y + 4, r, r * 0.32).fill({ color: 0x22c55e, alpha: 0.12 + pulse * 0.08 });
+      // Segmented dashed border matching Canvas drawSafeZone.
+      const segs = 12;
+      for (let s = 0; s < segs; s += 1) {
+        const a0 = (s / segs) * Math.PI * 2;
+        const a1 = ((s + 0.55) / segs) * Math.PI * 2;
+        this.groundG.moveTo(hazard.x + Math.cos(a0) * r, y + 4 + Math.sin(a0) * r * 0.32);
+        this.groundG.lineTo(hazard.x + Math.cos(a1) * r, y + 4 + Math.sin(a1) * r * 0.32);
+      }
+      this.groundG.stroke({ color: 0x86efac, width: 2.5, alpha: 0.85 * pulse });
+      this.takeLabel('SAFE', '#86efac', 11, hazard.x, y - 6);
+    }
+    // Boss wind-up telegraphs (incl. Kurokage safeLane highlight).
     for (const enemy of state.enemies) {
       const attack = enemy.bossAttack;
       if (enemy.kind !== 'boss' || !attack || attack.time >= attack.windup) continue;
       const tx = attack.targetX !== 0 ? attack.targetX : enemy.x + attack.facing * 72;
       const ty = groundY(attack.targetLane || enemy.lane);
       const pulse = 0.5 + Math.sin(state.elapsed * 12) * 0.5;
+      if (enemy.bossId === 'kurokage' && attack.kind === 'judgmentSixSeals') {
+        const safeLane = Math.floor(state.elapsed) % 3;
+        const sy = groundY(safeLane);
+        this.groundG.rect(0, sy - 18, GAME_WIDTH, 38).fill({ color: 0x22c55e, alpha: 0.14 + pulse * 0.08 });
+        this.groundG.rect(0, sy - 18, GAME_WIDTH, 38).stroke({ color: 0x86efac, width: 2, alpha: 0.65 });
+        this.takeLabel('SAFE', '#86efac', 11, GAME_WIDTH / 2, sy - 4);
+      }
       this.groundG.ellipse(tx, ty + 4, 130, 34).fill({ color: 0xef4444, alpha: 0.08 + pulse * 0.08 });
       this.groundG.ellipse(tx, ty + 4, 130, 34).stroke({ color: 0xf87171, width: 2, alpha: 0.4 + pulse * 0.4 });
     }
@@ -1018,8 +1083,9 @@ export class PixiBattleRenderer {
     this.drawBlinkGhosts(state);
     this.drawCoinDrops(state);
 
-    // Enemies (Y-sorted via zIndex).
-    const seen = new Set<number>();
+    // Enemies (Y-sorted via zIndex; reuse Set to avoid per-frame allocations).
+    const seen = this.seenEnemyIds;
+    seen.clear();
     for (const enemy of state.enemies) {
       if (enemy.dead) continue;
       // Arachnid underground ambush: the body is hidden while submerged.
@@ -1102,9 +1168,49 @@ export class PixiBattleRenderer {
 
       this.drawEnemyPlate(state, enemy, y, size);
 
+      // Phase-2 boss aura + Kurokage Phase 3 transition burst.
+      if (enemy.kind === 'boss' && !enemy.dead) {
+        const p2 = (enemy.bossPhase ?? 1) >= 2;
+        if (p2) {
+          const auraColor = enemy.bossId === 'dragononi' ? 0xc084fc
+            : enemy.bossId === 'demongod' ? 0xfb7185
+            : enemy.bossId === 'inferno' ? 0xfb923c
+            : enemy.bossId === 'arachnid' ? 0xe879f9
+            : 0xa855f7;
+          const auraPulse = 0.48 + Math.sin(state.elapsed * 7 + enemy.id) * 0.22;
+          this.fxG.ellipse(enemy.x, y - size * 0.42, size * 0.48, size * 0.52)
+            .stroke({ color: auraColor, width: 3, alpha: 0.42 * auraPulse });
+          this.fxG.ellipse(enemy.x, groundY(enemy.lane) + 4, size * 0.5, size * 0.14)
+            .fill({ color: auraColor, alpha: 0.18 * auraPulse });
+        }
+        if (enemy.bossId === 'kurokage' && (enemy.bossTransition ?? 0) > 0 && (enemy.kurokagePhase ?? 1) === 3) {
+          const tProg = Math.max(0, Math.min(1, enemy.bossTransition ?? 0));
+          const ringR = size * (0.4 + (1 - tProg) * 1.4);
+          this.fxG.circle(enemy.x, y - size * 0.5, ringR)
+            .stroke({ color: 0xfde68a, width: 4, alpha: 0.8 * tProg });
+          this.fxG.circle(enemy.x, y - size * 0.5, ringR * 0.6)
+            .fill({ color: 0xfde68a, alpha: 0.2 * tProg });
+        }
+      }
+
+      // Faceted freeze crystals (Canvas drawFreeze parity).
+      if (enemy.freeze > 0) {
+        const thaw = Math.max(0, Math.min(1, enemy.freeze * 1.6));
+        const r = size * 0.34 * thaw;
+        const cy = y - size * 0.42;
+        this.fxG.moveTo(enemy.x, cy - r * 1.25)
+          .lineTo(enemy.x + r * 0.72, cy - r * 0.2)
+          .lineTo(enemy.x + r * 0.52, cy + r * 0.95)
+          .lineTo(enemy.x - r * 0.55, cy + r * 0.92)
+          .lineTo(enemy.x - r * 0.76, cy - r * 0.25)
+          .closePath()
+          .fill({ color: 0x7dd3fc, alpha: 0.32 * thaw })
+          .stroke({ color: 0xe0f2fe, width: 2, alpha: 0.82 * thaw });
+      }
+
       this.drawEnemyMarks(state, enemy, y, size, graphics);
     }
-    for (const [id, entry] of [...this.enemySprites.entries()]) {
+    for (const [id, entry] of this.enemySprites) {
       if (!seen.has(id)) {
         this.actorLayer.removeChild(entry.sprite);
         entry.sprite.destroy({ texture: false });
@@ -1183,7 +1289,7 @@ export class PixiBattleRenderer {
       });
     }
 
-    // Pooled floating damage texts.
+    // Pooled floating damage texts (guard style mutations to skip Pixi v8 glyph re-rasterization).
     for (let i = 0; i < this.textPool.length; i += 1) {
       const text = this.textPool[i];
       const ft = graphics.damageNumbers ? state.texts[i] : undefined;
@@ -1192,10 +1298,11 @@ export class PixiBattleRenderer {
         continue;
       }
       const ratio = ft.maxLife ? Math.max(0, Math.min(1, ft.life / ft.maxLife)) : 1;
+      const fontSize = ft.tier === 'ultimate' ? 30 : ft.tier === 'crit' ? 24 : ft.tier === 'elemental' ? 19 : 15;
       text.visible = true;
-      text.text = ft.text;
-      text.style.fontSize = ft.tier === 'ultimate' ? 30 : ft.tier === 'crit' ? 24 : ft.tier === 'elemental' ? 19 : 15;
-      text.style.fill = ft.color;
+      if (text.text !== ft.text) text.text = ft.text;
+      if (text.style.fontSize !== fontSize) text.style.fontSize = fontSize;
+      if (text.style.fill !== ft.color) text.style.fill = ft.color;
       text.position.set(ft.x, ft.y);
       text.alpha = 0.35 + ratio * 0.65;
     }
@@ -1279,9 +1386,8 @@ export class PixiBattleRenderer {
     this.hideTail(this.frontParticlePool, cursor);
   }
 
-  /** Frostbite + Ignite overhead marks (Canvas `drawEnemy` mark sheets). */
-  private drawEnemyMarks(state: GameState, enemy: EnemyStateData, feetY: number, size: number, graphics: GraphicsSettings): void {
-    if (!graphics.glowEnabled && graphics.combatVfx === 'low') return;
+  /** Frostbite + Ignite overhead marks (always visible for gameplay readability). */
+  private drawEnemyMarks(state: GameState, enemy: EnemyStateData, feetY: number, size: number, _graphics: GraphicsSettings): void {
     const markSize = size * 0.66;
     const breatheAlpha = (held: boolean) =>
       held ? MARK_TONE.breatheDepth * (0.5 + 0.5 * Math.sin(state.elapsed * Math.PI * 2 * MARK_TONE.breatheHz)) : 0;
@@ -1574,14 +1680,13 @@ export class PixiBattleRenderer {
       placePassive(LUMI_PASSIVE, Math.floor(cell / 4), cell % 4, b.x, gy - 58, drawSize, drawSize, 1, 1, Math.round(gy));
     }
 
-    // Vexa's Hex bursts.
-    if (graphics.glowEnabled) {
-      for (const b of state.hexBursts ?? []) {
-        const cell = hexBurstCell(b.time);
-        const drawSize = cell >= 12 ? 168 : 118;
-        const gy = groundY(b.lane);
-        placePassive(VEXA_PASSIVE, Math.floor(cell / 4), cell % 4, b.x, gy - 62, drawSize, drawSize, 1, 1, Math.round(gy));
-      }
+    // Vexa's Hex bursts (always visible; scaled slightly down with glow off).
+    const hexScale = graphics.glowEnabled ? 1 : 0.82;
+    for (const b of state.hexBursts ?? []) {
+      const cell = hexBurstCell(b.time);
+      const drawSize = (cell >= 12 ? 168 : 118) * hexScale;
+      const gy = groundY(b.lane);
+      placePassive(VEXA_PASSIVE, Math.floor(cell / 4), cell % 4, b.x, gy - 62, drawSize, drawSize, 1, 1, Math.round(gy));
     }
   }
 
@@ -1886,7 +1991,13 @@ export class PixiBattleRenderer {
       rowMap: { idle: 0, run: 1, attack: 2, special: 3 },
     };
     const frames = this.requestFrames(petDef);
-    if (!frames) return;
+    if (!frames) {
+      if (this.petSprite) this.petSprite.visible = false;
+      this.fxG.circle(pet.x, bottomY - size * 0.42, size * 0.24)
+        .fill({ color: pet.id === 'grimm' ? 0xc084fc : 0x6ee7b7, alpha: 0.72 });
+      this.shadowG.ellipse(pet.x, ground + 4, size * 0.3, size * 0.09).fill({ color: 0x000000, alpha: 0.35 });
+      return;
+    }
     if (!this.petSprite) {
       this.petSprite = new Sprite(frames[0]);
       this.petSprite.anchor.set(0.5, 1);
@@ -2056,22 +2167,25 @@ export class PixiBattleRenderer {
         return;
       }
 
-      // Pet shots (shared pet projectile sheet, per-pet row).
+      // Pet shots (PR #174: check 4x7 stage-pet projectile sheet first, then 4x6 hero-pet sheet).
       if (effect.kind === 'petShot' || effect.kind === 'petShotCast' || effect.kind === 'petShotHit') {
-        const petRow = state.pet ? PET_PROJECTILE_ROW[state.pet.id] : undefined;
+        const stagePetRow = state.pet ? STAGE_PET_PROJECTILE_ROW[state.pet.id] : undefined;
+        const petRow = stagePetRow ?? (state.pet ? PET_PROJECTILE_ROW[state.pet.id] : undefined);
+        const projAtlas = stagePetRow !== undefined ? STAGE_PET_PROJECTILES_ATLAS : PET_PROJECTILES_ATLAS;
         if (petRow !== undefined) {
+          const cols = projAtlas.columns || 4;
+          const rows = projAtlas.rows || 4;
           const col = effect.kind === 'petShotCast' ? 0 : effect.kind === 'petShot' ? 1
             : local < effect.duration * 0.5 ? 2 : 3;
-          const frame = petRow * (PET_PROJECTILES_ATLAS.columns || 4) + col;
+          const frame = petRow * cols + col;
           const w = effect.kind === 'petShotHit' ? 148 : 128;
           // Canvas: drawH = drawW * (cellH / cellW) from the actual sheet.
-          const cellAspect = PET_PROJECTILES_ATLAS.width && PET_PROJECTILES_ATLAS.height
-            ? (PET_PROJECTILES_ATLAS.height / (PET_PROJECTILES_ATLAS.rows || 4))
-              / (PET_PROJECTILES_ATLAS.width / (PET_PROJECTILES_ATLAS.columns || 4))
+          const cellAspect = projAtlas.width && projAtlas.height
+            ? (projAtlas.height / rows) / (projAtlas.width / cols)
             : 1;
           const h = w * cellAspect;
           const petFade = clamp01(Math.min(local * 18, (effect.duration - local) * 10));
-          placeEffect(PET_PROJECTILES_ATLAS, frame, effect.x, gy - 72, w, h, effect.facing, petFade);
+          placeEffect(projAtlas, frame, effect.x, gy - 72, w, h, effect.facing, petFade);
           return;
         }
         if (effect.kind !== 'petShot') return;
@@ -3068,6 +3182,56 @@ export class PixiBattleRenderer {
    *  drawUltCinemaOverlay / drawDojoCountdown / wave banner): no camera offset. */
   private drawScreenOverlays(state: GameState, graphics: GraphicsSettings): void {
     const camX = state.cameraX ?? 0;
+
+    // Boss Intro overlay (3-act letterbox + title card + FIGHT! cue).
+    if (state.bossIntro) {
+      const bi = state.bossIntro;
+      const t = bi.timer;
+      const cx = GAME_WIDTH / 2;
+      const barH = Math.round(GAME_HEIGHT * 0.08 * Math.min(1, t / 0.25));
+      if (barH > 0) {
+        this.screenG.rect(0, 0, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.9 });
+        this.screenG.rect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.9 });
+      }
+      if (t < BOSS_INTRO_FIGHT_AT) {
+        const cardAlpha = clamp01(Math.min((t - 0.15) / 0.3, (BOSS_INTRO_FIGHT_AT - t) / 0.28));
+        this.screenG.rect(0, 185, GAME_WIDTH, 118).fill({ color: 0x060812, alpha: 0.72 * cardAlpha });
+        this.screenG.rect(cx - 210, 185, 420, 1.5).fill({ color: 0xf6d58a, alpha: 0.75 * cardAlpha });
+        this.screenG.rect(cx - 210, 303, 420, 1.5).fill({ color: 0xf6d58a, alpha: 0.75 * cardAlpha });
+        this.takeScreenText(bi.label || 'DEMON LORD APPROACHES', '#f87171', 11, cx, 206, cardAlpha);
+        this.takeScreenText(bi.title || bi.bossId.toUpperCase(), '#fde68a', 28, cx, 240, cardAlpha, 'Georgia, serif');
+        if (bi.threat) this.takeScreenText(bi.threat, '#cbd5e1', 12, cx, 274, cardAlpha);
+      } else {
+        const fAlpha = clamp01(1 - (t - BOSS_INTRO_FIGHT_AT) / 0.55);
+        if (fAlpha > 0.02) {
+          this.takeScreenText('FIGHT!', '#fde68a', 46, cx, GAME_HEIGHT / 2 - 20, fAlpha, 'Georgia, serif', 1 + (1 - fAlpha) * 0.25);
+        }
+      }
+    }
+
+    // Boss Death overlay (shockwave + letterbox + BOSS SLAIN banner).
+    if (state.bossDeath) {
+      const bd = state.bossDeath;
+      const t = bd.timer;
+      const cx = GAME_WIDTH / 2;
+      const fadeIn = clamp01(t / 0.25);
+      const barH = Math.round(GAME_HEIGHT * 0.075 * fadeIn);
+      if (barH > 0) {
+        this.screenG.rect(0, 0, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.88 });
+        this.screenG.rect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH).fill({ color: 0x04040a, alpha: 0.88 });
+      }
+      if (t < 0.7) {
+        const flashA = Math.max(0, 1 - t / 0.35);
+        if (flashA > 0.01) this.flashG.rect(0, 0, GAME_WIDTH, GAME_HEIGHT).fill({ color: 0xfde68a, alpha: 0.24 * flashA });
+      }
+      const bAlpha = clamp01(Math.min((t - 0.1) / 0.3, 1));
+      this.screenG.rect(0, 210, GAME_WIDTH, 86).fill({ color: 0x05070f, alpha: 0.76 * bAlpha });
+      this.screenG.rect(cx - 220, 210, 440, 2).fill({ color: 0xf6d58a, alpha: 0.82 * bAlpha });
+      this.screenG.rect(cx - 220, 296, 440, 2).fill({ color: 0xf6d58a, alpha: 0.82 * bAlpha });
+      this.takeScreenText('BOSS SLAIN', '#fde68a', 34, cx, 246, bAlpha, 'Georgia, serif');
+      if (bd.name) this.takeScreenText(bd.name, '#e2e8f0', 13, cx, 276, bAlpha);
+    }
+
     // Offscreen enemy count pills.
     let offLeft = 0;
     let offRight = 0;
@@ -3169,9 +3333,9 @@ export class PixiBattleRenderer {
     if (this.bangCursor >= this.bangPool.length) return;
     const t = this.bangPool[this.bangCursor];
     this.bangCursor += 1;
-    t.text = text;
-    t.style.fontSize = fontSize;
-    t.style.fill = fill;
+    if (t.text !== text) t.text = text;
+    if (t.style.fontSize !== fontSize) t.style.fontSize = fontSize;
+    if (t.style.fill !== fill) t.style.fill = fill;
     t.position.set(x, y);
     t.alpha = alpha;
     t.visible = true;
@@ -3181,9 +3345,9 @@ export class PixiBattleRenderer {
     if (this.labelCursor >= this.labelPool.length) return;
     const t = this.labelPool[this.labelCursor];
     this.labelCursor += 1;
-    t.text = text;
-    t.style.fontSize = fontSize;
-    t.style.fill = fill;
+    if (t.text !== text) t.text = text;
+    if (t.style.fontSize !== fontSize) t.style.fontSize = fontSize;
+    if (t.style.fill !== fill) t.style.fill = fill;
     t.position.set(x, y);
     t.alpha = 1;
     t.visible = true;
@@ -3193,9 +3357,9 @@ export class PixiBattleRenderer {
     if (this.tagCursor >= this.tagPool.length) return;
     const t = this.tagPool[this.tagCursor];
     this.tagCursor += 1;
-    t.text = text;
-    t.style.fontSize = 9;
-    t.style.fill = fill;
+    if (t.text !== text) t.text = text;
+    if (t.style.fontSize !== 9) t.style.fontSize = 9;
+    if (t.style.fill !== fill) t.style.fill = fill;
     t.position.set(x, y);
     t.alpha = 1;
     t.visible = true;
@@ -3214,10 +3378,10 @@ export class PixiBattleRenderer {
     if (this.screenTextCursor >= this.screenTextPool.length) return;
     const t = this.screenTextPool[this.screenTextCursor];
     this.screenTextCursor += 1;
-    t.text = text;
-    t.style.fontFamily = fontFamily;
-    t.style.fontSize = fontSize;
-    t.style.fill = fill;
+    if (t.text !== text) t.text = text;
+    if (t.style.fontFamily !== fontFamily) t.style.fontFamily = fontFamily;
+    if (t.style.fontSize !== fontSize) t.style.fontSize = fontSize;
+    if (t.style.fill !== fill) t.style.fill = fill;
     t.scale.set(scale);
     t.position.set(x, y);
     t.alpha = alpha;

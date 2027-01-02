@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#24552d4",
+    "date": "Jan 3, 2027",
+    "tag": "NEW",
+    "title": "Optimize Pet Sanctuary open speed:…",
+    "highlights": [
+      "Optimize Pet Sanctuary open speed: lightweight 512px/mobile thumbnails & deferred preview rAF"
+    ]
+  },
+  {
     "version": "#8183529",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",

@@ -334,6 +334,9 @@ export class GameRuntime {
    * (desktop preview, tablet, fullscreen phone) reads as chunky pixels.
    */
   private pixiTargetResolution(): number {
+    if (this.viewportTransform.width > 0) {
+      return Math.max(0.5, Math.min(3, this.viewportTransform.width / GAME_WIDTH));
+    }
     const rect = this.cachedRect ?? this.canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width || GAME_WIDTH);
     const dpr = Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
@@ -386,6 +389,9 @@ export class GameRuntime {
         this.canvas.insertAdjacentElement('afterend', renderer.canvas);
         this.canvas.style.visibility = 'hidden';
         this.pixiRenderer = renderer;
+        // Force immediate repaint if Pixi mounted while paused or on run-over.
+        this.pausedDrawnKey = '';
+        this.overDrawnKey = '';
       })
       .catch(() => {
         this.pixiLoading = false;
@@ -1314,8 +1320,7 @@ export class GameRuntime {
       if (this.pixiRenderer) {
         if (this.pausedDrawnKey !== drawKey) {
           this.pausedDrawnKey = drawKey;
-          const targetRes = this.pixiTargetResolution();
-          this.pixiRenderer.setResolution(targetRes);
+          this.pixiRenderer.setViewport(vt);
           const savedShake = this.state.shake;
           this.state.shake = 0;
           this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
@@ -1375,8 +1380,7 @@ export class GameRuntime {
         // Pixi paints the death/victory hold too (overT drives the death row).
         this.syncPixiRendererState();
         if (this.pixiRenderer) {
-          const targetRes = this.pixiTargetResolution();
-          this.pixiRenderer.setResolution(targetRes);
+          this.pixiRenderer.setViewport(overVt);
           this.pixiRenderer.render(this.state, this.effectiveGraphics, overT, this.backdropParticles);
         } else {
           this.context.setTransform(1, 0, 0, 1, 0, 0);
@@ -1493,8 +1497,7 @@ export class GameRuntime {
     // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
     this.syncPixiRendererState();
     if (this.pixiRenderer) {
-      const targetRes = this.pixiTargetResolution();
-      this.pixiRenderer.setResolution(targetRes);
+      this.pixiRenderer.setViewport(vt);
       this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
     } else {
       this.context.setTransform(1, 0, 0, 1, 0, 0);
