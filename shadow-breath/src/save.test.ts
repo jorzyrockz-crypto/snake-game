@@ -237,3 +237,40 @@ describe('persistSave and resetSave', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 });
+
+
+describe('touch layout profiles in the save', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('migrates a legacy touchLayout into a Default profile on load', () => {
+    const legacyLayout = { ...DEFAULT_SAVE.touchLayout, opacity: 0.5 };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(makeSave(SAVE_VERSION, { touchLayout: legacyLayout })));
+    const loaded = loadSave();
+    expect(loaded.touchLayoutProfiles).toHaveLength(1);
+    expect(loaded.touchLayoutProfiles[0].name).toBe('Default');
+    expect(loaded.touchLayoutProfiles[0].layout.opacity).toBe(0.5);
+    expect(loaded.touchLayout.opacity).toBe(0.5);
+    expect(loaded.activeTouchLayoutId).toBe('default');
+    expect(loaded.touchLayoutByHero).toEqual({});
+  });
+
+  it('round-trips profiles and drops per-hero assignments to unknown profiles', () => {
+    const save = {
+      ...loadSave(),
+      touchLayoutProfiles: [
+        { id: 'default', name: 'Default', layout: { ...DEFAULT_SAVE.touchLayout } },
+        { id: 'big', name: 'Big Hands', layout: { ...DEFAULT_SAVE.touchLayout, opacity: 0.7 } },
+      ],
+      activeTouchLayoutId: 'big',
+      touchLayoutByHero: { gwyn: 'big', yuki: 'deleted-profile' },
+    };
+    persistSave(save);
+    const loaded = loadSave();
+    expect(loaded.activeTouchLayoutId).toBe('big');
+    expect(loaded.touchLayoutProfiles.map((p) => p.name)).toEqual(['Default', 'Big Hands']);
+    expect(loaded.touchLayout.opacity).toBe(0.7);
+    expect(loaded.touchLayoutByHero).toEqual({ gwyn: 'big' });
+  });
+});

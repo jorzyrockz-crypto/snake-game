@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
 import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
-import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
+import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchButtonSlotId, type TouchClusterId, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
 import type { GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, bossForBossRush, goalFor, stageContentFor } from '../game/config';
@@ -77,6 +77,14 @@ interface BattleScreenProps {
   touchLayout: TouchLayoutConfig;
   onChangeTouchLayout: (next: TouchLayoutConfig) => void;
   onEditTouchLayout: () => void;
+  /** Live in-battle layout editing (editor bar overlaid by the app shell). */
+  touchEditing?: boolean;
+  selectedTouchCluster?: TouchClusterId;
+  onSelectTouchCluster?: (id: TouchClusterId) => void;
+  selectedTouchButton?: TouchButtonSlotId | null;
+  onSelectTouchButton?: (slot: TouchButtonSlotId | null) => void;
+  onTouchEditDragStart?: () => void;
+  onTouchEditDragEnd?: () => void;
   survivalBestScore?: number;
   survivalBestWave?: number;
   onToggleMute: () => void;
@@ -171,6 +179,13 @@ export function BattleScreen({
   touchLayout,
   onChangeTouchLayout,
   onEditTouchLayout,
+  touchEditing = false,
+  selectedTouchCluster,
+  onSelectTouchCluster,
+  selectedTouchButton,
+  onSelectTouchButton,
+  onTouchEditDragStart,
+  onTouchEditDragEnd,
   survivalBestScore = 0,
   survivalBestWave = 0,
   onToggleMute,
@@ -474,11 +489,12 @@ export function BattleScreen({
         onExit();
         return;
       }
+      if (touchEditing) return;
       runtimeRef.current?.togglePause();
     };
     window.addEventListener(IN_APP_BACK_EVENT, onInAppBack);
   return () => window.removeEventListener(IN_APP_BACK_EVENT, onInAppBack);
-  }, [onExit, pendingStage, result]);
+  }, [onExit, pendingStage, result, touchEditing]);
 
   // First frame of a run: the loading card can give up on a cold cache (two
   // attempts, then it lets you in rather than stranding you), and a file that
@@ -659,7 +675,9 @@ export function BattleScreen({
     const runtime = runtimeRef.current;
     if (runtime) {
       runtime.state.bannerTime = 0;
-      runtime.setPaused(false);
+      // While the touch-layout editor is open over the frozen frame, dismissing
+      // the stage intro must not unpause the fight behind the editor bar.
+      if (!touchEditing) runtime.setPaused(false);
     }
     setFightFlashKey((k) => k + 1);
     setShowFightFlash(true);
@@ -822,7 +840,7 @@ export function BattleScreen({
             isFullscreen={isFullscreen}
             canFullscreen={canFullscreen}
             onToggleFullscreen={() => { void toggleFullscreen(); }}
-            onPause={() => runtimeRef.current?.togglePause()}
+            onPause={() => { if (!touchEditing) runtimeRef.current?.togglePause(); }}
             onRestoreFocus={restoreCanvasFocus}
             survivalBestWave={survivalBestWave}
           />
@@ -834,13 +852,20 @@ export function BattleScreen({
             runtimeRef={runtimeRef}
             paused={paused}
             disabled={!!result || snapshot.stageCleared}
-            onPause={() => runtimeRef.current?.togglePause()}
+            onPause={() => { if (!touchEditing) runtimeRef.current?.togglePause(); }}
           />
         )}
         <TouchControls
           char={snapshot.char}
-          active={showTouchOverlay}
+          active={showTouchOverlay || touchEditing}
           paused={paused}
+          editing={touchEditing}
+          selectedCluster={selectedTouchCluster}
+          onSelectCluster={onSelectTouchCluster}
+          selectedButton={selectedTouchButton}
+          onSelectButton={onSelectTouchButton}
+          onEditDragStart={onTouchEditDragStart}
+          onEditDragEnd={onTouchEditDragEnd}
           keybindings={keybindings}
           showKeyHints={showTouchKeyHints}
           layout={touchLayout}
@@ -1254,7 +1279,7 @@ export function BattleScreen({
             onOpenSettings('audio');
           }}
         />
-        <div id="pauseOverlay" className="pause-gfd-backdrop" hidden={!userPaused || !!result || settingsOpen}>
+        <div id="pauseOverlay" className="pause-gfd-backdrop" hidden={!userPaused || !!result || settingsOpen || touchEditing}>
           <div className="pause-gfd-rail">
             <h1 className="pause-gfd-title">Paused</h1>
             <p className="pause-gfd-context">

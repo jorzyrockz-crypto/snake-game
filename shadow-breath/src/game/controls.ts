@@ -16,6 +16,8 @@ export type TouchButtonSlotId =
   | 'jump'
   | 'heavy';
 
+export type TouchJoystickMode = 'fixed' | 'floating';
+
 export interface TouchButtonOffset {
   /** Pixel offset X from the button's default slot inside its cluster (-320..320). */
   x: number;
@@ -23,6 +25,8 @@ export interface TouchButtonOffset {
   y: number;
   /** Optional individual scale multiplier (0.7..1.4). */
   scale: number;
+  /** Optional opacity multiplier (0.35..1), multiplied with the global overlay opacity. */
+  opacity?: number;
 }
 
 export type TouchButtonOffsetsMap = Partial<Record<TouchButtonSlotId, TouchButtonOffset>>;
@@ -46,6 +50,10 @@ export interface TouchLayoutConfig {
   opacity: number;
   /** Optional per-button drag/scale offsets (hero-agnostic slot IDs). */
   buttonOffsets?: TouchButtonOffsetsMap;
+  /** Joystick deadzone in px (4..36, default 12). */
+  joystickDeadzone?: number;
+  /** Joystick origin: fixed pad centre, or floating (stick spawns at the thumb). */
+  joystickMode?: TouchJoystickMode;
 }
 
 export type CombatControlAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
@@ -98,6 +106,10 @@ export const TOUCH_MAX_SCALE = 1.4;
 export const TOUCH_FRAME_REFERENCE_HEIGHT = 480;
 /** Smallest frame factor applied on short screens (keeps buttons tappable). */
 export const TOUCH_FRAME_MIN_SCALE = 0.7;
+/** Joystick deadzone bounds (px of travel before a direction engages). */
+export const TOUCH_DEADZONE_MIN = 4;
+export const TOUCH_DEADZONE_MAX = 36;
+export const TOUCH_DEADZONE_DEFAULT = 12;
 
 /**
  * Viewport-aware factor for cluster rendering: on a short landscape phone
@@ -137,6 +149,8 @@ export const DEFAULT_TOUCH_LAYOUT: TouchLayoutConfig = {
   utility: { xPct: 50, yPct: 89, scale: 1.0 },
   opacity: 0.92,
   buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
+  joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
+  joystickMode: 'fixed',
 };
 
 export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'large', TouchLayoutConfig>> = {
@@ -147,6 +161,8 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
     utility: { xPct: 50, yPct: 91, scale: 0.86 },
     opacity: 0.78,
     buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
+    joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
+    joystickMode: 'fixed',
   },
   large: {
     move: { xPct: 14, yPct: 76, scale: 1.18 },
@@ -154,6 +170,8 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
     utility: { xPct: 50, yPct: 88, scale: 1.15 },
     opacity: 0.96,
     buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
+    joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
+    joystickMode: 'fixed',
   },
 };
 
@@ -214,11 +232,16 @@ export function sanitizeButtonOffsets(raw: unknown): TouchButtonOffsetsMap {
     const x = typeof rec.x === 'number' && Number.isFinite(rec.x) ? rec.x : 0;
     const y = typeof rec.y === 'number' && Number.isFinite(rec.y) ? rec.y : 0;
     const scale = typeof rec.scale === 'number' && Number.isFinite(rec.scale) ? rec.scale : 1;
+    const opacity = typeof rec.opacity === 'number' && Number.isFinite(rec.opacity)
+      ? round2(clamp(rec.opacity, TOUCH_MIN_OPACITY, TOUCH_MAX_OPACITY))
+      : 1;
     const clampedX = round2(clamp(x, -TOUCH_BUTTON_MAX_OFFSET, TOUCH_BUTTON_MAX_OFFSET));
     const clampedY = round2(clamp(y, -TOUCH_BUTTON_MAX_OFFSET, TOUCH_BUTTON_MAX_OFFSET));
     const clampedScale = round2(clamp(scale, TOUCH_MIN_SCALE, TOUCH_MAX_SCALE));
-    if (clampedX !== 0 || clampedY !== 0 || clampedScale !== 1) {
-      result[slotId] = { x: clampedX, y: clampedY, scale: clampedScale };
+    if (clampedX !== 0 || clampedY !== 0 || clampedScale !== 1 || opacity !== 1) {
+      const entry: TouchButtonOffset = { x: clampedX, y: clampedY, scale: clampedScale };
+      if (opacity !== 1) entry.opacity = opacity;
+      result[slotId] = entry;
     }
   }
   return result;
@@ -237,6 +260,8 @@ export function cloneTouchLayout(layout: TouchLayoutConfig): TouchLayoutConfig {
     utility: { ...layout.utility },
     opacity: layout.opacity,
     buttonOffsets: clonedOffsets,
+    joystickDeadzone: layout.joystickDeadzone,
+    joystickMode: layout.joystickMode,
   };
 }
 
@@ -293,6 +318,14 @@ export function sanitizeTouchLayout(raw: unknown, frame?: TouchFrameSize): Touch
     utility: sanitizeClusterLayout(rec.utility, DEFAULT_TOUCH_LAYOUT.utility, { frame, clusterId: 'utility' }),
     opacity: round2(clamp(opacityRaw, TOUCH_MIN_OPACITY, TOUCH_MAX_OPACITY)),
     buttonOffsets: sanitizeButtonOffsets(rec.buttonOffsets),
+    joystickDeadzone: round2(clamp(
+      typeof rec.joystickDeadzone === 'number' && Number.isFinite(rec.joystickDeadzone)
+        ? rec.joystickDeadzone
+        : TOUCH_DEADZONE_DEFAULT,
+      TOUCH_DEADZONE_MIN,
+      TOUCH_DEADZONE_MAX,
+    )),
+    joystickMode: rec.joystickMode === 'floating' ? 'floating' : 'fixed',
   };
 }
 
@@ -306,6 +339,7 @@ export function flipTouchLayoutHorizontal(layout: TouchLayoutConfig): TouchLayou
         x: round2(-v.x),
         y: v.y,
         scale: v.scale,
+        ...(v.opacity !== undefined ? { opacity: v.opacity } : {}),
       };
     }
   }
@@ -327,7 +361,109 @@ export function flipTouchLayoutHorizontal(layout: TouchLayoutConfig): TouchLayou
     },
     opacity: layout.opacity,
     buttonOffsets: flippedOffsets,
+    joystickDeadzone: layout.joystickDeadzone,
+    joystickMode: layout.joystickMode,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Named layout profiles + per-hero assignment                        */
+/* ------------------------------------------------------------------ */
+
+export interface TouchLayoutProfile {
+  id: string;
+  name: string;
+  layout: TouchLayoutConfig;
+}
+
+export interface TouchLayoutProfilesState {
+  profiles: TouchLayoutProfile[];
+  activeId: string;
+  byHero: Record<string, string>;
+}
+
+export const TOUCH_PROFILE_MAX = 4;
+
+export function createTouchLayoutProfileId(): string {
+  return `tp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sanitizeProfileName(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim().replace(/\s+/g, ' ').slice(0, 24);
+  return trimmed || fallback;
+}
+
+export function nextTouchLayoutProfileName(profiles: readonly TouchLayoutProfile[]): string {
+  let n = profiles.length + 1;
+  let name = `Layout ${n}`;
+  while (profiles.some((p) => p.name === name)) {
+    n += 1;
+    name = `Layout ${n}`;
+  }
+  return name;
+}
+
+/**
+ * Validate/repair the stored profile set. Legacy saves only carry a single
+ * `touchLayout`; it becomes the "Default" profile so existing players keep
+ * their exact setup untouched.
+ */
+export function sanitizeTouchLayoutProfilesState(
+  rawProfiles: unknown,
+  rawActiveId: unknown,
+  rawByHero: unknown,
+  legacyLayout: TouchLayoutConfig,
+): TouchLayoutProfilesState {
+  const profiles: TouchLayoutProfile[] = [];
+  if (Array.isArray(rawProfiles)) {
+    const seen = new Set<string>();
+    for (const entry of rawProfiles) {
+      if (profiles.length >= TOUCH_PROFILE_MAX) break;
+      if (!entry || typeof entry !== 'object') continue;
+      const rec = entry as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id.trim().slice(0, 40) : '';
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      profiles.push({
+        id,
+        name: sanitizeProfileName(rec.name, `Layout ${profiles.length + 1}`),
+        layout: rec.layout && typeof rec.layout === 'object'
+          ? sanitizeTouchLayout(rec.layout)
+          : cloneTouchLayout(legacyLayout),
+      });
+    }
+  }
+  if (profiles.length === 0) {
+    profiles.push({ id: 'default', name: 'Default', layout: cloneTouchLayout(legacyLayout) });
+  }
+  const activeId = typeof rawActiveId === 'string' && profiles.some((p) => p.id === rawActiveId)
+    ? rawActiveId
+    : profiles[0].id;
+  const byHero: Record<string, string> = {};
+  if (rawByHero && typeof rawByHero === 'object') {
+    for (const [hero, profileId] of Object.entries(rawByHero as Record<string, unknown>)) {
+      if (!hero || hero.length > 32) continue;
+      if (typeof profileId === 'string' && profiles.some((p) => p.id === profileId)) {
+        byHero[hero] = profileId;
+      }
+    }
+  }
+  return { profiles, activeId, byHero };
+}
+
+/** The profile whose layout is in effect for a hero: their assignment if
+ *  any, otherwise the active profile. */
+export function resolveTouchLayoutProfile(
+  state: TouchLayoutProfilesState,
+  heroId: string,
+): TouchLayoutProfile {
+  const assignedId = heroId ? state.byHero[heroId] : undefined;
+  const assigned = assignedId ? state.profiles.find((p) => p.id === assignedId) : undefined;
+  if (assigned) return assigned;
+  return state.profiles.find((p) => p.id === state.activeId)
+    ?? state.profiles[0]
+    ?? { id: 'default', name: 'Default', layout: cloneTouchLayout(DEFAULT_TOUCH_LAYOUT) };
 }
 
 const SHORT_SKILL_LABELS: Partial<Record<SkillId, string>> = {

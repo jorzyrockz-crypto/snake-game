@@ -1313,7 +1313,7 @@ export interface RunResult {
 
 import type { AudioSettings } from './audioSettings';
 import type { GraphicsSettings } from './graphicsSettings';
-import type { TouchLayoutConfig, TouchOverlayMode } from './controls';
+import type { TouchLayoutConfig, TouchLayoutProfile, TouchOverlayMode } from './controls';
 import type { ChapterStarsMap, DifficultyId } from './difficulty';
 import type { Keybindings } from './keybindings';
 
@@ -1355,6 +1355,11 @@ export interface SaveData {
   touchOverlay: TouchOverlayMode;
   showTouchKeyHints: boolean;
   touchLayout: TouchLayoutConfig;
+  /** Named touch-layout profiles (the active one mirrors into `touchLayout`). */
+  touchLayoutProfiles: TouchLayoutProfile[];
+  activeTouchLayoutId: string;
+  /** Per-hero profile assignment: hero id -> profile id. */
+  touchLayoutByHero: Record<string, string>;
   difficulty: DifficultyId;
   chapterStars: ChapterStarsMap;
   /** Per-episode stage stars (`"1-1": 3`, `"1-2": 2`, etc.). */
