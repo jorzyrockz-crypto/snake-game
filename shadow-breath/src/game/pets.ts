@@ -17,7 +17,14 @@ export type PetId =
   | 'spark-kit'
   | 'lotus-moth'
   | 'petal-crane'
-  | 'ruby-owl';
+  | 'ruby-owl'
+  | 'mochi'
+  | 'kurobo'
+  | 'raijin-ko'
+  | 'vesper'
+  | 'kori-bi'
+  | 'silkie'
+  | 'chibi-kage';
 
 export type PetAnimState = 'idle' | 'follow' | 'assist' | 'sync';
 
@@ -31,6 +38,8 @@ export interface PetConfig {
   scale: number;
   /** Optional signature hero paired with this pet for an extra Signature Bond effect. */
   signatureHeroId?: string;
+  /** Optional Story Chapter / Abyss Stage (1–7) where this Stage Pet's fragments drop. */
+  sourceStage?: number;
   signatureBond?: {
     id: string;
     name: string;
@@ -568,12 +577,303 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     anim: { idleFps: 3, followFps: 9, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 3.0, color: '#7dd3fc', count: 2, rise: false },
   },
+  // ── 7 Stage-Exclusive Companion Pets (Stages 1–6 Story + Stage 7 Abyss) ──
+  mochi: {
+    id: 'mochi',
+    name: 'Mochi',
+    title: 'Shrine Tanuki',
+    element: 'earth',
+    mode: 'automatic',
+    followOffset: { x: -58, y: -12 },
+    scale: 0.3,
+    sourceStage: 1,
+    passive: { id: 'mochi_ward', name: 'Torii Cushion', bonusMaxHpPct: 0.06, staggerResistPct: 0.1 },
+    assist: {
+      id: 'petal_bonk',
+      name: 'Petal Bonk',
+      cooldownSec: 4.8,
+      rangePx: 300,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.32,
+      debuffTag: 'gust',
+      debuffBonusDamagePct: 0.08,
+      debuffDurationSec: 2.2,
+      label: 'Petal Bonk!',
+      accentColor: '#f9a8d4',
+    },
+    sync: {
+      id: 'torii_guard',
+      name: 'Torii Guard',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 12,
+      shieldPctMaxHp: 0.08,
+      bonusEnergy: 4,
+      radiusPx: 140,
+    },
+    atlas: {
+      asset: 'mochiPet',
+      path: 'stage-1-mochi-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.6, color: '#fbcfe8', count: 2, rise: false },
+  },
+  kurobo: {
+    id: 'kurobo',
+    name: 'Kurobō',
+    title: 'Coal Daruma',
+    element: 'fire',
+    mode: 'automatic',
+    followOffset: { x: -58, y: -10 },
+    scale: 0.28,
+    sourceStage: 2,
+    passive: { id: 'daruma_grit', name: 'Kiln Grit', bonusMaxHpPct: 0.04, staggerResistPct: 0.12 },
+    assist: {
+      id: 'soot_hop',
+      name: 'Soot Hop',
+      cooldownSec: 4.5,
+      rangePx: 290,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.36,
+      debuffTag: 'ignite',
+      debuffBonusDamagePct: 0.1,
+      debuffDurationSec: 2.5,
+      label: 'Soot Hop!',
+      accentColor: '#fb923c',
+    },
+    sync: {
+      id: 'kiln_burst',
+      name: 'Kiln Burst',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 12,
+      shieldPctMaxHp: 0.07,
+      bonusEnergy: 5,
+      radiusPx: 145,
+    },
+    atlas: {
+      asset: 'kuroboPet',
+      path: 'stage-2-kurobo-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.4, color: '#fb923c', count: 2, rise: true },
+  },
+  'raijin-ko': {
+    id: 'raijin-ko',
+    name: 'Raijin-ko',
+    title: 'Cloud Carp',
+    element: 'lightning',
+    mode: 'automatic',
+    followOffset: { x: -54, y: -22 },
+    scale: 0.3,
+    sourceStage: 3,
+    passive: { id: 'cloud_stride', name: 'Cloud Stride', bonusMaxHpPct: 0.02, staggerResistPct: 0.05, bonusSpeedPct: 0.05 },
+    assist: {
+      id: 'snap_drizzle',
+      name: 'Snap Drizzle',
+      cooldownSec: 4.4,
+      rangePx: 330,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.34,
+      debuffTag: 'shock',
+      debuffBonusDamagePct: 0.1,
+      debuffDurationSec: 2.4,
+      label: 'Snap Drizzle!',
+      accentColor: '#67e8f9',
+    },
+    sync: {
+      id: 'thunder_cloud',
+      name: 'Thunder Cloud',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 12,
+      shieldPctMaxHp: 0.06,
+      bonusEnergy: 6,
+      radiusPx: 150,
+    },
+    atlas: {
+      asset: 'raijinKoPet',
+      path: 'stage-3-raijin-ko-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.2, color: '#67e8f9', count: 2, rise: true },
+  },
+  vesper: {
+    id: 'vesper',
+    name: 'Vesper',
+    title: 'Eclipse Bat',
+    element: 'shadow',
+    mode: 'automatic',
+    followOffset: { x: -56, y: -26 },
+    scale: 0.29,
+    sourceStage: 4,
+    passive: { id: 'dusk_eye', name: 'Dusk Gaze', bonusMaxHpPct: 0.02, staggerResistPct: 0.04, critChance: 0.05 },
+    assist: {
+      id: 'dusk_swoop',
+      name: 'Dusk Swoop',
+      cooldownSec: 4.5,
+      rangePx: 320,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.36,
+      debuffTag: 'vuln',
+      debuffBonusDamagePct: 0.12,
+      debuffDurationSec: 2.6,
+      label: 'Dusk Swoop!',
+      accentColor: '#c084fc',
+    },
+    sync: {
+      id: 'blood_moon',
+      name: 'Blood Moon',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 12,
+      shieldPctMaxHp: 0.06,
+      bonusEnergy: 7,
+      radiusPx: 150,
+    },
+    atlas: {
+      asset: 'vesperPet',
+      path: 'stage-4-vesper-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.6, color: '#e879f9', count: 2, rise: true },
+  },
+  'kori-bi': {
+    id: 'kori-bi',
+    name: 'Kōri-bi',
+    title: 'Teacup Fox',
+    element: 'spirit',
+    mode: 'automatic',
+    followOffset: { x: -56, y: -18 },
+    scale: 0.29,
+    sourceStage: 5,
+    passive: { id: 'shrine_tea', name: 'Warm Tea', bonusMaxHpPct: 0.04, staggerResistPct: 0.06 },
+    assist: {
+      id: 'lantern_blink',
+      name: 'Lantern Blink',
+      cooldownSec: 4.6,
+      rangePx: 330,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.32,
+      debuffTag: 'vuln',
+      debuffBonusDamagePct: 0.1,
+      debuffDurationSec: 2.8,
+      label: 'Fox-Fire!',
+      accentColor: '#93c5fd',
+    },
+    sync: {
+      id: 'shrine_glow',
+      name: 'Shrine Glow',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 11,
+      shieldPctMaxHp: 0.06,
+      bonusEnergy: 10,
+      radiusPx: 150,
+    },
+    atlas: {
+      asset: 'koriBiPet',
+      path: 'stage-5-kori-bi-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.4, color: '#93c5fd', count: 2, rise: true },
+  },
+  silkie: {
+    id: 'silkie',
+    name: 'Silkie',
+    title: 'Velvet Jumper',
+    element: 'shadow',
+    mode: 'automatic',
+    followOffset: { x: -56, y: -14 },
+    scale: 0.28,
+    sourceStage: 6,
+    passive: { id: 'silk_brace', name: 'Silk Weave', bonusMaxHpPct: 0.05, staggerResistPct: 0.14 },
+    assist: {
+      id: 'dew_snare',
+      name: 'Dew Snare',
+      cooldownSec: 4.7,
+      rangePx: 310,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.32,
+      debuffTag: 'chill',
+      debuffBonusDamagePct: 0.1,
+      debuffDurationSec: 2.6,
+      label: 'Dew Snare!',
+      accentColor: '#a78bfa',
+    },
+    sync: {
+      id: 'cocoon_ward',
+      name: 'Cocoon Ward',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 12,
+      shieldPctMaxHp: 0.1,
+      bonusEnergy: 4,
+      radiusPx: 145,
+    },
+    atlas: {
+      asset: 'silkiePet',
+      path: 'stage-6-silkie-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.8, color: '#c4b5fd', count: 2, rise: false },
+  },
+  'chibi-kage': {
+    id: 'chibi-kage',
+    name: 'Chibi-Kage',
+    title: 'Seal Pup',
+    element: 'shadow',
+    mode: 'automatic',
+    followOffset: { x: -60, y: -12 },
+    scale: 0.31,
+    sourceStage: 7,
+    passive: { id: 'seal_pact', name: 'Tiny Sovereign', bonusMaxHpPct: 0.06, staggerResistPct: 0.1, critChance: 0.05 },
+    assist: {
+      id: 'baby_iaido',
+      name: 'Baby Iaido',
+      cooldownSec: 4.2,
+      rangePx: 340,
+      spawnFrameIndex: 2,
+      damageMultiplier: 0.4,
+      debuffTag: 'vuln',
+      debuffBonusDamagePct: 0.12,
+      debuffDurationSec: 2.8,
+      label: 'Tiny Iaido!',
+      accentColor: '#fb7185',
+    },
+    sync: {
+      id: 'six_seal_halo',
+      name: 'Six-Seal Halo',
+      triggersOn: ['s3', 'ultimate'],
+      internalCooldownSec: 11,
+      shieldPctMaxHp: 0.11,
+      bonusEnergy: 8,
+      radiusPx: 160,
+    },
+    atlas: {
+      asset: 'chibiKagePet',
+      path: 'stage-7-chibi-kage-pet-portrait.webp',
+      grid: { cols: 1, rows: 1 },
+      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+    },
+    quirk: { interval: 2.4, color: '#fb7185', count: 2, rise: true },
+  },
 };
 
 /** Pebble's assist toss animation length and the moment (frame 2) the stone spawns. */
 export const PEBBLE_ASSIST_ANIM = { animSec: 0.6, spawnDelaySec: 0.22, speed: 620 } as const;
 
-export const PET_IDS: readonly PetId[] = [
+export const STAGE_PET_IDS: readonly PetId[] = [
+  'mochi',
+  'kurobo',
+  'raijin-ko',
+  'vesper',
+  'kori-bi',
+  'silkie',
+  'chibi-kage',
+];
+
+export const HERO_PET_IDS: readonly PetId[] = [
   'pebble',
   'grimm',
   'frost-wisp',
@@ -583,6 +883,34 @@ export const PET_IDS: readonly PetId[] = [
   'petal-crane',
   'ruby-owl',
 ];
+
+export const PET_IDS: readonly PetId[] = [...HERO_PET_IDS, ...STAGE_PET_IDS];
+
+export function stagePetForChapter(chapter: number): PetId | null {
+  const ch = Math.floor(chapter);
+  if (ch < 1 || ch > STAGE_PET_IDS.length) return null;
+  return STAGE_PET_IDS[ch - 1];
+}
+
+export function rollStagePetFragments(
+  chapter: number,
+  difficulty: 'easy' | 'normal' | 'hell',
+  isBoss: boolean,
+  mode: string,
+): { petId: PetId; amount: number } | null {
+  if (mode === 'abyss') return { petId: 'chibi-kage', amount: difficulty === 'hell' ? 35 : 20 };
+  if (mode === 'bossRush') {
+    const ch = Math.max(1, Math.min(7, Math.floor(chapter) || 1));
+    return { petId: STAGE_PET_IDS[ch - 1], amount: 10 };
+  }
+  if (mode !== 'story') return null;
+  const petId = stagePetForChapter(chapter);
+  if (!petId) return null;
+  const amount = isBoss
+    ? (difficulty === 'hell' ? 18 : 10)
+    : (difficulty === 'hell' ? 8 : 5);
+  return { petId, amount };
+}
 export const PET_MAX_RANK = 5;
 /** Demon Essence cost to upgrade from Rank N -> N+1 (index = current rank). */
 export const PET_UPGRADE_COSTS: readonly number[] = [0, 300, 600, 1000, 1600];
@@ -746,9 +1074,14 @@ export function summonPet(petSave: PetSaveState | undefined, petId: PetId): PetS
 }
 
 export function fragmentSourceHint(petId: PetId): string {
-  const sigHero = PET_CONFIGS[petId]?.signatureHeroId;
+  const cfg = PET_CONFIGS[petId];
+  if (cfg?.sourceStage === 7) return 'Abyss & Throne of Six Seals (Stage 7 · +20 Normal / +35 Hell).';
+  if (cfg?.sourceStage) {
+    return `Story Chapter ${cfg.sourceStage} (+5–8 skirmish · +10–18 boss · +35 first ★★★).`;
+  }
+  const sigHero = cfg?.signatureHeroId;
   const heroLabel = sigHero ? sigHero.charAt(0).toUpperCase() + sigHero.slice(1) : 'Any hero';
-  return `Play ${heroLabel} (stages +2–5), Hero Missions (+45), or Shop (+10/wk).`;
+  return `Play ${heroLabel} (stages +2–6), Hero Missions (+45), or Shop (+10/wk).`;
 }
 
 export function petRankFor(petSave: PetSaveState | undefined, petId: PetId): number {
@@ -766,6 +1099,39 @@ export function petUpgradeCost(currentRank: number): number | null {
   const r = Math.max(1, Math.floor(currentRank));
   if (r >= PET_MAX_RANK) return null;
   return PET_UPGRADE_COSTS[r] ?? null;
+}
+
+/** Return the heroId currently holding `petId` (excluding `excludeHeroId` if provided), or null. */
+export function findPetOwner(
+  petSave: PetSaveState | undefined,
+  petId: PetId,
+  excludeHeroId?: string,
+): string | null {
+  const map = petSave?.equippedByHero;
+  if (!map) return null;
+  for (const [owner, assigned] of Object.entries(map)) {
+    if (assigned === petId && owner !== excludeHeroId) return owner;
+  }
+  return null;
+}
+
+/**
+ * Equip `petId` to `heroId` strictly 1-to-1: if another hero already holds
+ * `petId`, refuse the equip and return the save unchanged until unequipped.
+ */
+export function equipPetExclusive(
+  petSave: PetSaveState | undefined,
+  heroId: string,
+  petId: PetId | null,
+): PetSaveState {
+  const base = petSave ?? emptyPetSave();
+  if (petId !== null && findPetOwner(base, petId, heroId) !== null) {
+    return base;
+  }
+  return {
+    ...base,
+    equippedByHero: { ...base.equippedByHero, [heroId]: petId },
+  };
 }
 
 export function resolveActivePetId(

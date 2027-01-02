@@ -29,7 +29,7 @@ export const COIN_TIER_SIZE_MOBILE: Record<CoinDropTier, number> = {
 };
 
 export function coinDiffMult(difficulty: DifficultyId = 'normal'): number {
-  return difficulty === 'hell' ? 1.3 : difficulty === 'normal' ? 1.0 : 0.8;
+  return difficulty === 'hell' ? 1.6 : difficulty === 'normal' ? 1.0 : 0.8;
 }
 
 /**

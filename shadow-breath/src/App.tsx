@@ -97,6 +97,7 @@ import {
   PET_CONFIGS,
   PET_IDS,
   emptyPetSave,
+  equipPetExclusive,
   grantPetFragments,
   isPetUnlocked,
   petRankFor,
@@ -104,6 +105,7 @@ import {
   resolveActivePetId,
   signaturePetForHero,
   summonPet,
+  rollStagePetFragments,
   targetFragmentPetForHero,
   type PetId,
 } from './game/pets';
@@ -1086,10 +1088,10 @@ export default function App() {
       let overflowCoinsFromFrags = 0;
       let overflowEssenceFromFrags = 0;
       if (result.mode !== 'training' && result.mode !== 'arena') {
+        const isBoss = (result.stats?.bossesSlain ?? 0) > 0 || result.mode === 'bossRush' || result.mode === 'abyss';
         const fragTarget = targetFragmentPetForHero(current.char, nextPetsState);
         if (fragTarget) {
-          const isBoss = (result.stats?.bossesSlain ?? 0) > 0 || result.mode === 'bossRush' || result.mode === 'abyss';
-          const fragAmt = isBoss ? (current.difficulty === 'hell' ? 5 : 4) : 2;
+          const fragAmt = isBoss ? (current.difficulty === 'hell' ? 6 : 4) : (current.difficulty === 'hell' ? 3 : 2);
           const granted = grantPetFragments(nextPetsState, fragTarget, fragAmt);
           nextPetsState = granted.nextPetSave;
           overflowCoinsFromFrags = granted.overflowCoins;
@@ -1097,6 +1099,22 @@ export default function App() {
           const petName = PET_CONFIGS[fragTarget].name;
           if (granted.added > 0) {
             pushToast(`+${granted.added} ${petName} fragments`);
+          }
+        }
+        // Stage-Exclusive Pet fragment drop (Chapters 1–6 Story, Boss Rush, Abyss Stage 7).
+        const stageDrop = rollStagePetFragments(
+          result.stage || 1,
+          current.difficulty,
+          isBoss,
+          result.mode,
+        );
+        if (stageDrop && result.victory) {
+          const sGrant = grantPetFragments(nextPetsState, stageDrop.petId, stageDrop.amount);
+          nextPetsState = sGrant.nextPetSave;
+          overflowCoinsFromFrags += sGrant.overflowCoins;
+          overflowEssenceFromFrags += sGrant.overflowEssence;
+          if (sGrant.added > 0) {
+            pushToast(`+${sGrant.added} ${PET_CONFIGS[stageDrop.petId].name} fragments`, 'gold');
           }
         }
       }
@@ -1697,7 +1715,7 @@ export default function App() {
               let extraCoins = 0;
               let extraEssence = 0;
               if (!prevClaimed.includes(missionId) && nextMissions.claimedIds.includes(missionId)) {
-                const heroMatch = /^(yuki|ren|zeko|lumi|theo|vexa|hana|jorux)-([123])$/.exec(missionId);
+                const heroMatch = /^hero-(yuki|ren|zeko|lumi|theo|vexa|hana|jorux|asta|gwyn)-([123])$/.exec(missionId);
                 if (heroMatch) {
                   const sigPet = signaturePetForHero(heroMatch[1]);
                   const amt = HERO_MISSION_FRAGMENTS[Number(heroMatch[2]) - 1] ?? 10;
@@ -1754,12 +1772,11 @@ export default function App() {
           onEquip={(heroId, petId) => {
             setSave((current) => {
               const prevPets = current.pets ?? emptyPetSave();
+              const nextPets = equipPetExclusive(prevPets, heroId, petId);
+              if (nextPets === prevPets) return current;
               const next = {
                 ...current,
-                pets: {
-                  ...prevPets,
-                  equippedByHero: { ...prevPets.equippedByHero, [heroId]: petId },
-                },
+                pets: nextPets,
               };
               persistSave(next);
               return next;

@@ -104,11 +104,16 @@ skills spend or detonate. Constants live beside the kit in `config.ts` /
 
 ## Bonded pets
 
-Two pets ship today (`src/game/pets.ts`, `PET_CONFIGS`); potency scales with
-Bond Rank (+12% per rank):
+Eight pets ship today (`src/game/pets.ts`, `PET_CONFIGS`); Bond Rank scales
+passive stats, stagger resist, assist damage, and sync shield potency (`+12%`
+per rank). Signature bonds apply when paired with their matching hero:
 
-- **Pebble** (Theo) — Earth-Sprite Guardian: Mossy Bulwark passive, Jade Stone
-  Toss assist (applies Earth Mark), Earth-Spirit Resonance sync on S3/ult.
-  Signature bond *Mountain's Vow*: +6% max HP, +25% sync shield.
-- **Grimm** (Vexa) — Shadow-Cat Familiar: Nightstalker's Guile passive,
-  decoy/claw assists, Eclipse Howl sync (empowers decoys, crit buff).
+- **Pebble** (`theo`) — Earth-Sprite Guardian (*Mountain's Vow*).
+- **Grimm** (`vexa`) — Shadow-Cat Familiar (*Eclipse Howl*).
+- **Frost Wisp** (`yuki`) — Rime Spirit (Chill / Glacial Halo).
+- **Ember Pup** (`ren`) — Cinder Hound (Ignite / Ember Guard).
+- **Spark Kit** (`zeko`) — Storm Fox (Shock / Stormroll).
+- **Lotus Moth** (`lumi`) — Dawn Wing (Pollen vuln / Lattice Bloom).
+- **Petal Crane** (`hana`) — Sakura Herald (Gust / Sakura Veil).
+- **Ruby Owl** (`jorux`) — Astral Familiar (Vuln / Dragon's Gaze).
+- *Planned:* Dedicated signature pets for **Asta** and **Gwyn**.
