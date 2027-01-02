@@ -529,6 +529,11 @@ export const BACKGROUNDS: Record<BackdropId, BackgroundDefinition> = {
   // Keep the original key for the forest so existing asset diagnostics remain useful.
   forest: { asset: 'background', file: 'forest-stage.webp', width: 2688, height: 1512 },
   shrine: { asset: 'shrineBackground', file: 'boss-1-shrine-backdrop.webp', width: 2688, height: 1512 },
+  // Stage 3 used to fall back to the Stage 1 shrine art, so the Dragon-Oni's
+  // arena looked like the Samurai's. His own backdrop now: a storm-lit peak
+  // temple coiled by a stone dragon, crescent moon and violet lightning —
+  // the palette of his accent (#a78bfa) and of his rain/mist backdrop particles.
+  dragonPeak: { asset: 'dragonPeakBackground', file: 'boss-3-dragon-peak-backdrop.webp', width: 1920, height: 1080 },
   infernoFortress: { asset: 'infernoBackground', file: 'boss-2-inferno-backdrop.webp', width: 2688, height: 1512 },
   bloodCitadel: { asset: 'bloodCitadelBackground', file: 'boss-4-blood-citadel-backdrop.webp', width: 1920, height: 1080 },
   // NOTE: the supplied backdrop jpeg failed to load into the workspace (attachment
@@ -1015,11 +1020,11 @@ export const THOUSAND_PETAL_ECLIPSE = {
 } as const;
 
 export const JORUX_TUNING = {
-  sigilDamage: 22, // S1 listed damage (actual orb contact + detonation below)
+  sigilDamage: 38, // S1 listed total (14 contact + 24 starburst detonation below)
   sigilLifetimeSec: 7.0,
   sigilRadius: 72,
   maxActiveSigils: 4,
-  swapDamage: 20, // S3 listed damage (actual per-head damage below)
+  swapDamage: 63, // S3 listed total (21/head × 3 lanes below)
   swapKnockback: 26,
   swapFallbackBlink: 160,
   swapSynergyHitStop: 0.045,
@@ -1158,7 +1163,7 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
     cooldown: 6,
     castDuration: 0.48,
     hitAt: 0.16,
-    damage: 34,
+    damage: 18, // synced to GWYN_DAMAGE.pve.s1Authority (13 PvP)
   },
   shadowExchange: {
     name: 'Shadow Exchange',
@@ -1167,16 +1172,16 @@ export const GWYN_SKILLS: Record<'sovereignsAuthority' | 'shadowExchange' | 'pal
     cooldown: 8,
     castDuration: 0.44,
     hitAt: 0.14,
-    damage: 44,
+    damage: 22, // synced to GWYN_DAMAGE.pve.s2Exchange (16 PvP)
   },
   paleDomain: {
     name: 'Domain of the Pale Monarch',
-    description: 'Plunges the Lantern-Scythe into the lane, flooding a churning black-and-cyan territory for 6s that slows and burns foes while empowering Gwyn & Shadow Soldiers (+35% ATK).',
+    description: 'Plunges the Lantern-Scythe into the lane, flooding a churning black-and-cyan territory for 6s that slows and burns foes while empowering Gwyn & Shadow Soldiers (+25% ATK PvE / +15% PvP).',
     key: 'O / 3',
     cooldown: 13,
     castDuration: 0.58,
     hitAt: 0.2,
-    damage: 26,
+    damage: 12, // synced to GWYN_DAMAGE.pve.s3DomainFlat (0 PvP)
   },
 };
 
@@ -1223,7 +1228,7 @@ export const GWYN_DAMAGE: Record<'pve' | 'pvp', GwynDamageConfig> = {
 export const LEGION_OF_ASH = {
   name: 'Command: Arise — Legion of Ash',
   key: 'E / K',
-  damage: 92,
+  damage: 76, // synced to GWYN_DAMAGE.pve.s4Hits sum (15+19+27+15; 52 PvP)
   radius: 360,
   frameDurationsMs: [
     110, 110, 110, 150, // Row 1 (F01–F04): Awakening, Beacon, Ascent, Apex Hold
@@ -3390,7 +3395,7 @@ export const STAGE_DEFINITIONS: StageDefinition[] = [
     ],
   },
   {
-    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'shrine', boss: 'dragononi', artFallback: true,
+    stage: 3, name: 'Moonlit Dragon-Peak Temple', backdrop: 'dragonPeak', boss: 'dragononi',
     subtitle: 'Beneath a crescent moon, the storm wakes.',
     bossTitle: 'Dragon-Oni, Warlord of the Cursed Storm',
     bossThreat: 'Jump the maw surge. Dodge the dive.',

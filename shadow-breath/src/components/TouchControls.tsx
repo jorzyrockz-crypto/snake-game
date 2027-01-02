@@ -1,3 +1,4 @@
+import type { UiCue } from '../audio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { assetUrl } from '../game/assets';
@@ -43,6 +44,7 @@ interface TouchControlsProps {
   onAction?: (action: GameAction) => void;
   onTouch?: (action: DirectionAction, pointerId: number, active: boolean) => void;
   onRelease?: (pointerId: number) => void;
+  onUiCue?: (cue: UiCue, value?: number) => void;
 }
 
 type ControlAction = DirectionAction | GameAction;
@@ -153,6 +155,7 @@ export function TouchControls({
   onAction,
   onTouch,
   onRelease,
+  onUiCue,
 }: TouchControlsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const movePadRef = useRef<HTMLDivElement>(null);
@@ -312,6 +315,7 @@ export function TouchControls({
   const startJoystick = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (editing) return;
     event.preventDefault();
+    onUiCue?.('press');
     event.currentTarget.setPointerCapture(event.pointerId);
     const pad = movePadRef.current;
     if (!pad) return;
@@ -353,6 +357,7 @@ export function TouchControls({
     if (editing) return;
     event.preventDefault();
     event.stopPropagation();
+    onUiCue?.('press');
     event.currentTarget.setPointerCapture(event.pointerId);
     buzzHaptics(action === 'ultimate' ? 22 : 12);
     onAction?.(action);

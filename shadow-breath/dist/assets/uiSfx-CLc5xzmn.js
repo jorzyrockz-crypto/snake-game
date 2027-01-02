@@ -1,0 +1,1 @@
+function r(i){const e=Number(i.min),n=Number(i.max),t=Number(i.value);return!Number.isFinite(e)||!Number.isFinite(n)||n<=e||!Number.isFinite(t)?.5:Math.max(0,Math.min(1,(t-e)/(n-e)))}function m(i,e){e==null||e("detent",r(i))}export{m as d};

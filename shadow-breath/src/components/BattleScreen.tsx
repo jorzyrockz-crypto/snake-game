@@ -111,6 +111,13 @@ interface BattleScreenProps {
   droppedItems?: EquipTemplate[];
   /** Exact total rewards banked at run end (incl. equipment bonuses & overflow). */
   lastRunRewards?: { coins: number; essence: number } | null;
+  companionLoot?: {
+    char: CharacterId;
+    xp: number;
+    coins: number;
+    essence: number;
+    wonGear: Array<{ name: string; winner: CharacterId }>;
+  } | null;
   /** Optional offline AI companion hero fighting alongside the player in Story mode. */
   storySupport?: { char: CharacterId; rosterLevel?: number } | null;
   arenaRival?: ArenaRivalProfile | null;
@@ -205,6 +212,7 @@ export function BattleScreen({
   equipSpecials,
   droppedItems = [],
   lastRunRewards = null,
+  companionLoot = null,
   storySupport = null,
   arenaRival = null,
   arenaRuleset,
@@ -389,7 +397,10 @@ export function BattleScreen({
           && current.dojoDuelResult === nextSnapshot.dojoDuelResult
           && current.dojoCountdownActive === nextSnapshot.dojoCountdownActive
           && (current.ally?.downed ?? false) === (nextSnapshot.ally?.downed ?? false)
-          && Math.ceil(current.ally?.assistCd ?? 0) === Math.ceil(nextSnapshot.ally?.assistCd ?? 0)) return;
+          && Math.round(current.ally?.hp ?? 0) === Math.round(nextSnapshot.ally?.hp ?? 0)
+          && Math.ceil(current.ally?.assistCd ?? 0) === Math.ceil(nextSnapshot.ally?.assistCd ?? 0)
+          && current.ally?.stance === nextSnapshot.ally?.stance
+          && current.ally?.autoAssist === nextSnapshot.ally?.autoAssist) return;
         snapshotRef.current = nextSnapshot;
         setSnapshot(nextSnapshot);
         // A duel intro/count-in just started: close the hero selection
@@ -437,6 +448,9 @@ export function BattleScreen({
     // demand so it never competes with the boot block, and only for the hero
     // actually being played.
     void assets.ensureHeroStateAtlas(char);
+    if (mode === 'story' && storySupport && storySupport.char !== char) {
+      void assets.ensureHeroStateAtlas(storySupport.char);
+    }
     // Low-memory devices: a fight only draws this hero, so drop the other
     // six heroes' atlases (~17 MB decoded each at 2048²) before the stage
     // art decodes. No-op on desktop. The menu's portrait self-heal and the
@@ -779,54 +793,142 @@ export function BattleScreen({
       <div className="canvas-shell" ref={shellRef}>
         <canvas id="game" ref={canvasRef} width={960} height={540} tabIndex={0} aria-label="Shadow Breath battlefield" />
         <div className="canvas-vignette" />
-      {snapshot.ally && !result && (
-        <button
-          type="button"
-          className={`ally-assist-chip${snapshot.ally.downed ? ' is-downed' : snapshot.ally.assistCd <= 0 ? ' is-ready' : ''}`}
-          style={{
-            position: 'absolute',
-            left: touchMode ? '14px' : '20px',
-            top: touchMode ? '74px' : '112px',
-            zIndex: 18,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '5px 10px 5px 5px',
-            borderRadius: '999px',
-            border: `1px solid ${snapshot.ally.downed ? 'rgba(148,163,184,0.4)' : snapshot.ally.assistCd <= 0 ? CHARACTERS[snapshot.ally.char].color : 'rgba(255,255,255,0.18)'}`,
-            background: 'rgba(7, 13, 24, 0.78)',
-            color: '#f1f5f9',
-            backdropFilter: 'blur(8px)',
-            cursor: snapshot.ally.downed || snapshot.ally.assistCd > 0 ? 'default' : 'pointer',
-            boxShadow: snapshot.ally.assistCd <= 0 && !snapshot.ally.downed ? `0 0 14px ${CHARACTERS[snapshot.ally.char].color}55` : 'none',
-          }}
-          data-sfx="toggle"
-          title={`${CHARACTERS[snapshot.ally.char].name} Assist (Q)`}
-          onClick={() => runtimeRef.current?.triggerAllyAssist()}
-        >
-          <span
+      {snapshot.ally && !result && (() => {
+        const a = snapshot.ally;
+        const acfg = CHARACTERS[a.char];
+        const hpPct = Math.max(0, Math.min(100, Math.round((a.hp / Math.max(1, a.maxHp)) * 100)));
+        const cdPct = a.assistMaxCd > 0 ? Math.max(0, Math.min(100, (1 - a.assistCd / a.assistMaxCd) * 100)) : 100;
+        const ringColor = a.downed ? '#64748b' : a.assistCd <= 0 ? acfg.color : '#38bdf8';
+        return (
+          <div
+            className="ally-assist-dock"
             style={{
-              width: '28px',
-              height: '28px',
-              borderRadius: '50%',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: '11px',
-              fontWeight: 900,
-              color: '#06101e',
-              background: snapshot.ally.downed ? '#64748b' : CHARACTERS[snapshot.ally.char].color,
+              position: 'absolute',
+              left: touchMode ? '14px' : '20px',
+              top: touchMode ? '74px' : '112px',
+              zIndex: 18,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
             }}
           >
-            {snapshot.ally.downed ? Math.ceil(snapshot.ally.reviveTimer) : snapshot.ally.assistCd > 0 ? Math.ceil(snapshot.ally.assistCd) : 'Q'}
-          </span>
-          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
-            <strong style={{ fontSize: '11px', letterSpacing: '0.02em' }}>{CHARACTERS[snapshot.ally.char].name}</strong>
-            <small style={{ fontSize: '9.5px', color: snapshot.ally.downed ? '#cbd5e1' : snapshot.ally.assistCd <= 0 ? '#a7f3d0' : '#94a3b8', fontWeight: 700 }}>
-              {snapshot.ally.downed ? 'Reviving' : snapshot.ally.assistCd <= 0 ? 'Assist Ready' : 'Cooling'}
-            </small>
-          </span>
-        </button>
-      )}
+            <button
+              type="button"
+              className={`ally-assist-chip${a.downed ? ' is-downed' : a.assistCd <= 0 ? ' is-ready' : ''}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '4px 11px 4px 4px',
+                borderRadius: '999px',
+                border: `1px solid ${a.downed ? 'rgba(248,113,113,0.45)' : a.assistCd <= 0 ? acfg.color : 'rgba(255,255,255,0.18)'}`,
+                background: 'rgba(7, 13, 24, 0.84)',
+                color: '#f1f5f9',
+                backdropFilter: 'blur(8px)',
+                cursor: a.downed || a.assistCd > 0 ? 'default' : 'pointer',
+                boxShadow: a.assistCd <= 0 && !a.downed ? `0 0 16px ${acfg.color}55` : 'none',
+              }}
+              data-sfx="toggle"
+              title={`${acfg.name} Assist (Q)`}
+              onClick={() => runtimeRef.current?.triggerAllyAssist()}
+            >
+              <span
+                style={{
+                  position: 'relative',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  padding: '2px',
+                  background: `conic-gradient(${ringColor} ${cdPct}%, rgba(255,255,255,0.12) ${cdPct}%)`,
+                  display: 'grid',
+                  placeItems: 'center',
+                  filter: a.downed ? 'grayscale(0.85)' : 'none',
+                }}
+              >
+                <span
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    backgroundColor: '#0b1424',
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontSize: '10px',
+                    fontWeight: 900,
+                    color: '#fff',
+                    textShadow: '0 1px 4px rgba(0,0,0,0.95)',
+                  }}
+                >
+                  <HeroFace id={a.char} assets={assets} />
+                  {(a.downed || a.assistCd > 0) && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'grid',
+                        placeItems: 'center',
+                        background: 'rgba(6,12,24,0.62)',
+                      }}
+                    >
+                      {a.downed ? '✕' : Math.ceil(a.assistCd)}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', minWidth: '64px' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', lineHeight: 1 }}>
+                  <strong style={{ fontSize: '11px' }}>{acfg.name}</strong>
+                  {!a.downed && a.assistCd <= 0 && <small style={{ fontSize: '9px', fontWeight: 900, color: acfg.color }}>Q</small>}
+                </span>
+                <span style={{ width: '100%', height: '4px', borderRadius: '999px', background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', width: `${hpPct}%`, height: '100%', background: a.downed ? '#ef4444' : hpPct < 35 ? '#f59e0b' : acfg.color }} />
+                </span>
+                <small style={{ fontSize: '8.5px', color: a.downed ? '#fca5a5' : a.assistCd <= 0 ? '#a7f3d0' : '#94a3b8', fontWeight: 800, letterSpacing: '0.03em' }}>
+                  {a.downed ? 'FALLEN' : a.assistCd <= 0 ? 'ASSIST READY' : 'COOLING'}
+                </small>
+              </span>
+            </button>
+            <button
+              type="button"
+              data-sfx="toggle"
+              onClick={() => runtimeRef.current?.setAllyAutoAssist(!(a.autoAssist ?? true))}
+              title="Toggle Auto-Assist"
+              style={{
+                padding: '4px 7px',
+                borderRadius: '999px',
+                border: `1px solid ${a.autoAssist !== false ? 'rgba(74,222,128,0.5)' : 'rgba(255,255,255,0.16)'}`,
+                background: 'rgba(7,13,24,0.8)',
+                color: a.autoAssist !== false ? '#86efac' : '#94a3b8',
+                fontSize: '9px',
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              {a.autoAssist !== false ? 'AUTO' : 'MAN'}
+            </button>
+            <button
+              type="button"
+              data-sfx="toggle"
+              onClick={() => runtimeRef.current?.setAllyStance(a.stance === 'protect' ? 'balanced' : 'protect')}
+              title="Toggle Companion Stance"
+              style={{
+                padding: '4px 7px',
+                borderRadius: '999px',
+                border: `1px solid ${a.stance === 'protect' ? 'rgba(125,211,252,0.5)' : 'rgba(255,255,255,0.16)'}`,
+                background: 'rgba(7,13,24,0.8)',
+                color: a.stance === 'protect' ? '#7dd3fc' : '#cbd5e1',
+                fontSize: '9px',
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              {a.stance === 'protect' ? 'PROT' : 'BAL'}
+            </button>
+          </div>
+        );
+      })()}
         {!touchMode && (
           <DesktopCanvasHUD
             snapshot={snapshot}
@@ -857,6 +959,7 @@ export function BattleScreen({
         )}
         <TouchControls
           char={snapshot.char}
+          onUiCue={(cue, value) => audio.uiCue(cue, value)}
           active={showTouchOverlay || touchEditing}
           paused={paused}
           editing={touchEditing}
@@ -1378,6 +1481,8 @@ export function BattleScreen({
         {result && (
           <ResultsScreen
             char={snapshot.char}
+            companionChar={mode === 'story' && storySupport && storySupport.char !== snapshot.char ? storySupport.char : null}
+            companionLoot={companionLoot}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}
@@ -1420,6 +1525,8 @@ export function BattleScreen({
         {!result && snapshot.stageCleared && runtimeRef.current && (
           <ResultsScreen
             char={snapshot.char}
+            companionChar={mode === 'story' && storySupport && storySupport.char !== snapshot.char ? storySupport.char : null}
+            companionLoot={companionLoot}
             mode={mode}
             difficulty={difficulty}
             stage={snapshot.stage}
@@ -1523,6 +1630,7 @@ export function BattleScreen({
             mode={mode}
             difficulty={difficulty}
             char={char}
+            companionChar={mode === 'story' && storySupport && storySupport.char !== char ? storySupport.char : null}
             assets={assets}
             audio={audio}
             keybindings={keybindings}

@@ -1148,6 +1148,7 @@ export function MainMenu({
               activeHero={save.char}
               storySupportChar={save.storySupportChar && save.storySupportChar !== save.char ? save.storySupportChar : null}
               onSelectStorySupport={onSelectStorySupport}
+              heroLevels={save.heroLevels}
               journey={mapJourney}
               onJourneyConsumed={onMapJourneyConsumed}
               onOpenMissions={onOpenMissions}

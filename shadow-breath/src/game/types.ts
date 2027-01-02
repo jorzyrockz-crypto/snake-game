@@ -77,7 +77,7 @@ export interface IgnitePopBurst {
   /** Drawn body size of the demon that detonated, so the rows scale with it. */
   size: number;
 }
-export type BackdropId = 'forest' | 'shrine' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
+export type BackdropId = 'forest' | 'shrine' | 'dragonPeak' | 'infernoFortress' | 'bloodCitadel' | 'kitsuneShrine' | 'webbedCavern' | 'throneOfSixSeals';
 export type EnemyState = 'chase' | 'windup' | 'recover';
 export type SamuraiBossAttackKind =
   | 'kanaboCleave'
@@ -499,6 +499,7 @@ export interface PlayerState {
   paleDomainCd?: number;
   /** Asta's Four-Leaf Grace cast counter (triggers heal + speed mote every 4th cast). */
   astaCastCount?: number;
+  hanaCastCount?: number;
   /** Asta's Vine Ward regenerating barrier timer (seconds remaining). */
   astaWardTimer?: number;
   /** Gwyn's active Shadow Soldiers count (0..4, boosted to 5 during Vanguard). */
@@ -1214,6 +1215,8 @@ export interface AllyHeroState {
   atkMult: number;
   moving: boolean;
   aiState: AllyAiState;
+  stance: 'balanced' | 'protect';
+  autoAssist: boolean;
   attackCd: number;
   assistCd: number;
   assistMaxCd: number;
@@ -1222,6 +1225,9 @@ export interface AllyHeroState {
   attack: { time: number; duration: number; kind: 'light' | 'assist' } | null;
   stuckTimer: number;
   hurtTimer: number;
+  barkCooldown: number;
+  assistsCast: number;
+  hits?: number;
 }
 
 export interface InputState {
@@ -1243,6 +1249,8 @@ export interface HudSnapshot {
     assistMaxCd: number;
     reviveTimer: number;
     downed: boolean;
+    stance?: 'balanced' | 'protect';
+    autoAssist?: boolean;
   } | null;
   episodePart?: EpisodePart;
   /** Active special equipment passive IDs equipped for this run. */
@@ -1308,6 +1316,8 @@ export interface RunResult {
     assistMaxCd: number;
     reviveTimer: number;
     downed: boolean;
+    stance?: 'balanced' | 'protect';
+    autoAssist?: boolean;
   } | null;
 }
 
@@ -1394,4 +1404,8 @@ export interface SaveData {
   equippedMedal?: string | null;
   /** Chosen offline AI companion hero for Story mode (null = solo). */
   storySupportChar?: CharacterId | null;
+  /** Companion auto-assist preference (default true — allies help each other). */
+  storySupportAutoAssist?: boolean;
+  /** Companion stance preference (default balanced). */
+  storySupportStance?: 'balanced' | 'protect';
 }

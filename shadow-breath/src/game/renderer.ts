@@ -2736,8 +2736,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: GameState, assets: Ass
     ctx.restore();
   }
 
-  // Gwyn's awakened Shadow Soldiers orbit behind him as dark-cyan warrior silhouettes.
-  if (state.char === 'gwyn') {
+  // Gwyn's awakened Shadow Soldiers orbit & fight for both player Gwyn AND companion Gwyn.
+  if (state.char === 'gwyn' || (state.shadowSoldiers && state.shadowSoldiers.length > 0)) {
     const domainOn = (player.gwynDomainTimer ?? 0) > 0;
     if (domainOn) {
       ctx.save();
@@ -8562,36 +8562,47 @@ function drawAlly(ctx: CanvasRenderingContext2D, state: GameState, assets: Asset
   if (!ally) return;
   const cfg = CHARACTERS[ally.char];
   const atlas = ATLASES[ally.char];
+  const stateMeta = STATE_ATLASES[ally.char];
   const y = groundY(ally.lane);
   const size = Math.round(HERO_RENDER_SIZE * 0.92);
   const isDowned = ally.aiState === 'downed';
+  const assistReady = !isDowned && ally.assistCd <= 0;
 
   ctx.save();
   ctx.translate(ally.x, y);
-  ctx.fillStyle = isDowned ? 'rgba(148,163,184,0.22)' : 'rgba(6,12,24,0.34)';
+  ctx.fillStyle = isDowned ? 'rgba(71,85,105,0.28)' : 'rgba(6,12,24,0.34)';
   ctx.strokeStyle = isDowned ? 'rgba(148,163,184,0.45)' : cfg.color;
-  ctx.lineWidth = 2;
-  ctx.globalAlpha = isDowned ? 0.45 : 0.65;
+  ctx.lineWidth = assistReady ? 2.5 + Math.sin(state.elapsed * 6) * 0.8 : 2;
+  ctx.globalAlpha = isDowned ? 0.48 : assistReady ? 0.85 : 0.6;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 38, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, assistReady ? 42 + Math.sin(state.elapsed * 6) * 3 : 38, 10, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 
+  const stateImg = stateMeta ? usableImage(assets.get(stateMeta.asset), stateMeta.width, stateMeta.height) : null;
+  if (stateMeta && !stateImg && (isDowned || ally.hurtTimer > 0)) requestAtlasArt(assets, stateMeta.asset);
   const img = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!img) requestAtlasArt(assets, atlas.asset);
   ctx.save();
   ctx.translate(ally.x, y);
-  if (isDowned) ctx.globalAlpha = 0.42;
+  if (isDowned) ctx.globalAlpha = 0.72;
   else if (ally.inv > 0 && Math.floor(state.elapsed * 18) % 2) ctx.globalAlpha = 0.6;
   ctx.scale(ally.facing, 1);
-  if (img) {
+
+  if (stateImg && stateMeta && isDowned) {
+    const cell = cellOf(stateImg, stateMeta.columns);
+    ctx.drawImage(stateImg, (stateMeta.columns - 1) * cell, stateMeta.rowMap.death * cell, cell, cell, -size / 2, -size, size, size);
+  } else if (stateImg && stateMeta && ally.hurtTimer > 0) {
+    const cell = cellOf(stateImg, stateMeta.columns);
+    ctx.drawImage(stateImg, 0, stateMeta.rowMap.knock * cell, cell, cell, -size / 2, -size, size, size);
+  } else if (img) {
     const cell = cellOf(img, atlas.columns);
     let row = atlas.rowMap.idle;
     let frame = 0;
     if (atlas.columns > 1) {
       if (ally.attack) {
-        row = atlas.rowMap.attack;
+        row = ally.attack.kind === 'assist' ? atlas.rowMap.special : atlas.rowMap.attack;
         frame = Math.min(atlas.columns - 1, Math.floor((ally.attack.time / Math.max(0.05, ally.attack.duration)) * atlas.columns));
       } else if (ally.moving) {
         row = atlas.rowMap.run;
@@ -8601,29 +8612,28 @@ function drawAlly(ctx: CanvasRenderingContext2D, state: GameState, assets: Asset
         frame = Math.floor(state.elapsed * 4.5) % atlas.columns;
       }
     }
-    const downOffset = isDowned ? 22 : 0;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, frame * cell, row * cell, cell, cell, -size / 2, -size + downOffset, size, size);
+    ctx.drawImage(img, frame * cell, row * cell, cell, cell, -size / 2, -size, size, size);
   } else {
     fallbackFighter(ctx, 0, 0, cfg.color, 1, size);
   }
   ctx.restore();
 
-  const barW = 54;
+  const barW = 58;
   const barH = 5;
-  const topY = y - size - 14 + (isDowned ? 24 : 0);
+  const topY = y - size - 14 + (isDowned ? 30 : 0);
   const pct = Math.max(0, Math.min(1, ally.hp / Math.max(1, ally.maxHp)));
   ctx.save();
   ctx.font = '800 9px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillStyle = isDowned ? '#cbd5e1' : cfg.color;
+  ctx.fillStyle = isDowned ? '#f87171' : cfg.color;
   ctx.shadowColor = 'rgba(0,0,0,0.85)';
   ctx.shadowBlur = 4;
-  ctx.fillText(isDowned ? `REVIVE ${Math.ceil(ally.reviveTimer)}s` : `${cfg.name.toUpperCase()} · LV${ally.level}`, ally.x, topY - 4);
+  ctx.fillText(isDowned ? `${cfg.name.toUpperCase()} · FALLEN` : `${cfg.name.toUpperCase()} · LV${ally.level}`, ally.x, topY - 4);
   ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(6,12,24,0.78)';
   ctx.fillRect(ally.x - barW / 2, topY, barW, barH);
-  ctx.fillStyle = isDowned ? '#64748b' : cfg.color;
+  ctx.fillStyle = isDowned ? '#ef4444' : pct < 0.35 ? '#f59e0b' : cfg.color;
   ctx.fillRect(ally.x - barW / 2, topY, barW * pct, barH);
   ctx.restore();
 }
@@ -8705,6 +8715,58 @@ function drawHexBursts(ctx: CanvasRenderingContext2D, state: GameState, assets: 
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, col * cw, row * ch, cw, ch, -size / 2, -size / 2, size, size);
     ctx.restore();
+  }
+}
+
+function drawFrostAndIgniteMarks(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetLibrary): void {
+  const enemies = state.enemies;
+  if (!enemies || enemies.length === 0) return;
+  let frostImg: HTMLImageElement | null = null;
+  let flameImg: HTMLImageElement | null = null;
+  for (const enemy of enemies) {
+    if (enemy.dead) continue;
+    const isFrozen = (enemy.freeze ?? 0) > 0;
+    const chillStacks = (enemy.chillTimer ?? 0) > 0 ? Math.min(4, enemy.chillStacks ?? 0) : 0;
+    const isBurning = (enemy.burn ?? 0) > 0 || (enemy.igniteStacks ?? 0) > 0;
+    if (!isFrozen && chillStacks <= 0 && !isBurning) continue;
+
+    const gy = groundY(enemy.lane);
+    const bodyY = gy - (enemy.kind === 'boss' ? 86 : 52);
+
+    if (isFrozen || chillStacks > 0) {
+      if (!frostImg) {
+        frostImg = usableImage(assets.get('yukiGlacialNova'), 2048, 2048) ?? null;
+        if (!frostImg) requestAtlasArt(assets, 'yukiGlacialNova');
+      }
+      if (frostImg) {
+        const frame = isFrozen ? 4 : Math.max(0, Math.min(3, chillStacks - 1));
+        const sz = enemy.kind === 'boss' ? 124 : isFrozen ? 84 : 58;
+        ctx.save();
+        ctx.translate(enemy.x, bodyY);
+        ctx.globalAlpha = isFrozen ? 0.78 : 0.62;
+        drawAtlasFrame4x4(ctx, frostImg, frame, sz, sz);
+        ctx.restore();
+      }
+    }
+
+    if (isBurning) {
+      if (!flameImg) {
+        flameImg = usableImage(assets.get('renFlameWheel'), 2048, 2048) ?? null;
+        if (!flameImg) requestAtlasArt(assets, 'renFlameWheel');
+      }
+      if (flameImg) {
+        const stacks = enemy.igniteStacks ?? 1;
+        const frame = stacks >= 3
+          ? 5 + (Math.floor(state.elapsed * 10 + enemy.id) % 4)
+          : Math.floor(state.elapsed * 8 + enemy.id) % 4;
+        const sz = enemy.kind === 'boss' ? 128 : 76;
+        ctx.save();
+        ctx.translate(enemy.x, bodyY);
+        ctx.globalAlpha = stacks >= 3 ? 0.72 : 0.56;
+        drawAtlasFrame4x4(ctx, flameImg, frame, sz, sz);
+        ctx.restore();
+      }
+    }
   }
 }
 
@@ -8793,6 +8855,7 @@ export function drawGame(
     drawPet(ctx, state, assets);
     drawEarthMarks(ctx, state);
     drawHexMarks(ctx, state, assets);
+    drawFrostAndIgniteMarks(ctx, state, assets);
     drawHexBursts(ctx, state, assets);
     drawBossAttackLabel(ctx, state);
     drawEffects(ctx, state, graphics);

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioManager } from './audio';
+import { AudioManager, type UiCue } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
@@ -33,6 +33,7 @@ import {
 } from './game/heroLevel';
 import { episodeStageId, type EpisodePart } from './game/episodes';
 import { STORY_CHAPTERS } from './game/config';
+import { drawGearLot, splitCompanionResources } from './game/allyAi';
 import type { MapJourneyEvent } from './game/mapJourney';
 import {
   claimAllReadyMissions,
@@ -237,6 +238,13 @@ export default function App() {
   const [activeArenaRanked, setActiveArenaRanked] = useState(true);
   const [lastDrops, setLastDrops] = useState<EquipTemplate[]>([]);
   const [lastRunRewards, setLastRunRewards] = useState<{ coins: number; essence: number } | null>(null);
+  const [lastCompanionLoot, setLastCompanionLoot] = useState<{
+    char: CharacterId;
+    xp: number;
+    coins: number;
+    essence: number;
+    wonGear: Array<{ name: string; winner: CharacterId }>;
+  } | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
   const settingsGearRef = useRef<HTMLButtonElement>(null);
   const [selectedTouchCluster, setSelectedTouchCluster] = useState<TouchClusterId>('combat');
@@ -590,6 +598,9 @@ export default function App() {
     window.addEventListener('pointerdown', onPointerDown, true);
     return () => window.removeEventListener('pointerdown', onPointerDown, true);
   }, [audio]);
+
+  /** Tactile cues for controls the delegated click skips (sliders, touch pads). */
+  const handleUiCue = useCallback((cue: UiCue, value?: number) => audio.uiCue(cue, value), [audio]);
 
   const updateSave = useCallback((patch: Partial<SaveData>) => {
     setSave((current) => {
@@ -1111,6 +1122,52 @@ export default function App() {
           ? 0
           : Math.max(0, Math.floor(result.xp ?? curHeroXp));
       }
+      const nextHeroLevels: Partial<Record<CharacterId, number>> = result.mode === 'training'
+        ? { ...(current.heroLevels ?? {}) }
+        : {
+          ...(current.heroLevels ?? {}),
+          [current.char]: nextHeroLvl,
+        };
+      const nextHeroXpMap: Partial<Record<CharacterId, number>> = result.mode === 'training'
+        ? { ...(current.heroXp ?? {}) }
+        : {
+          ...(current.heroXp ?? {}),
+          [current.char]: nextHeroXp,
+        };
+      // True 80% Main / 20% Companion split across XP, Coins, Essence + 50/50 gear draw-lots!
+      if (result.mode === 'story' && current.storySupportChar && current.storySupportChar !== current.char) {
+        const allyId = current.storySupportChar;
+        const rawRunXp = Math.max(0, Math.floor(result.stats?.expGained ?? 0));
+        const xpSplit = splitCompanionResources(rawRunXp, 0.2);
+        const coinSplit = splitCompanionResources(totalCoinsEarned, 0.2);
+        const essenceSplit = splitCompanionResources(totalEssenceEarned, 0.2);
+
+        if (xpSplit.companion > 0) {
+          const mainGranted = grantHeroXp(curHeroLvl, curHeroXp, xpSplit.main);
+          nextHeroLevels[current.char] = mainGranted.level;
+          nextHeroXpMap[current.char] = mainGranted.xp;
+
+          const curAllyLvl = Math.max(1, Math.min(HERO_LEVEL_CAP, Math.floor(nextHeroLevels[allyId] ?? 1)));
+          const curAllyXp = Math.max(0, Math.floor(nextHeroXpMap[allyId] ?? 0));
+          const grantedAlly = grantHeroXp(curAllyLvl, curAllyXp, xpSplit.companion);
+          nextHeroLevels[allyId] = grantedAlly.level;
+          nextHeroXpMap[allyId] = grantedAlly.xp;
+        }
+
+        const wonGear = collectedDrops.map((item) => ({
+          name: item.name,
+          winner: drawGearLot(current.char, allyId),
+        }));
+        setLastCompanionLoot({
+          char: allyId,
+          xp: xpSplit.companion,
+          coins: coinSplit.companion,
+          essence: essenceSplit.companion,
+          wonGear,
+        });
+      } else {
+        setLastCompanionLoot(null);
+      }
       const logged: SaveData = {
         ...current,
         coins: (current.coins ?? 0) + totalCoinsEarned,
@@ -1119,18 +1176,8 @@ export default function App() {
           ? { ...evaluated.nextMissions, essence: evaluated.nextMissions.essence + totalExtraEssence }
           : evaluated.nextMissions,
         equipment: nextEquipment,
-        heroLevels: result.mode === 'training'
-          ? current.heroLevels
-          : {
-            ...(current.heroLevels ?? {}),
-            [current.char]: nextHeroLvl,
-          },
-        heroXp: result.mode === 'training'
-          ? current.heroXp
-          : {
-            ...(current.heroXp ?? {}),
-            [current.char]: nextHeroXp,
-          },
+        heroLevels: result.mode === 'training' ? current.heroLevels : nextHeroLevels,
+        heroXp: result.mode === 'training' ? current.heroXp : nextHeroXpMap,
         runLog: [...(current.runLog ?? []), logEntry].slice(-RUN_LOG_LIMIT),
       };
       if (!eligible) {
@@ -1605,6 +1652,7 @@ export default function App() {
             }}
             droppedItems={lastDrops}
             lastRunRewards={lastRunRewards}
+            companionLoot={lastCompanionLoot}
             storySupport={
               save.mode === 'story' && save.storySupportChar && save.storySupportChar !== save.char
                 ? {
@@ -2309,6 +2357,7 @@ export default function App() {
         <Suspense fallback={null}>
         <SettingsOverlay
           audio={save.audio}
+          onUiCue={handleUiCue}
           graphics={save.graphics}
           keybindings={save.keybindings}
           touchOverlay={save.touchOverlay}
@@ -2336,6 +2385,7 @@ export default function App() {
           <Suspense fallback={null}>
             <TouchLayoutEditorBar
               layout={effectiveTouchLayout}
+              onUiCue={handleUiCue}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
@@ -2369,6 +2419,7 @@ export default function App() {
             <Suspense fallback={null}>
             <TouchLayoutEditorBar
               layout={effectiveTouchLayout}
+              onUiCue={handleUiCue}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
@@ -2393,6 +2444,7 @@ export default function App() {
             />
             <TouchControls
               char={save.char}
+              onUiCue={handleUiCue}
               active
               editing
               keybindings={save.keybindings}

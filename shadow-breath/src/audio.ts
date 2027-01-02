@@ -4,6 +4,9 @@ import { assetUrl } from './game/assets';
 import type { CharacterId, SkillId } from './game/types';
 
 export type ClickVariant = 'soft' | 'toggle' | 'cta' | 'danger' | 'canvas';
+
+/** Tactile cues for controls the delegated click deliberately skips. */
+export type UiCue = 'detent' | 'press';
 export type SkillSfxSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
 
 interface ElementVoice {
@@ -1044,6 +1047,8 @@ export class AudioManager {
   private settings: AudioSettings;
   private lastClickAt = 0;
   private lastHoverAt = 0;
+  private lastDetentAt = 0;
+  private lastPressAt = 0;
   private voiceCache = new Map<string, HTMLAudioElement>();
   private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode; echo: GainNode }>();
   private activeVoiceEl: HTMLAudioElement | null = null;
@@ -1514,6 +1519,33 @@ export class AudioManager {
     }
     if (this.tryPlayClickFile(variant, j, true)) return;
     this.cinematicClick(variant, j, true);
+  }
+
+  /**
+   * Small tactile cues for controls the delegated click skips on purpose
+   * (`data-sfx="none"`, and range inputs, which the selector never matches):
+   * a pitched detent tick that follows a slider's value, and a 12 ms press tick
+   * quiet enough to sit under combat. Both are rate-limited so a drag or a fast
+   * tap burst cannot machine-gun the mixer, and both ride the UI-click bus, so
+   * the "UI Click & Hover Sounds" switch and the master volume gate them too.
+   */
+  uiCue(cue: UiCue, value = 0.5): void {
+    if (this.gainFor(true) <= 0.0005) return;
+    const nowMs = performance.now();
+    const t = Math.max(0, Math.min(1, value));
+    const j = this.jitter(0.03);
+    if (cue === 'detent') {
+      if (nowMs - this.lastDetentAt < 45) return;
+      this.lastDetentAt = nowMs;
+      // woody tick + a short triangle pip whose pitch tracks the slider
+      this.noiseBurst(0.012, (1800 + 900 * t) * j, 6, 0.01, 0, undefined, true, 'bandpass', 0.001);
+      this.tone((420 + 260 * t) * j, 0.02, 'triangle', 0.008, (380 + 220 * t) * j, 0, true);
+      return;
+    }
+    if (nowMs - this.lastPressAt < 30) return;
+    this.lastPressAt = nowMs;
+    this.noiseBurst(0.012, 3000 * j, 3, 0.008, 0, undefined, true, 'bandpass', 0.001);
+    this.tone(300 * j, 0.012, 'sine', 0.006, 220 * j, 0, true);
   }
 
   hover(panHint = 0.5): void {

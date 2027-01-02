@@ -1,3 +1,5 @@
+import type { UiCue } from '../audio';
+import { detentFromSlider } from '../game/uiSfx';
 import {
   GRAPHICS_PRESET_ORDER,
   applyGraphicsPreset,
@@ -15,6 +17,7 @@ interface GraphicsSettingsPanelProps {
   settings: GraphicsSettings;
   onChange: (next: GraphicsSettings) => void;
   compact?: boolean;
+  onUiCue?: (cue: UiCue, value?: number) => void;
 }
 
 const PRESET_META: Readonly<Record<GraphicsPresetId, { label: string; accent: string }>> = {
@@ -51,6 +54,7 @@ export function GraphicsSettingsPanel({
   settings,
   onChange,
   compact = false,
+  onUiCue,
 }: GraphicsSettingsPanelProps) {
   const recommended = detectRecommendedGraphicsPreset();
   const isCustom = settings.preset === 'custom';
@@ -125,7 +129,10 @@ export function GraphicsSettingsPanel({
           step={5}
           value={Math.round(settings.renderScale * 100)}
           aria-label="Render scale percentage"
-          onChange={(e) => patch({ renderScale: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            patch({ renderScale: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
         />
       </div>
 
@@ -173,7 +180,10 @@ export function GraphicsSettingsPanel({
           step={5}
           value={Math.round(settings.shakeIntensity * 100)}
           aria-label="Screen shake intensity"
-          onChange={(e) => patch({ shakeIntensity: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            patch({ shakeIntensity: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
         />
       </div>
 

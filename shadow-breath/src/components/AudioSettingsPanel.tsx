@@ -1,10 +1,13 @@
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings } from '../game/audioSettings';
 import type { MusicScene } from '../dungeonMusic';
+import type { UiCue } from '../audio';
+import { detentFromSlider } from '../game/uiSfx';
 
 interface AudioSettingsPanelProps {
   settings: AudioSettings;
   onChange: (next: AudioSettings) => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
+  onUiCue?: (cue: UiCue, value?: number) => void;
   onPreviewVoice?: () => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
@@ -25,6 +28,7 @@ export function AudioSettingsPanel({
   settings,
   onChange,
   onPreviewSfx,
+  onUiCue,
   onPreviewVoice,
   activePreviewScene = null,
   onPreviewScene,
@@ -70,7 +74,12 @@ export function AudioSettingsPanel({
               data-sfx="custom"
               className={`audio-toggle${!masterOff ? ' is-on' : ''}`}
               aria-pressed={!masterOff}
-              onClick={() => update({ muted: !settings.muted })}
+              onClick={() => {
+                const next = !settings.muted;
+                update({ muted: next });
+                // Unmuting confirms with a click; muting stays silent, like the title-screen toggle.
+                if (!next) onPreviewSfx?.('click');
+              }}
             >
               {masterOff ? 'OFF' : 'ON'}
             </button>
@@ -85,7 +94,10 @@ export function AudioSettingsPanel({
           aria-label="Master volume"
           value={Math.round(settings.masterVolume * 100)}
           disabled={masterOff}
-          onChange={(e) => update({ masterVolume: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            update({ masterVolume: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
           onPointerUp={() => onPreviewSfx?.('click')}
         />
       </div>
@@ -117,7 +129,10 @@ export function AudioSettingsPanel({
           aria-label="Background music volume"
           value={Math.round(settings.musicVolume * 100)}
           disabled={musicOff}
-          onChange={(e) => update({ musicVolume: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            update({ musicVolume: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
         />
       </div>
 
@@ -148,7 +163,10 @@ export function AudioSettingsPanel({
           aria-label="Sound effects volume"
           value={Math.round(settings.sfxVolume * 100)}
           disabled={sfxOff}
-          onChange={(e) => update({ sfxVolume: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            update({ sfxVolume: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
           onPointerUp={() => onPreviewSfx?.('slash')}
         />
       </div>
@@ -170,7 +188,10 @@ export function AudioSettingsPanel({
           aria-label="Voice volume"
           value={Math.round(settings.voiceVolume * 100)}
           disabled={voiceOff}
-          onChange={(e) => update({ voiceVolume: Number(e.target.value) / 100 })}
+          onChange={(e) => {
+            update({ voiceVolume: Number(e.target.value) / 100 });
+            detentFromSlider(e.currentTarget, onUiCue);
+          }}
           onPointerUp={() => onPreviewVoice?.()}
         />
       </div>
