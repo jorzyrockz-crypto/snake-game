@@ -1,10 +1,10 @@
 # Wisteria Frontier — Storyline Design
 
-**Status:** Design proposal for Continent II (Chapters 7–9)
-**Placement:** Unlocks after Chapter 6 ("Continent I") is cleared. Sits east of the
-Uncharted East on the world map, across the water from the Shrine Lands.
-**Tone:** Lyrical, violet-and-gold, haunted. Where Continent I was shrines, forges
-and eclipses, the Frontier is gardens, bells and dreams that won't let go.
+**Status:** Design proposal for Continent II (Chapters VIII–X / 8–10)
+**Placement:** Unlocks after Chapter 6 (*Arachnid, Queen of the Webbed Abyss*) and Stage 7 / `VII` (*Sovereign Kurokage & The Throne of the Six Seals*) are cleared. Maps directly onto the existing expansion node `exp-1` (Roman **`VIII`**) east of the Uncharted East on the world map, across the water from the Shrine Lands.
+**Tone:** Lyrical, violet-and-gold, haunted. Where Continent I was shrines, forges, webs, and the Six Seals, the Frontier is gardens, bells, and dreams that won't let go.
+
+> **Continent I → II Bridge:** Defeating **Sovereign Kurokage** at Stage `VII` fractures the Six Seals eastward across the sea. That tremor — not an invasion — is why the Frontier's seventh ward-bell grows faint, and why Her Reverie deepens her dream-fortress.
 
 > The Frontier arc is deliberately **not** a full-roster story. Three heroes carry
 > it, two support it, two cameo — and the rest are seeded for the continents that
@@ -133,37 +133,37 @@ Structure follows Continent I: 3 episodes per chapter, chapter boss in episode 3
 kill quotas continuing the `chapter × 20` ramp (140 / 160 / 180 — confirm in
 balance pass), one new demon variant flavour per chapter.
 
-### Chapter 7 — "Bells That Stopped Ringing"
+### Chapter 8 (`VIII`) — "Bells That Stopped Ringing"
 *Theme: arrival, the silence, the first toll.*
 
 | Episode | Title | Beat |
 |---|---|---|
-| 7-1 | Landing of Lanterns | The party lands at Lanterns' Landing. The ferry won't sail back — the Ferryman has stopped accepting coin. First sleepwalkers seen in the lantern-light. Asta names the blight. |
-| 7-2 | The Hollow's Quiet | Wisteria Hollow: the mute bell, the standing dreamers. The sleepers mutter "Mothlight Row" in their sleep. Asta confirms the strain — her groves' corruption, older and stronger. |
-| 7-3 | Toll of Petals | **Boss: The Ferryman, Toll-Keeper of Petals.** Defeated, he surrenders the toll ledger — the map of every silent village, and one name unpaid and unmarked: the Shrine of the Seventh Bell, still ringing. |
+| 8-1 | Landing of Lanterns | The party lands at Lanterns' Landing. The ferry won't sail back — the Ferryman has stopped accepting coin. First sleepwalkers seen in the lantern-light. Asta names the blight. |
+| 8-2 | The Hollow's Quiet | Wisteria Hollow: the mute bell, the standing dreamers. The sleepers mutter "Mothlight Row" in their sleep. Asta confirms the strain — her groves' corruption, older and stronger. |
+| 8-3 | Toll of Petals | **Boss: The Ferryman, Toll-Keeper of Petals.** Defeated, he surrenders the toll ledger — the map of every silent village, and one name unpaid and unmarked: the Shrine of the Seventh Bell, still ringing. |
 
 *Hook:* someone is buying up bell-metal, and the dream is getting louder.
 
-### Chapter 8 — "The Night Bazaar"
+### Chapter 9 (`IX`) — "The Night Bazaar"
 *Theme: commerce of dreams; the garden's heart.*
 
 | Episode | Title | Beat |
 |---|---|---|
-| 8-1 | Mothlight Row | The Night Bazaar: dreamwater, gold bells, addicts. Lumi's moths go wild at the captive moth-lamps. **Vexa cameo** — chasing the coin-thief; her mark turns out to be the bell-metal buyer's courier. she trades one job's intel for passage east. |
-| 8-2 | The Drowned Conservatory | Asta's arc peak. Her kin's grove-marks drowned in the roots; the Widow tends the ruin like a grave that blooms. Asta learns the blight was *sent* west once — a cutting from this garden, planted by refugees fleeing something east. |
-| 8-3 | Widow's Harvest | **Boss: The Pollen Widow, Keeper of the Drowned Conservatory.** Her defeat doesn't kill the garden — it opens it. The roots part like a curtain, showing the road up the great tree to the Bell Shrine. |
+| 9-1 | Mothlight Row | The Night Bazaar: dreamwater, gold bells, addicts. Lumi's moths go wild at the captive moth-lamps. **Vexa cameo** — chasing the coin-thief; her mark turns out to be the bell-metal buyer's courier. She trades one job's intel for passage east. |
+| 9-2 | The Drowned Conservatory | Asta's arc peak. Her kin's grove-marks drowned in the roots; the Widow tends the ruin like a grave that blooms. Asta learns the blight was *sent* west once — a cutting from this garden, planted by refugees fleeing something east. |
+| 9-3 | Widow's Harvest | **Boss: The Pollen Widow, Keeper of the Drowned Conservatory.** Her defeat doesn't kill the garden — it opens it. The roots part like a curtain, showing the road up the great tree to the Bell Shrine. |
 
 *Hook:* the roots lead to the seventh bell — and something is dreaming at the top
 of the tree. (Post-episode: Yuki's letter arrives by crane-post — see §6.)
 
-### Chapter 9 — "The Hanging Court"
+### Chapter 10 (`X`) — "The Hanging Court"
 *Theme: the truth, the climb, the waking.*
 
 | Episode | Title | Beat |
 |---|---|---|
-| 9-1 | The Silent Bell | The shrine of seven bells. Lumi's oldest memory; Theo reads the rite-stones and realises his mountain shrine's bell-craft is Frontier work. Together they learn the seventh bell can wake the land — if rung from above. |
-| 9-2 | Court of Hanging Gardens | The climb through the Court's terraces. The Regent speaks through the dream to each hero in turn — offering Asta her groves back, Lumi a rest from a century of watching, Hana a spring that never ends. Refused. |
-| 9-3 | Her Reverie's End | **Final boss: Her Reverie, the Violet Regent.** The heroes ring the seventh bell from the Court's heart. The Frontier wakes screaming, laughing, weeping — and for the first time in a century, every bell rings at once. East, over the sea, the darkening the Regent hid them from is *closer now*, and plainly coming. |
+| 10-1 | The Silent Bell | The shrine of seven bells. Lumi's oldest memory; Theo reads the rite-stones and realises his mountain shrine's bell-craft is Frontier work. Together they learn the seventh bell can wake the land — if rung from above. |
+| 10-2 | Court of Hanging Gardens | The climb through the Court's terraces. The Regent speaks through the dream to each hero in turn — offering Asta her groves back, Lumi a rest from a century of watching, Hana a spring that never ends. Refused. |
+| 10-3 | Her Reverie's End | **Final boss: Her Reverie, the Violet Regent.** Contrast with Kurokage: Kurokage broke seals for conquest; the Regent built a sleeping fortress out of mercy. The heroes ring the seventh bell from the Court's heart. The Frontier wakes screaming, laughing, weeping — and for the first time in a century, every bell rings at once. East, over the sea, the darkening the Regent hid them from is *closer now*, and plainly coming. |
 
 *Epilogue beat:* the bells ring. Far below, too far to hear, a column of pale
 soldiers changes direction — and begins, very slowly, to march east. (Gwyn seed,
@@ -246,21 +246,21 @@ episode costuming and dialogue anchor for 7-2/9-1.
 
 ---
 
-## 9. Implementation Notes
+## 9. Implementation Notes & Live Integration Map
 
-- **Unlock flow:** Frontier chapter-select node appears east of the Uncharted
-  East once Chapter 6 is cleared. `STORY_CHAPTERS` 6 → 9 (review
-  `bossForStage` wrap-around and Survival cycling before shipping).
-- **New backdrops needed (6):** Lanterns' Landing, Wisteria Hollow, Mothlight
-  Night Bazaar, Drowned Conservatory, Silent Bell Shrine, Hanging Court.
-- **New lords (3):** Ferryman, Pollen Widow, Violet Regent (the Regent carries
-  a proper multi-phase kit in the Demon God / Kitsune complexity class).
-- **Kill quotas:** continue `chapter × 20` (140/160/180). Boss Story HP: extend
-  the SB calibration ramp beyond 700 — tune with the balance pass, do not guess
-  here.
-- **Spotlight art:** dossier backdrops for Asta/Lumi/Hana gain a Frontier
-  variant only if/when spotlight slots are scheduled; story focus is carried
-  by episode dialogue + chapter-select art in the first pass.
+### Phase 1 — Zero-Bloat Narrative Wiring (Live)
+- **`src/game/worldMap.ts` (`exp-1`, Roman `VIII`):** Teaser title/subtitle directly foreshadows *Wisteria Frontier — Bells That Stopped Ringing*.
+- **`src/components/StageLoadingScreen.tsx`:** Voice preload updated to include `'asta'` and `'gwyn'` alongside the original 8 heroes.
+- **`src/game/allyAi.ts`:** Partner-specific duo barks (`barksByPartner`) trigger through existing `maybeBark()` (7s cooldown) with zero new UI.
+- **`src/components/ResultsScreen.tsx`:** Optional 1-line `COMPANION_DUO_QUOTES` / boss epitaph shown when fighting with a companion.
+- **`src/game/pets.ts` & `src/components/PetSanctuaryOverlay.tsx`:** 1-line `lore?: string` for all 15 pets tying Continent I's 7 Stage Pets (`mochi`, `kurobo`, `raijin-ko`, `vesper`, `kori-bi`, `silkie`, `chibi-kage`) to the shrine-bell lineage.
+
+### Phase 2 — Future Content Expansion (Chapters VIII–X)
+- **Unlock flow:** Frontier chapter-select nodes replace `exp-1` (`VIII–X`) once Stage 7 (`VII`, Kurokage) is cleared. Review `STORY_CHAPTERS`, `BOSS_RUSH_FIGHTS`, and `bossForStage` wrap-around in `src/game/config.ts` before shipping.
+- **New backdrops needed (6):** Lanterns' Landing, Wisteria Hollow, Mothlight Night Bazaar, Drowned Conservatory, Silent Bell Shrine, Hanging Court.
+- **New lords (3):** Ferryman, Pollen Widow, Violet Regent (the Regent carries a proper multi-phase kit in the Demon God / Kitsune complexity class).
+- **Planned Frontier signature pets:** **Asta** (ward-bell / wisteria spirit) and **Gwyn** (Pale Court bell-knight wisp), matching `docs/HEROES.md`.
+- **Kill quotas:** continue `chapter × 20` (160 / 180 / 200). Tune Boss Story HP with the balance pass.
 
 ---
 
@@ -268,16 +268,12 @@ episode costuming and dialogue anchor for 7-2/9-1.
 
 Facts this arc builds on — do not contradict:
 
-- Asta followed the spreading corruption out of the ancient groves (her config
-  description) — the Conservatory is where that corruption *began*.
-- Lumi is a 140-year-old guardian spirit; Hana is a 110-year-old sakura mage.
-  Both predate the bells' silence (~50 years) and remember the Frontier awake.
-- Theo is a mountain-shrine prodigy; his shrine's bell rite derives from the
-  Frontier's (100-year-old monk migration).
-- Ward-bells/seals connect to the Sanctum of Six Seals on the Continent I map:
-  same old defensive tradition, different continent, same failing music.
-- The Overlord placeholder at Chapter 6 stays as-is; the Frontier's eastern
-  darkening is the reserved real threat behind it, teased only.
+- **Asta** (age 21, *The Verdant Mender*) followed the spreading corruption out of the ancient groves — the Conservatory is where that corruption *began*.
+- **Gwyn** (age 22, *The Pale Monarch*) is already live and playable; his Pale Court legion marches east in the 10-3 epilogue sting.
+- **Lumi** is a 140-year-old guardian spirit; **Hana** is a 110-year-old sakura mage. Both predate the bells' silence (~50 years) and remember the Frontier awake.
+- **Theo** is a mountain-shrine prodigy; his shrine's bell rite derives from the Frontier's (100-year-old monk migration).
+- **Chapter 6** is **Arachnid, Queen of the Webbed Abyss** (`arachnid`), and **Stage 7 (`VII`)** is **Sovereign Kurokage & The Throne of the Six Seals** (`kurokage`). The Frontier's eastern darkening is triggered by the fractures left when those six seals break.
+- **Continent I Stage Pets (7, PR #173):** `Mochi` (Ch. 1), `Kurobō` (Ch. 2), `Raijin-ko` (Ch. 3), `Vesper` (Ch. 4), `Kōri-bi` (Ch. 5), `Silkie` (Ch. 6), and `Chibi-Kage` (Stage 7 / Abyss) represent the shrine-ward spirits protecting Continent I.
 
 ---
 

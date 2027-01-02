@@ -227,6 +227,11 @@ export function PetSanctuaryOverlay({
               </span>
             </div>
             <p className="pets-role">{cfg.title} · Automatic companion</p>
+            {cfg.lore && (
+              <p style={{ margin: '0 0 6px', fontSize: '11px', fontStyle: 'italic', color: 'rgba(203, 213, 225, 0.78)', lineHeight: 1.3 }}>
+                {cfg.lore}
+              </p>
+            )}
 
             <div className="pets-stats">
               <div className="pets-stat-row">

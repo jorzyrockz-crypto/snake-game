@@ -32,6 +32,8 @@ export interface PetConfig {
   id: PetId;
   name: string;
   title: string;
+  /** Optional 1-line world-building lore shown inside Pet Sanctuary. */
+  lore?: string;
   element: 'earth' | 'fire' | 'ice' | 'lightning' | 'spirit' | 'shadow';
   mode: 'automatic';
   followOffset: { x: number; y: number };
@@ -582,6 +584,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'mochi',
     name: 'Mochi',
     title: 'Shrine Tanuki',
+    lore: 'Guards the outer torii of the Shrine Lands; tilts its head whenever distant bells ring.',
     element: 'earth',
     mode: 'automatic',
     followOffset: { x: -58, y: -12 },
@@ -623,6 +626,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'kurobo',
     name: 'Kurobō',
     title: 'Coal Daruma',
+    lore: 'Born from the Inferno Fortress forge where old shrine bell-metal was once smelted.',
     element: 'fire',
     mode: 'automatic',
     followOffset: { x: -58, y: -10 },
@@ -664,6 +668,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'raijin-ko',
     name: 'Raijin-ko',
     title: 'Cloud Carp',
+    lore: 'Carries a tiny taiko ring tuned to Dragon-Peak’s storm chimes.',
     element: 'lightning',
     mode: 'automatic',
     followOffset: { x: -54, y: -22 },
@@ -705,6 +710,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'vesper',
     name: 'Vesper',
     title: 'Eclipse Bat',
+    lore: 'Perches inside the Eclipse Citadel, flinching only at violet pollen on the east wind.',
     element: 'shadow',
     mode: 'automatic',
     followOffset: { x: -56, y: -26 },
@@ -746,6 +752,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'kori-bi',
     name: 'Kōri-bi',
     title: 'Teacup Fox',
+    lore: 'Warm lantern-flame from the Kitsune Shrine; reminds sleepers of the way home.',
     element: 'spirit',
     mode: 'automatic',
     followOffset: { x: -56, y: -18 },
@@ -787,6 +794,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'silkie',
     name: 'Silkie',
     title: 'Velvet Jumper',
+    lore: 'Weaves dew-bright silk across the Webbed Abyss, untouched by Arachnid’s gloom.',
     element: 'shadow',
     mode: 'automatic',
     followOffset: { x: -56, y: -14 },
@@ -828,6 +836,7 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     id: 'chibi-kage',
     name: 'Chibi-Kage',
     title: 'Seal Pup',
+    lore: 'A quiet echo bound to the Sixth Seal; gazes east across the water since Kurokage fell.',
     element: 'shadow',
     mode: 'automatic',
     followOffset: { x: -60, y: -12 },

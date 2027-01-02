@@ -69,6 +69,15 @@ interface ResultsScreenProps {
   petFragmentsDropped?: Array<{ petId: string; name: string; amount: number }>;
 }
 
+const COMPANION_DUO_QUOTES: Readonly<Record<string, string>> = {
+  'asta+lumi': 'Lumi: “Hear that? Beyond the seals, the seventh bell still answers.”',
+  'asta+hana': 'Hana: “Wisteria pollen… our blossoms remember the same garden.”',
+  'hana+lumi': 'Hana: “A hundred years later, and you still don’t wait for me.”',
+  'asta+theo': 'Theo: “If the Frontier’s bells fall silent, mine will ring twice as loud.”',
+  'gwyn+vexa': 'Vexa: “That coin bears a dead king’s mint-mark — your legion’s?”',
+  'jorux+ren': 'Ren: “Something across the eastern sea smells like brimstone.”',
+};
+
 const STAR_LIT_SRC = assetUrl('ui/star-lit.webp');
 const STAR_DIM_SRC = assetUrl('ui/star-dim.webp');
 
@@ -851,6 +860,15 @@ export function ResultsScreen({
             >
               “{quoteLine}”
             </blockquote>
+            {victory && companionChar && companionChar !== char && (() => {
+              const pairKey = [char, companionChar].sort().join('+');
+              const duoLine = COMPANION_DUO_QUOTES[pairKey];
+              return duoLine ? (
+                <p style={{ margin: '4px 0 0', fontSize: '11px', fontStyle: 'italic', color: 'rgba(196, 181, 253, 0.92)', textAlign: 'center', maxWidth: '300px' }}>
+                  {duoLine}
+                </p>
+              ) : null;
+            })()}
           </div>
 
           <div className="vres-content">
