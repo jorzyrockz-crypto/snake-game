@@ -58,23 +58,27 @@ export interface GraphicsSettings {
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSettings, 'preset'>>> = {
-  // Low is the weak-device tier: every default here must keep per-frame cost
-  // near the floor. Hero quality seeds 'balanced' (HQ smoothing, device-default
-  // art, NO Crisp resolution lift — seeding Crisp forced up to ~9x the intended
-  // backing pixels on landscape phones, and the governor's rescue steps then
-  // popped resolution back and forth = visible flicker) and the cinematic
-  // grade (a full-screen CSS filter pass per repaint) defaults OFF. Both stay
-  // one tap away in settings; preset switches still preserve a player's own
-  // picks, and the runtime additionally refuses the Crisp lift on low-tier
-  // devices outright (see refreshEffectiveGraphics).
+  // Low is the weak-device tier — but crisp-first: the old 0.75x / DPR-1.0
+  // backing store was upscaled ~2.5x by the browser to a phone's physical
+  // screen, which read as permanently blurry no matter how good the art was
+  // (the exact low-end device report this answers). The floor is now the
+  // bounded-crisp combo (renderScale 1.0, DPR cap 1.5 — the same backing
+  // the Mobile preset targets); the per-frame savings come from everything
+  // else staying at the floor: glow off, no ambient particles, low combat
+  // VFX, 30fps cap, cinematic grade off. At 30fps with effects off that
+  // backing costs far less fill than Mobile at 60fps, and the adaptive
+  // governor still scales resolution down under real load. Hero quality
+  // seeds 'crisp' like every other preset; on low-tier devices the runtime
+  // bounds the Crisp lift to this same 1.5-DPR floor instead of native
+  // DPR (see withCrispHeroResolution 'bounded').
   low: {
-    renderScale: 0.75,
-    dprCap: 1.0,
+    renderScale: 1.0,
+    dprCap: 1.5,
     ambientParticles: 'off',
     glowEnabled: false,
     shakeIntensity: 0.5,
     combatVfx: 'low',
-    heroSpriteQuality: 'balanced',
+    heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
     cinematicGrade: false,
@@ -442,7 +446,7 @@ export const CRISP_HERO_DPR_CAP = 3;
  * Resolution side of the Crisp hero dial, applied to the runtime's EFFECTIVE
  * settings copy only (the saved settings — and preset matching — keep the
  * user's own dprCap/renderScale). Without this, a Low preset / low-tier
- * phone hard cap (DPR 1.0, renderScale <= 0.8) shrinks the backing store,
+ * phone hard cap shrinks the backing store,
  * the browser upscales it ~2-3x to the physical screen, and the full-res
  * hero art + 'high' smoothing are blurred away by that final upscale — the
  * exact "Crisp looks the same" report this fixes. Only at the emergency
@@ -460,17 +464,23 @@ export function withCrispHeroResolution(
   settings: GraphicsSettings,
   degradeLevel: number,
   preserveCrispAtHardFloor = false,
-  /** Low-tier devices pass false: Crisp still sharpens the hero art/smoothing,
-   *  but the backing store stays at the tier cap instead of blowing up to
-   *  ~9x the pixels and sending the governor into degrade/recover resize
-   *  pops — the flicker weak phones actually feel. */
-  allowLift = true,
+  /** Low-tier devices pass 'bounded': Crisp still sharpens the hero
+   *  art/smoothing AND lifts the backing store to the bounded floor
+   *  (DPR 1.5, renderScale 1.0) instead of refusing the lift outright —
+   *  refusing it left low-end phones with a ~640px backing upscaled 2-3x
+   *  to the physical screen, i.e. permanently blurry. Bounded keeps the
+   *  anti-flicker protection: no native-DPR blow-up to ~9x the tier-cap
+   *  pixels, so the governor's degrade/recover steps stay small instead
+   *  of resize-popping between extremes. Pass false to refuse entirely
+   *  (kept for callers/tests that need the old pass-through). */
+  allowLift: boolean | 'bounded' = true,
 ): GraphicsSettings {
   if (!allowLift || settings.heroSpriteQuality !== 'crisp' || (degradeLevel >= 5 && !preserveCrispAtHardFloor)) return settings;
-  if (settings.dprCap >= CRISP_HERO_DPR_CAP && settings.renderScale >= 1) return settings;
+  const dprFloor = allowLift === 'bounded' ? 1.5 : CRISP_HERO_DPR_CAP;
+  if (settings.dprCap >= dprFloor && settings.renderScale >= 1) return settings;
   return {
     ...settings,
-    dprCap: Math.max(settings.dprCap, CRISP_HERO_DPR_CAP),
+    dprCap: Math.max(settings.dprCap, dprFloor),
     renderScale: Math.max(settings.renderScale, 1),
   };
 }

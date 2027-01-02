@@ -168,7 +168,7 @@ export function classifyGpuRenderer(renderer: string | null | undefined): GpuTie
   // canvas workload collapsing to ~9fps on Mali-G57 MC2 hardware at the
   // medium preset/budget — Chrome Canvas2D raster on that driver class is
   // far slower than its spec-sheet fill rate suggests. It now profiles as
-  // low (low preset, 960x540 phone budget, 30fps cap) until on-device
+  // low (low preset, 1280x720 crisp-floor phone budget, 30fps cap) until on-device
   // numbers say otherwise. G68 and up stay medium.
   if (
     r.includes('mali-g57') ||
@@ -233,7 +233,7 @@ export function canvasPixelBudget(formFactor: AndroidFormFactor, gpuTier: GpuTie
     return 2560 * 1440; // ~3.7M high-end tablet
   }
   // phone / unknown touch
-  if (gpuTier === 'low') return 960 * 540; // 0.52M — fill-rate bound phones
+  if (gpuTier === 'low') return 1280 * 720; // 0.92M — bounded-crisp floor: a 960x540 ceiling forced a ~2.5x browser upscale on landscape phones (permanent blur); the savings stay in effects/frame-cap, and the governor trims resolution under load
   if (gpuTier === 'medium') return 1280 * 720; // 0.92M
   return 1600 * 900; // 1.44M high-end phone
 }
@@ -276,9 +276,10 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
   const constrained = cores <= 4 || mem <= 3 || gpuTier === 'low' || slowNet || env.prefersReducedMotion === true;
   const recommendedPreset: 'low' | 'mobile' | 'high' = constrained ? 'low' : 'mobile';
 
-  // Low-GPU phones render slightly below preset scale; tablets keep preset
-  // scale but get a pixel budget instead (bigger screen needs the pixels).
-  const renderScaleFactor = formFactor === 'phone' && gpuTier === 'low' ? 0.85 : 1;
+  // Low-GPU phones now render AT preset scale (the bounded-crisp floor):
+  // the old 0.85x factor compounded the Low preset's 0.75x into a heavily
+  // upscaled backing store. Tablets keep preset scale with a pixel budget.
+  const renderScaleFactor = 1;
   const frameCap: 30 | 60 = gpuTier === 'low' && formFactor === 'phone' ? 30 : 60;
   const ambientScale = gpuTier === 'low' ? 0.45 : formFactor === 'phone' ? 0.7 : 1;
 
@@ -289,7 +290,9 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
     gpuTier,
     recommendedPreset,
     maxCanvasPixels: canvasPixelBudget(formFactor, gpuTier),
-    dprCap: recommendedPreset === 'low' ? 1.0 : 1.5,
+    // Low phones share the bounded-crisp 1.5 floor (see canvasPixelBudget);
+    // the runtime's lowPhoneCap applies the same bound to effective settings.
+    dprCap: 1.5,
     renderScaleFactor,
     frameCap,
     ambientScale,
@@ -304,7 +307,7 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
 /** Clamp a canvas size to the pixel budget, preserving aspect ratio. */
 /**
  * Pixel ceiling while the Crisp hero dial lifts the DPR cap: the device
- * profile budget (e.g. 960x540 on a low-GPU phone) would otherwise clamp
+ * profile budget (e.g. 1280x720 on a low-GPU phone) would otherwise clamp
  * the raised DPR straight back down and Crisp would stay invisible. Crisp
  * is an explicit opt-in, so the ceiling rises to the same 1920x1080 the
  * canvas sizer already allows on mobile; the emergency governor still
