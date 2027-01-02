@@ -612,10 +612,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'mochiPet',
-      path: 'stage-1-mochi-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-1-mochi-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.6, color: '#fbcfe8', count: 2, rise: false },
   },
   kurobo: {
@@ -652,10 +653,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'kuroboPet',
-      path: 'stage-2-kurobo-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-2-kurobo-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.4, color: '#fb923c', count: 2, rise: true },
   },
   'raijin-ko': {
@@ -692,10 +694,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'raijinKoPet',
-      path: 'stage-3-raijin-ko-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-3-raijin-ko-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.2, color: '#67e8f9', count: 2, rise: true },
   },
   vesper: {
@@ -732,10 +735,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'vesperPet',
-      path: 'stage-4-vesper-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-4-vesper-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.6, color: '#e879f9', count: 2, rise: true },
   },
   'kori-bi': {
@@ -772,10 +776,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'koriBiPet',
-      path: 'stage-5-kori-bi-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-5-kori-bi-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.4, color: '#93c5fd', count: 2, rise: true },
   },
   silkie: {
@@ -812,10 +817,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'silkiePet',
-      path: 'stage-6-silkie-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-6-silkie-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.8, color: '#c4b5fd', count: 2, rise: false },
   },
   'chibi-kage': {
@@ -852,10 +858,11 @@ export const PET_CONFIGS: Record<PetId, PetConfig> = {
     },
     atlas: {
       asset: 'chibiKagePet',
-      path: 'stage-7-chibi-kage-pet-portrait.webp',
-      grid: { cols: 1, rows: 1 },
-      rows: { idle: 0, follow: 0, assist: 0, sync: 0 },
+      path: 'stage-7-chibi-kage-pet-atlas.webp',
+      grid: { cols: 4, rows: 4 },
+      rows: { idle: 0, follow: 1, assist: 2, sync: 3 },
     },
+    anim: { idleFps: 3, followFps: 10, syncFps: 6, syncFrames: [2, 3], syncAnimSec: 0.9 },
     quirk: { interval: 2.4, color: '#fb7185', count: 2, rise: true },
   },
 };
