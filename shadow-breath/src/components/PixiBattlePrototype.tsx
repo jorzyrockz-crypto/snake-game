@@ -92,6 +92,8 @@ const overlayStyle: CSSProperties = {
   left: 12,
   zIndex: 5,
   maxWidth: 'min(94vw, 480px)',
+  maxHeight: 'calc(100% - 24px)',
+  overflowY: 'auto',
   padding: '14px 16px',
   borderRadius: 16,
   border: '1px solid rgba(255,255,255,0.16)',
@@ -198,6 +200,12 @@ export default function PixiBattlePrototype() {
   const [stats, setStats] = useState<BattleStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // On phone-sized screens the full panel would cover the fight, so start
+  // collapsed to a small pill (tap to expand); it also scrolls internally.
+  const [panelOpen, setPanelOpen] = useState(
+    () => typeof window === 'undefined' || (window.innerHeight >= 520 && window.innerWidth >= 640),
+  );
+  const shortScreen = typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 640);
 
   const searchParams = new URLSearchParams(window.location.search);
   const rendererParam = searchParams.get('renderer');
@@ -772,18 +780,47 @@ export default function PixiBattlePrototype() {
     <div style={rootStyle}>
       <div style={stageWrapStyle}>
         <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} aria-label="Real-game renderer benchmark: Ren on Stage 1" />
+        {!panelOpen ? (
+          <button
+            type="button"
+            onClick={() => setPanelOpen(true)}
+            style={{
+              position: 'absolute', top: 12, left: 12, zIndex: 5,
+              padding: '8px 14px', borderRadius: 999,
+              border: '1px solid rgba(255,255,255,0.2)',
+              background: 'rgba(8,12,24,0.78)', color: '#fde68a',
+              fontSize: 13, fontWeight: 700, cursor: 'pointer',
+            }}
+          >
+            Benchmark {stats ? `· ${stats.fps} FPS` : '…'} ▸
+          </button>
+        ) : (
         <div style={overlayStyle}>
-          <div style={eyebrowStyle}>Real-game benchmark</div>
-          <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 500, fontSize: 24, margin: '6px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={eyebrowStyle}>Real-game benchmark</div>
+            <button
+              type="button"
+              onClick={() => setPanelOpen(false)}
+              aria-label="Hide benchmark panel"
+              style={{ padding: '4px 10px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.08)', color: '#e2e8f0', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Hide ▾
+            </button>
+          </div>
+          <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 500, fontSize: shortScreen ? 19 : 24, margin: '6px 0' }}>
             Ren · Stage 1 · {rendererLabel}
           </h1>
-          <p style={{ fontSize: 12, lineHeight: 1.5, color: 'rgba(203,213,225,0.88)', margin: 0 }}>
-            Actual simulation, assets, and sprite sizes (hero 148px). Canvas mode is the shipping renderer; Pixi mode
-            draws the core fight (boss VFX approximated). Autoplay drives the same scripted fight in both.
-          </p>
-          <p style={{ fontSize: 11, lineHeight: 1.5, color: 'rgba(148,163,184,0.95)', margin: '6px 0 0' }}>
-            Manual: A/D move · W/S lane · Space jump · J attack · K skill · L ultimate
-          </p>
+          {!shortScreen && (
+            <>
+              <p style={{ fontSize: 12, lineHeight: 1.5, color: 'rgba(203,213,225,0.88)', margin: 0 }}>
+                Actual simulation, assets, and sprite sizes (hero 148px). Canvas mode is the shipping renderer; Pixi mode
+                draws the core fight (boss VFX approximated). Autoplay drives the same scripted fight in both.
+              </p>
+              <p style={{ fontSize: 11, lineHeight: 1.5, color: 'rgba(148,163,184,0.95)', margin: '6px 0 0' }}>
+                Manual: A/D move · W/S lane · Space jump · J attack · K skill · L ultimate
+              </p>
+            </>
+          )}
           <div style={buttonRowStyle}>
             <a href={withParams({ renderer: 'canvas' })} style={rendererMode === 'canvas' ? activeButtonStyle : smallButtonStyle}>
               Canvas (real game)
@@ -854,6 +891,7 @@ export default function PixiBattlePrototype() {
             </a>
           </div>
         </div>
+        )}
 
         <div
           style={controlsStyle}

@@ -88,6 +88,8 @@ const overlayStyle: CSSProperties = {
   top: 12,
   left: 12,
   maxWidth: 'min(94vw, 470px)',
+  maxHeight: 'calc(100% - 24px)',
+  overflowY: 'auto',
   padding: '14px 16px',
   borderRadius: 16,
   border: '1px solid rgba(255,255,255,0.16)',
@@ -170,6 +172,12 @@ export default function PixiPrototype() {
   const [stats, setStats] = useState<PrototypeStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // On phone-sized screens the full panel would cover the scene, so start
+  // collapsed to a small pill (tap to expand); it also scrolls internally.
+  const [panelOpen, setPanelOpen] = useState(
+    () => typeof window === 'undefined' || (window.innerHeight >= 520 && window.innerWidth >= 640),
+  );
+  const shortScreen = typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 640);
 
   const searchParams = new URLSearchParams(window.location.search);
   const rendererParam = searchParams.get('renderer');
@@ -892,18 +900,47 @@ export default function PixiPrototype() {
   return (
     <div style={rootStyle}>
       <div ref={mountRef} style={mountStyle} aria-label="Renderer benchmark: Ren on the shrine stage" />
+      {!panelOpen ? (
+        <button
+          type="button"
+          onClick={() => setPanelOpen(true)}
+          style={{
+            position: 'absolute', top: 12, left: 12, zIndex: 5,
+            padding: '8px 14px', borderRadius: 999,
+            border: '1px solid rgba(255,255,255,0.2)',
+            background: 'rgba(8,12,24,0.78)', color: '#fde68a',
+            fontSize: 13, fontWeight: 700, cursor: 'pointer',
+          }}
+        >
+          Benchmark {stats ? `· ${stats.fps} FPS` : '…'} ▸
+        </button>
+      ) : (
       <div style={overlayStyle}>
-        <div style={eyebrowStyle}>Renderer benchmark</div>
-        <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 500, fontSize: 26, margin: '6px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={eyebrowStyle}>Renderer benchmark</div>
+          <button
+            type="button"
+            onClick={() => setPanelOpen(false)}
+            aria-label="Hide benchmark panel"
+            style={{ padding: '4px 10px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.08)', color: '#e2e8f0', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Hide ▾
+          </button>
+        </div>
+        <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 500, fontSize: shortScreen ? 20 : 26, margin: '6px 0' }}>
           Ren · Shrine stage · {rendererLabel}
         </h1>
-        <p style={{ fontSize: 12, lineHeight: 1.5, color: 'rgba(203,213,225,0.85)', margin: 0 }}>
-          Same simulation, same assets — switch renderer to compare. Autoplay drives an identical scripted workload.
-          The live Canvas game is untouched.
-        </p>
-        <p style={{ fontSize: 11, lineHeight: 1.5, color: 'rgba(148,163,184,0.95)', margin: '6px 0 0' }}>
-          Manual: A/D or ←/→ move · W/↑/Space jump · J attack
-        </p>
+        {!shortScreen && (
+          <>
+            <p style={{ fontSize: 12, lineHeight: 1.5, color: 'rgba(203,213,225,0.85)', margin: 0 }}>
+              Same simulation, same assets — switch renderer to compare. Autoplay drives an identical scripted workload.
+              The live Canvas game is untouched.
+            </p>
+            <p style={{ fontSize: 11, lineHeight: 1.5, color: 'rgba(148,163,184,0.95)', margin: '6px 0 0' }}>
+              Manual: A/D or ←/→ move · W/↑/Space jump · J attack
+            </p>
+          </>
+        )}
 
         <div style={buttonRowStyle}>
           <a href={withParams({ renderer: 'canvas' })} style={rendererMode === 'canvas' ? activeButtonStyle : smallButtonStyle}>
@@ -971,6 +1008,7 @@ export default function PixiPrototype() {
           Back to the Canvas 2D game
         </a>
       </div>
+      )}
 
       <div
         style={controlsStyle}
