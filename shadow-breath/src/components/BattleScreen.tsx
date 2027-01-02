@@ -246,6 +246,62 @@ export function BattleScreen({
   const perfPanelRef = useRef<HTMLDivElement>(null);
   const formatPerfStats = (s: RuntimePerfStats): string =>
     `preset ${s.preset} · degrade L${s.degradeLevel} · cap ${s.frameCap}fps\nbacking ${s.backingW}×${s.backingH} · scale ${s.renderScale}× dpr≤${s.dprCap}${s.glowEnabled ? ' · glow on' : ''}\n${s.enemies} foes · ${s.particles} particles · ${s.effects} fx · ${s.texts} texts\nframe p95 ${s.p95Ms.toFixed(0)}ms · worst ${s.worstMs.toFixed(0)}ms · other ≈${s.otherMs.toFixed(0)}ms\nassets ${s.assetsLoaded} loaded · ${s.assetsInflight} loading · ${s.elapsedSec.toFixed(0)}s`;
+  // Rolling perf log (4 samples/s while Show FPS is on) so a dip can be
+  // captured and shared with one tap instead of a mid-fight screenshot.
+  const perfLogRef = useRef<string[]>([]);
+  const formatPerfLogLine = (s: RuntimePerfStats): string =>
+    `t=${s.elapsedSec.toFixed(1)}s preset=${s.preset} L${s.degradeLevel} cap${s.frameCap} backing=${s.backingW}x${s.backingH} sim=${s.simMs.toFixed(1)} draw=${s.drawMs.toFixed(1)} other=${s.otherMs.toFixed(0)} p95=${s.p95Ms.toFixed(0)} worst=${s.worstMs.toFixed(0)} foes=${s.enemies} parts=${s.particles} fx=${s.effects} texts=${s.texts} assets=${s.assetsLoaded}/${s.assetsInflight}`;
+  const buildPerfLogText = (): string => {
+    const now = runtimeRef.current?.getPerfStats();
+    return [
+      'Shadow Breath perf log (Settings > Graphics > Show FPS panel)',
+      `device: ${navigator.userAgent}`,
+      `screen: ${window.screen.width}x${window.screen.height} dpr=${window.devicePixelRatio} touch=${navigator.maxTouchPoints}`,
+      now
+        ? `now: preset=${now.preset} backing=${now.backingW}x${now.backingH} degrade=L${now.degradeLevel} cap=${now.frameCap}fps scale=${now.renderScale} dprCap=${now.dprCap} glow=${now.glowEnabled}`
+        : 'now: (runtime unavailable)',
+      `samples: ${perfLogRef.current.length} (4/s while Show FPS is on; last ~3 min)`,
+      '---',
+      ...perfLogRef.current,
+    ].join('\n');
+  };
+  const flashButton = (button: HTMLButtonElement, text: string) => {
+    const restore = button.textContent;
+    button.textContent = text;
+    window.setTimeout(() => {
+      button.textContent = restore;
+    }, 1600);
+  };
+  const copyPerfLog = async (event: { currentTarget: HTMLButtonElement }) => {
+    try {
+      await navigator.clipboard.writeText(buildPerfLogText());
+      flashButton(event.currentTarget, 'Copied ✓');
+    } catch {
+      flashButton(event.currentTarget, 'Copy failed');
+    }
+  };
+  const downloadPerfLog = (event: { currentTarget: HTMLButtonElement }) => {
+    const blob = new Blob([buildPerfLogText()], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'shadow-breath-perf-log.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flashButton(event.currentTarget, 'Saved ✓');
+  };
+  const perfLogButtonStyle = {
+    padding: '6px 10px',
+    borderRadius: 999,
+    border: '1px solid rgba(255,255,255,0.2)',
+    background: 'rgba(8,12,24,0.85)',
+    color: '#8de7ff',
+    fontSize: 11,
+    fontWeight: 700,
+    cursor: 'pointer',
+  };
   useEffect(() => {
     if (mode !== 'arena' || !snapshot.dojoDuelResult || arenaReportedRef.current) return;
     arenaReportedRef.current = true;
@@ -613,7 +669,13 @@ export function BattleScreen({
     const poll = () => {
       const runtime = runtimeRef.current;
       const panel = perfPanelRef.current;
-      if (runtime && panel) panel.textContent = formatPerfStats(runtime.getPerfStats());
+      if (runtime && panel) {
+        const stats = runtime.getPerfStats();
+        panel.textContent = formatPerfStats(stats);
+        const log = perfLogRef.current;
+        log.push(formatPerfLogLine(stats));
+        if (log.length > 720) log.shift();
+      }
     };
     poll();
     const id = window.setInterval(poll, 250);
@@ -1412,12 +1474,22 @@ export function BattleScreen({
           </div>
         )}
         {graphicsSettings.showFps && (
-          <div
-            ref={perfPanelRef}
-            className="battle-fps-badge"
-            aria-live="off"
-            style={{ top: 44, display: 'block', whiteSpace: 'pre-line', lineHeight: 1.55, fontSize: 9.5, maxWidth: 'calc(100vw - 24px)' }}
-          />
+          <div style={{ position: 'absolute', top: 44, left: 12, zIndex: 40, display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none', maxWidth: 'calc(100vw - 24px)' }}>
+            <div
+              ref={perfPanelRef}
+              className="battle-fps-badge"
+              aria-live="off"
+              style={{ position: 'static', display: 'block', whiteSpace: 'pre-line', lineHeight: 1.55, fontSize: 9.5 }}
+            />
+            <div style={{ display: 'flex', gap: 6, pointerEvents: 'auto' }}>
+              <button type="button" onClick={(e) => void copyPerfLog(e)} style={perfLogButtonStyle}>
+                Copy perf log
+              </button>
+              <button type="button" onClick={downloadPerfLog} style={perfLogButtonStyle}>
+                Download log
+              </button>
+            </div>
+          </div>
         )}
         <SettingsButton
           variant="battle"
