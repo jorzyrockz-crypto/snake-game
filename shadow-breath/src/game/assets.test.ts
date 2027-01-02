@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AssetLibrary, isLowMemoryDevice, isPhoneDevice, mobileVariantFile, type DownloadProgress } from './assets';
-import { ATLASES, DEMON_ATLASES, MINION_ATLASES, STATE_ATLASES } from './config';
+import { AssetLibrary, isDecodedLoadedImage, isLowMemoryDevice, isPhoneDevice, loadedImageWidth, mobileVariantFile, type DownloadProgress } from './assets';
+import { ATLASES, DEMON_ATLASES, MINION_ATLASES, SKILL_ATLASES, STATE_ATLASES } from './config';
 
 /**
  * Regression coverage for the Chapter 4 "pink slab" bug: on a cold mobile
@@ -200,24 +200,24 @@ describe('state sheets load on demand, never with the block', () => {
     const library = new AssetLibrary();
     await library.ensureHeroStateAtlas('yuki');
     const img = library.get('yukiStates');
-    expect(img?.naturalWidth).toBe(2048);
+    expect(img && loadedImageWidth(img)).toBe(2048);
 
     library.releaseHeroStateAtlas('yuki');
     expect(library.get('yukiStates')).toBeUndefined();
     // The bitmap is dropped, not just un-indexed: src cleared so the decoder's
     // ~16.8 MB can be collected.
-    expect(img?.getAttribute?.('src') ?? img?.src).toBe('');
+    expect((img as unknown as { src: string }).src).toBe('');
 
     // A later battle for the same hero gets it back from disk/SW cache.
     await library.ensureHeroStateAtlas('yuki');
-    expect(library.get('yukiStates')?.naturalWidth).toBe(2048);
+    expect(library.get('yukiStates') && loadedImageWidth(library.get('yukiStates')!)).toBe(2048);
   });
 
   it('loads the requested hero on demand and no-ops when no sheet is registered', async () => {
     const library = new AssetLibrary();
     expect(library.get('lumiStates')).toBeUndefined();
     await library.ensureHeroStateAtlas('lumi');
-    expect(library.get('lumiStates')?.naturalWidth).toBe(2048);
+    expect(library.get('lumiStates') && loadedImageWidth(library.get('lumiStates')!)).toBe(2048);
 
     // One hero at a time, not the whole roster: asking for Lumi must not have
     // warmed anybody else.
@@ -227,6 +227,110 @@ describe('state sheets load on demand, never with the block', () => {
     // outside the roster — it must resolve harmlessly and load nothing.
     await expect(library.ensureHeroStateAtlas('unreleased-hero' as never)).resolves.toBeUndefined();
     expect(library.get('yukiStates')).toBeUndefined();
+  });
+});
+
+describe('ImageBitmap decoding + battle unload (mobile/low-memory)', () => {
+  /** Minimal ImageBitmap stand-in: dimensions + a close() spy. */
+  class FakeImageBitmap {
+    width = 2048;
+    height = 2048;
+    close = vi.fn();
+  }
+
+  function asTouchDevice(): void {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8, connection: undefined },
+      configurable: true,
+    });
+  }
+
+  function stubBitmapFetch(impl: (blob: Blob, opts?: ImageBitmapOptions) => Promise<unknown>): void {
+    vi.stubGlobal('createImageBitmap', vi.fn(impl));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        blob: async () => new Blob(['fake-webp'], { type: 'image/webp' }),
+      })),
+    );
+  }
+
+  it('fetches mobile WebPs as blobs and decodes them with premultiplied alpha', async () => {
+    asTouchDevice();
+    const bitmap = new FakeImageBitmap();
+    const seenOptions: Array<ImageBitmapOptions | undefined> = [];
+    stubBitmapFetch(async (_blob, opts) => {
+      seenOptions.push(opts);
+      return bitmap;
+    });
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.eclipseHerald.asset;
+
+    await library.ensureLoaded(key);
+
+    expect(seenOptions).toEqual([{ premultiplyAlpha: 'premultiply' }]);
+    expect(library.get(key)).toBe(bitmap);
+    expect(isDecodedLoadedImage(library.get(key))).toBe(true);
+  });
+
+  it('falls back to the element loader when bitmap decoding rejects', async () => {
+    asTouchDevice();
+    stubBitmapFetch(async () => {
+      throw new Error('decode unsupported');
+    });
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.eclipseHerald.asset;
+
+    await library.ensureLoaded(key);
+
+    const img = library.get(key);
+    expect(img).toBeDefined();
+    expect(img && loadedImageWidth(img)).toBe(2048);
+  });
+
+  it('unloadBattleAssets closes battle ImageBitmaps but keeps boot art resident', async () => {
+    asTouchDevice();
+    const bitmaps: FakeImageBitmap[] = [];
+    stubBitmapFetch(async () => {
+      const bitmap = new FakeImageBitmap();
+      bitmaps.push(bitmap);
+      return bitmap;
+    });
+    const library = new AssetLibrary();
+    const minionKey = MINION_ATLASES.eclipseHerald.asset;
+    const vfxKey = Object.values(SKILL_ATLASES)[0].asset;
+    await library.ensureLoaded(minionKey);
+    await library.ensureLoaded(vfxKey);
+    await library.ensureLoaded(ATLASES.yuki.asset);
+    const [minionBitmap, vfxBitmap, heroBitmap] = bitmaps;
+    expect(library.get(minionKey)).toBeDefined();
+
+    library.unloadBattleAssets();
+
+    expect(minionBitmap.close).toHaveBeenCalledTimes(1);
+    expect(vfxBitmap.close).toHaveBeenCalledTimes(1);
+    expect(library.get(minionKey)).toBeUndefined();
+    expect(library.get(vfxKey)).toBeUndefined();
+    // Boot-tier hero art is menu art too — it stays loaded (and un-closed).
+    expect(heroBitmap.close).not.toHaveBeenCalled();
+    expect(library.get(ATLASES.yuki.asset)).toBe(heroBitmap);
+
+    // The next battle re-decodes what it needs on demand.
+    await library.ensureLoaded(minionKey);
+    expect(library.get(minionKey)).toBeDefined();
+    expect(library.get(minionKey)).not.toBe(minionBitmap);
+  });
+
+  it('is a no-op on desktop libraries (element loads stay resident)', async () => {
+    const library = new AssetLibrary();
+    const key = MINION_ATLASES.eclipseHerald.asset;
+    await library.ensureLoaded(key);
+    expect(library.get(key)).toBeDefined();
+
+    library.unloadBattleAssets();
+
+    expect(library.get(key)).toBeDefined();
   });
 });
 
