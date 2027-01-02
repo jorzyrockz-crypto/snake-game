@@ -5,8 +5,19 @@ import type { CharacterId, SkillId } from './game/types';
 
 export type ClickVariant = 'soft' | 'toggle' | 'cta' | 'danger' | 'canvas';
 
-/** Tactile cues for controls the delegated click deliberately skips. */
-export type UiCue = 'detent' | 'press';
+/**
+ * Tactile cues for controls the delegated click deliberately skips
+ * (`data-sfx="none"` / `"custom"` opt-outs, and range inputs, which the
+ * selector never matches). Synth-only — no asset files.
+ */
+export type UiCue =
+  | 'detent'
+  | 'press'
+  | 'dismiss'
+  | 'lift'
+  | 'drop'
+  | 'retry'
+  | 'card';
 export type SkillSfxSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult';
 
 interface ElementVoice {
@@ -783,11 +794,24 @@ export const BASIC_SFX_FILES: Record<CharacterId, Record<BasicTierKey, string>> 
 /** Generated basic files are peak-mastered; keep them under skills in the mix. */
 export const BASIC_FILE_VOLUME = 1.0;
 
-/** Optional MP3 overrides for UI clicks (resources/sfx/ui/…); synth cinematic click is the fallback. */
+/** Optional MP3 override for UI clicks (resources/sfx/ui/…); the synth cinematic click is the fallback. */
 export const UI_CLICK_FILES = {
   default: 'sfx/ui/click.mp3',
-  danger: 'sfx/ui/click-danger.mp3',
 } as const;
+
+/**
+ * Per-cue rate-limit window (ms). `detent` fires on every slider step, so it
+ * needs the widest gate; the rest are one-shot gestures.
+ */
+export const UI_CUE_GAP_MS: Record<UiCue, number> = {
+  detent: 45,
+  press: 30,
+  dismiss: 90,
+  lift: 60,
+  drop: 60,
+  retry: 200,
+  card: 90,
+};
 
 export type VoiceLineId =
   | 'select' | 'battleStart' | 'idle'
@@ -1047,8 +1071,8 @@ export class AudioManager {
   private settings: AudioSettings;
   private lastClickAt = 0;
   private lastHoverAt = 0;
-  private lastDetentAt = 0;
-  private lastPressAt = 0;
+  /** Minimum ms between two of the same cue — a drag or a tap burst cannot machine-gun the mixer. */
+  private lastUiCueAt = new Map<UiCue, number>();
   private voiceCache = new Map<string, HTMLAudioElement>();
   private voiceChainCache = new Map<string, { dry: GainNode; wet: GainNode; echo: GainNode }>();
   private activeVoiceEl: HTMLAudioElement | null = null;
@@ -1422,7 +1446,6 @@ export class AudioManager {
   private warmUiClickPools(): void {
     try {
       this.uiClickPool(UI_CLICK_FILES.default);
-      this.uiClickPool(UI_CLICK_FILES.danger);
     } catch {
       // No Audio element support here — the synth cinematic click remains.
     }
@@ -1434,9 +1457,12 @@ export class AudioManager {
    * synthesized cinematic click plays instead.
    */
   private tryPlayClickFile(variant: 'soft' | 'toggle' | 'danger' | 'canvas', j: number, ui: boolean): boolean {
+    if (variant === 'danger') return false;
     const gain = this.gainFor(ui);
     if (gain <= 0.0005) return false;
-    const key = variant === 'danger' ? UI_CLICK_FILES.danger : UI_CLICK_FILES.default;
+    // `danger` has no recorded override (see UI_CLICK_FILES) — it always takes
+    // the synth path, which is the double sub boom the variant is designed for.
+    const key = UI_CLICK_FILES.default;
     if (this.uiClickUnavailable.has(key)) return false;
     let pool: HTMLAudioElement[];
     try {
@@ -1523,29 +1549,54 @@ export class AudioManager {
 
   /**
    * Small tactile cues for controls the delegated click skips on purpose
-   * (`data-sfx="none"`, and range inputs, which the selector never matches):
-   * a pitched detent tick that follows a slider's value, and a 12 ms press tick
-   * quiet enough to sit under combat. Both are rate-limited so a drag or a fast
-   * tap burst cannot machine-gun the mixer, and both ride the UI-click bus, so
-   * the "UI Click & Hover Sounds" switch and the master volume gate them too.
+   * (`data-sfx="none"` / `"custom"` opt-outs, and range inputs, which the
+   * selector never matches). Every cue rides the UI-click bus, so the "UI
+   * Click & Hover Sounds" switch, the SFX switch and the master volume gate
+   * them exactly like `click()`. Each cue has its own rate-limit window.
    */
   uiCue(cue: UiCue, value = 0.5): void {
     if (this.gainFor(true) <= 0.0005) return;
     const nowMs = performance.now();
+    const gap = UI_CUE_GAP_MS[cue];
+    if (nowMs - (this.lastUiCueAt.get(cue) ?? -Infinity) < gap) return;
+    this.lastUiCueAt.set(cue, nowMs);
     const t = Math.max(0, Math.min(1, value));
     const j = this.jitter(0.03);
-    if (cue === 'detent') {
-      if (nowMs - this.lastDetentAt < 45) return;
-      this.lastDetentAt = nowMs;
-      // woody tick + a short triangle pip whose pitch tracks the slider
-      this.noiseBurst(0.012, (1800 + 900 * t) * j, 6, 0.01, 0, undefined, true, 'bandpass', 0.001);
-      this.tone((420 + 260 * t) * j, 0.02, 'triangle', 0.008, (380 + 220 * t) * j, 0, true);
-      return;
+    switch (cue) {
+      case 'detent':
+        // woody tick + a short triangle pip whose pitch tracks the slider
+        this.noiseBurst(0.012, (1800 + 900 * t) * j, 6, 0.01, 0, undefined, true, 'bandpass', 0.001);
+        this.tone((420 + 260 * t) * j, 0.02, 'triangle', 0.008, (380 + 220 * t) * j, 0, true);
+        return;
+      case 'press':
+        // 12 ms tick + low sine, quiet enough to sit under combat
+        this.noiseBurst(0.012, 3000 * j, 3, 0.008, 0, undefined, true, 'bandpass', 0.001);
+        this.tone(300 * j, 0.012, 'sine', 0.006, 220 * j, 0, true);
+        return;
+      case 'dismiss':
+        // soft downward whoosh — a panel closing, not a button press
+        this.noiseBurst(0.14, 1800 * j, 1.1, 0.01, 0, 400 * j, true, 'bandpass', 0.03);
+        return;
+      case 'lift':
+        // grab: rising blip
+        this.tone(300 * j, 0.04, 'sine', 0.012, 420 * j, 0, true);
+        return;
+      case 'drop':
+        // settle: falling blip + a tiny tick
+        this.tone(420 * j, 0.05, 'sine', 0.012, 260 * j, 0, true);
+        this.noiseBurst(0.012, 1500 * j, 4, 0.006, 0, undefined, true, 'bandpass', 0.001);
+        return;
+      case 'retry':
+        // soft double blip
+        this.tone(660 * j, 0.04, 'sine', 0.014, 660 * j, 0, true);
+        this.tone(660 * j, 0.04, 'sine', 0.012, 660 * j, 0.11, true);
+        return;
+      case 'card':
+        // paper + low body — a mode card opening, not a button press
+        this.noiseBurst(0.05, 1400 * j, 1.2, 0.012, 0, 700 * j, true, 'bandpass', 0.01);
+        this.tone(180 * j, 0.06, 'sine', 0.02, 120 * j, 0, true);
+        return;
     }
-    if (nowMs - this.lastPressAt < 30) return;
-    this.lastPressAt = nowMs;
-    this.noiseBurst(0.012, 3000 * j, 3, 0.008, 0, undefined, true, 'bandpass', 0.001);
-    this.tone(300 * j, 0.012, 'sine', 0.006, 220 * j, 0, true);
   }
 
   hover(panHint = 0.5): void {

@@ -10,6 +10,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "UI SFX batch 1: slider detents, touch press…",
     "highlights": [
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
+      "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
       "Hub header: brand mark now uses the app icon",
       "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
       "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",

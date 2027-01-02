@@ -311,7 +311,16 @@ export function ArmoryOverlay({
   };
 
   return (
-    <div className="arm-backdrop" role="dialog" aria-modal="true" aria-label="Armory" onClick={onClose}>
+    <div
+      className="arm-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Armory"
+      onClick={() => {
+        audio.uiCue('dismiss');
+        onClose();
+      }}
+    >
       <div className="arm-panel" onClick={(e) => e.stopPropagation()}>
         <header className="arm-header">
           <canvas
