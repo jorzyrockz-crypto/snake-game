@@ -115,3 +115,55 @@ The next build on any branch will produce the same file.
   `renderer.ts`, 4 from elsewhere: `astaAction`, `astaStates`, `gwynAction`,
   `gwynStates`), and all 222 voice, 35 SFX and 11 music files resolve to a
   reference.
+---
+
+## Boss-fight appearance audit — every boss-fight visual resolves to a sprite
+
+_2027-01-01. Follow-up to the enemy audit: the question was whether any boss
+fight draws procedural fallback art instead of its sprite sheets._
+
+**Method.** A temporary instrumented Vitest harness rendered real fights with a
+fake `AssetLibrary` that resolves every declared key to a usable image of the
+right dimensions, recording which asset key each `drawImage` actually consumed.
+It covered: every boss × every attack kind (swept across the full attack
+duration, in every phase — attacks are phase-gated, so a single sampled instant
+reports false "fallbacks"), the death cinematic, the intro cinematic, the
+Calamity Echo summons, and a 5-mode × 7-boss sweep (story / survival / bossRush
+/ abyss / lanternDefense). The harness was deleted afterwards; this is a record
+of the run, not a committed test.
+
+### Result: no boss-fight visual falls back
+
+| Layer | Coverage | Result |
+| --- | --- | --- |
+| Body sheet (`BOSS_ATLASES`) | 7 lords (+ Kurokage's Awakened phase-3 twin) | **7/7 SPRITE** in all 5 modes |
+| Attack VFX (`*_BOSS_ATLASES`) | 6+6+6+6+6+6+7 = **43 attacks** | **43/43 SPRITE** |
+| Death sprite (`BOSS_DEATH_SPRITES`) | 7 | **7/7 SPRITE** |
+| Intro body (`drawBossIntroScene`) | 7 | **7/7 SPRITE** |
+| Kurokage projectiles (`KUROKAGE_PROJECTILE_ATLASES`) | crescent / magatama / counterLance | **3/3 SPRITE** |
+| Calamity Echo bodies | reuse their source lord's body sheet | SPRITE (source atlas, by design) |
+| Stage-loading preview (`drawBossPreview`) | 7 | SPRITE, with `ensureLoaded` self-heal |
+
+Supporting checks: all 59 boss-fight files exist on disk with `-mobile` twins at
+the sizes `usableImage()` accepts; every file is 2048² (death sprites 512²); zero
+duplicate-content sheets (no boss is wearing another boss's art); zero duplicate
+asset keys and zero colliding attack-kind keys across the seven registries (which
+would silently resolve to the wrong boss's sheet, since `drawBossAtlasFrame`
+searches the registries in order); and no spawn path can produce a boss with an
+undefined `bossId` — the `overlord` fallback in `BOSS_ATLASES` is therefore
+unreachable in normal play (it exists only as a defensive default, and its files
+are present anyway).
+
+### What *is* procedural, on purpose
+
+- **Hazard telegraphs** (`drawBossHazard`, ~900 lines, zero atlas references).
+  This is deliberate and load-bearing: `kurokageVfxFallback.test.ts` pins that a
+  telegraph must never depend on art, because a dodge cue that vanishes on a cold
+  cache is an unfair hit. The atlas VFX layers *on top* of these.
+- **Ranged-minion projectiles** — the one real gap, and it is minions, not
+  bosses: 5 of the 6 casters (`cinderBellCaster`, `stormWyrmling`, `eclipseHerald`,
+  `lanternKitsune`, `webSpinnerWeaver`) still draw procedural projectiles. The
+  Cursed Shrine Acolyte now has a sheet
+  (`MINION_PROJECTILE_ATLASES`); see `ART_ASSETS.md`.
+- **Near-empty atlas cells** in 14 attack sheets are the fade-out tail frames
+  (row 3), which fade to black by design — not missing art.
