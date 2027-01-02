@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#322f95c",
+    "version": "#1f2f088",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "UI SFX batch 1: slider detents, touch press…",
+    "title": "UI SFX batch 2: dismiss / lift / drop /…",
     "highlights": [
+      "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
       "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
       "Hub header: brand mark now uses the app icon",
