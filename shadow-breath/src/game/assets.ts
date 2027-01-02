@@ -10,6 +10,7 @@ import {
   REN_IGNITE_MARK_ATLAS,
   YUKI_FROSTBITE_MARK_ATLAS,
   PET_PROJECTILES_ATLAS,
+  STAGE_PET_PROJECTILES_ATLAS,
   VEXA_BOLT_ATLAS,
   DEMON_GOD_BOSS_ATLASES,
   DRAGON_ONI_BOSS_ATLASES,
@@ -623,6 +624,7 @@ export class AssetLibrary {
         REN_IGNITE_MARK_ATLAS.height,
       ),
       registerAtlas(PET_PROJECTILES_ATLAS.asset, PET_PROJECTILES_ATLAS.file, PET_PROJECTILES_ATLAS.width, PET_PROJECTILES_ATLAS.height),
+      registerAtlas(STAGE_PET_PROJECTILES_ATLAS.asset, STAGE_PET_PROJECTILES_ATLAS.file, STAGE_PET_PROJECTILES_ATLAS.width, STAGE_PET_PROJECTILES_ATLAS.height),
     );
     // State sheets are per-hero and heavy: a 2048² atlas decodes to ~16.8MB of
     // RGBA, so seven of them up front would cost ~118MB on the phones the
@@ -1040,6 +1042,7 @@ export class AssetLibrary {
       YUKI_FROSTBITE_MARK_ATLAS.asset,
       REN_IGNITE_MARK_ATLAS.asset,
       PET_PROJECTILES_ATLAS.asset,
+      STAGE_PET_PROJECTILES_ATLAS.asset,
       ...Object.values(HERO_VFX_KEYS).flat(),
     ]);
     const backdrops = new Set<string>([
