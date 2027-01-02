@@ -1197,3 +1197,25 @@
   }
   .vres-cta { justify-content: center; }
 }
+
+/* ── Phone UI Audit: single scroll, dvh, top safe-area & 44px toggle ── */
+@media (max-height: 560px) {
+  .vres-content {
+    max-height: none;
+    overflow: visible;
+  }
+  .vres-hero-canvas {
+    max-height: 58dvh;
+  }
+}
+
+@media (pointer: coarse) {
+  .vres-overlay {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .vres-lords-head {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}

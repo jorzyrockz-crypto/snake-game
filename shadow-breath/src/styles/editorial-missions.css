@@ -576,3 +576,40 @@ button.miss-medal-slot:disabled {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* ── Phone UI Audit: landscape compaction, safe-area & 44px touch targets ── */
+.miss-backdrop {
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+@media (pointer: coarse) {
+  .miss-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .miss-tab,
+  .miss-reroll-btn,
+  .miss-diff-pill,
+  .miss-chapter-pill,
+  .miss-title-equip-btn,
+  .miss-claim-btn {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .miss-panel {
+    max-height: calc(100dvh - 16px);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .miss-diff-filters,
+  .miss-chapter-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+}

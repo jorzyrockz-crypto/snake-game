@@ -581,3 +581,30 @@
     opacity: 1;
   }
 }
+
+/* ── Phone UI Audit: landscape compaction & GPU hygiene ── */
+@media (pointer: coarse) {
+  .stree-reset-btn {
+    min-height: 44px;
+  }
+  .stree-edge {
+    filter: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .stree-body {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 10px;
+  }
+  .stree-col {
+    gap: 14px;
+  }
+  .stree-inspector {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+  }
+}

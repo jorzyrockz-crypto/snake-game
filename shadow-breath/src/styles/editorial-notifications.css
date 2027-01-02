@@ -53,6 +53,13 @@
   width: min(92vw, 420px);
 }
 
+@media (pointer: coarse), (max-height: 520px) {
+  .toast-host {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
 .toast-item {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   padding: 9px 16px;

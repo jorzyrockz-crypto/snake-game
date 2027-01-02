@@ -268,8 +268,8 @@ export function GraphicsSettingsPanel({
       </div>
 
       {/* Battle Renderer (independent dial) */}
-      <div className="graphics-row">
-        <div className="graphics-row-label">
+      <div className="graphics-inline-row">
+        <div className="audio-row-title">
           <span className="audio-label">Battle Renderer</span>
           {!compact && (
             <span className="audio-sub">

@@ -364,3 +364,30 @@
   font-size: 12px;
   color: #fb7185;
 }
+
+/* ── Phone UI Audit: landscape compaction & header wrapping ── */
+.arena-header-stats {
+  flex-wrap: wrap;
+}
+
+@media (pointer: coarse) {
+  .arena-seg-btn,
+  .arena-refresh-btn,
+  .arena-claim-btn,
+  .arena-challenge-btn,
+  .arena-copy-btn,
+  .arena-launch-code-btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .arena-panel {
+    max-height: calc(100dvh - 16px);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+}

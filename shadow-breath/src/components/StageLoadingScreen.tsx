@@ -483,7 +483,7 @@ export function StageLoadingScreen({
             <span
               className={`sload-runner-wrap${companionChar && companionChar !== char ? ' has-companion' : ''}`}
               style={{
-                transform: `translateX(${clamped}cqw)`,
+                transform: `translateX(clamp(0px, calc(${clamped}cqw - 50%), calc(100cqw - 100%)))`,
               }}
               aria-hidden="true"
             >
