@@ -327,6 +327,29 @@ export class GameRuntime {
     void this.releaseWakeLock();
   }
 
+  /**
+   * Pixi backing resolution matching the Canvas backing-size math: Pixi's
+   * logical stage is fixed at 960x540, so resolution must scale with the
+   * shell's CSS width — a fixed 960-wide backing upscaled to a wide shell
+   * (desktop preview, tablet, fullscreen phone) reads as chunky pixels.
+   */
+  private pixiTargetResolution(): number {
+    const rect = this.cachedRect ?? this.canvas.getBoundingClientRect();
+    const cssW = Math.max(1, rect.width || GAME_WIDTH);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+    let targetW = cssW * dpr * this.effectiveGraphics.renderScale;
+    const maxW = this.isMobile ? 1920 : 2560;
+    targetW = Math.min(targetW, maxW);
+    const minW = this.isMobile && this.degradeLevel >= 5 ? 480 : 640;
+    targetW = Math.max(targetW, minW);
+    const pixelBudget =
+      this.effectiveGraphics.heroSpriteQuality === 'crisp' && this.degradeLevel < 5
+        ? crispHeroPixelBudget(this.mobileProfile)
+        : this.mobileProfile.maxCanvasPixels;
+    const budgeted = clampToPixelBudget(Math.round(targetW), Math.round((targetW * GAME_HEIGHT) / GAME_WIDTH), pixelBudget);
+    return budgeted.width / GAME_WIDTH;
+  }
+
   private syncPixiRendererState(): void {
     const wantPixi = this.graphics.battleRenderer === 'pixi' && !this.pixiFailed;
     if (!wantPixi) {
@@ -337,7 +360,7 @@ export class GameRuntime {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     this.pixiLoading = true;
-    const resolution = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+    const resolution = this.pixiTargetResolution();
     void import('./pixiRenderer')
       .then(({ PixiBattleRenderer }) =>
         PixiBattleRenderer.create(this.assets, {
@@ -1079,8 +1102,15 @@ export class GameRuntime {
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {
+    const rendererModeChanged = next.battleRenderer !== this.graphics.battleRenderer;
     this.graphics = next;
     if (next.battleRenderer !== 'pixi') this.pixiFailed = false;
+    // A renderer switch mid-pause / mid-death must repaint the frozen frame
+    // through the newly selected renderer instead of leaving the old one up.
+    if (rendererModeChanged) {
+      this.pausedDrawnKey = '';
+      this.overDrawnKey = '';
+    }
     this.frameDueAt = 0;
     this.resetDegrade();
     if (!next.showFps) {
@@ -1278,7 +1308,20 @@ export class GameRuntime {
       this.syncCanvasResolution();
       const vt = this.viewportTransform;
       const drawKey = `${vt.width}x${vt.height}:${this.state.elapsed.toFixed(3)}`;
-      if (this.pausedDrawnKey !== drawKey) {
+      // Pixi paints the paused frame too (Phase 3): once per key change, like
+      // the Canvas path — the Pixi ticker keeps presenting the frozen scene.
+      this.syncPixiRendererState();
+      if (this.pixiRenderer) {
+        if (this.pausedDrawnKey !== drawKey) {
+          this.pausedDrawnKey = drawKey;
+          const targetRes = this.pixiTargetResolution();
+          this.pixiRenderer.setResolution(targetRes);
+          const savedShake = this.state.shake;
+          this.state.shake = 0;
+          this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
+          this.state.shake = savedShake;
+        }
+      } else if (this.pausedDrawnKey !== drawKey) {
         this.pausedDrawnKey = drawKey;
         this.context.setTransform(1, 0, 0, 1, 0, 0);
         if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
@@ -1329,19 +1372,27 @@ export class GameRuntime {
         : `over:${overVt.width}x${overVt.height}`;
       if (this.overDrawnKey !== overKey) {
         this.overDrawnKey = overKey;
-        this.context.setTransform(1, 0, 0, 1, 0, 0);
-        if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
-          drawBackdropCover(
-            this.context,
-            this.assets,
-            stageFor(this.state.mode, this.state.chapter, this.state.wave),
-            this.state.mode,
-            overVt.width,
-            overVt.height,
-          );
+        // Pixi paints the death/victory hold too (overT drives the death row).
+        this.syncPixiRendererState();
+        if (this.pixiRenderer) {
+          const targetRes = this.pixiTargetResolution();
+          this.pixiRenderer.setResolution(targetRes);
+          this.pixiRenderer.render(this.state, this.effectiveGraphics, overT, this.backdropParticles);
+        } else {
+          this.context.setTransform(1, 0, 0, 1, 0, 0);
+          if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
+            drawBackdropCover(
+              this.context,
+              this.assets,
+              stageFor(this.state.mode, this.state.chapter, this.state.wave),
+              this.state.mode,
+              overVt.width,
+              overVt.height,
+            );
+          }
+          this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
+          drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth, overT);
         }
-        this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth, overT);
       }
       return;
     }
@@ -1442,9 +1493,9 @@ export class GameRuntime {
     // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
     this.syncPixiRendererState();
     if (this.pixiRenderer) {
-      const targetRes = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+      const targetRes = this.pixiTargetResolution();
       this.pixiRenderer.setResolution(targetRes);
-      this.pixiRenderer.render(this.state, this.effectiveGraphics);
+      this.pixiRenderer.render(this.state, this.effectiveGraphics, 0, this.backdropParticles);
     } else {
       this.context.setTransform(1, 0, 0, 1, 0, 0);
       if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {

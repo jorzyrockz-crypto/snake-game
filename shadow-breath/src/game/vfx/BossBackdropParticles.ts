@@ -23,7 +23,7 @@ function cachedGradient(
   return gradient;
 }
 
-type ParticleKind =
+export type ParticleKind =
   // Boss 1: Oni Lord (Corrupted Shrine)
   | 'ember'
   | 'ash'
@@ -60,7 +60,7 @@ interface StageParticleProfile {
   frontSpecs: ReadonlyArray<{ kind: ParticleKind; count: number }>;
 }
 
-interface BackdropParticle {
+export interface BackdropParticle {
   active: boolean;
   layer: Layer;
   kind: ParticleKind;
@@ -250,6 +250,12 @@ export class BossBackdropParticles {
 
   get activeCount(): number {
     return this.backCount + this.frontCount;
+  }
+
+  /** Zero-copy read access for the Pixi renderer (pool slots mutate in place;
+   *  indices [0, activeBackCount) are the back layer, the rest is front). */
+  get poolForRender(): ReadonlyArray<BackdropParticle> {
+    return this.pool;
   }
 
   get lightningIntensity(): number {
