@@ -105,8 +105,13 @@ export const HEAVY_COOLDOWN_SEC = 1.1;
 
 export const TOUCH_MIN_SCALE = 0.7;
 export const TOUCH_MAX_SCALE = 1.4;
-/** Design height (canvas px) the fixed-size touch clusters are authored for. */
-export const TOUCH_FRAME_REFERENCE_HEIGHT = 480;
+/** Design height (canvas px) the fixed-size touch clusters are authored for.
+ *  Retuned 480 -> 380 after a live 844x390 audit measured direction buttons
+ *  at 33px and skill medallions at 40px (44/58px bases x 0.75-0.81 frame
+ *  factor): the stacked clusters total only ~222px at scale 1, so common
+ *  landscape phones fit full size comfortably and only genuinely short
+ *  frames (<380px) shrink. */
+export const TOUCH_FRAME_REFERENCE_HEIGHT = 380;
 /** Smallest frame factor applied on short screens (keeps buttons tappable). */
 export const TOUCH_FRAME_MIN_SCALE = 0.7;
 /** Joystick deadzone bounds (px of travel before a direction engages). */
@@ -118,7 +123,7 @@ export const TOUCH_DEADZONE_DEFAULT = 12;
  * Viewport-aware factor for cluster rendering: on a short landscape phone
  * (~390-430px tall) the fixed-px clusters (140px joystick, 88px attack)
  * would otherwise cover half the screen at scale 1. Short frames shrink
- * proportionally toward the 480px design height; tall frames stay at 1.
+ * proportionally toward the 380px design height; tall frames stay at 1.
  * The saved layout scale is untouched — this only affects rendering.
  * The floor/reference were raised after a touch audit measured skill
  * buttons at ~30-35px on phone landscape tiers (58px base × 0.84 compact

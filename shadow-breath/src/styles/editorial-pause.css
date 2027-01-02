@@ -61,6 +61,11 @@
 }
 
 .pause-gfd-hint {
+  /* 44px touch floor with the text vertically centred (mobile audit:
+     measured 32px tall on the pause screen). */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -115,7 +120,7 @@
 .pause-gfd-link {
   position: relative;
   padding: 10px 0;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   background: none;
   color: rgba(244, 241, 234, 0.82);

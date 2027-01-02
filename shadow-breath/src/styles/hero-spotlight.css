@@ -1556,6 +1556,12 @@
   .spotlight-update-list {
     margin-top: 5px;
     font-size: 10.5px;
+    /* Short landscape: soft-fade the last visible line of the notes list
+       (the height cap + internal scroll live in the later
+       max-height:520px block below — do not re-declare them here, the
+       later block wins the cascade for those properties). */
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
   }
   /* Five stacked figure actions need a tighter column on short landscape
      phones so the run from Updates to Pets stays beside the hero. */
@@ -3012,7 +3018,10 @@
 
 @media (max-height: 520px) and (orientation: landscape) {
   .spotlight-update-list {
-    max-height: 118px;
+    /* 72px ≈ 4 lines at 10.5px — the old 118px cap let the callout push
+       the skill-chip row below the fold on 390px-tall phones (live audit:
+       chips bottom at 400px in a 390px viewport). Scrolls internally. */
+    max-height: 72px;
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -3073,7 +3082,7 @@
   .settings-done-link { min-height: 36px; padding-top: 8px; padding-bottom: 8px; }
   .pets-close { min-width: 40px; min-height: 40px; }
   .shop-reroll-btn { min-height: 44px; }
-  .wmap-btn { min-height: 38px; }
+  .wmap-btn { min-height: 44px; display: inline-flex; align-items: center; }
   .wmap-diff-btn { min-height: 36px; }
   .wmap-drawer-close { min-width: 38px; min-height: 38px; }
   .wmap-ep-pill { min-height: 36px; }
@@ -3170,7 +3179,7 @@
   }
   .spotlight-screen.is-map-view .spotlight-top-meta { gap: 5px; }
   .spotlight-screen.is-map-view .wmap-topbar-left { gap: 6px; min-width: 0; }
-  .spotlight-screen.is-map-view .wmap-btn { padding: 5px 9px; font-size: 11.5px; }
+  .spotlight-screen.is-map-view .wmap-btn { padding: 5px 9px; font-size: 11.5px; min-height: 44px; display: inline-flex; align-items: center; }
   .spotlight-screen.is-map-view .wmap-diff-pills { gap: 2px; padding: 2px; }
   .spotlight-screen.is-map-view .wmap-diff-btn { padding: 4px 8px; font-size: 11px; letter-spacing: 0.2px; white-space: nowrap; }
   .spotlight-screen.is-map-view .wmap-progress-pill { padding: 4px 8px; font-size: 11px; }
