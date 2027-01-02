@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6d2c649",
+    "version": "#85b0bf0",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Add PixiJS battle migration handoff guide",
+    "title": "PixiJS Phase 3 parity: cast/state sheets,…",
     "highlights": [
+      "PixiJS Phase 3 parity: cast/state sheets, passives, marks, boss flourishes, pooled VFX/particles, paused+over paint, shake/parallax",
       "Add PixiJS battle migration handoff guide",
       "Show dropped Pet Fragments with fragment icon on ResultsScreen",
       "Fix pet fallbacks, Frost Wisp/thumbnail cache-bust, locked-pet unmount & add pet fragment icon",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
       "Add isolated PixiJS one-hero/one-stage prototype",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
-      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
-      "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc"
+      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover"
     ]
   },
   {

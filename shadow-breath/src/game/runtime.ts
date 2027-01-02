@@ -327,6 +327,29 @@ export class GameRuntime {
     void this.releaseWakeLock();
   }
 
+  /**
+   * Pixi backing resolution matching the Canvas backing-size math: Pixi's
+   * logical stage is fixed at 960x540, so resolution must scale with the
+   * shell's CSS width — a fixed 960-wide backing upscaled to a wide shell
+   * (desktop preview, tablet, fullscreen phone) reads as chunky pixels.
+   */
+  private pixiTargetResolution(): number {
+    const rect = this.cachedRect ?? this.canvas.getBoundingClientRect();
+    const cssW = Math.max(1, rect.width || GAME_WIDTH);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+    let targetW = cssW * dpr * this.effectiveGraphics.renderScale;
+    const maxW = this.isMobile ? 1920 : 2560;
+    targetW = Math.min(targetW, maxW);
+    const minW = this.isMobile && this.degradeLevel >= 5 ? 480 : 640;
+    targetW = Math.max(targetW, minW);
+    const pixelBudget =
+      this.effectiveGraphics.heroSpriteQuality === 'crisp' && this.degradeLevel < 5
+        ? crispHeroPixelBudget(this.mobileProfile)
+        : this.mobileProfile.maxCanvasPixels;
+    const budgeted = clampToPixelBudget(Math.round(targetW), Math.round((targetW * GAME_HEIGHT) / GAME_WIDTH), pixelBudget);
+    return budgeted.width / GAME_WIDTH;
+  }
+
   private syncPixiRendererState(): void {
     const wantPixi = this.graphics.battleRenderer === 'pixi' && !this.pixiFailed;
     if (!wantPixi) {
@@ -337,7 +360,7 @@ export class GameRuntime {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     this.pixiLoading = true;
-    const resolution = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+    const resolution = this.pixiTargetResolution();
     void import('./pixiRenderer')
       .then(({ PixiBattleRenderer }) =>
         PixiBattleRenderer.create(this.assets, {
@@ -1339,7 +1362,7 @@ export class GameRuntime {
         // Pixi paints the death/victory hold too (overT drives the death row).
         this.syncPixiRendererState();
         if (this.pixiRenderer) {
-          const targetRes = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+          const targetRes = this.pixiTargetResolution();
           this.pixiRenderer.setResolution(targetRes);
           this.pixiRenderer.render(this.state, this.effectiveGraphics, overT);
         } else {
@@ -1457,7 +1480,7 @@ export class GameRuntime {
     // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
     this.syncPixiRendererState();
     if (this.pixiRenderer) {
-      const targetRes = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+      const targetRes = this.pixiTargetResolution();
       this.pixiRenderer.setResolution(targetRes);
       this.pixiRenderer.render(this.state, this.effectiveGraphics);
     } else {

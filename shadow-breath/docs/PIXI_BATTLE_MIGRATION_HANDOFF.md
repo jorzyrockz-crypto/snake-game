@@ -113,3 +113,11 @@ corrected tablet A/B (Pad 1, Low, 16 foes overload) is: Canvas 21–28 fps vs
 **Pixi WebGL 36 fps, p95 64.8 ms, long50 74**. Lazy `pixiRenderer` chunk is now
 ~12 kB gz (Phase 3 parity code). Handoff test pair passes; 19 pre-existing balance
 spec failures on `main` are unchanged by this work (verified by stash comparison).
+
+**Postscript — Pixi backing-resolution fix (2027-01-02):** Phase 1–2 sized the Pixi
+backing as a fixed 960×540 × scale, so on shells wider than 960 CSS px (desktop,
+tablet, fullscreen phone) the browser upscaled a small backing → visibly chunky/
+pixelated vs Canvas. `runtime.ts:pixiTargetResolution()` now derives Pixi
+resolution from the same backing math as `syncCanvasResolution` (CSS width ×
+DPR cap × renderScale, clamped by maxW/maxH, min backing, and the profile pixel
+budget / crisp-hero budget) at create time and in the active/paused/over paints.
