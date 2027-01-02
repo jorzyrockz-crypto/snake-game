@@ -854,6 +854,23 @@ export class AssetLibrary {
   }
 
   /**
+   * Hold/release the foreground gate for a whole session (a live battle).
+   * While held, background preload waves park instead of decoding later
+   * stages' atlases into the fight's frame budget — on low-tier phones that
+   * decode work lands between frames and can collapse the game to single-
+   * digit FPS. Foreground requests (stage loads, next-stage decode at
+   * results) bump the same counter and still run immediately; menu and
+   * results time resumes the preload.
+   */
+  acquireForeground(): void {
+    this.foregroundJobs += 1;
+  }
+
+  releaseForeground(): void {
+    this.foregroundJobs = Math.max(0, this.foregroundJobs - 1);
+  }
+
+  /**
    * Kick off silent, non-blocking background loading in priority wave order:
    * hero skill VFX/pets first, then Stage 1 combat, then Stages 2–6 sequentially.
    */
@@ -1088,6 +1105,11 @@ export class AssetLibrary {
 
   get(key: string): LoadedImage | undefined {
     return this.loaded.get(key);
+  }
+
+  /** Debug/perf introspection for the in-game profiler panel. */
+  debugAssetCounts(): { loaded: number; inflight: number } {
+    return { loaded: this.loaded.size, inflight: this.inflight.size };
   }
 
   /**

@@ -73,6 +73,34 @@ function enemyProjectileFamily(p: EnemyProjectile): EnemyShotFamily {
   return 'bolt';
 }
 
+/** Deep-perf snapshot for the in-game Show-FPS profiler panel. `otherMs` is
+ *  the frame budget NOT spent in sim/draw (avg frame delta minus both EMAs):
+ *  a large value fingerprints main-thread work between frames (asset decode,
+ *  layout, GC) that the lightweight FPS badge cannot see. */
+export interface RuntimePerfStats {
+  backingW: number;
+  backingH: number;
+  degradeLevel: number;
+  preset: string;
+  renderScale: number;
+  dprCap: number;
+  frameCap: number;
+  glowEnabled: boolean;
+  simMs: number;
+  drawMs: number;
+  avgMs: number;
+  p95Ms: number;
+  worstMs: number;
+  otherMs: number;
+  enemies: number;
+  particles: number;
+  effects: number;
+  texts: number;
+  assetsLoaded: number;
+  assetsInflight: number;
+  elapsedSec: number;
+}
+
 export class GameRuntime {
   readonly state: GameState;
   readonly backdropParticles = new BossBackdropParticles();
@@ -119,6 +147,13 @@ export class GameRuntime {
   private simMsWindow = 0;
   private drawMsWindow = 0;
   private windowFrames = 0;
+  // Deep-perf sampling for the Show-FPS profiler panel. The delta ring stays
+  // empty (zero-cost) until setPerfEnabled(true); EMAs update every tick as
+  // plain arithmetic on timings the loop already takes.
+  private perfEnabled = false;
+  private simEmaMs = 0;
+  private drawEmaMs = 0;
+  private readonly frameDeltaRing: number[] = [];
   /** Layout reads are throttled: getBoundingClientRect() forces style/layout
    *  recalc, and the HUD re-renders 10×/s while the canvas is animating. */
   private cachedRect: DOMRect | null = null;
@@ -1080,6 +1115,48 @@ export class GameRuntime {
     this.state.viewWidth = GAME_WIDTH;
   }
 
+  /** Enable/disable deep-perf sampling for the profiler panel. */
+  setPerfEnabled(enabled: boolean): void {
+    this.perfEnabled = enabled;
+    if (enabled) this.frameDeltaRing.length = 0;
+  }
+
+  /** Snapshot for the in-game profiler panel (polled ~4×/s while visible). */
+  getPerfStats(): RuntimePerfStats {
+    const ring = this.frameDeltaRing;
+    const sorted = [...ring].sort((a, b) => a - b);
+    const avgMs = ring.length ? ring.reduce((sum, ms) => sum + ms, 0) / ring.length : 0;
+    const p95Ms = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] ?? avgMs : 0;
+    const worstMs = sorted.length ? sorted[sorted.length - 1] : 0;
+    const assets = this.assets.debugAssetCounts();
+    let enemies = 0;
+    for (const enemy of this.state.enemies) if (!enemy.dead) enemies += 1;
+    const g = this.effectiveGraphics;
+    return {
+      backingW: this.canvas.width,
+      backingH: this.canvas.height,
+      degradeLevel: this.degradeLevel,
+      preset: g.preset,
+      renderScale: g.renderScale,
+      dprCap: g.dprCap,
+      frameCap: g.frameCap,
+      glowEnabled: g.glowEnabled,
+      simMs: this.simEmaMs,
+      drawMs: this.drawEmaMs,
+      avgMs,
+      p95Ms,
+      worstMs,
+      otherMs: Math.max(0, avgMs - this.simEmaMs - this.drawEmaMs),
+      enemies,
+      particles: this.state.particles.length,
+      effects: this.state.effects.length,
+      texts: this.state.texts.length,
+      assetsLoaded: assets.loaded,
+      assetsInflight: assets.inflight,
+      elapsedSec: this.state.elapsed,
+    };
+  }
+
   private syncBackdropParticles(forceReset: boolean): void {
     const bossId = bossForStage(stageFor(this.state.mode, this.state.chapter, this.state.wave));
     if (forceReset || bossId !== this.currentBackdropBoss) {
@@ -1317,8 +1394,16 @@ export class GameRuntime {
     }
     this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
     drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
-    this.simMsWindow += drawStart - simStart;
-    this.drawMsWindow += performance.now() - drawStart;
+    const simDurMs = drawStart - simStart;
+    const drawDurMs = performance.now() - drawStart;
+    this.simMsWindow += simDurMs;
+    this.drawMsWindow += drawDurMs;
+    this.simEmaMs += (simDurMs - this.simEmaMs) * 0.1;
+    this.drawEmaMs += (drawDurMs - this.drawEmaMs) * 0.1;
+    if (this.perfEnabled) {
+      this.frameDeltaRing.push(rawFrameMs);
+      if (this.frameDeltaRing.length > 240) this.frameDeltaRing.shift();
+    }
     this.windowFrames += 1;
 
     if (this.graphics.showFps && this.callbacks.onFps) {
