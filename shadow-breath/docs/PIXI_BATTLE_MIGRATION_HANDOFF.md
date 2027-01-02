@@ -63,3 +63,53 @@ Work inside `E:\snake-game\shadow-breath`. **Do NOT remove Canvas 2D fallback.**
 5. Run relevant tests before pushing: `npx.cmd vitest run src/game/graphicsSettings.test.ts src/game/__tests__/petSystem.test.ts`.
 6. **Git path on this machine:** `C:\Users\ASITSD\AppData\Local\GitHubDesktop\app-4.0.1\resources\app\git\cmd\git.exe`.
 7. Leave `.gemini/` and `shadow-breath/.agents/` untracked.
+
+---
+
+## Phase 3 Status — 2027-01-02 (arena session, PR pending)
+
+**Wave A — done.** `PixiBattleRenderer` now mirrors `drawPlayer` precedence:
+state sheets via the shared `pickHeroState`/`heroPoseOverride` (jump/knock/low-HP/
+death, incl. `overT` death row), Gwyn/Asta action-jump row, body scale, Lumi hover +
+lane-hop arc, inv-flicker, Zeko Stormbell tumble; cast sheets — Asta `astaUltCast`
+(16f + lift) & `astaSkills`, Gwyn `gwynUltCast` (16f + lift) & `gwynSkills`, Yuki
+`yukiSkillPoses` (+ legacy base rows 4/5, ult 1.35× fallback), Jorux skill-pose sheet
+(basic poses, cast rows, Sky Dragon ult arc via `joruxUltPose`). Passives: Shadow
+Soldiers + pale-domain ring, Hana petals, Asta clover motes, Spirit Flower + Hex
+bursts. Enemy Frostbite/Ignite marks (shared frame mappers). 1×1 portrait pets fixed;
+**all actor cell scaling now derives from the actual frame texture**, so 1024² mobile
+siblings scale correctly. Ally gained state-sheet poses, ring, and nameplate.
+
+**Wave B — done (with approximations).** Boss attack-atlas flourishes: Samurai
+placements ported 1:1; other families use a generic strike placement (see below).
+Skill VFX: pooled sprites (28) — Gwyn/Asta/pet-shot branches ported 1:1, generic
+`SKILL_ATLASES` path with the Canvas size/anchor table, Grimm/Pebble/Lumi-arrow
+prefix sheets, Stormbell pack splash. Particles: 256 pre-allocated soft-circle
+sprites (Graphics circles only on overflow).
+
+**Wave C — done.** Camera shake (`state.shake × shakeIntensity`), backdrop parallax
+(0.35×, overscaled cover), elite micro-tags (glow-gated, like Canvas), Yuki frost
+ward / Zeko momentum / Theo brace / melee swoosh. `runtime.ts`: Pixi now also paints
+the **paused** and **run-over** frames (with `overT` for the death row), and a
+renderer switch mid-pause/mid-death forces a repaint.
+
+**Remaining approximations (next parity round):**
+- Boss families beyond Samurai (Asura, Dragon-Oni, Demon God, Kitsune, Arachnid,
+  Kurokage bespoke placements + `drawKurokageAttackEffects`) use the generic
+  strike placement; per-kind choreography/telegraph shapes are not ported yet.
+- Jorux bespoke skill-effect kinds (`drawJoruxSkillEffect`) fall back to glow discs.
+- Hana/Theo sheets use generic full-sheet progress (Canvas phase windows unported).
+- Minion/Kurokage projectile sheets still draw as orbs; Frost-shatter/Ignite-finisher
+  one-shot bursts, Vexa decoys, boss intro/death cinematics not in Pixi yet.
+- `PixiBattlePrototype` still carries its own duplicate draws (Phase 4.3 deferred
+  until after device parity QA — its foes/preset harness needs rework to share).
+
+**Phase 4 — NOT done (needs real devices).** `battleRenderer: 'auto'` still means
+Canvas. Before flipping: Pad 1 + Camon 20 Pro, Show FPS on, Pixi + Crisp hero —
+Stage 1 (Ren/Yuki), Ch.5 Kitsune, Kurokage P3; target `long25 = 0, long50 = 0`,
+bounded VRAM across stage transitions, no governor flicker, pause/death screens
+correct. Note the baseline above (60 fps both) is desktop-class hardware; the
+corrected tablet A/B (Pad 1, Low, 16 foes overload) is: Canvas 21–28 fps vs
+**Pixi WebGL 36 fps, p95 64.8 ms, long50 74**. Lazy `pixiRenderer` chunk is now
+~12 kB gz (Phase 3 parity code). Handoff test pair passes; 19 pre-existing balance
+spec failures on `main` are unchanged by this work (verified by stash comparison).

@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#1bf0e9b",
+    "version": "#6d2c649",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Fix pet fallbacks, Frost Wisp/thumbnail…",
+    "title": "Add PixiJS battle migration handoff guide",
     "highlights": [
+      "Add PixiJS battle migration handoff guide",
+      "Show dropped Pet Fragments with fragment icon on ResultsScreen",
       "Fix pet fallbacks, Frost Wisp/thumbnail cache-bust, locked-pet unmount & add pet fragment icon",
       "PixiJS Phase 1-2: shared PixiBattleRenderer, Settings toggle, Crisp Low override & low-VFX gate",
       "Fix dual loading runners sizing and baseline alignment",
@@ -36,9 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add isolated PixiJS one-hero/one-stage prototype",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
-      "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
-      "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
-      "Mobile UI fine-tuning: full-flow audit fixes (844x390)"
+      "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc"
     ]
   },
   {

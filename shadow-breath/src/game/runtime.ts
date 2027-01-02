@@ -1079,8 +1079,15 @@ export class GameRuntime {
   }
 
   setGraphicsSettings(next: GraphicsSettings): void {
+    const rendererModeChanged = next.battleRenderer !== this.graphics.battleRenderer;
     this.graphics = next;
     if (next.battleRenderer !== 'pixi') this.pixiFailed = false;
+    // A renderer switch mid-pause / mid-death must repaint the frozen frame
+    // through the newly selected renderer instead of leaving the old one up.
+    if (rendererModeChanged) {
+      this.pausedDrawnKey = '';
+      this.overDrawnKey = '';
+    }
     this.frameDueAt = 0;
     this.resetDegrade();
     if (!next.showFps) {
@@ -1329,19 +1336,27 @@ export class GameRuntime {
         : `over:${overVt.width}x${overVt.height}`;
       if (this.overDrawnKey !== overKey) {
         this.overDrawnKey = overKey;
-        this.context.setTransform(1, 0, 0, 1, 0, 0);
-        if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
-          drawBackdropCover(
-            this.context,
-            this.assets,
-            stageFor(this.state.mode, this.state.chapter, this.state.wave),
-            this.state.mode,
-            overVt.width,
-            overVt.height,
-          );
+        // Pixi paints the death/victory hold too (overT drives the death row).
+        this.syncPixiRendererState();
+        if (this.pixiRenderer) {
+          const targetRes = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+          this.pixiRenderer.setResolution(targetRes);
+          this.pixiRenderer.render(this.state, this.effectiveGraphics, overT);
+        } else {
+          this.context.setTransform(1, 0, 0, 1, 0, 0);
+          if (overVt.offsetX > 0.5 || overVt.offsetY > 0.5) {
+            drawBackdropCover(
+              this.context,
+              this.assets,
+              stageFor(this.state.mode, this.state.chapter, this.state.wave),
+              this.state.mode,
+              overVt.width,
+              overVt.height,
+            );
+          }
+          this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
+          drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth, overT);
         }
-        this.context.setTransform(overVt.scale, 0, 0, overVt.scale, overVt.offsetX, overVt.offsetY);
-        drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, overVt.viewWidth, overT);
       }
       return;
     }
