@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#11453c9",
+    "version": "#10586ae",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Wisteria Frontier: renumber Ch. VIII-X,…",
+    "title": "Mobile Settings redesign: 2-col landscape…",
     "highlights": [
+      "Mobile Settings redesign: 2-col landscape grids, clean footer & no kicker",
       "Wisteria Frontier: renumber Ch. VIII-X, sync canon & wire zero-bloat lore hooks",
       "Stage pets: shared 4x7 projectile & assist VFX sheet (handoff s.7)",
       "Phone UI audit fixes: landscape breakpoints, safe-area insets, 44px targets & top-center toasts",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add real-game PixiJS A/B battle slice (?pixi-battle=1)",
       "Add benchmark link to the title/mode screen",
       "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
-      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
-      "Make PixiJS prototype a playable one-hero/one-stage slice"
+      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art"
     ]
   },
   {
