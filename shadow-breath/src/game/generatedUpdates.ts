@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f915646",
+    "version": "#9b18b58",
     "date": "Jan 2, 2027",
     "tag": "UI",
-    "title": "Stage 3 gets its own Dragon-Oni backdrop —…",
+    "title": "Hub header: brand mark now uses the app icon",
     "highlights": [
+      "Hub header: brand mark now uses the app icon",
       "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
       "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
       "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"

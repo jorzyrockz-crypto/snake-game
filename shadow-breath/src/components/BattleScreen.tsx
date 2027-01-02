@@ -857,6 +857,7 @@ export function BattleScreen({
         )}
         <TouchControls
           char={snapshot.char}
+          onUiCue={(cue, value) => audio.uiCue(cue, value)}
           active={showTouchOverlay || touchEditing}
           paused={paused}
           editing={touchEditing}

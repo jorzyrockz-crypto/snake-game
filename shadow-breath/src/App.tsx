@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioManager } from './audio';
+import { AudioManager, type UiCue } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
 import type { GraphicsSettings } from './game/graphicsSettings';
@@ -590,6 +590,9 @@ export default function App() {
     window.addEventListener('pointerdown', onPointerDown, true);
     return () => window.removeEventListener('pointerdown', onPointerDown, true);
   }, [audio]);
+
+  /** Tactile cues for controls the delegated click skips (sliders, touch pads). */
+  const handleUiCue = useCallback((cue: UiCue, value?: number) => audio.uiCue(cue, value), [audio]);
 
   const updateSave = useCallback((patch: Partial<SaveData>) => {
     setSave((current) => {
@@ -2309,6 +2312,7 @@ export default function App() {
         <Suspense fallback={null}>
         <SettingsOverlay
           audio={save.audio}
+          onUiCue={handleUiCue}
           graphics={save.graphics}
           keybindings={save.keybindings}
           touchOverlay={save.touchOverlay}
@@ -2336,6 +2340,7 @@ export default function App() {
           <Suspense fallback={null}>
             <TouchLayoutEditorBar
               layout={effectiveTouchLayout}
+              onUiCue={handleUiCue}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
@@ -2369,6 +2374,7 @@ export default function App() {
             <Suspense fallback={null}>
             <TouchLayoutEditorBar
               layout={effectiveTouchLayout}
+              onUiCue={handleUiCue}
               selectedCluster={selectedTouchCluster}
               onSelectCluster={setSelectedTouchCluster}
               selectedButton={selectedTouchButton}
@@ -2393,6 +2399,7 @@ export default function App() {
             />
             <TouchControls
               char={save.char}
+              onUiCue={handleUiCue}
               active
               editing
               keybindings={save.keybindings}
