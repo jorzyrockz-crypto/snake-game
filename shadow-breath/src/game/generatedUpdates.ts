@@ -10,7 +10,14 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Quiet the wind-up cue instead of skipping…",
     "highlights": [
       "Quiet the wind-up cue instead of skipping it when the painted sheet lands",
+      "Make benchmark panels phone-friendly: collapsed pill by default",
+      "Add real-game PixiJS A/B battle slice (?pixi-battle=1)",
+      "Add benchmark link to the title/mode screen",
+      "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
+      "Make PixiJS prototype a playable one-hero/one-stage slice",
+      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
+      "Add isolated PixiJS one-hero/one-stage prototype",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
@@ -31,10 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
       "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
-      "Hub header: brand mark now uses the app icon",
-      "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
-      "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
-      "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
+      "Hub header: brand mark now uses the app icon"
     ]
   },
   {
