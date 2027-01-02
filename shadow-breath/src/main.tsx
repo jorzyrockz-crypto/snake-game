@@ -28,12 +28,15 @@ if (DEV_UNLOCK_DEFAULTS.some((feature) => isDevUnlocked(feature))) {
 
 registerGameServiceWorker();
 
-// Isolated PixiJS renderer proof-of-concept: opening the app with
-// `?pixi-prototype=1` renders the one-hero/one-stage Pixi scene instead of the
-// Canvas 2D game. The Pixi chunk is lazy so the shipping game never loads it.
+// Isolated PixiJS proofs-of-concept: `?pixi-prototype=1` renders the toy-scene
+// Canvas-vs-Pixi benchmark and `?pixi-battle=1` renders a real Stage 1 fight
+// through PixiJS, both instead of the Canvas 2D game. The chunks are lazy so
+// normal play never loads PixiJS.
 const PixiPrototype = lazy(() => import('./components/PixiPrototype'));
-const isPixiPrototype =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('pixi-prototype');
+const PixiBattlePrototype = lazy(() => import('./components/PixiBattlePrototype'));
+const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+const isPixiPrototype = searchParams.has('pixi-prototype');
+const isPixiBattle = searchParams.has('pixi-battle');
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -102,7 +105,11 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');
 createRoot(root).render(
   <AppErrorBoundary>
-    {isPixiPrototype ? (
+    {isPixiBattle ? (
+      <Suspense fallback={null}>
+        <PixiBattlePrototype />
+      </Suspense>
+    ) : isPixiPrototype ? (
       <Suspense fallback={null}>
         <PixiPrototype />
       </Suspense>

@@ -246,12 +246,14 @@ export function TitleScreen({
     .filter((chapter) => (save.chapterStars[save.difficulty][chapter] ?? 0) > 0);
   const currentChapter = clearedChapters.length ? Math.min(7, Math.max(...clearedChapters) + 1) : 1;
 
-  // One-tap access to the isolated PixiJS-vs-Canvas benchmark (stress load) from
-  // the mode screen — same page, just the prototype query flag on reload.
+  // One-tap access to the real-game PixiJS-vs-Canvas benchmark (Ren, Stage 1)
+  // from the mode screen — same page, just the battle-benchmark query on reload.
   const benchmarkHref = (() => {
     const params = new URLSearchParams(window.location.search);
-    params.set('pixi-prototype', '1');
-    params.set('load', 'stress');
+    params.delete('pixi-prototype');
+    params.delete('load');
+    params.delete('renderer');
+    params.set('pixi-battle', '1');
     return `${window.location.pathname}?${params.toString()}`;
   })();
 
