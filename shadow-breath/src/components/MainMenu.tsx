@@ -889,7 +889,7 @@ export function MainMenu({
             onClick={onBackHome}
           >
             <span className="spotlight-home-arrow" aria-hidden="true">←</span>
-            <span className="brand-mark">◇</span>
+            <span className="brand-mark" aria-hidden="true"><img className="brand-mark-img" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" draggable={false} /></span>
             <span className="spotlight-brand-text">
               <span className="brand-name">SHADOW BREATH</span>
               <span className="brand-sub">
