@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AudioManager } from '../audio';
-import { assetUrl, type AssetLibrary } from '../game/assets';
+import { assetUrl, loadedImageHeight, loadedImageWidth, type AssetLibrary } from '../game/assets';
 import { CurrencyIcon } from './CurrencyIcon';
 import { CHARACTERS } from '../game/config';
 import {
@@ -83,8 +83,8 @@ function PetCanvasPreview({
           lastDrawnFrame = frameKey;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           if (img) {
-            const w = 'naturalWidth' in img && img.naturalWidth > 0 ? img.naturalWidth : img.width;
-            const h = 'naturalHeight' in img && img.naturalHeight > 0 ? img.naturalHeight : img.height;
+            const w = loadedImageWidth(img);
+            const h = loadedImageHeight(img);
             const cellW = w / cfg.atlas.grid.cols;
             const cellH = h / cfg.atlas.grid.rows;
             const size = canvas.width * 0.86;

@@ -270,6 +270,36 @@ export function validateAtlas(dimensions: ImageDimensions, expected: ImageDimens
   return issues;
 }
 
+/**
+ * A decoded image the renderer can blit. Desktop loads stay
+ * `HTMLImageElement`; mobile/low-memory loads decode off the main thread
+ * into an `ImageBitmap` (see `loadViaImageBitmap`), which is a valid
+ * `CanvasImageSource` for every `drawImage` call but has no
+ * `naturalWidth`/`complete` — go through the helpers below instead of
+ * touching those properties directly.
+ */
+export type LoadedImage = HTMLImageElement | ImageBitmap;
+
+export function loadedImageWidth(image: LoadedImage): number {
+  return 'naturalWidth' in image ? image.naturalWidth : image.width;
+}
+
+export function loadedImageHeight(image: LoadedImage): number {
+  return 'naturalHeight' in image ? image.naturalHeight : image.height;
+}
+
+/** True once the image has real pixels to draw (bitmap: always; element: complete). */
+export function isDecodedLoadedImage(image: LoadedImage | undefined): image is LoadedImage {
+  if (!image) return false;
+  if ('complete' in image && !image.complete) return false;
+  return loadedImageWidth(image) > 0 && loadedImageHeight(image) > 0;
+}
+
+/** Whether this runtime can decode WebPs off the main thread via fetch + createImageBitmap. */
+export function supportsImageBitmapDecode(): boolean {
+  return typeof createImageBitmap === 'function' && typeof fetch === 'function';
+}
+
 export type AssetProgressHandler = (loaded: number, total: number) => void;
 
 /** Per-file activity while assets load/decode — fires for cache hits too, so
@@ -419,11 +449,17 @@ export function mobileVariantFile(file: string): string {
   return file.endsWith('.webp') ? `${file.slice(0, -'.webp'.length)}-mobile.webp` : file;
 }
 
+/** Asset groups `releaseCategory` can drop independently; 'battle' is every battle-only group. */
+export type BattleAssetCategory = 'enemies' | 'bosses' | 'vfx' | 'backdrops' | 'battle';
+
 const IMAGE_LOAD_TIMEOUT_MS = 12_000;
 const IMAGE_DECODE_TIMEOUT_MS = 5_000;
 
 export class AssetLibrary {
-  private readonly loaded = new Map<string, HTMLImageElement>();
+  private readonly loaded = new Map<string, LoadedImage>();
+  /** Per-key load generation, bumped on every drop so a load that was in
+   *  flight when its bitmap was evicted cannot resurrect it afterwards. */
+  private readonly generations = new Map<string, number>();
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly manifest = new Map<string, AssetManifestEntry>();
   private readonly bootKeys: string[] = [];
@@ -756,7 +792,8 @@ export class AssetLibrary {
           // now and decode on first paint — the file is here before Home.
           if (decodeKeys.has(key)) {
             const image = this.loaded.get(key);
-            if (image && image.decode) {
+            // ImageBitmaps arrive already decoded; only elements need decode().
+            if (image && 'decode' in image) {
               try {
                 await Promise.race([
                   image.decode(),
@@ -872,11 +909,31 @@ export class AssetLibrary {
     this.dropLoaded(`${atlas.asset}-full`);
   }
 
-  /** Drop a loaded bitmap and un-index it so the decoder's RGBA can be collected. */
+  private generationFor(key: string): number {
+    return this.generations.get(key) ?? 0;
+  }
+
+  /**
+   * Drop a loaded bitmap and un-index it so the decoder's RGBA can be
+   * collected: `ImageBitmap.close()` releases the decoded pixels outright,
+   * while an element load frees them by clearing `src`. The generation bump
+   * also invalidates any load still in flight for this key, so an evicted
+   * sheet cannot pop back in when its fetch/decode settles a moment later.
+   */
   private dropLoaded(key: string): void {
+    this.generations.set(key, this.generationFor(key) + 1);
     const img = this.loaded.get(key);
-    if (!img) return;
-    img.src = '';
+    if (img) {
+      if ('close' in img && typeof img.close === 'function') {
+        try {
+          img.close();
+        } catch {
+          // Already closed — dropping the reference is enough.
+        }
+      } else if ('src' in img) {
+        img.src = '';
+      }
+    }
     this.loaded.delete(key);
     this.warmed.delete(key);
   }
@@ -905,6 +962,92 @@ export class AssetLibrary {
       }
       for (const key of HERO_VFX_KEYS[id] ?? []) this.dropLoaded(key);
     }
+  }
+
+  /**
+   * Every key that only a battle reads: stage waves (bosses, their skills,
+   * clan minions + VFX, story/survival backdrops), the demon pool, hero
+   * skill/passive VFX sheets, and hero state sheets. Boot/home keys are
+   * subtracted again at drop time, so menu art that happens to share a
+   * battle file (a chapter backdrop, a boss preview) stays resident.
+   */
+  private battleAssetKeys(category: BattleAssetCategory): Set<string> {
+    const enemies = new Set<string>([
+      ...Object.values(DEMON_ATLASES).map((atlas) => atlas.asset),
+      ...Object.values(MINION_ATLASES).map((atlas) => atlas.asset),
+      ...Object.values(MINION_VFX_ATLASES).map((atlas) => atlas.asset),
+      ...Object.values(MINION_PROJECTILE_ATLASES).flatMap((atlas) => (atlas ? [atlas.asset] : [])),
+    ]);
+    const bosses = new Set<string>();
+    for (const bossId of BOSS_ORDER) {
+      const bossAtlas = BOSS_ATLASES[bossId];
+      if (bossAtlas) {
+        bosses.add(bossAtlas.asset);
+        if (bossAtlas.phase3) bosses.add(bossAtlas.phase3.asset);
+      }
+      bosses.add(BOSS_DEATH_SPRITES[bossId].asset);
+      for (const skillAtlas of bossSkillAtlases(bossId)) bosses.add(skillAtlas.asset);
+    }
+    const vfx = new Set<string>([
+      ...Object.values(SKILL_ATLASES).map((atlas) => atlas.asset),
+      VEXA_BOLT_ATLAS.asset,
+      LUMI_ARROW_VFX_ATLAS.asset,
+      HANA_BOLT_VFX_ATLAS.asset,
+      JORUX_VFX_ATLAS.asset,
+      JORUX_ULT_ATLAS.asset,
+      JORUX_SKILLS_ATLAS.asset,
+      GRIMM_VFX_ATLAS.asset,
+      PEBBLE_VFX_ATLAS.asset,
+      YUKI_FROSTBITE_MARK_ATLAS.asset,
+      REN_IGNITE_MARK_ATLAS.asset,
+      PET_PROJECTILES_ATLAS.asset,
+      ...Object.values(HERO_VFX_KEYS).flat(),
+    ]);
+    const backdrops = new Set<string>([
+      ...Object.values(BACKGROUNDS).map((bg) => bg.asset),
+      ...SURVIVAL_BACKGROUNDS.map((bg) => bg.asset),
+      LANTERN_SHRINE_BACKGROUND.asset,
+    ]);
+    if (category === 'enemies') return enemies;
+    if (category === 'bosses') return bosses;
+    if (category === 'vfx') return vfx;
+    if (category === 'backdrops') return backdrops;
+    const battle = new Set<string>([...enemies, ...bosses, ...vfx, ...backdrops]);
+    for (const keys of this.stageAssetKeys.values()) {
+      for (const key of keys) battle.add(key);
+    }
+    for (const atlas of Object.values(STATE_ATLASES)) {
+      if (!atlas) continue;
+      battle.add(atlas.asset);
+      battle.add(`${atlas.asset}-full`);
+    }
+    return battle;
+  }
+
+  /**
+   * Drop every loaded bitmap in a category, closing `ImageBitmap`s so their
+   * decoded RGBA is freed immediately instead of lingering until GC.
+   * Boot/home keys are always kept — menu screens read those files too.
+   */
+  releaseCategory(category: BattleAssetCategory): void {
+    const keep = new Set<string>([...this.bootKeys, ...this.bootDownloadKeys]);
+    for (const key of this.battleAssetKeys(category)) {
+      if (keep.has(key)) continue;
+      this.dropLoaded(key);
+    }
+  }
+
+  /**
+   * Hand all battle-only art back when a fight ends and its battle screen
+   * unmounts. A full stage's sheets decode to hundreds of MB of RGBA on a
+   * phone; the menu that follows needs almost none of it, and Android
+   * Chrome kills tabs that hold it. No-op on desktop-class devices, which
+   * keep the resident cache that makes the next fight instant. Everything
+   * dropped here re-fetches from the service-worker cache on demand.
+   */
+  unloadBattleAssets(): void {
+    if (!this.lowMemory && !isPhoneDevice()) return;
+    this.releaseCategory('battle');
   }
 
   /** Prioritize a specific hunter's skill VFX sheets right away (e.g. on Hero Select). */
@@ -939,7 +1082,7 @@ export class AssetLibrary {
     return promise;
   }
 
-  get(key: string): HTMLImageElement | undefined {
+  get(key: string): LoadedImage | undefined {
     return this.loaded.get(key);
   }
 
@@ -954,11 +1097,7 @@ export class AssetLibrary {
       if (stage === keepStage) continue;
       for (const key of keys) {
         if (keep.has(key)) continue;
-        const img = this.loaded.get(key);
-        if (img) {
-          img.src = '';
-          this.loaded.delete(key);
-        }
+        this.dropLoaded(key);
       }
     }
   }
@@ -1101,7 +1240,8 @@ export class AssetLibrary {
         await this.ensureLoaded(entry.key);
       }
       const image = this.loaded.get(entry.key);
-      if (image && image.decode) {
+      // ImageBitmaps arrive already decoded; only elements need decode().
+      if (image && 'decode' in image) {
         try {
           await Promise.race([
             image.decode(),
@@ -1118,6 +1258,81 @@ export class AssetLibrary {
   }
 
   private loadOne(key: string, file: string, expected?: ImageDimensions, priority: 'high' | 'low' = 'high'): Promise<void> {
+    const generation = this.generationFor(key);
+    if (this.shouldDecodeViaImageBitmap(file)) {
+      return this.loadViaImageBitmap(key, file, expected, generation).then((settled) =>
+        settled ? undefined : this.loadViaImageElement(key, file, expected, priority, generation),
+      );
+    }
+    return this.loadViaImageElement(key, file, expected, priority, generation);
+  }
+
+  /**
+   * Mobile/low-memory WebP loads decode off the main thread: fetch the
+   * bytes as a Blob and hand them to `createImageBitmap`, so a stage's
+   * worth of atlas decoding never blocks the battle's first frames.
+   * Desktop-class devices keep the element path byte-identical (and keep
+   * its `fetchpriority` behaviour), as do non-WebP files and runtimes
+   * without `createImageBitmap`.
+   */
+  private shouldDecodeViaImageBitmap(file: string): boolean {
+    return file.endsWith('.webp')
+      && (this.lowMemory || isPhoneDevice())
+      && supportsImageBitmapDecode();
+  }
+
+  /**
+   * Fetch + off-thread decode one WebP into an `ImageBitmap`. Resolves
+   * true when the attempt settled (bitmap stored, or evicted mid-flight
+   * and deliberately discarded); false on any fetch/decode failure so the
+   * caller can fall back to the element path, which records the outcome.
+   */
+  private async loadViaImageBitmap(
+    key: string,
+    file: string,
+    expected: ImageDimensions | undefined,
+    generation: number,
+  ): Promise<boolean> {
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+    const timer = window.setTimeout(() => controller?.abort(), IMAGE_LOAD_TIMEOUT_MS);
+    try {
+      const response = await fetch(assetUrl(file), controller ? { signal: controller.signal } : undefined);
+      if (!response.ok) return false;
+      const blob = await response.blob();
+      let bitmap: ImageBitmap;
+      try {
+        // Premultiplied decode matches how the canvas composites atlases,
+        // avoiding a separate premultiply pass (and edge fringe) at draw time.
+        bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
+      } catch {
+        // Engines that reject the options bag still decode fine without it.
+        bitmap = await createImageBitmap(blob);
+      }
+      if (this.generationFor(key) !== generation) {
+        // Evicted while decoding (battle exit): free the pixels and stay out.
+        bitmap.close();
+        return true;
+      }
+      if (expected) {
+        const issues = validateAtlas({ width: bitmap.width, height: bitmap.height }, expected);
+        if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
+      }
+      this.loaded.set(key, bitmap);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  private loadViaImageElement(
+    key: string,
+    file: string,
+    expected: ImageDimensions | undefined,
+    priority: 'high' | 'low',
+    generation: number,
+  ): Promise<void> {
     return new Promise((resolve) => {
       let settled = false;
       const finish = () => {
@@ -1146,7 +1361,9 @@ export class AssetLibrary {
           const issues = validateAtlas({ width: image.naturalWidth, height: image.naturalHeight }, expected);
           if (issues.length) this.errors.push(`${key}: ${issues.join(', ')}`);
         }
-        this.loaded.set(key, image);
+        if (this.generationFor(key) === generation) {
+          this.loaded.set(key, image);
+        }
         finish();
       };
       image.onerror = () => {

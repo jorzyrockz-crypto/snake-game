@@ -489,9 +489,13 @@ export function BattleScreen({
   // reads it, so it is held for exactly as long as this screen is mounted. Its
   // own effect with only [assets, char] as dependencies: the creation effect
   // above re-runs when its callbacks change identity, and releasing the art
-  // mid-fight would drop the hero back to the base sheet.
+  // mid-fight would drop the hero back to the base sheet. Battle-only sheets
+  // (boss/enemy/VFX/backdrop art) go with it on mobile-class devices:
+  // unloadBattleAssets closes their ImageBitmaps so the menu does not inherit
+  // a stage's worth of decoded RGBA. It is a no-op on desktop.
   useEffect(() => () => {
     assets.releaseHeroStateAtlas(char);
+    assets.unloadBattleAssets();
   }, [assets, char]);
 
   // Edge swipe-right / Android Back toggles Pause safely instead of closing the run
