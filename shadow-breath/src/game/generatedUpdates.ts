@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#2482132",
+    "version": "#89652fd",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Add Section 7 projectile & assist VFX…",
+    "title": "Stage pets: 4x4 animated combat atlases for…",
     "highlights": [
+      "Stage pets: 4x4 animated combat atlases for all 7 stage companions",
       "Add Section 7 projectile & assist VFX sprite spec to stage pets handoff",
       "Add PixiJS battle migration handoff guide",
       "Show dropped Pet Fragments with fragment icon on ResultsScreen",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Make PixiJS prototype a playable one-hero/one-stage slice",
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
       "Add isolated PixiJS one-hero/one-stage prototype",
-      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
-      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover"
+      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset"
     ]
   },
   {
