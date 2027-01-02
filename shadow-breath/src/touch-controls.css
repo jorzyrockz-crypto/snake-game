@@ -20,6 +20,13 @@
   display: block;
 }
 
+/* While paused (and not editing layout), fade the clusters out entirely:
+   the pause overlay's links live in the joystick corner and the controls
+   are inert until resumed. visibility:hidden also blocks hit-testing. */
+.battle-screen .touch-controls.is-paused-dim {
+  visibility: hidden;
+}
+
 /* Subtle alignment grid visible only while editing layout */
 .touch-controls.is-editing {
   opacity: 1;

@@ -58,10 +58,14 @@ describe('unified desktop & touch controls', () => {
   it('scales touch clusters down on short frames, never below the floor', () => {
     expect(touchFrameScale(540)).toBe(1);
     expect(touchFrameScale(1080)).toBe(1);
-    // 404px-tall landscape phone (the reported "insane" case): ~0.75x, so a
-    // 140px joystick at layout scale 1.4 renders ~147px instead of ~196px.
-    expect(touchFrameScale(404)).toBeCloseTo(404 / 480, 5);
-    expect(Math.round(140 * 1.4 * touchFrameScale(404))).toBe(165);
+    // Common landscape phones (390px tall) fit the stacked clusters at full
+    // size (~222px at scale 1), so the frame factor stays 1 there — the
+    // audit measured 33px direction buttons under the old 480 reference.
+    expect(touchFrameScale(390)).toBe(1);
+    expect(touchFrameScale(404)).toBe(1);
+    // Genuinely short frames shrink toward the 380px reference, floored.
+    expect(touchFrameScale(342)).toBeCloseTo(342 / 380, 5);
+    expect(Math.round(140 * 1.4 * touchFrameScale(342))).toBe(176);
     expect(touchFrameScale(200)).toBe(0.7); // floor keeps buttons tappable
     expect(touchFrameScale(0)).toBe(1); // unmeasured frame: no scaling
   });
