@@ -4,12 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#11453c9",
+    "version": "#47c2565",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Wisteria Frontier: renumber Ch. VIII-X,…",
+    "title": "Stage pets: repaint Mochi/Kurobo/Silkie/Chib…",
     "highlights": [
-      "Wisteria Frontier: renumber Ch. VIII-X, sync canon & wire zero-bloat lore hooks",
+      "Stage pets: repaint Mochi/Kurobo/Silkie/Chibi-Kage atlases painterly",
+      "Stage pets: shared 4x7 projectile & assist VFX sheet (handoff s.7)",
       "Phone UI audit fixes: landscape breakpoints, safe-area insets, 44px targets & top-center toasts",
       "Stage pets: 4x4 animated combat atlases for all 7 stage companions",
       "Add Section 7 projectile & assist VFX sprite spec to stage pets handoff",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add benchmark link to the title/mode screen",
       "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
-      "Make PixiJS prototype a playable one-hero/one-stage slice",
-      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)"
+      "Make PixiJS prototype a playable one-hero/one-stage slice"
     ]
   },
   {
@@ -162,7 +162,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
-      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -190,7 +189,8 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path"
+      "Open Normal/Hell through the dev-unlock path",
+      "Log every lord fight: clock, damage, DPS, phase and level"
     ]
   },
   {
