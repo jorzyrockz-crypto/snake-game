@@ -1422,7 +1422,7 @@ export default function App() {
   return (
     <div id="app" className={appClassName} data-gfx-preset={save.graphics.preset}>
       <TouchSafeguardHost screen={screen} onFallbackBack={handleFallbackInAppBack} />
-      {screen !== 'battle' && screen !== 'menu' && !editingTouchLayout && !(screen === 'title' && !allArtReady) && (
+      {screen !== 'battle' && screen !== 'menu' && screen !== 'title' && !editingTouchLayout && (
         <SettingsButton buttonRef={settingsGearRef} onClick={() => openSettings('audio')} />
       )}
       {!hideOuterChrome && (
@@ -1450,6 +1450,8 @@ export default function App() {
             onSurvival={() => openMenu('survival', { stageSelect: true })}
             onSelectMode={(mode) => openMenu(mode, { stageSelect: mode === 'survival' || mode === 'bossRush' })}
             onOpenArena={() => setArenaOpen(true)}
+            onOpenSettings={() => openSettings('audio')}
+            settingsGearRef={settingsGearRef}
             onToggleMute={toggleMute}
             onCredits={() => setScreen('credits')}
             onUiCue={handleUiCue}

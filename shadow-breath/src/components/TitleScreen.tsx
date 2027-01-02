@@ -1,4 +1,4 @@
-import {useEffect, useState, useRef} from 'react';
+import {useEffect, useState, useRef, type Ref} from 'react';
 import { CampaignEmblem, ModeEmblem } from './ModeEmblem';
 import { assetUrl, type DownloadProgress } from '../game/assets';
 import { GAME_UPDATES } from '../game/updates';
@@ -7,6 +7,7 @@ import { STORY_CHAPTERS } from '../game/config';
 import { totalStarsFor } from '../game/difficulty';
 import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { SettingsButton } from './SettingsButton';
 import { menuAmbientParticlesMode } from '../game/graphicsSettings';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import type { AudioManager, UiCue } from '../audio';
@@ -33,6 +34,12 @@ interface TitleScreenProps {
   audio: AudioManager;
   /** Tactile cue callback — the modal backdrop has no delegated click of its own. */
   onUiCue?: (cue: UiCue, value?: number) => void;
+  /** Opens the settings dialog. The header gear is this screen's local copy
+   *  of the global chrome gear (App hides its own while title is shown). */
+  onOpenSettings?: () => void;
+  /** Forwarded to the local header gear so App can hand focus back to it
+   *  when the settings dialog closes. */
+  settingsGearRef?: Ref<HTMLButtonElement>;
 }
 
 type HomeModeCard = {
@@ -101,6 +108,8 @@ export function TitleScreen({
   onCredits,
   audio,
   onUiCue,
+  onOpenSettings,
+  settingsGearRef,
 }: TitleScreenProps) {
   const storyStars = totalStarsFor(save.chapterStars, save.difficulty);
   const maxStoryStars = STORY_CHAPTERS * 3;
@@ -246,6 +255,9 @@ export function TitleScreen({
         <button type="button" className="title-topline-mail" ref={mailButtonRef} data-sfx="toggle" aria-label="Feedback" title="Feedback" onClick={() => setFeedbackOpen(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>
         </button>
+        {!loading && (
+          <SettingsButton buttonRef={settingsGearRef} onClick={() => onOpenSettings?.()} />
+        )}
       </div>
       <div className="title-content">
         <div className="title-copy">

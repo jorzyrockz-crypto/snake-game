@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#452bc7b",
+    "version": "#8643a22",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Header declutter: title feedback/gear…",
+    "title": "Title header: render the settings gear…",
     "highlights": [
+      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
+      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
@@ -59,6 +61,9 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
       "Deep mobile audit round 2: short-screen panels, brand, targets",
       "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
+      "Raise mobile overlay touch targets to 36-44px floors",
+      "Fix mobile landscape hub: topbar crush and small touch targets",
+      "Fix home/hub layout at preview and short-landscape sizes",
       "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
       "Pet selection: compact icon strip instead of full roster cards",
       "Shop cards: icon-left layout for Arena Exchange and Staples",
@@ -66,10 +71,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add painted WebP icons for every Arena Exchange and Staples item",
       "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
       "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
-      "Undo hero rename: Asta is Vexa again",
-      "Finish Asta rename in docs, scripts, and manifest leftovers",
-      "Add missing lord death sprite -mobile twins",
-      "Rename hero Vexa → Asta (id, assets, saves migrated)"
+      "Undo hero rename: Asta is Vexa again"
     ]
   },
   {
@@ -155,7 +157,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
-      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -183,7 +184,8 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path"
+      "Open Normal/Hell through the dev-unlock path",
+      "Log every lord fight: clock, damage, DPS, phase and level"
     ]
   },
   {
