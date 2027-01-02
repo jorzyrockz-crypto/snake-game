@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#e9d67d1",
+    "version": "#ce552dc",
     "date": "Jan 2, 2027",
-    "tag": "NEW",
-    "title": "Touch customization v2 (MLBB-inspired):…",
+    "tag": "UI",
+    "title": "Pad UI polish (MLBB-inspired): cooldown…",
     "highlights": [
+      "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
       "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
     ]
   },
