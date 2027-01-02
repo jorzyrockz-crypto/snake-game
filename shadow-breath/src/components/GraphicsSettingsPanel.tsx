@@ -65,7 +65,7 @@ export function GraphicsSettingsPanel({
 
   const selectPreset = (preset: GraphicsPresetId) => {
     // Hero Sprite Quality is a separate dial: preset switches keep it.
-    onChange(applyGraphicsPreset(preset, settings.showFps, settings.heroSpriteQuality));
+    onChange(applyGraphicsPreset(preset, settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade));
   };
 
   return (
@@ -298,6 +298,19 @@ export function GraphicsSettingsPanel({
             onClick={() => patch({ showFps: !settings.showFps })}
           >
             {settings.showFps ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="graphics-toggle-item">
+          <span className="audio-label">Cinematic Grade</span>
+          <button
+            type="button"
+            data-sfx="toggle"
+            aria-pressed={settings.cinematicGrade}
+            className={`audio-toggle${settings.cinematicGrade ? ' is-on' : ''}`}
+            onClick={() => patch({ cinematicGrade: !settings.cinematicGrade })}
+          >
+            {settings.cinematicGrade ? 'On' : 'Off'}
           </button>
         </div>
       </div>

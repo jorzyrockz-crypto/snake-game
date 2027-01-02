@@ -689,7 +689,7 @@ export class AssetLibrary {
       addHomeKey(backdropForStage(chapter, 'story').asset);
       addHomeKey(BOSS_ATLASES[stageContentFor(chapter).boss].asset);
     }
-    addHomeKey(register('titleSplash', 'splash-screen.webp', 1920, 1080));
+    addHomeKey(register('titleSplash', 'splash-heroes.webp', 1920, 1080));
     // Dojo duel YOU WIN / YOU LOSE overlay emblems (generated art, 768px).
     addHomeKey(register('duelWinArt', 'duel-win-alpha.webp', 768, 768));
     addHomeKey(register('duelLoseArt', 'duel-lose-alpha.webp', 768, 768));
