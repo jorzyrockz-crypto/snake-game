@@ -1679,3 +1679,125 @@
     height: 28px;
   }
 }
+
+/* ── Gemini Frontend Design: Mobile-first Settings Layout ─────────────────── */
+.settings-util-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.settings-fullscreen-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-right: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.settings-fullscreen-label input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #fde68a;
+}
+
+.settings-reset-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-reset-warn {
+  font-size: 12px;
+  color: #fda4af;
+}
+
+.settings-reset-danger {
+  color: #fb7185;
+  border-bottom-color: rgba(251, 113, 133, 0.78);
+}
+
+.settings-reset-trigger {
+  color: #fb7185;
+  border-bottom-color: rgba(251, 113, 133, 0.45);
+}
+
+.settings-cache-size {
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-cache-btn {
+  background: none;
+  border: none;
+  padding: 6px 2px;
+  min-height: 36px;
+  color: #fde68a;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-cache-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Use wide horizontal canvas on landscape phones so Audio & Graphics fit with minimal scroll */
+  .audio-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 24px;
+    align-items: start;
+  }
+  .audio-panel-head,
+  .audio-row-inline,
+  .audio-preview-block {
+    grid-column: 1 / -1;
+  }
+  .audio-row {
+    padding: 4px 0;
+  }
+  .graphics-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 24px;
+    align-items: start;
+  }
+  .graphics-preset-bar,
+  .graphics-toggles-grid {
+    grid-column: 1 / -1;
+  }
+  .graphics-inline-row {
+    padding: 6px 0;
+  }
+  .settings-tabs {
+    gap: 20px;
+    padding-bottom: 4px;
+  }
+  .settings-util-bar {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+  .settings-foot-note {
+    font-size: 11px;
+    margin-top: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-cache-btn {
+    transition: none;
+  }
+}

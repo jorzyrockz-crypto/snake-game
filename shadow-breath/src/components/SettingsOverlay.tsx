@@ -132,10 +132,7 @@ export function SettingsOverlay({
         onClick={(event) => event.stopPropagation()}
       >
         <header className="settings-header">
-          <div>
-            <div className="settings-kicker">Game Options</div>
-            <h2>Settings</h2>
-          </div>
+          <h2>Settings</h2>
           <button
             ref={doneRef}
             className="settings-done-link"
@@ -192,22 +189,9 @@ export function SettingsOverlay({
         </div>
 
         {(onChangeAutoFullscreen || onResetSave) && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 12,
-              marginTop: 14,
-              paddingTop: 12,
-              borderTop: '1px solid rgba(255,255,255,0.08)',
-              fontSize: 13,
-              color: '#cbd5e1',
-            }}
-          >
+          <div className="settings-util-bar">
             {onChangeAutoFullscreen ? (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <label className="settings-fullscreen-label">
                 <input
                   type="checkbox"
                   checked={autoFullscreen}
@@ -219,19 +203,18 @@ export function SettingsOverlay({
 
             {onResetSave && (
               confirmReset ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: '#fda4af' }}>Wipe all save data?</span>
+                <div className="settings-reset-confirm">
+                  <span className="settings-reset-warn">Wipe all save data?</span>
                   <button
                     type="button"
-                    className="audio-toggle"
+                    className="audio-toggle settings-reset-danger"
                     data-sfx="custom"
                     onClick={() => {
                       setConfirmReset(false);
                       onResetSave();
                     }}
-                    style={{ color: '#fb7185', borderBottomColor: 'rgba(251,113,133,0.75)' }}
                   >
-                    Confirm Reset
+                    Confirm reset
                   </button>
                   <button
                     type="button"
@@ -245,12 +228,11 @@ export function SettingsOverlay({
               ) : (
                 <button
                   type="button"
-                  className="audio-toggle"
+                  className="audio-toggle settings-reset-trigger"
                   data-sfx="toggle"
                   onClick={() => setConfirmReset(true)}
-                  style={{ color: '#fb7185', borderBottomColor: 'rgba(251,113,133,0.5)' }}
                 >
-                  Reset Save
+                  Reset save
                 </button>
               )
             )}
@@ -258,28 +240,19 @@ export function SettingsOverlay({
         )}
 
         <p className="settings-foot-note">
-          Audio, graphics, touch layout, and keybindings save automatically on this device.
+          Settings save automatically on this device.
           {supportsGameCache() && (
             <>
               {' · '}
-              <span>
-                {cacheBytes !== null ? `Offline cache: ${formatCacheBytes(cacheBytes)}` : 'Offline cache active'}
+              <span className="settings-cache-size">
+                {cacheBytes !== null ? `Cache: ${formatCacheBytes(cacheBytes)}` : 'Cache active'}
               </span>
               {' · '}
               <button
                 type="button"
+                className="settings-cache-btn"
                 disabled={clearingCache}
                 onClick={() => { void handleClearCache(); }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  color: '#fde68a',
-                  font: 'inherit',
-                  textDecoration: 'underline',
-                  cursor: clearingCache ? 'default' : 'pointer',
-                  opacity: clearingCache ? 0.6 : 0.9,
-                }}
               >
                 {clearingCache ? 'Clearing…' : 'Clear cache'}
               </button>
