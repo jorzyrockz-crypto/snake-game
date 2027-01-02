@@ -380,10 +380,15 @@ export class GameRuntime {
     // collapses) before level 1 turns it off. Ambient particles are capped
     // at 'low' for the same reason. Desktop never reaches this branch.
     // Low-tier PHONES additionally get the profile's own floor dials (30fps
-    // cap, low combat VFX, no ambient, DPR 1.0, renderScale <= 0.8): the
-    // Chapter-5 Kitsune fight at a hand-picked Mobile/High preset (60fps,
-    // full particle stepping) is exactly the reported 3fps collapse, and
-    // the pixel budget alone does not fix the per-frame effect count.
+    // cap, low combat VFX, no ambient, and the bounded-crisp resolution
+    // floor below): the Chapter-5 Kitsune fight at a hand-picked
+    // Mobile/High preset (60fps, full particle stepping) is exactly the
+    // reported 3fps collapse, and the pixel budget alone does not fix the
+    // per-frame effect count. Resolution itself is floored, not capped:
+    // at 30fps with effects off, a 1.0/1.5 backing is cheap fill, while
+    // the old <=0.8/DPR-1.0 backing was upscaled ~2.5x by the browser to
+    // the physical screen — permanently blurry on exactly these phones.
+    // The governor still scales resolution down under real load.
     const lowTierCap = this.isMobile && this.mobileProfile.gpuTier === 'low';
     const lowPhoneCap = lowTierCap && this.mobileProfile.formFactor === 'phone';
     const g: GraphicsSettings = lowPhoneCap
@@ -392,8 +397,12 @@ export class GameRuntime {
           glowEnabled: false,
           ambientParticles: 'off',
           combatVfx: 'low',
-          dprCap: 1.0,
-          renderScale: Math.min(this.graphics.renderScale, 0.8),
+          // Bounded-crisp floor (was DPR 1.0 / renderScale <= 0.8): fixed
+          // at the Mobile preset's backing combo regardless of the picked
+          // preset, so a saved Low (0.75x) no longer renders blurry here.
+          // Degrade levels can still scale this down under sustained load.
+          dprCap: 1.5,
+          renderScale: 1.0,
           frameCap: 30,
         }
       : lowTierCap
@@ -419,14 +428,14 @@ export class GameRuntime {
     // renderScale down (x0.8 / x0.65) without dropping the DPR lift.
     // Balanced/Performance are untouched. The pixel-budget ceiling is lifted
     // separately in syncCanvasResolution.
-    // Exception: low-tier devices (`lowTierCap` — phones AND tablets on low
-    // GPUs) never take the lift. On a fill-bound Mali/Adreno the lifted
-    // backing store (~9x the capped pixels in landscape) collapses the frame
-    // rate, and the governor then pops resolution down/up in resize steps —
-    // constant visible flicker. Crisp keeps its HQ smoothing + full-res hero
-    // art there; only the backing blow-up is refused, so the tier cap the
-    // device was profiled for holds.
-    const base = withCrispHeroResolution(g, this.degradeLevel, !this.isMobile, !lowTierCap);
+    // Low-tier devices (`lowTierCap` — phones AND tablets on low GPUs) take
+    // the BOUNDED lift instead of the full native-DPR lift: flooring DPR at
+    // 1.5 / renderScale at 1.0 (no ~9x backing blow-up, so the governor's
+    // steps stay small instead of resize-popping between extremes) while
+    // still ending the old outcome where Crisp was refused outright and
+    // the tier-cap backing (~640px wide) was upscaled 2-3x — permanently
+    // blurry. Low phones already sit on this floor via lowPhoneCap above.
+    const base = withCrispHeroResolution(g, this.degradeLevel, !this.isMobile, lowTierCap ? 'bounded' : true);
     const frameCap = effectiveFrameCap(base, this.degradeLevel, this.isMobile);
     if (this.degradeLevel === 0) {
       this.effectiveGraphics = frameCap === base.frameCap ? base : { ...base, frameCap };
@@ -1005,7 +1014,7 @@ export class GameRuntime {
     // Match backing bitmap to true viewport aspect ratio (fills 100vw × 100dvh on
     // tablets & wide phones without black bars, clamped cleanly for GPU headroom).
     // Mobile/tablet Android additionally clamps to a per-device pixel budget
-    // (phone low-GPU ≈ 0.5M px, tablet ≈ 2.7M px, desktop 4.1M px): a 2560×1600
+    // (phone low-GPU ≈ 0.92M px, tablet ≈ 2.7M px, desktop 4.1M px): a 2560×1600
     // backing store at 60fps is 246M px/s of fill, which is what heats a
     // Mali/Adreno phone, not the sprite count.
     let targetW = Math.round(cssW * dpr * this.effectiveGraphics.renderScale);
