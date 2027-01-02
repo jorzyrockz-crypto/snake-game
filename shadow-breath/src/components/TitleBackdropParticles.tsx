@@ -8,7 +8,9 @@ type TitleParticleKind =
   | 'spiritWisp'
   | 'frostShard'
   | 'cinderStreak'
-  | 'ash';
+  | 'ash'
+  | 'sakura'
+  | 'sakuraDeep';
 
 interface TitleParticle {
   kind: TitleParticleKind;
@@ -33,13 +35,22 @@ interface TitleParticle {
 const MAX_DT = 0.05;
 const EMBER_COLORS = ['#ff3b1f', '#ff6d00', '#fb923c', '#fde047'] as const;
 const WISP_COLORS = ['#e0f2fe', '#7dd3fc', '#bae6fd', '#67e8f9'] as const;
+const SAKURA_COLORS = ['#ffd9e8', '#ffb9d2', '#f9a8c9', '#ffe7f1', '#fbcfe8'] as const;
 
-const POOL_SPECS: ReadonlyArray<{ kind: TitleParticleKind; count: number }> = [
+const LEGACY_POOL_SPECS: ReadonlyArray<{ kind: TitleParticleKind; count: number }> = [
   { kind: 'ember', count: 36 },
   { kind: 'spiritWisp', count: 20 },
   { kind: 'frostShard', count: 10 },
   { kind: 'cinderStreak', count: 8 },
   { kind: 'ash', count: 10 },
+];
+
+/** Title-screen ambience: drifting sakura petals over faint moonlit motes. */
+const SAKURA_POOL_SPECS: ReadonlyArray<{ kind: TitleParticleKind; count: number }> = [
+  { kind: 'sakura', count: 30 },
+  { kind: 'spiritWisp', count: 14 },
+  { kind: 'frostShard', count: 6 },
+  { kind: 'sakuraDeep', count: 10 },
 ];
 
 function createEmptyParticle(): TitleParticle {
@@ -87,6 +98,32 @@ function createWispStamps(): HTMLCanvasElement[] {
     }
     return canvas;
   });
+}
+
+/**
+ * One sakura petal: rounded blade with the signature notched tip, base at the
+ * bottom. `size` is the half-width, `size2` the length. The horizontal squash
+ * oscillates with the particle phase so the petal reads as fluttering/tumbling
+ * instead of sliding like a decal.
+ */
+function drawSakuraPetal(ctx: CanvasRenderingContext2D, p: TitleParticle, color: string): void {
+  const wHalf = p.size;
+  const len = p.size2;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rotation);
+  const flip = Math.cos(p.phase * 1.9);
+  ctx.scale(0.3 + 0.7 * Math.abs(flip), 1);
+  ctx.beginPath();
+  ctx.moveTo(0, len * 0.5);
+  ctx.bezierCurveTo(wHalf * 0.95, len * 0.18, wHalf * 0.9, -len * 0.32, wHalf * 0.34, -len * 0.5);
+  ctx.lineTo(0, -len * 0.3);
+  ctx.lineTo(-wHalf * 0.34, -len * 0.5);
+  ctx.bezierCurveTo(-wHalf * 0.9, -len * 0.32, -wHalf * 0.95, len * 0.18, 0, len * 0.5);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
 }
 
 function resetParticle(
@@ -187,17 +224,54 @@ function resetParticle(
       p.vRot = (r() - 0.5) * 1.8;
       p.colorIndex = 0;
       break;
+    case 'sakura':
+      // Petals let go from the wisteria branches up top, fluttering down
+      p.x = (r() * 1.06 - 0.03) * width;
+      p.y = prewarm ? r() * height : -16 - r() * 70;
+      p.vx = (-14 + r() * 20) * scale;
+      p.vy = (16 + r() * 22) * scale;
+      p.size = (3.2 + r() * 3.4) * scale;
+      p.size2 = p.size * (2.1 + r() * 0.7);
+      p.baseAlpha = 0.5 + r() * 0.4;
+      p.maxLife = 10 + r() * 7;
+      p.life = prewarm ? r() * p.maxLife : p.maxLife;
+      p.swayAmp = (22 + r() * 34) * scale;
+      p.swayFreq = 0.9 + r() * 1.1;
+      p.rotation = r() * Math.PI * 2;
+      p.vRot = (r() - 0.5) * 1.6;
+      p.colorIndex = Math.floor(r() * SAKURA_COLORS.length);
+      break;
+    case 'sakuraDeep':
+      // Near-camera petals: bigger, faster, softer — foreground depth layer
+      p.x = (r() * 1.08 - 0.04) * width;
+      p.y = prewarm ? r() * height : -24 - r() * 80;
+      p.vx = (-18 + r() * 24) * scale;
+      p.vy = (22 + r() * 26) * scale;
+      p.size = (6 + r() * 6) * scale;
+      p.size2 = p.size * (2.0 + r() * 0.8);
+      p.baseAlpha = 0.26 + r() * 0.28;
+      p.maxLife = 8 + r() * 6;
+      p.life = prewarm ? r() * p.maxLife : p.maxLife;
+      p.swayAmp = (26 + r() * 36) * scale;
+      p.swayFreq = 0.7 + r() * 0.9;
+      p.rotation = r() * Math.PI * 2;
+      p.vRot = (r() - 0.5) * 1.4;
+      p.colorIndex = Math.floor(r() * SAKURA_COLORS.length);
+      break;
   }
 
   p.alpha = p.baseAlpha;
 }
 
 /**
- * Lightweight, zero-GC atmospheric particle overlay for the Home / Title screen,
- * styled after BossBackdropParticles to match splash-screen.webp's volcanic embers,
- * cool frost shards, and drifting spirit wisps.
+ * Lightweight, zero-GC atmospheric particle overlay for the Home / Title screen.
+ * Default set matches the volcanic unlock overlays (embers, cinder streaks, ash);
+ * `sakura` swaps in drifting petals + faint moonlit motes for the title screen.
  */
-export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientParticlesMode } = {}) {
+export function TitleBackdropParticles({
+  mode = 'full',
+  sakura = false,
+}: { mode?: AmbientParticlesMode; sakura?: boolean } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -213,7 +287,7 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
 
     const wispStamps = createWispStamps();
     const scale = mode === 'low' ? 0.45 : 1;
-    const scaledSpecs = POOL_SPECS.map((spec) => ({
+    const scaledSpecs = (sakura ? SAKURA_POOL_SPECS : LEGACY_POOL_SPECS).map((spec) => ({
       kind: spec.kind,
       count: Math.max(1, Math.round(spec.count * scale)),
     }));
@@ -332,6 +406,28 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
             }
             break;
           }
+          case 'sakura': {
+            p.x += (p.vx + Math.sin(p.phase) * p.swayAmp) * dt;
+            p.y += (p.vy + Math.sin(p.phase * 1.3) * 5) * dt;
+            p.rotation += p.vRot * dt;
+            const fade = Math.min(1, p.life / 1.2, (p.maxLife - p.life) / 0.8);
+            p.alpha = clampAlpha(p.baseAlpha * fade, 0.88);
+            if (p.life <= 0 || p.y > height + 28 || p.x < -48 || p.x > width + 48) {
+              resetParticle(p, p.kind, width, height, false);
+            }
+            break;
+          }
+          case 'sakuraDeep': {
+            p.x += (p.vx + Math.sin(p.phase) * p.swayAmp) * dt;
+            p.y += (p.vy + Math.sin(p.phase * 1.3) * 6) * dt;
+            p.rotation += p.vRot * dt;
+            const fade = Math.min(1, p.life / 1.0, (p.maxLife - p.life) / 0.7);
+            p.alpha = clampAlpha(p.baseAlpha * fade, 0.5);
+            if (p.life <= 0 || p.y > height + 32 || p.x < -56 || p.x > width + 56) {
+              resetParticle(p, p.kind, width, height, false);
+            }
+            break;
+          }
         }
       }
     };
@@ -349,18 +445,23 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
       ctx.fillStyle = haze;
       ctx.fillRect(0, height - hazeH, width, hazeH);
 
-      // Normal pass: foreground ash flakes
+      // Normal pass: sakura petals (background layer) / legacy ash flakes
       ctx.save();
       for (let i = 0; i < pool.length; i += 1) {
         const p = pool[i];
-        if (p.kind !== 'ash' || p.alpha <= 0.01) continue;
-        ctx.globalAlpha = p.alpha;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-        ctx.fillStyle = '#18181b';
-        ctx.fillRect(-p.size, -p.size2, p.size * 2, p.size2 * 2);
-        ctx.restore();
+        if (p.alpha <= 0.01) continue;
+        if (p.kind === 'sakura') {
+          ctx.globalAlpha = p.alpha;
+          drawSakuraPetal(ctx, p, SAKURA_COLORS[p.colorIndex] ?? SAKURA_COLORS[0]);
+        } else if (p.kind === 'ash') {
+          ctx.globalAlpha = p.alpha;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation);
+          ctx.fillStyle = '#18181b';
+          ctx.fillRect(-p.size, -p.size2, p.size * 2, p.size2 * 2);
+          ctx.restore();
+        }
       }
       ctx.restore();
 
@@ -409,6 +510,16 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
           ctx.lineTo(p.x + p.size2, p.y + 1.8);
           ctx.stroke();
         }
+      }
+      ctx.restore();
+
+      // Foreground sakura petals drifting nearest the camera
+      ctx.save();
+      for (let i = 0; i < pool.length; i += 1) {
+        const p = pool[i];
+        if (p.kind !== 'sakuraDeep' || p.alpha <= 0.01) continue;
+        ctx.globalAlpha = p.alpha;
+        drawSakuraPetal(ctx, p, SAKURA_COLORS[p.colorIndex] ?? SAKURA_COLORS[0]);
       }
       ctx.restore();
     };
@@ -460,7 +571,7 @@ export function TitleBackdropParticles({ mode = 'full' }: { mode?: AmbientPartic
       window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [mode]);
+  }, [mode, sakura]);
 
   if (mode === 'off') return null;
   return <canvas ref={canvasRef} className="title-particles" aria-hidden="true" />;
