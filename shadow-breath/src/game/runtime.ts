@@ -207,6 +207,9 @@ export class GameRuntime {
    *  are byte-identical to before. */
   private readonly mobileProfile: MobilePerfProfile;
   private wakeLock: { release: () => Promise<void> } | null = null;
+  private pixiRenderer: import('./pixiRenderer').PixiBattleRenderer | null = null;
+  private pixiLoading = false;
+  private pixiFailed = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -320,7 +323,60 @@ export class GameRuntime {
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.keyboard.clear();
     this.touch.clear();
+    this.teardownPixiRenderer();
     void this.releaseWakeLock();
+  }
+
+  private syncPixiRendererState(): void {
+    const wantPixi = this.graphics.battleRenderer === 'pixi' && !this.pixiFailed;
+    if (!wantPixi) {
+      if (this.pixiRenderer) this.teardownPixiRenderer();
+      return;
+    }
+    if (this.pixiRenderer || this.pixiLoading || this.disposed) return;
+    const parent = this.canvas.parentElement;
+    if (!parent) return;
+    this.pixiLoading = true;
+    const resolution = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+    void import('./pixiRenderer')
+      .then(({ PixiBattleRenderer }) =>
+        PixiBattleRenderer.create(this.assets, {
+          resolution,
+          onContextLost: () => {
+            this.pixiFailed = true;
+            this.teardownPixiRenderer();
+          },
+        }),
+      )
+      .then((renderer) => {
+        this.pixiLoading = false;
+        if (this.disposed || this.graphics.battleRenderer !== 'pixi' || this.pixiFailed) {
+          renderer.destroy();
+          return;
+        }
+        renderer.canvas.style.position = 'absolute';
+        renderer.canvas.style.inset = '0';
+        renderer.canvas.style.width = '100%';
+        renderer.canvas.style.height = '100%';
+        renderer.canvas.style.pointerEvents = 'none';
+        renderer.canvas.setAttribute('aria-hidden', 'true');
+        this.canvas.insertAdjacentElement('afterend', renderer.canvas);
+        this.canvas.style.visibility = 'hidden';
+        this.pixiRenderer = renderer;
+      })
+      .catch(() => {
+        this.pixiLoading = false;
+        this.pixiFailed = true;
+        this.teardownPixiRenderer();
+      });
+  }
+
+  private teardownPixiRenderer(): void {
+    if (this.pixiRenderer) {
+      this.pixiRenderer.destroy();
+      this.pixiRenderer = null;
+    }
+    this.canvas.style.visibility = '';
   }
 
   private async requestWakeLock(): Promise<void> {
@@ -434,9 +490,11 @@ export class GameRuntime {
           combatVfx: 'low',
           // Stable flicker-free floor for weak GPUs: avoid 1.5× DPR fill-rate spikes
           // that trigger adaptive-governor canvas resizes (visible flicker).
+          // Still honor an explicit user choice of Hero Sprite Quality: 'crisp'
+          // (which invokes the bounded 1.0× / DPR 1.5 lift in withCrispHeroResolution).
           dprCap: Math.min(this.graphics.dprCap, 1.0),
           renderScale: Math.min(this.graphics.renderScale, 0.75),
-          heroSpriteQuality: this.graphics.heroSpriteQuality === 'performance' ? 'performance' : 'balanced',
+          heroSpriteQuality: this.graphics.heroSpriteQuality,
           frameCap: 30,
         }
       : lowTierCap
@@ -1022,6 +1080,7 @@ export class GameRuntime {
 
   setGraphicsSettings(next: GraphicsSettings): void {
     this.graphics = next;
+    if (next.battleRenderer !== 'pixi') this.pixiFailed = false;
     this.frameDueAt = 0;
     this.resetDegrade();
     if (!next.showFps) {
@@ -1029,6 +1088,7 @@ export class GameRuntime {
       this.fpsWindowStart = 0;
     }
     this.syncCanvasResolution();
+    this.syncPixiRendererState();
   }
 
   private viewportTransform = { width: GAME_WIDTH, height: GAME_HEIGHT, scale: 1, offsetX: 0, offsetY: 0, viewWidth: GAME_WIDTH };
@@ -1380,19 +1440,26 @@ export class GameRuntime {
     this.syncCanvasResolution();
     const vt = this.viewportTransform;
     // Paint full-bleed stage backdrop across the outer tablet/phone margins (no black bars)
-    this.context.setTransform(1, 0, 0, 1, 0, 0);
-    if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
-      drawBackdropCover(
-        this.context,
-        this.assets,
-        stageFor(this.state.mode, this.state.chapter, this.state.wave),
-        this.state.mode,
-        vt.width,
-        vt.height,
-      );
+    this.syncPixiRendererState();
+    if (this.pixiRenderer) {
+      const targetRes = this.effectiveGraphics.renderScale * Math.min(window.devicePixelRatio || 1, this.effectiveGraphics.dprCap);
+      this.pixiRenderer.setResolution(targetRes);
+      this.pixiRenderer.render(this.state, this.effectiveGraphics);
+    } else {
+      this.context.setTransform(1, 0, 0, 1, 0, 0);
+      if (vt.offsetX > 0.5 || vt.offsetY > 0.5) {
+        drawBackdropCover(
+          this.context,
+          this.assets,
+          stageFor(this.state.mode, this.state.chapter, this.state.wave),
+          this.state.mode,
+          vt.width,
+          vt.height,
+        );
+      }
+      this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
+      drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
     }
-    this.context.setTransform(vt.scale, 0, 0, vt.scale, vt.offsetX, vt.offsetY);
-    drawGame(this.context, this.state, this.assets, this.backdropParticles, this.effectiveGraphics, vt.viewWidth);
     const simDurMs = drawStart - simStart;
     const drawDurMs = performance.now() - drawStart;
     this.simMsWindow += simDurMs;

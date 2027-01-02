@@ -26,6 +26,11 @@ export type HeroSpriteQuality = 'crisp' | 'balanced' | 'performance';
 /** Canvas loop cap. Two vsync divisors only: every display rate lands on one
  *  cleanly (60Hz→60, 120Hz→60, 90Hz→60 average), and 30 is the battery dial. */
 export type FrameCap = 60 | 30;
+/** Battle renderer selection, independent from presets:
+ *  - 'auto': picks the recommended stable renderer (Canvas 2D until PixiJS parity completes, then PixiJS on capable devices).
+ *  - 'pixi': opt in to the GPU-batched WebGL PixiJS renderer for razor-sharp sprites and 0-hitch frames (auto-falls back to Canvas 2D if WebGL fails).
+ *  - 'canvas': always use the classic Canvas 2D renderer. */
+export type BattleRendererMode = 'auto' | 'pixi' | 'canvas';
 
 export interface GraphicsSettings {
   preset: GraphicsPreset;
@@ -53,6 +58,8 @@ export interface GraphicsSettings {
    *  renders 90–120 full-canvas frames a second — double the heat and battery
    *  for no visual gain over 60. */
   frameCap: FrameCap;
+  /** Independent battle renderer dial (ignored by preset matching, preserved across preset switches). */
+  battleRenderer: BattleRendererMode;
 }
 
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['low', 'medium', 'mobile', 'high', 'ultra'];
@@ -73,6 +80,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     cinematicGrade: false,
     frameCap: 30,
+    battleRenderer: 'auto',
   },
   medium: {
     renderScale: 0.9,
@@ -86,6 +94,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     cinematicGrade: true,
     frameCap: 60,
+    battleRenderer: 'auto',
   },
   // Dedicated touch preset: a 1.5x backing store with the CPU-rasterized
   // effects off — shadow blur + ctx.filter are what cost framerate on phones,
@@ -106,6 +115,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     cinematicGrade: true,
     frameCap: 60,
+    battleRenderer: 'auto',
   },
   high: {
     renderScale: 1.0,
@@ -119,6 +129,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     cinematicGrade: true,
     frameCap: 60,
+    battleRenderer: 'auto',
   },
   // Ultra keeps the extra render scale but no longer stacks a 2.0 DPR cap on
   // top of it (2.0 × 1.25 = a 2.5× backing store ≈ 6.25× pixel fill). At
@@ -136,6 +147,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     showFps: false,
     cinematicGrade: true,
     frameCap: 60,
+    battleRenderer: 'auto',
   },
 };
 
@@ -172,6 +184,7 @@ export function applyGraphicsPreset(
   keepShowFps?: boolean,
   keepHeroSpriteQuality?: HeroSpriteQuality,
   keepCinematicGrade?: boolean,
+  keepBattleRenderer?: BattleRendererMode,
 ): GraphicsSettings {
   const base = GRAPHICS_PRESETS[preset];
   return {
@@ -185,6 +198,7 @@ export function applyGraphicsPreset(
     // switches and device migrations; only the player (or a full Reset,
     // which falls back to the preset default ON) changes it.
     ...(keepCinematicGrade !== undefined ? { cinematicGrade: keepCinematicGrade } : {}),
+    ...(keepBattleRenderer !== undefined ? { battleRenderer: keepBattleRenderer } : {}),
   };
 }
 
@@ -229,6 +243,10 @@ export function patchGraphicsSettings(
     showFps: patch.showFps ?? current.showFps,
     cinematicGrade: patch.cinematicGrade ?? current.cinematicGrade,
     frameCap: patch.frameCap === 30 ? 30 : patch.frameCap === 60 ? 60 : current.frameCap,
+    battleRenderer:
+      patch.battleRenderer === 'pixi' || patch.battleRenderer === 'canvas' || patch.battleRenderer === 'auto'
+        ? patch.battleRenderer
+        : current.battleRenderer,
   };
   return {
     ...merged,
@@ -285,6 +303,10 @@ export function sanitizeGraphicsSettings(
     // moonlit look is simply there (players can switch it off in Graphics).
     cinematicGrade: typeof input.cinematicGrade === 'boolean' ? input.cinematicGrade : true,
     frameCap: input.frameCap === 30 ? 30 : input.frameCap === 60 ? 60 : fallback.frameCap,
+    battleRenderer:
+      input.battleRenderer === 'pixi' || input.battleRenderer === 'canvas' || input.battleRenderer === 'auto'
+        ? input.battleRenderer
+        : 'auto',
   };
 
   return {

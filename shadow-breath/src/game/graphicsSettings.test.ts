@@ -89,17 +89,18 @@ describe('graphicsSettings', () => {
   });
 
   it('keeps Hero Sprite Quality as a separate dial: crisp by default, preset-independent, sanitized', () => {
-    // Every preset defaults to crisp (the always-crisp hero behaviour) —
-    // now including Low: seeding 'balanced' there left low-end phones on
-    // half-res mobile hero art over a 0.75x/DPR-1.0 backing that the
-    // browser upscaled ~2.5x (permanent blur). Low instead keeps its
-    // savings in effects/frame-cap and takes the bounded-crisp backing.
-    expect(GRAPHICS_PRESETS.low.heroSpriteQuality).toBe('crisp');
-    expect(GRAPHICS_PRESETS.low.renderScale).toBe(1.0);
-    expect(GRAPHICS_PRESETS.low.dprCap).toBe(1.5);
+    // Low uses the flicker-free weak-GPU floor (balanced hero, 0.75x, DPR 1.0);
+    // every other preset defaults to crisp. Users can still opt in to Crisp on Low.
+    expect(GRAPHICS_PRESETS.low.heroSpriteQuality).toBe('balanced');
+    expect(GRAPHICS_PRESETS.low.renderScale).toBe(0.75);
+    expect(GRAPHICS_PRESETS.low.dprCap).toBe(1.0);
     for (const id of ['medium', 'mobile', 'high', 'ultra'] as const) {
       expect(GRAPHICS_PRESETS[id].heroSpriteQuality).toBe('crisp');
     }
+    // Battle renderer is an independent dial defaulting to 'auto'.
+    expect(applyGraphicsPreset('ultra', undefined, undefined, undefined, 'pixi').battleRenderer).toBe('pixi');
+    expect(patchGraphicsSettings(applyGraphicsPreset('low'), { battleRenderer: 'pixi' }).preset).toBe('low');
+    expect(sanitizeGraphicsSettings({ battleRenderer: 'invalid' }).battleRenderer).toBe('auto');
     // The cinematic grade likewise seeds OFF on Low (a full-screen CSS
     // filter pass per repaint); every other preset keeps the default-ON grade.
     expect(GRAPHICS_PRESETS.low.cinematicGrade).toBe(false);

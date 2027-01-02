@@ -6,6 +6,7 @@ import {
   detectRecommendedGraphicsPreset,
   patchGraphicsSettings,
   type AmbientParticlesMode,
+  type BattleRendererMode,
   type CombatVfxMode,
   type FrameCap,
   type GraphicsPresetId,
@@ -45,6 +46,12 @@ const HERO_SPRITE_OPTIONS: readonly { id: HeroSpriteQuality; label: string }[] =
   { id: 'performance', label: 'Performance' },
 ];
 
+const RENDERER_OPTIONS: readonly { id: BattleRendererMode; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'canvas', label: 'Canvas 2D' },
+  { id: 'pixi', label: 'PixiJS' },
+];
+
 const VFX_OPTIONS: readonly { id: CombatVfxMode; label: string }[] = [
   { id: 'low', label: 'Low' },
   { id: 'full', label: 'Full' },
@@ -64,8 +71,8 @@ export function GraphicsSettingsPanel({
   };
 
   const selectPreset = (preset: GraphicsPresetId) => {
-    // Hero Sprite Quality is a separate dial: preset switches keep it.
-    onChange(applyGraphicsPreset(preset, settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade));
+    // Hero Sprite Quality, Cinematic Grade & Battle Renderer are separate dials: preset switches keep them.
+    onChange(applyGraphicsPreset(preset, settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade, settings.battleRenderer));
   };
 
   return (
@@ -253,6 +260,33 @@ export function GraphicsSettingsPanel({
               aria-checked={settings.heroSpriteQuality === opt.id}
               className={`controls-overlay-tab${settings.heroSpriteQuality === opt.id ? ' active' : ''}`}
               onClick={() => patch({ heroSpriteQuality: opt.id })}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Battle Renderer (independent dial) */}
+      <div className="graphics-row">
+        <div className="graphics-row-label">
+          <span className="audio-label">Battle Renderer</span>
+          {!compact && (
+            <span className="audio-sub">
+              PixiJS (Beta) = GPU WebGL sprites for crisp heroes &amp; smoother phones (falls back to Canvas 2D automatically)
+            </span>
+          )}
+        </div>
+        <div className="controls-overlay-tabs" role="radiogroup" aria-label="Battle renderer">
+          {RENDERER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              data-sfx="toggle"
+              aria-checked={settings.battleRenderer === opt.id}
+              className={`controls-overlay-tab${settings.battleRenderer === opt.id ? ' active' : ''}`}
+              onClick={() => patch({ battleRenderer: opt.id })}
             >
               {opt.label}
             </button>

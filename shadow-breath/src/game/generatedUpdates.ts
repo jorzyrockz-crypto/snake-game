@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#4594cee",
+    "version": "#f1a6cb0",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Fix phone Low preset lag and flicker (0.75x…",
+    "title": "Fix dual loading runners sizing and…",
     "highlights": [
+      "Fix dual loading runners sizing and baseline alignment",
       "Fix phone Low preset lag and flicker (0.75x / DPR 1.0 / balanced)",
       "Balance: slow-grind monster HP (+50/+200/+500), Stage 1 pacing, XP curve & passive dampeners",
       "Battle benchmark Pixi view: fight parity draws (HP bars, projectiles, bursts, hazards)",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
       "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
       "Stop Kurokage's projectile sheets doubling with their procedural cores",
-      "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
-      "Make Kitsune's wind-up cue legible against the painted backdrop"
+      "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist"
     ]
   },
   {

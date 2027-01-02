@@ -6341,13 +6341,15 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
     ctx.beginPath();
     ctx.ellipse(x, ground + 4, 34, 11, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 0.92;
-    ctx.font = '800 9px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(5,9,17,0.78)';
-    ctx.fillText(meta.label, x + 0.8, y - 103);
-    ctx.fillStyle = meta.color;
-    ctx.fillText(meta.label, x, y - 104);
+    if (richEffectsEnabled) {
+      ctx.globalAlpha = 0.92;
+      ctx.font = '800 9px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(5,9,17,0.78)';
+      ctx.fillText(meta.label, x + 0.8, y - 103);
+      ctx.fillStyle = meta.color;
+      ctx.fillText(meta.label, x, y - 104);
+    }
     ctx.restore();
   }
   const config = ENEMIES[enemy.kind];
