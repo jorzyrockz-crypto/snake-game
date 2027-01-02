@@ -3180,3 +3180,11 @@
   .spotlight-screen.is-map-view .spotlight-action-group,
   .spotlight-screen.is-map-view .spotlight-system-group { gap: 4px; }
 }
+
+/* Touch audit: roster rail and update list are horizontal/vertical
+   scrollers that previously fell back to `touch-action: auto` (pinch
+   zoom could interrupt a flick-scroll). Allow panning, block pinch. */
+.spotlight-roster,
+.spotlight-update-list {
+  touch-action: pan-x pan-y;
+}

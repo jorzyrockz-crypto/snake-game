@@ -1610,3 +1610,21 @@
     display: none;
   }
 }
+
+/* Touch audit: the settings volume slider was a 24px-tall track with an
+   18px thumb — the smallest grab target in the app. On coarse pointers
+   give it a 40px hit strip and a 28px thumb. Fine pointers keep the
+   slim 3px-silhouette look. */
+@media (pointer: coarse) {
+  .audio-slider {
+    height: 40px;
+  }
+  .audio-slider::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+  .audio-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}

@@ -389,7 +389,7 @@
   display: grid;
   place-items: center;
   color: #fde68a;
-  font-size: 12px;
+  font-size: 21px;
   font-weight: 900;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
   pointer-events: none;
@@ -492,7 +492,7 @@
   display: grid;
   place-items: center;
   color: #fde68a;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 900;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
   pointer-events: none;
@@ -980,13 +980,130 @@
     min-height: 48px;
   }
 
-  /* Editor slider thumb: 20px -> 24px for easier grabbing on touch */
+  /* Editor slider thumb: 20px -> 28px for easier grabbing on touch */
   .touch-editor-slider input[type="range"]::-webkit-slider-thumb {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
   }
   .touch-editor-slider input[type="range"]::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
   }
+}
+
+/* =========================================================================
+   Floating joystick core, live battle-edit overlay, profile controls
+   (touch customization v2: per-button opacity, deadzone/stick options,
+   named profiles, in-battle editing over the frozen frame)
+   ========================================================================= */
+
+/* The ring, guide buttons and knob ride inside one core span so floating
+   mode can translate the whole stick under the thumb with one transform.
+   The pad itself stays put (its box is the grab area and the fixed-mode
+   geometry), so fixed mode is visually identical to before. */
+.touch-controls .joystick-core {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.touch-controls .joystick-core button {
+  pointer-events: none;
+}
+
+/* Live in-battle editing: the editor bar floats over the paused battle
+   while the battle's own TouchControls render their editing chrome. The
+   overlay never blocks touches outside the bar itself. */
+.touch-editor-live-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.touch-editor-live-overlay .touch-editor-bar {
+  pointer-events: auto;
+}
+
+/* Editing must be visible even if the touch overlay setting is off. */
+.battle-screen .touch-controls.is-editing {
+  display: block;
+}
+
+/* Profile row: switch / rename / create / delete named layouts + per-hero pin */
+.touch-editor-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.touch-editor-profile-select,
+.touch-editor-profile-name {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 168, 87, 0.4);
+  background: rgba(8, 13, 24, 0.85);
+  color: #f5e7c6;
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  outline: none;
+}
+
+.touch-editor-profile-name {
+  width: 104px;
+}
+
+.touch-editor-profile-select:focus-visible,
+.touch-editor-profile-name:focus-visible {
+  border-color: rgba(253, 230, 138, 0.9);
+}
+
+@media (pointer: coarse) {
+  .touch-editor-profile-select,
+  .touch-editor-profile-name {
+    min-height: 48px;
+  }
+}
+
+
+/* =========================================================================
+   Cooldown readability + ring joystick finish (MLBB-inspired polish)
+   The 20Hz overlay loop already toggles `.on-cd` on cooling buttons and
+   `.ready` when armed; wire the class to the icon treatment and enlarge
+   the countdown numerals (done above on the base rules). The conic sweep
+   stays — fraction-recovering wedge under a desaturated icon reads at a
+   glance on a bright battlefield.
+   ========================================================================= */
+
+.touch-medallion-img {
+  transition: filter 120ms ease;
+}
+
+.touch-controls .on-cd .touch-medallion-img {
+  filter: grayscale(0.85) brightness(0.5);
+}
+
+.touch-medallion-glyph {
+  transition: opacity 120ms ease;
+}
+
+.touch-controls .on-cd .touch-medallion-glyph,
+.touch-controls .on-cd .utility-glyph {
+  opacity: 0.4;
+}
+
+/* Ring finish: see-through pad (MLBB-style minimal stick). Only the rim
+   and knob remain; the embedded direction guides fade out. */
+.touch-controls .move-pad.is-ring {
+  background: radial-gradient(circle at 50% 50%, rgba(10, 16, 28, 0.16) 0%, rgba(10, 16, 28, 0.05) 64%, rgba(10, 16, 28, 0) 80%);
+  border-color: rgba(246, 213, 138, 0.42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.touch-controls .move-pad.is-ring button {
+  opacity: 0;
 }

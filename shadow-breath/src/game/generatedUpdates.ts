@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#f915646",
+    "date": "Jan 2, 2027",
+    "tag": "NEW",
+    "title": "Stage 3 gets its own Dragon-Oni backdrop —…",
+    "highlights": [
+      "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art"
+    ]
+  },
+  {
     "version": "#87e4204",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",
