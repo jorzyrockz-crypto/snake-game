@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#809046d",
+    "version": "#9b6cafc",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "UI SFX batch 3: purchase / equip / salvage…",
+    "title": "Audit boss-fight appearance: every…",
     "highlights": [
+      "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
+      "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
       "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
       "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
       "UI SFX batch 2: dismiss / lift / drop / retry / card cues",

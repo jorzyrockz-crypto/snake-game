@@ -160,10 +160,9 @@ are present anyway).
   This is deliberate and load-bearing: `kurokageVfxFallback.test.ts` pins that a
   telegraph must never depend on art, because a dodge cue that vanishes on a cold
   cache is an unfair hit. The atlas VFX layers *on top* of these.
-- **Ranged-minion projectiles** — the one real gap, and it is minions, not
-  bosses: 5 of the 6 casters (`cinderBellCaster`, `stormWyrmling`, `eclipseHerald`,
-  `lanternKitsune`, `webSpinnerWeaver`) still draw procedural projectiles. The
-  Cursed Shrine Acolyte now has a sheet
-  (`MINION_PROJECTILE_ATLASES`); see `ART_ASSETS.md`.
+- **Ranged-minion projectiles** — this *was* the one real gap (minions, not
+  bosses), and it is now closed: all 6 casters have a projectile sheet in
+  `MINION_PROJECTILE_ATLASES`, so no caster draws a procedural projectile any
+  more. See `ART_ASSETS.md`.
 - **Near-empty atlas cells** in 14 attack sheets are the fade-out tail frames
   (row 3), which fade to black by design — not missing art.

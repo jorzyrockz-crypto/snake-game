@@ -131,24 +131,27 @@ generation prompt templates**, see
   `#000000` matte 4×4 additive sheet (the minion's `MINION_VFX_ATLASES` entry
   is the *cast burst* at the caster, not the shot). Same single-skill row
   layout as `ATLAS_AND_ART_STYLE_GUIDE.md` §5 — R0 telegraph/condense,
-  R1 flight loop, R2 impact, R3 fade — mapped in `drawEnemyProjectiles`
+  R1 flight loop, R2 impact, R3 fade — mapped in `drawMinionProjectileAtlas`
   (`renderer.ts`) from projectile life: spawn < 12%, flight loop at 10 fps,
   impact 75–92%, fade 92–100%. Drawn at 9× the collision radius (matching the
   Kurokage projectile sheets) under `lighter`, mirrored by `ctx.scale(dir, 1)`.
-  **Optional per minion** — a caster with no entry (or a missing file) keeps
-  the procedural projectile, so art never gates the shot. The other five
-  casters (`cinderBellCaster`, `stormWyrmling`, `eclipseHerald`,
-  `lanternKitsune`, `webSpinnerWeaver`) are still procedural.
+  The helper is shared by every `EnemyProjectileStyle`; a caster with no entry
+  (or a missing file) keeps its procedural projectile, so art never gates the
+  shot. All six casters now have a sheet:
 
-  | Caster | Boss | file |
-  | --- | --- | --- |
-  | Cursed Shrine Acolyte | Samurai | `minion-1-acolyte-talisman-projectile-atlas.webp` |
+  | Caster | Boss | style | file |
+  | --- | --- | --- | --- |
+  | Cursed Shrine Acolyte | Samurai | `talisman` | `minion-1-acolyte-talisman-projectile-atlas.webp` |
+  | Cinder Bell Caster | Asura | `orb` | `minion2-2-cinder-bell-projectile-atlas.webp` |
+  | Storm Wyrmling | Dragon-Oni | `bolt` | `minion-3-wyrmling-bolt-projectile-atlas.webp` |
+  | Eclipse Herald | Demon God | `bolt` | `minion-4-herald-bolt-projectile-atlas.webp` |
+  | Shrine Lantern Kitsune | Kitsune | `wisp` | `minion2-5-lantern-wisp-projectile-atlas.webp` |
+  | Web-Spinner Weaver | Arachnid | `venom` | `minion2-6-weaver-venom-projectile-atlas.webp` |
 
-  Shipped as lossy VP8 2048² + `-mobile.webp` 1024² twin; registered in the
-  per-stage minion preload wave (`assets.ts`) only for casters that have one.
-  Verified by `npm run verify:vfx` (11 sheets). Regression:
-  `src/game/minions.test.ts` → "ranged-minion projectile sheets".
-  QC: `docs/minion-projectile-talisman-qc.png`.
+  Each ships as lossy VP8 2048² + a 1024² `-mobile.webp` twin, registered in
+  the per-stage minion preload wave (`assets.ts`). Verified by
+  `npm run verify:vfx` (16 sheets). Regression: `src/game/minions.test.ts` →
+  "ranged-minion projectile sheets". QC: `docs/minion-projectiles-qc.png`.
 
 - **Ground/backgrounds:** per-stage backdrops via `BACKGROUNDS` keys plus
   procedural backdrop particles (`BossBackdropParticles`). Every stage has its

@@ -3730,6 +3730,11 @@ export const MINION_VFX_ATLASES: Record<MinionId, EffectAtlasDefinition> = {
  */
 export const MINION_PROJECTILE_ATLASES: Partial<Record<MinionId, EffectAtlasDefinition>> = {
   shrineAcolyte: minionVfxAtlas('minionProj1ShrineAcolyte', 'minion-1-acolyte-talisman-projectile-atlas.webp'),
+  cinderBellCaster: minionVfxAtlas('minionProj2CinderBell', 'minion2-2-cinder-bell-projectile-atlas.webp'),
+  stormWyrmling: minionVfxAtlas('minionProj1StormWyrmling', 'minion-3-wyrmling-bolt-projectile-atlas.webp'),
+  eclipseHerald: minionVfxAtlas('minionProj1EclipseHerald', 'minion-4-herald-bolt-projectile-atlas.webp'),
+  lanternKitsune: minionVfxAtlas('minionProj2LanternKitsune', 'minion2-5-lantern-wisp-projectile-atlas.webp'),
+  webSpinnerWeaver: minionVfxAtlas('minionProj2WebSpinner', 'minion2-6-weaver-venom-projectile-atlas.webp'),
 };
 
 /** Minion gameplay metadata (scale locked to 45%–55% of each boss's render height). */

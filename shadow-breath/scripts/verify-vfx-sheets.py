@@ -49,6 +49,11 @@ PROJECTILE_SHEETS = [
 
 MINION_PROJECTILE_SHEETS = [
     ("minion-1-acolyte-talisman-projectile-atlas.webp", "Cursed Shrine Acolyte — Cursed Talisman"),
+    ("minion2-2-cinder-bell-projectile-atlas.webp", "Cinder Bell Caster — Molten Cinder Orb"),
+    ("minion-3-wyrmling-bolt-projectile-atlas.webp", "Storm Wyrmling — Storm Bolt"),
+    ("minion-4-herald-bolt-projectile-atlas.webp", "Eclipse Herald — Blood Eclipse Lance"),
+    ("minion2-5-lantern-wisp-projectile-atlas.webp", "Shrine Lantern Kitsune — Fox-Fire Wisp"),
+    ("minion2-6-weaver-venom-projectile-atlas.webp", "Web-Spinner Weaver — Venom Orb"),
 ]
 
 MEAN_SCALE = 48
