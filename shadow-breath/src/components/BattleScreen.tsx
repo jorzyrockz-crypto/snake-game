@@ -8,7 +8,7 @@ import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, bossForBossRush, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
 import { createGameState, hudForState, resultForState, stageForState } from '../game/simulation';
-import { GameRuntime } from '../game/runtime';
+import { GameRuntime, type RuntimePerfStats } from '../game/runtime';
 import { drawCharacterPreview } from '../game/renderer';
 import type { HeroStatAllocation } from '../game/statUpgrades';
 import type { EpisodePart } from '../game/episodes';
@@ -240,6 +240,7 @@ export function BattleScreen({
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState<number | null>(null);
   const [frameCost, setFrameCost] = useState<{ simMs: number; drawMs: number } | null>(null);
+  const [perfStats, setPerfStats] = useState<RuntimePerfStats | null>(null);
   useEffect(() => {
     if (mode !== 'arena' || !snapshot.dojoDuelResult || arenaReportedRef.current) return;
     arenaReportedRef.current = true;
@@ -583,6 +584,25 @@ export function BattleScreen({
       setFrameCost(null);
     }
   }, [graphicsSettings]);
+
+  // Deep-perf panel: while Show FPS is on, sample the runtime's profiler
+  // snapshot 4×/s (backing size, degrade level, entity counts, frame
+  // percentiles, between-frame "other" time, asset load state).
+  useEffect(() => {
+    if (!graphicsSettings.showFps) {
+      runtimeRef.current?.setPerfEnabled(false);
+      setPerfStats(null);
+      return;
+    }
+    runtimeRef.current?.setPerfEnabled(true);
+    const poll = () => {
+      const runtime = runtimeRef.current;
+      if (runtime) setPerfStats(runtime.getPerfStats());
+    };
+    poll();
+    const id = window.setInterval(poll, 250);
+    return () => window.clearInterval(id);
+  }, [graphicsSettings.showFps]);
 
   const lastBossMusicRef = useRef<string>('off');
 
@@ -1371,6 +1391,15 @@ export function BattleScreen({
             {frameCost && (
               <small>
                 draw {Math.round(frameCost.drawMs)}ms · sim {frameCost.simMs.toFixed(1)}ms
+              </small>
+            )}
+            {perfStats && (
+              <small style={{ whiteSpace: 'pre-line' }}>
+                {`preset ${perfStats.preset} · degrade L${perfStats.degradeLevel} · cap ${perfStats.frameCap}fps
+backing ${perfStats.backingW}×${perfStats.backingH} · scale ${perfStats.renderScale}× dpr≤${perfStats.dprCap}${perfStats.glowEnabled ? ' · glow on' : ''}
+${perfStats.enemies} foes · ${perfStats.particles} particles · ${perfStats.effects} fx · ${perfStats.texts} texts
+frame p95 ${perfStats.p95Ms.toFixed(0)}ms · worst ${perfStats.worstMs.toFixed(0)}ms · other ≈${perfStats.otherMs.toFixed(0)}ms
+assets ${perfStats.assetsLoaded} loaded · ${perfStats.assetsInflight} loading · ${perfStats.elapsedSec.toFixed(0)}s`}
               </small>
             )}
           </div>

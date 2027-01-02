@@ -1090,6 +1090,11 @@ export class AssetLibrary {
     return this.loaded.get(key);
   }
 
+  /** Debug/perf introspection for the in-game profiler panel. */
+  debugAssetCounts(): { loaded: number; inflight: number } {
+    return { loaded: this.loaded.size, inflight: this.inflight.size };
+  }
+
   /**
    * Release cached boss/backdrop bitmaps for inactive Story stages on constrained
    * devices so advancing Chapters 1 -> 6 does not exhaust Android tab memory.
