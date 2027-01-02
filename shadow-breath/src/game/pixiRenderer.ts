@@ -1828,12 +1828,15 @@ export class PixiBattleRenderer {
     // Theo's Seismic Counter brace glow.
     if (state.char === 'theo' && player.guardTimer > 0) {
       const cy = y - 62;
-      this.fxG.arc(player.x, cy, 44, -1.2, 1.2).stroke({
-        color: 0x6ee7b7, width: 5, alpha: 0.5 + clamp01(player.guardTimer) * 0.5,
-      });
-      this.fxG.arc(player.x + 9 * (player.facing >= 0 ? 1 : -1), cy, 31, -1.1, 1.1).stroke({
-        color: 0x6ee7b7, width: 5, alpha: 0.5 + clamp01(player.guardTimer) * 0.5,
-      });
+      this.fxG.moveTo(player.x + Math.cos(-1.2) * 44, cy + Math.sin(-1.2) * 44)
+        .arc(player.x, cy, 44, -1.2, 1.2).stroke({
+          color: 0x6ee7b7, width: 5, alpha: 0.5 + clamp01(player.guardTimer) * 0.5,
+        });
+      const braceX2 = player.x + 9 * (player.facing >= 0 ? 1 : -1);
+      this.fxG.moveTo(braceX2 + Math.cos(-1.1) * 31, cy + Math.sin(-1.1) * 31)
+        .arc(braceX2, cy, 31, -1.1, 1.1).stroke({
+          color: 0x6ee7b7, width: 5, alpha: 0.5 + clamp01(player.guardTimer) * 0.5,
+        });
     }
 
     // Melee swoosh arc (Canvas draws it for non-Lumi basics/ult casts).
@@ -1844,7 +1847,11 @@ export class PixiBattleRenderer {
       const radius = attack.kind === 'ultimate' ? 55 + progress * 150
         : attack.kind === 'heavy' ? 8 * 12 : character.range * 0.72;
       const start = player.facing >= 0 ? -1.15 : Math.PI - 1.15;
-      this.fxG.arc(player.x, y - 72, radius, start, start + 2.3).stroke({
+      // moveTo the arc start first: Pixi keeps a current point seeded from the
+      // previous shape, and arc() would lineTo-connect from it (screen-wide
+      // stray line from the last-drawn enemy plate to the swoosh).
+      this.fxG.moveTo(player.x + Math.cos(start) * radius, y - 72 + Math.sin(start) * radius)
+        .arc(player.x, y - 72, radius, start, start + 2.3).stroke({
         color: hexToNumber(character.color),
         width: attack.kind === 'ultimate' ? 10 : attack.kind === 'heavy' ? 8 : 5,
         alpha: Math.max(0, 1 - progress) * 0.85,

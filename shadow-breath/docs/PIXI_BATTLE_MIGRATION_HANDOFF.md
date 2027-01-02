@@ -186,3 +186,14 @@ Still approximated / not ported (accepted gaps):
 Checks: `npx tsc --noEmit` clean, eslint clean on `pixiRenderer.ts`, targeted tests 33/33
 (graphicsSettings 22 + petSystem 6 + BossBackdropParticles 5), `npm run build` success
 (pixi chunk 75.18 kB / 26.15 kB gz). Auto still defaults to Canvas; Phase 4 device QA pending.
+
+### Postscript 4 — Stray lines across the screen during attacks (fixed)
+
+Root cause (confirmed in installed Pixi v8 source): `GraphicsContext._initNextPathLocation()`
+seeds the next path with `moveTo(lastPoint)` after every fill/stroke, and `buildArc` emits
+`L` (lineto) instead of `M` when `hasCurrent` is true. So `.arc().stroke()` (the melee swoosh
+and Theo's brace arcs in `pixiRenderer.ts`) drew a long connector line from the previous
+shape's last point (typically the last enemy's HP-bar rect) to the arc start — the sweeping
+cyan lines across the screen during attacks. Fix: `moveTo(arcStart)` before every `.arc()`
+call. Web-snare quadratics and lattice strands already moveTo first. Shape ops
+(rect/circle/ellipse/poly) always start a fresh subpath and are unaffected.
