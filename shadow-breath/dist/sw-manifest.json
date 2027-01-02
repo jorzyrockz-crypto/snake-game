@@ -1,7 +1,7 @@
 {
-  "version": "c42ecf3ec466",
-  "totalFiles": 800,
-  "totalBytes": 271430092,
+  "version": "1cf2ca115dfc",
+  "totalFiles": 802,
+  "totalBytes": 271185936,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -126,7 +126,7 @@
     "./resources/boss-6-webbed-cavern-backdrop-mobile.webp": "8a9780747c90",
     "./resources/boss-6-webbed-cavern-backdrop.webp": "a9a128eb51bc",
     "./resources/coin-drop-atlas-mobile.webp": "cffef50c1522",
-    "./resources/coin-drop-atlas.webp": "e51a97dcdd9d",
+    "./resources/coin-drop-atlas.webp": "f53454a9d96a",
     "./resources/crimson-elite-atlas-mobile.webp": "596be14c5015",
     "./resources/crimson-elite-atlas.webp": "be0a9e0aee78",
     "./resources/demon-4-purple-winged-atlas-mobile.webp": "40dfd3d42b43",
@@ -242,6 +242,8 @@
     "./resources/lumi-spirit-weaver-spritesheet-v2.webp": "2808a3368fbb",
     "./resources/lumi-states-mobile.webp": "0e280bb87cc2",
     "./resources/lumi-states.webp": "4fa77f7ae264",
+    "./resources/minion-1-acolyte-talisman-projectile-atlas-mobile.webp": "09afdc7b4dfc",
+    "./resources/minion-1-acolyte-talisman-projectile-atlas.webp": "783758b674e2",
     "./resources/minion-1-acolyte-talisman-vfx-atlas-mobile.webp": "1aa8ce775852",
     "./resources/minion-1-acolyte-talisman-vfx-atlas.webp": "2fb926f2dd1e",
     "./resources/minion-1-shrine-acolyte-atlas-mobile.webp": "0915f1af3e05",

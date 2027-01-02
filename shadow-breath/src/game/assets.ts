@@ -28,6 +28,7 @@ import {
   DEMON_ATLASES,
   ENEMIES,
   MINION_ATLASES,
+  MINION_PROJECTILE_ATLASES,
   MINION_VFX_ATLASES,
   SAMURAI_BOSS_ATLASES,
   SKILL_ATLASES,
@@ -42,6 +43,10 @@ import type { BossId, CharacterId } from './types';
 
 /** Cache-busting query tokens for art replaced in place at an existing filename. */
 const ASSET_CACHE_BUST: Readonly<Record<string, string>> = {
+  // Re-encoded in place (lossless VP8L → lossy VP8, 0.7 MB → 0.3 MB) by
+  // `npm run optimize:assets`; without a token the URL is unchanged and
+  // browsers keep serving the old bytes.
+  'coin-drop-atlas.webp': 'vp8lossy1',
   'boss-2-asura-atlas.webp': 'remodel1',
   'jorux_spritesheet.webp': 'sheet12v7',
   'jorux_spritesheet-mobile.webp': 'sheet12v7',
@@ -632,6 +637,12 @@ export class AssetLibrary {
         wave.push(registerAtlas(mAtlas.asset, mAtlas.file, mAtlas.width, mAtlas.height));
         const vAtlas = MINION_VFX_ATLASES[minionId];
         wave.push(registerAtlas(vAtlas.asset, vAtlas.file, vAtlas.width, vAtlas.height));
+        // Ranged casters carry a second sheet for their travelling projectile.
+        // Optional: only the clans that actually fire have one.
+        const pAtlas = MINION_PROJECTILE_ATLASES[minionId];
+        if (pAtlas) {
+          wave.push(registerAtlas(pAtlas.asset, pAtlas.file, pAtlas.width, pAtlas.height));
+        }
       }
       this.stageAssetKeys.set(idx + 1, [...wave]);
       return wave;

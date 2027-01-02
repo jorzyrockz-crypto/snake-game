@@ -47,6 +47,10 @@ PROJECTILE_SHEETS = [
     ("lord1_proj_lance.webp", "P3 Counter Lance"),
 ]
 
+MINION_PROJECTILE_SHEETS = [
+    ("minion-1-acolyte-talisman-projectile-atlas.webp", "Cursed Shrine Acolyte — Cursed Talisman"),
+]
+
 MEAN_SCALE = 48
 CORNER_PATCH = 12
 CORNER_MAX = 10  # mean 0-255 of a 12x12 corner patch on a black matte
@@ -137,8 +141,12 @@ def check(file: str, label: str, quiet: bool) -> tuple[list[str], list[str]]:
 def main() -> int:
     quiet = "--quiet" in sys.argv
     failures = 0
-    for group, sheets in (("skills", SKILL_SHEETS), ("projectiles", PROJECTILE_SHEETS)):
-        print(f"Lord 1 {group}:")
+    for group, sheets in (
+        ("Lord 1 skills", SKILL_SHEETS),
+        ("Lord 1 projectiles", PROJECTILE_SHEETS),
+        ("Minion projectiles", MINION_PROJECTILE_SHEETS),
+    ):
+        print(f"{group}:")
         for file, label in sheets:
             problems, warnings = check(file, label, quiet)
             status = "OK  " if not problems else "FAIL"
@@ -152,7 +160,8 @@ def main() -> int:
     if failures:
         print(f"{failures} sheet(s) do not match the renderer contract.")
         return 1
-    print("All 10 sheets match the renderer contract.")
+    total = len(SKILL_SHEETS) + len(PROJECTILE_SHEETS) + len(MINION_PROJECTILE_SHEETS)
+    print(f"All {total} sheets match the renderer contract.")
     return 0
 
 

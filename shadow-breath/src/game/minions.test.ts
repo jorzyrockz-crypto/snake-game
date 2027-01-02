@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ARACHNID_BOSS_SIZE,
@@ -9,6 +11,7 @@ import {
   KITSUNE_BOSS_SIZE,
   MINION_ATLASES,
   MINION_CONFIGS,
+  MINION_PROJECTILE_ATLASES,
   MINION_VFX_ATLASES,
   RANGED_MINION_SPECS,
   SAMURAI_BOSS_SIZE,
@@ -280,5 +283,124 @@ describe('black-matte VFX sheets keep additive blending with glow off', () => {
     expect(heroDraws.length).toBeGreaterThan(0);
     expect(heroDraws.every((d) => d.q === 'low')).toBe(true);
     expect(heroDraws.every((d) => d.sw === 256)).toBe(true);
+  });
+});
+
+describe('ranged-minion projectile sheets', () => {
+  // The acolyte's Cursed Talisman is a dedicated black-matte 4×4 sheet; the
+  // procedural rect is only the fallback when that art is absent.
+  function recordingCtx(draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }>): CanvasRenderingContext2D {
+    const gradient = { addColorStop: () => undefined };
+    const target: Record<string, unknown> = {
+      canvas: { width: 960, height: 540 },
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      drawImage: (...args: unknown[]) => {
+        if (args.length >= 9 && typeof args[7] === 'number') {
+          draws.push({
+            op: target.globalCompositeOperation,
+            w: args[7] as number,
+            q: target.imageSmoothingQuality,
+            sw: typeof args[3] === 'number' ? args[3] : undefined,
+          });
+        }
+      },
+    };
+    return new Proxy(target, {
+      get(t, prop) {
+        if (prop in t) return t[prop as string];
+        return () => undefined;
+      },
+      set(t, prop, value) {
+        t[prop as string] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+  }
+
+  function projectileState() {
+    const state = createGameState('yuki', 'story');
+    state.enemies = [];
+    state.bossHazards = [];
+    state.enemyProjectiles = [{
+      id: 7, x: 480, lane: 1, vx: -280, damage: 10, radius: 11,
+      color: '#f97316', coreColor: '#fef08a', style: 'talisman',
+      life: 2.0, maxLife: 2.2, minionId: 'shrineAcolyte',
+    }];
+    return state;
+  }
+
+  function assetsWith(keys: Record<string, { w: number; complete?: boolean }>) {
+    return {
+      get: (key: string) => {
+        const entry = keys[key];
+        if (!entry) return undefined;
+        return {
+          complete: entry.complete ?? true,
+          naturalWidth: entry.w,
+          naturalHeight: entry.w,
+          src: `fake:${key}`,
+        };
+      },
+      ensureLoaded: () => Promise.resolve(),
+    } as unknown as Parameters<typeof drawGame>[2];
+  }
+
+  it('declares a projectile sheet for the acolyte and ships the file', async () => {
+    const atlas = MINION_PROJECTILE_ATLASES.shrineAcolyte;
+    expect(atlas).toBeDefined();
+    expect(atlas!.width).toBe(2048);
+    expect(atlas!.height).toBe(2048);
+    expect(atlas!.columns).toBe(4);
+    expect(atlas!.rows).toBe(4);
+    expect(atlas!.file).toBe('minion-1-acolyte-talisman-projectile-atlas.webp');
+
+    const bytes = readFileSync(join('public', 'resources', atlas!.file));
+    // 2048×2048 4×4 grid, opaque #000000 matte (no alpha) — a VP8 lossy WebP.
+    expect(String.fromCharCode(...bytes.subarray(12, 16))).toBe('VP8 ');
+    expect(bytes.length).toBeLessThan(3_000_000);
+    const mobile = readFileSync(join('public', 'resources', atlas!.file.replace('.webp', '-mobile.webp')));
+    expect(String.fromCharCode(...mobile.subarray(12, 16))).toBe('VP8 ');
+  });
+
+  it('draws the talisman sheet additively at the projectile, not the procedural rect', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+    const state = projectileState();
+    const assets = assetsWith({ minionProj1ShrineAcolyte: { w: 1024 } });
+    drawGame(recordingCtx(draws), state, assets, undefined, applyGraphicsPreset('low'));
+    // 11px radius × 9 = the 99px sheet cell.
+    const sheetDraws = draws.filter((d) => d.w === 99);
+    expect(sheetDraws.length).toBeGreaterThan(0);
+    // Opaque black-matte art must stay additive even on the Low preset.
+    expect(sheetDraws.every((d) => d.op === 'lighter')).toBe(true);
+  });
+
+  it('falls back to the procedural talisman when the sheet is missing', () => {
+    const draws: Array<{ op: unknown; w: number; q: unknown; sw: unknown }> = [];
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const ctx = recordingCtx(draws);
+    // The procedural talisman is a filled rect (`p.radius * 1.8` wide); the
+    // sheet path never calls fillRect. Track it directly.
+    (ctx as unknown as { fillRect: (x: number, y: number, w: number, h: number) => void }).fillRect =
+      (x, y, w, h) => { rects.push({ x, y, w, h }); };
+    const state = projectileState();
+    const assets = assetsWith({});
+    expect(() => drawGame(ctx, state, assets, undefined, applyGraphicsPreset('low'))).not.toThrow();
+    // No 99px sheet blit ...
+    expect(draws.filter((d) => d.w === 99)).toHaveLength(0);
+    // ... and the projectile still renders procedurally: a talisman rect
+    // 1.8 × the 11px radius wide.
+    expect(rects.some((r) => Math.abs(r.w - 11 * 1.8) < 0.01)).toBe(true);
+  });
+
+  it('leaves the other five casters on their procedural projectiles', () => {
+    // Only the acolyte has a sheet so far; every other ranged caster must
+    // still fire, and must not silently borrow the acolyte's art.
+    expect(Object.keys(MINION_PROJECTILE_ATLASES)).toEqual(['shrineAcolyte']);
+    for (const id of Object.keys(RANGED_MINION_SPECS)) {
+      if (id === 'shrineAcolyte') continue;
+      expect(MINION_PROJECTILE_ATLASES[id as keyof typeof MINION_PROJECTILE_ATLASES]).toBeUndefined();
+    }
   });
 });

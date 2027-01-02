@@ -88,6 +88,7 @@ import {
   lumiArrowVfxFor,
   MINION_ATLASES,
   MINION_CONFIGS,
+  MINION_PROJECTILE_ATLASES,
   MINION_VFX_ATLASES,
   PEBBLE_VFX_ATLAS,
   pebbleVfxFor,
@@ -7858,12 +7859,48 @@ function drawEnemyProjectiles(ctx: CanvasRenderingContext2D, state: GameState, a
     // Crisp projectile core shape by style
     ctx.translate(p.x, y);
     if (p.style === 'talisman') {
-      ctx.rotate(dir * 0.2);
-      ctx.fillStyle = p.coreColor;
-      ctx.fillRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
+      // P0 Cursed Talisman: a dedicated black-matte projectile sheet drives the
+      // look when it is present — row 0 spawn, row 1 flight loop, row 2 impact,
+      // row 3 fade (ATLAS_AND_ART_STYLE_GUIDE §5 single-skill layout). The
+      // procedural talisman below is the fallback when the sheet is absent.
+      const talismanAtlas = MINION_PROJECTILE_ATLASES[p.minionId];
+      const talismanImg = talismanAtlas
+        ? usableImage(assets.get(talismanAtlas.asset), talismanAtlas.width, talismanAtlas.height)
+        : undefined;
+      if (talismanImg) {
+        const t = Math.max(0, Math.min(0.9999, 1 - p.life / p.maxLife));
+        const frameIdx = t < 0.12
+          ? Math.floor((t / 0.12) * 4)
+          : t < 0.75
+            ? 4 + Math.floor((state.elapsed * 10 + p.id) % 4)
+            : t < 0.92
+              ? 8 + Math.floor(((t - 0.75) / 0.17) * 4)
+              : 12 + Math.floor(((t - 0.92) / 0.08) * 4);
+        const fr = Math.max(0, Math.min(15, frameIdx));
+        const cell = talismanImg.naturalWidth / 4;
+        // 9× the collision radius, matching the Kurokage projectile sheets
+        // (crescent: 144px cell at radius 16).
+        const drawSize = p.radius * 9;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter'; // opaque black-matte sheet: additive is correctness, not glow
+        ctx.globalAlpha = 0.95;
+        ctx.scale(dir, 1);
+        ctx.drawImage(
+          talismanImg,
+          (fr % 4) * cell, Math.floor(fr / 4) * cell, cell, cell,
+          -drawSize / 2, -drawSize / 2, drawSize, drawSize,
+        );
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.x, y);
+      } else {
+        ctx.rotate(dir * 0.2);
+        ctx.fillStyle = p.coreColor;
+        ctx.fillRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-p.radius * 0.9, -p.radius * 0.42, p.radius * 1.8, p.radius * 0.84);
+      }
     } else if (p.style === 'bolt') {
       ctx.fillStyle = p.coreColor;
       ctx.beginPath();
