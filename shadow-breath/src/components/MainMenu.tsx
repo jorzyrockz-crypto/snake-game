@@ -393,6 +393,7 @@ export function MainMenu({
   const [activeSlot, setActiveSlot] = useState<SlotKey>('ult');
   const [casting, setCasting] = useState<number>(0);
   const [showHeroUpdates, setShowHeroUpdates] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [updateCardIndex, setUpdateCardIndex] = useState(0);
   const [storyView, setStoryView] = useState<'map' | 'grid'>('map');
   const [selectingStage, setSelectingStage] = useState(startSelectingStage ?? false);
@@ -844,6 +845,122 @@ export function MainMenu({
     handleSelectHunter(HUNTER_ORDER[nextIdx]);
   };
 
+  // Header "More" popover (coarse pointers): Arena / Missions / Fullscreen /
+  // Sound live here on touch screens so the dossier + map header stays calm.
+  // The same buttons render in the header clusters on fine pointers; both
+  // copies share handlers, notification state and mute/fullscreen state.
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.spotlight-more-pop, .spotlight-more-btn')) return;
+      setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
+  useEffect(() => {
+    if (isMapView) setMoreOpen(false);
+  }, [isMapView]);
+
+  const renderArenaButton = (inMenu: boolean) => (
+    <button
+      type="button"
+      className={`spotlight-util-btn spotlight-nav-pill is-arena notif-host-btn${inMenu ? ' spotlight-more-item' : ''}`}
+      data-sfx="toggle"
+      aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
+      onClick={() => {
+        setMoreOpen(false);
+        setShowHeroUpdates(false);
+        onOpenArena?.();
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M14.5 4.5l5 5-9.5 9.5H5v-5l9.5-9.5z" />
+        <path d="M5 4.5l4.5 4.5M14.5 14.5L19 19" />
+      </svg>
+      <span>Arena</span>
+      <NotificationBadge state={notifications?.arena} />
+    </button>
+  );
+
+  const renderMissionsButton = (inMenu: boolean) => (
+    <button
+      type="button"
+      className={`spotlight-util-btn spotlight-nav-pill is-missions notif-host-btn${inMenu ? ' spotlight-more-item' : ''}`}
+      data-sfx="toggle"
+      aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
+      title="Missions & Medals"
+      onClick={() => {
+        setMoreOpen(false);
+        setShowHeroUpdates(false);
+        onOpenMissions?.();
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+      <span>Missions</span>
+      <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
+    </button>
+  );
+
+  const renderFullscreenButton = (inMenu: boolean) => (
+    <button
+      type="button"
+      className={`spotlight-util-btn spotlight-sys-btn is-fullscreen${inMenu ? ' spotlight-more-item' : ''}`}
+      data-sfx="toggle"
+      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      onClick={() => { handleFullscreen(); if (inMenu) setMoreOpen(false); }}
+    >
+      {isFullscreen ? (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+        </svg>
+      )}
+      {inMenu && <span>{isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>}
+    </button>
+  );
+
+  const renderSoundButton = (inMenu: boolean) => (
+    <button
+      id={inMenu ? undefined : 'muteBtn'}
+      type="button"
+      className={`spotlight-util-btn spotlight-sys-btn is-sound${muted ? ' is-muted' : ''}${inMenu ? ' spotlight-more-item' : ''}`}
+      data-sfx="custom"
+      aria-label="Toggle sound"
+      title={muted ? 'Unmute sound' : 'Mute sound'}
+      onClick={() => { onToggleMute(); if (inMenu) setMoreOpen(false); }}
+    >
+      {muted ? (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      )}
+      {inMenu && <span>{muted ? 'Sound off' : 'Sound on'}</span>}
+    </button>
+  );
+
   return (
     <section
       ref={rootRef}
@@ -1013,44 +1130,30 @@ export function MainMenu({
                 <span>Shop</span>
               </button>
             )}
-            {!isMapView && onOpenArena && (
-              <button
-                type="button"
-                className="spotlight-util-btn spotlight-nav-pill is-arena notif-host-btn"
-                data-sfx="toggle"
-                aria-label={`Arena${notifications?.arena.ariaSuffix ?? ''}`}
-                onClick={() => {
-                  setShowHeroUpdates(false);
-                  onOpenArena();
-                }}
-              >
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M14.5 4.5l5 5-9.5 9.5H5v-5l9.5-9.5z" />
-                  <path d="M5 4.5l4.5 4.5M14.5 14.5L19 19" />
-                </svg>
-                <span>Arena</span>
-                <NotificationBadge state={notifications?.arena} />
-              </button>
-            )}
-            {onOpenMissions && (
-              <button
-                type="button"
-                className="spotlight-util-btn spotlight-nav-pill is-missions notif-host-btn"
-                data-sfx="toggle"
-                aria-label={`Missions${notifications?.missions.ariaSuffix ?? ` (${unclaimedMissionsCount} ready to claim)`}`}
-                title="Missions & Medals"
-                onClick={() => {
-                  setShowHeroUpdates(false);
-                  onOpenMissions();
-                }}
-              >
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9 11l3 3L22 4" />
-                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                </svg>
-                <span>Missions</span>
-                <NotificationBadge state={notifications?.missions ?? (unclaimedMissionsCount > 0 ? { kind: 'count', count: unclaimedMissionsCount, ariaSuffix: '' } : undefined)} />
-              </button>
+            {!isMapView && onOpenArena && renderArenaButton(false)}
+            {onOpenMissions && renderMissionsButton(false)}
+            <button
+              type="button"
+              className="spotlight-util-btn spotlight-more-btn"
+              data-sfx="toggle"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.9" />
+                <circle cx="12" cy="12" r="1.9" />
+                <circle cx="19" cy="12" r="1.9" />
+              </svg>
+            </button>
+            {moreOpen && (
+              <div className="spotlight-more-pop" role="menu" aria-label="More options">
+                {!isMapView && onOpenArena && renderArenaButton(true)}
+                {onOpenMissions && renderMissionsButton(true)}
+                {renderFullscreenButton(true)}
+                {renderSoundButton(true)}
+              </div>
             )}
           </div>
 
@@ -1072,46 +1175,8 @@ export function MainMenu({
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
               </svg>
             </button>
-            <button
-              type="button"
-              className="spotlight-util-btn spotlight-sys-btn"
-              data-sfx="toggle"
-              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-              title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-              onClick={handleFullscreen}
-            >
-              {isFullscreen ? (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                </svg>
-              )}
-            </button>
-            <button
-              id="muteBtn"
-              type="button"
-              className={`spotlight-util-btn spotlight-sys-btn${muted ? ' is-muted' : ''}`}
-              data-sfx="custom"
-              aria-label="Toggle sound"
-              title={muted ? 'Unmute sound' : 'Mute sound'}
-              onClick={onToggleMute}
-            >
-              {muted ? (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                  <line x1="23" y1="9" x2="17" y2="15" />
-                  <line x1="17" y1="9" x2="23" y2="15" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
-                </svg>
-              )}
-            </button>
+            {renderFullscreenButton(false)}
+            {renderSoundButton(false)}
           </div>
         </div>
       </header>
