@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssetLibrary, DownloadProgress } from '../game/assets';
+import type { UiCue } from '../audio';
 import {
   dismissAppUpdate,
   getDismissedUpdateFingerprint,
@@ -15,6 +16,8 @@ interface DownloadIndicatorProps {
   assets: AssetLibrary;
   /** Hidden during battle — an update noticed mid-run is queued and surfaces back in the menus. */
   inBattle: boolean;
+  /** Tactile cue callback — the restart pill opts out of the delegated click. */
+  onUiCue?: (cue: UiCue, value?: number) => void;
 }
 
 /**
@@ -26,7 +29,7 @@ interface DownloadIndicatorProps {
  *    the player chooses when (pull-to-refresh is disabled by design).
  * Hidden entirely during battle so it never distracts or invites a mid-run restart.
  */
-export function DownloadIndicator({ assets, inBattle }: DownloadIndicatorProps) {
+export function DownloadIndicator({ assets, inBattle, onUiCue }: DownloadIndicatorProps) {
   const [progress, setProgress] = useState<DownloadProgress>({ active: false, done: 0, total: 0, firstWaveDone: false });
   const [justFinished, setJustFinished] = useState(false);
   const [updateFingerprint, setUpdateFingerprint] = useState<string | null>(null);
@@ -70,7 +73,11 @@ export function DownloadIndicator({ assets, inBattle }: DownloadIndicatorProps) 
           type="button"
           className="dl-pill-action"
           data-sfx="custom"
-          onClick={() => window.location.reload()}
+          onClick={() => {
+            // The blip needs a frame before the page tears down the audio graph.
+            onUiCue?.('retry');
+            window.setTimeout(() => window.location.reload(), 120);
+          }}
         >
           Restart
         </button>

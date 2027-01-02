@@ -8,6 +8,7 @@ import { totalStarsFor } from '../game/difficulty';
 import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
+import type { UiCue } from '../audio';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -28,6 +29,8 @@ interface TitleScreenProps {
   onOpenArena?: () => void;
   onToggleMute: () => void;
   onCredits: () => void;
+  /** Tactile cue callback — the modal backdrop has no delegated click of its own. */
+  onUiCue?: (cue: UiCue, value?: number) => void;
 }
 
 type HomeModeCard = {
@@ -94,14 +97,21 @@ export function TitleScreen({
   onOpenArena,
   onToggleMute,
   onCredits,
+  onUiCue,
 }: TitleScreenProps) {
   const storyStars = totalStarsFor(save.chapterStars, save.difficulty);
   const maxStoryStars = STORY_CHAPTERS * 3;
   const hasStoryProgress = storyStars > 0 || save.best > 0;
   const handleModeCard = (id: HomeModeCard['id']) => {
     if (id === 'arena') {
-      if (onOpenArena) onOpenArena();
-      else onContinue();
+      // The arena card opens an overlay instead of routing through openMenu's
+      // click, so it carries the mode-card cue itself.
+      if (onOpenArena) {
+        onUiCue?.('card');
+        onOpenArena();
+      } else {
+        onContinue();
+      }
       return;
     }
     if (id === 'survival' && !onSelectMode) {
@@ -392,7 +402,14 @@ export function TitleScreen({
         )}
       </div>
       {updatesOpen && !loading && (
-        <div className="title-modal-backdrop" role="presentation" onClick={() => setUpdatesOpen(false)}>
+        <div
+          className="title-modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            onUiCue?.('dismiss');
+            setUpdatesOpen(false);
+          }}
+        >
           <section
             className="title-modal title-modal-editorial title-modal-editorial-updates"
             role="dialog"

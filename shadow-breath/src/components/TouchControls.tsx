@@ -380,6 +380,7 @@ export function TouchControls({
     event.stopPropagation();
     onSelectButton?.(null);
     onSelectCluster?.(cluster);
+    onUiCue?.('lift');
     const rootRect = rootRef.current?.getBoundingClientRect();
     if (!rootRect || rootRect.width <= 0 || rootRect.height <= 0) return;
     const current = layoutRef.current[cluster];
@@ -414,6 +415,7 @@ export function TouchControls({
     event.stopPropagation();
     onSelectCluster?.(cluster);
     onSelectButton?.(slotId);
+    onUiCue?.('lift');
     const current = layoutRef.current;
     const offset = current.buttonOffsets?.[slotId] ?? { x: 0, y: 0, scale: 1 };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -510,6 +512,7 @@ export function TouchControls({
   const endClusterDrag = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragRef.current && dragRef.current.pointerId === event.pointerId) {
       dragRef.current = null;
+      onUiCue?.('drop');
       onEditDragEnd?.();
     }
   };
