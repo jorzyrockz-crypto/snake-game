@@ -1480,10 +1480,10 @@ export const DOJO_DUEL_EDGE_INSET = 80;
  *  derive from measured flat-rate charge times (Zeko 22.1s, Hana 26.5s).
  *  Dojo clones keep their own flat CLONE_ULT_CD below. */
 export const ULT_ENERGY_GAIN_MULT: Partial<Record<CharacterId, number>> = {
-  yuki: 1.2, // ~21.5s → ~18s
-  zeko: 1.23, // 22.1s → ~18s
-  ren: 0.61, // ~22s → ~36s
-  hana: 0.74, // 26.5s → ~36s
+  yuki: 0.85,
+  zeko: 0.82,
+  ren: 0.61,
+  hana: 0.68,
   jorux: 0.72,
   asta: 0.78,
   gwyn: 0.76,
