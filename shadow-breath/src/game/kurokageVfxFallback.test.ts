@@ -18,9 +18,19 @@ function countingCtx(): { ctx: CanvasRenderingContext2D; counts: Counts } {
   const bump = (name: string) => {
     counts[name] = (counts[name] ?? 0) + 1;
   };
+  // Gradient factories are the one non-void call in the projectile code
+  // (`ctx.createLinearGradient(...).addColorStop(...)`), so they hand back a
+  // stub that records the stops instead of undefined.
+  const gradientStub = { addColorStop: () => bump('addColorStop') };
   const handler: ProxyHandler<Record<string, unknown>> = {
     get(target, prop: string) {
       if (prop in target) return target[prop];
+      if (prop === 'createRadialGradient' || prop === 'createLinearGradient') {
+        return () => {
+          bump(prop);
+          return gradientStub;
+        };
+      }
       return () => {
         bump(prop);
       };
@@ -116,3 +126,78 @@ describe('Kurokage VFX: the procedural layer is a fallback, not an overlay', () 
   });
 });
 
+
+// Kurokage's three projectile sheets (crescent, magatama, counter lance) went
+// through the same "atlas then procedural" shape as his attack effects, and had
+// the same bug: the procedural core painted on top of the decoded sheet. Every
+// other projectile style picks one or the other; these three did both.
+import { drawEnemyProjectiles } from './renderer';
+import type { EnemyProjectile, EnemyProjectileStyle } from './types';
+
+const PROJ_ATLAS_KEYS: Array<[EnemyProjectileStyle, string]> = [
+  ['crescent', 'kurokageCrescent'],
+  ['magatama', 'kurokageMagatama'],
+  ['counterLance', 'kurokageCounterLance'],
+];
+
+const projectile = (style: EnemyProjectileStyle, life: number): EnemyProjectile => ({
+  id: 7,
+  x: 520,
+  lane: 1,
+  vx: 260,
+  damage: 10,
+  radius: 12,
+  color: '#f59e0b',
+  coreColor: '#fef08a',
+  style,
+  life,
+  maxLife: 2.4,
+  // Kurokage's own projectiles borrow a clan minion id for rendering; it is
+  // deliberately not one of the six ranged casters, so the minion-sheet helper
+  // declines and these styles reach their own atlas branches.
+  minionId: 'ashigaruBrute',
+});
+
+/** `rotate` only ever comes from the crescent/magatama procedural core. */
+const proceduralCoreCount = (style: EnemyProjectileStyle, counts: Counts): number =>
+  style === 'counterLance' ? (counts.moveTo ?? 0) : (counts.rotate ?? 0);
+
+const projState = (style: EnemyProjectileStyle, life: number): GameState => ({
+  elapsed: 2,
+  enemies: [],
+  enemyProjectiles: [projectile(style, life)],
+} as unknown as GameState);
+
+describe('Kurokage projectile sheets: the procedural core is a fallback, not an overlay', () => {
+  it('paints no procedural core once the sheet is decoded', () => {
+    PROJ_ATLAS_KEYS.forEach(([style]) => {
+      const { ctx, counts } = countingCtx();
+      drawEnemyProjectiles(ctx, projState(style, 1.2), withSheets);
+      expect({ style, draws: counts.drawImage ?? 0 }).toEqual({ style, draws: 1 });
+      expect({ style, procedural: proceduralCoreCount(style, counts) }).toEqual({ style, procedural: 0 });
+    });
+  });
+
+  it('still paints the procedural core when the sheet has not decoded', () => {
+    PROJ_ATLAS_KEYS.forEach(([style]) => {
+      const { ctx, counts } = countingCtx();
+      drawEnemyProjectiles(ctx, projState(style, 1.2), withoutSheets);
+      expect({ style, draws: counts.drawImage ?? 0 }).toEqual({ style, draws: 0 });
+      expect({ style, procedural: proceduralCoreCount(style, counts) > 0 }).toEqual({ style, procedural: true });
+    });
+  });
+
+  it('keeps the shared projectile underglow either way', () => {
+    // Contact shadow, trail and halo are not the core and must not be gated on
+    // the sheet — every projectile in the game gets them.
+    PROJ_ATLAS_KEYS.forEach(([style]) => {
+      const withArt = countingCtx();
+      drawEnemyProjectiles(withArt.ctx, projState(style, 1.2), withSheets);
+      const without = countingCtx();
+      drawEnemyProjectiles(without.ctx, projState(style, 1.2), withoutSheets);
+      const glow = (c: Counts) => (c.ellipse ?? 0) + (c.arc ?? 0);
+      expect({ style, glow: glow(withArt.counts) > 0 }).toEqual({ style, glow: true });
+      expect({ style, glow: glow(without.counts) > 0 }).toEqual({ style, glow: true });
+    });
+  });
+});

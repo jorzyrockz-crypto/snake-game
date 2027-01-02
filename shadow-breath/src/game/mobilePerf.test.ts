@@ -91,7 +91,7 @@ describe('mobilePerf — profile & pixel budget', () => {
     expect(p.gpuTier).toBe('low');
     expect(p.recommendedPreset).toBe('low');
     expect(p.frameCap).toBe(30);
-    expect(p.maxCanvasPixels).toBe(960 * 540);
+    expect(p.maxCanvasPixels).toBe(1280 * 720);
     expect(p.useMobileArt).toBe(true);
     expect(p.hudIntervalMs).toBe(50);
   });
@@ -145,7 +145,7 @@ describe('mobilePerf — profile & pixel budget', () => {
     expect(p.gpuTier).toBe('low');
     expect(p.recommendedPreset).toBe('low');
     expect(p.frameCap).toBe(30);
-    expect(p.maxCanvasPixels).toBe(960 * 540);
+    expect(p.maxCanvasPixels).toBe(1280 * 720);
   });
 
   it('treats Save-Data as constrained even on fast hardware', () => {
@@ -163,11 +163,11 @@ describe('mobilePerf — profile & pixel budget', () => {
   });
 
   it('clamps canvas sizes to the budget preserving aspect', () => {
-    const clamped = clampToPixelBudget(2560, 1600, 960 * 540);
-    expect(clamped.width * clamped.height).toBeLessThanOrEqual(960 * 540 + 1000);
+    const clamped = clampToPixelBudget(2560, 1600, 1280 * 720);
+    expect(clamped.width * clamped.height).toBeLessThanOrEqual(1280 * 720 + 1000);
     expect(clamped.width / clamped.height).toBeCloseTo(2560 / 1600, 1);
     // Already under budget → untouched.
-    expect(clampToPixelBudget(800, 450, 960 * 540)).toEqual({ width: 800, height: 450 });
+    expect(clampToPixelBudget(800, 450, 1280 * 720)).toEqual({ width: 800, height: 450 });
   });
 
   it('Crisp hero budget lifts the low-tier phone ceiling (Camon profile), desktop unchanged', () => {
@@ -180,9 +180,9 @@ describe('mobilePerf — profile & pixel budget', () => {
       deviceMemory: 8,
       gpuRenderer: 'Mali-G57 MC2',
     });
-    expect(camon.maxCanvasPixels).toBe(960 * 540);
+    expect(camon.maxCanvasPixels).toBe(1280 * 720);
     // Crisp opt-in: ceiling rises to the canvas sizer's mobile max (1920x1080),
-    // so the lifted DPR is not clamped straight back to the 960x540 budget.
+    // so the lifted DPR is not clamped straight back to the 1280x720 budget.
     expect(crispHeroPixelBudget(camon)).toBe(1920 * 1080);
     const desktop = detectMobilePerfProfile({ maxTouchPoints: 0, pointerCoarse: false, screenWidth: 1920, screenHeight: 1080 });
     expect(crispHeroPixelBudget(desktop)).toBe(desktop.maxCanvasPixels);
