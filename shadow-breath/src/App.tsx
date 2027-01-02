@@ -2,7 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AudioManager, type UiCue } from './audio';
 import { DungeonMusicEngine, sceneForMode, type MusicScene } from './dungeonMusic';
 import type { AudioSettings } from './game/audioSettings';
-import type { GraphicsSettings } from './game/graphicsSettings';
+import { menuAmbientParticlesMode, type GraphicsSettings } from './game/graphicsSettings';
+import { assetUrl } from './game/assets';
 import { DownloadIndicator } from './components/DownloadIndicator';
 import { LandscapeGate } from './components/LandscapeGate';
 import { SettingsButton } from './components/SettingsButton';
@@ -154,23 +155,25 @@ const StatsAllocationOverlay = lazy(() =>
 /** Minimal dark placeholder while a lazy screen chunk loads (served from the
  *  service-worker cache after first visit, so this is normally sub-frame). */
 function ScreenLoadingFallback() {
+  // Same face as the boot loading screen (heroes splash + lockup) so a slow
+  // lazy chunk between screens reads as intentional UI, not a bare placeholder.
+  const splashUrl = assetUrl('splash-heroes.webp');
   return (
-    <div
-      aria-busy="true"
-      style={{
-        // svh (not dvh): the fallback must not resize itself while the
-        // collapsing URL bar animates behind a cold lazy chunk.
-        minHeight: '100svh',
-        display: 'grid',
-        placeItems: 'center',
-        background: '#05080f',
-        color: 'rgba(203,213,225,0.75)',
-        fontSize: 13,
-        letterSpacing: '0.14em',
-        textTransform: 'uppercase',
-      }}
-    >
-      Shadow Breath — loading…
+    <div className="loading-screen splash-screen" role="status" aria-busy="true" aria-label="Loading Shadow Breath">
+      <div className="splash-art-blur" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
+      <div className="splash-art" aria-hidden="true" style={{ backgroundImage: `url(${splashUrl})` }} />
+      <div className="splash-lockup" aria-hidden="true">
+        <h1>SHADOW<br /><em>BREATH</em></h1>
+        <div className="splash-lockup-sub">DEMON HUNTER</div>
+        <p className="splash-lockup-tag">When darkness rises, the blade remembers.<br />Choose your path. Defy the night.</p>
+      </div>
+      <div className="loading-inner splash-inner">
+        <div className="loading-bottom splash-bottom">
+          <div className="splash-status-row">
+            <div className="loading-status splash-status">Loading…</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1415,6 +1418,7 @@ export default function App() {
         {screen === 'title' ? (
           <TitleScreen
             save={save}
+            audio={audio}
             loading={!allArtReady}
             progress={bootDisplayProgress}
             loadingLabel={bootLoadingLabel}
@@ -1481,7 +1485,7 @@ export default function App() {
           </Suspense>
         ) : screen === 'credits' ? (
           <section className="credits-screen credits-editorial">
-            <TitleBackdropParticles mode={save.graphics.ambientParticles} />
+            <TitleBackdropParticles mode={menuAmbientParticlesMode(save.graphics)} />
             <div className="credits-editorial-inner">
               <div className="credits-kicker">The Making of the Frontier</div>
               <h1>Credits</h1>

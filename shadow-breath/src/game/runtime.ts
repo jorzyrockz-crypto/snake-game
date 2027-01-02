@@ -419,7 +419,14 @@ export class GameRuntime {
     // renderScale down (x0.8 / x0.65) without dropping the DPR lift.
     // Balanced/Performance are untouched. The pixel-budget ceiling is lifted
     // separately in syncCanvasResolution.
-    const base = withCrispHeroResolution(g, this.degradeLevel, !this.isMobile);
+    // Exception: low-tier devices (`lowTierCap` — phones AND tablets on low
+    // GPUs) never take the lift. On a fill-bound Mali/Adreno the lifted
+    // backing store (~9x the capped pixels in landscape) collapses the frame
+    // rate, and the governor then pops resolution down/up in resize steps —
+    // constant visible flicker. Crisp keeps its HQ smoothing + full-res hero
+    // art there; only the backing blow-up is refused, so the tier cap the
+    // device was profiled for holds.
+    const base = withCrispHeroResolution(g, this.degradeLevel, !this.isMobile, !lowTierCap);
     const frameCap = effectiveFrameCap(base, this.degradeLevel, this.isMobile);
     if (this.degradeLevel === 0) {
       this.effectiveGraphics = frameCap === base.frameCap ? base : { ...base, frameCap };

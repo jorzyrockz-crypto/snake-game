@@ -448,8 +448,12 @@ export function MainMenu({
     ? [...bossBackdrops, entryBackdropFile]
     : bossBackdrops;
   const previousBossFile = bossLayers.length > 1 ? bossLayers[0] : null;
+  // Hold the previous arena only while switching between bosses. On first
+  // entry there is no previous arena: activate the entry layer immediately
+  // (its image pops in under the fade as it decodes) instead of leaving the
+  // hunter's own backdrop active for the decode window.
   const bossBackdrop = bossEntry
-    ? (entryBackdropReady ? entryBackdropFile : previousBossFile)
+    ? (entryBackdropReady || !previousBossFile ? entryBackdropFile : previousBossFile)
     : null;
   const heroBackdropId = bossBackdrop ? null : selectedChar.id;
 

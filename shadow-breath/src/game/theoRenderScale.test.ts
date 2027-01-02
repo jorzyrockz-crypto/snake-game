@@ -13,7 +13,9 @@ import { applyGraphicsPreset } from './graphicsSettings';
 /**
  * Theo's body sprite is drawn at `renderScale` 0.85 (a 14-year-old silhouette)
  * while his 2K atlas, hurtbox, 148 melee reach, Aegis shield, Earth Mark VFX and
- * Pebble all stay at 1.0. These tests read the actual draw calls: a recording
+ * Pebble all stay at 1.0. Lumi shares the 0.85 visual scale but shrinks about
+ * her hovering centre (she flies — no lane line to pin to), so her head drops
+ * by half as much. These tests read the actual draw calls: a recording
  * 2D context tracks the transform stack, so every blit can be checked in
  * canvas space — width, height, and where its bottom edge landed.
  */
@@ -140,7 +142,7 @@ const bodyKeys = (hero: string): string[] => [
   `${hero}States-full`,
 ];
 
-function render(char: 'theo' | 'yuki', mutate?: (state: ReturnType<typeof createGameState>) => void, overT = 0) {
+function render(char: 'theo' | 'yuki' | 'lumi', mutate?: (state: ReturnType<typeof createGameState>) => void, overT = 0) {
   const blits: Blit[] = [];
   const texts: TextDraw[] = [];
   const state = createGameState(char, 'story');
@@ -158,15 +160,17 @@ const THEO_SCALE = CHARACTERS.theo.renderScale ?? 1;
 const THEO_SIZE = HERO_RENDER_SIZE * THEO_SCALE;
 
 describe('hero renderScale — config & helpers', () => {
-  it('sets 0.85 on Theo and leaves every other hero at the 1.0 default', () => {
+  it('sets 0.85 on Theo and Lumi and leaves every other hero at the 1.0 default', () => {
     expect(CHARACTERS.theo.renderScale).toBe(0.85);
+    expect(CHARACTERS.lumi.renderScale).toBe(0.85);
     for (const [id, hero] of Object.entries(CHARACTERS)) {
-      if (id === 'theo') continue;
+      if (id === 'theo' || id === 'lumi') continue;
       expect(hero.renderScale, id).toBeUndefined();
     }
     expect(heroBodyScale(CHARACTERS.theo)).toBeCloseTo(0.85, 10);
+    expect(heroBodyScale(CHARACTERS.lumi)).toBeCloseTo(0.85, 10);
     for (const [id, hero] of Object.entries(CHARACTERS)) {
-      if (id !== 'theo') expect(heroBodyScale(hero), id).toBe(1);
+      if (id !== 'theo' && id !== 'lumi') expect(heroBodyScale(hero), id).toBe(1);
     }
   });
 
@@ -185,10 +189,13 @@ describe('hero renderScale — config & helpers', () => {
     expect(theo.top).toBeGreaterThan(yuki.top);
   });
 
-  it('lifts head-anchored overlays by exactly the height he lost (and 0 for everyone else)', () => {
+  it('lifts head-anchored overlays by exactly the height the head dropped (and 0 for everyone else)', () => {
     expect(heroHeadLift(CHARACTERS.theo)).toBeCloseTo(HERO_RENDER_SIZE * 0.15, 10);
+    // Lumi scales about her hovering centre, so only half the shrink comes
+    // off the top: her head drops by half the feet-anchored lift.
+    expect(heroHeadLift(CHARACTERS.lumi)).toBeCloseTo((HERO_RENDER_SIZE * 0.15) / 2, 10);
     for (const [id, hero] of Object.entries(CHARACTERS)) {
-      if (id !== 'theo') expect(heroHeadLift(hero), id).toBe(0);
+      if (id !== 'theo' && id !== 'lumi') expect(heroHeadLift(hero), id).toBe(0);
     }
   });
 
@@ -351,6 +358,58 @@ describe('Theo body blits — scaled, feet-anchored, every state', () => {
       expect(b.h).toBeCloseTo(yukiMark[i].h, 6);
     });
   });
+});
+
+describe('Lumi body blits — scaled 0.85 about her hovering centre, never pinned', () => {
+  const LUMI_SIZE = HERO_RENDER_SIZE * 0.85;
+  // Lumi's Ethereal Flight hover (renderer): 12px base + a ±3px bob, full
+  // unless knocked back. None of these states knock her back, so the dip is 0.
+  const hoverOf = (s: ReturnType<typeof createGameState>) => 12 + Math.sin(s.elapsed * 3.2) * 3;
+
+  const cases: Array<{ name: string; mutate?: (s: ReturnType<typeof createGameState>) => void }> = [
+    { name: 'idle' },
+    { name: 'run', mutate: (s) => { s.player.moving = true; } },
+    {
+      name: 'attack',
+      mutate: (s) => {
+        s.player.attack = { kind: 'light', time: 0.1, duration: 0.3, hitAt: 0.12, combo: 0, hit: false };
+      },
+    },
+    { name: 'jump', mutate: (s) => { s.player.jump = 60; s.player.jumpVy = 200; } },
+  ];
+
+  for (const c of cases) {
+    it(`draws the ${c.name} body at 0.85 about its hovering centre`, () => {
+      const { state, blits } = render('lumi', c.mutate);
+      const keys = bodyKeys('lumi');
+      const body = blits.filter((b) => keys.includes(b.key));
+      expect(body.length, `${c.name}: a body blit must exist`).toBeGreaterThan(0);
+      if (c.name === 'jump') {
+        expect(body.some((b) => b.key.includes('States')), `${c.name}: state sheet row`).toBe(true);
+      }
+      // The feet anchor she would have had unscaled: lane line minus jump and
+      // hover (no lane hop in these states).
+      const anchorY = groundY(state.player.lane) - state.player.jump - hoverOf(state);
+      for (const b of body) {
+        expect(b.w, `${c.name}: body width`).toBeCloseTo(LUMI_SIZE, 6);
+        expect(b.h, `${c.name}: body height`).toBeCloseTo(LUMI_SIZE, 6);
+        // Centre fixed at the hovered centre — NOT pinned to the feet anchor:
+        // half the shrink comes off the bottom, so her feet rise into the hover.
+        expect((b.y0 + b.y1) / 2, `${c.name}: centre`).toBeCloseTo(anchorY - HERO_RENDER_SIZE / 2, 6);
+        expect(b.y1, `${c.name}: feet lifted off the anchor`).toBeCloseTo(
+          anchorY + (HERO_RENDER_SIZE * (0.85 - 1)) / 2,
+          6,
+        );
+        // Head dropped by exactly heroHeadLift — the same amount the clone-mark
+        // overlays shift down, so the pips keep their gap above her halo.
+        expect(b.y0 - (anchorY - HERO_RENDER_SIZE), `${c.name}: head drop`).toBeCloseTo(
+          heroHeadLift(CHARACTERS.lumi),
+          6,
+        );
+        expect((b.x0 + b.x1) / 2, `${c.name}: centre x`).toBeCloseTo(state.player.x, 6);
+      }
+    });
+  }
 });
 
 describe('Theo companions & overlays keep their own scale', () => {
