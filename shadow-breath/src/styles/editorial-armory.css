@@ -647,3 +647,41 @@
     display: none;
   }
 }
+
+/* ── Phone UI Audit: landscape compaction, safe-area & 44px touch targets ── */
+.arm-backdrop {
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+@media (pointer: coarse) {
+  .arm-close {
+    width: 44px;
+    height: 44px;
+  }
+  .arm-filter-tab,
+  .arm-salvage-all {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .arm-sort select {
+    min-height: 38px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .arm-panel {
+    max-height: calc(100dvh - 16px);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .arm-body {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 10px;
+    min-height: 0;
+  }
+  .arm-grid {
+    max-height: none;
+    min-height: 0;
+  }
+}

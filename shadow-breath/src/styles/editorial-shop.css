@@ -272,3 +272,19 @@
   color: rgba(244, 241, 234, 0.45);
   cursor: not-allowed;
 }
+
+/* ── Phone UI Audit: landscape compaction & 44px touch targets ── */
+@media (pointer: coarse) {
+  .shop-tab,
+  .shop-reroll-btn {
+    min-height: 44px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .shop-panel {
+    max-height: calc(100dvh - 16px);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+}

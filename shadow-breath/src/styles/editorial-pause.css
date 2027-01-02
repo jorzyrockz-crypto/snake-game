@@ -175,6 +175,27 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@media (max-height: 440px) {
+  .pause-gfd-backdrop {
+    overflow-y: auto;
+    padding:
+      max(14px, env(safe-area-inset-top))
+      max(20px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
+  }
+  .pause-gfd-rail {
+    gap: 8px;
+  }
+  .pause-gfd-title {
+    font-size: clamp(2.1rem, 6vw, 3rem);
+  }
+  .pause-gfd-actions {
+    margin-top: 2px;
+    gap: 8px;
+  }
+}
+
 @media (max-width: 640px) {
   .pause-gfd-backdrop {
     align-items: flex-end;

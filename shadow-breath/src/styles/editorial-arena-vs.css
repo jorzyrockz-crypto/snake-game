@@ -386,7 +386,7 @@
   }
 
   .avs-side {
-    padding: 16px max(22px, env(safe-area-inset-left)) 26px max(22px, env(safe-area-inset-right));
+    padding: 16px max(22px, env(safe-area-inset-right)) 26px max(22px, env(safe-area-inset-left));
   }
 
   .avs-name {

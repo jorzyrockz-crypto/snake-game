@@ -910,8 +910,8 @@ export function BattleScreen({
             className="ally-assist-dock"
             style={{
               position: 'absolute',
-              left: touchMode ? '14px' : '20px',
-              top: touchMode ? '74px' : '112px',
+              left: touchMode ? 'max(14px, env(safe-area-inset-left, 0px))' : '20px',
+              top: touchMode ? 'calc(76px + env(safe-area-inset-top, 0px))' : '112px',
               zIndex: 18,
               display: 'inline-flex',
               alignItems: 'center',
@@ -928,11 +928,10 @@ export function BattleScreen({
                 padding: '4px 11px 4px 4px',
                 borderRadius: '999px',
                 border: `1px solid ${a.downed ? 'rgba(248,113,113,0.45)' : a.assistCd <= 0 ? acfg.color : 'rgba(255,255,255,0.18)'}`,
-                background: 'rgba(7, 13, 24, 0.84)',
+                background: 'rgba(7, 13, 24, 0.90)',
                 color: '#f1f5f9',
-                backdropFilter: 'blur(8px)',
                 cursor: a.downed || a.assistCd > 0 ? 'default' : 'pointer',
-                boxShadow: a.assistCd <= 0 && !a.downed ? `0 0 16px ${acfg.color}55` : 'none',
+                boxShadow: a.assistCd <= 0 && !a.downed ? `0 0 12px ${acfg.color}40` : 'none',
               }}
               data-sfx="toggle"
               title={`${acfg.name} Assist (Q)`}
@@ -986,13 +985,13 @@ export function BattleScreen({
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', minWidth: '64px' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px', lineHeight: 1 }}>
                   <strong style={{ fontSize: '11px' }}>{acfg.name}</strong>
-                  {!a.downed && a.assistCd <= 0 && <small style={{ fontSize: '9px', fontWeight: 900, color: acfg.color }}>Q</small>}
+                  {!touchMode && !a.downed && a.assistCd <= 0 && <small style={{ fontSize: '10px', fontWeight: 900, color: acfg.color }}>Q</small>}
                 </span>
                 <span style={{ width: '100%', height: '4px', borderRadius: '999px', background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
                   <span style={{ display: 'block', width: `${hpPct}%`, height: '100%', background: a.downed ? '#ef4444' : hpPct < 35 ? '#f59e0b' : acfg.color }} />
                 </span>
-                <small style={{ fontSize: '8.5px', color: a.downed ? '#fca5a5' : a.assistCd <= 0 ? '#a7f3d0' : '#94a3b8', fontWeight: 800, letterSpacing: '0.03em' }}>
-                  {a.downed ? 'FALLEN' : a.assistCd <= 0 ? 'ASSIST READY' : 'COOLING'}
+                <small style={{ fontSize: '10px', color: a.downed ? '#fca5a5' : a.assistCd <= 0 ? '#a7f3d0' : '#94a3b8', fontWeight: 800, letterSpacing: '0.02em' }}>
+                  {a.downed ? 'FALLEN' : a.assistCd <= 0 ? 'READY' : 'COOLING'}
                 </small>
               </span>
             </button>
@@ -1002,12 +1001,14 @@ export function BattleScreen({
               onClick={() => runtimeRef.current?.setAllyAutoAssist(!(a.autoAssist ?? true))}
               title="Toggle Auto-Assist"
               style={{
-                padding: '4px 7px',
+                minHeight: touchMode ? '36px' : undefined,
+                minWidth: touchMode ? '44px' : undefined,
+                padding: touchMode ? '6px 10px' : '4px 7px',
                 borderRadius: '999px',
                 border: `1px solid ${a.autoAssist !== false ? 'rgba(74,222,128,0.5)' : 'rgba(255,255,255,0.16)'}`,
-                background: 'rgba(7,13,24,0.8)',
+                background: 'rgba(7,13,24,0.86)',
                 color: a.autoAssist !== false ? '#86efac' : '#94a3b8',
-                fontSize: '9px',
+                fontSize: '10px',
                 fontWeight: 900,
                 cursor: 'pointer',
               }}
@@ -1020,12 +1021,14 @@ export function BattleScreen({
               onClick={() => runtimeRef.current?.setAllyStance(a.stance === 'protect' ? 'balanced' : 'protect')}
               title="Toggle Companion Stance"
               style={{
-                padding: '4px 7px',
+                minHeight: touchMode ? '36px' : undefined,
+                minWidth: touchMode ? '44px' : undefined,
+                padding: touchMode ? '6px 10px' : '4px 7px',
                 borderRadius: '999px',
                 border: `1px solid ${a.stance === 'protect' ? 'rgba(125,211,252,0.5)' : 'rgba(255,255,255,0.16)'}`,
-                background: 'rgba(7,13,24,0.8)',
+                background: 'rgba(7,13,24,0.86)',
                 color: a.stance === 'protect' ? '#7dd3fc' : '#cbd5e1',
-                fontSize: '9px',
+                fontSize: '10px',
                 fontWeight: 900,
                 cursor: 'pointer',
               }}
@@ -1094,7 +1097,7 @@ export function BattleScreen({
             aria-label="Boss Rush progress"
             style={{
               position: 'absolute',
-              top: 'max(10px, env(safe-area-inset-top))',
+              top: touchMode ? 'calc(48px + env(safe-area-inset-top, 0px))' : 'max(10px, env(safe-area-inset-top))',
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 28,
@@ -1118,7 +1121,7 @@ export function BattleScreen({
             aria-label="Spirit Lantern health"
             style={{
               position: 'absolute',
-              top: 'max(10px, env(safe-area-inset-top))',
+              top: touchMode ? 'calc(48px + env(safe-area-inset-top, 0px))' : 'max(10px, env(safe-area-inset-top))',
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 28,

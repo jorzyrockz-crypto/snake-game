@@ -365,7 +365,7 @@ export function PetSanctuaryOverlay({
             const pTakenBy = findPetOwner(petSave, id, heroId);
             const pTakenName = pTakenBy ? (CHARACTERS[pTakenBy as CharacterId]?.name ?? pTakenBy) : null;
             const stageTag = p.sourceStage === 7 ? 'ABYSS' : p.sourceStage ? `CH.${p.sourceStage}` : null;
-            const pBadge = !pUnlocked ? (pReady ? '!' : `${pFrags}`) : pTakenBy ? 'IN USE' : `R${pRank}`;
+            const pBadge = !pUnlocked ? (pReady ? '!' : `${pFrags}`) : pTakenBy ? 'USED' : `R${pRank}`;
             const pStatus = !pUnlocked
               ? (pReady ? 'ready to summon' : `${pFrags}/${PET_UNLOCK_FRAGMENTS} fragments`)
               : `rank ${pRank}${pEquipped ? ', equipped' : pTakenName ? `, equipped by ${pTakenName}` : ''}`;
@@ -390,7 +390,8 @@ export function PetSanctuaryOverlay({
                 >
                   <span className={`pets-roster-badge${pReady && !pUnlocked ? ' is-ready' : ''}`}>{pBadge}</span>
                 </span>
-                <span className="pets-roster-name">{p.name}{stageTag ? ` · ${stageTag}` : ''}</span>
+                <span className="pets-roster-name">{p.name}</span>
+                {stageTag && <span className="pets-roster-stage">{stageTag}</span>}
               </button>
             );
           })}

@@ -640,7 +640,7 @@ export function WorldMapPanel({
                   }}
                 >
                   <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                    <small style={{ fontSize: '9.5px', letterSpacing: '0.12em', color: '#94a3b8', fontWeight: 800 }}>COMPANION ALLY</small>
+                    <small style={{ fontSize: '10px', letterSpacing: '0.12em', color: '#94a3b8', fontWeight: 800 }}>COMPANION ALLY</small>
                     <strong style={{ fontSize: '13px' }}>
                       {storySupportChar
                         ? `${CHARACTERS[storySupportChar].name} · ${ALLY_ASSIST_DEFS[storySupportChar].roleLabel}`
@@ -652,7 +652,7 @@ export function WorldMapPanel({
                   </span>
                 </button>
                 {supportPickerOpen && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', maxHeight: '170px', overflowY: 'auto' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '6px' }}>
                     <button
                       type="button"
                       data-sfx="toggle"
@@ -661,7 +661,8 @@ export function WorldMapPanel({
                         setSupportPickerOpen(false);
                       }}
                       style={{
-                        padding: '6px 8px',
+                        minHeight: '42px',
+                        padding: '6px 10px',
                         borderRadius: '8px',
                         border: `1px solid ${storySupportChar === null ? '#7dd3fc' : 'rgba(255,255,255,0.12)'}`,
                         background: storySupportChar === null ? 'rgba(56,189,248,0.16)' : 'rgba(8,15,28,0.6)',
@@ -690,7 +691,8 @@ export function WorldMapPanel({
                             display: 'flex',
                             alignItems: 'center',
                             gap: '7px',
-                            padding: '5px 7px',
+                            minHeight: '44px',
+                            padding: '6px 8px',
                             borderRadius: '8px',
                             border: `1px solid ${active ? c.color : 'rgba(255,255,255,0.12)'}`,
                             background: active ? `${c.color}22` : 'rgba(8,15,28,0.6)',
@@ -702,8 +704,8 @@ export function WorldMapPanel({
                         >
                           <PickerBust char={cid} assets={assets} color={c.color} />
                           <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                            <strong style={{ color: c.color, fontSize: '11px' }}>{c.name} <span style={{ color: '#cbd5e1', fontSize: '9px' }}>Lv.{heroLevels?.[cid] ?? 1}</span></strong>
-                            <small style={{ fontSize: '9px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.roleLabel} · {a.synergy}</small>
+                            <strong style={{ color: c.color, fontSize: '11.5px' }}>{c.name} <span style={{ color: '#cbd5e1', fontSize: '10px' }}>Lv.{heroLevels?.[cid] ?? 1}</span></strong>
+                            <small style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.roleLabel} · {a.synergy}</small>
                           </span>
                         </button>
                       );

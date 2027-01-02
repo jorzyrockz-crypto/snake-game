@@ -614,3 +614,14 @@
     transform: scaleX(var(--dunlock-fill, 1));
   }
 }
+
+/* ── Phone UI Audit: safe-area insets on short-landscape unlock overlay ── */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dunlock-scroll {
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(20px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px))
+      max(20px, env(safe-area-inset-left, 0px));
+  }
+}
