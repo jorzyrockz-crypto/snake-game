@@ -1,12 +1,52 @@
-import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(__dirname, '../src/game/generatedUpdates.ts');
 
 const NOISE_PATTERN = /^(merge |wip\b|fixup!|squash!|rebuild dist|chore:?\s*(dist|build|bump|sync)|.*\bthrowaway\b.*)/i;
+
+function resolveGitBinary() {
+  const candidates = ['git'];
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA;
+    if (localAppData) {
+      const ghDesktopDir = join(localAppData, 'GitHubDesktop');
+      if (existsSync(ghDesktopDir)) {
+        try {
+          const apps = readdirSync(ghDesktopDir)
+            .filter((name) => name.startsWith('app-'))
+            .sort()
+            .reverse();
+          for (const app of apps) {
+            candidates.push(join(ghDesktopDir, app, 'resources', 'app', 'git', 'cmd', 'git.exe'));
+          }
+        } catch {
+          // ignore unreadable dir
+        }
+      }
+      candidates.push(
+        join(localAppData, 'Programs', '@codebufffreebuff-desktop', 'resources', 'git', 'cmd', 'git.exe'),
+      );
+    }
+    candidates.push(
+      'C:\\Program Files\\Git\\cmd\\git.exe',
+      'C:\\Program Files (x86)\\Git\\cmd\\git.exe',
+    );
+  }
+
+  for (const bin of candidates) {
+    try {
+      execFileSync(bin, ['--version'], { stdio: 'ignore' });
+      return bin;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
 
 function classifyTag(text) {
   const lower = text.toLowerCase();
@@ -43,8 +83,13 @@ function shortenTitle(subject) {
 }
 
 function readCommits() {
-  const raw = execSync(
-    'git log --no-merges --pretty=format:%h%x1f%ad%x1f%s --date=short -n 200',
+  const gitBin = resolveGitBinary();
+  if (!gitBin) {
+    throw new Error('git binary not found in PATH or known install locations');
+  }
+  const raw = execFileSync(
+    gitBin,
+    ['log', '--no-merges', '--pretty=format:%h%x1f%ad%x1f%s', '--date=short', '-n', '200'],
     { cwd: resolve(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
   return raw
@@ -73,9 +118,9 @@ function groupIntoReleases(commits) {
 
   const dates = [...byDate.keys()].sort((a, b) => (a < b ? 1 : -1)).slice(0, 5);
   return dates.map((isoDate, idx) => {
-    // 16 highlights/day: busy release days (kit rework + art + fixes) used
-    // to crowd the substantive commits out of the panel behind housekeeping.
-    const items = byDate.get(isoDate).slice(0, 16);
+    // 30 highlights/day: busy release days (kit rework + art + fixes) used
+    // to crowd substantive commits out of the panel.
+    const items = byDate.get(isoDate).slice(0, 30);
     const combined = items.map((i) => i.text).join(' ');
     return {
       version: items[0]?.hash ? `#${items[0].hash}` : `r${dates.length - idx}`,
@@ -92,9 +137,9 @@ function main() {
   try {
     const commits = readCommits();
     entries = groupIntoReleases(commits);
-  } catch {
+  } catch (err) {
     if (existsSync(outPath)) {
-      console.log('[generate-updates] git unavailable; keeping existing generatedUpdates.ts');
+      console.warn(`[generate-updates] WARNING: git unavailable (${err?.message ?? err}); keeping existing generatedUpdates.ts`);
       return;
     }
     entries = [];

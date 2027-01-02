@@ -6,6 +6,10 @@ atlases), the registry/loader in `src/game/assets.ts`, and drawing code in
 `src/game/renderer.ts`. Files ship from `public/resources/` (copied to
 `dist/resources/` at build).
 
+For **art style lock, hero/demon/minion/projectile grid contracts, and
+generation prompt templates**, see
+[ATLAS_AND_ART_STYLE_GUIDE.md](./ATLAS_AND_ART_STYLE_GUIDE.md).
+
 ## Registry & loading (`assets.ts`)
 
 - `AssetLibrary` registers every image with expected dimensions

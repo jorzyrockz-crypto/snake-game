@@ -14,6 +14,15 @@ import type { BossFightRecord, CharacterId, GameMode, RunStats } from '../game/t
 
 interface ResultsScreenProps {
   char: CharacterId;
+  /** Optional Story companion hero posing cinematically alongside the player on Victory/Defeat. */
+  companionChar?: CharacterId | null;
+  companionLoot?: {
+    char: CharacterId;
+    xp: number;
+    coins: number;
+    essence: number;
+    wonGear: Array<{ name: string; winner: CharacterId }>;
+  } | null;
   mode: GameMode;
   difficulty?: DifficultyId;
   stage: number;
@@ -156,6 +165,15 @@ function MvpPortrait({
   skip = false,
 }: {
   char: CharacterId;
+  /** Optional Story companion hero posing cinematically alongside the player on Victory/Defeat. */
+  companionChar?: CharacterId | null;
+  companionLoot?: {
+    char: CharacterId;
+    xp: number;
+    coins: number;
+    essence: number;
+    wonGear: Array<{ name: string; winner: CharacterId }>;
+  } | null;
   assets: AssetLibrary;
   victory?: boolean;
   finalVictory?: boolean;
@@ -630,7 +648,7 @@ const RESULT_QUOTES: Readonly<Record<CharacterId, { victory: readonly [string, s
 };
 
 export function ResultsScreen({
-  char, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
+  char, companionChar = null, companionLoot = null, mode, difficulty = 'easy', stage, victory, finalVictory, stats, level, maxHp, xp, nextXp, stageGoal,
   assets, audio, ambientParticles: _ambientParticles = 'full', onReturnCamp, onReplay, onNextStage, onExitDungeon, survivalBestScore = 0, survivalBestWave = 0, entryStage = 1, unlockedDifficulty = null, suppressEnterShortcut = false,
   levelMission = null, onClaimMission, unspentStatPoints = 0, droppedItems = [], coinsCollected,
   coinsEarnedOverride, essenceEarnedOverride,
@@ -803,7 +821,18 @@ export function ResultsScreen({
       <div className="vres-gfd-shell">
         <div className="vres-gfd-main">
           <div className="vres-hero-anchor">
-            <MvpPortrait char={char} assets={assets} victory={victory} finalVictory={finalVictory} skip={animSkipped} />
+            {companionChar && companionChar !== char ? (
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', position: 'relative' }}>
+                <div style={{ transform: 'translateX(26px) scale(0.84)', opacity: victory ? 0.96 : 0.78, filter: victory ? 'none' : 'saturate(0.65)' }}>
+                  <MvpPortrait char={companionChar} assets={assets} victory={victory} finalVictory={finalVictory} skip={animSkipped} />
+                </div>
+                <div style={{ position: 'relative', zIndex: 2, marginLeft: '-52px' }}>
+                  <MvpPortrait char={char} assets={assets} victory={victory} finalVictory={finalVictory} skip={animSkipped} />
+                </div>
+              </div>
+            ) : (
+              <MvpPortrait char={char} assets={assets} victory={victory} finalVictory={finalVictory} skip={animSkipped} />
+            )}
             <blockquote
               className="vres-hero-quote"
               title="Click to replay voice line"
@@ -838,6 +867,33 @@ export function ResultsScreen({
               {victory && (
                 <div className="vres-stars-row">
                   <CustomStars stars={stars} audio={audio} size="lg" skip={animSkipped} label={`${stars} of 3 victory stars`} />
+                </div>
+              )}
+              {companionChar && companionChar !== char && companionLoot && (
+                <div style={{ margin: '6px 0 0', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#cbd5e1' }}>
+                  <span style={{ color: '#86efac', fontWeight: 700 }}>
+                    80/20 Share · {CHARACTERS[companionChar].name}: +{companionLoot.xp} XP · {companionLoot.coins} Coins · {companionLoot.essence} Essence
+                  </span>
+                  {companionLoot.wonGear.length > 0 && (
+                    <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
+                      {companionLoot.wonGear.map((g, idx) => (
+                        <span
+                          key={`${g.name}-${idx}`}
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            border: `1px solid ${CHARACTERS[g.winner].color}`,
+                            background: 'rgba(8,15,28,0.75)',
+                            color: CHARACTERS[g.winner].color,
+                            fontSize: '10px',
+                            fontWeight: 800,
+                          }}
+                        >
+                          {g.name} → Won by {CHARACTERS[g.winner].name}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </div>
               )}
               {unlockedDifficulty && (

@@ -12,7 +12,9 @@ import {
   GLACIAL_NOVA,
   GOLEM_AWAKENING,
   HERO_SKILL_IDS,
+  LEGION_OF_ASH,
   PHANTOM_ECLIPSE,
+  SANCTUARY_OF_FIRST_BLOOM,
   THOUSAND_PETAL_ECLIPSE,
   SCARLET_STARFALL,
   SKILL_DEFINITIONS,
@@ -64,6 +66,8 @@ function ultimateFor(char: CharacterId) {
   if (char === 'vexa') return PHANTOM_ECLIPSE;
   if (char === 'hana') return THOUSAND_PETAL_ECLIPSE;
   if (char === 'jorux') return SCARLET_STARFALL;
+  if (char === 'asta') return SANCTUARY_OF_FIRST_BLOOM;
+  if (char === 'gwyn') return LEGION_OF_ASH;
   return TEMPEST_FANG_OVERDRIVE;
 }
 
@@ -74,6 +78,8 @@ function energyLabelFor(char: CharacterId): string {
   if (char === 'lumi') return 'Energy · Threads';
   if (char === 'theo') return 'Energy · Spirit Echo';
   if (char === 'jorux') return 'Energy · Dragon Ki';
+  if (char === 'asta') return 'Energy · Four-Leaf Grace';
+  if (char === 'gwyn') return 'Energy · Soul Ash';
   return 'Energy · Hex';
 }
 
@@ -85,6 +91,8 @@ function ultimateEffectFor(char: CharacterId): string {
   if (char === 'vexa') return 'phantomEclipse';
   if (char === 'hana') return 'thousandPetalEclipse';
   if (char === 'jorux') return 'scarletStarfall';
+  if (char === 'asta') return 'sanctuaryOfFirstBloom';
+  if (char === 'gwyn') return 'legionOfAsh';
   return 'tempestFangOverdrive';
 }
 
@@ -95,6 +103,8 @@ function basicHintFor(char: CharacterId, momentum: number): string {
   if (char === 'lumi') return 'Threads 1-4';
   if (char === 'theo') return '3rd · Spirit Echo';
   if (char === 'jorux') return '3rd · Snap · Heavy Fan';
+  if (char === 'asta') return '4th · Clover Mote';
+  if (char === 'gwyn') return '3-Hit · Soul Extraction';
   return 'Hex Bolts';
 }
 
@@ -146,6 +156,16 @@ const AVAILABLE_SKILL_ICONS = new Set<string>([
   'jorux-skill2',
   'jorux-skill3',
   'jorux-ult',
+  'asta-basic',
+  'asta-skill1',
+  'asta-skill2',
+  'asta-skill3',
+  'asta-ult',
+  'gwyn-basic',
+  'gwyn-skill1',
+  'gwyn-skill2',
+  'gwyn-skill3',
+  'gwyn-ult',
 ]);
 
 function skillIconUrl(char: CharacterId, slot: SkillSlotKey): string | null {
@@ -162,6 +182,8 @@ function energyTooltipFor(char: CharacterId): string | undefined {
   if (char === 'vexa') return 'Hexed demons take +15% damage · Eclipse detonates every Hex';
   if (char === 'hana') return 'Sakura spells pull waves, clear projectiles & heal the Lantern';
   if (char === 'jorux') return 'Dragon Ki stacks (max 5) — at full stacks, Azure Overdrive grants a barrier and empowers his next skill';
+  if (char === 'asta') return 'Every 4th cast drops a Clover Mote that heals the lowest-HP ally and grants haste';
+  if (char === 'gwyn') return 'Defeated foes awaken as Shadow Soldiers (max 3; 4 in Domain) · Sanctuary grants +ATK & lifesteal';
   return undefined;
 }
 

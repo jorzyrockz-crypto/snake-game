@@ -108,6 +108,8 @@ interface StageLoadingScreenProps {
   mode: GameMode;
   difficulty?: DifficultyId;
   char: CharacterId;
+  /** Optional Story companion hero running alongside the player on the loading track. */
+  companionChar?: CharacterId | null;
   assets: AssetLibrary;
   audio?: AudioManager;
   keybindings?: Keybindings;
@@ -266,6 +268,7 @@ export function StageLoadingScreen({
   mode,
   difficulty = 'easy',
   char,
+  companionChar = null,
   assets,
   audio,
   keybindings = DEFAULT_KEYBINDINGS,
@@ -479,9 +482,21 @@ export function StageLoadingScreen({
           >
             <span
               className="sload-runner-wrap"
-              style={{ transform: `translateX(${clamped}cqw)` }}
+              style={{
+                transform: companionChar && companionChar !== char
+                  ? `translateX(calc(${clamped}cqw - 50%))`
+                  : `translateX(${clamped}cqw)`,
+                display: 'inline-flex',
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                gap: '0px',
+                whiteSpace: 'nowrap',
+              }}
               aria-hidden="true"
             >
+              {companionChar && companionChar !== char && (
+                <RunnerCanvas char={companionChar} assets={assets} />
+              )}
               <RunnerCanvas char={char} assets={assets} />
             </span>
             <span

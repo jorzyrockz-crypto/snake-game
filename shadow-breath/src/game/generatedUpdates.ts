@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#f915646",
+    "version": "#9b18b58",
     "date": "Jan 2, 2027",
     "tag": "UI",
-    "title": "Stage 3 gets its own Dragon-Oni backdrop —…",
+    "title": "Hub header: brand mark now uses the app icon",
     "highlights": [
+      "Hub header: brand mark now uses the app icon",
       "Stage 3 gets its own Dragon-Oni backdrop — no more shared shrine art",
       "Pad UI polish (MLBB-inspired): cooldown desaturation, bigger CD numerals, ring joystick finish",
       "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
@@ -35,13 +36,27 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Give Asta the established voice set (shared common-line takes)",
       "Mobile drawer mission card: real Claim button size + legible rewards",
       "Passive mark VFX atlases, tone-down pass, and menu fixes",
-      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape"
+      "Mobile chapter drawer: near-full-height sheet + pinned Play on short landscape",
+      "Mobile audit round 3: mini-phone topbar, results scroll, VS tip",
+      "Deep mobile audit round 2: short-screen panels, brand, targets",
+      "Story companion AI, Gwyn 5 sheets & 16f Ult/Passive, Hana & Asta passives",
+      "Raise mobile overlay touch targets to 36-44px floors",
+      "Fix mobile landscape hub: topbar crush and small touch targets",
+      "Fix home/hub layout at preview and short-landscape sizes",
+      "Add Asta & Gwyn heroes, home mode cards, header redesign, roster chevrons",
+      "Pet selection: compact icon strip instead of full roster cards",
+      "Shop cards: icon-left layout for Arena Exchange and Staples",
+      "Repaint Lantern Bearer and Shrine Tycoon icons in painterly style",
+      "Add painted WebP icons for every Arena Exchange and Staples item",
+      "Expand Shrine Market: crates, converters, tonic, coin titles, arena sinks",
+      "Desktop/mobile gameplay audit: kill desktop HUD lag, fix parity gaps",
+      "Undo hero rename: Asta is Vexa again"
     ]
   },
   {
     "version": "#dac7ed8",
     "date": "Dec 31, 2026",
-    "tag": "COMBAT",
+    "tag": "AUDIO",
     "title": "Swap in authored sprite sheets for Frost…",
     "highlights": [
       "Swap in authored sprite sheets for Frost Wisp and Ember Pup",
@@ -59,7 +74,21 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Move Armory and Pets to floating hero actions",
       "Use each fighter's dossier backdrop on their VS screen side",
       "Announcer callouts for arena duel win/lose",
-      "Hide wave pill in arena duels; extend PvP versus loading screen"
+      "Hide wave pill in arena duels; extend PvP versus loading screen",
+      "Make Armory stat floaters legible: below totals, bolder, outlined",
+      "Design-skill audit fixes for Armory: 13px text floor, brisk pops",
+      "Float stat-change text over Armory loadout totals on equip/unequip",
+      "Add number animations and distinct SFX to Armory actions",
+      "Redesign Armory header hierarchy; hero name in semibold white",
+      "Show hero bust and name in Armory header",
+      "Right-align wrapped Salvage commons button in Armory filter row",
+      "Make Armory affinity highlights per-hero",
+      "Redesign Armory with compare deltas, sorting, owner and source labels",
+      "Add Phantom Fang and Foxfire Core icons",
+      "Add per-chapter gear sets and wire all equipment passives",
+      "Add agent skill triggers for research and redesign",
+      "Wire Armory equipBonuses in combat & Arena and update Hero Dossier with Armory + Skill Tree stats",
+      "Add Hero Mastery Skill Tree and unified Notification Badges & Toast system"
     ]
   },
   {
@@ -83,7 +112,21 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Jorux SFX recreated like other heroes: JORUX_SFX tuning spec + inline playSkill/playUltimate recipes, explode/ignition as standard public one-shots",
       "Jorux skill SFX: suction-launch cast, starburst detonation (now audible), dragon rush, tri-roar, comet hits + ult surge synths with sfx/jorux drop-in hooks",
       "Jorux voice set pt2: knockback/low-HP/death/victory lines recorded; kb cue wired to knockTimer rising edge; SOUNDS-README jorux row",
-      "Jorux voice set pt1: Crimson Dragon Fist lines in new Zeko-style voice (select/intro/basic kiai/skills/ult/hurt) + basic-combo voice wiring, runtime cast-voice gate includes jorux"
+      "Jorux voice set pt1: Crimson Dragon Fist lines in new Zeko-style voice (select/intro/basic kiai/skills/ult/hurt) + basic-combo voice wiring, runtime cast-voice gate includes jorux",
+      "Jorux dossier: Crimson Dragon Fist bio, renamed skills (Core Blast/Rush/Tri-Dragon/Inferno Descent), hero-update card",
+      "Fix jorux.test title expectation to The Crimson Dragon Fist",
+      "Jorux v4 identity: new dragon-fist bust portrait + skill/HUD icons, title -> The Crimson Dragon Fist",
+      "Jorux v4 skills + blue-dragon VFX: cast poses re-wired, projectile sheet segmented into effect atlas",
+      "Jorux v4: dragon-fist redesign sheets 1+2 installed; bust crop refit; wizard cast poses parked pending new skills sheet",
+      "Jorux skills sheet: user-provided cast poses (2048) wired as in-battle skill animations",
+      "Jorux roster bust crop fixed for new sheet + generated bust portrait + fresh skill/HUD icon set",
+      "Jorux sheet2 v3: user-provided hurt/death sheet in matching black outfit, baseline-normalized",
+      "Jorux sheet1 v3: user-provided redraw (smaller head, black outfit) installed baseline-normalized",
+      "Redraw Jorux sheets 1+2 with smaller adult head proportions (AI redraw, replaces warp shrink)",
+      "Shrink Jorux head ~13% on sheets 1+2 (neck-anchored remap, body/baseline untouched)",
+      "Jorux sheets 1+2 updated: sheet1 v2 poses + new sheet2 hurt/death states (STATE_ATLASES wired)",
+      "Jorux mobile sheet also full 2048 (was half-res 1024 causing phone pixelation) + cache-bust",
+      "Jorux sheet 1 at full 2048 spec (512px cells): fixes pixelation vs 1024/256 half-res"
     ]
   }
 ];
