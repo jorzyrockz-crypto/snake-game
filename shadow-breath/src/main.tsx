@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
@@ -27,6 +27,13 @@ if (DEV_UNLOCK_DEFAULTS.some((feature) => isDevUnlocked(feature))) {
 }
 
 registerGameServiceWorker();
+
+// Isolated PixiJS renderer proof-of-concept: opening the app with
+// `?pixi-prototype=1` renders the one-hero/one-stage Pixi scene instead of the
+// Canvas 2D game. The Pixi chunk is lazy so the shipping game never loads it.
+const PixiPrototype = lazy(() => import('./components/PixiPrototype'));
+const isPixiPrototype =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('pixi-prototype');
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -95,6 +102,12 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');
 createRoot(root).render(
   <AppErrorBoundary>
-    <App />
+    {isPixiPrototype ? (
+      <Suspense fallback={null}>
+        <PixiPrototype />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </AppErrorBoundary>,
 );
