@@ -4,12 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#cdcc77a",
+    "version": "#fa0b8e0",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Turn the whole suite green: 1011 passed, 0…",
+    "title": "Put PR #104's ult-band values back; stop…",
     "highlights": [
+      "Put PR #104's ult-band values back; stop reverting other people's work",
       "Turn the whole suite green: 1011 passed, 0 failed",
+      "Perf panel: Copy/Download log buttons with rolling sample log",
+      "Battle benchmark: busy-fight option (16 concurrent foes)",
       "Profiler panel: direct DOM updates instead of React state",
       "Park background preload during battles (foreground gate)",
       "Add deep-perf profiler panel to the real game (Show FPS)",
@@ -35,10 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Give all six ranged minions a projectile sheet",
       "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
       "Polish batch: menu ambience split, reveal timing, loading fallback, Ren flash fix, card hover SFX, Yuki poses, Lumi scale, Low-tier flicker fix",
-      "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
-      "Balance: reduce hero base HP, basic DMG, and skill/Ult DMG by 20%",
-      "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
-      "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row"
+      "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)"
     ]
   },
   {
