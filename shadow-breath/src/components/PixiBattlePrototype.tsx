@@ -764,6 +764,8 @@ export default function PixiBattlePrototype() {
     if (!stats) return;
     const text = [
       'Shadow Breath real-game renderer benchmark (Ren, Stage 1)',
+      `device: ${navigator.userAgent}`,
+      `screen: ${window.screen.width}x${window.screen.height} dpr=${window.devicePixelRatio} touch=${navigator.maxTouchPoints}`,
       `renderer=${stats.renderer} preset=${preset} foes=${foesTarget} auto=${autoplay ? 'on' : 'off'}`,
       `fps=${stats.fps} avgMs=${stats.avgMs.toFixed(2)} p95Ms=${stats.p95Ms.toFixed(2)} p99Ms=${stats.p99Ms.toFixed(2)} long25=${stats.long25} long50=${stats.long50}`,
       `backing=${stats.backing} kills=${stats.kills} time=${stats.time.toFixed(1)}s entities=${stats.entities}`,
