@@ -1,3 +1,4 @@
+import type { UiCue } from '../audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MusicScene } from '../dungeonMusic';
 import type { AudioSettings } from '../game/audioSettings';
@@ -27,6 +28,7 @@ interface SettingsOverlayProps {
   onChangeShowTouchKeyHints: (next: boolean) => void;
   onEditTouchLayout: () => void;
   onPreviewSfx?: (kind: 'click' | 'slash') => void;
+  onUiCue?: (cue: UiCue, value?: number) => void;
   onPreviewVoice?: () => void;
   activePreviewScene?: MusicScene | null;
   onPreviewScene?: (scene: MusicScene | null) => void;
@@ -61,6 +63,7 @@ export function SettingsOverlay({
   onChangeShowTouchKeyHints,
   onEditTouchLayout,
   onPreviewSfx,
+  onUiCue,
   onPreviewVoice,
   activePreviewScene = null,
   onPreviewScene,
@@ -167,13 +170,14 @@ export function SettingsOverlay({
               settings={audio}
               onChange={onChangeAudio}
               onPreviewSfx={onPreviewSfx}
+              onUiCue={onUiCue}
               onPreviewVoice={onPreviewVoice}
               activePreviewScene={activePreviewScene}
               onPreviewScene={onPreviewScene}
               showTrackPreview
             />
           ) : tab === 'graphics' ? (
-            <GraphicsSettingsPanel settings={graphics} onChange={onChangeGraphics} />
+            <GraphicsSettingsPanel settings={graphics} onChange={onChangeGraphics} onUiCue={onUiCue} />
           ) : (
             <KeybindingsPanel
               keybindings={keybindings}

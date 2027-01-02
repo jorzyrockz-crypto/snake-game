@@ -1,3 +1,5 @@
+import type { UiCue } from '../audio';
+import { detentFromSlider } from '../game/uiSfx';
 import { useState } from 'react';
 import {
   defaultTouchLayoutForDevice,
@@ -27,6 +29,7 @@ interface TouchLayoutEditorBarProps {
   onSelectButton: (slot: TouchButtonSlotId | null) => void;
   onChangeLayout: (next: TouchLayoutConfig) => void;
   onDone: () => void;
+  onUiCue?: (cue: UiCue, value?: number) => void;
   /** Named layout profiles (optional; hidden when not provided). */
   profiles?: TouchLayoutProfile[];
   /** The profile currently being edited (hero-resolved in the app shell). */
@@ -58,6 +61,7 @@ export function TouchLayoutEditorBar({
   onSelectButton,
   onChangeLayout,
   onDone,
+  onUiCue,
   collapsed = false,
   onToggleCollapsed,
   profiles,
@@ -192,7 +196,10 @@ export function TouchLayoutEditorBar({
             max={TOUCH_MAX_SCALE}
             step={0.02}
             value={activeScale}
-            onChange={(e) => setScale(Number(e.target.value))}
+            onChange={(e) => {
+              setScale(Number(e.target.value));
+              detentFromSlider(e.currentTarget, onUiCue);
+            }}
           />
         </label>
 
@@ -207,7 +214,10 @@ export function TouchLayoutEditorBar({
             max={TOUCH_MAX_OPACITY}
             step={0.02}
             value={buttonOpacity}
-            onChange={(e) => setOpacity(Number(e.target.value))}
+            onChange={(e) => {
+              setOpacity(Number(e.target.value));
+              detentFromSlider(e.currentTarget, onUiCue);
+            }}
           />
         </label>
 
@@ -223,7 +233,10 @@ export function TouchLayoutEditorBar({
                 max={TOUCH_DEADZONE_MAX}
                 step={2}
                 value={layout.joystickDeadzone ?? TOUCH_DEADZONE_DEFAULT}
-                onChange={(e) => onChangeLayout({ ...layout, joystickDeadzone: Number(e.target.value) })}
+                onChange={(e) => {
+                  onChangeLayout({ ...layout, joystickDeadzone: Number(e.target.value) });
+                  detentFromSlider(e.currentTarget, onUiCue);
+                }}
               />
             </label>
             <button
