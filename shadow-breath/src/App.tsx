@@ -1295,11 +1295,11 @@ export default function App() {
   const isFullSpotlight = screen === 'menu' && allArtReady;
   const isBattleFull = screen === 'battle';
   const hideOuterChrome = screen === 'title' || screen === 'credits' || isFullSpotlight || isBattleFull;
-  const appClassName = isFullSpotlight
+  const appClassName = `${isFullSpotlight
     ? 'is-spotlight-full'
     : isBattleFull
       ? 'is-battle-full'
-      : `app-screen-${screen}`;
+      : `app-screen-${screen}`}${save.graphics.cinematicGrade !== false ? ' cine-grade' : ''}`;
 
   useEffect(() => {
     if (!editingTouchLayout) return;

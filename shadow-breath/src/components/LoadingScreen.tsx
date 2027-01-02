@@ -26,7 +26,7 @@ export function LoadingScreen({ progress, char }: LoadingScreenProps) {
   const [tipIndex, setTipIndex] = useState(0);
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const hunter = CHARACTERS[char];
-  const splashUrl = assetUrl('splash-screen.webp');
+  const splashUrl = assetUrl('splash-heroes.webp');
 
   useEffect(() => {
     const timer = window.setInterval(() => {

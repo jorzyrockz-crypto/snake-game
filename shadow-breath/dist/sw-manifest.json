@@ -1,7 +1,7 @@
 {
-  "version": "d44a7213cae4",
+  "version": "9be558910f55",
   "totalFiles": 798,
-  "totalBytes": 270924148,
+  "totalBytes": 270860440,
   "assets": {
     "./resources/asta-action-atlas-mobile.webp": "098e53c56357",
     "./resources/asta-action-atlas.webp": "506ea7282e31",
@@ -430,7 +430,7 @@
     "./resources/skills/zeko-skill2.webp": "c01242f5d3c6",
     "./resources/skills/zeko-skill3.webp": "97ae3d6bb805",
     "./resources/skills/zeko-ult.webp": "dcca58fc3e81",
-    "./resources/splash-screen.webp": "977d8341ded1",
+    "./resources/splash-heroes.webp": "c442a6cd3f42",
     "./resources/survival-1-ash-colosseum-mobile.webp": "032d572fd4cb",
     "./resources/survival-1-ash-colosseum.webp": "99c73358e80c",
     "./resources/survival-2-tempest-bridge-mobile.webp": "62add8052b58",

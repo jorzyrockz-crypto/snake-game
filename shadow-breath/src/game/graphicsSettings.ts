@@ -43,6 +43,12 @@ export interface GraphicsSettings {
   heroSpriteQuality: HeroSpriteQuality;
   damageNumbers: boolean;
   showFps: boolean;
+  /** Moonlit cinematic color grade over battles (CSS filter + split-tone
+   *  overlay on the canvas shell, gated by the `#app.cine-grade` class).
+   *  Independent dial like heroSpriteQuality: ignored by preset matching,
+   *  preserved across preset switches, default ON — saves without the field
+   *  sanitize to true. */
+  cinematicGrade: boolean;
   /** Upper bound on canvas repaints per second. Uncapped, a 90/120Hz phone
    *  renders 90–120 full-canvas frames a second — double the heat and battery
    *  for no visual gain over 60. */
@@ -62,6 +68,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
+    cinematicGrade: true,
     frameCap: 30,
   },
   medium: {
@@ -74,6 +81,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
+    cinematicGrade: true,
     frameCap: 60,
   },
   // Dedicated touch preset: a 1.5x backing store with the CPU-rasterized
@@ -93,6 +101,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
+    cinematicGrade: true,
     frameCap: 60,
   },
   high: {
@@ -105,6 +114,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
+    cinematicGrade: true,
     frameCap: 60,
   },
   // Ultra keeps the extra render scale but no longer stacks a 2.0 DPR cap on
@@ -121,6 +131,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, Omit<GraphicsSe
     heroSpriteQuality: 'crisp',
     damageNumbers: true,
     showFps: false,
+    cinematicGrade: true,
     frameCap: 60,
   },
 };
@@ -157,6 +168,7 @@ export function applyGraphicsPreset(
   preset: GraphicsPresetId,
   keepShowFps?: boolean,
   keepHeroSpriteQuality?: HeroSpriteQuality,
+  keepCinematicGrade?: boolean,
 ): GraphicsSettings {
   const base = GRAPHICS_PRESETS[preset];
   return {
@@ -166,6 +178,10 @@ export function applyGraphicsPreset(
     // Hero quality is a separate dial: preset switches preserve it unless
     // the caller is a full Reset (which passes neither keep-flag).
     ...(keepHeroSpriteQuality !== undefined ? { heroSpriteQuality: keepHeroSpriteQuality } : {}),
+    // Cinematic grade is the same kind of dial: preserved across preset
+    // switches and device migrations; only the player (or a full Reset,
+    // which falls back to the preset default ON) changes it.
+    ...(keepCinematicGrade !== undefined ? { cinematicGrade: keepCinematicGrade } : {}),
   };
 }
 
@@ -208,6 +224,7 @@ export function patchGraphicsSettings(
         : current.heroSpriteQuality,
     damageNumbers: patch.damageNumbers ?? current.damageNumbers,
     showFps: patch.showFps ?? current.showFps,
+    cinematicGrade: patch.cinematicGrade ?? current.cinematicGrade,
     frameCap: patch.frameCap === 30 ? 30 : patch.frameCap === 60 ? 60 : current.frameCap,
   };
   return {
@@ -261,6 +278,9 @@ export function sanitizeGraphicsSettings(
     heroSpriteQuality,
     damageNumbers: typeof input.damageNumbers === 'boolean' ? input.damageNumbers : fallback.damageNumbers,
     showFps: typeof input.showFps === 'boolean' ? input.showFps : fallback.showFps,
+    // Saves from before the grade existed have no field: default ON so the
+    // moonlit look is simply there (players can switch it off in Graphics).
+    cinematicGrade: typeof input.cinematicGrade === 'boolean' ? input.cinematicGrade : true,
     frameCap: input.frameCap === 30 ? 30 : input.frameCap === 60 ? 60 : fallback.frameCap,
   };
 
@@ -302,12 +322,12 @@ export function migrateGraphicsForDevice(
   // Skipped once the wave-1 marker exists: a 'high' picked deliberately
   // after migration must stick.
   if (!alreadyMigratedDefault && isUntouchedDefaultGraphics(settings)) {
-    return applyGraphicsPreset(recommended, settings.showFps, settings.heroSpriteQuality);
+    return applyGraphicsPreset(recommended, settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade);
   }
   // Wave 2: saves auto-defaulted to 'medium' before the dedicated Mobile
   // preset existed adopt it — same cost profile (glow off), sharper canvas.
   if (recommended === 'mobile' && detectMatchingPreset(settings) === 'medium') {
-    return applyGraphicsPreset('mobile', settings.showFps, settings.heroSpriteQuality);
+    return applyGraphicsPreset('mobile', settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade);
   }
   // Wave 3: devices reclassified DOWN to 'low' (e.g. Mali-G57 phones, proven
   // at ~9fps on the mobile preset by a real-device report) move auto-defaulted
@@ -317,7 +337,7 @@ export function migrateGraphicsForDevice(
   if (recommended === 'low') {
     const current = detectMatchingPreset(settings);
     if (current === 'mobile' || current === 'medium') {
-      return applyGraphicsPreset('low', settings.showFps, settings.heroSpriteQuality);
+      return applyGraphicsPreset('low', settings.showFps, settings.heroSpriteQuality, settings.cinematicGrade);
     }
   }
   return settings;

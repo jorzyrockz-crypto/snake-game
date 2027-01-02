@@ -1136,3 +1136,782 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
   .title-mode-card-text{align-items:flex-start}
   .title-mode-card:last-child{grid-column:1/-1}
 }
+
+
+/* Mode cards v2 (workspace trial): app-icon tile surfaces + gradient ring
+   borders. Surfaces take the icon's diagonal slate gradient; the ring
+   (mask-composite pseudo-element) runs icon-cyan → gold → mode accent.
+   Hero ::before previously held a sheen wash — the ring replaces it.
+   All sizing/layout rules above (incl. the #141 two-column deck) apply
+   unchanged; the emblem SVG fills the existing art slot. */
+.title-mode-hero,.title-mode-card{border-color:transparent;background-color:#0a1424}
+.title-mode-hero{background-image:linear-gradient(135deg,rgba(32,55,80,.94),rgba(8,13,24,.96))}
+.title-mode-card{background-image:linear-gradient(160deg,rgba(32,55,80,.62),rgba(10,18,32,.9) 55%,rgba(8,13,24,.96))}
+.title-mode-hero::before,.title-mode-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(181,241,255,.6),rgba(246,213,138,.32) 55%,var(--mode-accent,#ffad66));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.75;transition:opacity 180ms ease}
+.title-mode-card.is-active::before{opacity:1}
+@media(hover:hover) and (pointer:fine){.title-mode-card:hover::before,.title-mode-hero:hover::before{opacity:1}}
+.title-mode-card-art{display:block}
+
+
+/* Mode cards trial: background panels removed — emblem tiles + labels
+   float directly on the title artwork; ring/border/shadow suppressed
+   (incl. hover + is-active states). Layout/sizing rules unchanged. */
+.title-mode-hero,.title-mode-card{border-color:transparent;background-color:transparent;background-image:none;box-shadow:none}
+.title-mode-hero::before,.title-mode-card::before{display:none}
+.title-mode-card.is-active{border-color:transparent;box-shadow:none}
+@media(hover:hover) and (pointer:fine){.title-mode-hero:hover,.title-mode-card:hover{border-color:transparent;box-shadow:none}}
+
+
+/* Mode cards v3 (workspace trial, mockup bands): translucent tinted bands
+   with a 1px top-edge highlight instead of boxy cards; bare solid-accent
+   emblems; uppercase mode names + real stat detail lines. Wide screens
+   put the deck right of the title lockup (phones keep #141's two-column
+   composition); short screens compact the bands and drop detail lines. */
+.title-mode-hero,.title-mode-card{border:1px solid color-mix(in srgb,var(--mode-accent,#ffad66) 42%,transparent);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 30px rgba(0,0,0,.42);backdrop-filter:blur(3px) saturate(1.1)}
+.title-mode-hero{background-color:rgba(8,14,24,.8)}
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 16%,rgba(8,13,24,.68)),rgba(8,13,24,.8) 65%);background-color:rgba(8,13,24,.72)}
+.title-mode-hero::before,.title-mode-card::before{display:none}
+.title-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.title-mode-card{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-height:0;padding:12px 14px;text-align:left}
+.title-mode-card:last-child{grid-column:1/-1}
+.title-mode-card-art{width:42px;height:42px;flex:0 0 auto;color:var(--mode-accent,#8de7ff);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--mode-accent,#8de7ff) 55%,transparent)) drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.title-mode-card-text{align-items:flex-start;text-align:left;gap:1px}
+.title-mode-card-text strong{font-size:15px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#fff}
+.title-mode-card-text small{font-size:12.5px;font-weight:700;color:var(--mode-accent,#8de7ff);letter-spacing:.02em}
+.title-mode-card-detail{font-size:10.5px;font-weight:600;color:#93a7bd;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title-mode-card.is-active{border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 80%,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px color-mix(in srgb,var(--mode-accent,#8de7ff) 30%,transparent),0 12px 28px rgba(0,0,0,.45)}
+@media(hover:hover) and (pointer:fine){.title-mode-hero:hover,.title-mode-card:hover{border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 78%,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 16px 34px rgba(0,0,0,.5),0 0 18px color-mix(in srgb,var(--mode-accent,#8de7ff) 22%,transparent)}}
+.title-mode-deck{position:relative}
+.title-mode-deck::before{content:"";position:absolute;inset:-16px -12px;border-radius:26px;background:radial-gradient(115% 115% at 50% 42%,rgba(3,7,14,.45),rgba(3,7,14,.16) 60%,transparent 78%);pointer-events:none}
+@media(min-width:821px){
+  .title-content:has(.title-mode-deck){flex-direction:row;align-items:center;gap:clamp(24px,4vw,64px);width:min(1240px,100%)}
+  .title-content:has(.title-mode-deck) .title-copy{flex:0 1 400px;min-width:0}
+  .title-mode-deck{flex:0 0 auto;width:min(600px,48vw)}
+}
+@media(max-width:650px){
+  .title-mode-card{padding:10px;gap:9px}
+  .title-mode-card-art{width:34px;height:34px}
+  .title-mode-card-text strong{font-size:12.5px}
+  .title-mode-card-text small{font-size:10.5px}
+  .title-mode-card-detail{display:none}
+}
+@media(max-height:520px){
+  .title-mode-card{padding:9px 12px;gap:10px}
+  .title-mode-card-art{width:34px;height:34px}
+  .title-mode-card-text strong{font-size:13px}
+  .title-mode-card-text small{font-size:11px}
+  .title-mode-card-detail{display:none}
+  .title-mode-grid{gap:8px}
+}
+@media(max-width:820px) and (max-height:520px) and (orientation:landscape){
+  .title-mode-card{padding:7px 10px;gap:8px}
+  .title-mode-card-art{width:28px;height:28px}
+  .title-mode-card-text strong{font-size:11.5px}
+  .title-mode-card-text small{font-size:9.5px}
+}
+
+/* Mode cards v3.1 trial fix: with the deck beside the lockup, cap the h1
+   so SHADOW BREATH never slides under the bands, give the copy column
+   room, and top-align the deck so the bottom-right Updates card clears
+   the Dojo band at short desktop heights. */
+@media(min-width:821px){
+  .title-content:has(.title-mode-deck) .title-copy{flex-basis:520px}
+  .title-content:has(.title-mode-deck) .title-copy h1{font-size:clamp(44px,min(7.2vw,12vh),124px)}
+  .title-mode-deck{width:min(580px,44vw);align-self:flex-start}
+}
+
+/* Mode cards v3.2 trial fix: clear the corner gear button on wide
+   layouts, and drop the floating Updates promo card at desktop heights
+   where it would cover the Dojo band (the UPDATES bottomline button
+   still opens the changelog; the card returns on taller screens). */
+@media(min-width:821px){
+  .title-mode-deck{margin-top:12px}
+}
+@media(min-width:821px) and (max-height:900px){
+  .title-updates-card{display:none}
+}
+
+@media(min-width:821px) and (max-height:520px){
+  .title-mode-deck{margin-top:24px}
+}
+
+/* Mode cards v3.3 trial: Updates promo card now lives in the copy column
+   (JSX moved inside .title-copy) flowing directly below the title
+   description on wide screens; phones keep absolute bottom-right
+   placement. Short screens stay hidden exactly as before. */
+@media(min-width:821px){
+  .title-updates-card{position:static;width:min(390px,100%);margin-top:clamp(4px,1.5vh,16px)}
+}
+@media(min-width:821px) and (min-height:521px) and (max-height:900px){
+  .title-updates-card{display:block}
+}
+
+/* Mode cards v3.4 trial fix: at very wide screens SHADOW at the v3.1 cap
+   still grazed the deck — lower the beside-deck h1 cap a notch and give
+   the copy column a little more room. */
+@media(min-width:821px){
+  .title-content:has(.title-mode-deck) .title-copy{flex-basis:540px}
+  .title-content:has(.title-mode-deck) .title-copy h1{font-size:clamp(44px,min(6.4vw,11vh),112px)}
+  .title-mode-deck{width:min(560px,44vw)}
+}
+
+
+/* Mode cards v3.5 trial (mockup v2): stronger color washes + brighter
+   top-edge highlight, and the flipped type hierarchy — mode name becomes
+   a small accent kicker, the subtitle word becomes the big white serif
+   headline, detail line stays quiet beneath. DEMON HUNTER gains flanking
+   rules on wide screens. Line glyphs kept (filled painterly icons need
+   real art); lockup letterforms unchanged. */
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 30%,rgba(10,17,28,.55)),color-mix(in srgb,var(--mode-accent,#8de7ff) 12%,rgba(8,13,24,.82)) 72%);border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 52%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 30px rgba(0,0,0,.42)}
+.title-mode-hero{border-color:color-mix(in srgb,var(--mode-accent,#ffad66) 55%,transparent);box-shadow:inset 0 1px 0 rgba(190,240,255,.4),inset 0 -1px 0 rgba(125,211,252,.18),0 14px 36px rgba(0,0,0,.48)}
+.title-mode-card-text strong{font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--mode-accent,#8de7ff)}
+.title-mode-card-text small{font-family:Georgia,serif;font-size:19px;font-weight:600;color:#fff;letter-spacing:.01em;text-shadow:0 2px 10px rgba(0,0,0,.85)}
+@media(min-width:821px){
+  .title-subtitle{display:flex;align-items:center;gap:14px}
+  .title-subtitle::before,.title-subtitle::after{content:"";height:1px;flex:1}
+  .title-subtitle::before{background:linear-gradient(90deg,transparent,rgba(215,189,126,.55))}
+  .title-subtitle::after{background:linear-gradient(90deg,rgba(215,189,126,.55),transparent)}
+}
+@media(max-width:650px){
+  .title-mode-card-text strong{font-size:8.5px;letter-spacing:.14em}
+  .title-mode-card-text small{font-size:15px}
+}
+@media(max-height:520px){
+  .title-mode-card-text strong{font-size:9px;letter-spacing:.14em}
+  .title-mode-card-text small{font-size:15px}
+}
+@media(max-width:820px) and (max-height:520px) and (orientation:landscape){
+  .title-mode-card-text strong{font-size:8px}
+  .title-mode-card-text small{font-size:13px}
+}
+
+
+/* Mode cards v3.6 trial: on tall wide screens the deck stretches to the
+   copy column height (instead of sitting at natural height with empty
+   space below), the three band rows share the extra room, and glyphs /
+   type / padding scale with viewport height. Short screens unchanged. */
+@media(min-width:821px) and (min-height:521px){
+  .title-mode-deck{align-self:stretch;grid-template-rows:auto 1fr;gap:clamp(10px,1.6vh,16px)}
+  .title-mode-grid{grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6vh,16px)}
+  .title-mode-card{padding:clamp(12px,2vh,20px) clamp(14px,1.6vw,22px)}
+  .title-mode-card-art{width:clamp(42px,5.5vh,62px);height:clamp(42px,5.5vh,62px)}
+  .title-mode-card-text strong{font-size:clamp(10px,1.35vh,13px)}
+  .title-mode-card-text small{font-size:clamp(19px,2.6vh,26px)}
+  .title-mode-card-detail{font-size:clamp(10.5px,1.4vh,13px)}
+  .title-mode-hero-art{width:clamp(58px,8.5vh,84px);height:clamp(58px,8.5vh,84px)}
+  .title-mode-hero-copy strong{font-size:clamp(20px,3vh,28px)}
+}
+
+
+/* Mode cards v3.7 trial: deck expands rightward — content box widens
+   (1240px -> 2200px cap) and the deck flex-grows into the slack instead
+   of stopping at a fixed 560px, so bands reach the right padding edge
+   on wide screens. Copy column keeps its 540px basis. */
+@media(min-width:821px){
+  .title-content:has(.title-mode-deck){width:min(2200px,100%)}
+  .title-mode-deck{flex:1 1 560px;width:auto;min-width:0}
+}
+
+
+/* Mode cards v3.8 trial: Campaign band no longer pulsates (cta-pulse
+   animation disabled on the hero card only; other cta-pulse uses in the
+   app are unaffected). Hover/active transforms still apply. */
+.title-mode-hero.cta-pulse{animation:none}
+
+
+/* Mode cards v3.9 trial: dark-fantasy mute — the v3.5 washes/neon were
+   killing the mood. Accent presence drops to a whisper: faint tinted
+   washes over near-black, slate-mixed borders, glyphs and kickers
+   desaturated toward steel gray, glow mostly off. Mode identity stays
+   readable by hue, just tarnished. */
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 9%,rgba(6,10,17,.8)),rgba(5,8,14,.88) 72%);border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 28%,#2a3644);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 12px 30px rgba(0,0,0,.5)}
+.title-mode-hero{border-color:color-mix(in srgb,var(--mode-accent,#ffad66) 34%,#2a3644);box-shadow:inset 0 1px 0 rgba(200,215,230,.16),inset 0 -1px 0 rgba(125,211,252,.1),0 14px 36px rgba(0,0,0,.55)}
+.title-mode-hero-art{filter:drop-shadow(0 6px 14px rgba(0,0,0,.7)) saturate(.82) brightness(.92)}
+.title-mode-card-art{color:color-mix(in srgb,var(--mode-accent,#8de7ff) 62%,#93a5b8);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--mode-accent,#8de7ff) 24%,transparent)) drop-shadow(0 4px 8px rgba(0,0,0,.55))}
+.title-mode-card-text strong{color:color-mix(in srgb,var(--mode-accent,#8de7ff) 55%,#b9c6d4)}
+.title-mode-card-text small{color:#e8edf2}
+.title-mode-card.is-active{border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 52%,#cfd9e4)}
+@media(hover:hover) and (pointer:fine){.title-mode-card:hover,.title-mode-hero:hover{border-color:color-mix(in srgb,var(--mode-accent,#8de7ff) 48%,#aebfd0);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 34px rgba(0,0,0,.55)}}
+
+
+/* Mode cards v3.10 trial: no-border look — band edge strokes removed
+   (transparent border keeps layout identical); definition comes from
+   the tinted wash + inset top sheen + drop shadow only. Hover/active
+   states keep their glow/shadow cues without reintroducing a stroke. */
+.title-mode-hero,.title-mode-card{border-color:transparent}
+.title-mode-card.is-active{border-color:transparent}
+@media(hover:hover) and (pointer:fine){.title-mode-hero:hover,.title-mode-card:hover{border-color:transparent}}
+
+
+/* Mode cards v3.11 trial: mini bands more transparent (wash alphas
+   .8/.88 -> .42/.6, blur softened) so the backdrop art ghosting through
+   carries the mood; Campaign hero intentionally unchanged. Text keeps
+   its heavy shadows for legibility over busy art. */
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 7%,rgba(6,10,17,.42)),rgba(5,8,14,.6) 72%);backdrop-filter:blur(2px) saturate(.85)}
+
+
+/* Mode cards v3.12 trial: backdrop scrim + card wash unified at the same
+   value (flat .5 alpha, scrim keeps only its outer feather to transparent)
+   so the deck region reads as one continuous dim instead of darker card
+   rectangles floating on a lighter surround. */
+.title-mode-deck::before{background:radial-gradient(115% 115% at 50% 42%,rgba(5,9,16,.5),rgba(5,9,16,.5) 62%,transparent 82%)}
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 6%,rgba(5,9,16,.5)),rgba(5,9,16,.5) 72%)}
+
+
+/* Mode cards v3.13 trial: soft backdrop scrim hidden — cards carry their
+   own .5 wash only, so gaps between bands show the undimmed artwork. */
+.title-mode-deck::before{display:none}
+
+
+/* Mode cards v3.14 trial: soft scrim moved from behind the deck into each
+   mini card — a feathered radial halo (via ::before, spilling past the
+   band edges; overflow visible) melts every band into the artwork.
+   Campaign hero keeps its own photographic gradient (already scrim-like). */
+.title-mode-card{overflow:visible}
+.title-mode-card::before{display:block;content:"";position:absolute;inset:-18px -22px;border-radius:28px;background:radial-gradient(ellipse 62% 62% at 50% 50%,rgba(5,9,16,.38),rgba(5,9,16,.2) 62%,transparent 78%);pointer-events:none;z-index:0}
+
+
+/* Mode cards v3.15 trial: mini cards ARE soft scrims now — flat wash,
+   shadow and blur removed (they drew the rectangle); the feathered
+   radial pool (::before, extended past the band) is the whole surface.
+   Hover/active deepen the pool instead of glowing a box. Campaign hero
+   keeps its solid photographic band. */
+.title-mode-card{background:transparent;box-shadow:none;backdrop-filter:none}
+.title-mode-card::before{inset:-34px -48px;border-radius:50%;background:radial-gradient(ellipse 58% 58% at 50% 50%,rgba(4,8,13,.55),rgba(4,8,13,.34) 55%,transparent 72%);opacity:.85;transition:opacity 180ms ease}
+.title-mode-card.is-active{box-shadow:none}
+.title-mode-card.is-active::before{opacity:1}
+@media(hover:hover) and (pointer:fine){.title-mode-card:hover{box-shadow:none}.title-mode-card:hover::before{opacity:1}}
+
+
+/* Mode cards v3.16 trial (finishing pass): phones get a light flat wash
+   back under the scrim pools for readability over bright art; the active
+   mode card gets an unmistakable cue (accent pool glow + ringed dot);
+   Updates card muted into the same borderless, tarnished language. */
+@media(max-width:820px){
+  .title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 8%,rgba(6,10,17,.55)),rgba(5,9,16,.68) 72%);backdrop-filter:blur(2px) saturate(.9)}
+}
+.title-mode-card.is-active{filter:drop-shadow(0 0 16px color-mix(in srgb,var(--mode-accent,#8de7ff) 38%,transparent))}
+.title-mode-dot{width:9px;height:9px;top:9px;right:11px;background:var(--mode-accent,#8de7ff);box-shadow:0 0 0 2px rgba(5,8,14,.6),0 0 12px var(--mode-accent,#8de7ff)}
+.title-updates-card{border-color:transparent;background:linear-gradient(155deg,rgba(6,10,17,.55),rgba(5,9,16,.68));backdrop-filter:blur(6px) saturate(.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 18px 44px rgba(0,0,0,.5)}
+.title-updates-badge{background:rgba(255,255,255,.09);color:#c7d2df}
+.title-updates-version{color:#b39b6d}
+
+
+/* Mode cards v3.17 trial (prompt mockup direction): frosted-glass tinted
+   cards return — stronger per-mode washes, 1px rgba(255,255,255,.10)
+   hairlines, top sheen, glowing saturated glyphs; single-line
+   "SURVIVAL — Endless" type with quiet detail beneath; Dojo half-width
+   under Lantern on wide screens; Campaign kicker inline with the title.
+   Scrim pools hidden again (frosted surface replaces them). */
+.title-mode-card{background:linear-gradient(135deg,color-mix(in srgb,var(--mode-accent,#8de7ff) 26%,rgba(10,17,28,.55)),color-mix(in srgb,var(--mode-accent,#8de7ff) 10%,rgba(8,13,24,.72)) 70%);border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 28px rgba(0,0,0,.45);backdrop-filter:blur(6px) saturate(1.12)}
+.title-mode-card::before{display:none}
+.title-mode-hero{border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(125,211,252,.12),0 14px 36px rgba(0,0,0,.5)}
+.title-mode-hero-art{filter:drop-shadow(0 6px 14px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(246,213,138,.35)) saturate(1.05)}
+.title-mode-hero-copy{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.title-mode-hero-copy small{flex-basis:100%}
+.title-mode-card-art{color:var(--mode-accent,#8de7ff);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--mode-accent,#8de7ff) 55%,transparent)) drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.title-mode-card-text{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+.title-mode-card-text strong{font-family:inherit;font-size:14px;font-weight:800;letter-spacing:.02em;color:#fff}
+.title-mode-card-text strong::after{content:"—";margin-left:8px;color:#8fa3b8;font-weight:600}
+.title-mode-card-text small{font-family:inherit;font-size:14px;font-weight:600;letter-spacing:.01em;color:#fff}
+.title-mode-card-detail{flex-basis:100%;font-size:10.5px;color:#b8c6d4}
+.title-updates-card{border-color:rgba(255,255,255,.1)}
+@media(min-width:821px){
+  .title-mode-card:last-child{grid-column:auto}
+}
+@media(min-width:821px) and (min-height:521px){
+  .title-mode-card-text strong,.title-mode-card-text small{font-size:clamp(14px,1.9vh,18px)}
+}
+@media(max-width:650px){
+  .title-mode-card-text strong,.title-mode-card-text small{font-size:12px}
+}
+@media(max-height:520px){
+  .title-mode-card-text strong,.title-mode-card-text small{font-size:12.5px}
+}
+@media(max-width:820px) and (max-height:520px) and (orientation:landscape){
+  .title-mode-card-text strong,.title-mode-card-text small{font-size:11px}
+}
+@media(hover:hover) and (pointer:fine){
+  .title-mode-card:hover{border-color:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 16px 34px rgba(0,0,0,.5),0 0 18px color-mix(in srgb,var(--mode-accent,#8de7ff) 20%,transparent)}
+}
+
+
+/* Mode cards v3.17.1 trial: keep "BOSS RUSH — Gauntlet" on one line at
+   laptop widths — slightly slimmer side padding and type step. */
+@media(min-width:821px) and (min-height:521px){
+  .title-mode-card{padding-left:clamp(12px,1.2vw,18px);padding-right:clamp(12px,1.2vw,18px)}
+  .title-mode-card-text strong,.title-mode-card-text small{font-size:clamp(13px,1.8vh,17px)}
+}
+
+
+/* Header/footer mockup parity (v3.18 trial): cyan diamond bullet before
+   the left topline text, app-icon mark before WISTERIA FRONTIER, hairline
+   divider, and a circular mail button (opens Updates) parked just left of
+   the fixed settings gear. The right topline text reserves the mail+gear
+   lane via padding derived from the screen's own side padding. Footer:
+   wider word spacing and a quieter tone on wide screens. */
+.title-topline span:first-child::before{content:"";display:inline-block;width:7px;height:7px;margin-right:11px;transform:rotate(45deg);background:#7fd8e8;vertical-align:1px;box-shadow:0 0 8px rgba(127,216,232,.7)}
+.title-topline span:first-child{margin-right:auto}
+.title-topline-right{position:relative;padding-right:calc(116px - clamp(20px,5.5vw,108px) - env(safe-area-inset-right,0px))}
+.title-topline-right::after{content:"";position:absolute;right:calc(106px - clamp(20px,5.5vw,108px) - env(safe-area-inset-right,0px));top:50%;width:1px;height:15px;transform:translateY(-50%);background:rgba(255,255,255,.16)}
+.title-topline-mark{width:15px;height:15px;margin-right:9px;border-radius:4px;vertical-align:-2px;opacity:.92}
+.title-topline-mail{position:fixed;z-index:90;top:max(15px,env(safe-area-inset-top,0px));right:64px;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:999px;background:rgba(10,17,28,.55);color:#bcd2e4;cursor:pointer;transition:border-color 180ms ease,background 180ms ease,color 180ms ease}
+.title-topline-mail svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.title-topline-mail:hover{border-color:rgba(255,255,255,.3);color:#e8f2fa;background:rgba(14,24,40,.75)}
+.title-topline-mail-dot{position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:#f6d58a;box-shadow:0 0 6px rgba(246,213,138,.8)}
+.title-bottomline{color:#8296a9}
+@media(min-width:821px){
+  .title-bottomline>div{gap:clamp(20px,2.6vw,38px)}
+}
+@media(max-width:800px){
+  .title-topline-mail{right:60px;width:32px;height:32px;top:max(13px,env(safe-area-inset-top,0px))}
+}
+
+
+/* Header parity alignment (v3.19 trial): the fixed settings gear sits at
+   top:44px (center 66px) — level with it by shifting the desktop topline
+   down to the gear row, and parking the mail button at the same center
+   (49px top desktop / 48px at <=800px where the gear is 40px). */
+@media(min-width:821px){
+  .title-topline{margin-top:clamp(12px,calc(60px - 3.2vh),34px)}
+  .title-topline-mail{top:49px}
+}
+@media(max-width:800px){
+  .title-topline-mail{top:48px}
+}
+
+
+/* Mode cards v3.20 trial: filled premium emblems on wide screens, line
+   glyphs at <=820px where filled details turn to mush. */
+.title-mode-card-art .mode-emblem-filled,.title-mode-card-art .mode-emblem-line{width:100%;height:100%;display:block}
+.title-mode-card-art .mode-emblem-line{display:none}
+@media(max-width:820px){
+  .title-mode-card-art .mode-emblem-filled{display:none}
+  .title-mode-card-art .mode-emblem-line{display:block}
+}
+
+
+/* Mode cards v3.21 trial: emblems bigger + glowing — larger desktop art
+   slot and a two-layer accent halo so the premium glyphs actually read
+   at card scale instead of sitting small and lifeless. */
+.title-mode-card-art{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--mode-accent,#8de7ff) 65%,transparent)) drop-shadow(0 0 20px color-mix(in srgb,var(--mode-accent,#8de7ff) 38%,transparent)) drop-shadow(0 4px 8px rgba(0,0,0,.5)) saturate(1.15) brightness(1.06)}
+@media(min-width:821px) and (min-height:521px){
+  .title-mode-card-art{width:clamp(50px,7vh,76px);height:clamp(50px,7vh,76px)}
+}
+
+
+/* Skill pass (gemini-frontend-design audit, title screen only): no third
+   monospace family — title loading/updates numerals switch to the body
+   font with tabular-nums; desktop body text floored at 13px (detail
+   lines, hero sub, topline/bottomline); CAMPAIGN kicker brought up to the
+   body step instead of a tracked-out micro-label; Updates tag de-pilled
+   to plain text; reduced-motion guard on card hovers. Mobile sizes stay
+   compact (landscape game UI constraint). */
+.title-loading-file,.title-loading-meta strong,.title-loading-art-row strong,.load-files-count,.load-file,.title-updates-version{font-family:inherit;font-variant-numeric:tabular-nums}
+.title-updates-badge{background:none;padding:2px 0;color:#9db4c8;font-size:13px}
+@media(min-width:821px){
+  .title-topline,.title-bottomline{font-size:13px}
+  .title-mode-hero-kicker{font-size:13px;letter-spacing:.08em}
+}
+@media(min-width:821px) and (min-height:521px){
+  .title-mode-card-detail{font-size:13px}
+  .title-mode-hero-copy small{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .title-mode-hero:hover,.title-mode-card:hover{transform:none}
+}
+
+
+/* Mail button parity (v3.23 trial): same 44px/40px size and center row as
+   the fixed settings gear (top:44px in both), icon scaled to match. */
+.title-topline-mail{width:44px;height:44px;top:44px}
+.title-topline-mail svg{width:20px;height:20px}
+.title-topline-mail-dot{top:8px;right:9px}
+@media(max-width:800px){
+  .title-topline-mail{width:40px;height:40px;top:44px;right:60px}
+  .title-topline-mail svg{width:18px;height:18px}
+}
+
+
+/* Feedback dialog (v3.24 trial): mail button now opens a proper feedback
+   form instead of duplicating the footer Updates modal. Editorial shell
+   shared with Updates; form fields at body size with gold focus rings. */
+.title-modal-feedback{width:min(clamp(340px,36vw,560px),100%);max-height:min(92dvh,780px);overflow-y:auto}
+.feedback-types{border:0;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.feedback-types legend{flex-basis:100%;font-size:13px;font-weight:700;color:#c7d4e2;margin-bottom:2px;padding:0}
+.feedback-type{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;font-size:13px;font-weight:600;color:#b9c9d9;cursor:pointer;transition:border-color 160ms ease,background 160ms ease,color 160ms ease}
+.feedback-type input{accent-color:#e8b34b;margin:0}
+.feedback-type:has(input:checked){border-color:rgba(246,213,138,.55);background:rgba(246,213,138,.1);color:#f3e3bb}
+.feedback-field{display:block;margin-bottom:16px}
+.feedback-field>span{display:block;font-size:13px;font-weight:700;color:#c7d4e2;margin-bottom:7px}
+.feedback-field input[type="text"],.feedback-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(10,17,28,.55);color:#e8f2fa;font:inherit;font-size:14px;line-height:1.45}
+.feedback-field textarea{resize:vertical;min-height:104px}
+.feedback-field input:focus,.feedback-field textarea:focus{outline:none;border-color:rgba(246,213,138,.6);box-shadow:0 0 0 3px rgba(246,213,138,.14)}
+.feedback-field [aria-invalid="true"]{border-color:rgba(255,138,122,.65)}
+.feedback-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:600;color:#c7d4e2;margin-bottom:6px;cursor:pointer}
+.feedback-check input{accent-color:#e8b34b;margin-top:2px;width:16px;height:16px;flex:0 0 auto}
+.feedback-check small{display:block;font-weight:500;color:#7e93a9;margin-top:2px}
+.title-modal .feedback-error{color:#ff9a8a;font-size:13px;margin:10px 0 0}
+.title-modal .feedback-ok{color:#9adbb5;font-size:13px;margin:10px 0 0}
+.feedback-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:20px}
+.feedback-copy{padding:10px 16px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:transparent;color:#dbe7f2;font-size:13px;font-weight:700;cursor:pointer;transition:border-color 160ms ease,background 160ms ease}
+.feedback-copy:hover{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.06)}
+.feedback-send{padding:10px 18px;border:0;border-radius:999px;background:linear-gradient(135deg,#f0c268,#c98f2e);color:#1a1206;font-size:13px;font-weight:800;cursor:pointer;transition:transform 160ms ease,box-shadow 160ms ease;box-shadow:0 8px 22px rgba(201,143,46,.3)}
+.feedback-send:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(201,143,46,.4)}
+@media(prefers-reduced-motion:reduce){.feedback-send:hover{transform:none}}
+
+
+/* Header layering fix (v3.25 trial): the fixed mail button lives inside
+   .title-topline (z-index 2, same context as .title-content), so at phone
+   widths the Campaign band underneath intercepts its touches. Raising the
+   topline stack frees the button (gear is root-level z-90, unaffected). */
+.title-topline{z-index:6}
+
+
+/* Modal header clearance (v3.26 trial): at phone widths the fixed gear
+   (always-on-top chrome) overlaps the modal Done button — inset modal
+   headers so Done sits clear of it. */
+@media(max-width:820px){
+  .title-modal .settings-header{padding-right:54px}
+}
+
+/* ── v3.27 cinematic gameplay grade (trial): moonlit split-tone over the battle canvas,
+   matching the title backdrop's indigo/teal night + warm lantern glow. Canvas-only filter
+   plus a blend overlay that sits under the HUD (shell ::before paints below HUD siblings).
+   Gated by #app.cine-grade (Graphics setting, default ON): with the class absent
+   the original ungraded battle look applies exactly. ── */
+#app.cine-grade #game {
+  filter: saturate(.78) contrast(1.12) brightness(.90) hue-rotate(-13deg);
+}
+#app.cine-grade .canvas-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background:
+    linear-gradient(180deg, rgba(40,68,136,.68), rgba(40,68,136,0) 72%),
+    linear-gradient(0deg, rgba(10,48,64,.60), rgba(10,48,64,0) 60%),
+    radial-gradient(ellipse 85% 62% at 50% 40%, rgba(255,166,88,.45), rgba(255,166,88,0) 64%);
+}
+#app.cine-grade .canvas-vignette {
+  box-shadow: inset 0 0 90px rgba(3,6,16,.50), inset 0 0 24px rgba(4,8,20,.38);
+  background:
+    linear-gradient(180deg, rgba(10,18,44,.38), rgba(10,18,44,0) 52%),
+    linear-gradient(0deg, rgba(6,20,30,.30), rgba(6,20,30,0) 40%),
+    radial-gradient(ellipse 80% 58% at 50% 42%, rgba(255,166,88,.12), rgba(255,166,88,0) 58%),
+    linear-gradient(180deg, rgba(16,26,62,.18), rgba(16,26,62,.18));
+}
+
+/* ── v3.28 widescreen mode row (trial): >=1025px the deck becomes ONE row of six
+   vertical frosted cards riding above the footer (Campaign wide first), the
+   updates card floats above the row's right end, and the copy block owns the
+   top-left over the backdrop. Phones/tablets keep the v3.17 deck. ── */
+@media (min-width: 1025px) {
+  .title-content:has(.title-mode-deck) {
+    --mode-row-h: clamp(240px, 35vh, 340px);
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding-right: 0;
+  }
+  .title-content:has(.title-mode-deck) > .title-copy {
+    flex: 0 0 auto;
+    width: min(600px, 46vw);
+  }
+  .title-loading-panel {
+    align-self: flex-start;
+    width: min(460px, 100%);
+  }
+  .title-mode-deck {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+    height: var(--mode-row-h);
+    margin-top: auto;
+    gap: clamp(10px, 1vw, 16px);
+  }
+  .title-mode-grid { display: contents; }
+  .title-mode-hero {
+    flex: 1.55 1 0;
+    width: auto;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px 16px 16px;
+    text-align: center;
+  }
+  .title-mode-hero-art { width: clamp(88px, 12vh, 128px); height: auto; }
+  .title-mode-hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .title-mode-hero-copy strong { font-size: clamp(24px, 3.2vh, 38px); }
+  .title-mode-hero-go {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin-left: 0;
+  }
+  .title-mode-card {
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    padding: 20px 10px 14px;
+  }
+  .title-mode-card-art {
+    width: clamp(66px, 9.5vh, 96px);
+    height: auto;
+    margin-bottom: 10px;
+  }
+  .title-mode-card-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .title-mode-card-text { width: 100%; }
+  .title-mode-card-text strong { font-size: clamp(14px, 1.35vw, 19px); letter-spacing: .02em; }
+  .title-mode-card-text strong::after { content: none; }
+  .title-mode-card-text small { font-size: 13px; }
+  .title-mode-card-detail { margin-top: 8px; font-size: 13px; width: 100%; text-align: center; white-space: normal; }
+  .title-mode-hero, .title-mode-card { min-width: 0; }
+  .title-updates-card {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--mode-row-h) + 14px);
+    width: min(360px, 32vw);
+    margin: 0;
+  }
+}
+@media (min-width: 1025px) and (max-height: 600px) {
+  .title-content:has(.title-mode-deck) { --mode-row-h: clamp(170px, 30vh, 210px); }
+  .title-mode-hero-art { width: clamp(60px, 10vh, 84px); }
+  .title-mode-card-art { width: clamp(46px, 8vh, 62px); }
+  .title-mode-hero-copy strong { font-size: clamp(20px, 2.8vh, 28px); }
+  .title-updates-card { width: min(300px, 28vw); }
+}
+
+/* ── v3.28b row-mode resets: deck must not flex-grow (older ≥821 layers set
+   flex:1 1 auto on it), and the v3.17 inline typography helpers
+   (flex-basis:100%, auto margins, nowrap ellipses) must not leak into the
+   vertical cards. Scoped with the :has selector to outrank those layers. ── */
+@media (min-width: 1025px) {
+  .title-content:has(.title-mode-deck) { padding-top: clamp(12px, 2.5vh, 28px); }
+  .title-content:has(.title-mode-deck) > .title-mode-deck {
+    flex: 0 0 auto;
+    height: var(--mode-row-h);
+  }
+  .title-content:has(.title-mode-deck) .title-mode-card-text,
+  .title-content:has(.title-mode-deck) .title-mode-hero-copy {
+    align-items: center;
+    text-align: center;
+  }
+  .title-content:has(.title-mode-deck) .title-mode-card-text strong,
+  .title-content:has(.title-mode-deck) .title-mode-card-text small,
+  .title-content:has(.title-mode-deck) .title-mode-card-detail,
+  .title-content:has(.title-mode-deck) .title-mode-hero-kicker,
+  .title-content:has(.title-mode-deck) .title-mode-hero-copy strong,
+  .title-content:has(.title-mode-deck) .title-mode-hero-copy small {
+    flex-basis: auto;
+    margin-left: 0;
+    margin-right: 0;
+    align-self: center;
+    text-align: center;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* ── v3.29 row height/fluidity: the 35vh row made slab cards with dead space
+   under the top-stuck mini content. Shorter row, vertically centered card
+   content, emblems scaled to the new height, Campaign slightly less dominant
+   so the five minis share width more fluidly. ── */
+@media (min-width: 1025px) {
+  .title-content:has(.title-mode-deck) { --mode-row-h: clamp(168px, 24vh, 232px); }
+  .title-mode-hero { flex: 1.35 1 0; }
+  .title-mode-card { justify-content: center; padding: 14px 10px; gap: 0; }
+  .title-mode-hero-art { width: clamp(56px, 8vh, 84px); }
+  .title-mode-card-art { width: clamp(52px, 7.5vh, 80px); margin-bottom: 8px; }
+  .title-mode-hero-copy strong { font-size: clamp(22px, 2.8vh, 32px); }
+}
+@media (min-width: 1025px) and (max-height: 600px) {
+  .title-content:has(.title-mode-deck) { --mode-row-h: clamp(138px, 26vh, 176px); }
+  .title-mode-hero-art { width: clamp(48px, 8vh, 66px); }
+  .title-mode-card-art { width: clamp(40px, 6.5vh, 54px); }
+  .title-mode-hero-copy strong { font-size: clamp(19px, 2.6vh, 26px); }
+}
+
+/* ── v3.30 wider minis + hover/focus juice + title tune (trial):
+   minis get a bigger share of the row (Campaign excluded from growing);
+   emblems play a springy pop on hover / keyboard focus; cards gain a white
+   light ring on hover / focus-visible; title + description rebalanced for
+   the widescreen row composition. ── */
+@keyframes mode-emblem-pop {
+  0% { transform: none; }
+  40% { transform: translateY(-5px) scale(1.13) rotate(-3deg); }
+  70% { transform: translateY(1px) scale(1.04) rotate(1.5deg); }
+  100% { transform: none; }
+}
+.title-mode-deck .title-mode-card:hover .title-mode-card-art svg,
+.title-mode-deck .title-mode-card:focus-visible .title-mode-card-art svg,
+.title-mode-deck .title-mode-hero:hover .title-mode-hero-art,
+.title-mode-deck .title-mode-hero:focus-visible .title-mode-hero-art {
+  animation: mode-emblem-pop .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+.title-mode-deck .title-mode-card:hover,
+.title-mode-deck .title-mode-card:focus-visible,
+.title-mode-deck .title-mode-hero:hover,
+.title-mode-deck .title-mode-hero:focus-visible {
+  border-color: rgba(255,255,255,.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.20),
+    0 14px 30px rgba(0,0,0,.45),
+    0 0 0 2px rgba(255,255,255,.85),
+    0 0 24px color-mix(in srgb, var(--mode-accent, #ffffff) 45%, transparent),
+    0 0 34px rgba(255,255,255,.22);
+}
+.title-mode-deck .title-mode-card:focus-visible,
+.title-mode-deck .title-mode-hero:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .title-mode-deck .title-mode-card:hover .title-mode-card-art svg,
+  .title-mode-deck .title-mode-card:focus-visible .title-mode-card-art svg,
+  .title-mode-deck .title-mode-hero:hover .title-mode-hero-art,
+  .title-mode-deck .title-mode-hero:focus-visible .title-mode-hero-art { animation: none; }
+}
+@media (min-width: 1025px) {
+  .title-mode-hero { flex: 1.25 1 0; padding: 12px 16px; }
+  .title-mode-card { flex: 1.08 1 0; }
+  .title-mode-hero-art { width: clamp(52px, 7.5vh, 80px); }
+  .title-mode-card-art { width: clamp(56px, 8vh, 88px); }
+  .title-mode-card-text strong { font-size: clamp(15px, 1.45vw, 20px); }
+  .title-content:has(.title-mode-deck) .title-copy { width: min(620px, 48vw); }
+  .title-content:has(.title-mode-deck) .title-copy h1 { font-size: clamp(44px, min(6vw, 10vh), 104px); }
+  .title-description { font-size: 15px; line-height: 1.55; max-width: 48ch; }
+}
+@media (min-width: 1025px) and (max-height: 600px) {
+  .title-mode-hero-art { width: clamp(46px, 7.5vh, 60px); }
+  .title-mode-card-art { width: clamp(44px, 7vh, 58px); }
+}
+
+/* ── v3.31 bigger lockup: restore the title to grand scale in row mode
+   (v3.30's 104px cap read too small) and lift the tagline with it. ── */
+@media (min-width: 1025px) {
+  .title-content:has(.title-mode-deck) .title-copy h1 { font-size: clamp(48px, min(7.5vw, 12.5vh), 136px); }
+  .title-description { font-size: 16px; }
+}
+
+/* ── v3.32 lockup continuity + card reveal (trial): the title returns to the
+   loading screen's original lockup metric (clamp 42px/8vw/86px) on the mode
+   screen, the loading screen regains a DOM lockup at the same size/position
+   (the textless backdrop art carries no baked title), and the mode cards
+   reveal with a subtle staggered rise when the deck mounts. ── */
+.splash-lockup {
+  position: absolute;
+  z-index: 2;
+  top: calc(38px + 7.5vh + env(safe-area-inset-top, 0px));
+  left: calc(clamp(20px, 5.5vw, 108px) + env(safe-area-inset-left, 0px));
+  pointer-events: none;
+  color: #f4f5f7;
+}
+.splash-lockup h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(42px, 8vw, 86px);
+  font-weight: 500;
+  line-height: .8;
+  letter-spacing: -.045em;
+  text-shadow: 0 8px 42px rgba(0,0,0,.55);
+}
+.splash-lockup h1 em { color: #a7eaff; font-style: italic; }
+.splash-lockup-sub {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .42em;
+  color: #e8dfc8;
+  text-shadow: 0 2px 10px rgba(0,0,0,.8);
+}
+.splash-lockup-tag {
+  margin: 10px 0 0;
+  font-size: clamp(12px, 1.3vw, 16px);
+  line-height: 1.55;
+  color: #c9d6e4;
+  text-shadow: 0 2px 10px rgba(0,0,0,.8);
+}
+@keyframes mode-card-reveal {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+.title-mode-deck .title-mode-hero,
+.title-mode-deck .title-mode-card { animation: mode-card-reveal .5s ease backwards; }
+.title-mode-deck .title-mode-hero { animation-delay: .05s; }
+.title-mode-grid .title-mode-card:nth-child(1) { animation-delay: .12s; }
+.title-mode-grid .title-mode-card:nth-child(2) { animation-delay: .18s; }
+.title-mode-grid .title-mode-card:nth-child(3) { animation-delay: .24s; }
+.title-mode-grid .title-mode-card:nth-child(4) { animation-delay: .30s; }
+.title-mode-grid .title-mode-card:nth-child(5) { animation-delay: .36s; }
+@media (prefers-reduced-motion: reduce) {
+  .title-mode-deck .title-mode-hero,
+  .title-mode-deck .title-mode-card { animation: none; }
+}
+@media (min-width: 1025px) {
+  .title-content:has(.title-mode-deck) .title-copy h1 { font-size: clamp(42px, 8vw, 86px); }
+  .title-description { font-size: clamp(12px, 1.3vw, 16px); }
+}
+
+/* ── v3.33 loading = title continuity: boot loading happens inside the title
+   screen (lockup + panel, no deck yet), so the widescreen column layout and
+   lockup metrics must apply UNCONDITIONALLY at >=1025px — otherwise the
+   title jumps size/position the moment the deck mounts and loading ends. ── */
+@media (min-width: 1025px) {
+  .title-content {
+    flex-direction: column;
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding-top: clamp(12px, 2.5vh, 28px);
+  }
+  .title-content .title-copy {
+    flex: 0 0 auto;
+    width: min(620px, 48vw);
+  }
+  .title-content .title-copy h1 { font-size: clamp(42px, 8vw, 86px); }
+}
+
+/* ── v3.34 shared header/footer margins + header→title gap (trial):
+   the mail button and fixed gear protruded past the footer's right margin
+   line; on the title screen they now share the footer's inset exactly
+   (gear right edge = footer right edge, mail 8px left of the gear).
+   Title block drops a little further below the header. Nothing else moves. ── */
+@media (min-width: 821px) {
+  .title-topline-mail { right: calc(clamp(20px, 5.5vw, 108px) + 52px + env(safe-area-inset-right, 0px)); }
+  #app.app-screen-title .settings-gear {
+    right: calc(clamp(20px, 5.5vw, 108px) + env(safe-area-inset-right, 0px));
+  }
+}
+@media (min-width: 1025px) {
+  .title-content { padding-top: clamp(30px, 4.5vh, 52px); }
+  .title-content:has(.title-mode-deck) { padding-top: clamp(30px, 4.5vh, 52px); }
+}
+
+/* ── v3.35 topline text clears the mail/gear pair (follow-up to v3.34):
+   reserve the buttons' lane inside the right cluster so the
+   WISTERIA FRONTIER label never runs under them. ── */
+@media (min-width: 821px) {
+  .title-topline-right { padding-right: 104px; }
+}

@@ -44,7 +44,7 @@ function shortenTitle(subject) {
 
 function readCommits() {
   const raw = execSync(
-    'git log --no-merges --pretty=format:%h%x1f%ad%x1f%s --date=short -n 200',
+    'git log --no-merges --pretty=format:%h%x1f%ad%x1f%s --date=short -n 2000',
     { cwd: resolve(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
   return raw
@@ -71,7 +71,10 @@ function groupIntoReleases(commits) {
     }
   }
 
-  const dates = [...byDate.keys()].sort((a, b) => (a < b ? 1 : -1)).slice(0, 5);
+  // History depth: keep the latest 20 release days so the changelog panel
+  // reads as a real history, not just today. Bounded (20 x <=16 lines) so the
+  // generated file stays a few dozen KB of plain text in the bundle.
+  const dates = [...byDate.keys()].sort((a, b) => (a < b ? 1 : -1)).slice(0, 20);
   return dates.map((isoDate, idx) => {
     // 16 highlights/day: busy release days (kit rework + art + fixes) used
     // to crowd the substantive commits out of the panel behind housekeeping.
