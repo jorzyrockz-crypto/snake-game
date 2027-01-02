@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
@@ -27,6 +27,16 @@ if (DEV_UNLOCK_DEFAULTS.some((feature) => isDevUnlocked(feature))) {
 }
 
 registerGameServiceWorker();
+
+// Isolated PixiJS proofs-of-concept: `?pixi-prototype=1` renders the toy-scene
+// Canvas-vs-Pixi benchmark and `?pixi-battle=1` renders a real Stage 1 fight
+// through PixiJS, both instead of the Canvas 2D game. The chunks are lazy so
+// normal play never loads PixiJS.
+const PixiPrototype = lazy(() => import('./components/PixiPrototype'));
+const PixiBattlePrototype = lazy(() => import('./components/PixiBattlePrototype'));
+const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+const isPixiPrototype = searchParams.has('pixi-prototype');
+const isPixiBattle = searchParams.has('pixi-battle');
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -95,6 +105,16 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Root element is missing.');
 createRoot(root).render(
   <AppErrorBoundary>
-    <App />
+    {isPixiBattle ? (
+      <Suspense fallback={null}>
+        <PixiBattlePrototype />
+      </Suspense>
+    ) : isPixiPrototype ? (
+      <Suspense fallback={null}>
+        <PixiPrototype />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </AppErrorBoundary>,
 );

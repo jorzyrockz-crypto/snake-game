@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#6458188",
+    "version": "#28664cb",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Close the last three audit findings: silent…",
+    "title": "Quiet the wind-up cue instead of skipping…",
     "highlights": [
+      "Quiet the wind-up cue instead of skipping it when the painted sheet lands",
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
       "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",

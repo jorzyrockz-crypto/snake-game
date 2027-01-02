@@ -1,4 +1,4 @@
-import {useEffect, useState, useRef} from 'react';
+import {useEffect, useState, useRef, type Ref} from 'react';
 import { CampaignEmblem, ModeEmblem } from './ModeEmblem';
 import { assetUrl, type DownloadProgress } from '../game/assets';
 import { GAME_UPDATES } from '../game/updates';
@@ -7,6 +7,7 @@ import { STORY_CHAPTERS } from '../game/config';
 import { totalStarsFor } from '../game/difficulty';
 import { LoadFileList, type LoadFileEntry } from './LoadFileList';
 import { TitleBackdropParticles } from './TitleBackdropParticles';
+import { SettingsButton } from './SettingsButton';
 import { menuAmbientParticlesMode } from '../game/graphicsSettings';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import type { AudioManager, UiCue } from '../audio';
@@ -33,6 +34,12 @@ interface TitleScreenProps {
   audio: AudioManager;
   /** Tactile cue callback — the modal backdrop has no delegated click of its own. */
   onUiCue?: (cue: UiCue, value?: number) => void;
+  /** Opens the settings dialog. The header gear is this screen's local copy
+   *  of the global chrome gear (App hides its own while title is shown). */
+  onOpenSettings?: () => void;
+  /** Forwarded to the local header gear so App can hand focus back to it
+   *  when the settings dialog closes. */
+  settingsGearRef?: Ref<HTMLButtonElement>;
 }
 
 type HomeModeCard = {
@@ -101,6 +108,8 @@ export function TitleScreen({
   onCredits,
   audio,
   onUiCue,
+  onOpenSettings,
+  settingsGearRef,
 }: TitleScreenProps) {
   const storyStars = totalStarsFor(save.chapterStars, save.difficulty);
   const maxStoryStars = STORY_CHAPTERS * 3;
@@ -237,6 +246,17 @@ export function TitleScreen({
     .filter((chapter) => (save.chapterStars[save.difficulty][chapter] ?? 0) > 0);
   const currentChapter = clearedChapters.length ? Math.min(7, Math.max(...clearedChapters) + 1) : 1;
 
+  // One-tap access to the real-game PixiJS-vs-Canvas benchmark (Ren, Stage 1)
+  // from the mode screen — same page, just the battle-benchmark query on reload.
+  const benchmarkHref = (() => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('pixi-prototype');
+    params.delete('load');
+    params.delete('renderer');
+    params.set('pixi-battle', '1');
+    return `${window.location.pathname}?${params.toString()}`;
+  })();
+
   return (
     <section className={`title-screen${loading ? ' is-loading' : ' is-ready'}`} style={style} aria-busy={loading}>
       <TitleBackdropParticles mode={menuAmbientParticlesMode(save.graphics)} sakura />
@@ -246,6 +266,9 @@ export function TitleScreen({
         <button type="button" className="title-topline-mail" ref={mailButtonRef} data-sfx="toggle" aria-label="Feedback" title="Feedback" onClick={() => setFeedbackOpen(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>
         </button>
+        {!loading && (
+          <SettingsButton buttonRef={settingsGearRef} onClick={() => onOpenSettings?.()} />
+        )}
       </div>
       <div className="title-content">
         <div className="title-copy">
@@ -409,6 +432,7 @@ export function TitleScreen({
             >
               UPDATES
             </button>
+            <a className="title-benchmark-link" href={benchmarkHref} data-sfx="toggle" title="PixiJS vs Canvas 2D renderer benchmark">BENCHMARK</a>
             <button onClick={onCredits}>CREDITS</button>
             <button data-sfx="custom" onClick={onToggleMute}>{save.muted ? 'SOUND OFF' : 'SOUND ON'}</button>
           </div>
