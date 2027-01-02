@@ -251,19 +251,74 @@ export function BattleScreen({
   const perfLogRef = useRef<string[]>([]);
   const formatPerfLogLine = (s: RuntimePerfStats): string =>
     `t=${s.elapsedSec.toFixed(1)}s preset=${s.preset} L${s.degradeLevel} cap${s.frameCap} backing=${s.backingW}x${s.backingH} sim=${s.simMs.toFixed(1)} draw=${s.drawMs.toFixed(1)} other=${s.otherMs.toFixed(0)} p95=${s.p95Ms.toFixed(0)} worst=${s.worstMs.toFixed(0)} foes=${s.enemies} parts=${s.particles} fx=${s.effects} texts=${s.texts} assets=${s.assetsLoaded}/${s.assetsInflight}`;
+  const buildPerfReport = () => {
+    const now = runtimeRef.current?.getPerfStats() ?? null;
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { effectiveType?: string; saveData?: boolean } };
+    const runtime = runtimeRef.current;
+    return {
+      report: 'Shadow Breath Low-End Device Performance Report',
+      schemaVersion: 1,
+      capturedAt: new Date().toISOString(),
+      device: {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        language: navigator.language,
+        hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+        deviceMemoryGb: nav.deviceMemory ?? null,
+        connectionType: nav.connection?.effectiveType ?? null,
+        saveData: nav.connection?.saveData ?? null,
+        screen: { width: window.screen.width, height: window.screen.height, pixelRatio: window.devicePixelRatio },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        touchPoints: navigator.maxTouchPoints,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+      session: {
+        mode,
+        chapter: runtime?.state.chapter ?? null,
+        wave: runtime?.state.wave ?? null,
+        bossSpawned: runtime?.state.bossSpawned ?? false,
+        bossDefeated: runtime?.state.bossDefeated ?? false,
+        sampleIntervalMs: 250,
+        sampleCount: perfLogRef.current.length,
+        sampleWindowSeconds: perfLogRef.current.length / 4,
+      },
+      current: now,
+      samples: [...perfLogRef.current],
+      notes: [
+        'Samples are collected at 4 per second while Show FPS is enabled.',
+        'The browser may hide the exact GPU model.',
+        'Capture separate reports during normal combat and a boss ultimate for workload comparison.',
+      ],
+    };
+  };
   const buildPerfLogText = (): string => {
-    const now = runtimeRef.current?.getPerfStats();
+    const report = buildPerfReport();
     return [
-      'Shadow Breath perf log (Settings > Graphics > Show FPS panel)',
-      `device: ${navigator.userAgent}`,
-      `screen: ${window.screen.width}x${window.screen.height} dpr=${window.devicePixelRatio} touch=${navigator.maxTouchPoints}`,
-      now
-        ? `now: preset=${now.preset} backing=${now.backingW}x${now.backingH} degrade=L${now.degradeLevel} cap=${now.frameCap}fps scale=${now.renderScale} dprCap=${now.dprCap} glow=${now.glowEnabled}`
-        : 'now: (runtime unavailable)',
-      `samples: ${perfLogRef.current.length} (4/s while Show FPS is on; last ~3 min)`,
+      report.report,
+      'captured: ' + report.capturedAt,
+      'device: ' + report.device.userAgent,
+      'platform: ' + report.device.platform + ' · RAM hint: ' + (report.device.deviceMemoryGb ?? 'unknown') + 'GB · CPU threads: ' + (report.device.hardwareConcurrency ?? 'unknown'),
+      'screen: ' + report.device.screen.width + 'x' + report.device.screen.height + ' dpr=' + report.device.screen.pixelRatio + ' · viewport: ' + report.device.viewport.width + 'x' + report.device.viewport.height + ' · touch=' + report.device.touchPoints,
+      'scenario: mode=' + report.session.mode + ' chapter=' + (report.session.chapter ?? '?') + ' wave=' + (report.session.wave ?? '?') + ' bossSpawned=' + report.session.bossSpawned + ' bossDefeated=' + report.session.bossDefeated,
+      report.current
+        ? 'current: preset=' + report.current.preset + ' backing=' + report.current.backingW + 'x' + report.current.backingH + ' degrade=L' + report.current.degradeLevel + ' cap=' + report.current.frameCap + 'fps scale=' + report.current.renderScale + ' dprCap=' + report.current.dprCap + ' glow=' + report.current.glowEnabled
+        : 'current: (runtime unavailable)',
+      'samples: ' + report.session.sampleCount + ' at 4/s (~' + report.session.sampleWindowSeconds.toFixed(1) + 's retained; max ~3 min)',
       '---',
-      ...perfLogRef.current,
+      ...report.samples,
     ].join('\n');
+  };
+  const downloadPerfReportJson = (event: { currentTarget: HTMLButtonElement }) => {
+    const blob = new Blob([JSON.stringify(buildPerfReport(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'shadow-breath-performance-report.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flashButton(event.currentTarget, 'JSON saved ✓');
   };
   const flashButton = (button: HTMLButtonElement, text: string) => {
     const restore = button.textContent;
@@ -1487,6 +1542,9 @@ export function BattleScreen({
               </button>
               <button type="button" onClick={downloadPerfLog} style={perfLogButtonStyle}>
                 Download log
+              </button>
+              <button type="button" onClick={downloadPerfReportJson} style={perfLogButtonStyle}>
+                Export JSON
               </button>
             </div>
           </div>

@@ -228,7 +228,7 @@ export function detectGpuRenderer(): string | null {
 export function canvasPixelBudget(formFactor: AndroidFormFactor, gpuTier: GpuTier): number {
   if (formFactor === 'desktop') return 2560 * 1600; // 4.1M — unchanged desktop ceiling
   if (formFactor === 'tablet') {
-    if (gpuTier === 'low') return 1600 * 1000; // 1.6M
+    if (gpuTier === 'low') return 1280 * 800; // 1.02M — low-GPU 4GB tablets (e.g. TECNO MegaPad 10)
     if (gpuTier === 'medium') return 2200 * 1240; // ~2.7M
     return 2560 * 1440; // ~3.7M high-end tablet
   }
@@ -280,7 +280,7 @@ export function detectMobilePerfProfile(env: MobilePerfEnv = envFromNavigator())
   // the old 0.85x factor compounded the Low preset's 0.75x into a heavily
   // upscaled backing store. Tablets keep preset scale with a pixel budget.
   const renderScaleFactor = 1;
-  const frameCap: 30 | 60 = gpuTier === 'low' && formFactor === 'phone' ? 30 : 60;
+  const frameCap: 30 | 60 = gpuTier === 'low' ? 30 : 60;
   const ambientScale = gpuTier === 'low' ? 0.45 : formFactor === 'phone' ? 0.7 : 1;
 
   return {

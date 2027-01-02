@@ -130,6 +130,26 @@ describe('mobilePerf — profile & pixel budget', () => {
     expect(p.useMobileArt).toBe(false);
   });
 
+  it('profiles a TECNO MegaPad 10 (Helio G80 / Mali-G52 MC2, 4GB) as a low-tier tablet', () => {
+    const p = detectMobilePerfProfile({
+      maxTouchPoints: 10,
+      pointerCoarse: true,
+      screenWidth: 800,
+      screenHeight: 1280,
+      hardwareConcurrency: 8,
+      deviceMemory: 4,
+      gpuRenderer: 'Mali-G52 MC2',
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; TECNO T1010)',
+    });
+    expect(p.formFactor).toBe('tablet');
+    expect(p.gpuTier).toBe('low');
+    expect(p.recommendedPreset).toBe('low');
+    expect(p.frameCap).toBe(30);
+    expect(p.maxCanvasPixels).toBe(1280 * 800);
+    expect(p.useMobileArt).toBe(true);
+    expect(p.useMobileBackdrops).toBe(true);
+  });
+
   it('profiles a Tecno Camon 20 Pro 4G (Helio G99 / Mali-G57 MC2) as low-tier phone', () => {
     const p = detectMobilePerfProfile({
       maxTouchPoints: 5,
