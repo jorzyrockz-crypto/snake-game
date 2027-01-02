@@ -1926,32 +1926,26 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
    drift from the label), the row's centre is pinned to the fixed gear's
    centre (66px) at every height, and a 52px lane after the mail button
    keeps the fixed gear clear. Mobile (<821px) keeps the fixed pair. ── */
-@media (min-width: 821px) {
-  .title-topline-mail {
-    position: relative;
-    /* Cancel the fixed-era top/right offsets (v3.23 top:44px etc.) — as a
-       relative box they would shove the button 44px down / 64px left. */
-    top: 0;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    margin-right: calc(52px + env(safe-area-inset-right, 0px));
-  }
-  .title-topline {
-    margin-top: max(0px, calc(44px - clamp(14px, 3.2vh, 48px) - env(safe-area-inset-top, 0px)));
-  }
-  .title-topline-right { padding-right: 0; color: #71849b; }
-  .title-topline-right::after { display: none; }
+/* ── v3.37 the settings gear joins the title header flow: on the title
+   screen the header renders its own gear in-flow (App hides the global
+   fixed chrome gear there — see App.tsx screen condition), so label +
+   feedback + gear lay out as one flex row at the natural top padding.
+   Retires the v3.19/v3.36 centre-pinning hacks that pushed the row down
+   to meet a viewport-fixed button even when space was ample. Applied at
+   every width: the mail button likewise drops its fixed positioning. ── */
+.title-topline-mail {
+  position: relative;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  margin-right: 0;
 }
-@media (min-width: 821px) and (max-height: 520px) and (orientation: landscape) {
-  /* Short-landscape tier shrinks the screen's top padding to 10px. */
-  .title-topline {
-    margin-top: max(0px, calc(34px - env(safe-area-inset-top, 0px)));
-  }
-  /* The tier also shrinks the screen's side padding (34px at 853w) below
-     the gear's v3.34 inset (47px), which nudged the fixed gear 13px into
-     the mail button's lane — follow the tier's padding instead. */
-  #app.app-screen-title .settings-gear {
-    right: calc(clamp(18px, 4vw, 40px) + env(safe-area-inset-right, 0px));
-  }
+#app .title-topline .settings-gear {
+  position: relative;
+  top: auto;
+  right: auto;
 }
+.title-topline { margin-top: 0; }
+.title-topline-right { padding-right: 0; color: #71849b; }
+.title-topline-right::after { display: none; }
