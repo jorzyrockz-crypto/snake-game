@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#447a85a",
+    "version": "#cdcc77a",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Profiler panel: direct DOM updates instead…",
+    "title": "Turn the whole suite green: 1011 passed, 0…",
     "highlights": [
+      "Turn the whole suite green: 1011 passed, 0 failed",
       "Profiler panel: direct DOM updates instead of React state",
       "Park background preload during battles (foreground gate)",
       "Add deep-perf profiler panel to the real game (Show FPS)",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
       "Balance: reduce hero base HP, basic DMG, and skill/Ult DMG by 20%",
       "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
-      "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
-      "UI SFX batch 2: dismiss / lift / drop / retry / card cues"
+      "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row"
     ]
   },
   {
