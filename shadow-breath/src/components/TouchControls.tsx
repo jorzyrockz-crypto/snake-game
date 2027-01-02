@@ -699,7 +699,7 @@ export function TouchControls({
         style={clusterStyle('move')}
       >
         <div
-          className="move-pad joystick"
+          className={`move-pad joystick${(layout.joystickStyle ?? 'plate') === 'ring' ? ' is-ring' : ''}`}
           ref={movePadRef}
           role="group"
           aria-label="Movement joystick"

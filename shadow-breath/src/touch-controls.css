@@ -389,7 +389,7 @@
   display: grid;
   place-items: center;
   color: #fde68a;
-  font-size: 12px;
+  font-size: 21px;
   font-weight: 900;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
   pointer-events: none;
@@ -492,7 +492,7 @@
   display: grid;
   place-items: center;
   color: #fde68a;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 900;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
   pointer-events: none;
@@ -1066,4 +1066,44 @@
   .touch-editor-profile-name {
     min-height: 48px;
   }
+}
+
+
+/* =========================================================================
+   Cooldown readability + ring joystick finish (MLBB-inspired polish)
+   The 20Hz overlay loop already toggles `.on-cd` on cooling buttons and
+   `.ready` when armed; wire the class to the icon treatment and enlarge
+   the countdown numerals (done above on the base rules). The conic sweep
+   stays — fraction-recovering wedge under a desaturated icon reads at a
+   glance on a bright battlefield.
+   ========================================================================= */
+
+.touch-medallion-img {
+  transition: filter 120ms ease;
+}
+
+.touch-controls .on-cd .touch-medallion-img {
+  filter: grayscale(0.85) brightness(0.5);
+}
+
+.touch-medallion-glyph {
+  transition: opacity 120ms ease;
+}
+
+.touch-controls .on-cd .touch-medallion-glyph,
+.touch-controls .on-cd .utility-glyph {
+  opacity: 0.4;
+}
+
+/* Ring finish: see-through pad (MLBB-style minimal stick). Only the rim
+   and knob remain; the embedded direction guides fade out. */
+.touch-controls .move-pad.is-ring {
+  background: radial-gradient(circle at 50% 50%, rgba(10, 16, 28, 0.16) 0%, rgba(10, 16, 28, 0.05) 64%, rgba(10, 16, 28, 0) 80%);
+  border-color: rgba(246, 213, 138, 0.42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.touch-controls .move-pad.is-ring button {
+  opacity: 0;
 }

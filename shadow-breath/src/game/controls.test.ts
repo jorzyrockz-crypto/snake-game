@@ -240,6 +240,11 @@ describe('touch customization: deadzone, stick mode, per-button opacity, profile
     const missing = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT });
     expect(missing.joystickDeadzone).toBe(12);
     expect(missing.joystickMode).toBe('fixed');
+    const ring = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, joystickStyle: 'ring' });
+    expect(ring.joystickStyle).toBe('ring');
+    const bogusStyle = sanitizeTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, joystickStyle: 'disc' });
+    expect(bogusStyle.joystickStyle).toBe('plate');
+    expect(missing.joystickStyle).toBe('plate');
   });
 
   it('sanitizes per-button opacity and keeps entries that only change opacity', () => {

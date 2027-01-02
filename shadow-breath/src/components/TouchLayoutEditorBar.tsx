@@ -240,6 +240,20 @@ export function TouchLayoutEditorBar({
             >
               Stick: {(layout.joystickMode ?? 'fixed') === 'floating' ? 'Floating' : 'Fixed'}
             </button>
+            <button
+              type="button"
+              className="touch-editor-mini"
+              data-sfx="toggle"
+              aria-pressed={(layout.joystickStyle ?? 'plate') === 'ring'}
+              onClick={() =>
+                onChangeLayout({
+                  ...layout,
+                  joystickStyle: (layout.joystickStyle ?? 'plate') === 'ring' ? 'plate' : 'ring',
+                })
+              }
+            >
+              Pad: {(layout.joystickStyle ?? 'plate') === 'ring' ? 'Ring' : 'Plate'}
+            </button>
           </>
         )}
       </div>
