@@ -138,6 +138,11 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     // Fragile long-range marksman: trades HP and close-up power for reach and utility.
     hp: 66,
     speed: 235,
+    // Visual-only, like Theo: she draws at 0.85 so the tiny guardian-spirit
+    // read survives her Ethereal Flight hover. Hers scales about her hovering
+    // centre instead of pinning to the lane (see drawPlayer) — she flies, so
+    // there is no ground line to keep. Hurtbox/reach/VFX/pet stay 1.0.
+    renderScale: 0.85,
     // SB_B10: 16 -> 20. Extra HP changed nothing for Lumi (she loses the
     // damage race, not attrition); +25% basic damage is the lever.
     damage: 16,

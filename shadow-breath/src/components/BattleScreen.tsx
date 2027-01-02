@@ -3,7 +3,7 @@ import type { AudioManager } from '../audio';
 import { assetUrl, isLowMemoryDevice, type AssetLibrary } from '../game/assets';
 import { IN_APP_BACK_EVENT } from './TouchSafeguardHost';
 import { buildHeroControls, resolveTouchOverlay, touchCapableDevice, type TouchButtonSlotId, type TouchClusterId, type TouchLayoutConfig, type TouchOverlayMode } from '../game/controls';
-import type { GraphicsSettings } from '../game/graphicsSettings';
+import { menuAmbientParticlesMode, type GraphicsSettings } from '../game/graphicsSettings';
 import { formatKeyLabel, type Keybindings } from '../game/keybindings';
 import { ABYSS_WAVE_COUNT, BOSS_ATLASES, BOSS_RUSH_FIGHTS, CHARACTERS, DEATH_ANIM_MS, HERO_SKILL_IDS, STORY_CHAPTERS, backdropForStage, bossForBossRush, goalFor, stageContentFor } from '../game/config';
 import { DIFFICULTY_CONFIG, rankFor, type DifficultyId } from '../game/difficulty';
@@ -1583,7 +1583,7 @@ export function BattleScreen({
               unlockedDifficulty={unlockedDifficulty}
               stage={snapshot.stage}
               audio={audio}
-              ambientParticles={graphicsSettings.ambientParticles}
+              ambientParticles={menuAmbientParticlesMode(graphicsSettings)}
               onDismiss={() => setUnlockOverlayDismissed(true)}
               onEnterDifficulty={(tier) => {
                 if (isFullscreen) void toggleFullscreen();
@@ -1599,7 +1599,7 @@ export function BattleScreen({
               stage={snapshot.stage}
               difficulty={difficulty}
               audio={audio}
-              ambientParticles={graphicsSettings.ambientParticles}
+              ambientParticles={menuAmbientParticlesMode(graphicsSettings)}
               onDismiss={() => setAbyssOverlayDismissed(true)}
               onEnterAbyss={() => {
                 if (isFullscreen) void toggleFullscreen();

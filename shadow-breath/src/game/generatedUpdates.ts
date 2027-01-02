@@ -4,14 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#809046d",
+    "version": "#c7c2a71",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "UI SFX batch 3: purchase / equip / salvage…",
+    "title": "Polish batch: menu ambience split, reveal…",
     "highlights": [
-      "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",
+      "Polish batch: menu ambience split, reveal timing, loading fallback, Ren flash fix, card hover SFX, Yuki poses, Lumi scale, Low-tier flicker fix",
       "Title screen goes official: heroes backdrop, sakura particles, widescreen mode row",
-      "UI SFX batch 2: dismiss / lift / drop / retry / card cues",
       "UI SFX batch 1: slider detents, touch press tick, mute-toggle click",
       "Story Companion AI v2, 80/20 share, hero HUD/parity fixes & art style guide",
       "Hub header: brand mark now uses the app icon",
@@ -141,7 +140,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
-      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -169,7 +167,8 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path"
+      "Open Normal/Hell through the dev-unlock path",
+      "Log every lord fight: clock, damage, DPS, phase and level"
     ]
   },
   {
