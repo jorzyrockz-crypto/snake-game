@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#351af18",
+    "version": "#452bc7b",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Wisteria Frontier storyline (Continent II,…",
+    "title": "Header declutter: title feedback/gear…",
     "highlights": [
+      "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
+      "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
       "Mobile UI fine-tuning: full-flow audit fixes (844x390)",
       "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
@@ -151,7 +153,6 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
-      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -179,7 +180,8 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path"
+      "Open Normal/Hell through the dev-unlock path",
+      "Log every lord fight: clock, damage, DPS, phase and level"
     ]
   },
   {
