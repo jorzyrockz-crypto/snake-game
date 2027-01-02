@@ -298,3 +298,61 @@ describe('boss ground telegraphs: the windup cue is geometry', () => {
     expect(paintTotal(counts)).toBe(0);
   });
 });
+describe('boss wind-up cue yields to the painted telegraph', () => {
+  // The procedural cue is the cold-cache safety net, not the primary art. Once
+  // the attack's skill sheet has decoded, `drawBossAttackAtlasEffects` is
+  // already telegraphing the wind-up in painted art and the geometry only
+  // competes with it — so it steps aside. Fairness is unchanged: with the sheet
+  // missing, or with no asset library at all, the geometry is all there is and
+  // it always draws.
+  const decoded = { complete: true, naturalWidth: 2048, naturalHeight: 2048 };
+  const allSheets = { get: () => decoded } as never;
+  const noSheets = { get: () => undefined } as never;
+
+  const stateFor = (bossId: string, kind: string): GameState => ({
+    elapsed: 2,
+    enemies: [{
+      id: 1,
+      kind: 'boss',
+      bossId,
+      bossAttack: {
+        kind, time: 0.4, duration: 3, windup: 1,
+        facing: 1, targetX: 520, targetLane: 1, startX: 500, startLane: 1,
+        hit: false, pulse: 0, step: 0, airHeight: 0,
+      },
+      kurokagePhase: 1,
+      dead: false,
+      x: 500,
+      lane: 1,
+    }],
+  } as unknown as GameState);
+
+  it('paints no procedural cue once the attack sheet has decoded', () => {
+    const { ctx, counts } = countingCtx();
+    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'), allSheets);
+    expect(paintTotal(counts)).toBe(0);
+  });
+
+  it('paints the cue when the sheet has not decoded', () => {
+    const { ctx, counts } = countingCtx();
+    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'), noSheets);
+    expect(paintTotal(counts)).toBeGreaterThan(0);
+  });
+
+  it('paints the cue when no asset library is supplied at all', () => {
+    // The preview/portrait canvases and the tests take this path; the cue must
+    // never depend on the caller remembering to pass assets.
+    const { ctx, counts } = countingCtx();
+    drawBossGroundTelegraphs(ctx, stateFor('kitsune', 'phantomThrust'));
+    expect(paintTotal(counts)).toBeGreaterThan(0);
+  });
+
+  it('still yields for every boss, not just Kitsune', () => {
+    BOSSES.forEach((bossId) => {
+      const kind = ATTACK_KINDS[bossId][0];
+      const { ctx, counts } = countingCtx();
+      drawBossGroundTelegraphs(ctx, stateFor(bossId, kind), allSheets);
+      expect({ bossId, kind, draws: paintTotal(counts) }).toEqual({ bossId, kind, draws: 0 });
+    });
+  });
+});

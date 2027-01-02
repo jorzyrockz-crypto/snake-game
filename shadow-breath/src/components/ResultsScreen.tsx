@@ -809,7 +809,13 @@ export function ResultsScreen({
       className={`vres-overlay${victory ? ' is-victory' : ' is-defeat'}${animSkipped ? ' is-skipped' : ''}`}
       role="dialog"
       aria-label={victory ? 'Stage clear results' : 'Run results'}
-      onClick={() => { if (!animSkipped) setAnimSkipped(true); }}
+      onClick={() => {
+        // Tap anywhere skips the reveal. Not a dismiss — the screen is not
+        // closing — so the tactile tick rather than the closing whoosh.
+        if (animSkipped) return;
+        audio?.uiCue('press');
+        setAnimSkipped(true);
+      }}
     >
       <div
         className="vres-backdrop-art"

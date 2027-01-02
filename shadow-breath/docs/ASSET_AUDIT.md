@@ -175,5 +175,13 @@ are present anyway).
   bosses), and it is now closed: all 6 casters have a projectile sheet in
   `MINION_PROJECTILE_ATLASES`, so no caster draws a procedural projectile any
   more. See `ART_ASSETS.md`.
+- **Procedural spec colours vs. art.** A ranged minion's `RANGED_MINION_SPECS`
+  colour drives the procedural fallback (halo, trail, core) that shows on a cold
+  cache, so it has to sit in the same hue family as the minion's own sheets or the
+  shot visibly changes colour the moment the atlas decodes. Five of six casters
+  already agreed; the Storm Wyrmling's spec said lightning-sky `#7dd3fc` while its
+  body, cast-burst and projectile art were all Dragon-Oni violet. Spec moved to the
+  clan accent `#a78bfa`; `minions.test.ts` now fails if any caster's spec drifts
+  more than 40° from its minion accent.
 - **Near-empty atlas cells** in 14 attack sheets are the fade-out tail frames
   (row 3), which fade to black by design — not missing art.

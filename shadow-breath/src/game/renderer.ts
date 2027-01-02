@@ -1499,14 +1499,19 @@ function bossAtlasFrame(local: number, duration: number, first = 0, last = 15): 
   return first + Math.floor(progress * (last - first + 1));
 }
 
+/** The supplied skill sheet a boss attack draws its VFX from, if it has one. */
+function bossAtlasForKind(kind: BossAttackKind): EffectAtlasDefinition | undefined {
+  return (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind]
+    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[kind];
+}
+
 function drawBossAtlasFrame(ctx: CanvasRenderingContext2D, assets: AssetLibrary, placement: BossAtlasPlacement): void {
-  const atlas = (SAMURAI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ASURA_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (DRAGON_ONI_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (DEMON_GOD_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (KITSUNE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (ARACHNID_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind]
-    ?? (KUROKAGE_BOSS_ATLASES as Partial<Record<BossAttackKind, EffectAtlasDefinition>>)[placement.kind];
+  const atlas = bossAtlasForKind(placement.kind);
   if (!atlas) return;
   const image = usableImage(assets.get(atlas.asset), atlas.width, atlas.height);
   if (!image) {
@@ -4706,10 +4711,33 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
   ctx.restore();
 }
 
-export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
+/**
+ * Boss wind-up cues. Procedural by design — a dodge cue must never depend on an
+ * image that may not have decoded (see `kurokageVfxFallback.test.ts` and
+ * `bossHazardRender.test.ts`).
+ *
+ * When the attack's painted skill sheet *has* decoded, the overlay in
+ * `drawBossAttackAtlasEffects` is already telegraphing the wind-up and the
+ * procedural geometry only competes with it — so it is skipped. Without the
+ * sheet, or without an asset library at all, the geometry is all there is and it
+ * always draws.
+ */
+export function drawBossGroundTelegraphs(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  assets?: AssetLibrary,
+): void {
+  // True when the painted telegraph for this attack is actually on screen.
+  const paintedTelegraph = (attack: BossAttackState): boolean => {
+    if (!assets) return false;
+    const atlas = bossAtlasForKind(attack.kind);
+    if (!atlas) return false;
+    return usableImage(assets.get(atlas.asset), atlas.width, atlas.height) !== undefined;
+  };
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
     if (enemy.kind !== 'boss' || !attack) return;
+    if (paintedTelegraph(attack)) return;
     if (enemy.bossId === 'inferno') { drawAsuraTelegraph(ctx, enemy, attack); return; }
     if (enemy.bossId === 'dragononi') { drawDragonOniTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
@@ -9118,7 +9146,7 @@ export function drawGame(
     ctx.save();
     ctx.translate(-camX + viewExtraHalf(), 0);
     drawBossHazards(ctx, state);
-    drawBossGroundTelegraphs(ctx, state);
+    drawBossGroundTelegraphs(ctx, state, assets);
     drawBossAttackAtlasEffects(ctx, state, assets);
     drawAsuraAttackAtlasEffects(ctx, state, assets);
     drawDragonOniAttackAtlasEffects(ctx, state, assets);

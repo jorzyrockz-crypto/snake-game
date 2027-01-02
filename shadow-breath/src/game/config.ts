@@ -3812,7 +3812,11 @@ export const RANGED_MINION_SPECS: Partial<Record<MinionId, RangedMinionSpec>> = 
   },
   stormWyrmling: {
     range: 375, preferredMin: 125, speed: 315, cooldown: 2.2, windup: 0.5,
-    radius: 11, damageMul: 0.9, color: '#7dd3fc', coreColor: '#ffffff', style: 'bolt',
+    // Violet, not lightning-sky: the Dragon-Oni clan accent is #a78bfa, and
+    // this minion's body, cast-burst and projectile sheets are all violet. The
+    // old #7dd3fc made the procedural fallback pop blue against violet art the
+    // moment the sheet decoded.
+    radius: 11, damageMul: 0.9, color: '#a78bfa', coreColor: '#ffffff', style: 'bolt',
   },
   eclipseHerald: {
     range: 390, preferredMin: 130, speed: 310, cooldown: 2.15, windup: 0.52,

@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#452bc7b",
+    "version": "#dec210c",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Header declutter: title feedback/gear…",
+    "title": "Low-end crispness: bounded-crisp backing +…",
     "highlights": [
+      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset",
       "Header declutter: title feedback/gear alignment, figure rail, mobile More popover",
       "Enhanced Hell Mode, Pet System parity fixes, 7 Stage Pets + exclusive equip & handoff doc",
       "Wisteria Frontier storyline (Continent II, Chapters 7-9)",
