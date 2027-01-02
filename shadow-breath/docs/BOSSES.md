@@ -57,8 +57,21 @@ executed by dedicated `start*BossAttack` functions. Names (id: display):
 - **Phase 3 — Awakened:** Blink-Step repositioning (1.7s cadence), faster
   stalk (+speed multiplier, takes reduced damage — `KUROKAGE_PHASE_THREE_*`),
   and Sovereign's Decree: in Phase 3 only, the barrier **reflects** landed
-  damage as a Counter Lance projectile. Calamity Convergence ends in a 2.5s
-  Exhausted Kneel — the main punish window.
+  damage as a Counter Lance projectile. Calamity Convergence ends in a 1.2s
+  Exhausted Kneel (`KUROKAGE_EXHAUST_DURATION`) — the main punish window.
+
+## Enhanced Hell Mode Escalation
+
+On **Hell** (`DIFFICULTY_CONFIG.hell`), enemies and bosses scale mechanically—not just via HP:
+- **Global Hell tuning:** `enemyHpMul: 1.40` (trimmed from `1.65`), `enemyDmgMul: 1.30`, `bossHpMul: 1.30`, `enemySpeedMul: 1.12`, `windupMul: 0.84`, `recoverMul: 0.78`, `attackCdMul: 0.80`, `projectileSpeedMul: 1.18`, `spawnInterval ×0.88`.
+- **Boss phase acceleration:** Standard lords enter Phase 2 at **60% HP** (vs `50%` Normal) and Ult at **33% HP**; Kurokage enters P2/P3 at **70% / 35% HP** with `KUROKAGE_ECHO_CAP` raised `2 → 3`.
+- **Elite Minion Affixes** (`22%` on Hell, `5%` on Normal, `0%` on Easy; procedural aura + micro-tag):
+  - **FRENZIED** (amber): `+22%` speed, `0.78×` attack CD, `-10%` HP.
+  - **BULWARK** (emerald): `+35%` HP, `+15%` DMG, `60%` knockback resistance.
+  - **VOLLEY** (violet, ranged casters): `+15%` DMG, fires a 2-shot lane spread (`±0.25`).
+  - **VENOM** (lime): `+12%` HP, hits apply `3.0s` non-lethal poison DoT (`3` dmg/s; cleansed by Asta's *Vine Ward*).
+  - **HEXED** (magenta): `+15%` HP, hits apply `3.5s` Weaken (`-15%` player outgoing DMG; cleansed by *Vine Ward*).
+  - **SIPHON** (crimson): `+10%` DMG, restores `12% maxHp` on landed player hits.
 
 Phases are HP-gated, which is why every mode gives him an authored pool
 instead of the generic boss curve (see STAGES.md).

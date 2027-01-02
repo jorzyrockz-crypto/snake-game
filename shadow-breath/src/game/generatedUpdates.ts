@@ -10,7 +10,9 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Stop Kurokage's projectile sheets doubling…",
     "highlights": [
       "Stop Kurokage's projectile sheets doubling with their procedural cores",
+      "Regenerate mobile WebPs at q80 (Lanczos) and rebuild dist",
       "Make Kitsune's wind-up cue legible against the painted backdrop",
+      "Mobile-only HD sprite + memory optimizations for Shadow Breath",
       "Give Kitsune a procedural wind-up cue, pin hazard-telegraph fairness",
       "Give all six ranged minions a projectile sheet",
       "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",

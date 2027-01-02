@@ -6276,6 +6276,35 @@ function drawEnemy(ctx: CanvasRenderingContext2D, state: GameState, enemy: Enemy
   }
   const y = groundY(enemy.lane) - airHeight;
   const boss = enemy.kind === 'boss';
+  // Enhanced-mode Elite Minion aura ring + compact micro-tag (zero extra textures).
+  if (enemy.eliteAffix && !boss && !enemy.dead) {
+    const ELITE_PALETTE: Record<NonNullable<EnemyStateData['eliteAffix']>, { color: string; label: string }> = {
+      frenzied: { color: '#fbbf24', label: 'FRENZIED' },
+      bulwark: { color: '#34d399', label: 'BULWARK' },
+      volley: { color: '#a78bfa', label: 'VOLLEY' },
+      venomous: { color: '#a3e635', label: 'VENOM' },
+      hexed: { color: '#e879f9', label: 'HEXED' },
+      siphoner: { color: '#fb7185', label: 'SIPHON' },
+    };
+    const meta = ELITE_PALETTE[enemy.eliteAffix];
+    const pulse = 0.72 + Math.sin(state.elapsed * 5.2 + enemy.id) * 0.22;
+    const ground = groundY(enemy.lane);
+    ctx.save();
+    ctx.strokeStyle = meta.color;
+    ctx.globalAlpha = 0.55 * pulse;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(x, ground + 4, 34, 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.92;
+    ctx.font = '800 9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(5,9,17,0.78)';
+    ctx.fillText(meta.label, x + 0.8, y - 103);
+    ctx.fillStyle = meta.color;
+    ctx.fillText(meta.label, x, y - 104);
+    ctx.restore();
+  }
   const config = ENEMIES[enemy.kind];
   const atlas = enemy.heroId
     ? ATLASES[enemy.heroId]

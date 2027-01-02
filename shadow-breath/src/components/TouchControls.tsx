@@ -696,7 +696,7 @@ export function TouchControls({
   return (
     <div
       ref={rootRef}
-      className={`touch-controls${showKeyHints ? ' show-key-hints' : ''}${editing ? ' is-editing' : ''}`}
+      className={`touch-controls${showKeyHints ? ' show-key-hints' : ''}${editing ? ' is-editing' : ''}${paused && !editing ? ' is-paused-dim' : ''}`}
       style={{ '--touch-opacity': String(layout.opacity) } as CSSProperties}
       aria-label="Touch controls"
       aria-hidden={!active && !editing}

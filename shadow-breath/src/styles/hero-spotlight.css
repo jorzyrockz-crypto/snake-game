@@ -605,7 +605,11 @@
 .spotlight-figure-actions {
   position: absolute;
   top: 9%;
-  right: 10%;
+  /* Parked toward the screen edge, clear of the figure (was right:10% of
+     the narrow canvas wrap, which left the rail hugging the sprite).
+     Negative vw-based offset: the wrap's right edge sits ~90-160px inside
+     the viewport, so this lands the rail ~50px from the edge at any width. */
+  right: clamp(-140px, calc(16px - 6.5vw), 14px);
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -1556,12 +1560,18 @@
   .spotlight-update-list {
     margin-top: 5px;
     font-size: 10.5px;
+    /* Short landscape: soft-fade the last visible line of the notes list
+       (the height cap + internal scroll live in the later
+       max-height:520px block below — do not re-declare them here, the
+       later block wins the cascade for those properties). */
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
   }
   /* Five stacked figure actions need a tighter column on short landscape
      phones so the run from Updates to Pets stays beside the hero. */
   .spotlight-figure-actions {
     top: 6%;
-    right: 6%;
+    right: clamp(-140px, calc(16px - 6.5vw), 12px);
     gap: 6px;
   }
   .spotlight-figure-actions .spotlight-update-icon-btn {
@@ -2301,7 +2311,7 @@
 @media (max-height: 440px) and (orientation: landscape) {
   .spotlight-figure-actions {
     top: 5%;
-    right: 5%;
+    right: clamp(-140px, calc(16px - 6.5vw), 10px);
     gap: 5px;
   }
   .spotlight-figure-actions .spotlight-update-icon-btn {
@@ -3012,7 +3022,10 @@
 
 @media (max-height: 520px) and (orientation: landscape) {
   .spotlight-update-list {
-    max-height: 118px;
+    /* 72px ≈ 4 lines at 10.5px — the old 118px cap let the callout push
+       the skill-chip row below the fold on 390px-tall phones (live audit:
+       chips bottom at 400px in a 390px viewport). Scrolls internally. */
+    max-height: 72px;
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -3073,7 +3086,7 @@
   .settings-done-link { min-height: 36px; padding-top: 8px; padding-bottom: 8px; }
   .pets-close { min-width: 40px; min-height: 40px; }
   .shop-reroll-btn { min-height: 44px; }
-  .wmap-btn { min-height: 38px; }
+  .wmap-btn { min-height: 44px; display: inline-flex; align-items: center; }
   .wmap-diff-btn { min-height: 36px; }
   .wmap-drawer-close { min-width: 38px; min-height: 38px; }
   .wmap-ep-pill { min-height: 36px; }
@@ -3170,7 +3183,7 @@
   }
   .spotlight-screen.is-map-view .spotlight-top-meta { gap: 5px; }
   .spotlight-screen.is-map-view .wmap-topbar-left { gap: 6px; min-width: 0; }
-  .spotlight-screen.is-map-view .wmap-btn { padding: 5px 9px; font-size: 11.5px; }
+  .spotlight-screen.is-map-view .wmap-btn { padding: 5px 9px; font-size: 11.5px; min-height: 44px; display: inline-flex; align-items: center; }
   .spotlight-screen.is-map-view .wmap-diff-pills { gap: 2px; padding: 2px; }
   .spotlight-screen.is-map-view .wmap-diff-btn { padding: 4px 8px; font-size: 11px; letter-spacing: 0.2px; white-space: nowrap; }
   .spotlight-screen.is-map-view .wmap-progress-pill { padding: 4px 8px; font-size: 11px; }
@@ -3247,4 +3260,83 @@
   .spotlight-dossier > *,
   .spotlight-dock,
   .spotlight-cta-wrap { animation: none; }
+}
+
+/* Header declutter: labelled Shop/Arena/Missions pills made the dossier
+   header read busy beside the currency cluster at laptop/tablet widths.
+   Icon-only below 1100px (previously only <=900px short-landscape); the
+   label text stays in the accessibility tree via the visually-hidden
+   span. Pointer-fine desktop keeps labels at wide sizes for clarity. */
+@media (max-width: 1100px) {
+  .spotlight-nav-pill { position: relative; }
+  .spotlight-nav-pill > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* Header "More" popover (coarse pointers): Arena / Missions pills and the
+   Fullscreen/Sound system buttons move into a ⋯ popover on touch screens
+   so the dossier + map header stays calm; fine pointers keep every
+   button in the header (the ⋯ button stays display:none there). The
+   header copies are hidden by cluster-scoped rules, so the popover's own
+   copies (same classes, different ancestry) stay visible. */
+.spotlight-top-meta { position: relative; }
+.spotlight-more-btn { display: none; }
+.spotlight-more-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(7, 12, 22, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  animation: spotlightFadeUp 0.18s ease-out both;
+}
+.spotlight-more-pop .spotlight-more-item {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+/* Labels stay visible inside the popover even where the header pills are
+   icon-only (the <=1100px / short-landscape tiers visually hide the span). */
+.spotlight-more-pop .spotlight-nav-pill > span {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  .spotlight-more-btn { display: inline-flex; min-width: 44px; }
+  /* Child combinators: the popover renders inside the action group, and
+     its clones must stay visible. */
+  .spotlight-action-group > .is-arena,
+  .spotlight-action-group > .is-missions,
+  .spotlight-system-group > .is-fullscreen,
+  .spotlight-system-group > .is-sound { display: none; }
 }

@@ -4,11 +4,14 @@ import { assetUrl, loadedImageHeight, loadedImageWidth, type AssetLibrary } from
 import { CurrencyIcon } from './CurrencyIcon';
 import { CHARACTERS } from '../game/config';
 import {
+  HERO_PET_IDS,
   PET_CONFIGS,
   PET_IDS,
   PET_MAX_RANK,
   PET_UNLOCK_FRAGMENTS,
+  STAGE_PET_IDS,
   canSummonPet,
+  findPetOwner,
   fragmentSourceHint,
   isPetUnlocked,
   isSignatureBondActive,
@@ -125,6 +128,8 @@ export function PetSanctuaryOverlay({
   const equippedPetId = resolveActivePetId(heroId, petSave, hero.petId as PetId | undefined);
   const [selectedId, setSelectedId] = useState<PetId>(equippedPetId ?? 'pebble');
   const [animState, setAnimState] = useState<PetAnimState>('idle');
+  const [rosterTab, setRosterTab] = useState<'all' | 'hero' | 'stage'>('all');
+  const visiblePetIds = rosterTab === 'hero' ? HERO_PET_IDS : rosterTab === 'stage' ? STAGE_PET_IDS : PET_IDS;
 
   const cfg = PET_CONFIGS[selectedId];
   const unlocked = isPetUnlocked(petSave, selectedId);
@@ -136,6 +141,8 @@ export function PetSanctuaryOverlay({
   const nextCost = petUpgradeCost(rank);
   const canAfford = nextCost !== null && essence >= nextCost;
   const isEquipped = equippedPetId === selectedId;
+  const takenByHeroId = findPetOwner(petSave, selectedId, heroId);
+  const takenByName = takenByHeroId ? (CHARACTERS[takenByHeroId as CharacterId]?.name ?? takenByHeroId) : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -254,9 +261,17 @@ export function PetSanctuaryOverlay({
                     type="button"
                     className="pets-btn-primary"
                     data-sfx="toggle"
-                    onClick={() => onEquip(heroId, isEquipped ? null : selectedId)}
+                    disabled={Boolean(takenByHeroId) && !isEquipped}
+                    onClick={() => {
+                      if (takenByHeroId && !isEquipped) return;
+                      onEquip(heroId, isEquipped ? null : selectedId);
+                    }}
                   >
-                    {isEquipped ? `Unequip from ${hero.name}` : `Equip to ${hero.name}`}
+                    {isEquipped
+                      ? `Unequip from ${hero.name}`
+                      : takenByName
+                        ? `Equipped by ${takenByName}`
+                        : `Equip to ${hero.name}`}
                   </button>
                   <button
                     type="button"
@@ -302,7 +317,33 @@ export function PetSanctuaryOverlay({
         </div>
 
         <footer className="pets-roster" aria-label="Companion selection">
-          {PET_IDS.map((id) => {
+          <div style={{ display: 'flex', gap: 6, marginRight: 8, alignSelf: 'center' }} role="tablist" aria-label="Pet category filter">
+            {(['all', 'hero', 'stage'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={rosterTab === tab}
+                data-sfx="toggle"
+                onClick={() => setRosterTab(tab)}
+                style={{
+                  padding: '4px 10px',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                  borderRadius: 999,
+                  border: rosterTab === tab ? '1px solid #f6d58a' : '1px solid rgba(255,255,255,0.12)',
+                  background: rosterTab === tab ? 'rgba(246,213,138,0.18)' : 'rgba(11,16,29,0.75)',
+                  color: rosterTab === tab ? '#f6d58a' : '#94a3b8',
+                  cursor: 'pointer',
+                }}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          {visiblePetIds.map((id) => {
             const p = PET_CONFIGS[id];
             const active = selectedId === id;
             const pUnlocked = isPetUnlocked(petSave, id);
@@ -310,29 +351,35 @@ export function PetSanctuaryOverlay({
             const pReady = canSummonPet(petSave, id);
             const pRank = petRankFor(petSave, id);
             const pEquipped = equippedPetId === id;
-            const pBadge = !pUnlocked ? (pReady ? '!' : `${pFrags}`) : `R${pRank}`;
+            const pTakenBy = findPetOwner(petSave, id, heroId);
+            const pTakenName = pTakenBy ? (CHARACTERS[pTakenBy as CharacterId]?.name ?? pTakenBy) : null;
+            const stageTag = p.sourceStage === 7 ? 'ABYSS' : p.sourceStage ? `CH.${p.sourceStage}` : null;
+            const pBadge = !pUnlocked ? (pReady ? '!' : `${pFrags}`) : pTakenBy ? 'IN USE' : `R${pRank}`;
             const pStatus = !pUnlocked
               ? (pReady ? 'ready to summon' : `${pFrags}/${PET_UNLOCK_FRAGMENTS} fragments`)
-              : `rank ${pRank}${pEquipped ? ', equipped' : ''}`;
+              : `rank ${pRank}${pEquipped ? ', equipped' : pTakenName ? `, equipped by ${pTakenName}` : ''}`;
             return (
               <button
                 key={id}
                 type="button"
                 data-sfx="toggle"
                 className={`pets-roster-btn${active ? ' is-active' : ''}${pEquipped ? ' is-equipped' : ''}${!pUnlocked ? ' is-locked' : ''}${pReady ? ' is-ready' : ''}`}
-                aria-label={`${p.name} — ${pStatus}`}
-                title={`${p.name} · ${pStatus}`}
+                aria-label={`${p.name}${stageTag ? ` (${stageTag})` : ''} — ${pStatus}`}
+                title={`${p.name}${stageTag ? ` · ${stageTag}` : ''} · ${pStatus}`}
                 aria-pressed={active}
                 onClick={() => setSelectedId(id)}
               >
                 <span
                   className="pets-roster-portrait"
                   aria-hidden="true"
-                  style={{ backgroundImage: `url(${assetUrl(p.atlas.path)})` }}
+                  style={{
+                    backgroundImage: `url(${assetUrl(p.atlas.path)})`,
+                    backgroundSize: p.atlas.grid.cols === 1 ? 'cover' : undefined,
+                  }}
                 >
                   <span className={`pets-roster-badge${pReady && !pUnlocked ? ' is-ready' : ''}`}>{pBadge}</span>
                 </span>
-                <span className="pets-roster-name">{p.name}</span>
+                <span className="pets-roster-name">{p.name}{stageTag ? ` · ${stageTag}` : ''}</span>
               </button>
             );
           })}

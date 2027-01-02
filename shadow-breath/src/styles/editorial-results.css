@@ -1176,3 +1176,24 @@
   .vres-overlay { overflow-y: auto; }
   .vres-gfd-shell { flex: 0 0 auto; min-height: 100%; }
 }
+
+/* Touch floors for results controls (mobile audit at 844x390 measured the
+   Retry CTA at 36px, the Return-to-camp link at 30px and the Overview/
+   Details tabs at 26px). Overlay padding keeps the action row clear of
+   the home-indicator / notch insets on landscape phones. */
+@media (pointer: coarse) {
+  .vres-overlay {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .vres-link,
+  .vres-cta,
+  .vres-tab,
+  .vres-claim-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .vres-cta { justify-content: center; }
+}

@@ -1915,3 +1915,43 @@ h1 span{background:linear-gradient(92deg,#ffb35c,#ff7a45 55%,#ffc978);-webkit-ba
 @media (min-width: 821px) {
   .title-topline-right { padding-right: 104px; }
 }
+
+/* ── v3.36 feedback button parked in the topline flow (desktop): the mail
+   button was viewport-fixed at top:44px, and the topline margin hack
+   clamp(12px, 60px-3.2vh, 34px) desynced whenever 3.2vh left its clamp
+   range (short windows): the WISTERIA FRONTIER label row sat ~14px above
+   the mail/gear pair, so the pair looked displaced — hanging over the
+   mode deck's first card instead of belonging to the header row. The
+   mail button is now a flex item of the topline itself (it can never
+   drift from the label), the row's centre is pinned to the fixed gear's
+   centre (66px) at every height, and a 52px lane after the mail button
+   keeps the fixed gear clear. Mobile (<821px) keeps the fixed pair. ── */
+@media (min-width: 821px) {
+  .title-topline-mail {
+    position: relative;
+    /* Cancel the fixed-era top/right offsets (v3.23 top:44px etc.) — as a
+       relative box they would shove the button 44px down / 64px left. */
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    margin-right: calc(52px + env(safe-area-inset-right, 0px));
+  }
+  .title-topline {
+    margin-top: max(0px, calc(44px - clamp(14px, 3.2vh, 48px) - env(safe-area-inset-top, 0px)));
+  }
+  .title-topline-right { padding-right: 0; color: #71849b; }
+  .title-topline-right::after { display: none; }
+}
+@media (min-width: 821px) and (max-height: 520px) and (orientation: landscape) {
+  /* Short-landscape tier shrinks the screen's top padding to 10px. */
+  .title-topline {
+    margin-top: max(0px, calc(34px - env(safe-area-inset-top, 0px)));
+  }
+  /* The tier also shrinks the screen's side padding (34px at 853w) below
+     the gear's v3.34 inset (47px), which nudged the fixed gear 13px into
+     the mail button's lane — follow the tier's padding instead. */
+  #app.app-screen-title .settings-gear {
+    right: calc(clamp(18px, 4vw, 40px) + env(safe-area-inset-right, 0px));
+  }
+}

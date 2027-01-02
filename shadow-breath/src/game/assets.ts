@@ -616,8 +616,12 @@ export class AssetLibrary {
       registerAtlas(atlas.asset, atlas.file, atlas.width, atlas.height);
       if (phoneDevice) register(`${atlas.asset}-full`, atlas.file, atlas.width, atlas.height);
     }
+    const seenPetAssets = new Set<string>();
     for (const cfg of Object.values(PET_CONFIGS)) {
-      waveHeroVfx.push(registerAtlas(cfg.atlas.asset, cfg.atlas.path, 2048, 2048));
+      if (seenPetAssets.has(cfg.atlas.asset)) continue;
+      seenPetAssets.add(cfg.atlas.asset);
+      const dim = cfg.atlas.grid.cols === 1 ? 1024 : 2048;
+      waveHeroVfx.push(registerAtlas(cfg.atlas.asset, cfg.atlas.path, dim, dim));
     }
 
     // Register all story & survival backdrops up front

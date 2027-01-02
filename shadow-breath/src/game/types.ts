@@ -502,6 +502,11 @@ export interface PlayerState {
   hanaCastCount?: number;
   /** Asta's Vine Ward regenerating barrier timer (seconds remaining). */
   astaWardTimer?: number;
+  /** Venom debuff timer from Venomous elite minions (ticks light non-lethal DoT). */
+  poisonTimer?: number;
+  poisonTick?: number;
+  /** Weaken debuff timer from Hexed elite minions (-15% outgoing damage). */
+  weakenTimer?: number;
   /** Gwyn's active Shadow Soldiers count (0..4, boosted to 5 during Vanguard). */
   gwynSoldiers?: number;
   /** Gwyn's Monarch's Ash passive stacks (attack speed & crit rate). */
@@ -645,6 +650,8 @@ export interface EnemyStateData {
   bossAttack?: BossAttackState;
   /** Per-enemy render-size multiplier (Abyss Mode minified boss waves shrink their lord). */
   renderScale?: number;
+  /** Optional enhanced-mode elite affix (stats + debuff aura, zero new sheets needed). */
+  eliteAffix?: 'frenzied' | 'bulwark' | 'volley' | 'venomous' | 'hexed' | 'siphoner';
   x: number;
   lane: number;
   hp: number;
