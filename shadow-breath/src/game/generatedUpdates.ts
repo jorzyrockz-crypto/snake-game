@@ -4,11 +4,12 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#9b6cafc",
+    "version": "#1c1e4c2",
     "date": "Jan 2, 2027",
     "tag": "AUDIO",
-    "title": "Audit boss-fight appearance: every…",
+    "title": "Give all six ranged minions a projectile sheet",
     "highlights": [
+      "Give all six ranged minions a projectile sheet",
       "Audit boss-fight appearance: every boss-fight visual resolves to a sprite",
       "Add the first ranged-minion projectile sheet (Cursed Shrine Acolyte)",
       "UI SFX batch 3: purchase / equip / salvage / pip / sweep-back / stamp",

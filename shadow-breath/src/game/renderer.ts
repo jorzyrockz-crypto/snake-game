@@ -3215,7 +3215,7 @@ function drawSafeZone(ctx: CanvasRenderingContext2D, hazard: BossHazard): void {
   ctx.restore();
 }
 
-function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void {
+export function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void {
   const lane = hazard.lane < 0 ? 1 : hazard.lane;
   const y = groundY(lane);
   const local = hazard.time - hazard.delay;
@@ -4129,7 +4129,7 @@ function drawBossHazard(ctx: CanvasRenderingContext2D, hazard: BossHazard): void
   ctx.restore();
 }
 
-function drawBossHazards(ctx: CanvasRenderingContext2D, state: GameState): void {
+export function drawBossHazards(ctx: CanvasRenderingContext2D, state: GameState): void {
   // Two passes over the live array (no per-frame filter allocations);
   // safe zones still render on top.
   for (let i = 0; i < state.bossHazards.length; i += 1) {
@@ -4434,6 +4434,134 @@ function drawArachnidTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateD
 }
 
 
+/**
+ * Kitsune telegraphs: the ground geometry her damage beats actually land on.
+ *
+ * Every other boss gets a procedural wind-up cue from
+ * `drawBossGroundTelegraphs`; Kitsune's six skill sheets were the *only* thing
+ * painting one, and `drawKitsuneAttackAtlasEffects` has no procedural fallback
+ * (its frames 1-3 are the telegraph). On a cold cache — or a missing sheet —
+ * her wind-up therefore painted nothing at all, while the damage beats below
+ * still ran: a `phantomThrust` fan, `mirageAmbush` clones and a `kitsuneRequiem`
+ * detonation are hazards or plain distance checks and hit regardless of art.
+ * This paints the same ground truth the simulation will use, so the cue never
+ * depends on the sheets; the atlas overlay still draws on top of it.
+ */
+function drawKitsuneTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState): void {
+  if (attack.time >= attack.windup) return;
+  const progress = clamp(attack.time / attack.windup, 0, 1);
+  const pulse = 0.5 + Math.sin(attack.time * 18) * 0.5;
+  const ground = groundY(enemy.lane);
+  ctx.save();
+  // Sky-blue ring matching her own burst palette (`#7dd3fc` / `#bae6fd`).
+  const ring = (x: number, lane: number, radius: number, color: string, strength: number): void => {
+    ctx.globalAlpha = (0.3 + progress * 0.4 + pulse * 0.12) * strength;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3 + progress * 2;
+    ctx.beginPath();
+    ctx.ellipse(x, groundY(lane), radius, Math.max(14, radius * 0.26), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  const laneMarks = (x: number, facing: number, reach: number): void => {
+    // Five-fold thrust: lanes -1..+1 fan out from her, the centre lane lands first.
+    ctx.globalAlpha = 0.3 + progress * 0.45;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 10]);
+    ctx.beginPath();
+    for (const offset of [-1, -0.5, 0, 0.5, 1]) {
+      const laneY = groundY(clamp(enemy.lane + offset, 0, 2));
+      const tx = clamp(x + facing * reach, 40, GAME_WIDTH - 40);
+      // Fan line out to the lane, then a short tick so the target lane reads.
+      ctx.moveTo(x, groundY(enemy.lane));
+      ctx.lineTo(tx, laneY);
+      ctx.moveTo(tx, laneY);
+      ctx.lineTo(tx + facing * 26, laneY);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  if (attack.kind === 'spiritMistDash') {
+    // She glides 640px/s along `facing` for the whole active window; the hit is
+    // `|dx| < 190` once she is 0.16s in, so the cue is the lane she will sweep.
+    const reach = 190 + 640 * 0.34;
+    const x0 = enemy.x;
+    const x1 = clamp(enemy.x + attack.facing * reach, 40, GAME_WIDTH - 40);
+    ctx.globalAlpha = 0.16 + progress * 0.3;
+    ctx.fillStyle = 'rgba(186,230,253,.22)';
+    ctx.beginPath();
+    ctx.ellipse((x0 + x1) / 2, ground, Math.abs(x1 - x0) / 2 + 46, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.4 + progress * 0.45;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse((x0 + x1) / 2, ground, Math.abs(x1 - x0) / 2 + 46, 30, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Arrow toward the lane she drifts to (max 2.4 lanes/s during the glide).
+    const ty = groundY(clamp(attack.targetLane, 0, 2));
+    ctx.globalAlpha = 0.5 + progress * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(x1 - attack.facing * 30, ty - 15);
+    ctx.lineTo(x1, ty);
+    ctx.lineTo(x1 - attack.facing * 30, ty + 15);
+    ctx.stroke();
+  } else if (attack.kind === 'phantomThrust') {
+    // 215px hit at active 0, then a five-fold fan out to 120+4*44 = 296px.
+    laneMarks(enemy.x + attack.facing * 30, attack.facing, 296);
+    ring(enemy.x + attack.facing * 120, enemy.lane, 96, '#7dd3fc', 0.85);
+  } else if (attack.kind === 'foxFireSpire') {
+    // Two pillars on the target lane: `targetX` at 0.35s, +195 ahead at 1.0s.
+    ring(attack.targetX, attack.targetLane, 60, '#7dd3fc', 1);
+    ring(clamp(attack.targetX + attack.facing * 195, 50, GAME_WIDTH - 50), attack.targetLane, 60, '#7dd3fc', 0.6);
+  } else if (attack.kind === 'mirageAmbush') {
+    // Two clones at targetX ± 135, then her real strike at targetX - facing*150.
+    ring(clamp(attack.targetX - KITSUNE_CLONE_OFFSET, 40, GAME_WIDTH - 40), attack.targetLane, 62, '#bae6fd', 0.75);
+    ring(clamp(attack.targetX + KITSUNE_CLONE_OFFSET, 40, GAME_WIDTH - 40), attack.targetLane, 62, '#bae6fd', 0.75);
+    ring(clamp(attack.targetX - attack.facing * 150, 40, GAME_WIDTH - 40), attack.targetLane, 96, '#fb7185', 1);
+  } else if (attack.kind === 'wispBarrage') {
+    // Six homing wisps leave her at 0.44s intervals; each wisp telegraphs
+    // itself, so the cue here is her launch point.
+    ring(enemy.x, enemy.lane, 88 + pulse * 12, '#7dd3fc', 0.9);
+    ctx.globalAlpha = 0.45 + progress * 0.4;
+    ctx.fillStyle = '#bae6fd';
+    for (const side of [-1, 1]) {
+      const sx = clamp(enemy.x + side * 44, 40, GAME_WIDTH - 40);
+      ctx.beginPath();
+      ctx.arc(sx, groundY(clamp(enemy.lane + side * 0.35, 0, 2)) - 40, 5 + progress * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (attack.kind === 'kitsuneRequiem') {
+    // Center detonation: foxFirePillar r=150 at 1.15s, then obsidianRing r=240.
+    const cx = GAME_WIDTH / 2;
+    const cy = groundY(1);
+    ctx.globalAlpha = 0.16 + progress * 0.3;
+    ctx.fillStyle = 'rgba(12,18,34,.5)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 250, 74, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ring(cx, 1, 150, '#fb7185', 1);
+    ring(cx, 1, 240, '#7dd3fc', 0.55 + pulse * 0.25);
+    // Spirit surges come in from both edges of all three lanes.
+    ctx.globalAlpha = 0.3 + progress * 0.35;
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 12]);
+    ctx.beginPath();
+    for (const lane of [0, 1, 2]) {
+      const y = groundY(lane);
+      ctx.moveTo(60, y);
+      ctx.lineTo(cx - 250, y);
+      ctx.moveTo(GAME_WIDTH - 60, y);
+      ctx.lineTo(cx + 250, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
 /** Kurokage telegraphs: gold-seal ground markers for each of his seven skills. */
 export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyStateData, attack: BossAttackState, elapsed: number): void {
   if (attack.time >= attack.windup) return;
@@ -4501,7 +4629,7 @@ export function drawKurokageTelegraph(ctx: CanvasRenderingContext2D, enemy: Enem
   ctx.restore();
 }
 
-function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
+export function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameState): void {
   state.enemies.forEach((enemy) => {
     const attack = enemy.bossAttack;
     if (enemy.kind !== 'boss' || !attack) return;
@@ -4510,6 +4638,7 @@ function drawBossGroundTelegraphs(ctx: CanvasRenderingContext2D, state: GameStat
     if (enemy.bossId === 'demongod') { drawDemonGodTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'kurokage') { drawKurokageTelegraph(ctx, enemy, attack, state.elapsed); return; }
     if (enemy.bossId === 'arachnid') { drawArachnidTelegraph(ctx, enemy, attack, state.elapsed); return; }
+    if (enemy.bossId === 'kitsune') { drawKitsuneTelegraph(ctx, enemy, attack); return; }
     if (enemy.bossId !== 'samurai') return;
     const progress = clamp(attack.time / attack.windup, 0, 1);
     ctx.save();

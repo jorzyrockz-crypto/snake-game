@@ -160,6 +160,17 @@ are present anyway).
   This is deliberate and load-bearing: `kurokageVfxFallback.test.ts` pins that a
   telegraph must never depend on art, because a dodge cue that vanishes on a cold
   cache is an unfair hit. The atlas VFX layers *on top* of these.
+  `bossHazardRender.test.ts` now pins the same invariant for the whole surface:
+  every one of the 32 hazard kinds paints a telegraph before it turns lethal and
+  paints through its active window, every attack of every one of the 7 bosses
+  paints a wind-up cue, and none of it calls `drawImage`.
+- **Kitsune's wind-up** was the one breach of that invariant — see
+  "Hazard telegraphs" above. Her six skill sheets were her *only* telegraph
+  (`drawKitsuneAttackAtlasEffects` has no procedural fallback), so with the sheets
+  undecoded her wind-up painted nothing while the hazards still landed. Fixed by
+  `drawKitsuneTelegraph`, which paints the same ground geometry the simulation
+  uses for each of her six skills; the sheets still draw over it.
+  QC: `docs/kitsune-telegraphs-qc.png`.
 - **Ranged-minion projectiles** — this *was* the one real gap (minions, not
   bosses), and it is now closed: all 6 casters have a projectile sheet in
   `MINION_PROJECTILE_ATLASES`, so no caster draws a procedural projectile any

@@ -146,6 +146,16 @@ Keep in-game visual size proportional to the stage boss:
   - `Frames 0–7`: Flight loop (8–12 fps)
   - `Frames 8–15`: Impact burst (last 25% of projectile lifetime)
 
+### Hazard telegraphs are *not* art
+Ground telegraphs (`drawBossHazard`, `drawBossGroundTelegraphs`) and every boss's
+wind-up cue are drawn procedurally and deliberately carry no atlas reference.
+A dodge cue must never depend on an image that may not have decoded — a missing
+sheet would otherwise turn a telegraphed hit into an invisible one. When adding
+a boss attack, give it a procedural wind-up in `drawBossGroundTelegraphs` and an
+optional atlas overlay in `drawBossAttackAtlasEffects`; the overlay draws *on top*
+of the cue, never instead of it. `bossHazardRender.test.ts` fails if a hazard kind
+or an attack has no cue, or if the cue starts calling `drawImage`.
+
 ### Placement & Mirroring
 - Draw **facing right (`+X`)**; directional streaks dive **down-and-right** so `ctx.scale(-1, 1)` mirrors cleanly when facing left.
 - Center-pivot projectiles and aerial bursts; anchor ground pools/rings on the lane baseline (`groundY`).
