@@ -4,6 +4,15 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
+    "version": "#e9d67d1",
+    "date": "Jan 2, 2027",
+    "tag": "NEW",
+    "title": "Touch customization v2 (MLBB-inspired):…",
+    "highlights": [
+      "Touch customization v2 (MLBB-inspired): per-button opacity, deadzone, floating stick, profiles, live battle editing"
+    ]
+  },
+  {
     "version": "#7fc3805",
     "date": "Jan 1, 2027",
     "tag": "AUDIO",

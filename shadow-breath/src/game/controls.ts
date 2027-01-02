@@ -17,6 +17,7 @@ export type TouchButtonSlotId =
   | 'heavy';
 
 export type TouchJoystickMode = 'fixed' | 'floating';
+export type TouchJoystickStyle = 'plate' | 'ring';
 
 export interface TouchButtonOffset {
   /** Pixel offset X from the button's default slot inside its cluster (-320..320). */
@@ -54,6 +55,8 @@ export interface TouchLayoutConfig {
   joystickDeadzone?: number;
   /** Joystick origin: fixed pad centre, or floating (stick spawns at the thumb). */
   joystickMode?: TouchJoystickMode;
+  /** Joystick pad finish: filled 'plate' (default) or see-through 'ring'. */
+  joystickStyle?: TouchJoystickStyle;
 }
 
 export type CombatControlAction = 'jump' | 'slash' | 'heavy' | 'ultimate' | 'dash' | SkillId;
@@ -151,6 +154,7 @@ export const DEFAULT_TOUCH_LAYOUT: TouchLayoutConfig = {
   buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
   joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
   joystickMode: 'fixed',
+  joystickStyle: 'plate',
 };
 
 export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'large', TouchLayoutConfig>> = {
@@ -163,6 +167,7 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
     buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
     joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
     joystickMode: 'fixed',
+    joystickStyle: 'plate',
   },
   large: {
     move: { xPct: 14, yPct: 76, scale: 1.18 },
@@ -172,6 +177,7 @@ export const TOUCH_LAYOUT_PRESETS: Readonly<Record<'default' | 'compact' | 'larg
     buttonOffsets: DEFAULT_COMBAT_BUTTON_OFFSETS,
     joystickDeadzone: TOUCH_DEADZONE_DEFAULT,
     joystickMode: 'fixed',
+    joystickStyle: 'plate',
   },
 };
 
@@ -262,6 +268,7 @@ export function cloneTouchLayout(layout: TouchLayoutConfig): TouchLayoutConfig {
     buttonOffsets: clonedOffsets,
     joystickDeadzone: layout.joystickDeadzone,
     joystickMode: layout.joystickMode,
+    joystickStyle: layout.joystickStyle,
   };
 }
 
@@ -326,6 +333,7 @@ export function sanitizeTouchLayout(raw: unknown, frame?: TouchFrameSize): Touch
       TOUCH_DEADZONE_MAX,
     )),
     joystickMode: rec.joystickMode === 'floating' ? 'floating' : 'fixed',
+    joystickStyle: rec.joystickStyle === 'ring' ? 'ring' : 'plate',
   };
 }
 
@@ -363,6 +371,7 @@ export function flipTouchLayoutHorizontal(layout: TouchLayoutConfig): TouchLayou
     buttonOffsets: flippedOffsets,
     joystickDeadzone: layout.joystickDeadzone,
     joystickMode: layout.joystickMode,
+    joystickStyle: layout.joystickStyle,
   };
 }
 
