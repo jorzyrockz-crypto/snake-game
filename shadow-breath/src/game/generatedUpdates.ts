@@ -4,11 +4,13 @@ import type { UpdateEntry } from './updates';
 
 export const GENERATED_UPDATES: readonly UpdateEntry[] = [
   {
-    "version": "#044cd30",
+    "version": "#f4df0cd",
     "date": "Jan 2, 2027",
     "tag": "COMBAT",
-    "title": "Pixi parity audit: poses, plates, marks,…",
+    "title": "Governor: grace window stops resize-hitch…",
     "highlights": [
+      "Governor: grace window stops resize-hitch cascade, soften resetDegrade collapse landing",
+      "Pixi swoosh fix: moveTo arc start so Pixi doesn't lineTo-connect from stale path point",
       "Pixi parity audit: poses, plates, marks, coins, ghosts, bursts, projectiles, banners, overlays",
       "Pixi polish: kill skill-sheet seam lines, play windowed frame maps, living parallax background",
       "Fix Pixi backing resolution to match Canvas sizing (was fixed 960-wide, upscaled chunky)",
@@ -36,9 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add real-game PixiJS A/B battle slice (?pixi-battle=1)",
       "Add benchmark link to the title/mode screen",
       "Turn Pixi prototype into Canvas-vs-Pixi benchmark",
-      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
-      "Make PixiJS prototype a playable one-hero/one-stage slice",
-      "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)"
+      "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art"
     ]
   },
   {
