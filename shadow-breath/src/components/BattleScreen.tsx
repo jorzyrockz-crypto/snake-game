@@ -240,7 +240,12 @@ export function BattleScreen({
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState<number | null>(null);
   const [frameCost, setFrameCost] = useState<{ simMs: number; drawMs: number } | null>(null);
-  const [perfStats, setPerfStats] = useState<RuntimePerfStats | null>(null);
+  // Deep-perf panel writes straight to the DOM (no React state): the panel
+  // must not perturb the frame budget it measures, and BattleScreen
+  // re-renders are not free on low-tier phones. Same pattern as HUD fast values.
+  const perfPanelRef = useRef<HTMLDivElement>(null);
+  const formatPerfStats = (s: RuntimePerfStats): string =>
+    `preset ${s.preset} · degrade L${s.degradeLevel} · cap ${s.frameCap}fps\nbacking ${s.backingW}×${s.backingH} · scale ${s.renderScale}× dpr≤${s.dprCap}${s.glowEnabled ? ' · glow on' : ''}\n${s.enemies} foes · ${s.particles} particles · ${s.effects} fx · ${s.texts} texts\nframe p95 ${s.p95Ms.toFixed(0)}ms · worst ${s.worstMs.toFixed(0)}ms · other ≈${s.otherMs.toFixed(0)}ms\nassets ${s.assetsLoaded} loaded · ${s.assetsInflight} loading · ${s.elapsedSec.toFixed(0)}s`;
   useEffect(() => {
     if (mode !== 'arena' || !snapshot.dojoDuelResult || arenaReportedRef.current) return;
     arenaReportedRef.current = true;
@@ -602,13 +607,13 @@ export function BattleScreen({
   useEffect(() => {
     if (!graphicsSettings.showFps) {
       runtimeRef.current?.setPerfEnabled(false);
-      setPerfStats(null);
       return;
     }
     runtimeRef.current?.setPerfEnabled(true);
     const poll = () => {
       const runtime = runtimeRef.current;
-      if (runtime) setPerfStats(runtime.getPerfStats());
+      const panel = perfPanelRef.current;
+      if (runtime && panel) panel.textContent = formatPerfStats(runtime.getPerfStats());
     };
     poll();
     const id = window.setInterval(poll, 250);
@@ -1404,16 +1409,15 @@ export function BattleScreen({
                 draw {Math.round(frameCost.drawMs)}ms · sim {frameCost.simMs.toFixed(1)}ms
               </small>
             )}
-            {perfStats && (
-              <small style={{ whiteSpace: 'pre-line' }}>
-                {`preset ${perfStats.preset} · degrade L${perfStats.degradeLevel} · cap ${perfStats.frameCap}fps
-backing ${perfStats.backingW}×${perfStats.backingH} · scale ${perfStats.renderScale}× dpr≤${perfStats.dprCap}${perfStats.glowEnabled ? ' · glow on' : ''}
-${perfStats.enemies} foes · ${perfStats.particles} particles · ${perfStats.effects} fx · ${perfStats.texts} texts
-frame p95 ${perfStats.p95Ms.toFixed(0)}ms · worst ${perfStats.worstMs.toFixed(0)}ms · other ≈${perfStats.otherMs.toFixed(0)}ms
-assets ${perfStats.assetsLoaded} loaded · ${perfStats.assetsInflight} loading · ${perfStats.elapsedSec.toFixed(0)}s`}
-              </small>
-            )}
           </div>
+        )}
+        {graphicsSettings.showFps && (
+          <div
+            ref={perfPanelRef}
+            className="battle-fps-badge"
+            aria-live="off"
+            style={{ top: 44, display: 'block', whiteSpace: 'pre-line', lineHeight: 1.55, fontSize: 9.5, maxWidth: 'calc(100vw - 24px)' }}
+          />
         )}
         <SettingsButton
           variant="battle"
