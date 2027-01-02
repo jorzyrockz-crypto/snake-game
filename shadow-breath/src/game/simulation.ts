@@ -1552,9 +1552,18 @@ export function damageEnemy(
   // grants crit chance (1.5×) to every hero.
   let crit = false;
   const allocCrit = statBonusPct('crit', state.statAllocation?.crit ?? 0) + (equip?.critChance ?? 0) + (tree?.critChance ?? 0);
+  const petCrit = (() => {
+    const pet = state.pet;
+    if (!pet) return 0;
+    const petCfg = PET_CONFIGS[pet.id as PetId];
+    if (!petCfg) return 0;
+    const mult = petStatMultiplierForRank(pet.rank ?? 1);
+    const sig = signatureBondFor(pet.id as PetId, state.char);
+    return (petCfg.passive.critChance ?? 0) * mult + (sig?.bonusCritChance ?? 0);
+  })();
   const baseCrit = state.char === 'vexa' ? VEXA_HEX.critChance
     : state.char === 'yuki' ? YUKI_FROSTBITE.critChance : 0;
-  const totalCrit = baseCrit + allocCrit;
+  const totalCrit = baseCrit + allocCrit + petCrit;
   if (totalCrit > 0 && amount > 0 && Math.random() < totalCrit) {
     const critMultiplier = state.char === 'vexa'
       ? VEXA_HEX.critMultiplier + (state.player.critBonusTimer > 0 ? ECLIPSE_HOWL.critDamageBonusPct : 0)
@@ -1636,6 +1645,10 @@ export function damageEnemy(
     state.arenaComboHits = (state.arenaComboHits ?? 0) + 1;
     state.arenaComboTimer = 1.6;
   }
+  // Weaken debuff from Hexed elite minions (-15% outgoing damage).
+  if ((state.player.weakenTimer ?? 0) > 0 && amount > 0) {
+    finalAmount *= 0.85;
+  }
   const duelHpBefore = enemy.hp;
   const wasFrozen = enemy.freeze > 0;
   enemy.hp -= finalAmount;
@@ -1663,7 +1676,8 @@ export function damageEnemy(
     }
     enemy.x = clamp(enemy.x + direction * push, BOSS_WALL_PAD, GAME_WIDTH - BOSS_WALL_PAD);
   } else {
-    enemy.x += direction * push;
+    const elitePush = enemy.eliteAffix === 'bulwark' ? 0.4 : 1;
+    enemy.x += direction * push * elitePush;
   }
   if (gainEnergy) addEnergy(state, 9);
   burst(state, enemy.x, groundY(enemy.lane) - 42, CHARACTERS[state.char].color, 7, 95);
@@ -2098,6 +2112,8 @@ function breakShadowWebsInRange(state: GameState, range: number, laneWindow: num
   if (broke > 0) {
     state.bossHazards = kept;
     player.webSnareTimer = 0;
+    player.poisonTimer = 0;
+    player.weakenTimer = 0;
     floatText(state, player.x + player.facing * 50, groundY(player.lane) - 105, 'Web Cut!', '#f5d0fe');
   }
 }
@@ -2692,6 +2708,10 @@ function theoUltimateHit(state: GameState): void {
 }
 
 export function ultimateHit(state: GameState): void {
+  // Fire equipped companion pet Sync on Ultimate for every hero (Vexa & Theo call it with custom timing below).
+  if (state.char !== 'vexa' && state.char !== 'theo' && state.pet) {
+    triggerResonance(state, 'ultimate');
+  }
   if (state.char === 'gwyn') {
     const p = state.player;
     const gcfg = GWYN_DAMAGE[state.mode === 'arena' ? 'pvp' : 'pve'];
@@ -3201,6 +3221,8 @@ function triggerSkill(state: GameState, skill: SkillId): void {
     addSkillEffect(state, 'vineWard', player.x, player.lane, player.facing, 0.95, 0, true);
     player.astaWardTimer = Math.max(player.astaWardTimer ?? 0, 3.5);
     player.webSnareTimer = 0;
+    player.poisonTimer = 0;
+    player.weakenTimer = 0;
     player.inv = Math.max(player.inv, 0.35);
     state.enemies.forEach((e) => {
       if (e.dead) return;
@@ -4597,8 +4619,11 @@ function updateDecoys(state: GameState, dt: number): void {
 function triggerResonance(state: GameState, trigger: 's3' | 'ultimate' = 's3'): boolean {
   const pet = state.pet;
   if (!pet || pet.syncCd > 0) return false;
-  const cfg = PET_CONFIGS[pet.id as PetId].sync;
+  const petCfgAll = PET_CONFIGS[pet.id as PetId];
+  const cfg = petCfgAll.sync;
   pet.syncCd = cfg.internalCooldownSec;
+  // Trigger the Row 3 sync pose for EVERY companion (not only Grimm).
+  pet.syncTimer = Math.max(pet.syncTimer, petCfgAll.anim?.syncAnimSec ?? 0.9);
   const player = state.player;
   const sigBond = signatureBondFor(pet.id as PetId, state.char);
   const shieldMult = petStatMultiplierForRank(pet.rank ?? 1) * (1 + (sigBond?.syncShieldBonusPct ?? 0));
@@ -4900,7 +4925,8 @@ function addBossHazard(state: GameState, hazard: BossHazardInput): void {
 }
 
 function checkSamuraiPhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isSamuraiBoss(enemy) || enemy.dead || samuraiPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isSamuraiBoss(enemy) || enemy.dead || samuraiPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.25;
   enemy.bossAttack = undefined;
@@ -4987,7 +5013,9 @@ export function damagePlayerFromBoss(state: GameState, amount: number, launch = 
   const previousHp = state.player.hp;
   hurtPlayer(state, amount, ignoreJump, true);
   if (!state.over && state.player.hp < previousHp) {
-    const resist = state.pet ? PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct : 0;
+    const resist = state.pet
+      ? Math.min(0.6, PET_CONFIGS[state.pet.id as PetId].passive.staggerResistPct * petStatMultiplierForRank(state.pet.rank ?? 1))
+      : 0;
     applyBossKnockback(state, resist);
     if (launch) {
       state.player.jump = Math.max(state.player.jump, 1);
@@ -5262,7 +5290,8 @@ function isAsuraTuned(state: GameState): boolean {
 }
 
 function checkAsuraPhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isAsuraBoss(enemy) || enemy.dead || asuraPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isAsuraBoss(enemy) || enemy.dead || asuraPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.4;
   enemy.bossAttack = undefined;
@@ -5583,7 +5612,8 @@ function isDragonOniTuned(state: GameState): boolean {
 }
 
 function checkDragonOniPhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isDragonOniBoss(enemy) || enemy.dead || dragonOniPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isDragonOniBoss(enemy) || enemy.dead || dragonOniPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.4;
   enemy.bossAttack = undefined;
@@ -5923,7 +5953,8 @@ function isDemonGodTuned(state: GameState): boolean {
 }
 
 function checkDemonGodPhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isDemonGodBoss(enemy) || enemy.dead || demonGodPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isDemonGodBoss(enemy) || enemy.dead || demonGodPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.4;
   enemy.bossAttack = undefined;
@@ -6308,7 +6339,9 @@ function checkKurokagePhase(state: GameState, enemy: EnemyStateData): void {
   if (!isKurokageBoss(enemy) || enemy.dead) return;
   const phase = kurokagePhase(enemy);
   const hpFrac = enemy.hp / enemy.maxHp;
-  if (phase === 1 && hpFrac <= KUROKAGE_PHASE_TWO_THRESHOLD) {
+  const p2 = state.difficulty === 'hell' ? 0.70 : KUROKAGE_PHASE_TWO_THRESHOLD;
+  const p3 = state.difficulty === 'hell' ? 0.35 : KUROKAGE_PHASE_THREE_THRESHOLD;
+  if (phase === 1 && hpFrac <= p2) {
     enemy.kurokagePhase = 2;
     enemy.bossTransition = 1.4;
     enemy.bossAttack = undefined;
@@ -6323,7 +6356,7 @@ function checkKurokagePhase(state: GameState, enemy: EnemyStateData): void {
     state.shake = 20;
     burst(state, enemy.x, groundY(enemy.lane) - 90, '#fbbf24', 36, 230);
     floatText(state, enemy.x, groundY(enemy.lane) - 195, 'SEAL-BOUND ASCENSION', '#fde68a');
-  } else if (phase === 2 && hpFrac <= KUROKAGE_PHASE_THREE_THRESHOLD) {
+  } else if (phase === 2 && hpFrac <= p3) {
     enemy.kurokagePhase = 3;
     enemy.bossTransition = KUROKAGE_SHATTER_DURATION;
     enemy.bossAttack = undefined;
@@ -6909,7 +6942,8 @@ function updateKurokageBoss(state: GameState, enemy: EnemyStateData, dt: number)
   // → Wave C (20%, P3). Each wave spawns two minified bosses from opposite flanks.
   let livingEchoes = 0;
   for (const e of state.enemies) if (!e.dead && e.calamityEcho) livingEchoes += 1;
-  if (livingEchoes < KUROKAGE_ECHO_CAP) {
+  const echoCap = state.difficulty === 'hell' ? KUROKAGE_ECHO_CAP + 1 : KUROKAGE_ECHO_CAP;
+  if (livingEchoes < echoCap) {
     const flags = enemy.kurokageWaveFlags ?? new Set<KurokageWaveFlag>();
     for (let i = 0; i < KUROKAGE_SUMMON_WAVES.length; i += 1) {
       const wave = KUROKAGE_SUMMON_WAVES[i];
@@ -7050,7 +7084,8 @@ function isKitsuneTuned(state: GameState): boolean {
 }
 
 function checkKitsunePhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isKitsuneBoss(enemy) || enemy.dead || kitsunePhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isKitsuneBoss(enemy) || enemy.dead || kitsunePhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.4;
   enemy.bossAttack = undefined;
@@ -7440,7 +7475,8 @@ export function isArachnidSubmerged(enemy: EnemyStateData): boolean {
 }
 
 function checkArachnidPhase(state: GameState, enemy: EnemyStateData): void {
-  if (!isArachnidBoss(enemy) || enemy.dead || arachnidPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * 0.5) return;
+  const p2 = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].bossPhaseTwoFrac;
+  if (!isArachnidBoss(enemy) || enemy.dead || arachnidPhase(enemy) !== 1 || enemy.hp > enemy.maxHp * p2) return;
   enemy.bossPhase = 2;
   enemy.bossTransition = 1.45;
   enemy.bossAttack = undefined;
@@ -8651,6 +8687,37 @@ export function spawnEnemy(
   if (diffCfg.enemyDmgMul !== 1) {
     enemy.damage = Math.max(1, Math.round(enemy.damage * diffCfg.enemyDmgMul));
   }
+  if (diffCfg.enemySpeedMul !== 1) {
+    enemy.speed = Math.max(18, Math.round(enemy.speed * diffCfg.enemySpeedMul));
+  }
+  // Enhanced-mode Elite Minion affixes (stats + debuffs, zero new sprite sheets).
+  if (kind !== 'boss' && !enemy.heroId && diffCfg.eliteChance > 0 && Math.random() < diffCfg.eliteChance) {
+    const isRangedMinion = Boolean(enemy.minionId && RANGED_MINION_SPECS[enemy.minionId]);
+    const pool: NonNullable<EnemyStateData['eliteAffix']>[] = isRangedMinion
+      ? ['volley', 'venomous', 'hexed', 'frenzied']
+      : ['frenzied', 'bulwark', 'venomous', 'hexed', 'siphoner'];
+    const affix = pool[Math.floor(Math.random() * pool.length)];
+    enemy.eliteAffix = affix;
+    if (affix === 'frenzied') {
+      enemy.speed = Math.round(enemy.speed * 1.22);
+      enemy.hp = Math.max(1, Math.round(enemy.hp * 0.9));
+      enemy.maxHp = enemy.hp;
+    } else if (affix === 'bulwark') {
+      enemy.hp = Math.max(1, Math.round(enemy.hp * 1.35));
+      enemy.maxHp = enemy.hp;
+      enemy.damage = Math.max(1, Math.round(enemy.damage * 1.15));
+    } else if (affix === 'volley') {
+      enemy.damage = Math.max(1, Math.round(enemy.damage * 1.15));
+    } else if (affix === 'venomous') {
+      enemy.hp = Math.max(1, Math.round(enemy.hp * 1.12));
+      enemy.maxHp = enemy.hp;
+    } else if (affix === 'hexed') {
+      enemy.hp = Math.max(1, Math.round(enemy.hp * 1.15));
+      enemy.maxHp = enemy.hp;
+    } else if (affix === 'siphoner') {
+      enemy.damage = Math.max(1, Math.round(enemy.damage * 1.1));
+    }
+  }
   if (state.hardWaveMode && kind !== 'boss' && !state.bossSpawned) {
     state.stageWaveSpawned = (state.stageWaveSpawned ?? 0) + 1;
   }
@@ -8842,6 +8909,19 @@ function updatePlayer(state: GameState, dt: number, input: InputState): void {
   if (player.gwynDomainTimer) player.gwynDomainTimer = Math.max(0, player.gwynDomainTimer - skillDt);
   if (player.gwynVanguardTimer) player.gwynVanguardTimer = Math.max(0, player.gwynVanguardTimer - skillDt);
   if (player.astaWardTimer) player.astaWardTimer = Math.max(0, player.astaWardTimer - skillDt);
+  if (player.weakenTimer) player.weakenTimer = Math.max(0, player.weakenTimer - dt);
+  if (player.poisonTimer && player.poisonTimer > 0) {
+    player.poisonTimer = Math.max(0, player.poisonTimer - dt);
+    player.poisonTick = (player.poisonTick ?? 0) + dt;
+    if (player.poisonTick >= 1.0 && !state.over && player.hp > 1) {
+      player.poisonTick -= 1.0;
+      const dot = Math.min(player.hp - 1, 3);
+      if (dot > 0) {
+        player.hp -= dot;
+        floatText(state, player.x, groundY(player.lane) - 96, `-${dot}`, '#a3e635');
+      }
+    }
+  }
   updateJoruxSystems(state, dt);
   player.stormbellSpinCd = Math.max(0, player.stormbellSpinCd - skillDt);
   player.cracklingBarrageCd = Math.max(0, player.cracklingBarrageCd - skillDt);
@@ -9731,24 +9811,29 @@ function updateEnemies(state: GameState, dt: number): void {
           } else {
             const dir = dx >= 0 ? 1 : -1;
             const list = state.enemyProjectiles ?? (state.enemyProjectiles = []);
-            list.push({
-              id: state.nextEnemyId++,
-              x: enemy.x + dir * 24,
-              lane: enemy.lane,
-              vx: dir * rangedSpec.speed,
-              damage: Math.max(1, Math.round(enemy.damage * rangedSpec.damageMul)),
-              radius: rangedSpec.radius,
-              color: rangedSpec.color,
-              coreColor: rangedSpec.coreColor,
-              style: rangedSpec.style,
-              life: 2.2,
-              maxLife: 2.2,
-              minionId: enemy.minionId,
-            });
+            const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
+            const laneOffsets = enemy.eliteAffix === 'volley' ? [-0.25, 0.25] : [0];
+            for (const off of laneOffsets) {
+              list.push({
+                id: state.nextEnemyId++,
+                x: enemy.x + dir * 24,
+                lane: clamp(enemy.lane + off, 0, 2),
+                vx: dir * rangedSpec.speed * diffCfg.projectileSpeedMul,
+                damage: Math.max(1, Math.round(enemy.damage * rangedSpec.damageMul)),
+                radius: rangedSpec.radius,
+                color: rangedSpec.color,
+                coreColor: rangedSpec.coreColor,
+                style: rangedSpec.style,
+                life: 2.2,
+                maxLife: 2.2,
+                minionId: enemy.minionId,
+              });
+            }
           }
+          const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
           enemy.state = 'recover';
-          enemy.timer = 0.38;
-          enemy.attackCd = rangedSpec.cooldown;
+          enemy.timer = 0.38 * diffCfg.recoverMul;
+          enemy.attackCd = rangedSpec.cooldown * diffCfg.attackCdMul * (enemy.eliteAffix === 'frenzied' ? 0.78 : 1);
           return;
         }
         const reach = enemy.kind === 'boss' ? 96 : 64;
@@ -9757,7 +9842,21 @@ function updateEnemies(state: GameState, dt: number): void {
           else if (targetingLantern) hurtLantern(state, enemy.damage);
           else if ((enemy.blindTimer ?? 0) > 0 && Math.random() < VEXA_HEX.blindMissChance) {
             floatText(state, enemy.x, groundY(enemy.lane) - 95, 'Blinded!', '#c4b5fd');
-          } else hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
+          } else {
+            hurtPlayer(state, enemy.damage, false, enemy.kind === 'boss');
+            // Elite minion debuff & sustain effects on landed hit
+            if (enemy.eliteAffix === 'venomous') {
+              player.poisonTimer = Math.max(player.poisonTimer ?? 0, 3.0);
+              floatText(state, player.x, groundY(player.lane) - 118, 'VENOM!', '#a3e635');
+            } else if (enemy.eliteAffix === 'hexed') {
+              player.weakenTimer = Math.max(player.weakenTimer ?? 0, 3.5);
+              floatText(state, player.x, groundY(player.lane) - 118, 'WEAKENED!', '#e879f9');
+            } else if (enemy.eliteAffix === 'siphoner') {
+              const heal = Math.max(1, Math.round(enemy.maxHp * 0.12));
+              enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal);
+              floatText(state, enemy.x, groundY(enemy.lane) - 102, `+${heal}`, '#fb7185');
+            }
+          }
         }
         // Enemies can also cleave the Story companion when standing nearby!
         const ally = state.ally;
@@ -9765,7 +9864,7 @@ function updateEnemies(state: GameState, dt: number): void {
           damageAlly(state, enemy.damage, { burst, floatText });
         }
         enemy.state = 'recover';
-        enemy.timer = 0.42;
+        enemy.timer = 0.42 * DIFFICULTY_CONFIG[state.difficulty ?? 'normal'].recoverMul;
       }
       return;
     }
@@ -9789,9 +9888,10 @@ function updateEnemies(state: GameState, dt: number): void {
         enemy.x = clamp(enemy.x - Math.sign(dx || 1) * speed * 0.72 * dt, bounds.min + 40, bounds.max - 40);
       }
       if (distanceX <= rangedSpec.range && Math.abs(laneDifference) < 0.55 && enemy.attackCd <= 0) {
+        const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
         enemy.state = 'windup';
-        enemy.timer = rangedSpec.windup;
-        enemy.attackCd = rangedSpec.cooldown;
+        enemy.timer = rangedSpec.windup * diffCfg.windupMul;
+        enemy.attackCd = rangedSpec.cooldown * diffCfg.attackCdMul * (enemy.eliteAffix === 'frenzied' ? 0.78 : 1);
       }
       return;
     }
@@ -9801,9 +9901,10 @@ function updateEnemies(state: GameState, dt: number): void {
       enemy.x += Math.sign(dx) * speed * dt;
       enemy.lane += clamp(laneDifference, -dt * 1.4, dt * 1.4);
     } else if (enemy.attackCd <= 0) {
+      const diffCfg = DIFFICULTY_CONFIG[state.difficulty ?? 'normal'];
       enemy.state = 'windup';
-      enemy.timer = enemy.kind === 'boss' ? 0.75 : 0.55;
-      enemy.attackCd = randomBetween(1.2, 1.8);
+      enemy.timer = (enemy.kind === 'boss' ? 0.75 : 0.55) * diffCfg.windupMul;
+      enemy.attackCd = randomBetween(1.2, 1.8) * diffCfg.attackCdMul * (enemy.eliteAffix === 'frenzied' ? 0.78 : 1);
     }
   });
   retainInPlace(state.enemies, (enemy) => !enemy.dead);
@@ -10220,7 +10321,8 @@ function updatePet(state: GameState, dt: number): void {
           addSkillEffect(state, 'grimmHexBurst', target.x, target.lane, 1,
             GRIMM_VFX_FRAMES.grimmHexBurst.duration, 0.12, true);
         }
-        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier), -1, false, 5);
+        const rankMult = petStatMultiplierForRank(pet.rank ?? 1);
+        damageEnemy(state, target, Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier * rankMult), -1, false, 5);
         if (!target.dead) applyPetAssistDebuff(state, target, cfg);
         pet.x = clamp(target.x - 46, bounds.min + 30, bounds.max - 30);
         pet.lane = target.lane;
@@ -10231,7 +10333,8 @@ function updatePet(state: GameState, dt: number): void {
       } else {
       const facing = Math.sign(target.x - pet.x) || player.facing;
       const travel = Math.abs(target.x - pet.x) / PEBBLE_ASSIST_ANIM.speed;
-      const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier);
+      const rankMult = petStatMultiplierForRank(pet.rank ?? 1);
+      const stoneDamage = Math.round(CHARACTERS[state.char].damage * cfg.assist.damageMultiplier * rankMult);
       if (pet.id === 'pebble') {
         // Row 0: the gathering swirl + launch ring at Pebble's shoulder.
         addSkillEffect(state, 'pebbleStoneCast', pet.x, pet.lane, facing,
@@ -10768,15 +10871,16 @@ export function updateGame(state: GameState, dt: number, input: InputState): voi
   const isBossSiege = state.mode !== 'lanternDefense' || state.wave % 3 === 0;
   const storyBaseCap = state.difficulty === 'hell' ? 5 : state.difficulty === 'normal' ? 4 : 3;
   const cap = throttledAdds
-    ? STAGE_1_TUNING.bossAliveSpawnCap
+    ? (state.difficulty === 'hell' ? STAGE_1_TUNING.bossAliveSpawnCap + 1 : STAGE_1_TUNING.bossAliveSpawnCap)
     : isSurvival
       ? Math.min(8, 3 + Math.floor(stage * 0.7))
       : Math.min(8, storyBaseCap + Math.floor(stage / 2));
-  const spawnInterval = throttledAdds
+  const hellPace = state.difficulty === 'hell' ? 0.88 : 1;
+  const spawnInterval = (throttledAdds
     ? STAGE_1_TUNING.bossAliveSpawnInterval
     : isSurvival
       ? Math.max(0.45, 1.28 - stage * 0.08)
-      : Math.max(0.48, STAGE_1_TUNING.spawnInterval - stage * 0.05);
+      : Math.max(0.48, STAGE_1_TUNING.spawnInterval - stage * 0.05)) * hellPace;
   const bossDue = isBossSiege && !state.bossSpawned && state.kills >= bossTriggerForState(state);
   if (state.lanternFlash && state.lanternFlash > 0) {
     state.lanternFlash = Math.max(0, state.lanternFlash - step);

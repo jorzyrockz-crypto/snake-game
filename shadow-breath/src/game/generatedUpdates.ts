@@ -151,6 +151,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Optimize Shadow Breath for mobile/tablet…",
     "highlights": [
       "Optimize Shadow Breath for mobile/tablet Android",
+      "keep touch scrolling and control dragging responsive",
       "self-heal missing boss skill/body atlas art at draw sites",
       "Show the Abyss record on Chapter VII",
       "One gate for the Abyss: Story VII, no mode tile",
@@ -178,8 +179,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Add the Lord's defeat-art QC plate",
       "Keep the raw art plate out of the tree",
       "Give the Lord his own defeat art",
-      "Open Normal/Hell through the dev-unlock path",
-      "Log every lord fight: clock, damage, DPS, phase and level"
+      "Open Normal/Hell through the dev-unlock path"
     ]
   },
   {

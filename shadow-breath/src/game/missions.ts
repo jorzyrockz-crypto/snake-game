@@ -641,8 +641,8 @@ export function evaluateRunForMissions(
     }
   }
 
-  // Instant Demon Essence payout per run (scaled gently by difficulty)
-  const diffMult = event.difficulty === 'hell' ? 1.3 : event.difficulty === 'normal' ? 1.0 : 0.8;
+  // Instant Demon Essence payout per run (scaled to reward Hell effort)
+  const diffMult = event.difficulty === 'hell' ? 1.6 : event.difficulty === 'normal' ? 1.0 : 0.8;
   const rawEssence = slain * 8 + bosses * 65 + (event.victory ? 90 : 20);
   const essenceEarned = Math.round(rawEssence * diffMult);
 

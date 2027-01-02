@@ -16,6 +16,14 @@ export interface DifficultyConfig {
   enemyHpMul: number;
   enemyDmgMul: number;
   bossHpMul: number;
+  enemySpeedMul: number;
+  windupMul: number;
+  recoverMul: number;
+  attackCdMul: number;
+  projectileSpeedMul: number;
+  bossPhaseTwoFrac: number;
+  bossUltFrac: number;
+  eliteChance: number;
   /** Pre-boss wave kill arrays for Story Chapters 1..6. */
   storyWaves: Readonly<Record<number, readonly number[]>>;
   /** Number of pre-boss waves inside each Endless Survival arena wave. */
@@ -34,6 +42,14 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     enemyHpMul: 0.85,
     enemyDmgMul: 0.75,
     bossHpMul: 0.85,
+    enemySpeedMul: 0.95,
+    windupMul: 1.1,
+    recoverMul: 1.1,
+    attackCdMul: 1.12,
+    projectileSpeedMul: 0.92,
+    bossPhaseTwoFrac: 0.45,
+    bossUltFrac: 0.2,
+    eliteChance: 0,
     storyWaves: {
       1: [6, 8],          // 2 waves -> 14 kills
       2: [8, 8],          // 2 waves -> 16 kills
@@ -53,6 +69,14 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     enemyHpMul: 1.0,
     enemyDmgMul: 1.0,
     bossHpMul: 1.0,
+    enemySpeedMul: 1.0,
+    windupMul: 1.0,
+    recoverMul: 1.0,
+    attackCdMul: 1.0,
+    projectileSpeedMul: 1.0,
+    bossPhaseTwoFrac: 0.5,
+    bossUltFrac: 0.25,
+    eliteChance: 0.05,
     storyWaves: {
       1: [8, 8, 8],           // 3 waves -> 24 kills (matches STAGE_1_TUNING.bossAtKills)
       2: [8, 10, 10],         // 3 waves -> 28 kills
@@ -70,9 +94,17 @@ export const DIFFICULTY_CONFIG: Readonly<Record<DifficultyId, DifficultyConfig>>
     label: 'Hell',
     badge: 'HELL',
     color: '#fb7185',
-    enemyHpMul: 1.65,
+    enemyHpMul: 1.4,
     enemyDmgMul: 1.3,
     bossHpMul: 1.3,
+    enemySpeedMul: 1.12,
+    windupMul: 0.84,
+    recoverMul: 0.78,
+    attackCdMul: 0.8,
+    projectileSpeedMul: 1.18,
+    bossPhaseTwoFrac: 0.6,
+    bossUltFrac: 0.33,
+    eliteChance: 0.22,
     storyWaves: {
       1: [8, 9, 9, 10],             // 4 waves -> 36 kills
       2: [9, 10, 11, 12],           // 4 waves -> 42 kills
@@ -311,10 +343,11 @@ export function isChapterUnlocked(
 export type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
 
 /** Deterministic stage rank from clear pace, damage taken and combo peak. */
-export function rankFor(stats: RunStats, stageGoal: number, maxHp: number, wavesSurvived = 1): { rank: Rank; stars: number } {
+export function rankFor(stats: RunStats, stageGoal: number, maxHp: number, wavesSurvived = 1, difficulty: DifficultyId = 'normal'): { rank: Rank; stars: number } {
   // Survival clearTime spans the whole endless run; scale par by waves
   // survived so pace is per-wave (story callers leave the default 1).
-  const parTime = (30 + stageGoal * 1.6) * Math.max(1, wavesSurvived);
+  const hpPace = Math.sqrt(DIFFICULTY_CONFIG[difficulty].enemyHpMul);
+  const parTime = (30 + stageGoal * 1.6) * Math.max(1, wavesSurvived) * hpPace;
   const timeScore = (stats.clearTime > 0 ? clamp01(parTime / stats.clearTime) : 0) * 40;
   const damagePool = Math.max(1, maxHp * 6);
   const damageScore = clamp01(1 - stats.damageTaken / damagePool) * 40;

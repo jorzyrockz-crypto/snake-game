@@ -3607,8 +3607,8 @@ export const STAGE_REWARD_STEP = 0.17;
 /** Story EXP multipliers keeping single-stage levels balanced across larger Normal/Hell wave counts. */
 export const STORY_XP_DIFF_SCALE: Readonly<Record<'easy' | 'normal' | 'hell', number>> = {
   easy: 1.0,
-  normal: 0.8,
-  hell: 0.65,
+  normal: 0.85,
+  hell: 0.9,
 };
 
 export function stageRewardScale(
@@ -3618,8 +3618,9 @@ export function stageRewardScale(
 ): number {
   if (mode === 'abyss') return 0;
   if (mode === 'story') return STORY_XP_DIFF_SCALE[difficulty ?? 'normal'];
-  if (mode !== 'survival') return 1;
-  return 1 + Math.max(0, stage - 1) * STAGE_REWARD_STEP;
+  const diffBonus = difficulty === 'hell' ? 1.25 : 1;
+  if (mode !== 'survival') return diffBonus;
+  return (1 + Math.max(0, stage - 1) * STAGE_REWARD_STEP) * diffBonus;
 }
 
 /** Arena ladder: arena `n` of six is wave `n`, because arenas cycle every six waves. */

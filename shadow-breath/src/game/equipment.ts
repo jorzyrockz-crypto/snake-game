@@ -257,14 +257,16 @@ export function rollStageDrop(
 ): EquipTemplate | null {
   // Skirmishes (X-1 / X-2) have a chance to drop nothing (still award Essence + EXP).
   // Boss finales (X-3), Boss Rush, and Abyss always guarantee 1 drop.
-  const dropChance = hasBoss ? 1 : (difficulty === 'hell' ? 0.65 : difficulty === 'normal' ? 0.55 : 0.45);
+  const dropChance = hasBoss ? 1 : (difficulty === 'hell' ? 0.78 : difficulty === 'normal' ? 0.55 : 0.45);
   if (dropRoll >= dropChance) return null;
 
-  const score =
+  const baseScore =
     rng
-    + (difficulty === 'hell' ? 0.14 : difficulty === 'normal' ? 0.06 : 0)
+    + (difficulty === 'hell' ? 0.16 : difficulty === 'normal' ? 0.06 : 0)
     + (hasBoss ? 0.1 : 0)
     + Math.min(0.1, Math.max(0, chapter - 1) * 0.02);
+  // Hell boss kills guarantee at least Rare gear (no Common drops from Hell lords).
+  const score = difficulty === 'hell' && hasBoss ? Math.max(0.58, baseScore) : baseScore;
   return pickRarityTemplate(score, rng);
 }
 
