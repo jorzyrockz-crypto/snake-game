@@ -10,6 +10,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
     "title": "Phone UI audit fixes: landscape…",
     "highlights": [
       "Phone UI audit fixes: landscape breakpoints, safe-area insets, 44px targets & top-center toasts",
+      "Stage pets: 4x4 animated combat atlases for all 7 stage companions",
       "Add Section 7 projectile & assist VFX sprite spec to stage pets handoff",
       "Add PixiJS battle migration handoff guide",
       "Show dropped Pet Fragments with fragment icon on ResultsScreen",
@@ -37,8 +38,7 @@ export const GENERATED_UPDATES: readonly UpdateEntry[] = [
       "Close the last three audit findings: silent backdrops, spec-colour drift, cue vs art",
       "Make PixiJS prototype a playable one-hero/one-stage slice",
       "Title header: render the settings gear in-flow (retire fixed-gear centering hacks)",
-      "Add isolated PixiJS one-hero/one-stage prototype",
-      "Low-end crispness: bounded-crisp backing + Crisp-seeded Low preset"
+      "Add isolated PixiJS one-hero/one-stage prototype"
     ]
   },
   {

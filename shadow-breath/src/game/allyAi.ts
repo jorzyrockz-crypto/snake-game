@@ -16,6 +16,8 @@ export interface AllyAssistDef {
   cooldown: number;
   color: string;
   barks: readonly string[];
+  /** Optional partner-specific duo lines (e.g. Wisteria Frontier bonds). */
+  barksByPartner?: Partial<Record<CharacterId, string>>;
 }
 
 export const ALLY_TUNING = {
@@ -38,13 +40,13 @@ export const ALLY_ASSIST_DEFS: Readonly<Record<CharacterId, AllyAssistDef>> = {
   yuki: { role: 'rushdown', roleLabel: 'Control', name: 'Frost Ring', summary: 'Chills & freezes nearby demons', synergy: 'Shatters frozen foes', cooldown: 16, color: '#7dd3fc', barks: ['Hold still!', 'Freeze them solid!'] },
   ren: { role: 'rushdown', roleLabel: 'Bruiser', name: 'Ember Flare', summary: 'Knocks back & burns the wave', synergy: 'Ignites & clears packs', cooldown: 16, color: '#fb923c', barks: ['Burn through!', 'Got your back!'] },
   zeko: { role: 'rushdown', roleLabel: 'Striker', name: 'Static Peel', summary: 'Chain-staggers flanking foes', synergy: 'Staggers & peels flanks', cooldown: 15, color: '#38bdf8', barks: ['Too slow!', 'Clearing the rear!'] },
-  lumi: { role: 'zoner', roleLabel: 'Zoner', name: 'Spirit Lattice', summary: 'Slows & marks distant threats', synergy: 'Slows & weaves threads', cooldown: 16, color: '#c4b5fd', barks: ['Rest easy.', 'Binding their path!'] },
-  theo: { role: 'rushdown', roleLabel: 'Guardian', name: 'Earth Aegis', summary: 'Shields you & pushes foes back', synergy: 'Emergency shield + peel', cooldown: 18, color: '#34d399', barks: ['Behind me!', 'Hold the line!'] },
-  vexa: { role: 'zoner', roleLabel: 'Debuffer', name: 'Hex Pulse', summary: 'Applies slow & shadow hex', synergy: 'Detonates Hex stacks', cooldown: 16, color: '#c084fc', barks: ['Marked.', 'Watch them shatter.'] },
-  hana: { role: 'zoner', roleLabel: 'Zoner', name: 'Petal Snare', summary: 'Pulls demons together & slows', synergy: 'Groups waves for combos', cooldown: 16, color: '#f9a8d4', barks: ['Bloom together!', 'Catch them all!'] },
-  jorux: { role: 'zoner', roleLabel: 'Vanguard', name: 'Dragon Guard', summary: 'Sweeps foes & restores +15 energy', synergy: 'Feeds Ultimate gauge', cooldown: 16, color: '#fbbf24', barks: ['Strike now!', 'Rise with the dragon!'] },
-  asta: { role: 'healer', roleLabel: 'Healer', name: 'Clover Mend', summary: 'Heals +22% HP & grants ward', synergy: 'Auto-heals below 65% HP', cooldown: 16, color: '#4ade80', barks: ['Stay standing!', 'Clovers, guide us!'] },
-  gwyn: { role: 'rushdown', roleLabel: 'Monarch', name: 'Shadow Authority', summary: 'Yanks demons inward & stuns', synergy: 'Clusters & stuns waves', cooldown: 16, color: '#22d3ee', barks: ['Kneel.', 'Step into my shadow.'] },
+  lumi: { role: 'zoner', roleLabel: 'Zoner', name: 'Spirit Lattice', summary: 'Slows & marks distant threats', synergy: 'Slows & weaves threads', cooldown: 16, color: '#c4b5fd', barks: ['Rest easy.', 'Binding their path!'], barksByPartner: { asta: 'The Frontier bells remember you.', hana: 'Sakura and wisteria, side by side.' } },
+  theo: { role: 'rushdown', roleLabel: 'Guardian', name: 'Earth Aegis', summary: 'Shields you & pushes foes back', synergy: 'Emergency shield + peel', cooldown: 18, color: '#34d399', barks: ['Behind me!', 'Hold the line!'], barksByPartner: { asta: 'Our shrine’s bells match yours!', lumi: 'I read the old rite-stones!' } },
+  vexa: { role: 'zoner', roleLabel: 'Debuffer', name: 'Hex Pulse', summary: 'Applies slow & shadow hex', synergy: 'Detonates Hex stacks', cooldown: 16, color: '#c084fc', barks: ['Marked.', 'Watch them shatter.'], barksByPartner: { gwyn: 'Dead kings’ gold leaves a trail.' } },
+  hana: { role: 'zoner', roleLabel: 'Zoner', name: 'Petal Snare', summary: 'Pulls demons together & slows', synergy: 'Groups waves for combos', cooldown: 16, color: '#f9a8d4', barks: ['Bloom together!', 'Catch them all!'], barksByPartner: { lumi: 'My blossoms won’t sleep this time!', asta: 'This pollen tastes like home.' } },
+  jorux: { role: 'zoner', roleLabel: 'Vanguard', name: 'Dragon Guard', summary: 'Sweeps foes & restores +15 energy', synergy: 'Feeds Ultimate gauge', cooldown: 16, color: '#fbbf24', barks: ['Strike now!', 'Rise with the dragon!'], barksByPartner: { ren: 'Brimstone blows off the eastern sea.' } },
+  asta: { role: 'healer', roleLabel: 'Healer', name: 'Clover Mend', summary: 'Heals +22% HP & grants ward', synergy: 'Auto-heals below 65% HP', cooldown: 16, color: '#4ade80', barks: ['Stay standing!', 'Clovers, guide us!'], barksByPartner: { lumi: 'My groves began in that garden.', theo: 'Keep ringing the seventh bell!', zeko: 'Fastest thing awake!' } },
+  gwyn: { role: 'rushdown', roleLabel: 'Monarch', name: 'Shadow Authority', summary: 'Yanks demons inward & stuns', synergy: 'Clusters & stuns waves', cooldown: 16, color: '#22d3ee', barks: ['Kneel.', 'Step into my shadow.'], barksByPartner: { vexa: 'The Pale Court collects every debt.' } },
 };
 
 function clamp(v: number, min: number, max: number): number {
@@ -206,7 +208,11 @@ export function triggerAllyAssist(state: GameState, callbacks: AllyCallbacks): b
 
   const baseDmg = Math.round(CHARACTERS[ally.char].damage * ally.atkMult * 2.1);
   const center = ally.char === 'asta' || ally.char === 'theo' ? p.x : ally.x + ally.facing * 120;
-  maybeBark(state, ally, def.barks[ally.assistsCast % def.barks.length], def.color);
+  const partnerBark = def.barksByPartner?.[state.char];
+  const barkText = partnerBark && ally.assistsCast % 2 === 0
+    ? partnerBark
+    : def.barks[ally.assistsCast % def.barks.length];
+  maybeBark(state, ally, barkText, def.color);
 
   if (ally.char === 'asta') {
     const heal = Math.max(12, Math.round(p.maxHp * 0.22));

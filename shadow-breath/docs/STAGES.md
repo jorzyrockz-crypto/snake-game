@@ -37,8 +37,11 @@ Normal ×1.0 / Hell ×1.65 — see `DIFFICULTY_CONFIG` in `src/game/difficulty.t
 | 6 | Subterranean Webbed Cavern | Arachnid, Queen of the Webbed Abyss | 900 | 1.85 | + inferno |
 | 7 | The Throne of the Six Seals | Sovereign Kurokage, Six-Seal Demon Lord | 2200 (campaign) | 2.02 | — (finale) |
 
-Base minion stats (`ENEMIES` in `config.ts`): demon 44 HP / 10 dmg,
-fast 30 / 6, armored 88 / 16, winged 36 / 10, reaper 48 / 14, inferno 76 / 18.
+Base minion stats (`ENEMIES` in `config.ts`): demon 85 HP / 10 dmg,
+fast 58 / 6, armored 170 / 16, winged 70 / 10, reaper 95 / 14, inferno 150 / 18
+*(plus flat `enemyFlatHpBonus`: Easy +50, Normal +200, Hell +500; see `BALANCE.md`)*.
+
+> **Continent II (Chapters VIII–X):** Planned expansion east of the Throne of Six Seals — see [WISTERIA_FRONTIER_STORYLINE.md](./WISTERIA_FRONTIER_STORYLINE.md).
 
 ## Kurokage HP pools by mode (Stage 7)
 

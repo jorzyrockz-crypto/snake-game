@@ -152,13 +152,13 @@ export const WORLD_MAP_NODES: readonly WorldMapNode[] = [
     kind: 'comingSoon',
     roman: 'VIII',
     regionId: 'uncharted-east',
-    label: 'Coming Soon',
+    label: 'Wisteria Frontier',
     x: 93,
     y: 46,
     connectsTo: [],
-    accent: '#64748b',
-    teaserTitle: 'Beyond the Seals',
-    teaserSubtitle: 'Future chapter & realm expansion slot — shrouded in mist.',
+    accent: '#c084fc',
+    teaserTitle: 'Wisteria Frontier',
+    teaserSubtitle: 'Continent II (Ch. VIII–X) · Beyond the broken seals, ward-bells fall silent under a dreaming violet canopy.',
   },
 ];
 
