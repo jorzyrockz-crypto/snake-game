@@ -211,7 +211,11 @@ export default function PixiBattlePrototype() {
   const rendererParam = searchParams.get('renderer');
   const rendererMode: RendererMode =
     rendererParam === 'canvas' ? 'canvas' : rendererParam === 'webgpu' ? 'webgpu' : 'pixi';
-  const preset: GraphicsPresetId = searchParams.get('preset') === 'mobile' ? 'mobile' : 'low';
+  const presetParam = searchParams.get('preset');
+  const preset: GraphicsPresetId =
+    presetParam === 'mobile' || presetParam === 'high' || presetParam === 'ultra' || presetParam === 'medium'
+      ? presetParam
+      : 'low';
   // Concurrent-enemy target: default 6 (real Story caps are <=8 alive);
   // &foes=16 stresses draw/sim at busy-fight counts a cap raise would need.
   const foesTarget = Math.max(1, Math.min(24, Math.floor(Number(searchParams.get('foes')) || 6)));
@@ -844,6 +848,9 @@ export default function PixiBattlePrototype() {
             </a>
             <a href={withParams({ preset: 'mobile' })} style={preset === 'mobile' ? activeButtonStyle : smallButtonStyle}>
               Mobile backing
+            </a>
+            <a href={withParams({ preset: 'ultra' })} style={preset === 'ultra' ? activeButtonStyle : smallButtonStyle}>
+              Ultra backing
             </a>
             <a href={withParams({ foes: '6' })} style={foesTarget <= 8 ? activeButtonStyle : smallButtonStyle}>
               6 foes
